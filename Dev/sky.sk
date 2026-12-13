@@ -1,0 +1,168 @@
+options:
+    p: &8[&dsky&8]&7
+    perm: sky.admin
+
+function killSky(p: player):
+    set {_u} to uuid of {_p}
+    make console execute command "kill @e[type=minecraft:item_display,tag=bliss_sky_%{_u}%]"
+    delete {-skyent::%{_u}%}
+
+function grabSky(p: player):
+    set {_u} to uuid of {_p}
+    loop entities in radius 8 of {_p}:
+        name of loop-entity is "bliss_sky_%{_u}%"
+        set {-skyent::%{_u}%} to loop-entity
+        exit loop
+
+function giveSky(p: player, sky: integer, v: integer):
+    killSky({_p})
+    set {_u} to uuid of {_p}
+    set {_col} to 16776960 + 255 - {_v}
+    make console execute command "execute at %{_p}% run summon minecraft:item_display ~ ~ ~ {CustomName:""bliss_sky_%{_u}%"",Tags:[""bliss_sky"",""bliss_sky_%{_u}%""],item:{id:""minecraft:paper"",count:1,components:{""minecraft:item_model"":""skyboxes:sky_%{_sky}%"",""minecraft:custom_model_data"":{colors:[%{_col}%]}}},transformation:{left_rotation:[0.19747f,0.19747f,0.19747f,0.93969f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[-500f,-500f,-500f]},brightness:{sky:15,block:15},view_range:16f,width:0f,height:0f,teleport_duration:5}"
+    grabSky({_p})
+    set {skyon::%{_u}%} to "%{_sky}%:%{_v}%"
+    # starts turned 40 degrees on its diagonal and rotates straight, the vessel skies read that turn as their intro
+    wait 2 ticks
+    make console execute command "execute as @e[type=minecraft:item_display,tag=bliss_sky_%{_u}%] run data merge entity @s {transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[-500f,-500f,-500f]},start_interpolation:0,interpolation_duration:100}"
+
+function backSky(p: player):
+    set {_u} to uuid of {_p}
+    {skyon::%{_u}%} is set
+    set {_d::*} to {skyon::%{_u}%} split at ":"
+    giveSky({_p}, {_d::1} parsed as integer, {_d::2} parsed as integer)
+
+every 5 ticks:
+    loop all players:
+        set {_u} to uuid of loop-player
+        {skyon::%{_u}%} is set
+        if {-skyent::%{_u}%} is not set:
+            grabSky(loop-player)
+        set {_e} to {-skyent::%{_u}%}
+        {_e} is set
+        if {_e} is alive:
+            set {_l} to location of loop-player
+            set yaw of {_l} to 0
+            set pitch of {_l} to 0
+            teleport {_e} to {_l}
+        else:
+            delete {-skyent::%{_u}%}
+
+command /sky [<text>] [<text>] [<integer>]:
+    permission: {@perm}
+    usage: /sky <1-9|off> [player|all] [0-9]
+    trigger:
+        if arg-1 isn't set:
+            send "{@p} /sky <1-9> [player|all] [0-9] &8- &7puts someone in a sky"
+            send "{@p} /sky off [player|all]"
+            stop
+        if arg-2 is "all":
+            set {_ps::*} to all players
+        else if arg-2 is set:
+            set {_t} to arg-2 parsed as player
+            if {_t} isn't set:
+                send "{@p} &ccant find %arg-2%"
+                stop
+            add {_t} to {_ps::*}
+        else if sender is a player:
+            add player to {_ps::*}
+        else:
+            send "{@p} &cyou need to put a player name"
+            stop
+        if arg-1 is "off":
+            loop {_ps::*}:
+                killSky(loop-value)
+                delete {skyon::%uuid of loop-value%}
+            send "{@p} sky off for &f%size of {_ps::*}% &7player(s)"
+            stop
+        set {_n} to arg-1 parsed as integer
+        if {_n} isn't set:
+            send "{@p} &cthats not a number, use 1-9 or off"
+            stop
+        if {_n} is not between 1 and 9:
+            send "{@p} &conly 1-9"
+            stop
+        set {_v} to arg-3 ? 0
+        if {_v} is not between 0 and 9:
+            send "{@p} &cvariant goes from 0 to 9"
+            stop
+        set {_real::*} to 1, 3, 5, 6, 7, 8, 9, 10 and 11
+        loop {_ps::*}:
+            giveSky(loop-value, {_real::%{_n}%}, {_v})
+        send "{@p} sky &f%{_n}% &7on for &f%size of {_ps::*}% &7player(s)"
+
+command /globe [<text>]:
+    permission: {@perm}
+    usage: /globe [size|clear]
+    trigger:
+        sender is a player
+        if arg-1 is "clear":
+            make console execute command "execute at %player% run kill @e[type=minecraft:item_display,tag=bliss_globe,distance=..10]"
+            send "{@p} cleared the globes near you"
+            stop
+        set {_size} to 1
+        if arg-1 is set:
+            set {_size} to arg-1 parsed as number
+            if {_size} isn't set:
+                send "{@p} &c/globe [size] or /globe clear"
+                stop
+        if {_size} is not between 0.25 and 10:
+            send "{@p} &csize has to be 0.25-10"
+            stop
+        set {_l} to location 2.5 meters in front of eye location of player
+        make console execute command "execute at %player% run summon minecraft:item_display %x-coord of {_l}% %y-coord of {_l}% %z-coord of {_l}% {Tags:[""bliss_globe""],item:{id:""minecraft:paper"",count:1,components:{""minecraft:item_model"":""skyboxes:globe""}},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%{_size}%f,%{_size}%f,%{_size}%f]},brightness:{sky:15,block:15},view_range:4f}"
+        send "{@p} globe placed"
+
+command /blisspoint [<text>]:
+    permission: {@perm}
+    usage: /blisspoint [size|clear]
+    trigger:
+        sender is a player
+        if arg-1 is "clear":
+            make console execute command "execute at %player% run kill @e[type=minecraft:item_display,tag=bliss_point,distance=..15]"
+            send "{@p} cleared the bliss points near you"
+            stop
+        set {_size} to 1.7
+        if arg-1 is set:
+            set {_size} to arg-1 parsed as number
+            if {_size} isn't set:
+                send "{@p} &c/blisspoint [size] or /blisspoint clear"
+                stop
+        if {_size} is not between 0.25 and 10:
+            send "{@p} &csize has to be 0.25-10"
+            stop
+        # the orb sits small in its box to leave room for the glow, so it starts at 1.7 and goes further out than the globe
+        set {_l} to location 6 meters in front of eye location of player
+        make console execute command "execute at %player% run summon minecraft:item_display %x-coord of {_l}% %y-coord of {_l}% %z-coord of {_l}% {Tags:[""bliss_point""],item:{id:""minecraft:paper"",count:1,components:{""minecraft:item_model"":""skyboxes:bliss_point""}},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%{_size}%f,%{_size}%f,%{_size}%f]},brightness:{sky:15,block:15},view_range:4f}"
+        send "{@p} bliss point placed"
+
+command /emp [<text>]:
+    permission: {@perm}
+    usage: /emp [size|clear]
+    trigger:
+        sender is a player
+        if arg-1 is "clear":
+            make console execute command "execute at %player% run kill @e[type=minecraft:item_display,tag=bliss_emp,distance=..20]"
+            send "{@p} cleared the emps near you"
+            stop
+        set {_size} to 1
+        if arg-1 is set:
+            set {_size} to arg-1 parsed as number
+            if {_size} isn't set:
+                send "{@p} &c/emp [size] or /emp clear"
+                stop
+        if {_size} is not between 0.25 and 10:
+            send "{@p} &csize has to be 0.25-10"
+            stop
+        # the orb model is a 3 block cube, so it spawns far enough out that you start outside it
+        set {_l} to location 6 meters in front of eye location of player
+        make console execute command "execute at %player% run summon minecraft:item_display %x-coord of {_l}% %y-coord of {_l}% %z-coord of {_l}% {Tags:[""bliss_emp""],item:{id:""minecraft:paper"",count:1,components:{""minecraft:item_model"":""mom:orb""}},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%{_size}%f,%{_size}%f,%{_size}%f]},brightness:{sky:15,block:15},view_range:8f}"
+        send "{@p} emp placed"
+
+on join:
+    wait a second
+    player is online
+    killSky(player)
+    backSky(player)
+
+on quit:
+    killSky(player)

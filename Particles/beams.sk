@@ -1,0 +1,1927 @@
+
+function fluxNums(s: text) :: numbers:
+	loop split {_s} at "|":
+		add loop-value parsed as number to {_n::*}
+	return {_n::*}
+
+function FluxBeamRepairArmor(v: player, amt: number):
+	if {_v}'s helmet is not air:
+		set durability of {_v}'s helmet to durability of {_v}'s helmet + {_amt}
+	if {_v}'s chestplate is not air:
+		set durability of {_v}'s chestplate to durability of {_v}'s chestplate + {_amt}
+	if {_v}'s leggings is not air:
+		set durability of {_v}'s leggings to durability of {_v}'s leggings + {_amt}
+	if {_v}'s boots is not air:
+		set durability of {_v}'s boots to durability of {_v}'s boots + {_amt}
+
+function FluxBeamTrueDamage(p: player, v: entity, h: number):
+	set {-fluxKiller} to {_p}
+	if {_v} is a player:
+		if gamemode of {_v} is creative or spectator:
+			stop
+		set invulnerability time of {_v} to 0 ticks
+		damage {_v} by {_h}
+		stop
+	set invulnerability time of {_v} to 0 ticks
+	damage {_v} by 0.001
+	set {_hp} to health of {_v}
+	if {_hp} <= {_h}:
+		if any:
+			{_v}'s tool is a totem of undying
+			{_v}'s offhand item is a totem of undying
+		then:
+			damage {_v} by 151515
+		else:
+			set health of {_v} to 0
+	else:
+		set health of {_v} to {_hp} - {_h}
+
+function FluxBeam200ArmorDamage(v: entity):
+	if {_v} is not a living entity:
+		stop
+	if {_v}'s helmet is not air:
+		if maximum durability of {_v}'s helmet > 0:
+			set {_armorDurability} to durability of {_v}'s helmet
+			if {_armorDurability} <= 480:
+				set {_v}'s helmet to air
+			else:
+				set durability of {_v}'s helmet to {_armorDurability} - 480
+	if {_v}'s chestplate is not air:
+		if maximum durability of {_v}'s chestplate > 0:
+			set {_armorDurability} to durability of {_v}'s chestplate
+			if {_armorDurability} <= 480:
+				set {_v}'s chestplate to air
+			else:
+				set durability of {_v}'s chestplate to {_armorDurability} - 480
+	if {_v}'s leggings is not air:
+		if maximum durability of {_v}'s leggings > 0:
+			set {_armorDurability} to durability of {_v}'s leggings
+			if {_armorDurability} <= 480:
+				set {_v}'s leggings to air
+			else:
+				set durability of {_v}'s leggings to {_armorDurability} - 480
+	if {_v}'s boots is not air:
+		if maximum durability of {_v}'s boots > 0:
+			set {_armorDurability} to durability of {_v}'s boots
+			if {_armorDurability} <= 480:
+				set {_v}'s boots to air
+			else:
+				set durability of {_v}'s boots to {_armorDurability} - 480
+
+function FluxBeam200WaveDamage(p: player, v: entity):
+	if {_v} is not a living entity:
+		stop
+	if {_v} is {_p}:
+		stop
+	if IsTrusted({_p}, {_v}) is true:
+		stop
+	if {_v} is a player:
+		if gamemode of {_v} is creative or spectator:
+			stop
+	set {-fluxKiller} to {_p}
+	FluxBeamTrueDamage({_p}, {_v}, 8)
+	FluxBeam200ArmorDamage({_v})
+
+function FluxBeamDamage(p: player, v: entity):
+	if {_v} is not a living entity:
+		stop
+	if {_v} is {_p}:
+		stop
+	set {_pUUID} to uuid of {_p}
+	set {_vUUID} to uuid of {_v}
+	if {fluxBandMode::%{_pUUID}%} is "100":
+		if {fluxDmgOpen::%{_pUUID}%} is not true:
+			stop
+		if {fluxDmgHit::%{_pUUID}%::*} contains {_vUUID}:
+			stop
+		add {_vUUID} to {fluxDmgHit::%{_pUUID}%::*}
+	set {_k} to {fluxKineticDMG::%{_pUUID}%}
+	if {_k} is not set:
+		set {_k} to 0
+
+	if {_k} <= 0:
+		set {_h} to 3
+	else if {_k} < 5:
+		set {_h} to 3.5
+	else if {_k} < 11:
+		set {_h} to 4
+	else if {_k} < 20:
+		set {_h} to 4.5
+	else if {_k} < 41:
+		set {_h} to 5
+	else if {_k} < 56:
+		set {_h} to 5.5
+	else if {_k} < 65:
+		set {_h} to 6
+	else if {_k} < 76:
+		set {_h} to 6.5
+	else if {_k} < 85:
+		set {_h} to 7
+	else if {_k} < 200:
+		set {_h} to 7.5
+	else:
+		set {_h} to 8
+
+	if IsTrusted({_p}, {_v}) is true:
+		if {_k} <= 100.1:
+			if {_v} is a player:
+				FluxBeamRepairArmor({_v}, {_k} + 44)
+		stop
+
+	if {_v} is a player:
+		if {fluxBeamHit::%{_pUUID}%::*} contains {_vUUID}:
+			stop
+		add {_vUUID} to {fluxBeamHit::%{_pUUID}%::*}
+
+	FluxBeamTrueDamage({_p}, {_v}, {_h})
+
+on script load:
+	set {-fluxwave::1001::init} to 5
+	set {-fluxwave::1001::outer} to 25
+	set {-fluxwave::1001::iter} to 8
+	set {-fluxwave::1001::step} to 45
+	set {-fluxwave::1001::aoff} to 30
+	set {-fluxwave::1001::yoff} to -90
+	set {-fluxwave::1001::sub::*} to fluxNums("3|3|3|2|3|3|3|2")
+	set {-fluxwave::1001::d::*} to fluxNums("-0.1|-0.2|-0.3|-0.2|0.1|0.2|0.3|0.2")
+	set {-fluxwave::1001::w::*} to fluxNums("1|4|6|8")
+	set {-fluxwave::10011::init} to 6
+	set {-fluxwave::10011::outer} to 25
+	set {-fluxwave::10011::iter} to 8
+	set {-fluxwave::10011::step} to 45
+	set {-fluxwave::10011::aoff} to 30
+	set {-fluxwave::10011::yoff} to -90
+	set {-fluxwave::10011::rod} to true
+	set {-fluxwave::10011::sub::*} to fluxNums("3|3|3|2|3|3|3|2")
+	set {-fluxwave::10011::d::*} to fluxNums("-0.1|-0.2|-0.3|-0.2|0.1|0.2|0.3|0.2")
+	set {-fluxwave::10011::w::*} to fluxNums("1|2|3|4|5|6|7|8")
+	set {-fluxwave::100111::init} to 10
+	set {-fluxwave::100111::outer} to 25
+	set {-fluxwave::100111::iter} to 12
+	set {-fluxwave::100111::step} to 45
+	set {-fluxwave::100111::aoff} to 30
+	set {-fluxwave::100111::yoff} to -90
+	set {-fluxwave::100111::rod} to true
+	set {-fluxwave::100111::sub::*} to fluxNums("3|3|3|3|3|3|3|3")
+	set {-fluxwave::100111::d::*} to fluxNums("-0.1|-0.2|-0.4|-0.1|0.1|0.2|0.3|0.1")
+	set {-fluxwave::100111::w::*} to fluxNums("2|4|5|7|8")
+	set {-fluxwave::1001111::init} to 12
+	set {-fluxwave::1001111::outer} to 25
+	set {-fluxwave::1001111::iter} to 6
+	set {-fluxwave::1001111::step} to 60
+	set {-fluxwave::1001111::aoff} to -30
+	set {-fluxwave::1001111::yoff} to 90
+	set {-fluxwave::1001111::rod} to true
+	set {-fluxwave::1001111::sub::*} to fluxNums("3|3|3|3|3|3|3|3")
+	set {-fluxwave::1001111::d::*} to fluxNums("0.1|0.2|0.3|0.1|-0.1|-0.3|-0.4|-0.2")
+	set {-fluxwave::1001111::w::*} to fluxNums("1|2|3|4|5|6|7|8")
+	set {-fluxwave::10011111::init} to 14
+	set {-fluxwave::10011111::outer} to 40
+	set {-fluxwave::10011111::iter} to 10
+	set {-fluxwave::10011111::step} to 45
+	set {-fluxwave::10011111::aoff} to -30
+	set {-fluxwave::10011111::yoff} to -90
+	set {-fluxwave::10011111::rod} to true
+	set {-fluxwave::10011111::sub::*} to fluxNums("4|4|4|4|4|4|4|4")
+	set {-fluxwave::10011111::d::*} to fluxNums("0.1|0.2|0.3|0.1|-0.1|-0.3|-0.3|-0.2")
+	set {-fluxwave::10011111::w::*} to fluxNums("1|2|3|4|5|6|7|8")
+
+function fluxBeamWave(loc: location, p: player, id: text):
+	set {_pUUID} to uuid of {_p}
+	set {_fluxn} to 1
+	set {_superfkux} to {-fluxwave::%{_id}%::init}
+	set {_outer} to {-fluxwave::%{_id}%::outer}
+	set {_iter} to {-fluxwave::%{_id}%::iter}
+	set {_step} to {-fluxwave::%{_id}%::step}
+	set {_aoff} to {-fluxwave::%{_id}%::aoff}
+	set {_yoff} to {-fluxwave::%{_id}%::yoff}
+	set {_rod} to {-fluxwave::%{_id}%::rod}
+	set {_sub::*} to {-fluxwave::%{_id}%::sub::*}
+	set {_d::*} to {-fluxwave::%{_id}%::d::*}
+	set {_w::*} to {-fluxwave::%{_id}%::w::*}
+	set {_dir} to vector from {_loc} to (location 1 metres in front of {_loc})
+	loop {_outer} times:
+		set {_s} to 0
+		loop 8 times:
+			add 1 to {_s}
+			loop {_sub::%{_s}%} times:
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+				set {_k} to 0
+				loop {_iter} times:
+					add 1 to {_k}
+					set {_angle} to ({_k} * {_step}) + {_aoff}
+					set {_v} to spherical vector radius {_superfkux}, (yaw of {_fluxloc}) + {_yoff}, pitch {_angle}
+					if {_rod} is set:
+						draw 1 end_rod at {_fluxloc} ~ {_v} with extra 0.000000001 with force
+					else:
+						draw 3 sonic_boom at {_fluxloc} ~ {_v} with extra 0.000000001 with force
+				if {_rod} is not set:
+					loop all living entities in radius ({_superfkux} + 2) of {_fluxloc}:
+						if loop-entity is not {_p}:
+							set {_rel} to vector from {_loc} to location of loop-entity
+							set {_fwd} to {_rel} dot {_dir}
+							set {_len} to vector length of {_rel}
+							set {_perp} to sqrt(max(0, ({_len} * {_len}) - ({_fwd} * {_fwd})))
+							if {_fwd} >= {_fluxn} - 0.3:
+								if {_fwd} <= {_fluxn}:
+									if {_perp} <= {_superfkux}:
+										if {_waveHit::*} does not contain loop-entity:
+											add loop-entity to {_waveHit::*}
+											if {_id} is "1001":
+												if {-flux200WaveActive::%{_pUUID}%} is true:
+													FluxBeam200WaveDamage({_p}, loop-entity)
+												else:
+													FluxBeamDamage({_p}, loop-entity)
+											else:
+												FluxBeamDamage({_p}, loop-entity)
+				add 0.3 to {_fluxn}
+				add {_d::%{_s}%} to {_superfkux}
+			if {_w::*} contains {_s}:
+				wait 1 tick
+
+function energyboom1001(loc: location, p: player):
+	fluxBeamWave({_loc}, {_p}, "1001")
+
+function energyboom10011(loc: location, p: player):
+	fluxBeamWave({_loc}, {_p}, "10011")
+
+function energyboom100111(loc: location, p: player):
+	fluxBeamWave({_loc}, {_p}, "100111")
+
+function energyboom1001111(loc: location, p: player):
+	fluxBeamWave({_loc}, {_p}, "1001111")
+
+function energyboom10011111(loc: location, p: player):
+	fluxBeamWave({_loc}, {_p}, "10011111")
+
+function energyboom312(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 120 times:
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+		draw 40 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 4) at {_fluxloc} with offset vector(2 ,2 ,2) with extra 0.000000001 with force
+		add 1.1 to {_fluxn}
+		wait 1 tick
+
+function energyboom313(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 440 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		draw 3 of end_rod at {_fluxloc} with extra 0.03 with force
+
+		add 0.3 to {_fluxn}
+
+function BeamImpact200(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 440 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+		add 0.3 to {_fluxn}
+		loop all entities in radius 3 of {_fluxloc}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					if IsTrusted({_p}, loop-entity) is false:
+						add loop-entity to {_dontdmgagain::*}
+						set {-fluxKiller} to {_p}
+						FluxBeamDamage({_p}, loop-entity)
+					else:
+						FluxBeamDamage({_p}, loop-entity)
+
+function energyboom609(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to 20
+
+	loop 50 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 60
+		set {_iterations} to 6
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.01 to {_superfkux}
+		loop all entities in radius 3 of {_fluxloc}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					if IsTrusted({_p}, loop-entity) is false:
+						add loop-entity to {_dontdmgagain::*}
+						set {-fluxKiller} to {_p}
+
+						FluxBeamDamage({_p}, loop-entity)
+						set durability of loop-entity's helmet to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's chestplate to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's leggings to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's boots to durability of loop-entity's helmet - {-dura}
+					else:
+						FluxBeamDamage({_p}, loop-entity)
+function energyboom609999(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to 20
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.08 to {_superfkux}
+		loop all players in radius 3 of {_pl} ~ {_v}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					add loop-entity to {_dontdmgagain::*}
+					FluxBeamDamage({_p}, loop-entity)
+					if IsTrusted({_p}, loop-entity) is false:
+						set {damaged.%loop-entity's uuid%} to true
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		remove 0.05 from {_superfkux}
+		loop all players in radius 3 of {_pl} ~ {_v}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					add loop-entity to {_dontdmgagain::*}
+					FluxBeamDamage({_p}, loop-entity)
+					if IsTrusted({_p}, loop-entity) is false:
+						set {damaged.%loop-entity's uuid%} to true
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.08 to {_superfkux}
+		loop all players in radius 3 of {_pl} ~ {_v}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					add loop-entity to {_dontdmgagain::*}
+					FluxBeamDamage({_p}, loop-entity)
+					if IsTrusted({_p}, loop-entity) is false:
+						set {damaged.%loop-entity's uuid%} to true
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		remove 0.05 from {_superfkux}
+		loop all players in radius 3 of {_pl} ~ {_v}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					add loop-entity to {_dontdmgagain::*}
+					FluxBeamDamage({_p}, loop-entity)
+					if IsTrusted({_p}, loop-entity) is false:
+						set {damaged.%loop-entity's uuid%} to true
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.08 to {_superfkux}
+		loop all players in radius 3 of {_pl} ~ {_v}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					add loop-entity to {_dontdmgagain::*}
+					FluxBeamDamage({_p}, loop-entity)
+					if IsTrusted({_p}, loop-entity) is false:
+						set {damaged.%loop-entity's uuid%} to true
+	wait 1 tick
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		remove 0.05 from {_superfkux}
+		loop all players in radius 3 of {_pl} ~ {_v}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					add loop-entity to {_dontdmgagain::*}
+					FluxBeamDamage({_p}, loop-entity)
+					if IsTrusted({_p}, loop-entity) is false:
+						set {damaged.%loop-entity's uuid%} to true
+	wait 1 tick
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.08 to {_superfkux}
+		loop all players in radius 3 of {_pl} ~ {_v}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					add loop-entity to {_dontdmgagain::*}
+					FluxBeamDamage({_p}, loop-entity)
+					if IsTrusted({_p}, loop-entity) is false:
+						set {damaged.%loop-entity's uuid%} to true
+	wait 1 tick
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		remove 0.05 from {_superfkux}
+
+function energyboom607(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to 20
+
+	loop 80 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 60
+		set {_iterations} to 6
+		add 1 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with offset vector(0.1,0.1,0.1) with extra 0.000000001 with force
+
+		add 0.2 to {_fluxn}
+		add 0.03 to {_superfkux}
+		loop all entities in radius 3 of {_fluxloc}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					if IsTrusted({_p}, loop-entity) is false:
+						add loop-entity to {_dontdmgagain::*}
+						set {-fluxKiller} to {_p}
+
+						FluxBeamDamage({_p}, loop-entity)
+						set durability of loop-entity's helmet to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's chestplate to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's leggings to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's boots to durability of loop-entity's helmet - {-dura}
+					else:
+						FluxBeamDamage({_p}, loop-entity)
+function BeamImpact(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to 20
+
+	loop 80 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 60
+		set {_iterations} to 6
+		add 1 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+
+		add 0.2 to {_fluxn}
+		add 0.03 to {_superfkux}
+		loop all entities in radius 3 of {_fluxloc}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					if IsTrusted({_p}, loop-entity) is false:
+						add loop-entity to {_dontdmgagain::*}
+						set {-fluxKiller} to {_p}
+
+						FluxBeamDamage({_p}, loop-entity)
+						set durability of loop-entity's helmet to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's chestplate to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's leggings to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's boots to durability of loop-entity's helmet - {-dura}
+					else:
+						FluxBeamDamage({_p}, loop-entity)
+function energyboom6077(loc: location):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to 20
+
+	loop 20 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 6
+		set {_iterations} to 60
+		add 1 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1) at {_fluxloc} ~ {_v} with offset vector({_supervectoirvalue} ,{_supervectoirvalue} ,{_supervectoirvalue}) with extra 0.000000001 with force
+
+		add 0.2 to {_fluxn}
+		add 0.04 to {_superfkux}
+
+	loop 20 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 6
+		set {_iterations} to 60
+		add 1 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1) at {_fluxloc} ~ {_v} with offset vector({_supervectoirvalue} ,{_supervectoirvalue} ,{_supervectoirvalue}) with extra 0.000000001 with force
+
+		add 0.2 to {_fluxn}
+		add 0.04 to {_superfkux}
+
+	loop 20 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 6
+		set {_iterations} to 60
+		add 1 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1) at {_fluxloc} ~ {_v} with offset vector({_supervectoirvalue} ,{_supervectoirvalue} ,{_supervectoirvalue}) with extra 0.000000001 with force
+
+		add 0.2 to {_fluxn}
+		add 0.04 to {_superfkux}
+	wait 1 tick
+
+	loop 20 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 6
+		set {_iterations} to 60
+		add 1 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1) at {_fluxloc} ~ {_v} with offset vector({_supervectoirvalue} ,{_supervectoirvalue} ,{_supervectoirvalue}) with extra 0.000000001 with force
+
+		add 0.2 to {_fluxn}
+		add 0.04 to {_superfkux}
+
+function energyboom654(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to a random number between 1 and 60
+
+	loop 25 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 30
+		set {_iterations} to 12
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+		add 0.4 to {_fluxn}
+		add 0.07 to {_superfkux}
+
+		loop all entities in radius 3 of {_fluxloc}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					if IsTrusted({_p}, loop-entity) is false:
+						add loop-entity to {_dontdmgagain::*}
+						set {-fluxKiller} to {_p}
+
+						FluxBeamDamage({_p}, loop-entity)
+						set durability of loop-entity's helmet to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's chestplate to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's leggings to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's boots to durability of loop-entity's helmet - {-dura}
+					else:
+						FluxBeamDamage({_p}, loop-entity)
+function energyboom65444(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to a random number between 1 and 60
+
+	loop 20 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 90
+		set {_iterations} to 4
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with offset vector(0.1,0.1,0.1) with extra 0.000000001 with force
+
+		add 0.4 to {_fluxn}
+		add 0.07 to {_superfkux}
+
+	loop all entities in radius 3 of {_fluxloc}:
+		if loop-entity is not {_p}:
+			if {_dontdmgagain::*} does not contain loop-entity:
+				if IsTrusted({_p}, loop-entity) is false:
+					add loop-entity to {_dontdmgagain::*}
+					set {-fluxKiller} to {_p}
+
+					FluxBeamDamage({_p}, loop-entity)
+					set durability of loop-entity's helmet to durability of loop-entity's helmet - {-dura}
+					set durability of loop-entity's chestplate to durability of loop-entity's helmet - {-dura}
+					set durability of loop-entity's leggings to durability of loop-entity's helmet - {-dura}
+					set durability of loop-entity's boots to durability of loop-entity's helmet - {-dura}
+				else:
+					FluxBeamDamage({_p}, loop-entity)
+	wait 5 ticks
+	loop {_dontdmgagain::*}:
+		add loop-value to {_dontdmgagain::*}
+
+function energyboom659(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to a random number between 1 and 60
+
+	loop 20 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with offset vector(0.1,0.1,0.1) with extra 0.000000001 with force
+
+		add 0.4 to {_fluxn}
+		add 0.07 to {_superfkux}
+
+		loop all entities in radius 3 of {_fluxloc}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					if IsTrusted({_p}, loop-entity) is false:
+						add loop-entity to {_dontdmgagain::*}
+						set {-fluxKiller} to {_p}
+
+						FluxBeamDamage({_p}, loop-entity)
+						set durability of loop-entity's helmet to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's chestplate to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's leggings to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's boots to durability of loop-entity's helmet - {-dura}
+					else:
+						FluxBeamDamage({_p}, loop-entity)
+function energyboom651(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to a random number between 1 and 60
+
+	loop 12 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 1 end_rod at {_pl} ~ {_v} with offset vector(0.1,0.1,0.1) with extra 0.000000001 with force
+
+		add 0.4 to {_fluxn}
+		add 0.22 to {_superfkux}
+
+	loop all entities in radius 3 of {_fluxloc}:
+		if loop-entity is not {_p}:
+			if {_dontdmgagain::*} does not contain loop-entity:
+				if IsTrusted({_p}, loop-entity) is false:
+					add loop-entity to {_dontdmgagain::*}
+					set {-fluxKiller} to {_p}
+
+					FluxBeamDamage({_p}, loop-entity)
+					set durability of loop-entity's helmet to durability of loop-entity's helmet - 20
+					set durability of loop-entity's chestplate to durability of loop-entity's helmet - 25
+					set durability of loop-entity's leggings to durability of loop-entity's helmet - 25
+					set durability of loop-entity's boots to durability of loop-entity's helmet - 35
+				else:
+					FluxBeamDamage({_p}, loop-entity)
+	wait 5 ticks
+	loop {_dontdmgagain::*}:
+		add loop-value to {_dontdmgagain::*}
+
+function energyboom6544844(loc: location):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 0.5
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to 20
+
+	loop 2 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 15
+		set {_iterations} to 24
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 2 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.2 to {_superfkux}
+
+	loop 3 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 15
+		set {_iterations} to 24
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 4 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.7 to {_superfkux}
+	wait 1 tick
+
+	loop 3 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 15
+		set {_iterations} to 24
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 2 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.5 to {_superfkux}
+
+function energyboom654444(loc: location):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to 20
+
+	loop 2 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 15
+		set {_iterations} to 24
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 2 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.1 to {_superfkux}
+
+	loop 3 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 15
+		set {_iterations} to 24
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 2 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.4 to {_superfkux}
+	wait 1 tick
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 15
+		set {_iterations} to 24
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 2 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.15 to {_superfkux}
+
+function energyboom6544(loc: location):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to 20
+
+	loop 2 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 15
+		set {_iterations} to 24
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 5 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.1 to {_superfkux}
+
+	loop 5 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 15
+		set {_iterations} to 24
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 5 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.5 to {_superfkux}
+	wait 1 tick
+
+	loop 7 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 15
+		set {_iterations} to 24
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 5 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.15 to {_superfkux}
+
+function energyboom60999(loc: location):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.3
+	set {_flusyesye} to 20
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 5 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.1 to {_superfkux}
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 5 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		remove 0.03 from {_superfkux}
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 5 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.1 to {_superfkux}
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 5 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		remove 0.1 from {_superfkux}
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 5 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.1 to {_superfkux}
+	wait 1 tick
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 5 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		remove 0.03 from {_superfkux}
+	wait 1 tick
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 5 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} ~ {_v} with offset vector(0.4 ,0.4 ,0.4) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.15 to {_superfkux}
+	wait 1 tick
+
+	loop 6 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		set {_pl} to {_fluxloc}
+		set {_step} to 45
+		set {_iterations} to 8
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			draw 5 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} ~ {_v} with offset vector(0.3 ,0.3 ,0.3) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		remove 0.01 from {_superfkux}
+
+function energyboom6099(loc: location):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 0.3
+	set {_supervectoirvalue} to 0.15
+	set {_flusyesye} to 20
+
+	loop 49 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		add 0.01 to {_supervectoirvalue}
+		set {_pl} to {_fluxloc}
+		set {_step} to 60
+		set {_iterations} to 1
+		add 5 to {_flusyesye}
+		loop {_iterations} times:
+			set {_angle} to loop-value-2 * {_step} + {_flusyesye}
+			set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+			loop 10 times:
+				draw 4 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 1.5) at {_fluxloc} with offset vector({_supervectoirvalue} ,{_supervectoirvalue} ,{_supervectoirvalue}) with extra 0.000000001 with force
+
+		add 0.8 to {_fluxn}
+		add 0.01 to {_superfkux}
+
+function energyboom314dmg(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 70 times:
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+		add 1 to {_fluxn}
+
+		loop all entities in radius 3 of {_fluxloc}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					if IsTrusted({_p}, loop-entity) is false:
+						add loop-entity to {_dontdmgagain::*}
+						set {-fluxKiller} to {_p}
+
+						FluxBeamDamage({_p}, loop-entity)
+						set durability of loop-entity's helmet to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's chestplate to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's leggings to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's boots to durability of loop-entity's helmet - {-dura}
+					else:
+						FluxBeamDamage({_p}, loop-entity)
+function energyboom314(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 70 times:
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		draw 40 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 2.5) at {_fluxloc} with offset vector(0.5 ,0.5 ,0.5) with extra 0.000000001 with force
+
+		add 1 to {_fluxn}
+
+function energyboom3144dmg(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 80 times:
+		add 1 to {_fluxn}
+		loop all entities in radius 3 of {_fluxloc}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					if IsTrusted({_p}, loop-entity) is false:
+						add loop-entity to {_dontdmgagain::*}
+						set {-fluxKiller} to {_p}
+
+						FluxBeamDamage({_p}, loop-entity)
+						set durability of loop-entity's helmet to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's chestplate to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's leggings to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's boots to durability of loop-entity's helmet - {-dura}
+					else:
+						FluxBeamDamage({_p}, loop-entity)
+function energyboom3144(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 80 times:
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		draw 40 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 2.5) at {_fluxloc} with offset vector(0.7 ,0.7 ,0.7) with extra 0.000000001 with force
+
+		add 1 to {_fluxn}
+
+function energyboom31444dmg(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 80 times:
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+		add 1 to {_fluxn}
+		loop all entities in radius 3 of {_fluxloc}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					if IsTrusted({_p}, loop-entity) is false:
+						add loop-entity to {_dontdmgagain::*}
+						set {-fluxKiller} to {_p}
+
+						FluxBeamDamage({_p}, loop-entity)
+						set durability of loop-entity's helmet to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's chestplate to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's leggings to durability of loop-entity's helmet - {-dura}
+						set durability of loop-entity's boots to durability of loop-entity's helmet - {-dura}
+					else:
+						FluxBeamDamage({_p}, loop-entity)
+	wait 5 ticks
+	loop {_dontdmgagain::*}:
+		add loop-value to {_dontdmgagain::*}
+
+function energyboom31444(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 80 times:
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		draw 40 of dust_color_transition using dustTransition(rgb(94, 215, 255), rgb(255,255,255), 3.5) at {_fluxloc} with offset vector(0.7 ,0.7 ,0.7) with extra 0.000000001 with force
+
+		add 1 to {_fluxn}
+
+function energyboom3155(loc: location):
+
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 250 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		draw 3 of end_rod at {_fluxloc} with extra 0.03 with force
+
+		add 0.3 to {_fluxn}
+
+function energyboom3155dmg(loc: location, p: player):
+
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 250 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+		loop all living entities in radius 3 of {_fluxloc}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					add loop-entity to {_dontdmgagain::*}
+					set {-fluxKiller} to {_p}
+					FluxBeamDamage({_p}, loop-entity)
+
+		draw 3 of end_rod at {_fluxloc} with extra 0.03 with force
+
+		add 0.3 to {_fluxn}
+
+function energyboom315(loc: location):
+
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 230 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+		draw 3 of end_rod at {_fluxloc} with extra 0.03 with force
+
+		add 0.3 to {_fluxn}
+
+function energyboom315dmg(loc: location, p: player):
+
+	set {_fluxn} to 1
+	set {_fluxloc} to {_loc}
+
+	loop 230 times:
+
+		set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+		loop all living entities in radius 3 of {_fluxloc}:
+			if loop-entity is not {_p}:
+				if {_dontdmgagain::*} does not contain loop-entity:
+					add loop-entity to {_dontdmgagain::*}
+					set {-fluxKiller} to {_p}
+					FluxBeamDamage({_p}, loop-entity)
+
+		draw 3 of end_rod at {_fluxloc} with extra 0.03 with force
+
+		add 0.3 to {_fluxn}
+
+function energyboom316(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 1.5
+	loop 40 times:
+		if {fluxShootingBeam.%{_p}'s uuid%} is true:
+			loop 4 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+				loop all living entities in radius 3 of {_fluxloc}:
+					if loop-entity is not {_p}:
+						if {_dontdmgagain::*} does not contain loop-entity:
+							add loop-entity to {_dontdmgagain::*}
+							set {-fluxKiller} to {_p}
+							FluxBeamDamage({_p}, loop-entity)
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 220
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 120
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				remove 0.11 from {_superfkux}
+			wait 1 tick
+
+			loop 2 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+				loop all living entities in radius 3 of {_fluxloc}:
+					if loop-entity is not {_p}:
+						if {_dontdmgagain::*} does not contain loop-entity:
+							add loop-entity to {_dontdmgagain::*}
+							set {-fluxKiller} to {_p}
+							FluxBeamDamage({_p}, loop-entity)
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 220
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 120
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				add 0.21 to {_superfkux}
+
+function energyboom3166(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 1.5
+	loop 40 times:
+		if {fluxShootingBeam.%{_p}'s uuid%} is true:
+
+			loop 2 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 220
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 120
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				add 0.41 to {_superfkux}
+			loop 4 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 220
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 120
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				remove 0.2 from {_superfkux}
+			wait 1 tick
+
+function energyboom31766(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 1.5
+	loop 40 times:
+		if {fluxShootingBeam.%{_p}'s uuid%} is true:
+
+			loop 2 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 220
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 300
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				add 0.41 to {_superfkux}
+			loop 4 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 220
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 300
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				remove 0.2 from {_superfkux}
+			wait 1 tick
+
+function energyboom31666(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 1.5
+	loop 60 times:
+		if {fluxShootingBeam.%{_p}'s uuid%} is true:
+
+			loop 2 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 20
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 240
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				add 0.21 to {_superfkux}
+			loop 4 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 20
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 240
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				remove 0.11 from {_superfkux}
+			wait 1 tick
+
+function energyboom316666(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 1.5
+	loop 60 times:
+		if {fluxShootingBeam.%{_p}'s uuid%} is true:
+
+			loop 2 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 20
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 60
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				add 0.21 to {_superfkux}
+			loop 4 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 20
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 60
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				remove 0.11 from {_superfkux}
+			wait 1 tick
+
+function energyboom317(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 2
+	loop 60 times:
+		if {fluxShootingBeam.%{_p}'s uuid%} is true:
+			loop 4 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+				loop all living entities in radius 3 of {_fluxloc}:
+					if loop-entity is not {_p}:
+						if {_dontdmgagain::*} does not contain loop-entity:
+							add loop-entity to {_dontdmgagain::*}
+							set {-fluxKiller} to {_p}
+							FluxBeamDamage({_p}, loop-entity)
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 220
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 120
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				remove 0.1 from {_superfkux}
+			wait 1 tick
+
+			loop 2 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+				loop all living entities in radius 3 of {_fluxloc}:
+					if loop-entity is not {_p}:
+						if {_dontdmgagain::*} does not contain loop-entity:
+							add loop-entity to {_dontdmgagain::*}
+							set {-fluxKiller} to {_p}
+							FluxBeamDamage({_p}, loop-entity)
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 220
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 120
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				add 0.22 to {_superfkux}
+
+function energyboom318(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 2.5
+	loop 60 times:
+		if {fluxShootingBeam.%{_p}'s uuid%} is true:
+			loop 4 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+				loop all living entities in radius 3 of {_fluxloc}:
+					if loop-entity is not {_p}:
+						if {_dontdmgagain::*} does not contain loop-entity:
+							add loop-entity to {_dontdmgagain::*}
+							set {-fluxKiller} to {_p}
+							FluxBeamDamage({_p}, loop-entity)
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 220
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 120
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				remove 0.1 from {_superfkux}
+			wait 1 tick
+
+			loop 2 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+				loop all living entities in radius 3 of {_fluxloc}:
+					if loop-entity is not {_p}:
+						if {_dontdmgagain::*} does not contain loop-entity:
+							add loop-entity to {_dontdmgagain::*}
+							set {-fluxKiller} to {_p}
+							FluxBeamDamage({_p}, loop-entity)
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 220
+				set {_iterations} to 2
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 120
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_pl} ~ {_v} with extra 0.000000001 with force
+
+				add 0.3 to {_fluxn}
+				add 0.22 to {_superfkux}
+
+function energyBeam100Waves(loc: location, p: player):
+	set {_direction} to vector in direction of {_p}
+	if standard length of {_direction} <= 0.001:
+		stop
+	set {_direction} to normalized {_direction}
+	set {_right} to vector(0 - z component of {_direction}, 0, x component of {_direction})
+	if standard length of {_right} <= 0.001:
+		set {_right} to vector(1, 0, 0)
+	else:
+		set {_right} to normalized {_right}
+	set {_id} to uuid of {_p}
+	set {EnergyBeam100WaveOrigin::%{_id}%} to {_loc} ~ ({_direction} * -0.35)
+	set {EnergyBeam100WaveDirection::%{_id}%} to {_direction}
+	set {EnergyBeam100WaveRight::%{_id}%} to {_right}
+	set {EnergyBeam100WaveSlashOrigin::%{_id}%} to {_loc}
+	set {_slashOne} to ({_direction} * 0.35) + ({_right} * 0.85) + vector(0, 0.28, 0)
+	set {_slashTwo} to ({_direction} * 0.35) + ({_right} * -0.85) + vector(0, -0.22, 0)
+	set {_slashThree} to ({_direction} * -0.80) + ({_right} * 0.28) + vector(0, 0.32, 0)
+	set vector length of {_slashOne} to 1
+	set vector length of {_slashTwo} to 1
+	set vector length of {_slashThree} to 1
+	set {EnergyBeam100WaveSlash::%{_id}%::1} to {_slashOne}
+	set {EnergyBeam100WaveSlash::%{_id}%::2} to {_slashTwo}
+	set {EnergyBeam100WaveSlash::%{_id}%::3} to {_slashThree}
+	set {EnergyBeam100WaveTick::%{_id}%} to 0
+	if {EnergyBeam100WavePlayers::*} does not contain {_p}:
+		add {_p} to {EnergyBeam100WavePlayers::*}
+
+every 1 tick:
+	loop {EnergyBeam100WavePlayers::*}:
+		set {_wavePlayer} to loop-value
+		if {_wavePlayer} is online:
+			set {_waveId} to uuid of {_wavePlayer}
+			add 1 to {EnergyBeam100WaveTick::%{_waveId}%}
+			set {_progress} to {EnergyBeam100WaveTick::%{_waveId}%} / 18
+			if {_progress} > 1:
+				set {_progress} to 1
+			set {_origin} to {EnergyBeam100WaveOrigin::%{_waveId}%}
+			set {_direction} to {EnergyBeam100WaveDirection::%{_waveId}%}
+			set {_right} to {EnergyBeam100WaveRight::%{_waveId}%}
+			loop 3 times:
+				set {_lineIndex} to loop-number
+				set {_slashVector} to {EnergyBeam100WaveSlash::%{_waveId}%::%{_lineIndex}%}
+				if {_slashVector} is set:
+					set {_slashWidth} to 0.20 + ({_progress} * 3.60)
+					set {_slashForward} to 0.35 + ({_progress} * 6.40)
+					set {_slashBulge} to 0.18 + ({_progress} * 0.82)
+					set {_slashPointIndex} to 0
+					loop 25 times:
+						add 1 to {_slashPointIndex}
+						set {_slashAcross} to (({_slashPointIndex} - 1) / 24) * 2 - 1
+						set {_slashCurve} to 1 - ({_slashAcross} * {_slashAcross})
+						set {_slashDistance} to {_slashForward} + ({_slashCurve} * {_slashBulge})
+						set {_slashPoint} to {EnergyBeam100WaveSlashOrigin::%{_waveId}%} ~ ({_direction} * {_slashDistance})
+						set {_slashPoint} to {_slashPoint} ~ ({_slashVector} * ({_slashAcross} * {_slashWidth}))
+						add (sin(({_slashAcross} + 1) * 90) * (0.10 + ({_progress} * 0.34))) to y-coordinate of {_slashPoint}
+						draw 2 of end_rod at {_slashPoint} with extra 0.000000001 with force
+			if {EnergyBeam100WaveTick::%{_waveId}%} >= 18:
+				delete {EnergyBeam100WaveOrigin::%{_waveId}%}
+				delete {EnergyBeam100WaveDirection::%{_waveId}%}
+				delete {EnergyBeam100WaveRight::%{_waveId}%}
+				delete {EnergyBeam100WaveTick::%{_waveId}%}
+				delete {EnergyBeam100WaveSlashOrigin::%{_waveId}%}
+				delete {EnergyBeam100WaveSlash::%{_waveId}%::*}
+				remove {_wavePlayer} from {EnergyBeam100WavePlayers::*}
+		else:
+			set {_waveId} to uuid of {_wavePlayer}
+			delete {EnergyBeam100WaveOrigin::%{_waveId}%}
+			delete {EnergyBeam100WaveDirection::%{_waveId}%}
+			delete {EnergyBeam100WaveRight::%{_waveId}%}
+			delete {EnergyBeam100WaveTick::%{_waveId}%}
+			delete {EnergyBeam100WaveSlashOrigin::%{_waveId}%}
+			delete {EnergyBeam100WaveSlash::%{_waveId}%::*}
+			remove {_wavePlayer} from {EnergyBeam100WavePlayers::*}
+
+function energyboom1002(loc: location, p: player):
+	set {_fluxn} to 1
+	set {_fluxloc} to  {_loc}
+
+	set {_superfkux} to 1
+	loop 35 times:
+		if {fluxShootingBeam.%{_p}'s uuid%} is true:
+			loop 4 times:
+
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+				loop all living entities in radius 3 of {_fluxloc}:
+					if loop-entity is not {_p}:
+						if {_dontdmgagain::*} does not contain loop-entity:
+							add loop-entity to {_dontdmgagain::*}
+							set {-fluxKiller} to {_p}
+							FluxBeamDamage({_p}, loop-entity)
+
+				set {_pl} to {_fluxloc}
+				set {_step} to 2
+				set {_iterations} to 1
+				loop {_iterations} times:
+					set {_angle} to loop-value-3 * {_step} + 30
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 sonic_boom at {_fluxloc} with extra 0.000000001 with force
+					if {fluxBandMode::%{_p}'s uuid%} is "100":
+						draw 32 of dust using dustOption(rgb(94, 215, 255), 1.1) at {_fluxloc} with offset vector(1.35, 1.35, 1.35) with extra 0 with force
+
+				add 0.5 to {_fluxn}
+			wait 1 tick
+
+on script load:
+	set {-fluxbeam::500::init} to 1.7
+	set {-fluxbeam::500::step} to 220
+	set {-fluxbeam::500::off} to 120
+	set {-fluxbeam::500::iter} to 2
+	set {-fluxbeam::500::d::*} to fluxNums("-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02")
+	set {-fluxbeam::500::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::501::init} to 1.5
+	set {-fluxbeam::501::step} to 20
+	set {-fluxbeam::501::off} to 240
+	set {-fluxbeam::501::iter} to 2
+	set {-fluxbeam::501::d::*} to fluxNums("-0.05|-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.14|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02")
+	set {-fluxbeam::501::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::502::init} to 1.5
+	set {-fluxbeam::502::step} to 20
+	set {-fluxbeam::502::off} to 60
+	set {-fluxbeam::502::iter} to 2
+	set {-fluxbeam::502::d::*} to fluxNums("-0.05|-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.14|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02")
+	set {-fluxbeam::502::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::503::init} to 1.5
+	set {-fluxbeam::503::step} to 220
+	set {-fluxbeam::503::off} to 120
+	set {-fluxbeam::503::iter} to 2
+	set {-fluxbeam::503::d::*} to fluxNums("0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02|-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13|-0.1|-0.08|-0.06|-0.04|-0.03")
+	set {-fluxbeam::503::w::*} to fluxNums("2|6|8|12|22|26")
+	set {-fluxbeam::504::init} to 1.7
+	set {-fluxbeam::504::step} to 220
+	set {-fluxbeam::504::off} to 300
+	set {-fluxbeam::504::iter} to 2
+	set {-fluxbeam::504::d::*} to fluxNums("-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02")
+	set {-fluxbeam::504::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::505::init} to 2.5
+	set {-fluxbeam::505::step} to 220
+	set {-fluxbeam::505::off} to 120
+	set {-fluxbeam::505::iter} to 2
+	set {-fluxbeam::505::d::*} to fluxNums("-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02")
+	set {-fluxbeam::505::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::506::init} to 2.5
+	set {-fluxbeam::506::step} to 20
+	set {-fluxbeam::506::off} to 240
+	set {-fluxbeam::506::iter} to 2
+	set {-fluxbeam::506::d::*} to fluxNums("-0.05|-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.14|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02")
+	set {-fluxbeam::506::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::507::init} to 2.5
+	set {-fluxbeam::507::step} to 20
+	set {-fluxbeam::507::off} to 60
+	set {-fluxbeam::507::iter} to 2
+	set {-fluxbeam::507::d::*} to fluxNums("-0.05|-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.14|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02")
+	set {-fluxbeam::507::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::508::init} to 2.5
+	set {-fluxbeam::508::step} to 220
+	set {-fluxbeam::508::off} to 120
+	set {-fluxbeam::508::iter} to 2
+	set {-fluxbeam::508::d::*} to fluxNums("0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02|-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13|-0.1|-0.08|-0.06|-0.04|-0.03")
+	set {-fluxbeam::508::w::*} to fluxNums("2|6|8|12|22|26")
+	set {-fluxbeam::509::init} to 2.5
+	set {-fluxbeam::509::step} to 220
+	set {-fluxbeam::509::off} to 300
+	set {-fluxbeam::509::iter} to 2
+	set {-fluxbeam::509::d::*} to fluxNums("-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04")
+	set {-fluxbeam::509::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::509::noadv26} to true
+	set {-fluxbeam::510::init} to 8
+	set {-fluxbeam::510::step} to 60
+	set {-fluxbeam::510::off} to 30
+	set {-fluxbeam::510::iter} to 6
+	set {-fluxbeam::510::d::*} to fluxNums("-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02")
+	set {-fluxbeam::510::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::511::init} to 11
+	set {-fluxbeam::511::step} to 45
+	set {-fluxbeam::511::off} to 30
+	set {-fluxbeam::511::iter} to 8
+	set {-fluxbeam::511::d::*} to fluxNums("-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02")
+	set {-fluxbeam::511::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::512::init} to 14
+	set {-fluxbeam::512::step} to 60
+	set {-fluxbeam::512::off} to 30
+	set {-fluxbeam::512::iter} to 6
+	set {-fluxbeam::512::d::*} to fluxNums("-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02")
+	set {-fluxbeam::512::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::513::init} to 5
+	set {-fluxbeam::513::step} to 60
+	set {-fluxbeam::513::off} to 30
+	set {-fluxbeam::513::iter} to 6
+	set {-fluxbeam::513::d::*} to fluxNums("-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04")
+	set {-fluxbeam::513::w::*} to fluxNums("9|13|15|19|21|25")
+	set {-fluxbeam::5102::init} to 9
+	set {-fluxbeam::5102::step} to 60
+	set {-fluxbeam::5102::off} to 30
+	set {-fluxbeam::5102::iter} to 6
+	set {-fluxbeam::5102::d::*} to fluxNums("0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02|-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13|-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08")
+	set {-fluxbeam::5102::w::*} to fluxNums("2|4|8|18|22|24")
+	set {-fluxbeam::5112::init} to 11
+	set {-fluxbeam::5112::step} to 45
+	set {-fluxbeam::5112::off} to 30
+	set {-fluxbeam::5112::iter} to 8
+	set {-fluxbeam::5112::d::*} to fluxNums("-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02|-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13")
+	set {-fluxbeam::5112::w::*} to fluxNums("1|5|7|11|13|17")
+	set {-fluxbeam::5132::init} to 5
+	set {-fluxbeam::5132::step} to 45
+	set {-fluxbeam::5132::off} to 30
+	set {-fluxbeam::5132::iter} to 8
+	set {-fluxbeam::5132::d::*} to fluxNums("-0.1|-0.08|-0.06|-0.04|-0.03|0.05|0.06|0.07|0.08|0.09|0.1|0.11|0.12|0.1|0.08|0.06|0.04|0.02|-0.06|-0.07|-0.08|-0.09|-0.1|-0.11|-0.12|-0.13")
+	set {-fluxbeam::5132::w::*} to fluxNums("1|5|7|11|13|17")
+
+function fluxBeamSpiral(loc: location, p: player, id: text):
+	set {_fluxn} to 1
+	set {_superfkux} to {-fluxbeam::%{_id}%::init}
+	set {_step} to {-fluxbeam::%{_id}%::step}
+	set {_off} to {-fluxbeam::%{_id}%::off}
+	set {_iter} to {-fluxbeam::%{_id}%::iter}
+	set {_d::*} to {-fluxbeam::%{_id}%::d::*}
+	set {_w::*} to {-fluxbeam::%{_id}%::w::*}
+	set {_noadv} to {-fluxbeam::%{_id}%::noadv26}
+	loop 20 times:
+		set {_s} to 0
+		loop 26 times:
+			add 1 to {_s}
+			if {fluxShootingBeam.%{_p}'s uuid%} is true:
+				set {_fluxloc} to location {_fluxn} metres in front of {_loc}
+				if {_id} starts with "50":
+					loop all living entities in radius 3 of {_fluxloc}:
+						if loop-entity is not {_p}:
+							if {_dontdmgagain::*} does not contain loop-entity:
+								add loop-entity to {_dontdmgagain::*}
+								set {-fluxKiller} to {_p}
+								FluxBeamDamage({_p}, loop-entity)
+				set {_k} to 0
+				loop {_iter} times:
+					add 1 to {_k}
+					set {_angle} to ({_k} * {_step}) + {_off}
+					set {_v} to spherical vector radius {_superfkux}, yaw of {_fluxloc} - 90, pitch {_angle}
+					draw 1 end_rod at {_fluxloc} ~ {_v} with extra 0.000000001 with force
+				if any:
+					{_s} < 26
+					{_noadv} is not set
+				then:
+					add 0.3 to {_fluxn}
+					if {_d::%{_s}%} is set:
+						add {_d::%{_s}%} to {_superfkux}
+			if {_w::*} contains {_s}:
+				wait 1 tick
+
+function energyboom500(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "500")
+
+function energyboom501(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "501")
+
+function energyboom502(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "502")
+
+function energyboom503(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "503")
+
+function energyboom504(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "504")
+
+function energyboom505(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "505")
+
+function energyboom506(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "506")
+
+function energyboom507(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "507")
+
+function energyboom508(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "508")
+
+function energyboom509(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "509")
+
+function energyboom510(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "510")
+
+function energyboom511(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "511")
+
+function energyboom512(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "512")
+
+function energyboom513(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "513")
+
+function energyboom5102(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "5102")
+
+function energyboom5112(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "5112")
+
+function energyboom5132(loc: location, p: player):
+	fluxBeamSpiral({_loc}, {_p}, "5132")

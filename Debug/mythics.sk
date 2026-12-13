@@ -1,0 +1,39 @@
+command /modeldata [<number>]:
+	permission: op
+	trigger:
+		give player 1 prismarine shard with custom model data arg-1
+
+
+command /modeldata2 [<number>]:
+	permission: op
+	trigger:
+		give player 1 of repeating command block with custom model data arg-1
+
+command /modeldata3 [<number>]:
+	permission: op
+	trigger:
+		give player 1 of echo shard with custom model data arg-1
+
+command /shade4:
+	trigger:
+		execute console command "summon item_display ~ ~ ~ {transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[-92f,-92f,-92f]},item:{id:""minecraft:leather_horse_armor"",count:1,components:{""minecraft:item_model"":""skyboxengine:model_shader_1""}}}"
+
+command /shadeoff:
+	permission: op
+	trigger:
+		execute console command "kill @e[type=item_display]"
+
+
+
+#function blissPoint(l: location):
+#	spawn item display at {_l}
+#	set {_e} to last spawned entity
+#	set the item of {_e} to paper with custom model data 571
+#	set display scale of {_e} to vector(8, 8, 8)
+#	set view range of {_e} to 20
+#	set block light override of {_e} to 15
+#	set scale of {_e} to vector(8, 8, 8)
+#	set sky light override of {_e} to 15
+# set left transformation rotation of {_e} to quaternion(1, 1, 1, 1)
+
+

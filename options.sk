@@ -1,0 +1,127 @@
+# Made by Smp Remakers And EvokerCord
+#- discord.gg/evokercord
+on load:
+	# Default: false
+	# For accuracy: true
+	set {-Options::MultipleGems} to true
+
+	# Accuracy Stuff
+#[-----------------(Gems Config)----------------]
+	# Speed Gem
+
+	# Speed Gem Gives dolphin Grace when you remove boots
+	# For Accuracy: false
+	set {-speed::dolphingrace} to true
+
+	# Strength Gem
+
+	# Strength Gem Tracks using item tag plugin [if  true] or else it will use player heads to track
+	# For Accuracy: false
+	set {-strength::bountyhunter::itemtagtrack} to true
+
+	# For Accuracy: false
+	# This ability was removed by bliss smp in progression 3
+	set {-strength::bloodthorns} to true
+
+	# Fire Gem
+	# For Accuracy: false
+	# This ability was removed by bliss smp in progression 4
+	set {-fire::shower} to true
+
+	#Flux Gem
+	# Whether for the ground ability for flux gem to work with normal entities that aren't players
+	# For accuracy: false
+	set {-Options::FluxGroundForNonPlayers} to true
+
+	# Gold Gem
+	set {-Gold::Effects::INV} to false
+	# True = gold gem gives effect even when it's in your inventory
+	# Enable only if you have a good server, as this can cause lag if you have a lot of players with gold gem
+
+
+	set {-Options::GoldGem::LockVictimGem} to false
+	# Gold Gem harvest without selecting the victim using /victim
+
+	# Whether for the ground ability for flux gem to work with normal entities that aren't players
+	# For accuracy: false
+	set {-Options::FluxGroundDamage} to true
+
+
+#[----------------------(Discord Webhook)----------------]
+	# Set "your discord webhook url" to your webhook's URL to enable discord webhook for the server
+	set {-webhook} to "Your Discord Webhook Url"
+
+
+#[-----------------(Restriction Config)----------------]
+
+# Mace | Dragon Egg: In Containors (exluding grindstone and enchanting table)
+# True = Allow In Containors
+# False = Disallow In Containors [Accurate]
+	set {-mace::crafting} to false
+	set {-mace::gui} to false
+	set {-dragon::egggui} to false
+	set {-protect::normal::villager} to false #Protects normmal villagers [true = enable]
+	# BLiss Progression System Enchantment Limits [enable/disable]
+	# For Accuracy : True
+	set {-prog::enchant::limits} to true
+
+
+# Server Motd
+	# For accuracy : true
+	set {BlissMotd} to false
+
+# [--------------Server Motd------------------]
+
+on server list ping:
+	if {BlissMotd} is true:
+		set {_line1} to minimessage from "<gradient:#E43A96:#FF81C5>ʙʟɪѕѕ ѕᴍ</gradient><gradient:#FF81C5:#FFFFFF>ᴘ →</gradient><gradient:#FFFFFF:#FF93E2> </gradient><gradient:#FF93E2:#FF93E2>ᴄʜᴀᴘᴛᴇʀ 3</gradient>"
+		set {_line2} to minimessage from "<gradient:#64F5E3:#8EC6F3>ʀᴜɴ ᴡʜɪ</gradient><gradient:#8EC6F3:#C9E4DE>ʟᴇ ʏᴏᴜ ᴄᴀɴ</gradient>"
+		set the motd to "%{_line1}% %nl%%{_line2}%"
+
+on craft:
+	if event-item is mace:
+		if {-mace::crafting} is not true:
+			cancel event
+			send "<##FF686F>❌ <##C7C7C7>You cannot craft this item!" to player
+
+on crafter craft:
+	if recipe result is mace:
+		if {-mace::crafting} is not true:
+			cancel event
+
+
+on damage:
+	if victim is villager:
+		if {-protect::normal::villager} is not true:
+			stop
+		set {_n} to "%name of victim%"
+		if {_n} contains "DukeDennis":
+			stop
+		else if {_n} contains "DarrenWatkins":
+			stop
+		else if {_n} contains "KaiCenat":
+			stop
+		else:
+			cancel event
+
+	# Some extra options for the server, these are not required to be changed but can be changed if you want to customize your server more
+	set {-Options::Merged::UsePlayerEnergy} to true
+	set {-Options::Merged::Energy} to 5
+	set {-Options::Merged::CanBreak} to false
+	set {-Options::Merged::Reach} to 5
+	set {-Options::GoldGem::LockVictimGem} to false
+	set {-Options::Fireball::Trail} to true
+	set {-Options::Fireball::ExplosionFX} to true
+	set {-Options::Fireball::BreakBlocks} to true
+	set {-Vows::trade::enabled} to true
+	set {-Vows::trade::range} to 10         
+	set {-Vows::trade::ritual} to 4          
+	set {-Vows::trade::timeout} to 30        
+	set {-Vows::trade::announce} to false   
+	set {-Vows::link::enabled} to true
+	set {-Vows::link::range} to 0
+	set {-Vows::link::effects} to true
+	set {-Vows::link::shareddeath} to true
+	set {-Vows::hotbar::enabled} to true
+	set {-Vows::hotbar::range} to 0
+	set {-Vows::prophet::limit} to 1

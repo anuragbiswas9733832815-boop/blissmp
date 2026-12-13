@@ -1,0 +1,2669 @@
+import:
+	java.time.Duration
+	java.lang.System
+	org.bukkit.Particle
+	java.lang.String
+	org.bukkit.event.inventory.InventoryClickEvent
+	org.bukkit.inventory.PlayerInventory
+	org.bukkit.entity.Fireball
+	org.bukkit.util.Vector
+	org.bukkit.Location
+	org.bukkit.potion.PotionEffect
+	org.bukkit.potion.PotionEffectType
+	org.bukkit.Material
+	org.bukkit.block.data.BlockData
+	org.bukkit.block.Block
+	org.bukkit.block.data.Waterlogged
+	org.bukkit.event.world.GenericGameEvent
+	org.bukkit.Bukkit
+	com.hyperdondon.glowingEntitiesLib.GlowingEntitiesLib
+	org.bukkit.ChatColor
+
+
+function Format(num: number) :: string:
+	if mod({_num}, 1) = 0:
+		return "%{_num}%.0"
+	else:
+		return "%{_num}%"
+
+function blissHasRestrictedMythic(p: player) :: boolean:
+	set {_pUUID} to uuid of {_p}
+	loop all items in {_p}'s inventory:
+		if isMythical(loop-item) is true:
+			return true
+
+	if {Mythical::%{_pUUID}%} is true:
+		if {Gem::%{_pUUID}%} is set:
+			if isMythical({Gem::%{_pUUID}%}) is true:
+				return true
+	return false
+
+on inventory click:
+	if event-item is a prismarine shard:
+		if {-trading::%player's uuid%} is true:
+			cancel event
+
+on drop:
+	if IsGem(event-item) is true:
+		cancel event
+
+on inventory click:
+	if IsGem(event-item) is true:
+		if {-trading::%player's uuid%} is true:
+			cancel event
+
+
+function TradingGem(p: player):
+	set {_pUUID} to uuid of {_p}
+	loop all items in {_p}'s inventory:
+		if IsGem(loop-item) is true:
+			set {_ggg} to getGem(loop-item)
+			set {_t} to getTier(loop-item)
+			set {_energy} to {-atenergy::%{_pUUID}%}
+			remove {_ggg} from {gemnames::%{_pUUID}%::*}
+			set {_getGem} to random element out of {gemnames::%{_pUUID}%::*}
+			set loop-value to {-gem::%{_getGem}%::%{_t}%::%{_energy}%}
+	play sound "entity.player.levelup" to {_p}
+	loop all items in {_p}'s inventory:
+		set {_currentGem} to getGem(loop-value)
+		if {_currentGem} is "astra":
+			set {_gem} to "<##A01FFF>&lᴀsᴛʀᴀ"
+		else if {_currentGem} is "wealth":
+			set {_gem} to "<##0EC912>&lᴡᴇᴀʟᴛʜ"
+		else if {_currentGem} is "puff":
+			set {_gem} to "<##EFEFEF>&lᴘᴜғғ"
+		else if {_currentGem} is "speed":
+			set {_gem} to "<##FEFD17>&lsᴘᴇᴇᴅ"
+		else if {_currentGem} is "life":
+			set {_gem} to "<##FE04B4>&lʟɪғᴇ"
+		else if {_currentGem} is "strength":
+			set {_gem} to "<##F10103>&lsᴛʀᴇɴɢᴛʜ"
+		else if {_currentGem} is "flux":
+			set {_gem} to "<##5ED7FF>&lғʟᴜx"
+		else if {_currentGem} is "fire":
+			set {_gem} to "<##FE8120>&lғɪʀᴇ"
+	send "<##FFD773>🔮 <##A4FEF1>You have traded your current gem to %{_gem}%" to {_p}
+	set {-energyrequired::%{_pUUID}%} to 0
+	set {gemnames::%{_pUUID}%::*} to "strength", "fire", "speed", "wealth", "flux", "astra", "puff", "life"
+
+
+function BlissDisplayOrb(loc: location):
+	spawn item display at {_loc} ~ vector(0, 8, 0):
+		set {_orbFix} to entity
+	set billboard of {_orbFix} to center
+	set item of {_orbFix} to paper with custom model data 571
+	set scale of {_orbFix} to vector(8, 8, 8)
+	set teleport duration of {_orbFix} to 1 tick
+	set {BlissPointEntity} to {_orbFix}
+
+function activateBlissPoint():
+	if {PedestalLoc} is not set:
+		stop
+	set {BlissPointActive} to false
+	if {BlissPointEntity} is set:
+		if {BlissPointEntity} is alive:
+			kill {BlissPointEntity}
+	delete {BlissPointEntity}
+	loop all entities in world of {PedestalLoc}:
+		if loop-entity is an item display:
+			if loop-entity has scoreboard tag "bliss_orb":
+				kill loop-entity
+			else if loop-entity has scoreboard tag "blisspoint":
+				kill loop-entity
+	set {_centerLoc} to {PedestalLoc}
+	set x-coordinate of {_centerLoc} to floor(x-coordinate of {_centerLoc}) + 0.5
+	set z-coordinate of {_centerLoc} to floor(z-coordinate of {_centerLoc}) + 0.5
+	set {_orbLoc} to location 5.5 blocks above {_centerLoc}
+	set {BlissPointLoc} to {_orbLoc}
+	set {BlissPointCurrentLoc} to {_orbLoc}
+	set {BlissPointBobPhase} to 0
+	set {BlissPointBobHeight} to 0.22
+	set {BlissPointBobSpeed} to 1.5
+	set {BlissPointDetectionRadius} to 2
+	set {BlissPointDetectionRadiusSquared} to 4
+	set {BlissOrbitSpeed} to 1.7
+	loop 8 times:
+		set {_i} to loop-number
+		set {BlissOrbitPhase::%{_i}%} to random number between 0 and 359
+		set {_dir} to random integer between 1 and 2
+		if {_dir} is 1:
+			set {BlissOrbitDirection::%{_i}%} to 1
+		else:
+			set {BlissOrbitDirection::%{_i}%} to -1
+		set {BlissOrbitRadius::%{_i}%} to 4.7
+		set {BlissOrbitPlaneYaw::%{_i}%} to random number between 0 and 359
+		set {BlissOrbitPlaneTilt::%{_i}%} to random number between 28 and 68
+		set {BlissOrbitCosYaw::%{_i}%} to cos({BlissOrbitPlaneYaw::%{_i}%})
+		set {BlissOrbitSinYaw::%{_i}%} to sin({BlissOrbitPlaneYaw::%{_i}%})
+		set {BlissOrbitCosTilt::%{_i}%} to cos({BlissOrbitPlaneTilt::%{_i}%})
+		set {BlissOrbitSinTilt::%{_i}%} to sin({BlissOrbitPlaneTilt::%{_i}%})
+	set {_x} to x-coordinate of {_orbLoc}
+	set {_y} to y-coordinate of {_orbLoc}
+	set {_z} to z-coordinate of {_orbLoc}
+	set {_environment} to environment of world of {_orbLoc}
+	set {_dimension} to "minecraft:overworld"
+	if {_environment} is nether (environment):
+		set {_dimension} to "minecraft:the_nether"
+	else if {_environment} is the end (environment):
+		set {_dimension} to "minecraft:the_end"
+	execute console command "minecraft:execute in %{_dimension}% positioned %{_x}% %{_y}% %{_z}% run summon minecraft:item_display ~ ~ ~ {Tags:[""bliss_orb"",""blisspoint"",""bliss_orb_apply""],item:{id:""minecraft:paper"",count:1,components:{""minecraft:item_model"":""skyboxes:sky_2"",""minecraft:custom_model_data"":{colors:[8454143]}}},brightness:{sky:15,block:15},transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[3f,3f,3f]}}"
+	execute console command "minecraft:execute in %{_dimension}% positioned %{_x}% %{_y}% %{_z}% run data merge entity @e[type=minecraft:item_display,tag=bliss_orb_apply,limit=1] {view_range:18.0f}"
+	loop all entities in world of {_orbLoc}:
+		if loop-entity is an item display:
+			if loop-entity has scoreboard tag "bliss_orb_apply":
+				set {BlissPointEntity} to loop-entity
+				remove "bliss_orb_apply" from scoreboard tags of loop-entity
+	if {BlissPointEntity} is set:
+		set teleport duration of {BlissPointEntity} to 2 ticks
+		set interpolation duration of {BlissPointEntity} to 3 ticks
+	set {BlissPointActive} to true
+
+function deactivateBlissPoint():
+	if {BlissPointEntity} is set:
+		if {BlissPointEntity} is alive:
+			kill {BlissPointEntity}
+	execute console command "minecraft:kill @e[type=minecraft:item_display,tag=bliss_orb]"
+	delete {BlissPointEntity}
+	delete {BlissPointLoc}
+	delete {BlissPointCurrentLoc}
+	delete {BlissPointBobPhase}
+	delete {BlissPointBobHeight}
+	delete {BlissPointBobSpeed}
+	delete {BlissPointDetectionRadius}
+	delete {BlissPointDetectionRadiusSquared}
+	delete {BlissPointActive}
+	delete {BlissOrbitSpeed}
+	loop 8 times:
+		set {_i} to loop-number
+		delete {BlissOrbitPhase::%{_i}%}
+		delete {BlissOrbitDirection::%{_i}%}
+		delete {BlissOrbitRadius::%{_i}%}
+		delete {BlissOrbitPlaneYaw::%{_i}%}
+		delete {BlissOrbitPlaneTilt::%{_i}%}
+		delete {BlissOrbitCosYaw::%{_i}%}
+		delete {BlissOrbitSinYaw::%{_i}%}
+		delete {BlissOrbitCosTilt::%{_i}%}
+		delete {BlissOrbitSinTilt::%{_i}%}
+	loop {BlissPointGlidingPlayers::*}:
+		set {_glider} to loop-value
+		set {_gliderId} to uuid of {_glider}
+		if {_glider} is online:
+			if gliding state of {_glider} is true:
+				set gliding state of {_glider} to false
+			set {noFallDamage::%{_gliderId}%} to false
+		delete {BlissPointGliding::%{_gliderId}%}
+		delete {BlissFlightAnimation::%{_gliderId}%}
+		delete {BlissFlightLandedAt::%{_gliderId}%}
+		delete {BlissTrailStart::%{_gliderId}%}
+	delete {BlissPointGlidingPlayers::*}
+	delete {BlissPointJumpPending::*}
+	delete {BlissPointJumpPendingPlayers::*}
+
+function BlissPointOrbit(loc: location):
+	loop 8 times:
+		set {_i} to loop-number
+		add ({BlissOrbitDirection::%{_i}%} * {BlissOrbitSpeed}) to {BlissOrbitPhase::%{_i}%}
+		if {BlissOrbitPhase::%{_i}%} >= 360:
+			remove 360 from {BlissOrbitPhase::%{_i}%}
+		if {BlissOrbitPhase::%{_i}%} < 0:
+			add 360 to {BlissOrbitPhase::%{_i}%}
+		set {_phase} to {BlissOrbitPhase::%{_i}%}
+		set {_planeYaw} to {BlissOrbitPlaneYaw::%{_i}%}
+		set {_planeTilt} to {BlissOrbitPlaneTilt::%{_i}%}
+		set {_radius} to {BlissOrbitRadius::%{_i}%}
+		if {BlissOrbitCosYaw::%{_i}%} is not set:
+			set {BlissOrbitCosYaw::%{_i}%} to cos({_planeYaw})
+			set {BlissOrbitSinYaw::%{_i}%} to sin({_planeYaw})
+			set {BlissOrbitCosTilt::%{_i}%} to cos({_planeTilt})
+			set {BlissOrbitSinTilt::%{_i}%} to sin({_planeTilt})
+		set {_cosPhase} to cos({_phase})
+		set {_sinPhase} to sin({_phase})
+		set {_cosYaw} to {BlissOrbitCosYaw::%{_i}%}
+		set {_sinYaw} to {BlissOrbitSinYaw::%{_i}%}
+		set {_cosTilt} to {BlissOrbitCosTilt::%{_i}%}
+		set {_sinTilt} to {BlissOrbitSinTilt::%{_i}%}
+		set {_x} to {_radius} * (({_cosPhase} * {_cosYaw}) - ({_sinPhase} * {_sinYaw} * {_sinTilt}))
+		set {_y} to {_radius} * {_sinPhase} * {_cosTilt}
+		set {_z} to {_radius} * (({_cosPhase} * {_sinYaw}) + ({_sinPhase} * {_cosYaw} * {_sinTilt}))
+		set {_v} to vector({_x}, {_y}, {_z})
+		if {_i} is 1:
+			make 1 of dust using dustOption(rgb(50, 255, 120), 1.4) at {_loc} ~ {_v}
+		else if {_i} is 2:
+			make 1 of dust using dustOption(rgb(255, 50, 50), 1.4) at {_loc} ~ {_v}
+		else if {_i} is 3:
+			make 1 of dust using dustOption(rgb(180, 70, 255), 1.4) at {_loc} ~ {_v}
+		else if {_i} is 4:
+			make 1 of dust using dustOption(rgb(255, 230, 60), 1.4) at {_loc} ~ {_v}
+		else if {_i} is 5:
+			make 1 of dust using dustOption(rgb(80, 190, 255), 1.4) at {_loc} ~ {_v}
+		else if {_i} is 6:
+			make 1 of dust using dustOption(rgb(255, 90, 205), 1.4) at {_loc} ~ {_v}
+		else if {_i} is 7:
+			make 1 of dust using dustOption(rgb(255, 130, 25), 1.4) at {_loc} ~ {_v}
+		else:
+			make 1 of dust using dustOption(rgb(255, 255, 255), 1.4) at {_loc} ~ {_v}
+
+function teleportAnimation(p: player):
+	set {_pUUID} to uuid of {_p}
+	set {noFallDamage::%{_pUUID}%} to true
+	set gliding of {_p} to true
+	play sound "minecraft:entity.firework_rocket.twinkle" with volume 1 with pitch 1 at {_p}
+	set {_loc} to location of {_p}
+	send title component mini message from "<#FFF04D><font:ult_effects:fullscreen_front>" to {_p} for 0.2 seconds
+	expand(location 0.1 blocks above {_p})
+	draw 25 lava particle at {_p} with offset vector(0.2, 0.2, 0.2) with extra 0.1
+	loop 7 times:
+		set {_rx} to (loop-number * 2) - 7
+		set {_ry} to 6
+		set {_rz} to random number between -4 and 4
+		generateLightning(location of {_p}, location of {_p} ~ vector({_rx}, {_ry}, {_rz}))
+	send title component mini message from "<#FFE061><font:ult_effects:fullscreen_front>" to {_p} for 0.5 seconds
+	set {BlissFlightAnimation::%{_pUUID}%} to true
+	delete {BlissFlightLandedAt::%{_pUUID}%}
+	remove {_p} from {BlissFlightCleanupPlayers::*}
+
+function generateLightning(start: location, end: location):
+	if distance between {_start} and {_end} <= 2:
+		set {_v} to vector from {_start} to {_end}
+		set vector length of {_v} to 0.25
+		set {_steps} to floor((distance between {_start} and {_end}) / 0.25)
+		set {_cur} to {_start}
+		loop {_steps} times:
+			set {_cur} to {_cur} ~ {_v}
+			make 1 of end_rod at {_cur} with extra 0 with force
+			make 1 of end_rod at {_cur} with offset vector(0.1, 0, 0.1) with extra 0 with force
+	else:
+		set {_toEnd} to vector from {_start} to {_end}
+		set {_unit} to {_toEnd}
+		set vector length of {_unit} to 1
+		set {_mid} to {_start} ~ {_unit}
+		set {_jitter} to vector((random number between -1 and 1), (random number between -2 and 1), (random number between -1 and 1))
+		set {_mid} to {_mid} ~ {_jitter}
+		set {_v2} to vector from {_start} to {_mid}
+		set vector length of {_v2} to 0.25
+		set {_steps2} to floor((distance between {_start} and {_mid}) / 0.25)
+		set {_cur} to {_start}
+		loop {_steps2} times:
+			set {_cur} to {_cur} ~ {_v2}
+			make 1 of end_rod at {_cur} with extra 0 with force
+			make 1 of end_rod at {_cur} with offset vector(0.1, 0, 0.1) with extra 0 with force
+		generateLightning({_mid}, {_end})
+
+on quit:
+	set {noFallDamage::%uuid of player%} to false
+	delete {BlissFlightAnimation::%uuid of player%}
+	delete {BlissFlightLandedAt::%uuid of player%}
+	delete {BlissPointGliding::%uuid of player%}
+	remove player from {BlissFlightCleanupPlayers::*}
+	delete {BlissPointJumpPending::%uuid of player%}
+	delete {BlissTrailStart::%uuid of player%}
+	remove player from {BlissPointGlidingPlayers::*}
+	remove player from {BlissPointJumpPendingPlayers::*}
+
+on jump:
+	if {BlissPointActive} is true:
+		set {_pointLoc} to {BlissPointCurrentLoc}
+		if {_pointLoc} is not set:
+			set {_pointLoc} to {BlissPointLoc}
+		if {_pointLoc} is set:
+			if world of player is world of {_pointLoc}:
+				set {_playerLoc} to location of player
+				set {_dx} to (x-coordinate of {_playerLoc}) - (x-coordinate of {_pointLoc})
+				set {_dz} to (z-coordinate of {_playerLoc}) - (z-coordinate of {_pointLoc})
+				set {_distanceSquared} to ({_dx} * {_dx}) + ({_dz} * {_dz})
+				if {_distanceSquared} <= {BlissPointDetectionRadiusSquared}:
+					set {_jumpId} to uuid of player
+					if {BlissPointJumpPending::%{_jumpId}%} is not set:
+						set {BlissPointJumpPending::%{_jumpId}%} to true
+						add player to {BlissPointJumpPendingPlayers::*}
+
+
+every 1 tick:
+	if {BlissPointActive} is true:
+		set {_orbLoc} to {BlissPointLoc}
+		if {_orbLoc} is set:
+			add {BlissPointBobSpeed} to {BlissPointBobPhase}
+			if {BlissPointBobPhase} >= 360:
+				remove 360 from {BlissPointBobPhase}
+			set {_bobLoc} to {_orbLoc}
+			add (sin({BlissPointBobPhase}) * {BlissPointBobHeight}) to y-coordinate of {_bobLoc}
+			if {BlissPointEntity} is set:
+				if {BlissPointEntity} is alive:
+					teleport {BlissPointEntity} to {_bobLoc}
+			set {BlissPointCurrentLoc} to {_orbLoc}
+			BlissPointOrbit({_orbLoc})
+			set {_endLoc} to {_orbLoc}
+			add random number between -0.6 and 0.6 to x-coordinate of {_endLoc}
+			add random number between -0.6 and 0.6 to y-coordinate of {_endLoc}
+			add random number between -0.6 and 0.6 to z-coordinate of {_endLoc}
+			draw 1 of end rod at {_endLoc} with extra 0.38
+			if {BlissPointJumpPendingPlayers::*} is set:
+				loop {BlissPointJumpPendingPlayers::*}:
+					set {_candidate} to loop-value
+					set {_jumpId} to uuid of {_candidate}
+					if {_candidate} is online:
+						if world of {_candidate} is world of {_orbLoc}:
+							if {BlissPointJumpPending::%{_jumpId}%} is true:
+								set {_candidateLoc} to location of {_candidate}
+								set {_dx} to (x-coordinate of {_candidateLoc}) - (x-coordinate of {_orbLoc})
+								set {_dz} to (z-coordinate of {_candidateLoc}) - (z-coordinate of {_orbLoc})
+								set {_distanceSquared} to ({_dx} * {_dx}) + ({_dz} * {_dz})
+								if {_distanceSquared} <= {BlissPointDetectionRadiusSquared}:
+									if {BlissPointGliding::%{_jumpId}%} is not set:
+										set {_launch} to location of {_candidate}
+										add 250 to y-coordinate of {_launch}
+										teleport {_candidate} to {_launch}
+										play sound "entity.firework_rocket.large_blast" with volume 1 and pitch 1 at {_candidate}
+										set velocity of {_candidate} to vector(0, -0.1, 0)
+										set gliding state of {_candidate} to true
+										set {BlissPointGliding::%{_jumpId}%} to true
+										add {_candidate} to {BlissPointGlidingPlayers::*}
+										set {BlissTrailStart::%{_jumpId}%} to now
+										set {_blastLoc} to location of {_candidate}
+										play sound "block.respawn_anchor.deplete" with volume 0.8 and pitch 2 at {_blastLoc}
+										teleportAnimation({_candidate})
+									delete {BlissPointJumpPending::%{_jumpId}%}
+									remove {_candidate} from {BlissPointJumpPendingPlayers::*}
+								else:
+									delete {BlissPointJumpPending::%{_jumpId}%}
+									remove {_candidate} from {BlissPointJumpPendingPlayers::*}
+							else:
+								delete {BlissPointJumpPending::%{_jumpId}%}
+								remove {_candidate} from {BlissPointJumpPendingPlayers::*}
+						else:
+							delete {BlissPointJumpPending::%{_jumpId}%}
+							remove {_candidate} from {BlissPointJumpPendingPlayers::*}
+					else:
+						delete {BlissPointJumpPending::%{_jumpId}%}
+						remove {_candidate} from {BlissPointJumpPendingPlayers::*}
+			loop {BlissPointGlidingPlayers::*}:
+				set {_gp} to loop-value
+				set {_gpId} to uuid of {_gp}
+				if {_gp} is online:
+					if {_gp} is on ground:
+						set gliding state of {_gp} to false
+						delete {BlissPointGliding::%{_gpId}%}
+						if {BlissFlightAnimation::%{_gpId}%} is true:
+							delete {BlissFlightAnimation::%{_gpId}%}
+							send title " " to {_gp}
+							set {BlissFlightLandedAt::%{_gpId}%} to now
+							add {_gp} to {BlissFlightCleanupPlayers::*}
+						remove {_gp} from {BlissPointGlidingPlayers::*}
+					else:
+						set gliding state of {_gp} to true
+						if {BlissFlightAnimation::%{_gpId}%} is true:
+							draw 1 dust using dustOption(white, 1) at {_gp}
+						if {BlissTrailStart::%{_gpId}%} is set:
+							if difference between now and {BlissTrailStart::%{_gpId}%} is less than 3 seconds:
+								draw 1 dust using dustOption(white, 1) at {_gp}
+							else:
+								delete {BlissTrailStart::%{_gpId}%}
+				else:
+					delete {BlissPointGliding::%{_gpId}%}
+					delete {BlissFlightAnimation::%{_gpId}%}
+					delete {BlissFlightLandedAt::%{_gpId}%}
+					delete {BlissTrailStart::%{_gpId}%}
+					delete {noFallDamage::%{_gpId}%}
+					remove {_gp} from {BlissPointGlidingPlayers::*}
+	else:
+		delete {BlissPointCurrentLoc}
+	if {BlissFlightCleanupPlayers::*} is set:
+		loop {BlissFlightCleanupPlayers::*}:
+			set {_cleanupPlayer} to loop-value
+			set {_cleanupId} to uuid of {_cleanupPlayer}
+			if {_cleanupPlayer} is online:
+				if {BlissFlightLandedAt::%{_cleanupId}%} is set:
+					if difference between now and {BlissFlightLandedAt::%{_cleanupId}%} is greater than or equal to 1 second:
+						set {noFallDamage::%{_cleanupId}%} to false
+						delete {BlissFlightLandedAt::%{_cleanupId}%}
+						remove {_cleanupPlayer} from {BlissFlightCleanupPlayers::*}
+			else:
+				delete {noFallDamage::%{_cleanupId}%}
+				delete {BlissFlightLandedAt::%{_cleanupId}%}
+				remove {_cleanupPlayer} from {BlissFlightCleanupPlayers::*}
+
+
+on right click:
+	if target entity of player is not set:
+		if all:
+			{-trading::%player's uuid%} is not set
+			name of player's held item contains "<##E9C2FF>&lᴛʀᴀᴅᴇʀ"
+			{NoTrader::%player's uuid%} is not set
+		then:
+			cancel event
+			if blissHasRestrictedMythic(player) is true:
+				send "You have a mythic gem, you can't trade it" to player
+				stop
+			set {_h} to player's held item
+			cancel event
+			if {-trading::%player's uuid%} is not true:
+				set {-trading::%player's uuid%} to true
+				remove 1 of {_h} from player's inventory
+				set {-gemnames::%player's uuid%::*} to "strength", "fire", "speed", "wealth", "flux", "astra", "puff", "life"
+				loop all items in player's inventory:
+					if IsGem(loop-value) is true:
+						if getTier(loop-value) is 2:
+							set {_newGem} to loop-value
+							if IsGem(player's offhand item) is not true:
+								loop 6 times:
+									{-died::%player's uuid%} is not set
+									remove {_newGem} from player's inventory
+									set {_newGem}'s custom model data to 2 or 4 or 6 or 8 or 10 or 12 or 14 or 16
+									give player {_newGem}
+									play sound "block.amethyst_block.break" with volume 20 and pitch 2 for player
+									wait 0.5 seconds
+							else:
+								loop 6 times:
+									{-died::%player's uuid%} is not set
+									remove {_newGem} from player's inventory
+									set {_newGem}'s custom model data to 2 or 4 or 6 or 8 or 10 or 12 or 14 or 16
+									set player's offhand item to {_newGem}
+									play sound "block.amethyst_block.break" with volume 20 and pitch 2 for player
+									wait 0.5 seconds
+
+						if getTier(loop-value) is 1:
+							set {_newGem} to loop-value
+							if IsGem(player's offhand item) is not true:
+								loop 6 times:
+									{-died::%player's uuid%} is not set
+									remove {_newGem} from player's inventory
+									set {_newGem}'s custom model data to 1 or 3 or 5 or 7 or 9 or 11 or 13 or 15
+									give player {_newGem}
+									play sound "block.amethyst_block.break" with volume 20 and pitch 2 for player
+									wait 0.5 seconds
+							else:
+								loop 6 times:
+									{-died::%player's uuid%} is not set
+									remove {_newGem} from player's inventory
+									set {_newGem}'s custom model data to 1 or 3 or 5 or 7 or 9 or 11 or 13 or 15
+									set player's offhand item to {_newGem}
+									play sound "block.amethyst_block.break" with volume 20 and pitch 2 for player
+									wait 0.5 seconds
+				RandomGem(player)
+				play sound "entity.player.levelup" to player
+				delete {-trading::%player's uuid%}
+				resetcooldown(player)
+				add 1 to progress of the custom advancement "bliss/trader" for player
+
+	else:
+		if all:
+			{-trading::%player's uuid%} is not set
+			name of player's held item contains "<##E9C2FF>&lᴛʀᴀᴅᴇʀ"
+			target entity of player is a player
+			{NoTrader::%player's uuid%} is not set
+		then:
+			if blissHasRestrictedMythic(player) is true:
+				cancel event
+				send "You have a mythic gem, you can't trade it" to player
+				stop
+			set {_t} to target entity of player
+			if {_t} is a player:
+				if blissHasRestrictedMythic({_t}) is true:
+					cancel event
+					send "You have a mythic gem, you can't trade it" to player
+					stop
+			loop all items in player's inventory:
+				if IsGem(loop-value) is true:
+					set {_gem1} to gemText(player, loop-value)
+					if getTier(loop-value) is 2:
+						set {_gem1_tier} to true
+					else:
+						set {_gem1_tier} to false
+			loop all items in {_t}'s inventory:
+				if IsGem(loop-value) is true:
+					set {_gem2} to gemText({_t}, loop-value)
+					if getTier(loop-value) is 2:
+						set {_gem2_tier} to true
+					else:
+						set {_gem2_tier} to false
+			send "<##FFE188>🔮 🔒 ᴛʀᴀᴅᴇ ᴏꜰꜰᴇʀ 🔒" to {_t}
+			send "<##FFE188>🔮 &e%player% &bwants to trade <##FFE188>gems" to {_t}
+			if {_gem1_tier} is true:
+				send "<##FFE188>🔮 &bYou receive a %{_gem1}% &7Tier &b2 <##FFE188>gem" to {_t}
+			else:
+				send "<##FFE188>🔮 &bYou receive a %{_gem1}% &7Tier &b1 <##FFE188>gem" to {_t}
+			if {_gem2_tier} is true:
+				send "<##FFE188>🔮 &bThey receive your %{_gem2}% &7Tier &b2 <##FFE188>gem" to {_t}
+			else:
+				send "<##FFE188>🔮 &bThey receive your %{_gem2}% &7Tier &b1 <##FFE188>gem" to {_t}
+			send formatted "<click:run_command:'/swapgem %player%'><hover:show_text:'&aClick to accept!'><##FFE188>&aAccept &7| <click:run_command:'/decline'><hover:show_text:'&cClick to decline'><##FFE188>&cDecline" to {_t}
+			send "<##FFE188>🔮 Sent gem swap request to %{_t}%" to player
+			wait 10 seconds
+			send "<##FFE188>🔮 &cSwap offer has expired" to player
+			send "<##FFE188>🔮 &cSwap offer has expired" to {_t}
+
+
+command /swapgem [<text>]:
+	trigger:
+		if arg-1 is set:
+			set {_p} to arg-1 parsed as player
+			if blissHasRestrictedMythic(player) is true:
+				send "You have a mythic gem, you can't trade it" to player
+				stop
+			if blissHasRestrictedMythic({_p}) is true:
+				send "That player has a mythic gem, they can't trade it" to player
+				stop
+			if IsGem({_p}'s offhand item) is true:
+				set {_offhand1} to true
+				set {_i1} to {_p}'s offhand item
+				set {_getGem1} to getGem({_i1})
+				set {_getEnergy1} to getEnergy({_i1})
+				set {_getTier1} to getTier({_i1})
+			if IsGem(player's offhand item) is true:
+				set {_offhand2} to true
+				set {_i2} to player's offhand item
+				set {_getGem2} to getGem({_i2})
+				set {_getEnergy2} to getEnergy({_i2})
+				set {_getTier2} to getTier({_i2})
+			if {_offhand1} is false:
+				loop all items in {_p}'s inventory:
+					if IsGem(loop-item) is true:
+						set {_getGem1} to getGem(loop-item)
+						set {_getEnergy1} to getEnergy(loop-item)
+						set {_getTier1} to getTier(loop-item)
+						set {_i1} to loop-item
+			if {_offhand2} is false:
+				loop all items in player's inventory:
+					if IsGem(loop-item-1) is true:
+						set {_getGem2} to getGem(loop-item-1)
+						set {_getEnergy2} to getEnergy(loop-item-1)
+						set {_getTier2} to getTier(loop-item-1)
+						set {_i2} to loop-item-1
+			set {_i2} to {-gem::%{_gem1}%::%{_tier1}%::%{_energy1}%}
+			set {_i1} to {-gem::%{_gem2}%::%{_tier2}%::%{_energy2}%}
+
+on tab complete for "/swapgem":
+	set tab completions for position 1 to all players
+
+
+function gemText(p: player, i: item):: string:
+	if IsGem({_i}) is true:
+		set {_gem} to getGem({_i})
+		if {_gem} is "astra":
+			set {_g} to "<##A01FFF>&lᴀsᴛʀᴀ"
+		else if {_gem} is "wealth":
+			set {_g} to "<##0EC912>&lᴡᴇᴀʟᴛʜ"
+		else if {_gem} is "puff":
+			set {_g} to "<##EFEFEF>&lᴘᴜғғ"
+		else if {_gem} is "speed":
+			set {_g} to "<##FEFD17>&lsᴘᴇᴇᴅ"
+		else if {_gem} is "life":
+			set {_g} to "<##FE04B4>&lʟɪғᴇ"
+		else if {_gem} is "strength":
+			set {_g} to "<##F10103>&lsᴛʀᴇɴɢᴛʜ"
+		else if {_gem} is "flux":
+			set {_g} to "<##5ED7FF>&lғʟᴜx"
+		else if {_gem} is "fire":
+			set {_g} to "<##FE8120>&lғɪʀᴇ"
+	return "%{_g}%"
+
+on death of player:
+	if {-trading::%victim's uuid%} is set:
+		set {-died::%victim's uuid%} to true
+		wait 5 seconds
+		delete {-trading::%victim's uuid%}
+		delete {-died::%victim's uuid%}
+
+
+on right click:
+	if all:
+		{-trading::%player's uuid%} is not set
+		lore of player's held item contains "&7ʀɪɢʜᴛ-ᴄʟɪᴄᴋ ᴛᴏ ᴜᴘɢʀᴀᴅᴇ ʏᴏᴜʀ ɢᴇᴍ"
+	then:
+		cancel event
+		if blissHasRestrictedMythic(player) is true:
+			send "You have a mythic gem, it's not upgradable" to player
+			stop
+		{NoUpgrader::%player's uuid%} is not set
+		set {_h} to player's held item
+		loop all items in player's inventory:
+			if IsGem(loop-item) is true:
+				if getTier(loop-value) is 1:
+					remove 1 of {_h} from player's inventory
+					set {_energy} to getEnergy(loop-value)
+					set {_gem} to getGem(loop-value)
+					play sound "entity.player.levelup" for player
+					set {_newGem} to {-gem::%{_gem}%::2::%{_energy}%}
+					if {-Options::UpdateGemNameOnUpgrade} is true:
+						set name of {_newGem} to name of loop-item
+					set loop-item to {_newGem}
+					add 1 to progress of the custom advancement "bliss/next_level" for player
+					upgradeEmbed(player)
+					send "<##FFD773>🔮 <##B8FFFB>You have upgraded your gem to tier 2" to player
+
+				else:
+					send "<##FFD773>🔮 <##FF686F>Your gem is already upgraded" to player
+
+
+on right click:
+	if all:
+		{-trading::%player's uuid%} is not set
+		name of player's held item is "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ"
+	then:
+		cancel event
+		loop all items in player's inventory:
+			if IsGem(loop-value) is true:
+				if getEnergy(loop-value) is less than or equal to 10:
+					set {_energy} to getEnergy(loop-value)
+					add 1 to {_energy}
+
+					if {_energy} is 10:
+						set {_energymsg} to "<##57FFC7>Pristine &f+ <##96FFD9>5"
+					else if {_energy} is 9:
+						set {_energymsg} to "<##57FFC7>Pristine &f+ <##96FFD9>4"
+					else if {_energy} is 8:
+						set {_energymsg} to "<##57FFC7>Pristine &f+ <##96FFD9>3"
+					else if {_energy} is 7:
+						set {_energymsg} to "<##57FFC7>Pristine &f+ <##96FFD9>2"
+					else if {_energy} is 6:
+						set {_energymsg} to "<##57FFC7>Pristine &f+ <##96FFD9>1"
+					else if {_energy} is 5:
+						set {_energymsg} to "<##57FFC7>Pristine"
+					else if {_energy} is 4:
+						set {_energymsg} to "<##57FF8F>Scratched"
+					else if {_energy} is 3:
+						set {_energymsg} to "<##7958DB>Cracked"
+					else if {_energy} is 2:
+						set {_energymsg} to "<##FFC929>Damaged"
+					else if {_energy} is 1:
+						set {_energymsg} to "<##FF1111>Ruined"
+					else if {_energy} is 0:
+						set {_energymsg} to "&7Broken"
+				else:
+					set {_energymsg} to "N/A"
+
+
+				if getEnergy(loop-value) < 10:
+					if getEnergy(loop-value) is not 0:
+						set {_energy} to getEnergy(loop-value)
+						add 1 to {_energy}
+						remove 1 of player's held item from player's inventory
+						SetEnergy(player, {_energy})
+						send "<##FFD773>🔮 <##96FFD9>&lᴇɴᴇʀɢʏ &fabsorbed, your gem is now at %{_energymsg}%" to player
+					if getEnergy(loop-value) is 0:
+						send "<##B8FFFB>An energy bottle in your inventory has expired!" to player
+						remove 1 of player's held item from player's inventory
+						play sound "entity.allay.death" for player
+						play sound "entity.allay.ambient_without_item" for player
+
+on left click:
+	if name of player's held item is "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ":
+		if player is sneaking:
+			if {-tokencd::%player's uuid%} is not set:
+				set {-tokencd::%player's uuid%} to true
+				play sound "ritualvfx:unlock" with volume 2 and pitch 1 for player
+				send "&e(i)&f. <##FFD773>🔮 &aRepeat to convert Energy" to player
+				wait 5 seconds
+				delete {-tokencd::%player's uuid%}
+			else:
+				set {_i} to player's held item
+				remove 1 of {_i} from player's inventory
+				if player can't hold 1 of {-energytoken}:
+					drop 1 of {-energytoken} at player's location
+				else:
+					give player 1 of {-energytoken}
+
+
+on right click:
+	if all:
+		{-trading::%player's uuid%} is not set
+		name of player's held item is "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ"
+	then:
+		loop all items in player's inventory:
+			if IsGem(loop-value) is true:
+				if getEnergy(loop-value) is 10:
+					add 1 to progress of the custom advancement "bliss/overflowing" for player
+
+
+function RandomGem(p: player) :: int:
+	set {_pUUID} to uuid of {_p}
+	loop all items in {_p}'s inventory:
+		if IsGem(loop-item) is true:
+			set {_ggg} to getGem(loop-item)
+			set {_t} to getTier(loop-item)
+			set {_energy} to getEnergy(loop-item)
+			set {gemnames::%{_pUUID}%::*} to "strength", "fire", "speed", "wealth", "flux", "astra", "puff", "life"
+			remove {_ggg} from {gemnames::%{_pUUID}%::*}
+			set {_getGem} to random element out of {gemnames::%{_pUUID}%::*}
+			set loop-value to {-gem::%{_getGem}%::%{_t}%::%{_energy}%}
+	play sound "entity.player.levelup" to {_p}
+	loop all items in {_p}'s inventory:
+		set {_currentGem} to getGem(loop-value)
+		if {_currentGem} is "astra":
+			set {_gem} to "<##A01FFF>&lᴀsᴛʀᴀ"
+		else if {_currentGem} is "wealth":
+			set {_gem} to "<##0EC912>&lᴡᴇᴀʟᴛʜ"
+		else if {_currentGem} is "puff":
+			set {_gem} to "<##EFEFEF>&lᴘᴜғғ"
+		else if {_currentGem} is "speed":
+			set {_gem} to "<##FEFD17>&lsᴘᴇᴇᴅ"
+		else if {_currentGem} is "life":
+			set {_gem} to "<##FE04B4>&lʟɪғᴇ"
+		else if {_currentGem} is "strength":
+			set {_gem} to "<##F10103>&lsᴛʀᴇɴɢᴛʜ"
+		else if {_currentGem} is "flux":
+			set {_gem} to "<##5ED7FF>&lғʟᴜx"
+		else if {_currentGem} is "fire":
+			set {_gem} to "<##FE8120>&lғɪʀᴇ"
+	send "<##FFD773>🔮 <##A4FEF1>You have traded your current gem to %{_gem}%" to {_p}
+	set {-energyrequired::%{_pUUID}%} to 0
+
+
+command /Set-Tier [<text>] [<text>]:
+	permission: op
+	trigger:
+		if arg-1 is set:
+			set {_i} to arg-1 parsed as integer
+			if arg-2 is set:
+				set {_p} to arg-2 parsed as player
+				setTier({_p}, {_i})
+			else if arg-2 is not set:
+				set {_p} to player
+				setTier({_p}, {_i})
+
+on tab complete for "/Set-Tier":
+	set tab completions for position 1 to 1 and 2
+	set tab completions for position 2 to all players
+
+
+function getCampfireCooldown(cooldown: text) :: text:
+	if canUsePower({_cooldown}) is true:
+		set {_c} to "&aReady!"
+	else:
+		set {_cs} to getCooldownSeconds({_cooldown})
+
+		set {_cm} to getCooldownMinutes({_cooldown})
+
+
+		if {_cm} > 0:
+			if {_cs} < 1:
+				set {_c} to "&a%{_cm}%m"
+			else:
+				set {_c} to "&a%{_cm}%m %{_cs}%s"
+		if {_cm} < 1:
+			if {_cs} > 0:
+				set {_c} to "&a%{_cs}%s"
+
+		if {_c} is not set:
+			set {_c} to "&aReady!"
+
+	return {_c}
+
+
+function canUsePower(cooldown: text) :: boolean:
+	set {_now} to unix timestamp of now
+	set {_remaining} to getCooldown({_cooldown}) - ({_now} * 1000)
+	if {_remaining} <= 0:
+		return true
+	return false
+
+
+on tab complete for "/trust":
+	set tab completions for position 1 to "add" and "remove" and "list"
+	set tab completions for position 2 to all players
+
+
+command /addenergy <player> <number>:
+	permission: op
+	trigger:
+		AddEnergy(arg-1, arg-2)
+
+on inventory click:
+	if name of event-inventory is "<##FFE4AB>ᴛʀᴜsᴛᴇᴅ ᴘʟᴀʏᴇʀs":
+		cancel event
+		if event-item is a player head:
+			set {_T} to "%event-item's name%"
+			replace all "<##B8FFFB>" with "" in {_T}
+			set {_Tplayer} to "%{_T}%" parsed as offline player
+
+			set {_uuid} to uuid of player
+			send "<##FFD773>🔮 &cUntrusted <##B8FFFB>%{_T}%" to player
+			remove {_Tplayer}'s uuid from {-Trusted::%uuid of player%::*}
+			remove event-item from player's current inventory
+
+
+on join:
+	if {Trusted::%uuid of player%::*} is set:
+		set {-Trusted::%uuid of player%::*} to {Trusted::%uuid of player%::*}
+
+
+on disconnect:
+	if {-Trusted::%uuid of player%::*} is set:
+		set {Trusted::%uuid of player%::*} to {-Trusted::%uuid of player%::*}
+		
+command /bliss [<text>] [<text>] [<text>] [<text>]:
+	aliases: /blissgems, /blissgems:bliss, /blissgems:blissgems
+	trigger:
+		if arg-1 is "point":
+			if player has permission "op":
+				if arg-2 is "activate":
+					if {PedestalLoc} is not set:
+						stop
+					activateBlissPoint()
+				if arg-2 is "deactivate":
+					deactivateBlissPoint()
+		if arg-1 is "particles":
+			if arg-2 is not set:
+				send "<##FFE188>🔮&cUsage: /bliss particles (level)" to player
+			else if arg-2 is "default":
+				set {particlelvl::%player's uuid%} to "default"
+				send "<##FFE188>🔮 &aParticle Level changed to &eDEFAULT" to player
+			else if arg-2 is "less":
+				set {particlelvl::%player's uuid%} to "less"
+				send "<##FFE188>🔮 &aParticle Level changed to &eLESS" to player
+			else if arg-2 is "none":
+				set {particlelvl::%player's uuid%} to "none"
+				send "<##FFE188>🔮 &aParticle Level changed to &eNONE" to player
+			else:
+				send "<##FFE188>🔮&cUsage: /bliss particles (level)" to player
+
+		if arg-1 is "performance":
+			if arg-2 is not set:
+				send "<##FFE188>🔮&cUsage: /bliss particles (level)" to player
+			else if arg-2 is "default":
+				set {particlelvl::%player's uuid%} to "default"
+				send "<##FFE188>🔮 &aParticle Level changed to &eDEFAULT" to player
+			else if arg-2 is "less":
+				set {particlelvl::%player's uuid%} to "less"
+				send "<##FFE188>🔮 &aParticle Level changed to &eLESS" to player
+			else if arg-2 is "none":
+				set {particlelvl::%player's uuid%} to "none"
+				send "<##FFE188>🔮 &aParticle Level changed to &eNONE" to player
+			else:
+				send "<##FFE188>🔮&cUsage: /bliss particles (level)" to player
+
+		if arg-1 is "help":
+			send "<##FFD773>🔮 &f&lBliss Help Menu" to player
+			send "<##FFD773>🔮 &f&l/bliss gem (player) (type) (tier)" to player
+			send "<##FFD773>🔮 &f&l/bliss item (type) (player) (quantity)" to player
+			send "<##FFD773>🔮 &f&l/bliss set-energy (player) [amount]" to player
+			send "<##FFD773>🔮 &f&l/bliss set-charge (player) [charge]" to player
+			send "<##FFD773>🔮 &f&l/bliss withdraw [amount]" to player
+			send "<##FFD773>🔮 &f&l/bliss progression [reset/1/2/3/4/5]" to player
+			send "<##FFD773>🔮 &f&l/bliss particles [default/less/none]" to player
+			send "<##FFD773>🔮 &f&l/bliss Spawn-Disable [On/Off]" to player
+			send "<##FFD773>🔮 &f&l/bliss toggle [On/Off]" to player
+			send "<##FFD773>🔮 &f&l/bliss set-curse (Curse) <player>" to player
+
+		if arg-1 is "toggle":
+			if any:
+				player has permission "op"
+				sender is console
+			then:
+				if arg-2 is not set:
+					send "<##FFD773>🔮 &cUsage: /bliss toggle [on/off]" to player
+				else if arg-2 is "on":
+					send "<##FFD773>🔮 &bPlayers can now get gems on join" to player
+					set {SmpStarted} to true
+				else if arg-2 is "off":
+					set {SmpStarted} to false
+					send "<##FFD773>🔮 &cPlayers won't get gems on join" to player
+				else:
+					send "<##FFD773>🔮 &cUsage: /bliss toggle [on/off]" to player
+
+		if arg-1 is "Set-Curse":
+			if any:
+				player has permission "op"
+				sender is console
+			then:
+				if arg-2 is not set:
+					send "<##FFD773>🔮 &cUsage: /bliss set-curse [No-Gem/No-Trader/No-Upgrader] <player>" to player
+				else if arg-2 is "No-Gem":
+					if arg-3 is not set:
+						if {NoGem::%player's uuid%} is not set:
+							set {NoGem::%player's uuid%} to true
+							ClearGems(player)
+							send "<##FFD773>🔮 &cYou have been cursed and cannot have any gems" to player
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for player
+						else:
+							delete {NoGem::%player's uuid%}
+							send "<##FFD773>🔮 &bYou have broken your curse of no gems" to player
+							send "<##FFD773>🔮 &bRejoin to get a random gem" to player
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for player
+					else:
+						set {_p} to arg-3 parsed as player
+						set {_uuid} to {_p}'s uuid
+						if {NoGem::%{_uuid}%} is not set:
+							set {NoGem::%{_uuid}%} to true
+							ClearGems({_p})
+							send "<##FFD773>🔮 &cYou have been cursed and cannot have any gems" to {_p}
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for {_p}
+							send "<##FFD773>🔮 &e%{_p}% &chas been cursed" to player
+						else:
+							delete {NoGem::%{_uuid}%}
+							send "<##FFD773>🔮 &bYou have broken your curse of no gems" to {_p}
+							send "<##FFD773>🔮 &bRejoin to get a random gem" to {_p}
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for {_p}
+							send "<##FFD773>🔮 &e%{_p}% &bhas been set free" to player
+				else if arg-2 is "No-Trader":
+					if arg-3 is not set:
+						if {NoTrader::%player's uuid%} is not set:
+							set {NoTrader::%player's uuid%} to true
+							send "<##FFD773>🔮 &cYou have been cursed and cannot use any traders" to player
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for player
+						else:
+							delete {NoTrader::%player's uuid%}
+							send "<##FFD773>🔮 &bYou have broken your curse of no traders" to player
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for player
+					else:
+						set {_p} to arg-3 parsed as player
+						set {_uuid} to {_p}'s uuid
+						if {NoTrader::%{_uuid}%} is not set:
+							set {NoTrader::%{_uuid}%} to true
+							send "<##FFD773>🔮 &cYou have been cursed and cannot use any traders" to {_p}
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for {_p}
+							send "<##FFD773>🔮 &e%{_p}% &chas been cursed" to player
+						else:
+							delete {NoTrader::%{_uuid}%}
+							send "<##FFD773>🔮 &bYou have broken your curse of no traders" to {_p}
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for {_p}
+							send "<##FFD773>🔮 &e%{_p}% &bhas been set free" to player
+				else if arg-2 is "No-Upgrader":
+					if arg-3 is not set:
+						if {NoUpgrader::%player's uuid%} is not set:
+							set {NoUpgrader::%player's uuid%} to true
+							send "<##FFD773>🔮 &cYou have been cursed and cannot use any upgraders" to player
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for player
+						else:
+							delete {NoUpgrader::%player's uuid%}
+							send "<##FFD773>🔮 &bYou have broken your curse of no upgraders" to player
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for player
+					else:
+						set {_p} to arg-3 parsed as player
+						set {_uuid} to {_p}'s uuid
+						if {NoUpgrader::%{_uuid}%} is not set:
+							set {NoUpgrader::%{_uuid}%} to true
+							send "<##FFD773>🔮 &cYou have been cursed and cannot use any upgraders" to {_p}
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for {_p}
+							send "<##FFD773>🔮 &e%{_p}% &chas been cursed" to player
+						else:
+							delete {NoUpgrader::%{_uuid}%}
+							send "<##FFD773>🔮 &bYou have broken your curse of no upgraders" to {_p}
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for {_p}
+							send "<##FFD773>🔮 &e%{_p}% &bhas been set free" to player
+				else if arg-2 is "Astra-Curse":
+					if arg-3 is not set:
+						if {AstraNemGem::%player's uuid%} is not true:
+							set {AstraNemGem::%player's uuid%} to true
+							set {NoGem::%player's uuid%} to true
+							ClearGems(player)
+							set {-TrimItem} to amethyst_material
+							setTrim(player)
+							send "<##FFD773>🔮 &cYou have been cursed" to player
+							send "<##FFD773>🔮 &bYou now possess the powers of <##A01FFF>&lᴀsᴛʀᴀ ɢᴇᴍ" to player
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for player
+						else:
+							astraCurseFree(player)
+							send "<##FFD773>🔮 &bYou have broken your curse" to player
+							send "<##FFD773>🔮 &cYou no longer possess the powers of <##A01FFF>&lᴀsᴛʀᴀ ɢᴇᴍ" to player
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for player
+					else:
+						set {_p} to arg-3 parsed as player
+						set {_uuid} to {_p}'s uuid
+						if {AstraNemGem::%{_uuid}%} is not true:
+							set {AstraNemGem::%{_uuid}%} to true
+							set {NoGem::%{_uuid}%} to true
+							set {-TrimItem} to amethyst_material
+							setTrim({_p})
+							ClearGems({_p})
+							send "<##FFD773>🔮 &cYou have been cursed" to {_p}
+							send "<##FFD773>🔮 &bYou now possess the powers of <##A01FFF>&lᴀsᴛʀᴀ ɢᴇᴍ" to {_p}
+							send "<##FFD773>🔮 &e%{_p}% &chas been cursed" to player
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for {_p}
+						else:
+							astraCurseFree({_p})
+							send "<##FFD773>🔮 &bYou have broken your curse" to {_p}
+							send "<##FFD773>🔮 &cYou no longer possess the powers of <##A01FFF>&lᴀsᴛʀᴀ ɢᴇᴍ" to {_p}
+							send "<##FFD773>🔮 &e%{_p}% &bhas been set free" to player
+							play sound "entity.wither.spawn" at volume 1 and pitch 1 for {_p}
+
+
+		if arg-1 is "info":
+			send "<##FFD773>🔮 &f&lBliss Info Menu" to player
+			send "<##FFD773>🔮 &f&lVersion: <##B8FFFB>1.21.11" to player
+			send "<##FFD773>🔮 &f&lAuthor: <##B8FFFB>Syntax Studios and Smp Remakers" to player
+			send "<##FFD773>🔮 &f&lDiscord: <##B8FFFB>discord.gg/syntaxstudios" to player
+			send "<##FFD773>🔮 &f&lImportant Info: <##B8FFFB>Smp Remakers &7Closed <##B8FFFB>continued by EvokerCord" to player
+			send "<##FFD773>🔮 &f&lInfo: <##B8FFFB>Initial Version by:Hyperdondon , BountyBear, Targent , Axolotl , Suprr" to player
+
+		if arg-1 is "Spawn-Disable":
+			if any:
+				player has permission "op"
+				sender is console
+			then:
+				if arg-2 is not set:
+					send "<##FFD773>🔮 &cUsage: /bliss Spawn-Disable [On/Off]" to player
+				else if arg-2 is "on":
+					set {spawnDisable} to true
+					send "<##FFD773>🔮 &aSpawn Disable has been turned &eON" to player
+				else if arg-2 is "off":
+					set {spawnDisable} to false
+					send "<##FFD773>🔮 &aSpawn Disable has been turned &eOFF" to player
+				else:
+					send "<##FFD773>🔮 &cUsage: /bliss Spawn-Disable [On/Off]" to player
+
+		if arg-1 is "gem":
+			if any:
+				player has permission "op"
+				sender is console
+			then:
+				if arg-3 is not set:
+					send "&cUsage: /bliss gem (player) (type) (tier)" to player
+					stop
+
+				if arg-3 is not "astra" or "fire" or "life" or "puff" or "random" or "speed" or "strength" or "flux" or "wealth":
+					send "&cUsage: /bliss gem (player) (type) (tier)" to player
+					stop
+
+				if arg-4 is not set:
+					send "&cUsage: /bliss gem (player) (type) (tier)" to player
+					stop
+
+				set {_tier} to arg-4 parsed as integer
+				if {_tier} is not set:
+					send "<##FFD773>🔮 <##FC8888>Argument must be an integer/number" to player
+					stop
+
+
+				set {_pl} to arg-2 parsed as player
+				if {_pl} is not set:
+					send "<##FFD773>🔮 <##FC8888>Cannot find that player!" to player
+					stop
+
+				if arg-3 is not set:
+					send "&cUsage: /bliss gem (player) (type) (tier)" to player
+					stop
+
+				if arg-3 is not "astra" or "fire" or "life" or "puff" or "random" or "speed" or "strength" or "flux" or "wealth":
+					send "&cUsage: /bliss gem (player) (type) (tier)" to player
+					stop
+
+				if arg-4 is not set:
+					send "&cUsage: /bliss gem (player) (type) (tier)" to player
+					stop
+
+				set {_tier} to arg-4 parsed as integer
+				if {_tier} is not set:
+					send "<##FFD773>🔮 <##FC8888>Argument must be an integer/number" to player
+					stop
+
+
+				set {_pl} to arg-2 parsed as player
+				if {_pl} is not set:
+					send "<##FFD773>🔮 <##FC8888>Cannot find that player!" to player
+					stop
+
+				if {_tier} is not 1 or 2:
+					set {_tier} to 1
+
+				set {_loop} to false
+				loop all items in {_pl}'s inventory:
+					if {_loop} is false:
+						if IsGem(loop-item) is true:
+							set {_loop} to true
+							set {_energy} to getEnergy(loop-item)
+
+				if {_energy} is not set:
+					set {_energy} to 5
+
+				if {-Options::MultipleGems} is false:
+					remove {_pl}'s gem
+				if arg-3 is not "random":
+					give {-gem::%arg-3%::%{_tier}%::%{_energy}%} to {_pl}
+				else:
+					set {_getGem} to "fire" or "puff" or "flux" or "strength" or "speed" or "wealth" or "life" or "astra"
+					give {_pl} {-gem::%{_getGem}%::%{_tier}%::5}
+
+
+		if arg-1 is "item":
+			if player has permission "op":
+				if arg-2 is not set:
+					send "&cUsage: /bliss item (!type) (player) (quantity)" to player
+					stop
+
+				if arg-2 is not "energy" or "repairkit" or "trader" or "upgrader" or "RestoraionTomb0" or "RestoraionTomb1" or "RestoraionTomb2" or "RestoraionTomb3" or "remote" or "RestorationCore":
+					send "&cUsage: /bliss item (type!) (player) (quantity)" to player
+					stop
+
+				if arg-4 is not set:
+					send "&cUsage: /bliss item (type) (player) (!quantity)" to player
+					stop
+
+				set {_quant} to arg-4 parsed as integer
+				if {_quant} is not set:
+					send "<##FFD773>🔮 <##FC8888>Argument must be an integer/number" to player
+					stop
+
+
+				set {_pl} to arg-3 parsed as player
+				if {_pl} is not set:
+					send "<##FFD773>🔮 <##FC8888>Cannot find that player!" to player
+					stop
+
+				loop {_quant} times:
+					if arg-2 is "trader":
+						give {-trader} to {_pl}
+					if arg-2 is "upgrader":
+						give {-upgrader} to {_pl}
+					if arg-2 is "energy":
+						give {-energyitem::%player%::60} to {_pl}
+					if arg-2 is "repairkit":
+						give 1 of {-Bliss.Repair.4} to {_pl}
+					if arg-2 is "RestoraionTomb0":
+						give 1 of {-Bliss.Revive.0} to {_pl}
+					if arg-2 is "RestoraionTomb1":
+						give 1 of {-Bliss.Revive.1} to {_pl}
+					if arg-2 is "RestoraionTomb2":
+						give 1 of {-Bliss.Revive.2} to {_pl}
+					if arg-2 is "RestoraionTomb3":
+						give 1 of {-Bliss.Revive.3} to {_pl}
+					if arg-2 is "remote":
+						give 1 of {-menu} to {_pl}
+					if arg-2 is "gemfragment":
+						give 1 of {-Bliss.Fragment} to {_pl}
+					if arg-2 is "RestorationCore":
+						give 1 of {-Bliss.Restoration.Core} to {_pl}
+
+
+		if arg-1 is "set-energy":
+			if player has permission "op":
+				if arg-2 is set:
+					set {_p} to arg-2 parsed as player
+					if arg-3 is set:
+						set {_in} to arg-3 parsed as integer
+						SetEnergy({_p}, {_in})
+				else:
+					send "&cUsage: /bliss set-energy (player) [amount]" to executor
+
+		if arg-1 is "set-charge":
+			if player has permission "op":
+				if arg-2 is set:
+					set {_p} to arg-2 parsed as player
+					set {_uuid} to {_p}'s uuid
+					if arg-3 is set:
+						set {_charge} to arg-3 parsed as integer
+						set {fluxKinetic::%{_uuid}%} to {_charge}
+					if arg-3 is not set:
+						send "&fCorrect Usage /bliss set-charge [player] [charge]" to executor
+				if arg-2 is not set:
+					send "&fCorrect Usage /bliss set-charge [player] [charge]" to executor
+
+
+		if arg-1 is "withdraw":
+
+			if blissHasRestrictedMythic(player) is true:
+				send "You own a mythic gem, you can't withdraw" to player
+				stop
+
+			if arg-2 is not set:
+				send "&cYou must specify a Number" to executor
+
+			if arg-2 is set:
+				set {_int} to arg-2 parsed as number
+				if {_int} > 0:
+					loop all items in player's inventory:
+						if IsGem(loop-item) is true:
+							set {_num} to getEnergy(loop-item) - {_int}
+							if {_num} < 1:
+								send "&cYou Are Not &b&lOverflowing" to player
+							else:
+								set {_ii} to arg-2 parsed as number
+								set {_num} to getEnergy(loop-item) - {_ii}
+								set {_p} to player
+								set {_uuid} to {_p}'s uuid
+								set {_arg2} to {_ii}
+								SetEnergy(player, {_num})
+								give {_ii} of {-energyitem::%player's uuid%::60} to player
+								send "<##FFD773>🔮 Bottled &f&l%arg-2% <##96FFD9>ᴇɴᴇʀɢʏ" to player
+
+		if arg-1 is "progression":
+			if player has permission "op":
+
+				if arg-2 is not set:
+					send "&cYou must specify a Number" to executor
+
+				if arg-2 is set:
+					if arg-2 is "reset":
+						set {Prog1} to false
+						set {Prog2} to false
+						set {Prog3} to false
+						set {Prog4} to false
+						set {Prog5} to false
+						set {SmpStarted} to false
+
+					if arg-2 is "1":
+						loop all players:
+							ClearGems(loop-player)
+							tradeGem(loop-player, 1, 5)
+							set {joined::%loop-player's uuid%} to true
+							set {grace::%loop-player's uuid%} to 300
+							set {Prog1} to true
+							set {Prog2} to false
+							set {Prog3} to false
+							set {Prog4} to false
+							set {Prog5} to false
+							set {Gaps} to false
+							set {Villagers} to false
+							set {Pearls} to false
+							set {SmpStarted} to true
+							play sound "minecraft:ui.toast.challenge_complete" at volume 1 at pitch 1 to all players
+							send title "<##cafca4>&lPhase 1" with subtitle "<##f9f4d3>The Creation of Everything" to all players
+							execute console command "worldborder set 2000 200"
+
+					if arg-2 is "2":
+						set {Prog1} to false
+						set {Prog2} to true
+						set {Prog3} to false
+						set {Prog4} to false
+						set {Prog5} to false
+						set {Gaps} to true
+						set {Villagers} to false
+						set {Pearls} to false
+						set {SmpStarted} to true
+						play sound "minecraft:ui.toast.challenge_complete" at volume 1 at pitch 1 to all players
+						send title "&c&lPhase 2" with subtitle "<##FC8888>Into the Fire" to all players
+						execute console command "worldborder set 6000 200"
+
+					if arg-2 is "3":
+						set {Prog1} to false
+						set {Prog2} to false
+						set {Prog3} to true
+						set {Prog4} to false
+						set {Prog5} to false
+						set {Gaps} to true
+						set {Villagers} to false
+						set {Pearls} to false
+						set {SmpStarted} to true
+						execute console command "recipe upgrader ON"
+						execute console command "recipe trader ON"
+						play sound "minecraft:ui.toast.challenge_complete" at volume 1 at pitch 1 to all players
+						send title "&5&lPhase 3" with subtitle "<##EB2ED8>The Next Level" to all players
+						execute console command "worldborder set 12000 300"
+
+					if arg-2 is "4":
+						set {Prog1} to false
+						set {Prog2} to false
+						set {Prog3} to false
+						set {Prog4} to true
+						set {Prog5} to false
+						set {SmpStarted} to true
+						set {Gaps} to true
+						set {Villagers} to true
+						set {Pearls} to false
+						execute console command "recipe upgrader ON"
+						execute console command "recipe trader ON"
+						play sound "minecraft:ui.toast.challenge_complete" at volume 1 at pitch 1 to all players
+						send title "&a&lPhase 4" with subtitle "<##7cdaa0>Village and Pillage" to all players
+						execute console command "worldborder set 16000 300"
+
+		if arg-1 is "Config":
+			if player has permission "op":
+
+				if arg-2 is not set:
+					send "&rCorrect Usage &c[GoldenApples/Pearl/Villager]" to executor
+				if arg-2 is "GoldenApples":
+					if arg-3 is not set:
+						send "&rCorrect Usage &cEnable/Disable" to executor
+					if arg-3 is "Enable":
+						set {Gaps} to true
+						send "&rGolden Apples have been &aenabled &ron the server" to executor
+					if arg-3 is "Disable":
+						set {Gaps} to false
+						send "&rGolden Apples have been &cdisabled &ron the server" to executor
+
+				if arg-2 is "Pearls":
+					if arg-3 is not set:
+						send "&rCorrect Usage &cEnable/Disable" to executor
+					if arg-3 is "Enable":
+						send "&rEnder Pearls have been &aenabled &ron the server" to executor
+						set {Pearls} to true
+					if arg-3 is "Disable":
+						send "&rEnder Pearls have been &cdisabled &ron the server" to executor
+						set {Pearls} to false
+
+				if arg-2 is "Villagers":
+					if arg-3 is not set:
+						send "&rCorrect Usage &cEnable/Disable" to executor
+					if arg-3 is "Enable":
+						send "&rVillagers have been &aenabled &ron the server" to executor
+						set {Villagers} to true
+					if arg-3 is "Disable":
+						send "&rVillagers have been &cdisabled &ron the server" to executor
+						set {Villagers} to false
+
+		if arg-1 is "pedestal":
+			if player has permission "op":
+
+				if arg-2 is not set:
+					send "&cUse activate/deactivate/set" to executor
+
+				if arg-2 is "set":
+					set {PedestalLoc} to location 1 block below player
+					wait 10 ticks
+					set {ParticleLoc} to location 1 block above {PedestalLoc}
+
+					set {DebrisLoc} to location 2 blocks below player
+					set {PedestalLoc1} to location 1 block above {PedestalLoc}
+					set {PedestalGilded1} to location 1 block north of {PedestalLoc}
+					set {PedestalGilded2} to location 1 block south of {PedestalLoc}
+					set {PedestalGilded3} to location 1 block east of {PedestalLoc}
+					set {PedestalGilded4} to location 1 block west of {PedestalLoc}
+					set {PedestalGold1} to location 1 block north and 1 block east of {PedestalLoc}
+					set {PedestalGold2} to location 1 block south and 1 block east of {PedestalLoc}
+					set {PedestalGold3} to location 1 block north and 1 block west of {PedestalLoc}
+					set {PedestalGold4} to location 1 block south and 1 block west of {PedestalLoc}
+
+					set {PedestalRawGold1} to location 2 block north and 1 block west of {PedestalLoc}
+					set {PedestalRawGold2} to location 2 block north and 1 block east of {PedestalLoc}
+					set {PedestalRawGold3} to location 2 block west and 1 block south of {PedestalLoc}
+					set {PedestalRawGold4} to location 2 block west and 1 block north of {PedestalLoc}
+					set {PedestalRawGold5} to location 2 block south and 1 block east of {PedestalLoc}
+					set {PedestalRawGold6} to location 2 block south and 1 block west of {PedestalLoc}
+					set {PedestalRawGold7} to location 2 block east and 1 block north of {PedestalLoc}
+					set {PedestalRawGold8} to location 2 block east and 1 block south of {PedestalLoc}
+
+					set {Cherry1} to location 2 blocks east of {PedestalLoc}
+					set {Cherry2} to location 2 blocks west of {PedestalLoc}
+					set {Cherry3} to location 2 blocks north of {PedestalLoc}
+					set {Cherry4} to location 2 blocks south of {PedestalLoc}
+
+					set {Plank1} to location 3 block east of {PedestalLoc}
+					set {Plank2} to location 3 block west of {PedestalLoc}
+					set {Plank3} to location 3 block north of {PedestalLoc}
+					set {Plank4} to location 3 block south of {PedestalLoc}
+
+					set {Plank5} to location 3 block east and 2 block north of {PedestalLoc}
+					set {Plank6} to location 3 block east and 2 block south of {PedestalLoc}
+
+					set {Plank7} to location 3 block west and 2 block north of {PedestalLoc}
+					set {Plank8} to location 3 block west and 2 block south of {PedestalLoc}
+
+					set {Plank9} to location 3 block north and 2 block east of {PedestalLoc}
+					set {Plank10} to location 3 block north and 2 block west of {PedestalLoc}
+
+					set {Plank11} to location 3 block south and 2 block east of {PedestalLoc}
+					set {Plank12} to location 3 block south and 2 block west of {PedestalLoc}
+
+					set {stripped1} to location 3 block east and 1 block north of {PedestalLoc}
+					set {stripped2} to location 3 block east and 1 block south of {PedestalLoc}
+
+					set {stripped3} to location 3 block west and 1 block north of {PedestalLoc}
+					set {stripped4} to location 3 block west and 1 block south of {PedestalLoc}
+
+					set {stripped5} to location 3 blocks north and 1 block east of {PedestalLoc}
+					set {stripped6} to location 3 blocks north and 1 block west of {PedestalLoc}
+
+					set {stripped7} to location 3 blocks south and 1 block east of {PedestalLoc}
+					set {stripped8} to location 3 blocks south and 1 block west of {PedestalLoc}
+
+					set {stripped9} to location 2 blocks east and 2 blocks north of {PedestalLoc}
+					set {stripped10} to location 2 blocks east and 2 blocks south of {PedestalLoc}
+
+					set {stripped11} to location 2 blocks west and 2 blocks north of {PedestalLoc}
+					set {stripped12} to location 2 blocks west and 2 blocks south of {PedestalLoc}
+
+					set {brick1} to location 4 blocks east of {PedestalLoc}
+					set {brick2} to location 4 blocks west of {PedestalLoc}
+					set {brick3} to location 4 blocks north of {PedestalLoc}
+					set {brick4} to location 4 blocks south of {PedestalLoc}
+
+					set {brick5} to location 4 blocks east and 1 block north of {PedestalLoc}
+					set {brick6} to location 4 blocks east and 2 block north of {PedestalLoc}
+					set {brick7} to location 4 blocks east and 1 block south of {PedestalLoc}
+					set {brick8} to location 4 blocks east and 2 block south of {PedestalLoc}
+
+					set {brick9} to location 4 blocks west and 1 block north of {PedestalLoc}
+					set {brick10} to location 4 blocks west and 2 block north of {PedestalLoc}
+					set {brick11} to location 4 blocks west and 1 block south of {PedestalLoc}
+					set {brick12} to location 4 blocks west and 2 block south of {PedestalLoc}
+
+					set {brick13} to location 4 blocks north and 1 block east of {PedestalLoc}
+					set {brick14} to location 4 blocks north and 2 block east of {PedestalLoc}
+					set {brick15} to location 4 blocks north and 1 block west of {PedestalLoc}
+					set {brick16} to location 4 blocks north and 2 block west of {PedestalLoc}
+
+					set {brick17} to location 4 blocks south and 1 block east of {PedestalLoc}
+					set {brick18} to location 4 blocks south and 2 block east of {PedestalLoc}
+					set {brick19} to location 4 blocks south and 1 block west of {PedestalLoc}
+					set {brick20} to location 4 blocks south and 2 block west of {PedestalLoc}
+
+					set {brick21} to location 3 blocks east and 3 blocks north of {PedestalLoc}
+					set {brick22} to location 3 blocks east and 3 blocks south of {PedestalLoc}
+					set {brick23} to location 3 blocks west and 3 blocks north of {PedestalLoc}
+					set {brick24} to location 3 blocks west and 3 blocks south of {PedestalLoc}
+
+					set {stairs.east1} to location 5 blocks east of {PedestalLoc}
+					set {stairs.east2} to location 5 blocks east and 1 block north of {PedestalLoc}
+					set {stairs.east3} to location 5 blocks east and 1 block south of {PedestalLoc}
+
+					set {stairs.west1} to location 5 blocks west of {PedestalLoc}
+					set {stairs.west2} to location 5 blocks west and 1 block north of {PedestalLoc}
+					set {stairs.west3} to location 5 blocks west and 1 block south of {PedestalLoc}
+
+					set {stairs.north1} to location 5 blocks north of {PedestalLoc}
+					set {stairs.north2} to location 5 blocks north and 1 block east of {PedestalLoc}
+					set {stairs.north3} to location 5 blocks north and 1 block west of {PedestalLoc}
+
+					set {stairs.south1} to location 5 blocks south of {PedestalLoc}
+					set {stairs.south2} to location 5 blocks south and 1 block east of {PedestalLoc}
+					set {stairs.south3} to location 5 blocks south and 1 block west of {PedestalLoc}
+
+					set {PedestalSlabs::1} to location 5 blocks north and 5 blocks west of {PedestalLoc}
+					set {PedestalSlabs::2} to location 5 blocks north and 4 blocks west of {PedestalLoc}
+					set {PedestalSlabs::3} to location 5 blocks north and 3 blocks west of {PedestalLoc}
+					set {PedestalSlabs::4} to location 5 blocks north and 2 blocks west of {PedestalLoc}
+					set {PedestalSlabs::5} to location 5 blocks north and 2 blocks east of {PedestalLoc}
+					set {PedestalSlabs::6} to location 5 blocks north and 3 blocks east of {PedestalLoc}
+					set {PedestalSlabs::7} to location 5 blocks north and 4 blocks east of {PedestalLoc}
+					set {PedestalSlabs::8} to location 5 blocks north and 5 blocks east of {PedestalLoc}
+					set {PedestalSlabs::9} to location 5 blocks south and 5 blocks west of {PedestalLoc}
+					set {PedestalSlabs::10} to location 5 blocks south and 4 blocks west of {PedestalLoc}
+					set {PedestalSlabs::11} to location 5 blocks south and 3 blocks west of {PedestalLoc}
+					set {PedestalSlabs::12} to location 5 blocks south and 2 blocks west of {PedestalLoc}
+					set {PedestalSlabs::13} to location 5 blocks south and 2 blocks east of {PedestalLoc}
+					set {PedestalSlabs::14} to location 5 blocks south and 3 blocks east of {PedestalLoc}
+					set {PedestalSlabs::15} to location 5 blocks south and 4 blocks east of {PedestalLoc}
+					set {PedestalSlabs::16} to location 5 blocks south and 5 blocks east of {PedestalLoc}
+					set {PedestalSlabs::17} to location 5 blocks west and 4 blocks north of {PedestalLoc}
+					set {PedestalSlabs::18} to location 5 blocks west and 3 blocks north of {PedestalLoc}
+					set {PedestalSlabs::19} to location 5 blocks west and 2 blocks north of {PedestalLoc}
+					set {PedestalSlabs::20} to location 5 blocks west and 2 blocks south of {PedestalLoc}
+					set {PedestalSlabs::21} to location 5 blocks west and 3 blocks south of {PedestalLoc}
+					set {PedestalSlabs::22} to location 5 blocks west and 4 blocks south of {PedestalLoc}
+					set {PedestalSlabs::23} to location 5 blocks east and 4 blocks north of {PedestalLoc}
+					set {PedestalSlabs::24} to location 5 blocks east and 3 blocks north of {PedestalLoc}
+					set {PedestalSlabs::25} to location 5 blocks east and 2 blocks north of {PedestalLoc}
+					set {PedestalSlabs::26} to location 5 blocks east and 2 blocks south of {PedestalLoc}
+					set {PedestalSlabs::27} to location 5 blocks east and 3 blocks south of {PedestalLoc}
+					set {PedestalSlabs::28} to location 5 blocks east and 4 blocks south of {PedestalLoc}
+					set {Beacon} to false
+					set {Debris} to false
+					set {PedestalRepair} to false
+					set {PedestalCount} to 0
+					set {PedestalTimer} to 0
+					set {PedestalRevive} to false
+					set {RevivalProgress} to false
+					set {-Reviving} to false
+
+				if arg-2 is "activate":
+					pedestalactiveEmbed()
+					set {PedestalBreakTimer} to 0
+					set {PedestalDura} to 0
+					set {PedestalActive} to true
+					play sound "block.beacon.ambient" with volume 80 and pitch 1.6 at {PedestalLoc}
+					set block at location at {PedestalLoc} to air
+
+					set block at location at {DebrisLoc} to air
+					set block at location 1 block below {DebrisLoc} to bedrock
+
+					set block at location at {PedestalGilded1} to gilded blackstone
+					set block at location at {PedestalGilded2} to gilded blackstone
+					set block at location at {PedestalGilded3} to gilded blackstone
+					set block at location at {PedestalGilded4} to gilded blackstone
+					set block at location at {PedestalGold1} to gold block
+					set block at location at {PedestalGold2} to gold block
+					set block at location at {PedestalGold3} to gold block
+					set block at location at {PedestalGold4} to gold block
+
+					set block at location at {PedestalRawGold1} to raw_gold_block
+					set block at location at {PedestalRawGold2} to raw_gold_block
+					set block at location at {PedestalRawGold3} to raw_gold_block
+					set block at location at {PedestalRawGold4} to raw_gold_block
+					set block at location at {PedestalRawGold5} to raw_gold_block
+					set block at location at {PedestalRawGold6} to raw_gold_block
+					set block at location at {PedestalRawGold7} to raw_gold_block
+					set block at location at {PedestalRawGold8} to raw_gold_block
+
+					set block at location at {Cherry1} to cherry log[axis=x]
+					set block at location at {Cherry2} to cherry log[axis=x]
+					set block at location at {Cherry3} to cherry log[axis=z]
+					set block at location at {Cherry4} to cherry log[axis=z]
+
+					set block at location at {Plank1} to cherry planks
+					set block at location at {Plank2} to cherry planks
+					set block at location at {Plank3} to cherry planks
+					set block at location at {Plank4} to cherry planks
+					set block at location at {Plank5} to cherry planks
+					set block at location at {Plank6} to cherry planks
+					set block at location at {Plank7} to cherry planks
+					set block at location at {Plank8} to cherry planks
+					set block at location at {Plank9} to cherry planks
+					set block at location at {Plank10} to cherry planks
+					set block at location at {Plank11} to cherry planks
+					set block at location at {Plank12} to cherry planks
+
+					set block at location at {stripped1} to stripped cherry log[axis=x]
+					set block at location at {stripped2} to stripped cherry log[axis=x]
+					set block at location at {stripped3} to stripped cherry log[axis=x]
+					set block at location at {stripped4} to stripped cherry log[axis=x]
+					set block at location at {stripped5} to stripped cherry log[axis=z]
+					set block at location at {stripped6} to stripped cherry log[axis=z]
+					set block at location at {stripped7} to stripped cherry log[axis=z]
+					set block at location at {stripped8} to stripped cherry log[axis=z]
+					set block at location at {stripped9} to stripped cherry log[axis=x]
+					set block at location at {stripped10} to stripped cherry log[axis=x]
+					set block at location at {stripped11} to stripped cherry log[axis=x]
+					set block at location at {stripped12} to stripped cherry log[axis=x]
+
+					set block at location at {brick1} to quartz bricks
+					set block at location at {brick2} to quartz bricks
+					set block at location at {brick3} to quartz bricks
+					set block at location at {brick4} to quartz bricks
+					set block at location at {brick5} to quartz bricks
+					set block at location at {brick6} to quartz bricks
+					set block at location at {brick7} to quartz bricks
+					set block at location at {brick8} to quartz bricks
+					set block at location at {brick9} to quartz bricks
+					set block at location at {brick10} to quartz bricks
+					set block at location at {brick11} to quartz bricks
+					set block at location at {brick12} to quartz bricks
+					set block at location at {brick13} to quartz bricks
+					set block at location at {brick14} to quartz bricks
+					set block at location at {brick15} to quartz bricks
+					set block at location at {brick16} to quartz bricks
+					set block at location at {brick17} to quartz bricks
+					set block at location at {brick18} to quartz bricks
+					set block at location at {brick19} to quartz bricks
+					set block at location at {brick20} to quartz bricks
+					set block at location at {brick21} to quartz bricks
+					set block at location at {brick22} to quartz bricks
+					set block at location at {brick23} to quartz bricks
+					set block at location at {brick24} to quartz bricks
+
+					set block at location at {stairs.east1} to smooth quartz stairs[facing=west]
+					set block at location at {stairs.east2} to smooth quartz stairs[facing=west]
+					set block at location at {stairs.east3} to smooth quartz stairs[facing=west]
+
+					set block at location at {stairs.west1} to smooth quartz stairs[facing=east]
+					set block at location at {stairs.west2} to smooth quartz stairs[facing=east]
+					set block at location at {stairs.west3} to smooth quartz stairs[facing=east]
+
+					set block at location at {stairs.north1} to smooth quartz stairs[facing=south]
+					set block at location at {stairs.north2} to smooth quartz stairs[facing=south]
+					set block at location at {stairs.north3} to smooth quartz stairs[facing=south]
+
+					set block at location at {stairs.south1} to smooth quartz stairs[facing=north]
+					set block at location at {stairs.south2} to smooth quartz stairs[facing=north]
+					set block at location at {stairs.south3} to smooth quartz stairs[facing=north]
+					loop {PedestalSlabs::*}:
+						set block at loop-value to smooth quartz slab
+					set {PedestalRepair} to false
+					set {PedestalCount} to 0
+					set {PedestalTimer} to 0
+					set {PedestalRevive} to false
+					set {RevivalProgress} to false
+					set {-Reviving} to false
+					set {Beacon} to false
+					set {Debris} to false
+					loop all players:
+						set {RevivalLocked.%loop-player%} to false
+						set {-attempts.%loop-player's uuid%} to 0
+					broadcast "<##FE8120>Pedestal has &2 Opened"
+
+				if arg-2 is "deactivate":
+					pedestaldeactiveEmbed()
+					set {PedestalActive} to false
+					set block at location at {PedestalLoc} to bedrock
+
+					set block at location at {DebrisLoc} to air
+					set block at location at {PedestalGilded1} to blackstone
+					set block at location at {PedestalGilded2} to blackstone
+					set block at location at {PedestalGilded3} to blackstone
+					set block at location at {PedestalGilded4} to blackstone
+					set block at location at {PedestalGold1} to netherite block
+					set block at location at {PedestalGold2} to netherite block
+					set block at location at {PedestalGold3} to netherite block
+					set block at location at {PedestalGold4} to netherite block
+
+					set block at location at {PedestalRawGold1} to basalt[axis=x]
+					set block at location at {PedestalRawGold2} to basalt[axis=x]
+					set block at location at {PedestalRawGold3} to basalt[axis=x]
+					set block at location at {PedestalRawGold4} to basalt[axis=x]
+					set block at location at {PedestalRawGold5} to basalt[axis=z]
+					set block at location at {PedestalRawGold6} to basalt[axis=z]
+					set block at location at {PedestalRawGold7} to basalt[axis=x]
+					set block at location at {PedestalRawGold8} to basalt[axis=x]
+
+					set block at location at {Cherry1} to polished basalt[axis=x]
+					set block at location at {Cherry2} to polished basalt[axis=x]
+					set block at location at {Cherry3} to polished basalt[axis=z]
+					set block at location at {Cherry4} to polished basalt[axis=z]
+
+					set block at location at {Plank1} to polished deepslate
+					set block at location at {Plank2} to polished deepslate
+					set block at location at {Plank3} to polished deepslate
+					set block at location at {Plank4} to polished deepslate
+					set block at location at {Plank5} to polished deepslate
+					set block at location at {Plank6} to polished deepslate
+					set block at location at {Plank7} to polished deepslate
+					set block at location at {Plank8} to polished deepslate
+					set block at location at {Plank9} to polished deepslate
+					set block at location at {Plank10} to polished deepslate
+					set block at location at {Plank11} to polished deepslate
+					set block at location at {Plank12} to polished deepslate
+
+					set block at location at {stripped1} to deepslate tiles
+					set block at location at {stripped2} to deepslate tiles
+					set block at location at {stripped3} to deepslate tiles
+					set block at location at {stripped4} to deepslate tiles
+					set block at location at {stripped5} to deepslate tiles
+					set block at location at {stripped6} to deepslate tiles
+					set block at location at {stripped7} to deepslate tiles
+					set block at location at {stripped8} to deepslate tiles
+					set block at location at {stripped9} to deepslate tiles
+					set block at location at {stripped10} to deepslate tiles
+					set block at location at {stripped11} to deepslate tiles
+					set block at location at {stripped12} to deepslate tiles
+
+					set block at location at {brick1} to polished blackstone bricks
+					set block at location at {brick2} to polished blackstone bricks
+					set block at location at {brick3} to polished blackstone bricks
+					set block at location at {brick4} to polished blackstone bricks
+					set block at location at {brick5} to polished blackstone bricks
+					set block at location at {brick6} to polished blackstone bricks
+					set block at location at {brick7} to polished blackstone bricks
+					set block at location at {brick8} to polished blackstone bricks
+					set block at location at {brick9} to polished blackstone bricks
+					set block at location at {brick10} to polished blackstone bricks
+					set block at location at {brick11} to polished blackstone bricks
+					set block at location at {brick12} to polished blackstone bricks
+					set block at location at {brick13} to polished blackstone bricks
+					set block at location at {brick14} to polished blackstone bricks
+					set block at location at {brick15} to polished blackstone bricks
+					set block at location at {brick16} to polished blackstone bricks
+					set block at location at {brick17} to polished blackstone bricks
+					set block at location at {brick18} to polished blackstone bricks
+					set block at location at {brick19} to polished blackstone bricks
+					set block at location at {brick20} to polished blackstone bricks
+					set block at location at {brick21} to polished blackstone bricks
+					set block at location at {brick22} to polished blackstone bricks
+					set block at location at {brick23} to polished blackstone bricks
+					set block at location at {brick24} to polished blackstone bricks
+
+
+					loop {PedestalSlabs::*}:
+						set block at loop-value to polished blackstone slab
+					set {PedestalRepair} to false
+					set {PedestalCount} to 0
+					set {PedestalTimer} to 0
+					set {PedestalRevive} to false
+					set {-Reviving} to false
+					broadcast "<##FE8120>Pedestal has &cClosed"
+					execute console command "weather clear"
+					set {Beacon} to false
+					set {Debris} to false
+					loop all players:
+						set {-attempts.%loop-player's uuid%} to 0
+
+
+on right click on villager:
+	if {Villagers} is false:
+		cancel event
+
+on craft:
+	if event-item is golden apple:
+		if {Gaps} is false:
+			cancel event
+
+on crafter craft:
+	if recipe result is golden apple:
+		if {Gaps} is false:
+			cancel event
+
+on shoot:
+	if event-projectile is ender pearl:
+		if {Pearls} is false:
+			cancel event
+
+
+command /withdraw <number>:
+	aliases: /blissgems:withdraw
+	trigger:
+		if blissHasRestrictedMythic(player) is true:
+			send "You own a mythic gem, you can't withdraw" to player
+			stop
+
+		if {-trading::%player's uuid%} is true:
+			send "&cYou cannot withdraw energy while trading." to player
+			stop
+
+		if {-attempts.%player's uuid%} is true:
+			send "&cYou cannot withdraw energy right now." to player
+			stop
+
+		loop all items in player's inventory:
+			if IsGem(loop-item) is true:
+				if arg-1 > 0:
+					set {_num} to getEnergy(loop-item) - arg-1
+					if {_num} < 1:
+						send "&cYou Are Not &b&lOverflowing" to player
+					else:
+						set {_ii} to arg-1
+						set {_num} to getEnergy(loop-item) - arg-1
+						set {_uuid} to player's uuid
+						remove arg-1 from {Energy::%{_uuid}%}
+						SetEnergy(player, {_num})
+						give {_ii} of {-energyitem::%player's uuid%::60} to player
+						send "<##FFD773>🔮 Bottled &f&l%arg-1% <##96FFD9>ᴇɴᴇʀɢʏ" to player
+						stop
+
+command /set-energy <text> <text>:
+	aliases: /blissgems:set-energy
+	permission: op
+	trigger:
+		if arg-1 is set:
+			set {_p} to arg-1 parsed as player
+			if arg-2 is set:
+				set {_in} to arg-2 parsed as integer
+				SetEnergy({_p}, {_in})
+
+
+function givegem(p: player):
+	set {_uuid} to {_p}'s uuid
+	set {_hasgem} to false
+	loop all items in {_p}'s inventory:
+		if {_hasgem} is false:
+			if IsGem(loop-item) is true:
+				set {_hasgem} to true
+
+	if {_hasgem} is false:
+		set {_Gemrandom} to a random integer between 1 and 8
+
+		if {_Gemrandom} is 1:
+			set {_gem} to "strength"
+		else if {_Gemrandom} is 2:
+			set {_gem} to "speed"
+		else if {_Gemrandom} is 3:
+			set {_gem} to "fire"
+		else if {_Gemrandom} is 4:
+			set {_gem} to "life"
+		else if {_Gemrandom} is 5:
+			set {_gem} to "puff"
+		else if {_Gemrandom} is 6:
+			set {_gem} to "wealth"
+		else if {_Gemrandom} is 7:
+			set {_gem} to "astra"
+		else if {_Gemrandom} is 8:
+			set {_gem} to "flux"
+
+		give {-gem::%{_gem}%::1::5} to {_p}
+
+
+function tradeGem(p: player, t: number, en: integer):
+	set {_uuid} to {_p}'s uuid
+	set {_hasgem} to false
+	loop all items in {_p}'s inventory:
+		if {_hasgem} is false:
+			if IsGem(loop-item) is true:
+				set {_hasgem} to true
+
+	if {_hasgem} is false:
+		set {_Gemrandom} to a random integer between 1 and 8
+
+		if {_Gemrandom} is 1:
+			set {_gem} to "strength"
+		else if {_Gemrandom} is 2:
+			set {_gem} to "speed"
+		else if {_Gemrandom} is 3:
+			set {_gem} to "fire"
+		else if {_Gemrandom} is 4:
+			set {_gem} to "life"
+		else if {_Gemrandom} is 5:
+			set {_gem} to "puff"
+		else if {_Gemrandom} is 6:
+			set {_gem} to "wealth"
+		else if {_Gemrandom} is 7:
+			set {_gem} to "astra"
+		else if {_Gemrandom} is 8:
+			set {_gem} to "flux"
+
+		give {-gem::%{_gem}%::%{_t}%::%{_en}%} to {_p}
+
+
+function ClearGems(p: player):
+	loop all items in {_p}'s inventory:
+		if IsGem(loop-item) is true:
+			remove 1 of loop-item from {_p}'s inventory
+
+every 3 seconds:
+	if {spawnDisable} is not set:
+		stop
+	loop all players:
+		if {spawnDisable} is true:
+			if loop-player is within 100 blocks of {PedestalLoc}:
+				set {-Disabled::%loop-player's uuid%} to 5
+
+on tab complete for "/set-energy" and "/blissgems:set-energy":
+	set tab completions for position 1 to all players
+	set tab completions for position 2 to 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+
+
+on tab complete of "/bliss" or "/blissgems" or "/blissgems:bliss" or "/blissgems:blissgems":
+	if event-player has permission "op":
+		set tab completions for position 1 to "gem", "item", "particles", "revive", "set-energy", "set-charge" and "withdraw" and "progression" and "pedestal" and "config" and "help" and "spawn-disable" and "info" and "set-curse" and "toggle" and "point"
+	else:
+		set tab completions for position 1 to "particles" and "withdraw" and "help" and "info"
+	if tab arg-1 = tab arg-1:
+		set tab completion for position 3 to all players
+
+	if tab arg-1 is "point":
+		if event-player has permission "op":
+			set tab completions for position 2 to "activate" and "deactivate"
+
+	if tab arg-1 = "set-energy":
+		set tab completions for position 2 to all players
+		set tab completions for position 3 to 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+
+	if tab arg-1 = "set-charge":
+		set tab completions for position 2 to all players
+		set tab completions for position 3 to "<number>"
+
+	if tab arg-1 = "Config":
+		set tab completions for position 2 to "GoldenApples" and "Pearls" and "Villagers"
+		set tab completions for position 3 to "Enable" and "Disable"
+
+	if tab arg-1 = "withdraw":
+		set tab completions for position 2 to 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+
+	if tab arg-1 = "gem":
+		set tab completions for position 2 to all players
+		set tab completions for position 3 to "astra", "fire", "life", "puff", "random", "speed", "strength", "flux" and "wealth"
+		set tab completions for position 4 to "1" and "2"
+
+	if tab arg-1 = "item":
+		set tab completions for position 2 to "energy" and "repairkit" and "RestoraionTomb0" and "trader" and "upgrader" and "RestoraionTomb1" and "RestoraionTomb2" and "RestoraionTomb3" and "remote" and "gemfragment" and "RestorationCore"
+
+	if tab arg-1 = "particles":
+		set tab completions for position 2 to "default", "less" and "none"
+
+	if tab arg-1 = "performance":
+		set tab completions for position 2 to "default", "less" and "none"
+	if tab arg-1 = "progression":
+		set tab completions for position 2 to "reset" and "1" and "2" and "3" and "4"
+	if tab arg-1 = "pedestal":
+		set tab completions for position 2 to "set" and "activate" and "deactivate"
+	if tab arg-1 = "set-curse":
+		set tab completions for position 2 to "No-Gem" and "No-Trader" and "No-Upgrader" and "Astra-Curse"
+		set tab completions for position 3 to all players
+	if tab arg-1 = "toggle":
+		set tab completions for position 2 to "on" and "off"
+	if tab arg-1 = "Spawn-Disable":
+		set tab completions for position 2 to "on" and "off"
+
+on tab complete for "/withdraw":
+	set tab completions for position 1 to 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+
+function astraCurseFree(p: player):
+	set {_uuid} to {_p}'s uuid
+	set {AstraNemGem::%{_uuid}%} to false
+	set {-Unbounded::%{_uuid}%} to false
+	set {-UnboundedArmed::%{_uuid}%} to false
+	set {-driftActive::%{_uuid}%} to false
+	set {-driftNoFall::%{_uuid}%} to false
+	set {-AstralProjection::%{_uuid}%} to false
+	set {-Daggers::%{_uuid}%} to false
+	delete {NoGem::%{_uuid}%}
+	remove invisibility from potion effects of {_p}
+
+command /cooldown [<player>]:
+	aliases: /blissgems:cooldown, /blissgems:cd, /cd
+	permission: op
+	trigger:
+		if arg-1 is set:
+			set {_target} to arg-1
+			resetcooldown({_target})
+			delete {-trading::%{_target}'s uuid%}
+
+			send "<##FFD773>🔮 <##B8FFFB>Cooldowns have been reset for <##FFD773>%{_target}%<##B8FFFB>!" to player
+
+			if {_target} is not player:
+				send "<##FFD773>🔮 <##B8FFFB>Your cooldowns have been reset!" to {_target}
+
+		else:
+			resetcooldown(player)
+			delete {-trading::%player's uuid%}
+
+			send "<##FFD773>🔮 <##B8FFFB>Your cooldowns have been reset!" to player
+
+
+on tab complete for "/cooldown" and "/blissgems:cooldown" and "/cd":
+	set tab completions for position 1 to all players
+
+
+on death of player:
+	set {damage::%victim's uuid%} to 0
+	if attacker has a potion effect of invisibility:
+		set death message to "%victim% was slain by &k123"
+
+
+on ignition:
+	if {-BlurringIgniteFalse} is true:
+		cancel event
+
+
+every 1 second:
+	loop all players:
+		if {-DaggerBarPro::%loop-player%} is not 0:
+			remove 2 from {-HeartLockPro::%loop-player%}
+			set bar progress of {-HeartLockBar::%loop-player%} to {-HeartLockPro::%loop-player%}
+		if {-HeartLockPro::%loop-player%} < 1:
+			if {-HeartLocking::%loop-player%} is not false:
+				remove loop-player from bar players of {-HeartLockBar::%loop-player%}
+				set {-HeartLocking::%loop-player%} to false
+
+function dustparticlering1(pl: location, r: number, g: number, b: number, h: number, radius: number):
+	set {_spacing} to 0.2
+	set {_pl} to location of {_p}
+	set {_circumference} to 2 * pi * {_s}
+
+
+	set {_numParticles} to floor({_circumference} / {_spacing})
+
+
+	loop {_numParticles} times:
+		set {_angle} to loop-value * 360 / {_numParticles}
+		set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+		make 1 of dust using dustOption(rgb({_r}, {_g}, {_b}), 1) at {_pl} ~ {_v}
+		draw 1 of smoke at {_pl} ~ {_v} with extra 0 with force
+
+
+function LifeBlocks(p: player):
+
+	set {_player} to {_p}
+	set {_radius} to 3
+	set {_blocks::*} to air
+
+
+	set {_b1} to Dead Tube Coral Block
+	set {_b2} to Dead Fire Coral Block
+	set {_b3} to Dead Bubble Coral Block
+	set {_b4} to Dead Brain Coral Block
+	set {_b5} to Tuff
+	set {_b6} to Dead Horn Coral Fan
+
+
+	set {_grass} to dead brain coral
+
+
+	loop blocks in radius {_radius} around {_player}:
+		if loop-block is not air:
+			wait 1 tick
+			set {_originalType} to loop-block's type
+			set {_blockLoc} to loop-block's location
+
+			add {_blockLoc} to {_blocks::*}
+			set {_blocks::%{_blockLoc}%} to {_originalType}
+			dustparticlering1({_loc3}, 254, 4, 180, 1.5, 3)
+
+			set loop-block to {_b1}
+			chance of 35%
+			set loop-block to {_b2}
+			chance of 35%
+			set loop-block to {_b3}
+			chance of 35%
+			set loop-block to {_b4}
+			chance of 35%
+			set loop-block to {_b5}
+			if loop-block is short grass:
+				set loop-block to {_grass}
+			else if loop-block is tall grass:
+				set loop-block to {_grass}
+
+
+	wait 5 seconds
+
+
+	loop {_blocks::*}:
+		set {_blockLoc} to loop-value
+		set {_originalType} to {_blocks::%{_blockLoc}%}
+		if {_originalType} is not air:
+			wait 1 tick
+			set block at {_blockLoc} to {_originalType}
+
+# Auto Enchanting
+on join:
+	while player is online:
+		AutoEnchanting(player)
+		wait 5 seconds
+
+
+on join:
+	set {damage::%player's uuid%} to 0
+	delete {-atenergy::%player's uuid%}
+	if {particlelvl::%player's uuid%} is not set:
+		set {particlelvl::%player's uuid%} to "default"
+	set {_lmaonum} to 0
+	loop 61 times:
+		set {-energyitem::%player's uuid%::%{_lmaonum}%} to a nautilus shell with custom model data 300 named "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ" named "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ" with lore "<##96FFD9>&lFrom: <##FFE4AB>%player%" and "&7Expires in: &f&l%{_lmaonum}% <##FFE4AB>minutes"
+		add 1 to {_lmaonum}
+	delete {_lmaonum}
+
+# Auto Effects
+on join:
+	while player is online:
+		AutoEffects(player)
+		DragonGamesUpdateTab(player)
+		# Double Jump Fix
+		doublejumpfix(player)
+		# BountyHunter Update FIx
+		BountyHunterThing(player)
+		wait 1 tick
+
+on join:
+	while player is online:
+		SpeedStormRecharge(player)
+		fixCooldowns(player)
+		wait 1 second
+
+function SpeedStormRecharge(p: player):
+	set {_uuid} to {_p}'s uuid
+	if {-Clouds::%{_uuid}%} is not set:
+		set {-Clouds::%{_uuid}%} to 3
+
+	if {-Clouds::%{_uuid}%} < 3:
+
+		if {-CloudRecharge::%{_uuid}%} is not set:
+			set {-CloudRecharge::%{_uuid}%} to 20
+
+		remove 1 from {-CloudRecharge::%{_uuid}%}
+
+		if {-CloudRecharge::%{_uuid}%} <= 0:
+			add 1 to {-Clouds::%{_uuid}%}
+			set {-CloudRecharge::%{_uuid}%} to 20
+
+			send "<#FF8A8A>☁ You recharged a cloud! &7(%{-Clouds::%{_uuid}%}%/3)" to {_p}
+
+	else:
+		delete {-CloudRecharge::%{_uuid}%}
+
+function fixCooldowns(p: player):
+	set {_uuid} to {_p}'s uuid
+	if {fluxKinetic::%{_uuid}%} is not between 0 and 200:
+		set {fluxKinetic::%{_uuid}%} to 0
+	if doesCooldownExist("Unfortunate::%{_uuid}%") is not true:
+		setDCooldown("Unfortunate::%{_uuid}%", 0)
+	if doesCooldownExist("RichRush::%{_uuid}%") is not true:
+		setDCooldown("RichRush::%{_uuid}%", 0)
+	if doesCooldownExist("DoubleJump::%{_uuid}%") is not true:
+		setDCooldown("DoubleJump::%{_uuid}%", 0)
+	if doesCooldownExist("Fireball::%{_uuid}%") is not true:
+		setDCooldown("Fireball::%{_uuid}%", 0)
+	if doesCooldownExist("Crisp::%{_uuid}%") is not true:
+		setDCooldown("Crisp::%{_uuid}%", 0)
+	if doesCooldownExist("Campfire::%{_uuid}%") is not true:
+		setDCooldown("Campfire::%{_uuid}%", 0)
+	if doesCooldownExist("CampfireActive::%{_uuid}%") is not true:
+		setDCooldown("CampfireActive::%{_uuid}%", 0)
+	if doesCooldownExist("CampfireActive1::%{_uuid}%") is not true:
+		setDCooldown("CampfireActive1::%{_uuid}%", 0)
+	if doesCooldownExist("CampfireActive2::%{_uuid}%") is not true:
+		setDCooldown("CampfireActive2::%{_uuid}%", 0)
+	if doesCooldownExist("CampfireActive3::%{_uuid}%") is not true:
+		setDCooldown("CampfireActive3::%{_uuid}%", 0)
+	if doesCooldownExist("Blur::%{_uuid}%") is not true:
+		setDCooldown("Blur::%{_uuid}%", 0)
+	if doesCooldownExist("Thunder::%{_uuid}%") is not true:
+		setDCooldown("Thunder::%{_uuid}%", 0)
+	if doesCooldownExist("SpeedStorm::%{_uuid}%") is not true:
+		setDCooldown("SpeedStorm::%{_uuid}%", 0)
+	if doesCooldownExist("KineticBurst::%{_uuid}%") is not true:
+		setDCooldown("KineticBurst::%{_uuid}%", 0)
+	if doesCooldownExist("EnergyBeam::%{_uuid}%") is not true:
+		setDCooldown("EnergyBeam::%{_uuid}%", 0)
+	if doesCooldownExist("KineticOverdrive::%{_uuid}%") is not true:
+		setDCooldown("KineticOverdrive::%{_uuid}%", 0)
+	if doesCooldownExist("Dash::%{_uuid}%") is not true:
+		setDCooldown("Dash::%{_uuid}%", 0)
+	if doesCooldownExist("BreezyBash::%{_uuid}%") is not true:
+		setDCooldown("BreezyBash::%{_uuid}%", 0)
+	if doesCooldownExist("Autoenchanting::%{_uuid}%") is not true:
+		setDCooldown("Autoenchanting::%{_uuid}%", 0)
+	if doesCooldownExist("Daggers::%{_uuid}%") is not true:
+		setDCooldown("Daggers::%{_uuid}%", 0)
+	if doesCooldownExist("Drift::%{_uuid}%") is not true:
+		setDCooldown("Drift::%{_uuid}%", 0)
+	if doesCooldownExist("Astral::%{_uuid}%") is not true:
+		setDCooldown("Astral::%{_uuid}%", 0)
+	if doesCooldownExist("Disabled::%{_uuid}%") is not true:
+		setDCooldown("Disabled::%{_uuid}%", 0)
+	if {-HereticMin1::%{_uuid}%} is not set:
+		set {-HereticMin1::%{_uuid}%} to 1
+	if {-HereticSec1::%{_uuid}%} is not set:
+		set {-HereticSec1::%{_uuid}%} to 10
+	if doesCooldownExist("BloodLinking::%{_uuid}%") is not true:
+		setDCooldown("BloodLinking::%{_uuid}%", 0)
+	if doesCooldownExist("BloodRitual::%{_uuid}%") is not true:
+		setDCooldown("BloodRitual::%{_uuid}%", 0)
+
+
+function AutoEffects(p: player):
+	set {_uuid} to {_p}'s uuid
+	if isDisabled({_p}) is not true:
+		if {_p} is online:
+			set {_hasgem} to false
+			if IsGem({_p}'s held item) is true:
+				set {_gem} to {_p}'s held item
+				set {_hasgem} to true
+			if IsGem({_p}'s offhand item) is true:
+				set {_gem} to {_p}'s offhand item
+				set {_hasgem} to true
+			if {_hasgem} is true:
+				if getGemTier({_gem}) is 1:
+					if isGemorGold({_gem}, "speed") is true:
+						if getEnergy({_gem}) > 1:
+							set {_effectType} to PotionEffectType.SPEED
+							set {_effect} to new PotionEffect({_effectType}, 20, 0, true, false, true)
+							{_p}.addPotionEffect({_effect}, true)
+						if getEnergy({_gem}) > 3:
+							if {-speed::dolphingrace} is true:
+								if {_p} is swimming:
+									if boots of {_p} is air:
+										apply dolphins grace to {_p} for 3 second
+									else:
+										set {_b} to boots of {_p}
+										if {_b} is not enchanted with depth strider:
+											apply dolphins grace to {_p} for 3 second
+					if isGemorGold({_gem}, "strength") is true:
+						if getEnergy({_gem}) > 1:
+							if {Prog1} is false:
+								if server is not at bukkit api change:
+									set {_effectType} to PotionEffectType.STRENGTH
+								else:
+									set {_effectType} to PotionEffectType.STRENGTH
+								set {_effect} to new PotionEffect({_effectType}, 20, 0, true, false, true)
+								{_p}.addPotionEffect({_effect}, true)
+							else:
+								set {_p}'s attack damage attribute to 2
+					if isGemorGold({_gem}, "wealth") is true:
+						if getEnergy({_gem}) > 3:
+							set {_effectType} to PotionEffectType.HERO_OF_THE_VILLAGE
+							set {_effect} to new PotionEffect({_effectType}, 20, 0, true, false, true)
+							{_p}.addPotionEffect({_effect}, true)
+						if getEnergy({_gem}) > 4:
+							set {_effectType} to PotionEffectType.LUCK
+							set {_effect} to new PotionEffect({_effectType}, 20, 0, true, false, true)
+							{_p}.addPotionEffect({_effect}, true)
+					if isGemorGold({_gem}, "fire") is true:
+						set {_effectType} to PotionEffectType.FIRE_RESISTANCE
+						set {_effect} to new PotionEffect({_effectType}, 20, 0, true, false, true)
+						{_p}.addPotionEffect({_effect}, true)
+				# Tier 2 efects
+				if getGemTier({_gem}) is 2:
+					if isGemorGold({_gem}, "speed") is true:
+						if getEnergy({_gem}) > 1:
+							set {_effectType} to PotionEffectType.SPEED
+							if {Prog4} is true:
+								set {_effect} to new PotionEffect({_effectType}, 20, 1, true, false, true)
+							else:
+								set {_effect} to new PotionEffect({_effectType}, 20, 0, true, false, true)
+							{_p}.addPotionEffect({_effect}, true)
+						if getEnergy({_gem}) > 3:
+							if {-speed::dolphingrace} is true:
+								if {_p} is swimming:
+									if boots of {_p} is air:
+										apply dolphins grace to {_p} for 1.5 second
+									else if boots of {_p} is not enchanted with depth strider:
+										apply dolphins grace to {_p} for 1.5 second
+					if isGemorGold({_gem}, "strength") is true:
+						if getEnergy({_gem}) > 1:
+							if {Prog1} is false:
+								if server is not at bukkit api change:
+									set {_effectType} to PotionEffectType.STRENGTH
+								else:
+									set {_effectType} to PotionEffectType.STRENGTH
+								if {Prog4} is true:
+									set {_effect} to new PotionEffect({_effectType}, 20, 1, true, false, true)
+								else:
+									set {_effect} to new PotionEffect({_effectType}, 20, 0, true, false, true)
+								{_p}.addPotionEffect({_effect}, true)
+							else:
+								set {_p}'s attack damage attribute to 2
+					if isGemorGold({_gem}, "wealth") is true:
+						if getEnergy({_gem}) > 3:
+							set {_effectType} to PotionEffectType.HERO_OF_THE_VILLAGE
+							set {_effect} to new PotionEffect({_effectType}, 20, 0, true, false, true)
+							{_p}.addPotionEffect({_effect}, true)
+						if getEnergy({_gem}) > 4:
+							set {_effectType} to PotionEffectType.LUCK
+							set {_effect} to new PotionEffect({_effectType}, 20, 0, true, false, true)
+							{_p}.addPotionEffect({_effect}, true)
+					if isGemorGold({_gem}, "fire") is true:
+						set {_effectType} to PotionEffectType.FIRE_RESISTANCE
+						set {_effect} to new PotionEffect({_effectType}, 20, 0, true, false, true)
+						{_p}.addPotionEffect({_effect}, true)
+					if isBindingGem({_gem}) is true:
+						set {_effectType} to PotionEffectType.FIRE_RESISTANCE
+						set {_effect} to new PotionEffect({_effectType}, 20, 0, true, false, true)
+						{_p}.addPotionEffect({_effect}, true)
+
+function AutoEnchanting(p: player):
+	if {Prog1} is false:
+		if isDisabled({_p}) is not true:
+			if getGem({_p}'s held item) is "puff":
+				if getTier({_p}'s held item) is 1:
+					loop all items in {_p}'s inventory:
+						if loop-item is a bow:
+							if getEnergy({_p}'s held item) > 4:
+								if loop-item is not enchanted with power 6 or power 5 or power 4:
+									enchant loop-item with power 3
+							if getEnergy({_p}'s held item) > 3:
+								if loop-item is not enchanted with power 6 or power 5 or power 4 or power 3:
+									enchant loop-item with power 2
+							if getEnergy({_p}'s held item) > 2:
+								if loop-item is not enchanted with punch 3 or punch 2:
+									enchant loop-item with punch 1
+
+			if getGem({_p}'s offhand item) is "puff":
+				if getTier({_p}'s offhand item) is 1:
+					loop all items in {_p}'s inventory:
+						if loop-item is a bow:
+							if getEnergy({_p}'s offhand item) > 4:
+								if loop-item is not enchanted with power 6 or power 5 or power 4:
+									enchant loop-item with power 3
+							if getEnergy({_p}'s offhand item) > 3:
+								if loop-item is not enchanted with power 6 or power 5 or power 4 or power 3:
+									enchant loop-item with power 2
+							if getEnergy({_p}'s offhand item) > 2:
+								if loop-item is not enchanted with punch 3 or punch 2:
+									enchant loop-item with punch 1
+
+			if isWieldingGemOrGold({_p}'s held item, "puff") is true:
+				if getTier({_p}'s held item) is 2:
+					loop all items in {_p}'s inventory:
+						if loop-item is a bow:
+							if getEnergy({_p}'s held item) > 4:
+								if loop-item is not enchanted with power 6:
+									enchant loop-item with power 5
+							if getEnergy({_p}'s held item) > 3:
+								if loop-item is not enchanted with power 6 or power 5:
+									enchant loop-item with power 4
+								enchant loop-item with punch 2
+							if getEnergy({_p}'s held item) > 2:
+								if loop-item is not enchanted with punch 3 or punch 2:
+									enchant loop-item with punch 1
+
+			if isWieldingGemOrGold({_p}'s offhand item, "puff") is true:
+				if getTier({_p}'s offhand item) is 2:
+					loop all items in {_p}'s inventory:
+						if loop-item is a bow:
+							if getEnergy({_p}'s offhand item) > 4:
+								if loop-item is not enchanted with power 6:
+									enchant loop-item with power 5
+							if getEnergy({_p}'s offhand item) > 3:
+								if loop-item is not enchanted with power 6 or power 5:
+									enchant loop-item with power 4
+								enchant loop-item with punch 2
+							if getEnergy({_p}'s offhand item) > 2:
+								if loop-item is not enchanted with punch 3 or punch 2:
+									enchant loop-item with punch 1
+
+			if getGem({_p}'s offhand item) is "speed":
+				if getTier({_p}'s offhand item) is 1:
+					loop all items in {_p}'s inventory:
+						if isTool(loop-item) is true:
+							if getEnergy({_p}'s offhand item) > 2:
+								if loop-item is not enchanted with efficiency 6 or efficiency 5 or efficiency 4 or efficiency 3:
+									enchant loop-item with efficiency 2
+							else if getEnergy({_p}'s offhand item) is 2:
+								if loop-item is not enchanted with efficiency 6 or efficiency 5 or efficiency 4 or efficiency 3 or efficiency 2:
+									enchant loop-item with efficiency 1
+
+						if isBoots(loop-item) is true:
+							if getEnergy({_p}'s held item) > 2:
+								if loop-item is not enchanted with soul speed 4 or soul speed 3 or soul speed 2:
+									enchant loop-item with soul speed 1
+
+			if isWieldingGemOrGold({_p}'s held item, "speed") is true:
+				if getTier({_p}'s held item) is 2:
+					loop all items in {_p}'s inventory:
+						if isTool(loop-item) is true:
+							if getEnergy({_p}'s held item) > 4:
+								if loop-item is not enchanted with efficiency 6:
+									enchant loop-item with efficiency 5
+							if getEnergy({_p}'s held item) is 4:
+								if loop-item is not enchanted with efficiency 6 or efficiency 5:
+									enchant loop-item with efficiency 4
+							if getEnergy({_p}'s held item) is 3:
+								if loop-item is not enchanted with efficiency 6 or efficiency 5 or efficiency 4:
+									enchant loop-item with efficiency 3
+							if getEnergy({_p}'s held item) is 2:
+								if loop-item is not enchanted with efficiency 6 or efficiency 5 or efficiency 4 or efficiency 3:
+									enchant loop-item with efficiency 2
+
+						if isBoots(loop-item) is true:
+							if getEnergy({_p}'s held item) > 4:
+								if loop-item is not enchanted with soul speed 4:
+									enchant loop-item with soul speed 3
+							if getEnergy({_p}'s held item) is 4:
+								if loop-item is not enchanted with soul speed 4 or soul speed 3:
+									enchant loop-item with soul speed 2
+							if getEnergy({_p}'s held item) is 3:
+								if loop-item is not enchanted with soul speed 4 or soul speed 3 or soul speed 2:
+									enchant loop-item with soul speed 1
+
+			if isWieldingGemOrGold({_p}'s offhand item, "speed") is true:
+				if getTier({_p}'s offhand item) is 2:
+					loop all items in {_p}'s inventory:
+						if isTool(loop-item) is true:
+							if getEnergy({_p}'s offhand item) > 4:
+								if loop-item is not enchanted with efficiency 6:
+									enchant loop-item with efficiency 5
+							if getEnergy({_p}'s offhand item) is 4:
+								if loop-item is not enchanted with efficiency 6 or efficiency 5:
+									enchant loop-item with efficiency 4
+							if getEnergy({_p}'s offhand item) is 3:
+								if loop-item is not enchanted with efficiency 6 or efficiency 5 or efficiency 4:
+									enchant loop-item with efficiency 3
+							if getEnergy({_p}'s offhand item) is 2:
+								if loop-item is not enchanted with efficiency 6 or efficiency 5 or efficiency 4 or efficiency 3:
+									enchant loop-item with efficiency 2
+
+						if isBoots(loop-item) is true:
+							if getEnergy({_p}'s offhand item) > 4:
+								if loop-item is not enchanted with soul speed 4:
+									enchant loop-item with soul speed 3
+							if getEnergy({_p}'s offhand item) is 4:
+								if loop-item is not enchanted with soul speed 4 or soul speed 3:
+									enchant loop-item with soul speed 2
+							if getEnergy({_p}'s offhand item) is 3:
+								if loop-item is not enchanted with soul speed 4 or soul speed 3 or soul speed 2:
+									enchant loop-item with soul speed 1
+
+			if isWieldingGemOrGold({_p}'s held item, "wealth") is true:
+				if getTier({_p}'s held item) is 2:
+					if getEnergy({_p}'s held item) > 2:
+						loop all items in {_p}'s inventory:
+							if any:
+								isTool(loop-item) is true
+								isArmor(loop-item) is true
+								isShield(loop-item) is true
+								isElytra(loop-item) is true
+								isSword(loop-item) is true
+							then:
+								if loop-item is not enchanted with mending 2:
+									enchant loop-item with mending
+							if isSword(loop-item) is true:
+								if loop-item is not enchanted with looting 4:
+									enchant loop-item with looting 3
+							if any:
+								isPickaxe(loop-item) is true
+								isAxe(loop-item) is true
+							then:
+								if loop-item is not enchanted with silk touch or fortune 4:
+									enchant loop-item with fortune 3
+
+			if isWieldingGemOrGold({_p}'s offhand item, "wealth") is true:
+				if getTier({_p}'s offhand item) is 2:
+					if getEnergy({_p}'s offhand item) > 2:
+						loop all items in {_p}'s inventory:
+							if any:
+								isTool(loop-item) is true
+								isArmor(loop-item) is true
+								isShield(loop-item) is true
+								isElytra(loop-item) is true
+								isSword(loop-item) is true
+							then:
+								if loop-item is not enchanted with mending 2:
+									enchant loop-item with mending
+							if isSword(loop-item) is true:
+								if loop-item is not enchanted with looting 4:
+									enchant loop-item with looting 3
+							if any:
+								isPickaxe(loop-item) is true
+								isAxe(loop-item) is true
+							then:
+								if loop-item is not enchanted with silk touch or fortune 4:
+									enchant loop-item with fortune 3
+
+
+
+			if getGem({_p}'s held item) is "wealth":
+				if getTier({_p}'s held item) is 1:
+					if getEnergy({_p}'s held item) > 2:
+						loop all items in {_p}'s inventory:
+							if any:
+								isTool(loop-item) is true
+								isArmor(loop-item) is true
+								isShield(loop-item) is true
+								isElytra(loop-item) is true
+								isSword(loop-item) is true
+							then:
+								if loop-item is not enchanted with mending 2:
+									enchant loop-item with mending
+							if isSword(loop-item) is true:
+								if loop-item is not enchanted with looting 4:
+									enchant loop-item with looting 3
+							if any:
+								isPickaxe(loop-item) is true
+								isAxe(loop-item) is true
+							then:
+								if loop-item is not enchanted with silk touch or fortune 4:
+									enchant loop-item with fortune 3
+
+			if getGem({_p}'s offhand item) is "wealth":
+				if getTier({_p}'s offhand item) is 1:
+					if getEnergy({_p}'s offhand item) > 2:
+						loop all items in {_p}'s inventory:
+							if any:
+								isTool(loop-item) is true
+								isArmor(loop-item) is true
+								isShield(loop-item) is true
+								isElytra(loop-item) is true
+								isSword(loop-item) is true
+							then:
+								if loop-item is not enchanted with mending 2:
+									enchant loop-item with mending
+							if isSword(loop-item) is true:
+								if loop-item is not enchanted with looting 4:
+									enchant loop-item with looting 3
+							if any:
+								isPickaxe(loop-item) is true
+								isAxe(loop-item) is true
+							then:
+								if loop-item is not enchanted with silk touch or fortune 4:
+									enchant loop-item with fortune 3
+
+
+			if getGem({_p}'s held item) is "strength":
+				if getTier({_p}'s held item) is 1:
+					loop all items in {_p}'s inventory:
+						if any:
+							isSword(loop-item) is true
+							isAxe(loop-item) is true
+						then:
+							if loop-item is not enchanted with sharpness 3 or sharpness 4 or sharpness 5 or sharpness 6:
+								if getEnergy({_p}'s held item) > 3:
+									enchant loop-item with sharpness 2
+								else:
+									enchant loop-item with sharpness 1
+
+			if getGem({_p}'s offhand item) is "strength":
+				if getTier({_p}'s offhand item) is 1:
+					loop all items in {_p}'s inventory:
+						if any:
+							isSword(loop-item) is true
+							isAxe(loop-item) is true
+						then:
+							if loop-item is not enchanted with sharpness 3 or sharpness 4 or sharpness 5 or sharpness 6:
+								if getEnergy({_p}'s offhand item) > 3:
+									enchant loop-item with sharpness 2
+								else:
+									enchant loop-item with sharpness 1
+
+			if isWieldingGemOrGold({_p}'s offhand item, "strength") is true:
+				if getTier({_p}'s held item) is 2:
+					loop all items in {_p}'s inventory:
+						if any:
+							isSword(loop-item) is true
+							isAxe(loop-item) is true
+						then:
+							if getEnergy({_p}'s held item) > 4:
+								if loop-item is not enchanted with sharpness 6:
+									enchant loop-item with sharpness 5
+							else if getEnergy({_p}'s held item) is 4:
+								if loop-item is not enchanted with sharpness 6 or sharpness 5:
+									enchant loop-item with sharpness 4
+							else if getEnergy({_p}'s held item) is 3:
+								if loop-item is not enchanted with sharpness 6 or sharpness 5 or sharpness 4:
+									enchant loop-item with sharpness 3
+
+			if isWieldingGemOrGold({_p}'s held item, "strength") is true:
+				if getTier({_p}'s offhand item) is 2:
+					loop all items in {_p}'s inventory:
+						if any:
+							isSword(loop-item) is true
+							isAxe(loop-item) is true
+						then:
+							if getEnergy({_p}'s offhand item) > 4:
+								if loop-item is not enchanted with sharpness 6:
+									enchant loop-item with sharpness 5
+							else if getEnergy({_p}'s offhand item) is 4:
+								if loop-item is not enchanted with sharpness 6 or sharpness 5:
+									enchant loop-item with sharpness 4
+							else if getEnergy({_p}'s offhand item) is 3:
+								if loop-item is not enchanted with sharpness 6 or sharpness 5 or sharpness 4:
+									enchant loop-item with sharpness 3
+
+			if isWieldingGemOrGold({_p}'s held item, "life") is true:
+				if getTier({_p}'s held item) is 2:
+					loop all items in {_p}'s inventory:
+						if loop-item is not enchanted with unbreaking 4:
+							if isHelmet(loop-item) is true:
+								if getEnergy({_p}'s held item) > 2:
+									enchant loop-item with unbreaking 3
+							if isChestplate(loop-item) is true:
+								if getEnergy({_p}'s held item) > 2:
+									enchant loop-item with unbreaking 3
+							if isLeggings(loop-item) is true:
+								if getEnergy({_p}'s held item) > 2:
+									enchant loop-item with unbreaking 3
+							if isBoots(loop-item) is true:
+								if getEnergy({_p}'s held item) > 2:
+									enchant loop-item with unbreaking 3
+
+			if isWieldingGemOrGold({_p}'s offhand item, "life") is true:
+				if getTier({_p}'s offhand item) is 2:
+					loop all items in {_p}'s inventory:
+						if loop-item is not enchanted with unbreaking 4:
+							if isHelmet(loop-item) is true:
+								if getEnergy({_p}'s offhand item) > 2:
+									enchant loop-item with unbreaking 3
+							if isChestplate(loop-item) is true:
+								if getEnergy({_p}'s offhand item) > 2:
+									enchant loop-item with unbreaking 3
+							if isLeggings(loop-item) is true:
+								if getEnergy({_p}'s offhand item) > 2:
+									enchant loop-item with unbreaking 3
+							if isBoots(loop-item) is true:
+								if getEnergy({_p}'s offhand item) > 2:
+									enchant loop-item with unbreaking 3
+
+			if getGem({_p}'s offhand item) is "life":
+				if getTier({_p}'s offhand item) is 1:
+					loop all items in {_p}'s inventory:
+						if loop-item is not enchanted with unbreaking 4 or unbreaking 3 or unbreaking 2 or unbreaking 1:
+							if isHelmet(loop-item) is true:
+								if getEnergy({_p}'s offhand item) > 2:
+									enchant loop-item with unbreaking 1
+							if isChestplate(loop-item) is true:
+								if getEnergy({_p}'s offhand item) > 2:
+									enchant loop-item with unbreaking 1
+							if isLeggings(loop-item) is true:
+								if getEnergy({_p}'s offhand item) > 2:
+									enchant loop-item with unbreaking 1
+							if isBoots(loop-item) is true:
+								if getEnergy({_p}'s offhand item) > 2:
+									enchant loop-item with unbreaking 1
+			if getGem({_p}'s held item) is "life":
+				if getTier({_p}'s held item) is 1:
+					loop all items in {_p}'s inventory:
+						if loop-item is not enchanted with unbreaking 4 or unbreaking 3 or unbreaking 2 or unbreaking 1:
+							if isHelmet(loop-item) is true:
+								if getEnergy({_p}'s held item) > 2:
+									enchant loop-item with unbreaking 1
+							if isChestplate(loop-item) is true:
+								if getEnergy({_p}'s held item) > 2:
+									enchant loop-item with unbreaking 1
+								if getEnergy({_p}'s held item) > 2:
+									enchant loop-item with unbreaking 1
+							if isLeggings(loop-item) is true:
+								if getEnergy({_p}'s held item) > 2:
+									enchant loop-item with unbreaking 1
+							if isBoots(loop-item) is true:
+								if getEnergy({_p}'s held item) > 2:
+									enchant loop-item with unbreaking 1
+
+
+function isDisabled(p: player) :: boolean:
+	if {-Disabled::%{_p}'s uuid%} is not 0:
+		return true
+	else:
+		return false
+
+function isDisabledTimer(p: player) :: boolean:
+	if {-disabledTimer::%{_p}'s uuid%} is not 0:
+		return true
+	else:
+		return false
+
+on tab complete for "/trust" and "/blissgems:trust":
+	set tab completions for position 1 to "add" and "remove" and "list"
+
+
+on inventory click:
+	if name of event-inventory is "<##FFE4AB>ᴛʀᴜsᴛᴇᴅ ᴘʟᴀʏᴇʀs":
+		cancel event
+		if event-item is a player head:
+			set {_T} to uncoloured event-item's name
+#			replace all "<##B8FFFB>" with "" in {_T}
+			set {_Tplayer} to "%{_T}%" parsed as offline player
+
+			set {_uuid} to uuid of player
+			send "<##FFD773>🔮 &cUntrusted <##B8FFFB>%{_T}%" to player
+			remove {_Tplayer}'s uuid from {-Trusted::%uuid of player%::*}
+			remove event-item from player's current inventory
+
+
+command /trust [<text>] [<offlineplayer>]:
+	aliases: /blissgems:trust
+	trigger:
+		set {_uuid} to uuid of player
+		set {_arguuid} to uuid of arg-2
+		if arg-1 is "list":
+			set {_s} to 0
+			set {_Bliss::Trusted::GUI} to a new chest inventory with 3 row with name "<##FFE4AB>ᴛʀᴜsᴛᴇᴅ ᴘʟᴀʏᴇʀs"
+			loop {-Trusted::%uuid of player%::*}:
+
+				set {_p} to loop-value parsed as offline player
+				set {_sk} to skull of {_p}
+				set slot {_s} of {_Bliss::Trusted::GUI} to {_sk} named "<##B8FFFB>%{_p}%" with lore "" and "&fClick to &cuntrust"
+				add 1 to {_s}
+
+			open {_Bliss::Trusted::GUI} to player
+
+		if arg-1 is "add":
+			if arg-2 is set:
+				if arg-2 is not player:
+					if {-Trusted::%uuid of player%::*} contains {_arguuid}:
+						send "<##FFD773>🔮 <##B8FFFB>%arg-2% &cis already trusted!" to player
+
+
+					else:
+
+						set {_uuid} to uuid of player
+						add {_arguuid} to {-Trusted::%uuid of player%::*}
+
+						send "<##FFD773>🔮 &aTrusted <##B8FFFB>%arg-2%" to player
+				else:
+					send "<##FFD773>🔮 <##FC8888>You cannot trust yourself!" to player
+
+
+		if arg-1 is "remove":
+			if arg-2 is set:
+				if arg-2 is not player:
+					if {-Trusted::%uuid of player%::*} contains {_arguuid}:
+						send "<##FFD773>🔮 &cUntrusted <##B8FFFB>%arg-2%" to player
+						remove {_arguuid} from {-Trusted::%uuid of player%::*}
+				else:
+					send "<##FFD773>🔮 <##FC8888>You cannot untrust yourself!" to player

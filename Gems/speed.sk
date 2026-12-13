@@ -1,0 +1,1367 @@
+import:
+	net.citizensnpcs.api.CitizensAPI
+	net.citizensnpcs.api.npc.NPCRegistry
+	net.citizensnpcs.api.npc.NPC
+	net.citizensnpcs.trait.SkinTrait
+	net.skinsrestorer.api.SkinsRestorerProvider
+	org.bukkit.entity.EntityType
+
+on damage:
+	if damage cause is lightning:
+		if {-Blurring} is set:
+			cancel event
+
+on damage:
+	if victim is a player:
+		if {-blur::%victim's uuid%} is true:
+			speedHideBlurNPCs(victim)
+			delete {-blurNPC::%victim's uuid%}
+			delete {-Blurring}
+			if {-blurVictim::%victim's uuid%} is set:
+				set {_blurVictimUUID} to {-blurVictim::%victim's uuid%}
+				delete {-Blurring::%{_blurVictimUUID}%}
+			delete {-blurVictim::%victim's uuid%}
+			delete {-Blurring::%victim's uuid%}
+			if {-blurEnergy::%victim's uuid%} is set:
+				if canUsePower("Blur::%uuid of victim%") is true:
+					applyBlurCooldown(victim, {-blurEnergy::%victim's uuid%}, {-blurGold::%victim's uuid%})
+			delete {-blur::%victim's uuid%}
+			remove victim from {-SpeedBlurPlayers::*}
+			delete {-blured::%victim's uuid%}
+			delete {-blurHits::%victim's uuid%}
+			delete {-blurEnergy::%victim's uuid%}
+			delete {-blurGold::%victim's uuid%}
+			delete {-blurTimeout::%victim's uuid%}
+			send "<##FEFD17>🔮 <##FF686F>Blur was interrupted" to victim
+
+function lightning(loc: location, direction: vector, split: boolean, amount: number):
+	set {_degrees::*} to 30, 25, 0, -25, -30
+
+	set {_delay} to 0
+
+	loop {_amount} times:
+		set {_length} to a random number between 0.2 and 1.2
+		set {_offset} to {_loc}.clone().add({_direction}.normalize().multiply({_length})).subtract({_loc}).toVector()
+
+		rotate {_offset} around x-axis by {_degrees::%floor(random integer between 1 and 5)%}
+		rotate {_offset} around y-axis by {_degrees::%floor(random integer between 1 and 5)%}
+		rotate {_offset} around z-axis by {_degrees::%floor(random integer between 1 and 5)%}
+
+		set {_loc2} to {_loc}.clone().add({_offset})
+		delayedLine({_loc}, {_loc2}, {_spark}, 0.15, 1, vector(0, 0, 0), 0, {_null}, true, {_delay})
+
+		set {_loc} to {_loc2}
+
+		if {_split} is true:
+			chance of 50%
+			lightning({_loc2}, {_direction}, false, (8.0 + (random number between 0 and 1) * 6.0))
+
+		if chance of 15%:
+			add 1 to {_delay}
+
+on right click:
+	if {thunderstep::rightclick::%player's uuid%} is false:
+		stop
+	if isDisabled(player) is not true:
+		set {_item} to player's held item
+		if any:
+			isSword({_item}) is true
+			isAxe({_item}) is true
+			{_item} is air
+		then:
+			if isWieldingGemOrGold(player's offhand item, "speed") is true:
+				if gemNotBroken(player's offhand item) is true:
+
+					if canUsePower("Thunder::%uuid of player%") is true:
+						set {_loc1} to player's location
+						set {_loc2} to player's location
+						if target entity of player is set:
+							set {_target} to target entity of player
+							set {_loc2} to target entity of player's location
+							teleport {_target} at {_loc1}
+							teleport player at {_loc2}
+							set yaw of player to yaw of player - 360
+							set yaw of {_target} to yaw of {_target} - 360
+						else:
+							set {_dest} to thunderDestination(player, 6.5)
+							if distance between {_loc1} and {_dest} < 1:
+								send "<##FEFD17>🔮 <##FF686F>Thunder Step has no room to teleport!" to player
+								stop
+							teleport player to {_dest}
+							set player's velocity to vector(0, 0, 0)
+							set {_loc2} to {_dest}
+
+						thunderBurst({_loc1})
+						thunderBurst({_loc2})
+						thunderStep({_loc1})
+						play sound "entity.breeze.death" with volume 1 and pitch 1.2 at player
+						play sound "entity.warden.attack_impact" with volume 1 and pitch 1.4 at player
+						setDCooldown("Thunder::%uuid of player%", toMilliseconds(0, 31))
+						send "<##FEFD17>🔮 <##FEFD17>You activated <##FF686F>Thunder Step" to player
+
+					else:
+						set {_message} to getCooldownSeconds("Thunder::%uuid of player%")
+						send "<##FEFD17>🔮 <##FF686F>Thunder Step is on cooldown for %{_message}%" to player
+
+every 1 tick:
+	if {-speed::dolphingrace} is true:
+		add 1 to {SpeedDolphinPulseTick}
+		if mod({SpeedDolphinPulseTick}, 2) is 0:
+			loop {-SpeedDolphinPlayers::*}:
+				set {_speedPlayer} to loop-value
+				if {_speedPlayer} is not online:
+					remove {_speedPlayer} from {-SpeedDolphinPlayers::*}
+					continue
+				if isDisabled({_speedPlayer}) is true:
+					continue
+				set {_speedValid} to false
+				if isWieldingGemOrGold({_speedPlayer}'s offhand item, "speed") is true:
+					if gemNotBroken({_speedPlayer}'s offhand item) is true:
+						set {_speedValid} to true
+				if isWieldingGemOrGold({_speedPlayer}'s held item, "speed") is true:
+					if gemNotBroken({_speedPlayer}'s held item) is true:
+						set {_speedValid} to true
+				if {_speedValid} is true:
+					if {_speedPlayer} is swimming:
+						if boots of {_speedPlayer} is air:
+							set {_loc} to location 0.2 block above and 0.5 block behind {_speedPlayer}
+							draw 1 dust using dustOption(rgb(254, 253, 23), 1) at {_loc} with extra 0 with force
+							apply dolphins grace to {_speedPlayer} for 2 seconds
+						else:
+							set {_b} to boots of {_speedPlayer}
+							if {_b} is not enchanted with depth strider:
+								set {_loc} to location 0.2 block above and 0.5 block behind {_speedPlayer}
+								draw 1 dust using dustOption(rgb(254, 253, 23), 1) at {_loc} with extra 0 with force
+								apply dolphins grace to {_speedPlayer} for 2 seconds
+				else:
+					remove {_speedPlayer} from {-SpeedDolphinPlayers::*}
+
+function applyBlurCooldown(p: player, energy: number, isGold: boolean):
+	set {_pUUID} to uuid of {_p}
+	if {_isGold} is true:
+		blissSetcooldown("Blur::%{_pUUID}%", toMilliseconds(1, 30), {_p})
+		stop
+	if {_energy} is 1:
+		blissSetcooldown("Blur::%{_pUUID}%", toMilliseconds(1, 50), {_p})
+	else if {_energy} is 2:
+		blissSetcooldown("Blur::%{_pUUID}%", toMilliseconds(1, 45), {_p})
+	else if {_energy} is 3:
+		blissSetcooldown("Blur::%{_pUUID}%", toMilliseconds(1, 40), {_p})
+	else if {_energy} is 4:
+		blissSetcooldown("Blur::%{_pUUID}%", toMilliseconds(1, 35), {_p})
+	else if {_energy} > 4:
+		blissSetcooldown("Blur::%{_pUUID}%", toMilliseconds(1, 30), {_p})
+	else:
+		blissSetcooldown("Blur::%{_pUUID}%", toMilliseconds(1, 45), {_p})
+
+function blurEquip(n: object, p: player):
+	if {_n}.isSpawned() is true:
+		set {_ent} to {_n}.getEntity()
+		set helmet of {_ent} to helmet of {_p}
+		set chestplate of {_ent} to chestplate of {_p}
+		set leggings of {_ent} to leggings of {_p}
+		set boots of {_ent} to boots of {_p}
+		set tool of {_ent} to {_p}'s held item
+		set offhand tool of {_ent} to {_p}'s offhand item
+
+function speedCacheBlurSkin(p: player):
+	set {_id} to uuid of {_p}
+	set {_api} to SkinsRestorerProvider.get()
+	set {_storage} to {_api}.getPlayerStorage()
+	set {_playerUUID} to {_p}.getUniqueId()
+	set {_skinData} to {_storage}.getSkinOfPlayer({_playerUUID})
+	if {_skinData}.isPresent() is true:
+		set {_skinProperty} to {_skinData}.get()
+		set {-BlurSkinTexture::%{_id}%} to {_skinProperty}.getValue()
+		set {-BlurSkinSignature::%{_id}%} to {_skinProperty}.getSignature()
+	else:
+		delete {-BlurSkinTexture::%{_id}%}
+		delete {-BlurSkinSignature::%{_id}%}
+
+function speedApplyBlurNPCSkin(n: object, p: player):
+	set {_skinTrait} to {_n}.getOrAddTrait(SkinTrait.class)
+	set {_id} to uuid of {_p}
+	set {_texture} to {-BlurSkinTexture::%{_id}%}
+	set {_signature} to {-BlurSkinSignature::%{_id}%}
+	if {_texture} is set:
+		if {_signature} is set:
+			{_skinTrait}.setSkinPersistent("%{_p}%", {_signature}, {_texture})
+		else:
+			{_skinTrait}.setSkinName({_p}.getName(), true)
+	else:
+		{_skinTrait}.setSkinName({_p}.getName(), true)
+	set {-BlurNPCSkinMode::%{_id}%} to "player"
+
+function speedPrepareBlurNPCs(p: player):
+	set {_id} to uuid of {_p}
+	if {-BlurSkinRefreshPlayers::*} does not contain {_p}:
+		add {_p} to {-BlurSkinRefreshPlayers::*}
+	speedCacheBlurSkin({_p})
+	set {_registry} to CitizensAPI.getNamedNPCRegistry("BlissBlur")
+	if {_registry} is not set:
+		set {_registry} to CitizensAPI.createInMemoryNPCRegistry("BlissBlur")
+	loop 4 times:
+		set {_index} to loop-iteration
+		set {_npc} to {-BlurNPCPool::%{_id}%::%{_index}%}
+		if {_npc} is not set:
+			set {_storedId} to {-BlurNPCId::%{_id}%::%{_index}%}
+			if {_storedId} is set:
+				set {_npc} to {_registry}.getById({_storedId})
+			if {_npc} is not set:
+				set {_npc} to {_registry}.createNPC(EntityType.PLAYER, "__BlissBlur_%{_id}%_%{_index}%")
+				{_npc}.setProtected(true)
+				{_npc}.setFlyable(true)
+				{_npc}.setUseMinecraftAI(false)
+				{_npc}.getNavigator().setPaused(true)
+			else:
+				{_npc}.setProtected(true)
+				{_npc}.setFlyable(true)
+				{_npc}.setUseMinecraftAI(false)
+				{_npc}.getNavigator().cancelNavigation()
+				{_npc}.getNavigator().setPaused(true)
+		set {-BlurNPCPool::%{_id}%::%{_index}%} to {_npc}
+		set {-BlurNPCId::%{_id}%::%{_index}%} to {_npc}.getId()
+		speedApplyBlurNPCSkin({_npc}, {_p})
+
+function speedPrepareBlurNPCDisplay(n: object, p: player, invisible: boolean):
+	set {_id} to uuid of {_p}
+	if {_invisible} is true:
+		{_n}.setName("§k???")
+		set {-BlurNPCSkinMode::%{_id}%} to "mugm"
+		set {_skinTrait} to {_n}.getOrAddTrait(SkinTrait.class)
+		set {_currentSkinName} to {_skinTrait}.getSkinName()
+		if {_currentSkinName} is not "Mugm_":
+			{_skinTrait}.setSkinName("Mugm_")
+	else:
+		{_n}.setName("%{_p}%")
+		speedApplyBlurNPCSkin({_n}, {_p})
+
+function speedRefreshBlurNPCSkins(p: player):
+	set {_id} to uuid of {_p}
+	if {-BlurNPCPool::%{_id}%::1} is not set:
+		stop
+	set {_oldTexture} to {-BlurSkinTexture::%{_id}%}
+	set {_oldSignature} to {-BlurSkinSignature::%{_id}%}
+	speedCacheBlurSkin({_p})
+	set {_skinChanged} to false
+	if {_oldTexture} is not {-BlurSkinTexture::%{_id}%}:
+		set {_skinChanged} to true
+	else if {_oldSignature} is not {-BlurSkinSignature::%{_id}%}:
+		set {_skinChanged} to true
+	loop 4 times:
+		set {_npc} to {-BlurNPCPool::%{_id}%::%loop-iteration%}
+		if {_npc} is set:
+			if {_npc}.isSpawned() is not true:
+				if {-BlurNPCSkinMode::%{_id}%} is "mugm":
+					set {_skinTrait} to {_npc}.getOrAddTrait(SkinTrait.class)
+					set {_currentSkinName} to {_skinTrait}.getSkinName()
+					if {_currentSkinName} is not "Mugm_":
+						{_skinTrait}.setSkinName("Mugm_")
+				else if {_skinChanged} is true:
+					speedApplyBlurNPCSkin({_npc}, {_p})
+
+function speedHideBlurNPCs(p: player):
+	set {_id} to uuid of {_p}
+	loop 4 times:
+		set {_npc} to {-BlurNPCPool::%{_id}%::%loop-iteration%}
+		if {_npc} is set:
+			if {_npc}.isSpawned() is true:
+				{_npc}.despawn()
+
+function speedDestroyBlurNPCs(p: player):
+	set {_id} to uuid of {_p}
+	remove {_p} from {-BlurSkinRefreshPlayers::*}
+	delete {-BlurSkinTexture::%{_id}%}
+	delete {-BlurSkinSignature::%{_id}%}
+	delete {-BlurNPCSkinMode::%{_id}%}
+	set {_registry} to CitizensAPI.getNamedNPCRegistry("BlissBlur")
+	if {_registry} is not set:
+		stop
+	loop 4 times:
+		set {_npc} to {-BlurNPCPool::%{_id}%::%loop-iteration%}
+		if {_npc} is set:
+			if {_npc}.isSpawned() is true:
+				{_npc}.despawn()
+			{_npc}.destroy()
+	delete {-BlurNPCPool::%{_id}%::*}
+	delete {-BlurNPCId::%{_id}%::*}
+
+function speedCleanupLegacyBlurNPCs():
+	set {_registry} to CitizensAPI.getNPCRegistry()
+	set {_iterator} to {_registry}.iterator()
+	set {_scanCount} to 0
+	while {_iterator}.hasNext() is true:
+		set {_npc} to {_iterator}.next()
+		set {_npcName} to {_npc}.getName()
+		if {_npcName} starts with "__BlissBlur_":
+			add {_npc} to {_legacyNPCs::*}
+		add 1 to {_scanCount}
+		if mod({_scanCount}, 64) is 0:
+			wait 1 tick
+	set {_cleanupCount} to 0
+	loop {_legacyNPCs::*}:
+		set {_legacyNPC} to loop-value
+		if {_legacyNPC}.isSpawned() is true:
+			{_legacyNPC}.despawn()
+		{_legacyNPC}.destroy()
+		add 1 to {_cleanupCount}
+		if mod({_cleanupCount}, 32) is 0:
+			wait 1 tick
+
+function speedResetBlurNPCRegistry():
+	set {_registry} to CitizensAPI.getNamedNPCRegistry("BlissBlur")
+	if {_registry} is not set:
+		set {_registry} to CitizensAPI.createInMemoryNPCRegistry("BlissBlur")
+	set {_iterator} to {_registry}.iterator()
+	set {_scanCount} to 0
+	while {_iterator}.hasNext() is true:
+		set {_npc} to {_iterator}.next()
+		add {_npc} to {_oldNPCs::*}
+		add 1 to {_scanCount}
+		if mod({_scanCount}, 64) is 0:
+			wait 1 tick
+	set {_cleanupCount} to 0
+	loop {_oldNPCs::*}:
+		set {_oldNPC} to loop-value
+		if {_oldNPC}.isSpawned() is true:
+			{_oldNPC}.despawn()
+		{_oldNPC}.destroy()
+		add 1 to {_cleanupCount}
+		if mod({_cleanupCount}, 32) is 0:
+			wait 1 tick
+
+on damage:
+	if damage cause is attack:
+		if isDisabled(attacker) is not true:
+			if {-Blurring::%victim's uuid%} is not true:
+				if canUsePower("Blur::%uuid of attacker%") is true:
+					if IsTrusted(attacker, victim) is not true:
+						if {-blur::%attacker's uuid%} is true:
+							if {-blurHits::%attacker's uuid%} is not set:
+								set {-blurHits::%attacker's uuid%} to 0
+							add 1 to {-blurHits::%attacker's uuid%}
+							add 1 to {-blurTimeout::%attacker's uuid%}
+							set {_blurTimeoutToken} to {-blurTimeout::%attacker's uuid%}
+							set {-Blurring::%victim's uuid%} to true
+							set {-blurVictim::%attacker's uuid%} to uuid of victim
+
+							if attacker is not invisible:
+								send "<##FEFD17>🔮 <##12302e>You have been affected by <##FEFD17>Blur <##B8FFFB>by <##FEFD17>%attacker%" to victim
+							else:
+								send "<##FEFD17>🔮 <##B8FFFB>You have been affected by <##FEFD17>Blur <##B8FFFB>by <##FEFD17>&k???" to victim
+
+							if victim is not invisible:
+								send "<##FEFD17>🔮 <##B8FFFB>You have used <##FEFD17>Blur <##B8FFFB>on <##FEFD17>%victim.getName()%" to attacker
+							else:
+								send "<##FEFD17>🔮 <##B8FFFB>You have used <##FEFD17>Blur <##B8FFFB>on <##FEFD17>&k???" to attacker
+
+							set {-Blurring} to attacker
+							set {_vic} to victim
+							add 1 to {-blured::%attacker's uuid%}
+
+							if victim is alive:
+								if attacker is not invisible:
+									speedCacheBlurSkin(attacker)
+								set {_blurDirections::*} to 1, 3, 5 and 7
+								loop 4 times:
+									set {_directionId} to random element out of {_blurDirections::*}
+									remove {_directionId} from {_blurDirections::*}
+
+									if {_directionId} is 1:
+										set {_loc} to location 1.45 blocks in front of victim
+									else if {_directionId} is 3:
+										set {_loc} to location 1.45 blocks right of victim
+									else if {_directionId} is 5:
+										set {_loc} to location 1.45 blocks behind victim
+									else:
+										set {_loc} to location 1.45 blocks left of victim
+
+									add 1 to y-coordinate of {_loc}
+									set {_l1} to {_loc}
+									set {_l2} to location 1 block above victim
+									blurLightningVisual({_l1}, {_l2})
+
+									set {_direction} to vector between {_loc} and victim
+									set {_pit} to the pitch of {_direction}
+									set {_yaw} to the yaw of {_direction}
+									set pitch of {_loc} to {_pit}
+									set yaw of {_loc} to {_yaw}
+
+									set {_npcIndex} to loop-iteration
+									set {_npc} to {-BlurNPCPool::%attacker's uuid%::%{_npcIndex}%}
+									if {_npc} is not set:
+										speedPrepareBlurNPCs(attacker)
+										set {_npc} to {-BlurNPCPool::%attacker's uuid%::%{_npcIndex}%}
+
+									set {_invisibleAttacker} to false
+									if attacker is invisible:
+										set {_invisibleAttacker} to true
+									if {_npc}.isSpawned() is true:
+										{_npc}.despawn()
+									speedPrepareBlurNPCDisplay({_npc}, attacker, {_invisibleAttacker})
+									{_npc}.spawn({_loc})
+									set {-blurNPC::%attacker's uuid%} to {_npc}
+									blurEquip({_npc}, attacker)
+									set {_npcEntity} to {_npc}.getEntity()
+									set gravity of {_npcEntity} to false
+
+									damage victim by 1 heart
+									set invulnerability time of victim to 0 ticks
+									knock victim {_direction} with strength 0.4
+									knock victim upwards with strength 0.6
+									play sound "item.trident.thunder" with volume 0.5 and pitch 1.5 at attacker
+									play sound "block.amethyst_cluster.break" with volume 1.5 and pitch 1.2 at attacker
+									wait 5 ticks
+									if {_npc}.isSpawned() is true:
+										{_npc}.despawn()
+									delete {-blurNPC::%attacker's uuid%}
+									if {-blur::%attacker's uuid%} is not true:
+										stop
+
+							delete {-Blurring}
+							delete {-blurVictim::%attacker's uuid%}
+							set {-BlurringIgniteFalse} to false
+							wait 5 ticks
+							delete {-Blurring::%victim's uuid%}
+							wait 5 seconds
+							if {-blurTimeout::%attacker's uuid%} is {_blurTimeoutToken}:
+								if {-blur::%attacker's uuid%} is true:
+									delete {-blur::%attacker's uuid%}
+									remove attacker from {-SpeedBlurPlayers::*}
+									delete {-blured::%attacker's uuid%}
+									if canUsePower("Blur::%uuid of attacker%") is true:
+										applyBlurCooldown(attacker, {-blurEnergy::%attacker's uuid%}, {-blurGold::%attacker's uuid%})
+									delete {-blurEnergy::%attacker's uuid%}
+									delete {-blurGold::%attacker's uuid%}
+									delete {-blurTimeout::%attacker's uuid%}
+					else:
+						delete {-Blurring}
+						delete {-Blurring::%victim's uuid%}
+						set {-BlurringIgniteFalse} to false
+						delete {-blur::%attacker's uuid%}
+						delete {-blurEnergy::%attacker's uuid%}
+						delete {-blurGold::%attacker's uuid%}
+						stop
+
+on left click:
+	if all:
+		isDisabled(player) is not true
+		isWieldingGemOrGold(player's held item, "speed") is true
+		getTier(player's held item) is 2
+		gemNotBroken(player's held item) is true
+		canUsePower("Blur::%uuid of player%") is true
+		{-blur::%player's uuid%} is not true
+	then:
+		set {-blurEnergy::%player's uuid%} to getEnergy(player's held item)
+		set {-blurGold::%player's uuid%} to isGoldGem(player's held item)
+		set {-blur::%player's uuid%} to true
+		if {-SpeedBlurPlayers::*} does not contain player:
+			add player to {-SpeedBlurPlayers::*}
+		set {-blured::%player's uuid%} to 0
+		set {-blurHits::%player's uuid%} to 0
+		set {-blurTimeout::%player's uuid%} to 0
+		draw 5 electric spark 1 block above player with offset vector(0.5, 0.5, 0.5) with extra 0.00001 with force
+		send "<##FEFD17>Your next hit will inflict Blur!" to player
+		wait 5 seconds
+		if {-blurTimeout::%player's uuid%} is 0:
+			delete {-blur::%player's uuid%}
+			remove player from {-SpeedBlurPlayers::*}
+			delete {-blured::%player's uuid%}
+			delete {-blurHits::%player's uuid%}
+			delete {-blurEnergy::%player's uuid%}
+			delete {-blurGold::%player's uuid%}
+			delete {-blurTimeout::%player's uuid%}
+			send "<##FEFD17>Blur Unredied, You took too long" to player
+
+function blurPart(l1: location, l2: location):
+	set {_v} to vector from {_l1} and {_l2}
+	set vector length of {_v} to 0.075
+	loop (distance between {_l1} and {_l2}) / 0.075 times:
+		draw 1 of electric spark at {_l1} with extra 0.001 with force
+		set {_l1} to {_l1} ~ {_v}
+
+function blurLightningVisual(l1: location, l2: location):
+	set {_distance} to distance between {_l1} and {_l2}
+	if {_distance} <= 0.05:
+		stop
+	set {_direction} to vector from {_l1} to {_l2}
+	set {_unit} to normalized {_direction}
+	set {_right} to vector(0 - z component of {_unit}, 0, x component of {_unit})
+	if standard length of {_right} <= 0.001:
+		set {_right} to vector(1, 0, 0)
+	else:
+		set {_right} to normalized {_right}
+	set {_up} to vector(0, 1, 0)
+	set {_previous} to {_l1}
+	loop 6 times:
+		set {_progress} to loop-number / 6
+		set {_offset} to random number between -0.62 and 0.62
+		set {_height} to random number between -0.38 and 0.38
+		set {_point} to {_l1} ~ ({_unit} * ({_distance} * {_progress}))
+		set {_point} to {_point} ~ ({_right} * {_offset})
+		set {_point} to {_point} ~ ({_up} * {_height})
+		spark({_previous}, {_point}, 0.045, 2, vector(0, 0, 0), 0.001, {_null}, true)
+		if loop-number is 2 or 3 or 4 or 5:
+			set {_branchDirection} to {_right} * (random number between -1.0 and 1.0)
+			set {_branchDirection} to {_branchDirection} + ({_up} * (random number between -0.65 and 0.65))
+			set {_branchEnd} to {_point} ~ ({_branchDirection} * (random number between 0.35 and 0.85))
+			spark({_point}, {_branchEnd}, 0.045, 1, vector(0, 0, 0), 0.001, {_null}, true)
+		set {_previous} to {_point}
+	spark({_previous}, {_l2}, 0.045, 2, vector(0, 0, 0), 0.001, {_null}, true)
+
+every 1 ticks:
+	if {-SpeedBlurPlayers::*} is not set:
+		stop
+	loop {-SpeedBlurPlayers::*}:
+		set {_blurPlayer} to loop-value
+		if {_blurPlayer} is online:
+			if {-blur::%{_blurPlayer}'s uuid%} is true:
+				set {_blurLoc} to location 1 block above {_blurPlayer}
+				draw 1 dust using dustOption(rgb(254, 253, 23), 1.0) at {_blurLoc} with offset vector(0.35, 0.45, 0.35) with extra 0 with force
+				draw 1 electric spark at {_blurLoc} with offset vector(0.35, 0.45, 0.35) with extra 0 with force
+			else:
+				remove {_blurPlayer} from {-SpeedBlurPlayers::*}
+		else:
+			remove {_blurPlayer} from {-SpeedBlurPlayers::*}
+
+function thunderDestination(p: player, dist: number) :: location:
+	set {_start} to {_p}'s location
+	set {_flat} to {_start}.clone()
+	set pitch of {_flat} to 0
+	return thunderDestinationDir({_p}, {_dist}, {_flat}.getDirection())
+
+function thunderDestinationDir(p: player, dist: number, dir: vector) :: location:
+	set {_start} to {_p}'s location
+	set {_best} to {_start}
+	set {_c} to {_start}.clone()
+	set {_stepVector} to {_dir}.clone()
+	{_stepVector}.multiply(0.5)
+	set {_i} to 0.5
+	while {_i} <= {_dist}:
+		{_c}.add({_stepVector})
+		set {_feet} to {_c}.getBlock()
+		set {_head} to block above {_feet}
+		if {_feet}.getType().name() is "LAVA":
+			exit loop
+		if thunderPassable({_feet}) is not true:
+			exit loop
+		if thunderPassable({_head}) is not true:
+			exit loop
+		set {_best} to {_c}.clone()
+		add 0.5 to {_i}
+	return {_best}
+
+function thunderPassable(b: block) :: boolean:
+	if {_b} is air:
+		return true
+	if {_b} is short grass or tall grass or fern or large fern or dead bush or seagrass:
+		return true
+	if {_b} is tagged with minecraft tag "minecraft:replaceable":
+		return true
+	if {_b} is tagged with minecraft tag "minecraft:flowers":
+		return true
+	if {_b}.isPassable() is true:
+		return true
+	return false
+
+command /thundersteprightclick:
+	aliases: /speed:thundersteprightclick
+	description: Toggle Thunder Step right-click activation
+	executable by: players
+	trigger:
+		if {thunderstep::rightclick::%player's uuid%} is false:
+			set {thunderstep::rightclick::%player's uuid%} to true
+			send "<##FEFD17>🔮 <##B8FFFB>Thunder Step right-click <##FEFD17>enabled" to player
+		else:
+			set {thunderstep::rightclick::%player's uuid%} to false
+			send "<##FEFD17>🔮 <##B8FFFB>Thunder Step right-click <##FF686F>disabled" to player
+
+function thunderBurst(l: location):
+	set {_c} to {_l}.clone().add(0, 1, 0)
+	draw 25 of electric spark at {_c} with offset vector(0.3, 0.6, 0.3) with extra 0.15 with force
+	draw 10 of dust using dustOption(rgb(254, 253, 23), 1.5) at {_c} with offset vector(0.4, 0.6, 0.4) with extra 0 with force
+
+function thunderStep(l: location):
+	set {_l} to {_l}'s location
+	add 1 to y-coords of {_l}
+
+	set {_y} to {_l}'s yaw - 90
+	set {_pitch} to {_l}'s pitch
+
+	set {_angle} to 0
+	set {_step} to 2
+
+	while {_angle} < 360:
+		add {_step} to {_angle}
+
+		set {_v} to spherical vector with radius 0.1, yaw {_y} and pitch {_pitch}
+		set {_v2} to spherical vector with radius 2.5, yaw {_y}, pitch {_angle}
+
+		rotate {_v2} around x-axis by {_pitch}
+		rotate {_v2} around z-axis by {_pitch}
+		rotate {_v} around x-axis by {_pitch}
+		rotate {_v} around z-axis by {_pitch}
+
+		draw 0 of cloud at {_l} ~ {_v} with offset {_v2} with extra 0.1
+
+command /thunderstepkeys:
+	aliases: /speed:thunderstepkeys
+	description: Toggle Thunder Step on double-tapping W, A, S or D
+	executable by: players
+	trigger:
+		if {thunderstep::keys::%player's uuid%} is true:
+			set {thunderstep::keys::%player's uuid%} to false
+			send "<##FEFD17>🔮 <##B8FFFB>Thunder Step keys <##FF686F>disabled" to player
+		else:
+			set {thunderstep::keys::%player's uuid%} to true
+			send "<##FEFD17>🔮 <##B8FFFB>Thunder Step keys <##FEFD17>enabled <##B8FFFB>- double-tap W, A, S or D (hold a second key for diagonals)" to player
+
+on player pressing of forward movement key:
+	set {-thunderHeld::%player's uuid%::forward} to true
+	thunderKeyPress(player, "forward")
+
+on player releasing of forward movement key:
+	delete {-thunderHeld::%player's uuid%::forward}
+
+on player pressing of backward movement key:
+	set {-thunderHeld::%player's uuid%::backward} to true
+	thunderKeyPress(player, "backward")
+
+on player releasing of backward movement key:
+	delete {-thunderHeld::%player's uuid%::backward}
+
+on player pressing of left movement key:
+	set {-thunderHeld::%player's uuid%::left} to true
+	thunderKeyPress(player, "left")
+
+on player releasing of left movement key:
+	delete {-thunderHeld::%player's uuid%::left}
+
+on player pressing of right movement key:
+	set {-thunderHeld::%player's uuid%::right} to true
+	thunderKeyPress(player, "right")
+
+on player releasing of right movement key:
+	delete {-thunderHeld::%player's uuid%::right}
+
+on quit:
+	speedHideBlurNPCs(player)
+	remove player from {-BlurSkinRefreshPlayers::*}
+	delete {-thunderHeld::%player's uuid%::*}
+	delete {-thunderTap::%player's uuid%::*}
+
+on load:
+	clear {-BlurSkinRefreshPlayers::*}
+	if {-BlurLegacyRegistryCleanupDone} is not true:
+		speedCleanupLegacyBlurNPCs()
+		set {-BlurLegacyRegistryCleanupDone} to true
+	speedResetBlurNPCRegistry()
+	loop all players:
+		set {_cloudUUID} to uuid of loop-player
+		delete {-BlurNPCPool::%{_cloudUUID}%::*}
+		delete {-BlurNPCId::%{_cloudUUID}%::*}
+		delete {-BlurNPCSkinMode::%{_cloudUUID}%}
+		if {-Clouds::%{_cloudUUID}%} is not set:
+			set {-Clouds::%{_cloudUUID}%} to 3
+		if {-Clouds::%{_cloudUUID}%} < 3:
+			if {-SpeedCloudRechargePlayers::*} does not contain loop-player:
+				add loop-player to {-SpeedCloudRechargePlayers::*}
+		else:
+			delete {-CloudRecharge::%{_cloudUUID}%}
+			remove loop-player from {-SpeedCloudRechargePlayers::*}
+
+every 5 seconds:
+	if {-BlurSkinRefreshPlayers::*} is not set:
+		stop
+	loop {-BlurSkinRefreshPlayers::*}:
+		set {_blurSkinPlayer} to loop-value
+		if {_blurSkinPlayer} is online:
+			speedRefreshBlurNPCSkins({_blurSkinPlayer})
+		else:
+			remove {_blurSkinPlayer} from {-BlurSkinRefreshPlayers::*}
+
+on join:
+	delete {-thunderHeld::%player's uuid%::*}
+	if {-BlurNPCPool::%uuid of player%::1} is set:
+		if {-BlurSkinRefreshPlayers::*} does not contain player:
+			add player to {-BlurSkinRefreshPlayers::*}
+	delete {-thunderTap::%player's uuid%::*}
+
+function thunderKeyPress(p: player, key: text):
+	set {_uuid} to {_p}'s uuid
+	if {thunderstep::keys::%{_uuid}%} is not true:
+		stop
+	if {-thunderTap::%{_uuid}%::%{_key}%} is set:
+		if difference between {-thunderTap::%{_uuid}%::%{_key}%} and now is less than 0.3 seconds:
+			delete {-thunderTap::%{_uuid}%::%{_key}%}
+			thunderKeyStep({_p}, {_key})
+			stop
+	set {-thunderTap::%{_uuid}%::%{_key}%} to now
+
+function thunderKeyStep(p: player, key: text):
+	set {_pUUID} to uuid of {_p}
+	if isDisabled({_p}) is true:
+		stop
+	if isWieldingGemOrGold({_p}'s offhand item, "speed") is not true:
+		stop
+	if gemNotBroken({_p}'s offhand item) is not true:
+		stop
+	if canUsePower("Thunder::%{_pUUID}%") is not true:
+		set {_message} to getCooldownSeconds("Thunder::%{_pUUID}%")
+		send "<##FEFD17>🔮 <##FF686F>Thunder Step is on cooldown for %{_message}%" to {_p}
+		stop
+
+	set {_uuid} to {_p}'s uuid
+	set {_loc1} to {_p}'s location
+	set {_flat} to {_loc1}.clone()
+	set pitch of {_flat} to 0
+	set {_f} to {_flat}.getDirection()
+	set {_fx} to x of {_f}
+	set {_fz} to z of {_f}
+
+	set {_fwd} to 0
+	set {_side} to 0
+	if {_key} is "forward":
+		set {_fwd} to 1
+	else if {_key} is "backward":
+		set {_fwd} to -1
+	else if {_key} is "right":
+		set {_side} to 1
+	else:
+		set {_side} to -1
+
+	if {_key} is "forward" or "backward":
+		if {-thunderHeld::%{_uuid}%::left} is true:
+			if {-thunderHeld::%{_uuid}%::right} is not true:
+				set {_side} to -1
+		else if {-thunderHeld::%{_uuid}%::right} is true:
+			set {_side} to 1
+	else:
+		if {-thunderHeld::%{_uuid}%::forward} is true:
+			if {-thunderHeld::%{_uuid}%::backward} is not true:
+				set {_fwd} to 1
+		else if {-thunderHeld::%{_uuid}%::backward} is true:
+			set {_fwd} to -1
+
+	set {_dx} to ({_fx} * {_fwd}) + ((0 - {_fz}) * {_side})
+	set {_dz} to ({_fz} * {_fwd}) + ({_fx} * {_side})
+	set {_dir} to vector({_dx}, 0, {_dz})
+	set {_dir} to {_dir}.normalize()
+
+	set {_dest} to thunderDestinationDir({_p}, 6.5, {_dir})
+	if distance between {_loc1} and {_dest} < 1:
+		send "<##FEFD17>🔮 <##FF686F>Thunder Step has no room to teleport!" to {_p}
+		stop
+
+	teleport {_p} to {_dest}
+	set {_p}'s velocity to vector(0, 0, 0)
+
+	thunderBurst({_loc1})
+	thunderBurst({_dest})
+	play sound "entity.breeze.death" with volume 1 and pitch 1.2 at {_p}
+	play sound "entity.warden.attack_impact" with volume 1 and pitch 1.4 at {_p}
+	setDCooldown("Thunder::%{_pUUID}%", toMilliseconds(0, 33))
+	send "<##FEFD17>🔮 <##FEFD17>You activated <##FF686F>Thunder Step" to {_p}
+
+function toRadians(degrees: number) :: number:
+	return {_degrees} * (pi / 180)
+
+import:
+	org.bukkit.inventory.ItemStack
+	org.bukkit.entity.Snowball
+	org.bukkit.Color
+	java.lang.Math
+	java.util.Random
+
+every 1 second:
+	if {-SpeedCloudRechargePlayers::*} is not set:
+		stop
+	loop {-SpeedCloudRechargePlayers::*}:
+		set {_cloudPlayer} to loop-value
+		if {_cloudPlayer} is online:
+			set {_cloudUUID} to uuid of {_cloudPlayer}
+			if {-Clouds::%{_cloudUUID}%} is not set:
+				set {-Clouds::%{_cloudUUID}%} to 3
+			if {-Clouds::%{_cloudUUID}%} < 3:
+				if {-CloudRecharge::%{_cloudUUID}%} is not set:
+					set {-CloudRecharge::%{_cloudUUID}%} to 20
+				remove 1 from {-CloudRecharge::%{_cloudUUID}%}
+				if {-CloudRecharge::%{_cloudUUID}%} <= 0:
+					add 1 to {-Clouds::%{_cloudUUID}%}
+					set {-CloudRecharge::%{_cloudUUID}%} to 20
+					send "<#FF8A8A>☁ You recharged a cloud! &7(%{-Clouds::%{_cloudUUID}%}%/3)" to {_cloudPlayer}
+				if {-Clouds::%{_cloudUUID}%} >= 3:
+					delete {-CloudRecharge::%{_cloudUUID}%}
+					remove {_cloudPlayer} from {-SpeedCloudRechargePlayers::*}
+			else:
+				delete {-CloudRecharge::%{_cloudUUID}%}
+				remove {_cloudPlayer} from {-SpeedCloudRechargePlayers::*}
+		else:
+			remove {_cloudPlayer} from {-SpeedCloudRechargePlayers::*}
+
+function speedStormMaxEffects(loc: location, owner: player):
+	set {_ownerUUID} to {_owner}'s uuid
+	loop all players in radius 5 of {_loc}:
+		set {_target} to loop-player
+		if world of {_target} is world of {_loc}:
+			set {-SpeedStormMaxAffected::%{_ownerUUID}%::%{_target}'s uuid%} to true
+
+			if {_target} is {_owner}:
+				apply speed 3 to {_target} for 6 ticks
+				setSpeedStormAttackSpeed({_target}, 3)
+			else if IsTrusted({_owner}, {_target}) is true:
+				apply speed 3 to {_target} for 6 ticks
+				setSpeedStormAttackSpeed({_target}, 3)
+			else:
+				apply slowness 3 to {_target} for 6 ticks
+				set item cooldown of wind charge for {_target} to 50 ticks
+				setSpeedStormVictimAttackSpeed({_target}, 3)
+
+function cleanupSpeedStormMax(owner: player):
+	set {_ownerUUID} to {_owner}'s uuid
+	loop {-SpeedStormMaxAffected::%{_ownerUUID}%::*}:
+		set {_targetUUID} to loop-index
+		set {_target} to player from {_targetUUID} parsed as uuid
+		if {_target} is not set:
+			delete {-SpeedStormMaxAffected::%{_ownerUUID}%::%{_targetUUID}%}
+			continue
+
+		set {_nearMaxStorm} to false
+		loop {-MaxCloudLocations::%{_ownerUUID}%::*}:
+			set {_maxStormLoc} to loop-value-2
+			if world of {_target} is world of {_maxStormLoc}:
+				if distance between {_target} and {_maxStormLoc} <= 5:
+					set {_nearMaxStorm} to true
+					exit loop
+
+		if {_nearMaxStorm} is not true:
+
+			if {-SpeedStormBaseAttack::%{_targetUUID}%} is set:
+				set attack speed attribute of {_target} to {-SpeedStormBaseAttack::%{_targetUUID}%}
+				delete {-SpeedStormBaseAttack::%{_targetUUID}%}
+			delete {-SpeedStormMaxAffected::%{_ownerUUID}%::%{_targetUUID}%}
+
+function speedStormDuration(stage: number) :: number:
+	if {_stage} >= 3:
+		return 20
+	else if {_stage} is 2:
+		return 100
+	return 200
+
+function speedStormTryStack(loc: location, owner: player, stage: number) :: boolean:
+	set {_ownerUUID} to uuid of {_owner}
+	set {_addedTime} to speedStormDuration({_stage})
+	loop {-SpeedStormIds::%{_ownerUUID}%::*}:
+		set {_existingId} to loop-value
+		set {_existingLoc} to {-SpeedStormLocation::%{_ownerUUID}%::%{_existingId}%}
+		if {_existingLoc} is set:
+			if world of {_loc} is world of {_existingLoc}:
+				if distance between {_loc} and {_existingLoc} <= 4.5:
+					set {_existingStage} to {-SpeedStormStage::%{_ownerUUID}%::%{_existingId}%}
+					if {_existingStage} is 3:
+						if {_stage} < 3:
+							if {-SpeedStormStacked::%{_ownerUUID}%::%{_existingId}%} is not true:
+								set {-SpeedStormTimer::%{_ownerUUID}%::%{_existingId}%} to {_addedTime}
+								set {-SpeedStormStacked::%{_ownerUUID}%::%{_existingId}%} to true
+							else:
+								add {_addedTime} to {-SpeedStormTimer::%{_ownerUUID}%::%{_existingId}%}
+						else:
+							add {_addedTime} to {-SpeedStormTimer::%{_ownerUUID}%::%{_existingId}%}
+					else:
+						add {_addedTime} to {-SpeedStormTimer::%{_ownerUUID}%::%{_existingId}%}
+					return true
+	return false
+
+function speedStormEffects(loc: location, owner: player, stage: number):
+	set {_ownerUUID} to {_owner}'s uuid
+	set {_effectLevel} to {_stage}
+	if {_effectLevel} > 3:
+		set {_effectLevel} to 3
+	if {_effectLevel} < 1:
+		set {_effectLevel} to 1
+	loop all players in radius 4.5 of {_loc}:
+		set {_target} to loop-player
+		if world of {_target} is not world of {_loc}:
+			continue
+		set {-SpeedStormAffected::%{_ownerUUID}%::%{_target}'s uuid%} to true
+
+		if {_target} is {_owner}:
+			applySpeedStormPositive({_target}, {_effectLevel})
+			setSpeedStormAttackSpeed({_target}, {_effectLevel})
+		else if IsTrusted({_owner}, {_target}) is true:
+			applySpeedStormPositive({_target}, {_effectLevel})
+			setSpeedStormAttackSpeed({_target}, {_effectLevel})
+		else:
+			applySpeedStormNegative({_target}, {_effectLevel})
+			set item cooldown of wind charge for {_target} to 50 ticks
+			setSpeedStormVictimAttackSpeed({_target}, {_effectLevel})
+
+function applySpeedStormPositive(p: player, level: number):
+	if {_level} >= 3:
+		apply speed 3 to {_p} for 6 ticks
+	else if {_level} = 2:
+		apply speed 2 to {_p} for 6 ticks
+	else:
+		apply speed 1 to {_p} for 6 ticks
+
+function applySpeedStormNegative(p: player, level: number):
+	if {_level} >= 3:
+		apply slowness 3 to {_p} for 6 ticks
+	else if {_level} = 2:
+		apply slowness 2 to {_p} for 6 ticks
+	else:
+		apply slowness 1 to {_p} for 6 ticks
+
+function setSpeedStormAttackSpeed(p: player, level: number):
+	set {_uuid} to {_p}'s uuid
+	if {-SpeedStormBaseAttack::%{_uuid}%} is not set:
+		set {-SpeedStormBaseAttack::%{_uuid}%} to attack speed attribute of {_p}
+	set attack speed attribute of {_p} to {-SpeedStormBaseAttack::%{_uuid}%} + {_level}
+
+function setSpeedStormVictimAttackSpeed(p: player, level: number):
+	set {_uuid} to {_p}'s uuid
+	if {-SpeedStormBaseAttack::%{_uuid}%} is not set:
+		set {-SpeedStormBaseAttack::%{_uuid}%} to attack speed attribute of {_p}
+	set {_newAttackSpeed} to {-SpeedStormBaseAttack::%{_uuid}%} - {_level}
+	if {_newAttackSpeed} < 0.1:
+		set {_newAttackSpeed} to 0.1
+	set attack speed attribute of {_p} to {_newAttackSpeed}
+
+function cleanupSpeedStormOwner(owner: player):
+	set {_ownerUUID} to {_owner}'s uuid
+	loop {-SpeedStormAffected::%{_ownerUUID}%::*}:
+		set {_targetUUID} to loop-index
+		set {_target} to player from {_targetUUID} parsed as uuid
+		if {_target} is not set:
+			delete {-SpeedStormAffected::%{_ownerUUID}%::%{_targetUUID}%}
+			continue
+
+		set {_nearStorm} to false
+		loop {-CloudLocations::%{_ownerUUID}%::*}:
+			set {_stormLoc} to loop-value-2
+			if world of {_target} is world of {_stormLoc}:
+				if distance between {_target} and {_stormLoc} <= 4.5:
+					set {_nearStorm} to true
+					exit loop
+
+		if {_nearStorm} is not true:
+			if {-SpeedStormBaseAttack::%{_targetUUID}%} is set:
+				set attack speed attribute of {_target} to {-SpeedStormBaseAttack::%{_targetUUID}%}
+				delete {-SpeedStormBaseAttack::%{_targetUUID}%}
+			delete {-SpeedStormAffected::%{_ownerUUID}%::%{_targetUUID}%}
+
+on right click on entity:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "speed") is true:
+			if getTier(player's held item) is 2:
+				if gemNotBroken(player's held item) is true:
+					if {-Clouds::%uuid of player%} is not set:
+						set {-Clouds::%uuid of player%} to 3
+					else:
+						if {-Clouds::%uuid of player%} is not 3:
+							send "<#FF8A8A>You need to have max clouds!" to player
+						else:
+							set {-Clouds::%uuid of player%} to 0
+							if {-SpeedCloudRechargePlayers::*} does not contain player:
+								add player to {-SpeedCloudRechargePlayers::*}
+							set {_loc} to player's location
+							set {_maxLightning} to 1
+							cloud2({_loc}, player, {_maxLightning})
+
+on right click:
+	if isDisabled(player) is true:
+		stop
+
+	if isWieldingGemOrGold(player's held item, "speed") is not true:
+		stop
+
+	target entity of player is not set
+
+	if getTier(player's held item) is 1:
+		send "<#FEFD17>🔺 <#FF8A8A>You need tier 2 gem to cast this skill!" to player
+		stop
+
+	if {-Clouds::%uuid of player%} is not set:
+		set {-Clouds::%uuid of player%} to 3
+
+	if {-Clouds::%uuid of player%} <= 0:
+		send "<#FF8A8A>You dont have any clouds left!" to player
+		stop
+
+	set {_stormStage} to {-Clouds::%uuid of player%}
+	if {_stormStage} > 3:
+		set {_stormStage} to 3
+	if {_stormStage} < 1:
+		set {_stormStage} to 1
+	remove 1 from {-Clouds::%uuid of player%}
+	if {-SpeedCloudRechargePlayers::*} does not contain player:
+		add player to {-SpeedCloudRechargePlayers::*}
+
+	set {_projectile} to player.launchProjectile(Snowball.class)
+	{_projectile}.setVelocity((location of player).getDirection().multiply(1.5))
+	{_projectile}.setItem(new ItemStack(air))
+
+	play sound "block.vault.open_shutter" with volume 3 with pitch 1.3 at player
+	play sound "block.respawn_anchor.deplete" with volume 1 with pitch 1.1 at player
+
+	wait 1 tick
+
+	set {_ticksAlive} to 1
+	set {_oldLoc} to location of {_projectile}
+
+	while {_projectile} is alive:
+
+		if {_ticksAlive} >= 200:
+			kill {_projectile}
+
+		dust({_oldLoc}, location of {_projectile}, 1, 1, vector(0.1, 0.1, 0.1), 0, dustTransition(rgb(166, 152, 151), rgb(224, 220, 220), 1.5), true)
+		dust({_oldLoc}, location of {_projectile}, 1, 1, vector(0.1, 0.1, 0.1), 0, dustTransition(rgb(237, 230, 230), rgb(115, 108, 108), 1.5), true)
+		wax({_oldLoc}, location of {_projectile}, 1, 1, vector(0.3, 0.3, 0.3), 0, {_null}, true)
+
+		add 1 to {_ticksAlive}
+		set {_oldLoc} to location of {_projectile}
+
+		wait 1 tick
+
+	play sound "block.vault.open_shutter" with volume 3 with pitch 2 at location of {_projectile}
+	play sound "block.respawn_anchor.deplete" with volume 1 with pitch 2 at location of {_projectile}
+
+	set {_loc} to {_oldLoc}
+	set {_maxLightning} to 1
+
+	loop {-CloudLocations::%uuid of player%::*}:
+		if distance between loop-value and {_loc} < 5:
+			set {_loc} to loop-value
+			exit loop
+
+	cloud({_loc}, player, {_maxLightning}, {_stormStage})
+
+function cloud2(loc: location, player: player, maxLightning: number):
+	add {_loc} to {-MaxCloudLocations::%uuid of {_player}%::*}
+	expandingRod(location 0.2 blocks above {_loc}, 1.1, 12, 0.2)
+	expandingCloud(location 0.2 blocks above {_loc}, 1.1, 4.5, 0.3)
+
+	loop 400 times:
+		if loop-iteration <= 5:
+			if loop-iteration is 1:
+				speedStormMaxEffects({_loc}, {_player})
+				cleanupSpeedStormMax({_player})
+			lightningLine(location (loop-iteration - 1) * 2 blocks above {_loc}, location loop-iteration * 2 blocks above {_loc}, 1)
+			wait 1 tick
+			continue
+
+		make 8 of dust color transition using dustTransition(rgb(166, 152, 151), rgb(224, 220, 220), 4) at location 10 blocks above {_loc} with offset vector(1.52, 0.57, 1.52) with extra 0 with force
+		make 8 of dust color transition using dustTransition(rgb(237, 230, 230), rgb(115, 108, 108), 4) at location 10 blocks above {_loc} with offset vector(1.52, 0.57, 1.52) with extra 0 with force
+
+		make 15 of electric spark at location 10 blocks above {_loc} with offset vector(1.7, 0.68, 1.7) with extra 0 with force
+
+		make 10 of falling water at location 10 blocks above {_loc} with offset vector(1.42, 0, 1.42) with force
+
+		if mod(loop-iteration, 5) is 0:
+			speedStormMaxEffects({_loc}, {_player})
+			cleanupSpeedStormMax({_player})
+
+		if mod(loop-iteration - 6, 15) is 0:
+			{_lightning} != {_maxLightning}
+			add 2 to {_lightning}
+			play sound "entity.lightning_bolt.thunder" with volume 3 with pitch 1.3 at location 10 blocks above {_loc}
+			play sound "item.trident.thunder" with volume 1 with pitch 1.1 at location 10 blocks above {_loc}
+
+			if {_maxLightning} > 1:
+				set {_v} to vector(random number between 1 and 2, random number between 1 and 2, random number between 1 and 2).normalize()
+				{_v}.multiply(random number between 0 and 1.66)
+				set y of {_v} to 10
+				lightning({_loc}.clone().add({_v}), vector(0, -1, 0), true, 12)
+				expandingRod(location 0.2 blocks above {_loc}, 1.1, 12, 0.2)
+			else:
+				lightning(location 10 blocks above {_loc}, vector(0, -1, 0), true, 12)
+				expandingCloud(location 0.2 blocks above {_loc}, 1.1, 4.5, 0.3)
+
+		wait 1 tick
+
+	remove {_loc} from {-MaxCloudLocations::%uuid of {_player}%::*}
+	cleanupSpeedStormMax({_player})
+
+function cloud(loc: location, player: player, maxLightning: number, stage: number):
+	if speedStormTryStack({_loc}, {_player}, {_stage}) is true:
+		play sound "block.amethyst_cluster.break" with volume 0.6 and pitch 1.4 at {_loc}
+		stop
+
+	set {_ownerUUID} to uuid of {_player}
+	add 1 to {-SpeedStormNextId::%{_ownerUUID}%}
+	set {_stormId} to {-SpeedStormNextId::%{_ownerUUID}%}
+	set {-SpeedStormLocation::%{_ownerUUID}%::%{_stormId}%} to {_loc}
+	set {-SpeedStormStage::%{_ownerUUID}%::%{_stormId}%} to {_stage}
+	set {-SpeedStormTimer::%{_ownerUUID}%::%{_stormId}%} to speedStormDuration({_stage})
+	add {_stormId} to {-SpeedStormIds::%{_ownerUUID}%::*}
+	add {_loc} to {-CloudLocations::%{_ownerUUID}%::*}
+
+	expandingRod(location 0.2 blocks above {_loc}, 1.1, 12, 0.2)
+	expandingCloud(location 0.2 blocks above {_loc}, 1.1, 4.5, 0.3)
+	set {_iteration} to 0
+	while {-SpeedStormTimer::%{_ownerUUID}%::%{_stormId}%} > 0:
+		add 1 to {_iteration}
+		if {_iteration} <= 5:
+			if {_iteration} is 1:
+				speedStormEffects({_loc}, {_player}, {_stage})
+				cleanupSpeedStormOwner({_player})
+			lightningLine(location ({_iteration} - 1) * 2 blocks above {_loc}, location {_iteration} * 2 blocks above {_loc}, 1)
+			wait 1 tick
+			remove 1 from {-SpeedStormTimer::%{_ownerUUID}%::%{_stormId}%}
+			continue
+
+		make 8 of dust color transition using dustTransition(rgb(166, 152, 151), rgb(224, 220, 220), 4) at location 10 blocks above {_loc} with offset vector(1.42, 0.57, 1.42) with extra 0 with force
+		make 8 of dust color transition using dustTransition(rgb(237, 230, 230), rgb(115, 108, 108), 4) at location 10 blocks above {_loc} with offset vector(1.42, 0.57, 1.42) with extra 0 with force
+		make 15 of electric spark at location 10 blocks above {_loc} with offset vector(1.7, 0.68, 1.7) with extra 0 with force
+		make 10 of falling water at location 10 blocks above {_loc} with offset vector(1.42, 0, 1.42) with force
+
+		if mod({_iteration}, 5) is 0:
+			speedStormEffects({_loc}, {_player}, {_stage})
+			cleanupSpeedStormOwner({_player})
+
+		if mod({_iteration} - 6, 15) is 0:
+			{_lightning} != {_maxLightning}
+			add 2 to {_lightning}
+			play sound "entity.lightning_bolt.thunder" with volume 3 with pitch 1.3 at location 10 blocks above {_loc}
+			play sound "item.trident.thunder" with volume 1 with pitch 1.1 at location 10 blocks above {_loc}
+
+			if {_maxLightning} > 1:
+				set {_v} to vector(random number between 1 and 2, random number between 1 and 2, random number between 1 and 2).normalize()
+				{_v}.multiply(random number between 0 and 1.66)
+				set y of {_v} to 10
+				lightning({_loc}.clone().add({_v}), vector(0, -1, 0), true, 12)
+			else:
+				lightning(location 10 blocks above {_loc}, vector(0, -1, 0), true, 12)
+				expandingCloud(location 0.2 blocks above {_loc}, 1.1, 4.5, 0.3)
+
+		wait 1 tick
+		remove 1 from {-SpeedStormTimer::%{_ownerUUID}%::%{_stormId}%}
+
+	remove {_loc} from {-CloudLocations::%{_ownerUUID}%::*}
+	remove {_stormId} from {-SpeedStormIds::%{_ownerUUID}%::*}
+	delete {-SpeedStormLocation::%{_ownerUUID}%::%{_stormId}%}
+	delete {-SpeedStormStage::%{_ownerUUID}%::%{_stormId}%}
+	delete {-SpeedStormTimer::%{_ownerUUID}%::%{_stormId}%}
+	delete {-SpeedStormStacked::%{_ownerUUID}%::%{_stormId}%}
+	cleanupSpeedStormOwner({_player})
+
+function expandingCircle(loc: location, particle: particle, radius: number, step: number = 4, speed: number = 1):
+	set {_angle} to 0
+	while 360 > {_angle}:
+		set {_v} to spherical vector with radius {_radius}, yaw {_angle}, pitch 0
+
+		make 0 of {_particle} at {_loc} with offset {_v} with extra {_speed} with force
+
+		add {_step} to {_angle}
+
+function expandingCloud(loc: location, radius: number, step: number = 4, speed: number = 1):
+	set {_angle} to 0
+	while 360 > {_angle}:
+		set {_v} to spherical vector with radius {_radius}, yaw {_angle}, pitch 0
+
+		make 0 of cloud at {_loc} with offset {_v} with extra {_speed} with force
+
+		add {_step} to {_angle}
+
+function expandingRod(loc: location, radius: number, step: number = 4, speed: number = 1):
+	set {_angle} to 0
+	while 360 > {_angle}:
+		set {_v} to spherical vector with radius {_radius}, yaw {_angle}, pitch 0
+
+		make 0 of end rod at {_loc} with offset {_v} with extra {_speed} with force
+
+		add {_step} to {_angle}
+
+function lightningLine(startLoc: location, endLoc: location, amount: number):
+	set {_distance} to distance between {_startLoc} and {_endLoc}
+	if {_distance} <= 0.01:
+		stop
+	set {_direction} to vector from {_startLoc} to {_endLoc}
+	set {_direction} to normalized {_direction}
+	set {_right} to vector(0 - z component of {_direction}, 0, x component of {_direction})
+	if standard length of {_right} <= 0.001:
+		set {_right} to vector(1, 0, 0)
+	else:
+		set {_right} to normalized {_right}
+	set {_segments} to ceil({_distance} / 0.28)
+	if {_segments} < 8:
+		set {_segments} to 8
+	set {_previous} to {_startLoc}
+	loop {_segments} times:
+		set {_progress} to loop-number / {_segments}
+		set {_point} to {_startLoc} ~ ({_direction} * ({_distance} * {_progress}))
+		if loop-number is not {_segments}:
+			set {_jitter} to {_right} * (random number between -0.32 and 0.32)
+			set {_point} to {_point} ~ {_jitter}
+			add (random number between -0.18 and 0.18) to y-coordinate of {_point}
+		speedParticleLine({_previous}, {_point}, an electric spark particle, 0.055, 2, vector(0.015, 0.015, 0.015), 0.001, {_null}, true)
+		set {_previous} to {_point}
+	speedParticleLine({_previous}, {_endLoc}, an electric spark particle, 0.055, 2, vector(0, 0, 0), 0.001, {_null}, true)
+function delayedLine(startLoc: location, endLoc: location, particle: particle, resolution: number, amount: number, spread: vector, speed: number, data: object, force: boolean, delay: number):
+	if {_delay} < 1:
+		set {_delay} to 1
+	loop {_delay} times:
+		wait 1 tick
+	spark({_startLoc}, {_endLoc}, {_resolution}, {_amount}, {_spread}, {_speed}, {_data}, {_force})
+
+function speedParticleLine(startLoc: location, endLoc: location, particle: particle, resolution: number, amount: number, spread: vector, speed: number, data: object, force: boolean):
+	set {_distance} to distance between {_startLoc} and {_endLoc}
+	set {_loopAmount} to ({_distance} / {_resolution}) + 2
+
+	set {_v} to vector from {_startLoc} to {_endLoc}
+	set {_v} to {_v}.normalize().multiply({_distance} / {_loopAmount})
+
+	set {_loc} to {_startLoc}
+	loop {_loopAmount} times:
+		if {_force} is true:
+			draw {_amount} of {_particle} using {_data} at {_loc} with offset {_spread} with extra {_speed} with force
+		else:
+			draw {_amount} of {_particle} using {_data} at {_loc} with offset {_spread} with extra {_speed}
+		set {_loc} to {_loc} ~ {_v}
+
+on death:
+	speedHideBlurNPCs(victim)
+	if {-Blurring} is set:
+		if attacker is not set:
+			if {-Blurring::%victim's uuid%} is set:
+				if victim is not invisible:
+					if {-Blurring} is not invisible:
+						set death message to "%victim% couldn't keep up with %{-Blurring}%"
+					else:
+						set death message to "%victim% couldn't keep up with &k???"
+				else:
+					if {-Blurring} is not invisible:
+						set death message to "&k??? &fcouldn't keep up with %{-Blurring}%"
+					else:
+						set death message to "&k??? &fcouldn't keep up with &k???"
+
+on join:
+	set {-eatcooldown::%player's uuid%} to false
+	if {-Clouds::%player's uuid%} is not set:
+		set {-Clouds::%player's uuid%} to 3
+	if {-Clouds::%player's uuid%} < 3:
+		if {-SpeedCloudRechargePlayers::*} does not contain player:
+			add player to {-SpeedCloudRechargePlayers::*}
+	else:
+		delete {-CloudRecharge::%player's uuid%}
+		remove player from {-SpeedCloudRechargePlayers::*}
+	delete {-MaxCloudLocations::%player's uuid%::*}
+	delete {-SpeedStormMaxAffected::%player's uuid%::*}
+	delete {-SpeedStormBaseAttack::%player's uuid%}
+
+	delete {-blur::%player's uuid%}
+	remove player from {-SpeedBlurPlayers::*}
+	delete {-blurTriggered::%player's uuid%}
+	delete {-blured::%player's uuid%}
+	delete {-blurHits::%player's uuid%}
+	delete {-blurEnergy::%player's uuid%}
+	delete {-blurGold::%player's uuid%}
+	delete {-blurTimeout::%player's uuid%}
+	delete {-blurNPC::%player's uuid%}
+	delete {-blurVictim::%player's uuid%}
+	delete {-Blurring::%player's uuid%}
+
+on quit:
+	speedHideBlurNPCs(player)
+	delete {-MaxCloudLocations::%player's uuid%::*}
+	delete {-SpeedStormMaxAffected::%player's uuid%::*}
+	delete {-SpeedStormBaseAttack::%player's uuid%}
+
+	delete {-blur::%player's uuid%}
+	delete {-blurTriggered::%player's uuid%}
+	delete {-blured::%player's uuid%}
+	delete {-blurHits::%player's uuid%}
+	delete {-blurEnergy::%player's uuid%}
+	delete {-blurGold::%player's uuid%}
+	delete {-blurTimeout::%player's uuid%}
+	delete {-blurNPC::%player's uuid%}
+	delete {-blurVictim::%player's uuid%}
+	delete {-Blurring::%player's uuid%}
+
+on shoot:
+	if event-projectile is an arrow:
+		if {-Terminal::%shooter's uuid%} is true:
+			if isDisabled(shooter) is not true:
+				if {-IWannaShoot::%shooter's uuid%} is not true:
+					cancel event
+					set {-IWannaShoot::%shooter's uuid%} to true
+					make shooter shoot an arrow at speed 7
+					if shooter's held item is not enchanted with infinity:
+						remove 1 of arrow from shooter's inventory
+					set {-IWannaShoot::%shooter's uuid%} to false
+
+function dust(startLoc: location, endLoc: location, resolution: number, amount: number, spread: vector, speed: number, data: object, force: boolean):
+	set {_distance} to distance between {_startLoc} and {_endLoc}
+	set {_loopAmount} to ({_distance} / {_resolution}) + 2
+
+	set {_v} to vector from {_startLoc} to {_endLoc}
+	set {_v} to {_v}.normalize().multiply({_distance} / {_loopAmount})
+
+	set {_loc} to {_startLoc}
+	loop {_loopAmount} times:
+		if {_force} is true:
+			draw {_amount} of dust color transition using dustTransition(rgb(237, 230, 230), rgb(115, 108, 108), 1.5) at {_loc} with offset {_spread} with extra {_speed} with force
+		else:
+			draw {_amount} of dust color transition using dustTransition(rgb(166, 152, 151), rgb(224, 220, 220), 1.5) at {_loc} with offset {_spread} with extra {_speed}
+		set {_loc} to {_loc} ~ {_v}
+
+function spark(startLoc: location, endLoc: location, resolution: number, amount: number, spread: vector, speed: number, data: object, force: boolean):
+	set {_distance} to distance between {_startLoc} and {_endLoc}
+	set {_loopAmount} to ({_distance} / {_resolution}) + 2
+
+	set {_v} to vector from {_startLoc} to {_endLoc}
+	set {_v} to {_v}.normalize().multiply({_distance} / {_loopAmount})
+
+	set {_loc} to {_startLoc}
+	loop {_loopAmount} times:
+		if {_force} is true:
+			draw {_amount} of electric spark using {_data} at {_loc} with offset {_spread} with extra {_speed} with force
+		else:
+			draw {_amount} of electric spark using {_data} at {_loc} with offset {_spread} with extra {_speed}
+		set {_loc} to {_loc} ~ {_v}
+
+function wax(startLoc: location, endLoc: location, resolution: number, amount: number, spread: vector, speed: number, data: object, force: boolean):
+	set {_distance} to distance between {_startLoc} and {_endLoc}
+	set {_loopAmount} to ({_distance} / {_resolution}) + 2
+
+	set {_v} to vector from {_startLoc} to {_endLoc}
+	set {_v} to {_v}.normalize().multiply({_distance} / {_loopAmount})
+
+	set {_loc} to {_startLoc}
+	loop {_loopAmount} times:
+		if {_force} is true:
+			draw {_amount} of wax off using {_data} at {_loc} with offset {_spread} with extra {_speed} with force
+		else:
+			draw {_amount} of wax off using {_data} at {_loc} with offset {_spread} with extra {_speed}
+		set {_loc} to {_loc} ~ {_v}
+
+on join:
+	if {-speed::dolphingrace} is true:
+		if any:
+			isWieldingGemOrGold(player's offhand item, "speed") is true
+			isWieldingGemOrGold(player's held item, "speed") is true
+		then:
+			if {-SpeedDolphinPlayers::*} does not contain player:
+				add player to {-SpeedDolphinPlayers::*}
+
+on player's held item change:
+	if {-speed::dolphingrace} is true:
+		if any:
+			isWieldingGemOrGold(player's offhand item, "speed") is true
+			isWieldingGemOrGold(player's held item, "speed") is true
+		then:
+			if {-SpeedDolphinPlayers::*} does not contain player:
+				add player to {-SpeedDolphinPlayers::*}
+		else:
+			remove player from {-SpeedDolphinPlayers::*}
+
+on swap hand items:
+	if {-speed::dolphingrace} is true:
+		if any:
+			isWieldingGemOrGold(player's offhand item, "speed") is true
+			isWieldingGemOrGold(player's held item, "speed") is true
+		then:
+			if {-SpeedDolphinPlayers::*} does not contain player:
+				add player to {-SpeedDolphinPlayers::*}
+		else:
+			remove player from {-SpeedDolphinPlayers::*}

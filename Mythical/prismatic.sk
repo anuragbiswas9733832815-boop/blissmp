@@ -1,0 +1,570 @@
+import:
+	org.bukkit.entity.Display$Billboard
+	org.bukkit.entity.Display$Brightness
+	org.bukkit.util.Transformation
+	org.joml.Vector3f
+	org.joml.Quaternionf
+
+on load:
+	set {-prism::cmd::1} to 656
+	set {-prism::cmd::2} to 608
+	set {-prism::cmd::3} to 616
+	set {-prism::cmd::4} to 632
+	set {-prism::cmd::5} to 640
+	set {-prism::cmd::6} to 648
+	set {-prism::cmd::7} to 664
+	set {-prism::clock} to 0
+	set {-prism::t} to 0
+	set {-prism::carve} to true
+	set {-prism::carvelen} to 6
+	set {-prism::regen} to 200
+	set {-prism::longdmg} to 4
+	set {-prism::sid} to 0
+	delete {-prism::pending::*}
+	delete {-prism::rs::*}
+	delete {-prism::lc::*}
+	delete {-prism::active::*}
+	delete {-prism::dots::*}
+	delete {-prism::cd::*}
+	prismClearDisplays()
+
+on unload:
+	prismRestoreAll()
+	prismClearDisplays()
+
+every tick:
+	add 1 to {-prism::clock}
+
+function prismCdReady(p: player, key: text) :: boolean:
+	set {_u} to "%{_p}'s uuid%"
+	if {-prism::cd::%{_u}%::%{_key}%} is not set:
+		return true
+	if {-prism::clock} >= {-prism::cd::%{_u}%::%{_key}%}:
+		return true
+	return false
+
+function prismCdSet(p: player, key: text, ticks: number):
+	set {_u} to "%{_p}'s uuid%"
+	set {-prism::cd::%{_u}%::%{_key}%} to {-prism::clock} + {_ticks}
+
+function prismCdLeft(p: player, key: text) :: number:
+	set {_u} to "%{_p}'s uuid%"
+	if {-prism::cd::%{_u}%::%{_key}%} is not set:
+		return 0
+	set {_left} to {-prism::cd::%{_u}%::%{_key}%} - {-prism::clock}
+	if {_left} < 0:
+		return 0
+	return {_left}
+
+function prismCdCut(p: player, key: text, ticks: number):
+	set {_left} to prismCdLeft({_p}, {_key})
+	if {_left} > {_ticks}:
+		prismCdSet({_p}, {_key}, {_ticks})
+
+function prismClearDisplays():
+	loop all item displays:
+		if scoreboard tags of loop-entity contains "prismfx":
+			kill loop-entity
+
+function prismHolding(p: player) :: boolean:
+	if {_p}'s tool is diamond sword:
+		if custom model data of {_p}'s tool is 14:
+			return true
+	return false
+
+function prismMana(p: player) :: number:
+	set {_u} to "%{_p}'s uuid%"
+	if {-prism::mana::%{_u}%} is not set:
+		set {-prism::mana::%{_u}%} to 100
+	return {-prism::mana::%{_u}%}
+
+function prismSpend(p: player, cost: number) :: boolean:
+	set {_u} to "%{_p}'s uuid%"
+	set {_m} to prismMana({_p})
+	if {_m} < {_cost}:
+		return false
+	set {-prism::mana::%{_u}%} to {_m} - {_cost}
+	return true
+
+function prismGiveMana(p: player, amt: number):
+	set {_u} to "%{_p}'s uuid%"
+	set {-prism::mana::%{_u}%} to min(prismMana({_p}) + {_amt}, 100)
+
+function prismView(o: location, h: number, fwd: number, side: number, rise: number) :: location:
+	set {_yaw} to yaw of {_o}
+	set {_pit} to pitch of {_o}
+	set {_x} to (x-coordinate of {_o}) + (0 - sin({_yaw})) * cos({_pit}) * {_fwd} + (0 - cos({_yaw})) * {_side} + (0 - sin({_yaw})) * sin({_pit}) * {_rise}
+	set {_y} to (y-coordinate of {_o}) + {_h} + (0 - sin({_pit})) * {_fwd} + cos({_pit}) * {_rise}
+	set {_z} to (z-coordinate of {_o}) + cos({_yaw}) * cos({_pit}) * {_fwd} + (0 - sin({_yaw})) * {_side} + cos({_yaw}) * sin({_pit}) * {_rise}
+	return location({_x}, {_y}, {_z}, world of {_o})
+
+function prismHue(h: number) :: color:
+	return rgb(round(190 + 65 * sin({_h})), round(190 + 65 * sin({_h} + 120)), round(190 + 65 * sin({_h} + 240)))
+
+function prismParticle(p: player, kind: text, l: location, spread: number, speed: number, count: number):
+	set {_u} to "%{_p}'s uuid%"
+	execute console command "execute as %{_u}% at @s run particle %{_kind}% %x-coordinate of {_l}% %y-coordinate of {_l}% %z-coordinate of {_l}% %{_spread}% %{_spread}% %{_spread}% %{_speed}% %{_count}% force"
+
+function prismSound(p: player, sound: text, pitch: number):
+	play sound "minecraft:%{_sound}%" with volume 1 and pitch {_pitch} at {_p}'s location
+
+function prismCustomSound(p: player, sound: text):
+	play sound {_sound} with volume 1 and pitch 1 at {_p}'s location
+
+function prismDisplay(l: location, model: number, size: number, tp: number) :: entity:
+	spawn an item display at {_l}
+	set {_d} to last spawned entity
+	add "prismfx" to scoreboard tags of {_d}
+	set {_item} to paper with custom model data {_model}
+	{_d}.setItemStack({_item})
+	{_d}.setBillboard(Billboard.CENTER)
+	{_d}.setTeleportDuration({_tp})
+	{_d}.setShadowRadius(0)
+	{_d}.setBrightness(new Brightness(15, 15))
+	{_d}.setTransformation(new Transformation(new Vector3f(0, 0, 0), new Quaternionf(), new Vector3f({_size}, {_size}, {_size}), new Quaternionf()))
+	return {_d}
+
+function prismRingPos(o: location, i: number, t: number) :: location:
+	set {_a} to 3.75 * {_i} + {_t}
+	return location((x-coordinate of {_o}) + cos({_a}) * 2.4, (y-coordinate of {_o}) + 0.05, (z-coordinate of {_o}) + sin({_a}) * 2.4, world of {_o})
+
+function prismStart(p: player):
+	set {_u} to "%{_p}'s uuid%"
+	add {_p} to {-prism::active::*}
+	loop 96 times:
+		set {_i} to loop-number
+		set {_cm} to 624
+		if mod({_i}, 6) is 0:
+			set {_k} to mod(floor({_i} / 6), 7) + 1
+			set {_cm} to {-prism::cmd::%{_k}%}
+		set {_pos} to prismRingPos({_p}'s location, {_i}, {-prism::t})
+		set {_d} to prismDisplay({_pos}, {_cm}, 1.5, 1)
+		add {_d} to {-prism::dots::%{_u}%::*}
+
+function prismStop(p: player):
+	set {_u} to "%{_p}'s uuid%"
+	remove {_p} from {-prism::active::*}
+	loop {-prism::dots::%{_u}%::*}:
+		set {_e} to loop-value
+		kill {_e}
+	delete {-prism::dots::%{_u}%::*}
+
+function prismFollowDots(p: player):
+	set {_u} to "%{_p}'s uuid%"
+	set {_o} to {_p}'s location
+	set {_i} to 0
+	loop {-prism::dots::%{_u}%::*}:
+		add 1 to {_i}
+		set {_e} to loop-value
+		set {_loc} to prismRingPos({_o}, {_i}, {-prism::t})
+		teleport {_e} to {_loc}
+
+function prismArc(p: player):
+	set {_o} to {_p}'s location
+	set {_tilt} to random number between -35 and 35
+	set {_cr} to cos({_tilt})
+	set {_sr} to sin({_tilt})
+	loop 90 times:
+		set {_f} to (loop-number - 45.5) / 45.5
+		set {_s} to {_f} * 4.2
+		set {_fw} to 3.4 - 0.12 * {_s} * {_s}
+		set {_l} to prismView({_o}, 1.8, {_fw}, {_s} * {_cr}, {_s} * {_sr})
+		set {_sz} to 1.7 - 0.9 * abs({_f})
+		if mod(loop-number, 2) is 0:
+			draw 2 of dust using dustOption(rgb(205, 205, 210), {_sz}) at {_l} with offset vector(0.05, 0.05, 0.05) with extra 0
+		else:
+			draw 2 of dust using dustOption(rgb(140, 140, 146), {_sz}) at {_l} with offset vector(0.05, 0.05, 0.05) with extra 0
+		if mod(loop-number, 2) is 0:
+			draw 3 of electric spark at {_l} with offset vector(0.12, 0.12, 0.12) with extra 0.05
+
+function prismBurst(p: player, perfect: boolean):
+	set {_o} to {_p}'s location
+	set {_n} to 24
+	set {_r} to 1.3
+	if {_perfect} is true:
+		set {_n} to 40
+		set {_r} to 2
+	loop {_n} times:
+		set {_a} to loop-number * (360 / {_n})
+		set {_l} to prismView({_o}, 1.4, 1.8, cos({_a}) * {_r}, sin({_a}) * {_r})
+		draw 1 of electric spark at {_l} with offset vector(0.05, 0.05, 0.05) with extra 0.06
+	if {_perfect} is true:
+		draw 14 of end rod at prismView({_o}, 1.4, 1.8, 0, 0) with offset vector(0.3, 0.3, 0.3) with extra 0.12
+
+function prismProtected(b: block) :: boolean:
+	set {_n} to "%type of {_b}%"
+	loop "bedrock", "obsidian", "reinforced":
+		if {_n} contains loop-value:
+			return true
+	return false
+
+function prismCarve(o: location, fwd: number, side: number, y0: number, sid: number) :: number:
+	set {_l} to prismView({_o}, 0, {_fwd}, {_side}, 0)
+	set {_x} to x-coordinate of {_l}
+	set {_z} to z-coordinate of {_l}
+	set {_w} to world of {_l}
+	set {_key} to "%floor({_x})%_%floor({_z})%"
+	if {-prism::cc::%{_sid}%::%{_key}%} is set:
+		return {_y0}
+	set {-prism::cc::%{_sid}%::%{_key}%} to true
+	set {_fy} to {_y0}
+	set {_found} to false
+	loop 4 times:
+		if {_found} is false:
+			set {_yy} to floor({_y0}) + 2 - loop-number
+			set {_b} to block at location({_x}, {_yy}, {_z}, {_w})
+			set {_up} to block at location({_x}, {_yy} + 1, {_z}, {_w})
+			if {_b} is not air:
+				if {_up} is air:
+					set {_found} to true
+					set {_fy} to {_yy}
+	if {_found} is true:
+		loop 2 times:
+			set {_loc} to location({_x}, {_fy} - (loop-number - 1), {_z}, {_w})
+			set {_cb} to block at {_loc}
+			if {_cb} is not air:
+				if prismProtected({_cb}) is false:
+					if {-prism::regen} > 0:
+						add {_loc} to {-prism::rs::%{_sid}%::l::*}
+						add block data of {_cb} to {-prism::rs::%{_sid}%::d::*}
+					set block at {_loc} to air
+	return {_fy}
+
+function prismRestore(sid: number):
+	loop {-prism::rs::%{_sid}%::l::*}:
+		set {_i} to loop-index
+		set block at loop-value to {-prism::rs::%{_sid}%::d::%{_i}%}
+	delete {-prism::rs::%{_sid}%::*}
+	remove {_sid} from {-prism::pending::*}
+
+function prismRestoreAll():
+	loop {-prism::pending::*}:
+		prismRestore(loop-value)
+
+function prismLongReady(p: player) :: boolean:
+	set {_u} to "%{_p}'s uuid%"
+	if {-prism::lc::%{_u}%} is not set:
+		return false
+	set {_gap} to {-prism::clock} - {-prism::lc::%{_u}%}
+	if {_gap} < 2:
+		return false
+	if {_gap} > 12:
+		return false
+	if prismCdReady({_p}, "long") is false:
+		return false
+	if prismMana({_p}) < 20:
+		return false
+	return true
+
+function prismLongHit(p: player):
+	set {_o} to {_p}'s location
+	set {_fx} to 0 - sin(yaw of {_o})
+	set {_fz} to cos(yaw of {_o})
+	loop all living entities in radius 7 around {_p}:
+		set {_e} to loop-entity
+		if {_e} is not {_p}:
+			if "%type of {_e}%" does not contain "armor stand":
+				set {_el} to location of {_e}
+				set {_dx} to (x-coordinate of {_el}) - (x-coordinate of {_o})
+				set {_dz} to (z-coordinate of {_el}) - (z-coordinate of {_o})
+				set {_dy} to (y-coordinate of {_el}) - (y-coordinate of {_o})
+				set {_dist} to sqrt(({_dx} * {_dx}) + ({_dz} * {_dz}))
+				set {_dot} to 1
+				if {_dist} > 0.1:
+					set {_dot} to (({_dx} * {_fx}) + ({_dz} * {_fz})) / {_dist}
+				if {_dot} >= 0.45:
+					if abs({_dy}) <= 3:
+						damage {_e} by {-prism::longdmg}
+
+function prismClickKind(p: player) :: number:
+	set {_u} to "%{_p}'s uuid%"
+	if {-prism::lc::%{_u}%} is set:
+		set {_gap} to {-prism::clock} - {-prism::lc::%{_u}%}
+		if {_gap} >= 2:
+			if {_gap} <= 12:
+				if prismCdReady({_p}, "long") is true:
+					if prismSpend({_p}, 20) is true:
+						delete {-prism::lc::%{_u}%}
+						prismCdSet({_p}, "long", 50)
+						prismCdSet({_p}, "slash", 12)
+						return 2
+	set {-prism::lc::%{_u}%} to {-prism::clock}
+	if prismTrySlash({_p}) is true:
+		return 1
+	return 0
+
+function prismLongSlash(p: player):
+	set {_o} to {_p}'s location
+	set pitch of {_o} to 0
+	add 1 to {-prism::sid}
+	set {_sid} to {-prism::sid}
+	if {-prism::regen} > 0:
+		add {_sid} to {-prism::pending::*}
+	set {_t} to random number between 10 and 25
+	if random integer between 0 and 1 is 0:
+		set {_t} to 0 - {_t}
+	set {_ct} to cos({_t})
+	set {_st} to sin({_t})
+	prismSound({_p}, "entity.player.attack.sweep", 0.6)
+	prismCustomSound({_p}, "prismatic:prismaticblade.slash")
+	prismLongHit({_p})
+	if {-prism::carve} is true:
+		set {_fy} to floor(y-coordinate of {_o}) - 1
+		set {_sl} to random number between 20 and 50
+		if random integer between 0 and 1 is 0:
+			set {_sl} to 0 - {_sl}
+		set {_cs} to cos({_sl})
+		set {_sn} to sin({_sl})
+		set {_half} to {-prism::carvelen} / 2
+		set {_steps} to ({-prism::carvelen} * 2) + 1
+		loop {_steps} times:
+			set {_s} to ((loop-number - 1) / 2) - {_half}
+			set {_bow} to 0.07 * {_s} * {_s}
+			set {_sd2} to ({_s} * {_cs}) - ({_bow} * {_sn})
+			set {_fw2} to 4.5 + ({_s} * {_sn}) + ({_bow} * {_cs})
+			set {_fy} to prismCarve({_o}, {_fw2}, {_sd2}, {_fy}, {_sid})
+			prismCarve({_o}, {_fw2} + {_cs}, {_sd2} - {_sn}, {_fy}, {_sid})
+		delete {-prism::cc::%{_sid}%::*}
+	set {_k} to 0
+	loop 8 times:
+		loop 14 times:
+			add 1 to {_k}
+			set {_ang} to ({_k} - 56.5) / 56.5 * 32
+			set {_u} to 12 * sin({_ang})
+			set {_v} to 12 * cos({_ang}) - 12
+			set {_sd} to {_u} * {_ct} - {_v} * {_st}
+			set {_ri} to {_u} * {_st} + {_v} * {_ct}
+			set {_fw} to 5 - 0.05 * {_u} * {_u}
+			set {_l} to prismView({_o}, 3, {_fw}, {_sd}, {_ri})
+			set {_col} to prismHue({_k} * 3.2)
+			set {_sz} to 1.8 - 0.8 * (abs({_ang}) / 32)
+			draw 2 of dust using dustOption({_col}, {_sz}) at {_l} with offset vector(0.07, 0.07, 0.07) with extra 0
+			if mod({_k}, 2) is 0:
+				draw 3 of electric spark at {_l} with offset vector(0.14, 0.14, 0.14) with extra 0.05
+		draw 3 of end rod at {_l} with offset vector(0.1, 0.1, 0.1) with extra 0.02
+		wait 1 tick
+	if {-prism::regen} > 0:
+		set {_rw} to {-prism::regen} * 1 tick
+		wait {_rw}
+		prismRestore({_sid})
+
+function prismFrame(p: player, o: location, sc: number, dist: number):
+	set {_cx::1} to -1
+	set {_cx::2} to 1
+	set {_cx::3} to 1
+	set {_cx::4} to -1
+	set {_cy::1} to 1
+	set {_cy::2} to 1
+	set {_cy::3} to -1
+	set {_cy::4} to -1
+	set {_nx::1} to 0
+	set {_nx::2} to -1
+	set {_nx::3} to 0
+	set {_nx::4} to 1
+	set {_ny::1} to -1
+	set {_ny::2} to 0
+	set {_ny::3} to 1
+	set {_ny::4} to 0
+	set {_k} to 0
+	loop 4 times:
+		add 1 to {_k}
+		set {_k2} to {_k} + 1
+		if {_k2} > 4:
+			set {_k2} to 1
+		set {_ax} to {_cx::%{_k}%} * 0.9
+		set {_ay} to {_cy::%{_k}%} * 1.05
+		set {_bx} to {_cx::%{_k2}%} * 0.9
+		set {_by} to {_cy::%{_k2}%} * 1.05
+		set {_inx} to {_nx::%{_k}%}
+		set {_iny} to {_ny::%{_k}%}
+		set {_n} to 0
+		loop 24 times:
+			add 1 to {_n}
+			set {_t} to ({_n} - 1) / 23
+			set {_curve} to sin({_t} * 180) * 0.4 * {_sc}
+			set {_lx} to ({_ax} + ({_bx} - {_ax}) * {_t}) * {_sc} + {_inx} * {_curve}
+			set {_ly} to ({_ay} + ({_by} - {_ay}) * {_t}) * {_sc} + {_iny} * {_curve}
+			set {_l} to prismView({_o}, 1.62, {_dist}, {_lx}, {_ly})
+			draw 1 of electric spark at {_l} with offset vector(0.03, 0.03, 0.03) with extra 0.02
+
+function prismParryFx(p: player):
+	set {_u} to "%{_p}'s uuid%"
+	set {_tick} to 0
+	set {_alive} to true
+	while {_alive} is true:
+		add 1 to {_tick}
+		if {-prism::phit::%{_u}%} is set:
+			set {_alive} to false
+		else if {_tick} > 30:
+			set {_alive} to false
+			prismCdSet({_p}, "parry", prismCdLeft({_p}, "parry") + 20)
+		else if {_p} is not online:
+			set {_alive} to false
+		else:
+			set {_ease} to 1
+			if {_tick} <= 18:
+				set {_q} to {_tick} / 18
+				set {_ease} to 1 - (1 - {_q}) * (1 - {_q}) * (1 - {_q})
+			set {_sc} to 0.25 + 0.75 * {_ease}
+			set {_dist} to 0.6 + (2.5 - 0.6) * {_ease}
+			prismFrame({_p}, {_p}'s location, {_sc}, {_dist})
+			wait 1 tick
+	delete {-prism::phit::%{_u}%}
+	delete {-prism::parry::%{_u}%}
+
+function prismTrySlash(p: player) :: boolean:
+	if prismCdReady({_p}, "slash") is false:
+		return false
+	prismCdSet({_p}, "slash", 8)
+	prismArc({_p})
+	return true
+
+function prismSlash(p: player):
+	prismArc({_p})
+
+function prismParry(p: player):
+	set {_u} to "%{_p}'s uuid%"
+	if {-prism::parry::%{_u}%} is set:
+		stop
+	if prismCdReady({_p}, "parry") is false:
+		stop
+	if prismSpend({_p}, 25) is false:
+		stop
+	prismCdSet({_p}, "parry", 60)
+	set {-prism::pstart::%{_u}%} to {-prism::clock}
+	set {-prism::parry::%{_u}%} to true
+	prismSound({_p}, "item.shield.block", 1.4)
+	prismCustomSound({_p}, "prismatic:prismaticblade.parry")
+	prismParryFx({_p})
+
+function prismParryCost(dmg: number, heavy: boolean) :: number:
+	set {_c} to ceil({_dmg} * 0.45)
+	if {_c} < 3:
+		set {_c} to 3
+	if {_heavy} is true:
+		if {_c} < 9:
+			set {_c} to 9
+	if {_c} > 10:
+		set {_c} to 10
+	return {_c}
+
+command /prismaticblade:
+	trigger:
+		set {_i} to diamond sword named "&x&F&F&B&C&E&0ᴘ&x&F&4&C&1&E&1ʀ&x&E&8&C&5&E&2ɪ&x&D&D&C&A&E&3ꜱ&x&D&2&C&F&E&5ᴍ&x&C&7&D&4&E&6ᴀ&x&B&B&D&8&E&7ᴛ&x&B&0&D&D&E&8ɪ&x&A&E&E&2&E&6ᴄ &x&A&A&E&C&E&3ʙ&x&A&9&F&0&E&1ʟ&x&A&7&F&5&D&Fᴀ&x&A&5&F&A&D&Eᴅ&x&A&3&F&F&D&Cᴇ" with custom model data 14
+		give {_i} to player
+
+command /prismslash:
+	permission: prismaticblade.give
+	trigger:
+		prismSlash(player)
+
+command /prismlong:
+	permission: prismaticblade.give
+	trigger:
+		prismLongSlash(player)
+
+every 5 ticks:
+	loop all players:
+		set {_p} to loop-player
+		set {_u} to "%{_p}'s uuid%"
+		set {_m} to prismMana({_p})
+		if {_m} < 100:
+			set {-prism::mana::%{_u}%} to min({_m} + 1.5, 100)
+		if prismHolding({_p}) is true:
+			if {-prism::active::*} does not contain {_p}:
+				prismStart({_p})
+		else:
+			if {-prism::active::*} contains {_p}:
+				prismStop({_p})
+
+every tick:
+	if size of {-prism::active::*} > 0:
+		add 1.5 to {-prism::t}
+		loop {-prism::active::*}:
+			if loop-value is not online:
+				remove loop-value from {-prism::active::*}
+			else:
+				prismFollowDots(loop-value)
+
+on arm swing:
+	if prismHolding(player) is true:
+		if prismClickKind(player) is 2:
+			prismLongSlash(player)
+
+on right click:
+	if prismHolding(player) is true:
+		prismParry(player)
+
+on damage:
+	if attacker is a player:
+		if prismHolding(attacker) is true:
+			if prismCdReady(attacker, "slash") is true:
+				if prismLongReady(attacker) is false:
+					play sound "prismatic:prismaticblade.slash" to attacker
+
+on damage of player:
+	if attacker is set:
+		set {_u} to "%victim's uuid%"
+		if {-prism::parry::%{_u}%} is set:
+			if prismHolding(victim) is true:
+				delete {-prism::parry::%{_u}%}
+				set {-prism::phit::%{_u}%} to true
+				set {_dmg} to damage
+
+				set {_mace} to false
+				if "%type of attacker's tool%" contains "mace":
+					set {_mace} to true
+				set {_heavy} to false
+				if {_mace} is true:
+					set {_heavy} to true
+				if {_dmg} >= 12:
+					set {_heavy} to true
+
+				if {-prism::clock} - {-prism::pstart::%{_u}%} <= 8:
+					cancel event
+					prismCustomSound(victim, "prismatic:prismaticblade.parry.perfect")
+					prismBurst(victim, true)
+					prismGiveMana(victim, 25)
+					prismCdCut(victim, "parry", 10)
+					if attacker is a living entity:
+						if {_mace} is true:
+							push attacker backwards at speed 2
+						else:
+							push attacker backwards at speed 1.2
+				else:
+					set {_cost} to prismParryCost({_dmg}, {_heavy})
+					set {_t} to victim's tool
+					set {_taken} to damage of {_t}
+					set {_left} to (max durability of {_t}) - {_taken}
+					cancel event
+					prismBurst(victim, false)
+					if {_cost} >= {_left}:
+						set victim's tool to air
+						prismSound(victim, "item.shield.break", 1)
+					else:
+						set {_new} to {_taken} + {_cost}
+						execute console command "item modify entity %victim's uuid% weapon.mainhand {function:""minecraft:set_components"",components:{""minecraft:damage"":%{_new}%}}"
+						prismSound(victim, "item.shield.block", 0.8)
+					prismCdCut(victim, "parry", 40)
+					if attacker is a living entity:
+						if {_mace} is true:
+							push attacker backwards at speed 1.6
+						else:
+							push attacker backwards at speed 1.2
+
+on quit:
+	set {_u} to "%player's uuid%"
+	prismStop(player)
+	delete {-prism::cd::%{_u}%::*}
+	delete {-prism::lc::%{_u}%}
+	delete {-prism::pstart::%{_u}%}
+	delete {-prism::parry::%{_u}%}
+	delete {-prism::phit::%{_u}%}
+
+on death of player:
+	prismStop(victim)
+	set {_u} to "%victim's uuid%"
+	delete {-prism::cd::%{_u}%::*}
+	delete {-prism::lc::%{_u}%}
+	delete {-prism::parry::%{_u}%}
+	delete {-prism::phit::%{_u}%}

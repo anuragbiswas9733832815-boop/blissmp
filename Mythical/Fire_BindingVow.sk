@@ -1,0 +1,415 @@
+# [-----------------------(Binding Vow Fire Gem)-------------------]
+
+
+on death:
+	if attacker is {-Sun}:
+		set death message to "%victim% flew too close to the sun"
+
+on death:
+	remove victim from bossbar players of {-Fireball::BarVow::%victim's uuid%}
+	set {-ChargingFireball::%victim's uuid%} to false
+	kill {-fireDisplayVow::%victim's uuid%}
+
+
+on left click:
+	if isDisabled(player) is not true:
+		if getGem(player's held item) is "VowGem":
+			if canUsePower("Fireball::%uuid of player%") is true:
+				if {-ChargingFireballVow::%player's uuid%} is not true:
+					send "<##FE8120>🔮 <##B8FFFB>Charging &f🧨 &cfireball" to player
+					wait 1 tick
+					set {-ChargingFireballVow::%player's uuid%} to true
+					set {-Fireball::BarVow::%player's uuid%} to boss bar with id "%player's uuid%sfireball" with title "Fireball Power" with color red with progress 0
+					set bar style of {-Fireball::BarVow::%player's uuid%} to solid bar
+					set bar progress of {-Fireball::BarVow::%player's uuid%} to 0
+					set bar color of {-Fireball::BarVow::%player's uuid%} to purple
+					delete {-firecd::%player's uuid%}
+					add player to bossbar players of {-Fireball::BarVow::%player's uuid%}
+					set {_loc} to location 3 meter above player
+					spawn an item display at {_loc}
+					set {-fireDisplayVow::%player's uuid%} to last spawned entity
+					set item of {-fireDisplayVow::%player's uuid%} to fire charge with custom model data 1
+					set display scale of {-fireDisplayVow::%player's uuid%} to vector(1, 1, 1)
+					loop 6000 times:
+						if {-ChargingFireballVow::%player's uuid%} is true:
+							fireaballChargeVOW(player)
+							teleportVowFireball(player)
+							wait 1 tick
+						else:
+							delete {-firecd::%player's uuid%}
+							stop
+			else:
+				set {_fb} to getActionBarCooldown("Fireball::%uuid of player%")
+				send "<##FE8120>🔮 <##FF686F>Your &f🧨 &cFireball &bis on cooldown for &e%{_fb}%" to player
+
+every tick:
+	loop all large fireballs:
+		if {-vowfb::%uuid of loop-entity%} is set:
+			set {_l} to location of loop-entity
+			draw 5 of dust using dustOption(rgb(132, 23, 175), 2) at {_l} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+			draw 8 of smoke at {_l} with offset vector(0.3, 0.3, 0.3) with extra 0.01 with force
+
+function fireaballChargeVOW(p: player):
+	set {_uuid} to {_p}'s uuid
+	if isDisabled({_p}) is not true:
+		if {-ChargingFireballVow::%{_uuid}%} is true:
+			if bar progress of {-Fireball::BarVow::%{_uuid}%} < 99:
+				if {-firecd::%{_uuid}%} is not 8:
+					if the block below {_p} is obsidian or fire or lava or netherrack or magma block:
+#						vowChargeFlames({_p})
+						add 0.24 to bar progress of {-Fireball::BarVow::%{_uuid}%}
+						draw 10 of dust using dustOption(rgb(132, 23, 175), 1) at location 1 block above {_p} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+						draw 4 of smoke at location 1 block above {_p} with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+					else:
+#						vowChargeFlames({_p})
+						add 0.12 to bar progress of {-Fireball::BarVow::%{_uuid}%}
+						draw 10 of dust using dustOption(rgb(132, 23, 175), 1) at location 1 block above {_p} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+						draw 4 of smoke at location 1 block above {_p} with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+				else:
+					if the block below {_p} is obsidian or fire or lava or netherrack or magma block:
+						add 0.24 to bar progress of {-Fireball::BarVow::%{_uuid}%}
+#						vowChargeFlames({_p})
+						draw 10 of dust using dustOption(rgb(132, 23, 175), 1) at location 1 block above {_p} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+						draw 4 of smoke at location 1 block above {_p} with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+						if {-firecd::%{_uuid}%} > 0:
+							remove 1 from {-firecd::%{_uuid}%}
+					else:
+#						vowChargeFlames({_p})
+						remove 2.77 from bar progress of {-Fireball::BarVow::%{_uuid}%}
+						set {-firecd::%{_uuid}%} to 8
+			if bar progress of {-Fireball::BarVow::%{_uuid}%} > 99:
+				if {-firecd::%{_uuid}%} is not set:
+					set {-firecd::%{_uuid}%} to 1
+				if {-firecd::%{_uuid}%} is not 8:
+					add 1 to {-firecd::%{_uuid}%}
+				else:
+					if the block below {_p} is obsidian or fire or lava or netherrack or magma block:
+#						vowChargeFlames({_p})
+						add 2.77 to bar progress of {-Fireball::BarVow::%{_uuid}%}
+						draw 10 of dust using dustOption(rgb(132, 23, 175), 1) at location 1 block above {_p} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+						draw 4 of smoke at location 1 block above {_p} with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+						if {-firecd::%{_uuid}%} > 0:
+							remove 1 from {-firecd::%{_uuid}%}
+					else:
+#						vowChargeFlames({_p})
+						remove 2.77 from bar progress of {-Fireball::BarVow::%{_uuid}%}
+						set {-firecd::%{_uuid}%} to 8
+			if bar progress of {-Fireball::BarVow::%{_uuid}%} < 1:
+				if {-firecd::%{_uuid}%} is 8:
+					send "<##FE8120>🔮 <##B8FFFB>Your &f🧨<##FE8120>Fireball &cran out!" to {_p}
+					delete {-firecd::%{_uuid}%}
+					kill {-fireDisplayVow::%{_uuid}%}
+					set {-ChargingFireballVow::%{_uuid}%} to false
+					remove {_p} from bossbar players of {-Fireball::BarVow::%{_uuid}%}
+					blissSetcooldown("Fireball::%{_uuid}%", toMilliseconds(1, 0), {_p})
+
+function isHoldingFireGemVow(p: player) :: boolean:
+	if getGem({_p}'s offhand item) is "VowGem":
+		return true
+	if getGem({_p}'s held item) is "VowGem":
+		return true
+	return false
+
+function teleportVowFireball(p: player):
+	set {_uuid} to {_p}'s uuid
+	if {-ChargingFireballVow::%{_uuid}%} is true:
+		if isHoldingFireGemVow({_p}) is false:
+			kill {-fireDisplayVow::%{_uuid}%}
+			set {-ChargingFireballVow::%{_uuid}%} to false
+			remove {_p} from bossbar players of {-Fireball::BarVow::%{_uuid}%}
+		else:
+			set {_loc} to location 3 meters above {_p}
+			teleport {-fireDisplayVow::%{_uuid}%} to {_loc}
+
+
+# Shooting the FireBall
+
+on left click:
+	if isDisabled(player) is not true:
+		if getGem(player's held item) is "VowGem":
+			if canUsePower("Fireball::%uuid of player%") is true:
+				if {-ChargingFireballVow::%player's uuid%} is true:
+
+					blissSetcooldown("Fireball::%uuid of player%", toMilliseconds(1, 0), player)
+
+					send "<##FE8120>🔮 <##B8FFFB>You have launched a &f🧨 &cFireball!" to player
+
+					set {-ChargingFireballVow::%player's uuid%} to false
+					remove player from bossbar players of {-Fireball::BarVow::%player's uuid%}
+
+					make player invulnerable
+					make player shoot a fireball at speed 4
+
+					kill {-fireDisplayVow::%player's uuid%}
+					delete {-vowfb::%uuid of event-projectile%}
+
+					set {-Sun} to player
+
+					wait 2 ticks
+					make player vulnerable
+
+					wait 7 seconds
+
+					delete {-Sun}
+
+on projectile hit:
+	if event-projectile is a large fireball:
+		if shooter is a player:
+			shooter is {-Sun}
+			delete {-vowfb::%uuid of event-projectile%}
+			set {_vowBar} to bar progress of {-Fireball::BarVow::%shooter's uuid%}
+			if {_vowBar} is between 0 and 10:
+				create an explosion of force 3.5 at projectile
+			else if {_vowBar} is between 10 and 20:
+				create an explosion of force 4 at projectile
+			else if {_vowBar} is between 20 and 30:
+				create an explosion of force 4.5 at projectile
+			else if {_vowBar} is between 30 and 40:
+				create an explosion of force 5 at projectile
+			else if {_vowBar} is between 40 and 50:
+				create an explosion of force 6.5 at projectile
+			else if {_vowBar} is between 50 and 60:
+				create an explosion of force 7 at projectile
+			else if {_vowBar} is between 60 and 70:
+				create an explosion of force 7.5 at projectile
+			else if {_vowBar} is between 70 and 80:
+				create an explosion of force 8 at projectile
+			else if {_vowBar} is between 80 and 100:
+				create an explosion of force 8.5 at projectile
+				vowpurple(location of projectile, 30)
+
+on damage:
+	if damage cause is block explosion:
+		if {-Sun} is set:
+			cancel event
+			if victim is not {-Sun}:
+				if IsTrusted({-Sun}, victim) is not true:
+					set {_uuid} to {-Sun}'s uuid
+					set {_vuuid} to victim's uuid
+					if {-Fireball::HitCooldown::%{_vuuid}%} is not set:
+						set {_vowBar} to bar progress of {-Fireball::Bar::%{_uuid}%}
+						if {_vowBar} is between 0 and 10:
+							TDamage({-Sun}, victim, 0.5)
+						else if {_vowBar} is between 10 and 20:
+							TDamage({-Sun}, victim, 1)
+						else if {_vowBar} is between 20 and 30:
+							TDamage({-Sun}, victim, 1.5)
+						else if {_vowBar} is between 30 and 40:
+							TDamage({-Sun}, victim, 2)
+						else if {_vowBar} is between 40 and 50:
+							TDamage({-Sun}, victim, 2.5)
+						else if {_vowBar} is between 50 and 60:
+							TDamage({-Sun}, victim, 2.75)
+						else if {_vowBar} is between 60 and 70:
+							TDamage({-Sun}, victim, 3)
+						else if {_vowBar} is between 70 and 80:
+							TDamage({-Sun}, victim, 3.5)
+						else if {_vowBar} is between 80 and 90:
+							TDamage({-Sun}, victim, 4)
+						else if {_vowBar} is between 90 and 100:
+							TDamage({-Sun}, victim, 4.5)
+						set {-Fireball::HitCooldown::%{_vuuid}%} to true
+						wait 2 seconds
+						delete {-Fireball::HitCooldown::%{_vuuid}%}
+
+
+# [-----------------------(Purple Vow Fireball)-------------------]
+
+function vowpurple(loc: location, duration: number = 140):
+	play sound "entity.blaze.shoot" with volume 3 with pitch 0.6 at {_loc}
+	play sound "item.firecharge.use" with volume 3 with pitch 0.5 at {_loc}
+
+	# the trail lines get picked once so they stay the same the whole time
+	add 1 to {-vowpurple::id}
+	set {_id} to {-vowpurple::id}
+	loop 30 times:
+		set {_tilt} to random number between 0 and 20
+		set {_length} to random number between 6 and 8.5
+		if chance of 45%:
+			set {_tilt} to random number between 20 and 45
+			set {_length} to random number between 4 and 6
+			if chance of 40%:
+				set {_tilt} to random number between 45 and 70
+				set {_length} to random number between 2 and 3.5
+		set {-vowpurple::%{_id}%::yaw::%loop-value%} to random number between 0 and 360
+		set {-vowpurple::%{_id}%::tilt::%loop-value%} to {_tilt}
+		set {-vowpurple::%{_id}%::length::%loop-value%} to {_length}
+		set {-vowpurple::%{_id}%::spread::%loop-value%} to random number between 0 and 0.35
+	set {-vowpurple::active::%{_id}%} to {_loc}
+
+	set {_tick} to 0
+	while {_tick} < {_duration}:
+		vowpurpletick({_loc}, {_tick}, {_id})
+		if mod({_tick}, 10) is 0:
+			play sound "block.fire.ambient" with volume 2.5 with pitch 0.7 at {_loc}
+		add 1 to {_tick}
+		wait 1 tick
+
+	delete {-vowpurple::%{_id}%::*}
+	delete {-vowpurple::active::%{_id}%}
+	# for testing so you can see it, take this out so it only happens on a totem pop
+	vowpurpleend({_loc})
+
+# shockwave when someone pops a totem near it
+on resurrect attempt:
+	event-entity is a player
+	event is not cancelled
+	loop {-vowpurple::active::*}:
+		if world of loop-value is world of event-entity:
+			if distance between loop-value and event-entity <= 8:
+				vowpurpleend(location of event-entity)
+				stop
+
+function vowpurpleend(loc: location):
+	set {_players::*} to all players within 120 blocks of {_loc}
+	set {_s} to 2
+
+	set {_ground} to {_loc}
+	loop 64 times:
+		if block at {_ground} is solid:
+			stop loop
+		set {_ground} to location 1 meter below {_ground}
+	set {_ground} to location(x-coordinate of {_loc}, floor(y-coordinate of {_ground}) + 1.1, z-coordinate of {_loc}, world of {_loc})
+
+	set {_radius} to 1.2 * {_s}
+	loop 9 times:
+		set {_numParticles} to floor((2 * pi * {_radius}) / 1.3)
+		loop {_numParticles} times:
+			set {_angle} to loop-value-2 * 360 / {_numParticles}
+			set {_v} to spherical vector with radius {_radius}, yaw {_angle} and pitch 0
+			draw 1 of sonic_boom at {_ground} ~ {_v} with extra 0 with force for {_players::*}
+			# dark smoke and purple sparkles in the wave
+			set {_at} to {_ground} ~ {_v}
+			add (random number between 0 and 1.2) to y coordinate of {_at}
+			set {_size} to random number between 2.5 and 4
+			draw 1 of dust_color_transition using dustTransition(rgb(30, 28, 32), rgb(60, 58, 62), {_size}) at {_at} with extra 0 with force for {_players::*}
+			if chance of 40%:
+				draw 1 of witch at {_at} with extra 0 with force for {_players::*}
+		loop 12 times:
+			set {_up} to spherical vector with radius (random number between 0 and {_radius}), yaw (random number between 0 and 360) and pitch 0
+			set {_at} to {_ground} ~ {_up}
+			add (random number between 3 and 6) to y coordinate of {_at}
+			draw 0 of cherry_leaves at {_at} with delta vector(0, 0, 0) with extra 0 with force for {_players::*}
+		add 0.9 * {_s} to {_radius}
+		wait 1 tick
+
+function vowpurpletick(loc: location, tick: number, id: number):
+	set {_players::*} to all players within 120 blocks of {_loc}
+	if {_players::*} is not set:
+		stop
+	set {_s} to 2
+
+	# ball
+	set {_radius} to 1.65 * {_s}
+	set {_center} to location (-0.27 * {_s}) meters above {_loc}
+	loop (55 * {_s}) times:
+		set {_dist} to {_radius} * ((random number between 0 and 1) ^ (1 / 3)) * (random number between 0.9 and 1.12)
+		set {_size} to random number between 0.8 and 1.3
+		set {_yaw} to random number between 0 and 360
+		set {_pitch} to asin(random number between -1 and 1)
+		set {_v} to spherical vector with radius {_dist}, yaw {_yaw} and pitch {_pitch}
+		set {_color} to rgb(255, 0, 255)
+		if chance of 30%:
+			set {_color} to rgb(170, 0, 255)
+		draw 1 of dust_color_transition using dustTransition({_color}, {_color}, {_size} * {_s}) at {_center} ~ {_v} with extra 0 with force for {_players::*}
+
+	loop (2 * {_s}) times:
+		set {_dist} to {_radius} * (random number between 0 and 0.85)
+		set {_yaw} to random number between 0 and 360
+		set {_pitch} to asin(random number between -1 and 1)
+		set {_v} to spherical vector with radius {_dist}, yaw {_yaw} and pitch {_pitch}
+		set {_size} to random number between 0.5 and 1.5
+		if chance of 20%:
+			set {_size} to random number between 1.8 and 2.6
+		set {_bk} to rgb(0, 0, 0)
+		if chance of 25%:
+			set {_bk} to rgb(62, 59, 66)
+		draw 1 of dust_color_transition using dustTransition({_bk}, {_bk}, {_size} * {_s}) at {_center} ~ {_v} with extra 0 with force for {_players::*}
+
+	loop {_s} times:
+		set {_dist} to {_radius} * (random number between 0.7 and 1)
+		set {_yaw} to random number between 0 and 360
+		set {_pitch} to asin(random number between -1 and 1)
+		set {_v} to spherical vector with radius {_dist}, yaw {_yaw} and pitch {_pitch}
+		set {_at} to {_center} ~ {_v}
+		draw 0 of cherry_leaves at {_at} with delta vector(0, 0, 0) with extra 0 with force for {_players::*}
+
+	if mod({_tick}, 2) is 0:
+		loop {_s} times:
+			set {_dist} to {_radius} * (random number between 0.7 and 1)
+			set {_yaw} to random number between 0 and 360
+			set {_pitch} to asin(random number between -1 and 1)
+			set {_v} to spherical vector with radius {_dist}, yaw {_yaw} and pitch {_pitch}
+			draw 0 of explosion at {_center} ~ {_v} with delta vector(1, 0, 0) with extra 1 with force for {_players::*}
+
+	# black ring
+	set {_numParticles} to floor(9 * {_s})
+	loop {_numParticles} times:
+		set {_angle} to loop-value * 360 / {_numParticles}
+		add {_tick} * 3 to {_angle}
+		set {_r} to (random number between 3.95 and 4.05) * {_s}
+		set {_v} to spherical vector with radius {_r}, yaw {_angle} and pitch 0
+		set {_size} to random number between 0.3 and 0.6
+		if chance of 5%:
+			set {_size} to random number between 0.8 and 1
+		set {_bk} to rgb(0, 0, 0)
+		if chance of 25%:
+			set {_bk} to rgb(62, 59, 66)
+		draw 1 of dust_color_transition using dustTransition({_bk}, {_bk}, {_size} * {_s}) at {_loc} ~ {_v} with extra 0 with force for {_players::*}
+
+	# petal ring
+	set {_numParticles} to floor(3 * {_s})
+	loop {_numParticles} times:
+		set {_angle} to loop-value * 360 / {_numParticles}
+		remove {_tick} * 4 from {_angle}
+		set {_r} to (random number between 2.75 and 2.85) * {_s}
+		set {_v} to spherical vector with radius {_r}, yaw {_angle} and pitch 0
+		set {_at} to {_loc} ~ {_v}
+		draw 0 of cherry_leaves at {_at} with delta vector(0, 0, 0) with extra 0 with force for {_players::*}
+
+	# trails
+	set {_up} to 1.2 * {_s}
+	set {_top} to location {_up} meters above {_loc}
+	loop {-vowpurple::%{_id}%::yaw::*}:
+		set {_i} to loop-index
+		set {_yaw} to loop-value
+		set {_tilt} to {-vowpurple::%{_id}%::tilt::%{_i}%}
+		set {_spread} to {_radius} * {-vowpurple::%{_id}%::spread::%{_i}%}
+		set {_len} to {-vowpurple::%{_id}%::length::%{_i}%} * {_s}
+		set {_base} to spherical vector with radius {_spread}, yaw {_yaw} and pitch 0
+		set {_start} to {_top} ~ {_base}
+		loop 4 times:
+			set {_d} to random number between 0 and {_len}
+			if chance of 50%:
+				set {_d} to random number between 0 and {_len} / 2
+			set {_out} to sin({_tilt}) * {_d}
+			set {_h} to cos({_tilt}) * {_d}
+			set {_v} to spherical vector with radius {_out}, yaw {_yaw} and pitch 0
+			set {_at} to location {_h} meters above {_start}
+			set {_at} to {_at} ~ {_v}
+			if chance of 15%:
+				draw 0 of cherry_leaves at {_at} with delta vector(0, 0, 0) with extra 0 with force for {_players::*}
+			else if chance of 8%:
+				draw 1 of wax_off at {_at} with extra 0 with force for {_players::*}
+			else:
+				set {_size} to random number between 0.4 and 1.2
+				set {_bk} to rgb(0, 0, 0)
+				if chance of 25%:
+					set {_bk} to rgb(62, 59, 66)
+				if chance of 30%:
+					set {_bk} to rgb(255, 0, 255)
+				draw 1 of dust_color_transition using dustTransition({_bk}, {_bk}, {_size} * {_s}) at {_at} with extra 0 with force for {_players::*}
+
+	# loose petals
+	loop (6 * {_s}) times:
+		set {_v} to vector((random number between -17 and 17) * {_s}, (random number between -11 and 4) * {_s}, (random number between -17 and 17) * {_s})
+		set {_at} to {_loc} ~ {_v}
+		draw 0 of cherry_leaves at {_at} with delta vector(0, 0, 0) with extra 0 with force for {_players::*}
+
+	
+function vowChargeFlames(p: player):
+	set {_c} to location 3 meters above {_p}
+	loop 5 times:
+		set {_v} to spherical vector with radius (random number between 0.3 and 0.8), yaw (random number between 0 and 360) and pitch (asin(random number between -1 and 1))
+		draw 0 of cherry_leaves at {_c} ~ {_v} with delta vector(0, 0, 0) with extra 0 with force
+	draw 6 of dust using dustOption(rgb(132, 23, 175), 1.6) at {_c} with offset vector(0.4, 0.4, 0.4) with extra 0 with force

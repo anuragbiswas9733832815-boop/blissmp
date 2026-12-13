@@ -1,0 +1,99 @@
+# Made by Smp Remakers And EvokerCord
+#- discord.gg/evokercord
+
+on death of player:
+	wait 1 second
+	loop all items in victim's inventory:
+		if IsGem(loop-item) is true:
+			if getEnergy(loop-item) is 0:
+				if {send::%victim's uuid%} is not set:
+					sendEmbed(victim, attacker)
+					set {send::%victim's uuid%} to true
+				else:
+					set {send::%victim's uuid%} to true
+
+function sendEmbed(p: player, p2: entity):
+	create a new embed:
+		title: "%{_p}%'s gem was broken😭"
+		description: "`%{_p}% was slain by %{_p2}%`"
+		color: "#cc0b0b"
+		timestamp: true
+		footer: {_footer}
+		thumbnail: "https://static.wikia.nocookie.net/blisssmp/images/2/29/Mugm.png/revision/latest/scale-to-width-down/350?cb=20230307142110"
+		author: {_author}
+		fields: {_field}, {_field2}
+		saveInto: {_embed}
+	create a new webhook message:
+		message: "@everyone"
+		webhook: "%{-webhook}%" 
+		username: "SMP Leaks 🥶"
+		avatar: "https://static.wikia.nocookie.net/blisssmp/images/3/39/Site-community-image/revision/latest?cb=20230524102827"
+		embed: {_embed}
+
+on join:
+	loop all items in player's inventory:
+		if IsGem(loop-item) is true:
+			if getEnergy(loop-item) > 0:
+				delete {send::%player's uuid%}
+			else:
+				set {send::%player's uuid%} to true
+
+
+
+# Deactivate
+function pedestaldeactiveEmbed():
+	create a new embed:
+		title: "Pedestal has Closed"
+		description: "Pedestal has cloded and can no longer be used for any rituals"
+		color: "#4d4d4d"
+		timestamp: true
+		footer: {_footer}
+		thumbnail: "https://media.discordapp.net/attachments/1218269569798373427/1531634466219491601/pedistalclosed.png?ex=6a75cac1&is=6a747941&hm=a6846eace196aff238fa7218366812909435715896d954596b4e5a79f4f204cf&=&format=webp&quality=lossless&width=1536&height=864"
+		author: {_author}
+		fields: {_field}, {_field2}
+		saveInto: {_embed}
+	create a new webhook message:
+		message: "@everyone"
+		webhook: "%{-webhook}%" 
+		username: "SMP Leaks 🥶"
+		avatar: "https://static.wikia.nocookie.net/blisssmp/images/3/39/Site-community-image/revision/latest?cb=20230524102827"
+		embed: {_embed}
+
+
+# Activate
+function pedestalactiveEmbed():
+	create a new embed:
+		title: "Pedestal has Opened"
+		description: "Pedestal is now open and can be used for repair and restoration rituals"
+		color: "#d6008f"
+		timestamp: true
+		footer: {_footer}
+		thumbnail: "https://media.discordapp.net/attachments/1218269569798373427/1531634545835905104/pedistalopen.png?ex=6a75cad4&is=6a747954&hm=e9432f7186a50aa39b55d35186cd124843c4bc69ac785b7faa508a53fc727a9e&=&format=webp&quality=lossless&width=512&height=288"
+		author: {_author}
+		fields: {_field}, {_field2}
+		saveInto: {_embed}
+	create a new webhook message:
+		message: "@everyone"
+		webhook: "%{-webhook}%" 
+		username: "SMP Leaks 🥶"
+		avatar: "https://static.wikia.nocookie.net/blisssmp/images/3/39/Site-community-image/revision/latest?cb=20230524102827"
+		embed: {_embed}
+
+
+function upgradeEmbed(p: player):
+	create a new embed:
+		title: "%{_p}%'s has upgraded their gem to tier 2"
+		description: "`%{_p}% used upgrader`"
+		color: "#ff0000"
+		timestamp: true
+		footer: {_footer}
+		thumbnail: "https://static.wikia.nocookie.net/blisssmp/images/f/f8/Upgrader.webp/revision/latest?cb=20231230112313"
+		author: {_author}
+		fields: {_field}, {_field2}
+		saveInto: {_embed}
+	create a new webhook message:
+		message: "Smp notification"
+		webhook: "%{-webhook}%" 
+		username: "SMP Leaks 🥶"
+		avatar: "https://static.wikia.nocookie.net/blisssmp/images/3/39/Site-community-image/revision/latest?cb=20230524102827"
+		embed: {_embed}

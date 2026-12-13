@@ -1,0 +1,222 @@
+# ENERGY BOTTLE EXPIRATION SYSTEM
+# Made by TheNightmareMC and Bliss Remake Development Team
+# discord.gg/syntaxstudios
+
+function createEnergyBottle(owner: text, mins: number) :: item:
+	if {bliss::energyMinute} is not set:
+		set {bliss::energyMinute} to 0
+	set {_bottle} to a nautilus shell with custom model data 300 named "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ" with lore "<##96FFD9>&lFrom: <##FFE4AB>%{_owner}%" and "&7Expires in: &f&l%{_mins}%<##FFE4AB> minutes"
+	set number data tag "bliss:energy_remaining" of {_bottle} to {_mins}
+	set number data tag "bliss:energy_last_minute" of {_bottle} to {bliss::energyMinute}
+	set data tag "bliss:energy_owner" of {_bottle} to {_owner}
+	return {_bottle}
+
+function giveEnergyBottles(p: player, owner: text, quantity: number, mins: number):
+	set {_left} to floor({_quantity})
+	while {_left} > 0:
+		set {_stack} to createEnergyBottle({_owner}, {_mins})
+		if {_left} > 64:
+			set amount of {_stack} to 64
+			remove 64 from {_left}
+		else:
+			set amount of {_stack} to {_left}
+			set {_left} to 0
+		give {_stack} to {_p}
+
+function updateEnergyBottle(i: item) :: item:
+	if {_i} is air:
+		return air
+	if name of {_i} is not "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ":
+		return {_i}
+	if {bliss::energyMinute} is not set:
+		set {bliss::energyMinute} to 0
+	set {_minuteNow} to {bliss::energyMinute}
+	set {_remaining} to number data tag "bliss:energy_remaining" of {_i}
+	set {_lastMinute} to number data tag "bliss:energy_last_minute" of {_i}
+	set {_owner} to data tag "bliss:energy_owner" of {_i}
+	if {_remaining} is not set:
+		set {_remaining} to 60
+		loop 61 times:
+			set {_candidate} to loop-number - 1
+			if lore of {_i} contains "&7Expires in: &f&l%{_candidate}% <##FFE4AB> minutes":
+				set {_remaining} to {_candidate}
+				stop loop
+			if lore of {_i} contains "&7Expires in: &f&l%{_candidate}% <##FFE4AB>minutes":
+				set {_remaining} to {_candidate}
+				stop loop
+		if {bliss::energyTimerRunning} is true:
+			subtract 1 from {_remaining}
+		set {_lastMinute} to {_minuteNow}
+	else:
+		if {_lastMinute} is not set:
+			set {_lastMinute} to {_minuteNow}
+		set {_elapsedMinutes} to {_minuteNow} - {_lastMinute}
+		if {_elapsedMinutes} > 0:
+			subtract {_elapsedMinutes} from {_remaining}
+			set {_lastMinute} to {_minuteNow}
+	set {_remaining} to floor({_remaining})
+	if {_remaining} <= 0:
+		return air
+	if {_owner} is not set:
+		set {_owner} to "None"
+		loop lore of {_i}:
+			set {_ownerLine} to loop-value
+			if {_ownerLine} contains "From:":
+				replace all "<##96FFD9>&lFrom: <##FFE4AB>" with "" in {_ownerLine}
+				replace all "<##96FFD9>&lFrom: " with "" in {_ownerLine}
+				replace all "From: " with "" in {_ownerLine}
+				set {_owner} to {_ownerLine}
+				stop loop
+		set data tag "bliss:energy_owner" of {_i} to {_owner}
+	set number data tag "bliss:energy_remaining" of {_i} to {_remaining}
+	set number data tag "bliss:energy_last_minute" of {_i} to {_lastMinute}
+	set lore of {_i} to "<##96FFD9>&lFrom: <##FFE4AB>%{_owner}%" and "&7Expires in: &f&l%{_remaining}%<##FFE4AB> minutes"
+	return {_i}
+
+function updateEnergyBottleInventory(inv: inventory, notify: text):
+	set {_size} to {_inv}.getSize()
+	loop {_size} times:
+		set {_slot} to loop-number - 1
+		set {_stack} to {_inv}.getItem({_slot})
+		if {_stack} is set:
+			if name of {_stack} is "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ":
+				set {_updated} to updateEnergyBottle({_stack})
+				{_inv}.setItem({_slot}, {_updated})
+				if {_updated} is air:
+					if {_notify} is not "silent":
+						set {_notifiedPlayer} to {_notify} parsed as player
+						if {_notifiedPlayer} is set:
+							send "<##B8FFFB>An energy bottle has expired!" to {_notifiedPlayer}
+							play sound "entity.allay.death" for {_notifiedPlayer}
+							play sound "entity.allay.ambient_without_item" for {_notifiedPlayer}
+
+
+						
+on load:
+	delete {bliss::energyScanQueue::*}
+	delete {bliss::energyScanCursor}
+	delete {bliss::energyScanBuilding}
+	delete {bliss::energyTimerRunning}
+
+function queueEnergyBottleScan():
+	delete {bliss::energyScanQueue::*}
+	set {bliss::energyScanCursor} to 1
+	set {bliss::energyScanBuilding} to true
+	set {_buildCount} to 0
+	set {_queueIndex} to 0
+	loop all worlds:
+		set {_world} to loop-world
+		set {_loadedChunks} to {_world}.getLoadedChunks()
+		loop ...{_loadedChunks}:
+			set {_chunk} to loop-value-2
+			add 1 to {_queueIndex}
+			set {bliss::energyScanQueue::%{_queueIndex}%::world} to "%name of {_world}%"
+			set {bliss::energyScanQueue::%{_queueIndex}%::x} to {_chunk}.getX()
+			set {bliss::energyScanQueue::%{_queueIndex}%::z} to {_chunk}.getZ()
+			add 1 to {_buildCount}
+			if {_buildCount} >= 64:
+				set {_buildCount} to 0
+				wait 1 tick
+	delete {bliss::energyScanBuilding}
+
+on inventory open:
+	updateEnergyBottleInventory(event-inventory, "%player%")
+
+on right click:
+	if name of player's held item is "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ":
+		set {_bottle} to updateEnergyBottle(player's held item)
+		if {_bottle} is air:
+			set player's tool to air
+			cancel event
+			send "<##B8FFFB>An energy bottle has expired!" to player
+			play sound "entity.allay.death" for player
+			play sound "entity.allay.ambient_without_item" for player
+			stop
+		set player's tool to {_bottle}
+
+every 60 seconds:
+	if {bliss::energyMinute} is not set:
+		set {bliss::energyMinute} to 0
+	add 1 to {bliss::energyMinute}
+	set {bliss::energyTimerRunning} to true
+	loop all players:
+		updateEnergyBottleInventory(loop-player.getInventory(), "%loop-player%")
+		updateEnergyBottleInventory(loop-player.getEnderChest(), "%loop-player%")
+	if {bliss::energyScanCursor} is not set:
+		queueEnergyBottleScan()
+
+every 1 tick:
+	if {bliss::energyScanCursor} is set:
+		if {bliss::energyScanBuilding} is not true:
+			loop 8 times:
+				set {_queueIndex} to {bliss::energyScanCursor}
+				set {_worldName} to {bliss::energyScanQueue::%{_queueIndex}%::world}
+				if {_worldName} is not set:
+					delete {bliss::energyScanQueue::*}
+					delete {bliss::energyScanCursor}
+					delete {bliss::energyTimerRunning}
+					stop loop
+				set {_world} to world named {_worldName}
+				set {_chunkX} to {bliss::energyScanQueue::%{_queueIndex}%::x}
+				set {_chunkZ} to {bliss::energyScanQueue::%{_queueIndex}%::z}
+				set {_validChunk} to true
+				if {_world} is not set:
+					set {_validChunk} to false
+				if {_chunkX} is not set:
+					set {_validChunk} to false
+				if {_chunkZ} is not set:
+					set {_validChunk} to false
+				if {_validChunk} is true:
+					if {_world}.isChunkLoaded[int, int]({_chunkX}, {_chunkZ}) is true:
+						set {_chunk} to {_world}.getChunkAt[int, int]({_chunkX}, {_chunkZ})
+						set {_tileEntities} to {_chunk}.getTileEntities()
+						loop ...{_tileEntities}:
+							set {_state} to loop-value-2
+							set {_typeName} to {_state}.getType().name()
+							if {_typeName} is "CHEST" or "TRAPPED_CHEST" or "BARREL" or "HOPPER" or "DISPENSER" or "DROPPER" or "FURNACE" or "BLAST_FURNACE" or "SMOKER" or "BREWING_STAND" or "CRAFTER":
+								set {_inventory} to {_state}.getInventory()
+								updateEnergyBottleInventory({_inventory}, "silent")
+							else if {_typeName} contains "SHULKER_BOX":
+								set {_inventory} to {_state}.getInventory()
+								updateEnergyBottleInventory({_inventory}, "silent")
+						set {_chunkEntities} to {_chunk}.getEntities()
+						loop ...{_chunkEntities}:
+							set {_entity} to loop-value-2
+							set {_entityTypeName} to {_entity}.getType().name()
+							if {_entityTypeName} is "ITEM":
+								set {_stack} to {_entity}.getItemStack()
+								if name of {_stack} is "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ":
+									set {_updated} to updateEnergyBottle({_stack})
+									if {_updated} is air:
+										kill {_entity}
+									else:
+										{_entity}.setItemStack({_updated})
+							else if {_entityTypeName} is "MINECART_CHEST" or "MINECART_HOPPER":
+								set {_inventory} to {_entity}.getInventory()
+								updateEnergyBottleInventory({_inventory}, "silent")
+				add 1 to {bliss::energyScanCursor}
+				set {_nextQueueIndex} to {bliss::energyScanCursor}
+				if {bliss::energyScanQueue::%{_nextQueueIndex}%::world} is not set:
+					delete {bliss::energyScanQueue::*}
+					delete {bliss::energyScanCursor}
+					delete {bliss::energyTimerRunning}
+					stop loop
+
+on join:
+	if {particlelvl::%player's uuid%} is not set:
+		set {particlelvl::%player's uuid%} to "default"
+	updateEnergyBottleInventory(player.getInventory(), "%player%")
+	updateEnergyBottleInventory(player.getEnderChest(), "%player%")
+
+on join:
+	delete {-atenergy::%player's uuid%}
+
+on skript stop:
+	loop all players:
+		set {_perfLoopUUID} to uuid of loop-player
+		if {-Trusted::%{_perfLoopUUID}%::*} is set:
+			set {Trusted::%{_perfLoopUUID}%::*} to {-Trusted::%{_perfLoopUUID}%::*}
+	delete {bliss::energyScanQueue::*}
+	delete {bliss::energyScanCursor}
+	delete {bliss::energyScanBuilding}
+	delete {bliss::energyTimerRunning}

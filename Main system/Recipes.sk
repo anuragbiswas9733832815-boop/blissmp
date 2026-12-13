@@ -1,0 +1,85 @@
+on load:
+	set {-Bliss.Fragment} to nautilus shell named "<##F878FF>ɢᴇᴍ &r&7ꜰʀᴀɢᴍᴇɴᴛ" with lore "&7Only for recipes!" with custom model data 240
+	set {-Bliss.Restoration.Core} to nether star named "<##FF33FF>&lʀᴇꜱᴛᴏʀᴀᴛɪᴏɴ ᴄᴏʀᴇ" with lore "&7Used to craft the <##FF33FF>restoration &7item."
+	loop 3, 2, 1:
+		set {-Bliss.Revive.%loop-value%} to nautilus shell named "&dRestoration &fItem" with lore "&7Attempts: %loop-value%" with custom model data 210
+	set {-Bliss.Revive.0} to nautilus shell named "&dRestoration &fItem" with lore "&7Attempts: 0 : Usless" with custom model data 210
+	set {-Bliss.Repair.4} to nautilus shell named "&7&lʀᴇᴘᴀɪʀ ᴋɪᴛ" with lore "&7 Player Capacity : &f 10 " with custom model data 200
+	# Trader and Upgrader
+	set {-trader} to head from value "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYmY2MjRhNDRlNzdiOTVkYmUxY2M3MzU1MzY5NTNlODQwYmE2YzE5YjAxNTdjNTQ5ZDliODI1MzQ2NDhjOGNlNCJ9fX0="
+
+	set name of {-trader} to "<##E9C2FF>&lᴛʀᴀᴅᴇʀ"
+	set lore of {-trader} to "&7ʟᴇғᴛ ᴄʟɪᴄᴋ ғᴏʀ ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ", and "&7ʀɪɢʜᴛ-ᴄʟɪᴄᴋ ᴛᴏ ʀᴇᴄᴇɪᴠᴇ ᴀ ʀᴀɴᴅᴏᴍ ɢᴇᴍ", and "" and "&cᴡᴀʀɴɪɴɢ: ᴜsɪɴɢ ᴛʜɪs ᴡɪʟʟ ʟᴏsᴇ ʏᴏᴜʀ ᴄᴜʀʀᴇɴᴛ ɢᴇᴍ"
+        
+	set {-upgrader} to head from value "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZDk5MmU0YThmNDNjNzdhYzJlMmQ3OTJkOTYwNGY2MWYzNDM4N2M4NzdhYmEzNzEyZTQwNDdiNzQwYzU3OCJ9fX0="
+        
+	set name of {-upgrader} to "<##ACFF82>&lᴜᴘɢʀᴀᴅᴇʀ"
+	set lore of {-upgrader} to "&7ʀɪɢʜᴛ-ᴄʟɪᴄᴋ ᴛᴏ ᴜᴘɢʀᴀᴅᴇ ʏᴏᴜʀ ɢᴇᴍ", and "&f" and "&cᴡᴀʀɴɪɴɢ: ᴜᴘɢʀᴀᴅᴇʀ ᴡɪʟʟ ᴅʀᴏᴘ ᴏɴ ᴅᴇᴀᴛʜ"
+
+
+	# Recipes
+	wait 5 seconds
+	register new shaped recipe for {-Bliss.Fragment} using diamond, emerald, diamond, amethyst cluster,  iron block, amethyst cluster, diamond, emerald, diamond with id "gemfrag"
+	register new shaped recipe for {-Bliss.Restoration.Core} using {-Bliss.Fragment}, dragon head, {-Bliss.Fragment}, {-Bliss.Repair.4}, recovery compass, {-Bliss.Repair.4}, {-Bliss.Fragment}, dragon head, {-Bliss.Fragment} with id "Core"
+	if {Trader} is true:
+		register new shaped recipe for {-trader} using diamond block, dragon breath, diamond block, dragon breath, sculk catalyst, dragon breath, diamond block, dragon breath, diamond block with id "trader"
+	if {Upgrader} is true:
+		register new shaped recipe for {-upgrader} using dragon breath, {-Bliss.Fragment}, dragon breath, {-Bliss.Fragment}, wither skeleton skull, {-Bliss.Fragment}, dragon breath, {-Bliss.Fragment}, dragon breath with id "upgrader"
+	if {RepairKit} is true:
+		register new shaped recipe for {-Bliss.Repair.4} using {-Bliss.Fragment}, anvil, {-Bliss.Fragment}, netherite ingot, netherite_upgrade_smithing_template, netherite ingot, {-Bliss.Fragment}, anvil, {-Bliss.Fragment} with id "repairkit"
+	if {Restoration} is true:
+		register new shaped recipe for {-Bliss.Revive.3} using red candle, lime candle, light blue candle, pink candle, {-Bliss.Restoration.Core}, purple candle, yellow candle, white candle, orange candle with id "restorationitem"
+
+
+command /recipe [<text>] [<text>]:
+	aliases: /blissgems:recipe
+	permission: op
+	trigger:
+		if arg-1 is "upgrader":
+			if arg-2 is "ON":
+				set {Upgrader} to true
+				broadcast "&e(i)&f. <##ACFF82>&lᴜᴘɢʀᴀᴅᴇʀ &erecipe is now &l&aenabled"
+				register new shaped recipe for {-upgrader} using dragon breath, {-Bliss.Fragment}, dragon breath, {-Bliss.Fragment}, wither skeleton skull, {-Bliss.Fragment}, dragon breath, {-Bliss.Fragment}, dragon breath with id "upgrader"
+			if arg-2 is "OFF":
+				remove custom recipe "upgrader"
+				set {Upgrader} to false
+				broadcast "&e(i)&f. <##ACFF82>&lᴜᴘɢʀᴀᴅᴇʀ &erecipe is now &l&cdisabled"
+		if arg-1 is "trader":
+			if arg-2 is "ON":
+				set {Trader} to true
+				broadcast "&e(i)&f. <##E9C2FF>&lᴛʀᴀᴅᴇʀ &erecipe is now &l&aenabled"
+				register new shaped recipe for {-trader} using diamond block, dragon breath, diamond block, dragon breath, sculk catalyst, dragon breath, diamond block, dragon breath, diamond block with id "trader"
+			if arg-2 is "OFF":
+				broadcast "&e(i)&f. <##E9C2FF>&lᴛʀᴀᴅᴇʀ &erecipe is now &l&cdisabled"
+				set {Trader} to false
+				remove custom recipe "trader"
+		if arg-1 is "repair":
+			if arg-2 is "ON":
+				set {RepairKit} to true
+				broadcast "&e(i)&f. &7&lʀᴇᴘᴀɪʀ ᴋɪᴛ &erecipe is now &l&aenabled"
+				register new shaped recipe for {-Bliss.Repair.4} using {-Bliss.Fragment}, anvil, {-Bliss.Fragment}, netherite ingot, netherite_upgrade_smithing_template, netherite ingot, {-Bliss.Fragment}, anvil, {-Bliss.Fragment} with id "repairkit"
+			if arg-2 is "OFF":
+				broadcast "&e(i)&f. &7&lʀᴇᴘᴀɪʀ ᴋɪᴛ &erecipe is now &l&cdisabled"
+				set {RepairKit} to false
+				remove custom recipe "repairkit"
+		if arg-1 is "restoration":
+			if arg-2 is "ON":
+				set {Restoration} to true
+				broadcast "&e(i)&f. &dRestoration &fItem recipe is not &aenabled"
+				register new shaped recipe for {-Bliss.Revive.3} using red candle, lime candle, light blue candle, pink candle, {-Bliss.Restoration.Core}, purple candle, yellow candle, white candle, orange candle with id "restorationitem"
+			if arg-2 is "OFF":
+				broadcast "&e(i)&f. &dRestoration &fItem recipe is not &cdisabled"
+				set {Restoration} to false
+				remove custom recipe "restorationitem"
+
+
+on tab complete for "/recipe" and "/blissgems:recipe":
+	set tab completions for position 1 to "upgrader" and "trader" and "repair" and "restoration"
+	if tab arg-1 = "upgrader":
+		set tab completions for position 2 to "ON" and "OFF"
+	if tab arg-1 = "trader":
+		set tab completions for position 2 to "ON" and "OFF"
+	if tab arg-1 = "repair":
+		set tab completions for position 2 to "ON" and "OFF"
+	if tab arg-1 = "restoration":
+		set tab completions for position 2 to "ON" and "OFF"

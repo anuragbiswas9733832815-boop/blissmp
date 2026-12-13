@@ -1,0 +1,179 @@
+command /gemtutorial:
+	trigger:
+		openGemTutorialMain(player)
+
+function openGemTutorialMain(p: player):
+	set {_GT.Main} to a new chest inventory with 4 rows with name "<##FFD773>&lGem Tutorial"
+	set {_i} to 0
+	loop 36 times:
+		set slot {_i} of {_GT.Main} to gray stained glass pane named " "
+		add 1 to {_i}
+	set slot 13 of {_GT.Main} to a prismarine shard with custom model data 14 named "<##A01FFF>&lᴀsᴛʀᴀ <##FFD773>ɢᴇᴍ" with lore "&7Click to view the", "<##A01FFF>Astra Gem&7's ability guide"
+	set slot 19 of {_GT.Main} to a prismarine shard with custom model data 2 named "<##FE8120>&lғɪʀᴇ <##FFD773>ɢᴇᴍ" with lore "&7Click to view the", "<##FE8120>Fire Gem&7's ability guide"
+	set slot 20 of {_GT.Main} to a prismarine shard with custom model data 16 named "<##5ED7FF>&lғʟᴜx <##FFD773>ɢᴇᴍ" with lore "&7Click to view the", "<##5ED7FF>Flux Gem&7's ability guide"
+	set slot 21 of {_GT.Main} to a prismarine shard with custom model data 10 named "<##F10103>&lsᴛʀᴇɴɢᴛʜ <##FFD773>ɢᴇᴍ" with lore "&7Click to view the", "<##F10103>Strength Gem&7's ability guide"
+	set slot 22 of {_GT.Main} to a prismarine shard with custom model data 4 named "<##FE04B4>&lʟɪғᴇ <##FFD773>ɢᴇᴍ" with lore "&7Click to view the", "<##FE04B4>Life Gem&7's ability guide"
+	set slot 23 of {_GT.Main} to a prismarine shard with custom model data 8 named "<##FEFD17>&lsᴘᴇᴇᴅ <##FFD773>ɢᴇᴍ" with lore "&7Click to view the", "<##FEFD17>Speed Gem&7's ability guide"
+	set slot 24 of {_GT.Main} to a prismarine shard with custom model data 6 named "<##EFEFEF>&lᴘᴜғғ <##FFD773>ɢᴇᴍ" with lore "&7Click to view the", "<##EFEFEF>Puff Gem&7's ability guide"
+	set slot 25 of {_GT.Main} to a prismarine shard with custom model data 12 named "<##0EC912>&lᴡᴇᴀʟᴛʜ <##FFD773>ɢᴇᴍ" with lore "&7Click to view the", "<##0EC912>Wealth Gem&7's ability guide"
+
+	set slot 29 of {_GT.Main} to a book named "<##FFD773>&lHow To Read This Guide" with lore "&7Each gem page lists its", "&7&lAbility&7 and &lPowers&7, the", "&7exact input to use them,", "&7and what they actually do.", "&f", "&7⌨ &fMain Hand Hit &7= hit a", "&7 person with the gem out", "&7⌨ &fRight Click &7= use while", "&7 holding the gem", "&7⌨ &f⇧ &7= hold Sneak first", "&7⌨ &fOffhand &7= gem must be in", "&7 your offhand slot"
+	set slot 33 of {_GT.Main} to a flower banner pattern named "&c&lClose ❌" with lore "&7close this guide"
+	open {_GT.Main} to {_p}
+
+function openGemTutorialPage(p: player, gem: text):
+	if {_gem} is "fire":
+		openFireGuide({_p})
+	else if {_gem} is "flux":
+		openFluxGuide({_p})
+	else if {_gem} is "strength":
+		openStrengthGuide({_p})
+	else if {_gem} is "life":
+		openLifeGuide({_p})
+	else if {_gem} is "speed":
+		openSpeedGuide({_p})
+	else if {_gem} is "puff":
+		openPuffGuide({_p})
+	else if {_gem} is "wealth":
+		openWealthGuide({_p})
+	else if {_gem} is "astra":
+		openAstraGuide({_p})
+
+function openFireGuide(p: player):
+	set {_GT.Fire} to a new chest inventory with 5 rows with name "<##FE8120>&lFire &7Guide"
+	set {_i} to 0
+	loop 45 times:
+		set slot {_i} of {_GT.Fire} to orange stained glass pane named " "
+		add 1 to {_i}
+	set slot 13 of {_GT.Fire} to a prismarine shard named "<##FE8120>&lғɪʀᴇ <##FFD773>ɢᴇᴍ" with lore "&f&lᴍᴀɴɪᴘᴜʟᴀᴛᴇ ғɪʀᴇ", "&f", "<##FE8120>🔮 <##FFE4AB>ᴘᴀssɪᴠᴇs", "&7- Fire Resistance", "&7- 15%% chance to ignite on hit", "&7- 15%% chance of flaming arrows", "&f", "<##FE8120>🔮 <##82F3FF>&lᴀʙɪʟɪᴛʏ", "&7- <##FE8120>Crisp", "&f", "<##FE8120>🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- 🧨 Fireball", "&7- 🧨 Meteor Shower" and "&7- 🥾 Cozy Campfire"
+	set slot 22 of {_GT.Fire} to blaze powder named "<##FE8120>&l🥾 Crisp &7- Ability" with lore "&7Offhand double &f⇧+Right Click", "&7(main hand empty, sword or axe)", "&f", "&7➤ Scorches the ground within 5", "&7blocks into Nether terrain. The fire", "&7ring sweeps out, holds, then closes in.", "&7Enemies inside burn for &c0.5&7 hearts", "&7every second and slowly starve", "&f", "&7➤ Items dropped in the zone are", "&7auto-smelted, water is boiled away", "&f", "&7◆ Target: &fSelf &7(AoE zone)"
+	set slot 29 of {_GT.Fire} to a fire charge named "<##FE8120>&l🧨 Fireball" with lore "&7Main Hand &fHit &7to charge,", "&7Hit &fagain &7to throw", "&f", "&7➤ Standing on Nether blocks", "&7(netherrack, lava, magma...)", "&7charges faster. A fuller charge", "&7means a bigger blast & more damage", "&f", "&7◆ Target: &fSingle Player", "&7⚠ Shares cooldown with &fMeteor Shower"
+	set slot 31 of {_GT.Fire} to a blaze rod named "<##FE8120>&l🧨 Meteor Shower" with lore "&7Main Hand &fHit &7a person", "&f", "&7➤ Rains fireballs onto the", "&7location of your target for a while", "&f", "&7◆ Target: &fSingle Player", "&7⚠ Shares cooldown with &fFireball"
+	set slot 33 of {_GT.Fire} to a campfire named "<##FE8120>&l🥾 Cozy Campfire" with lore "&7Main Hand &fRight Click &7a block", "&f", "&7➤ Plants a soul campfire ringed by", "&7embers. Every other second a warm", "&7ring sweeps out - healing you and", "&7trusted players inside and mending", "&7your armor as it passes", "&f", "&7➤ Water cannot put it out and it", "&7takes &f3 &7hits to break", "&f", "&7◆ Target: &fSelf & allies &7(zone)"
+	set slot 40 of {_GT.Fire} to a flower banner pattern named "&c&lBack↩" with lore "&7return to gem list"
+	open {_GT.Fire} to {_p}
+
+function openFluxGuide(p: player):
+	set {_GT.Flux} to a new chest inventory with 5 rows with name "<##5ED7FF>&lFlux &7Guide"
+	set {_i} to 0
+	loop 45 times:
+		set slot {_i} of {_GT.Flux} to light blue stained glass pane named " "
+		add 1 to {_i}
+
+	set slot 13 of {_GT.Flux} to a prismarine shard named "<##5ED7FF>&lғʟᴜx <##FFD773>ɢᴇᴍ" with lore "&f&lᴇᴠᴇʀʏᴛʜɪɴɢ ɪs ᴀ ғʟᴜᴄᴛᴜᴀᴛɪᴏɴ", "&f", "<##03EAFF>🔮 <##FFE4AB>ᴘᴀssɪᴠᴇs", "&7- Flow State &8(consecutive hits", "&8  stack up to +1.5 bonus damage)", "&7- Cleansed &8(slowness, hunger &", "&8  weakness purge themselves)", "&7- Shock arrows &8(chance to strike", "&8  lightning & stun)", "&7- Charged creeper immunity", "&f", "<##03EAFF>🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- ☄ ᴇɴᴇʀɢʏ ʙᴇᴀᴍ", "&7- ☄ ɢʀᴏᴜɴᴅ", "&7- 🌀 Kinetic Burst" and "&7- 🌀 Kinetic Overdrive"
+	set slot 22 of {_GT.Flux} to a lightning rod named "<##5ED7FF>&l🌀 Kinetic Overdrive &7- Ability" with lore "&7Main Hand &fRight Click &7on a person", "&f", "&7➤ Marks the target and nearby", "&7untrusted players for 30s. Every", "&7hit landed on a marked target", "&7charges your next attack for up", "&7to +50%% damage and extra knockback", "&f", "&7◆ Target: &fMarked Players"
+	set slot 29 of {_GT.Flux} to an anvil named "<##5ED7FF>&l☄ Ground" with lore "&7Main Hand &fHit &7a person", "&f", "&7➤ Slams the target into the", "&7ground, stunning them and", "&7damaging nearby untrusted", "&7players as well", "&f", "&7◆ Target: &fSingle Player &7+ Splash", "&7⚠ Shares cooldown with &fEnergy Beam"
+	set slot 31 of {_GT.Flux} to prismarine crystals named "<##5ED7FF>&l☄ Energy Beam" with lore "&7Main Hand &fHit &7to release", "&f", "&7➤ The gem charges by itself -", "&7&f+1%% &7per second while you carry", "&7it, up to a cap of &f50%%", "&f", "&7➤ Releasing fires a beam scaled", "&7to your charge - it strips up to", "&7half the health of anyone caught,", "&7then the charge resets", "&f", "&7◆ Target: &fAnyone in the beam", "&7⚠ Shares cooldown with &fGround"
+	set slot 33 of {_GT.Flux} to a wind charge named "<##5ED7FF>&l🌀 Kinetic Burst" with lore "&7Offhand double &f⇧+Right Click", "&f", "&7➤ Knocks back and damages every", "&7untrusted player within 5 blocks", "&7of you", "&f", "&7◆ Target: &fSelf &7(AoE burst)"
+	set slot 40 of {_GT.Flux} to a flower banner pattern named "&c&lBack↩" with lore "&7return to gem list"
+	open {_GT.Flux} to {_p}
+
+function openStrengthGuide(p: player):
+	set {_GT.Strength} to a new chest inventory with 5 rows with name "<##F10103>&lStrength &7Guide"
+	set {_i} to 0
+	loop 45 times:
+		set slot {_i} of {_GT.Strength} to red stained glass pane named " "
+		add 1 to {_i}
+
+	set slot 13 of {_GT.Strength} to a prismarine shard named "<##F10103>&lsᴛʀᴇɴɢᴛʜ <##FFD773>ɢᴇᴍ" with lore "&f&lʜᴀᴠᴇ ᴛʜᴇ sᴛʀᴇɴɢᴛʜ ᴏғ ᴀ ᴀʀᴍʏ", "&f", "<##F10303>🔮 <##FFE4AB>ᴘᴀssɪᴠᴇs", "&7- Permanent Strength", "&f", "<##F10303>🔮 <##82F3FF>&lᴀʙɪʟɪᴛʏ", "&7- 🎯 Bounty Hunter", "&f", "<##F10303>🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- 🤺 Frailer", "&7- 🤺 Nullify" and "&7- ⚔ Chad Strength"
+	set slot 22 of {_GT.Strength} to a compass named "<##F10103>&l🎯 Bounty Hunter &7- Ability" with lore "&7Offhand double &f⇧+Right Click", "&7while &f⇧Sneaking", "&f", "&7➤ Pick a target player, deposit", "&7their items into a bounty, then", "&7track them with a homing effect", "&f", "&7◆ Target: &fChosen Player"
+	set slot 29 of {_GT.Strength} to a potion named "<##F10103>&l🤺 Frailer" with lore "&7Main Hand &fHit &7a person", "&f", "&7➤ Strips their potion effects", "&7and applies Weakness for", "&720 seconds", "&f", "&7◆ Target: &fSingle Player", "&7⚠ Shares cooldown with &fNullify"
+	set slot 31 of {_GT.Strength} to a milk bucket named "<##F10103>&l🤺 Nullify" with lore "&7Main Hand &fHit &7(Left Click)", "&f", "&7➤ AoE that strips potion effects", "&7from nearby untrusted players and", "&7blocks them from drinking potions", "&f", "&7◆ Target: &fSelf &7(AoE zone)", "&7⚠ Shares cooldown with &fFrailer"
+	set slot 33 of {_GT.Strength} to a netherite ingot named "<##F10103>&l⚔ Chad Strength" with lore "&7Main Hand &fRight Click", "&7(no target)", "&f", "&7➤ Flex into a burst of raw power -", "&7a heavy short-lived combat buff", "&f", "&7◆ Target: &fSelf"
+	set slot 40 of {_GT.Strength} to a flower banner pattern named "&c&lBack↩" with lore "&7return to gem list"
+	open {_GT.Strength} to {_p}
+
+function openLifeGuide(p: player):
+	set {_GT.Life} to a new chest inventory with 5 rows with name "<##FE04B4>&lLife &7Guide"
+	set {_i} to 0
+	loop 45 times:
+		set slot {_i} of {_GT.Life} to magenta stained glass pane named " "
+		add 1 to {_i}
+
+	set slot 13 of {_GT.Life} to a prismarine shard named "<##FE04B4>&lʟɪғᴇ <##FFD773>ɢᴇᴍ" with lore "&f&lᴄᴏɴᴛʀᴏʟ ᴛʜᴇ ʙᴀʟᴀɴᴄᴇ ᴏғ ʟɪғᴇ", "&7- Undead Bane &8(bonus damage to", "&8  undead)", "&7- Wither immunity", "&f", "<##FE04B4>🔮 <##82F3FF>&lᴀʙɪʟɪᴛʏ", "&7- 💖 Vitality Vortex", "&f", "<##FE04B4>🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- 💘 Heart Drainer", "&7- 💘 Heartlock" and "&7- 💖 Circle of Life"
+	set slot 22 of {_GT.Life} to a golden apple named "<##FE04B4>&l💖 Vitality Vortex &7- Ability" with lore "&7Offhand double &f⇧+Right Click", "&f", "&7➤ Turns nearby ground into life-", "&7themed blocks, fully restores your", "&7food, and grants Absorption,", "&7Saturation, Resistance & Regen", "&f", "&7➤ A pink ring blooms out to the", "&7edge, holds while the vortex", "&7lives, then closes back in", "&f", "&7◆ Target: &fSelf &7(AoE zone)"
+	set slot 29 of {_GT.Life} to a potion named "<##FE04B4>&l💘 Heart Drainer" with lore "&7Main Hand &fHit &7(Left Click)", "&f", "&7➤ AoE that lowers nearby untrusted", "&7players' max health by a heart", "&7for 60 seconds", "&f", "&7◆ Target: &fSelf &7(AoE zone)", "&7⚠ Shares cooldown with &fHeartlock"
+	set slot 31 of {_GT.Life} to a lead named "<##FE04B4>&l💘 Heartlock" with lore "&7Main Hand &fHit &7a person", "&f", "&7➤ Locks the target's max health", "&7at their current health for 20", "&7seconds, so they can't heal higher", "&f", "&7➤ Never locks anyone below", "&c6 hearts", "&f", "&7◆ Target: &fSingle Player", "&7⚠ Shares cooldown with &fHeart Drainer"
+	set slot 33 of {_GT.Life} to a glistering melon slice named "<##FE04B4>&l💖 Circle of Life" with lore "&7Main Hand &fRight Click", "&f", "&7➤ Grows a garden ring around you.", "&7A green wave rolls outward through", "&7it - each wave mends the armor of", "&7everyone you trust inside", "&f", "&7➤ Allies in the circle gain bonus", "&7hearts, enemies lose theirs", "&f", "&7◆ Target: &fSelf & allies &7(zone)"
+	set slot 40 of {_GT.Life} to a flower banner pattern named "&c&lBack↩" with lore "&7return to gem list"
+	open {_GT.Life} to {_p}
+
+function openSpeedGuide(p: player):
+	set {_GT.Speed} to a new chest inventory with 5 rows with name "<##FEFD17>&lSpeed &7Guide"
+	set {_i} to 0
+	loop 45 times:
+		set slot {_i} of {_GT.Speed} to yellow stained glass pane named " "
+		add 1 to {_i}
+
+	set slot 13 of {_GT.Speed} to a prismarine shard named "<##FEFD17>&lsᴘᴇᴇᴅ <##FFD773>ɢᴇᴍ" with lore "&f&lʙᴇᴄᴏᴍᴇ ᴀ ʙʟᴜʀ ", "&f", "&7<##FEFD17>🔮 <##FFE4AB>ᴘᴀssɪᴠᴇs", "&7- Permanent Speed", "&7- Dolphins Grace &8(boots off)", "&f", "<##FEFD17>🔮 <##82F3FF>&lᴀʙɪʟɪᴛʏ", "&7- 🌩 Thunder Step", "&f", "<##FEFD17>🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- 🎯 Blur" and "&7- 🌩 Speedy Storm"
+	set slot 22 of {_GT.Speed} to a trident named "<##FEFD17>&l🌩 Thunder Step &7- Ability" with lore "&7&lModule 1: Thunder Step", "&7Use &f/thundersteprightclick &7to enable", "&7Thunder Step with double right-click.", "&f", "&7➤ Hold the gem in your &foffhand", "&7and &fdouble right-click &7to activate.", "&7➤ No target: &fdash forward &7by a few blocks", "&7with a lightning trail.", "&7➤ Looking at an entity: &fswap places", "&7with them instantly.", "&f", "&7&lModule 2: Movement Step", "&7Use &f/thunderstepkeys &7to enable.", "&7➤ Double-tap any &fmovement key &7to activate.", "&7➤ Teleports you in the direction", "&7of the movement key you double-tapped.", "&7➤ Works with &fW &7, &fA &7, &fS &7and &fD.", "&f", "&7◆ Target: &fSelf &7or Swap w/ Player"
+	set slot 30 of {_GT.Speed} to a feather named "<##FEFD17>&l🎯 Blur" with lore "&7Main Hand &fHit &7to prime (5s window),", "&7then land a hit while primed", "&f", "&7➤ Summons illusion clones that", "&7chase your target and land", "&7several rapid true-damage strikes", "&f", "&7◆ Target: &fSingle Player"
+	set slot 32 of {_GT.Speed} to sugar named "<##FEFD17>&l🌩 Speedy Storm" with lore "&7Main Hand &fRight Click", "&f", "&7➤ No target: summon a lightning", "&7storm at your feet — you get", "&7Speed while inside it, others get", "&7struck & stunned. Target a player:", "&7buff nearby trusted allies'", "&7attack speed instead", "&f", "&7◆ Target: &fSelf &7or Allies"
+	set slot 40 of {_GT.Speed} to a flower banner pattern named "&c&lBack↩" with lore "&7return to gem list"
+	open {_GT.Speed} to {_p}
+
+function openPuffGuide(p: player):
+	set {_GT.Puff} to a new chest inventory with 5 rows with name "<##EFEFEF>&lPuff &7Guide"
+	set {_i} to 0
+	loop 45 times:
+		set slot {_i} of {_GT.Puff} to white stained glass pane named " "
+		add 1 to {_i}
+	set slot 13 of {_GT.Puff} to a prismarine shard named "<##EFEFEF>&lᴘᴜғғ <##FFD773>ɢᴇᴍ" with lore "&f&lʙᴇ ᴛʜᴇ ʙɪɢɢᴇsᴛ ʙɪʀᴅ", "&f", "&f🔮 <##FFE4AB>ᴘᴀssɪᴠᴇs", "&7- Fall damage immunity", "&7- Silent footsteps &8(no sculk)", "&7- No crop trampling", "&f", "&f🔮 <##82F3FF>&lᴀʙɪʟɪᴛʏ", "&7- ⏫ Double Jump", "&f", "&f🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- ☁ Breezy Bash" and "&7- ⏫ Dash"
+	set slot 22 of {_GT.Puff} to a phantom membrane named "<##EFEFEF>&l⏫ Double Jump &7- Ability" with lore "&7Double-tap &fSpace &7while airborne", "&7(works with the gem in either hand)", "&f", "&7➤ Launches you forward and", "&7upward with a cloud trail", "&f", "&7◆ Target: &fSelf"
+	set slot 30 of {_GT.Puff} to a wind charge named "<##EFEFEF>&l☁ Breezy Bash" with lore "&7Main Hand &fHit &7a person, or", "&7Left Click &7for an AoE version", "&f", "&7➤ Launches the target(s) straight", "&7up — they take fall damage when", "&7they land", "&f", "&7◆ Target: &fSingle Player &7or AoE"
+	set slot 32 of {_GT.Puff} to a feather named "<##EFEFEF>&l⏫ Dash" with lore "&7Main Hand &fRight Click", "&f", "&7➤ Rocket forward in a spiral of", "&7cloud. Enemies you clip mid-flight", "&7take true damage", "&f", "&7➤ Landing bursts into an impact -", "&7everyone nearby is thrown back", "&7and takes true damage", "&f", "&7◆ Target: &fSelf &7(damages on contact)"
+	set slot 40 of {_GT.Puff} to a flower banner pattern named "&c&lBack↩" with lore "&7return to gem list"
+	open {_GT.Puff} to {_p}
+
+function openWealthGuide(p: player):
+	set {_GT.Wealth} to a new chest inventory with 5 rows with name "<##0EC912>&lWealth &7Guide"
+	set {_i} to 0
+	loop 45 times:
+		set slot {_i} of {_GT.Wealth} to lime stained glass pane named " "
+		add 1 to {_i}
+	set slot 13 of {_GT.Wealth} to a prismarine shard named "<##0EC912>&lᴡᴇᴀʟᴛʜ <##FFD773>ɢᴇᴍ" with lore "&f&lғᴜᴇʟ ᴀ ᴇᴍᴘɪʀᴇ", "&f", "<##0EC912>🔮 <##FFE4AB>ᴘᴀssɪᴠᴇs", "&7- Permanent Luck", "&7- Hero of the Village", "&f", "<##0EC912>🔮 <##82F3FF>&lᴀʙɪʟɪᴛʏ", "&7- 💸 Pockets", "&f", "<##0EC912>🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- 🍀 Unfortune", "&7- 🍀 Item Lock", "&7- 💸 Rich Rush" and "&7- 💸 Amplification"
+	set slot 22 of {_GT.Wealth} to a bundle named "<##0EC912>&l💸 Pockets &7- Ability" with lore "&7Offhand double &f⇧+Right Click", "&7while &f⇧Sneaking", "&f", "&7➤ Opens your personal 9-slot", "&7storage that saves between uses", "&f", "&7◆ Target: &fSelf &7(utility)"
+	set slot 28 of {_GT.Wealth} to a wither rose named "<##0EC912>&l🍀 Unfortune" with lore "&7Main Hand &fHit &7a person", "&f", "&7➤ Saps the power from the target", "&7for 10 seconds - their blows land", "&c40%% weaker &7and their arrows fly", "&c35%% slower", "&f", "&7◆ Target: &fSingle Player", "&7⚠ Shares cooldown with &fItem Lock"
+	set slot 30 of {_GT.Wealth} to a tripwire hook named "<##0EC912>&l🍀 Item Lock" with lore "&7Main Hand &fHit &7(Left Click)", "&f", "&7➤ AoE that locks the held item of", "&7nearby untrusted players for 10", "&7seconds - and dulls their golden", "&7apples: gaps only fill hunger,", "&7no absorption or effects", "&f", "&7◆ Target: &fSelf &7(AoE zone)", "&7⚠ Shares cooldown with &fUnfortune"
+	set slot 32 of {_GT.Wealth} to a gold ingot named "<##0EC912>&l💸 Rich Rush" with lore "&7Main Hand &fRight Click", "&f", "&7➤ Cash in on a golden surge of", "&7buffs for a short while", "&f", "&7◆ Target: &fSelf"
+	set slot 34 of {_GT.Wealth} to an emerald named "<##0EC912>&l💸 Amplification" with lore "&7Main Hand &fRight Click &7on a person", "&f", "&7➤ Overloads your gear - pushes", "&7its enchantments past the vanilla", "&7limits for a while", "&f", "&7◆ Target: &fSelf"
+	set slot 40 of {_GT.Wealth} to a flower banner pattern named "&c&lBack↩" with lore "&7return to gem list"
+	open {_GT.Wealth} to {_p}
+
+function openAstraGuide(p: player):
+	set {_GT.Astra} to a new chest inventory with 5 rows with name "<##A01FFF>&lAstra &7Guide"
+	set {_i} to 0
+	loop 45 times:
+		set slot {_i} of {_GT.Astra} to purple stained glass pane named " "
+		add 1 to {_i}
+	set slot 13 of {_GT.Astra} to a prismarine shard named "<##A01FFF>&lᴀsᴛʀᴀ <##FFD773>ɢᴇᴍ" with lore "&f&lᴍᴀɴᴀɢᴇ ᴛʜᴇ ᴛɪᴅᴇs ᴏғ ᴛʜᴇ ᴄᴏsᴍᴏs ", "&f", "<##A01FFF>🔮 <##FFE4AB>ᴘᴀssɪᴠᴇs", "&7- Phasing &8(chance to slip", "&8  through an attack unharmed)", "&f", "<##A01FFF>🔮 <##82F3FF>&lᴀʙɪʟɪᴛʏ", "&7- 👻 Dimensional Drift", "&f", "<##A01FFF>🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- 🔪 Phantom Daggers", "&7- 🔪 Unbounded", "&7- 👻 Astral Void" and "&7- 👻 Astral Projection"
+	set slot 22 of {_GT.Astra} to a saddle named "<##A01FFF>&l👻 Dimensional Drift &7- Ability" with lore "&7Offhand double &f⇧+Right Click", "&f", "&7➤ Summons a fast, invisible ghost", "&7horse that boosts you forward —", "&7jump while riding for an extra", "&7boost. No fall damage for a while", "&f", "&7◆ Target: &fSelf"
+	set slot 28 of {_GT.Astra} to an iron sword named "<##A01FFF>&l🔪 Phantom Daggers" with lore "&7Main Hand &fHit &7to summon daggers,", "&7Hit &fagain &7to throw one", "&f", "&7➤ Summons 5 orbiting daggers —", "&7each extra hit throws one at", "&7your target for true damage", "&f", "&7◆ Target: &fSingle Player", "&7⚠ Shares cooldown with &fUnbounded"
+	set {_ub} to ender eye named "<##A01FFF>&l🔪 Unbounded"
+	set lore of {_ub} to "&7Main Hand &fHit &7a person", "&f", "&7➤ Cancels your damage and puts", "&7you into a spirit watching the", "&7target for up to 15 seconds", "&f", "&7➤ The spirit is bound to its mark", "&7and cannot cross the border", "&7or enter spawn", "&f", "&7◆ Target: &fSingle Player &7(scouting)" and "&7⚠ Shares cooldown with &fPhantom Daggers"
+	set slot 30 of {_GT.Astra} to {_ub}
+	set slot 32 of {_GT.Astra} to a nautilus shell named "<##A01FFF>&l👻 Astral Void" with lore "&7Main Hand &fRight Click &7on a person", "&f", "&7➤ Traps the area in a purple", "&7dome laced with orbiting light.", "&7Untrusted players caught inside", "&7are silenced while it stands", "&f", "&7◆ Target: &fArea around your target"
+	set slot 34 of {_GT.Astra} to an ender pearl named "<##A01FFF>&l👻 Astral Projection" with lore "&7Main Hand &fRight Click", "&7(no target)", "&f", "&7➤ Step out of your body for up to", "&715 seconds. Your body stays behind", "&7and can be attacked - if it dies", "&7or is found, the projection ends", "&f", "&7➤ The spirit is leashed to 20", "&7blocks of your body and cannot", "&7cross the border or enter spawn", "&f", "&7◆ Target: &fSelf &7(recon)"
+	set slot 40 of {_GT.Astra} to a flower banner pattern named "&c&lBack↩" with lore "&7return to gem list"
+	open {_GT.Astra} to {_p}
+
+on inventory click:
+	if name of player's current inventory is "<##FFD773>&lGem Tutorial":
+		if event-item is prismarine shard:
+			set {_gem} to menuGem(event-item)
+			if {_gem} is set:
+				openGemTutorialPage(player, {_gem})
+
+on inventory click:
+	if any:
+		name of player's current inventory contains "<##FFD773>&lGem Tutorial"
+		name of player's current inventory contains "<##A01FFF>&lAstra &7Guide"
+		name of player's current inventory contains "<##0EC912>&lWealth &7Guide"
+		name of player's current inventory contains "<##EFEFEF>&lPuff &7Guide"
+		name of player's current inventory contains "<##FEFD17>&lSpeed &7Guide"
+		name of player's current inventory contains "<##FE04B4>&lLife &7Guide"
+		name of player's current inventory contains "<##F10103>&lStrength &7Guide"
+		name of player's current inventory contains "<##5ED7FF>&lFlux &7Guide"
+		name of player's current inventory contains "<##FE8120>&lFire &7Guide"
+	then:
+		cancel event

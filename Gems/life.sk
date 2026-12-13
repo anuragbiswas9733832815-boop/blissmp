@@ -1,0 +1,1116 @@
+import:
+	java.time.Duration
+	java.lang.System
+	org.bukkit.Particle
+	java.lang.String
+	org.bukkit.event.inventory.InventoryClickEvent
+	org.bukkit.inventory.PlayerInventory
+	org.bukkit.entity.Fireball
+	org.bukkit.util.Vector
+	org.bukkit.Location
+	org.bukkit.potion.PotionEffect
+	org.bukkit.potion.PotionEffectType
+	org.bukkit.Material
+	org.bukkit.block.data.BlockData
+	org.bukkit.block.Block
+	org.bukkit.block.data.Waterlogged
+	org.bukkit.event.world.GenericGameEvent
+	org.bukkit.Bukkit
+	org.bukkit.block.BlockFace
+
+left click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "life") is true:
+			if getTier(player's held item) is 2:
+				if gemNotBroken(player's held item) is true:
+					if canUsePower("HeartLock::%uuid of player%") is true:
+						set {_lifeEnergy} to getEnergy(player's held item)
+						if isGoldGem(player's held item) is true:
+							blissSetcooldown("HeartLock::%uuid of player%", toMilliseconds(2, 0), player)
+							set {_num} to 3
+						else if {_lifeEnergy} > 4:
+							blissSetcooldown("HeartLock::%uuid of player%", toMilliseconds(2, 0), player)
+							set {_num} to 3
+						else if {_lifeEnergy} is 4:
+							blissSetcooldown("HeartLock::%uuid of player%", toMilliseconds(2, 10), player)
+							set {_num} to 2.5
+						else if {_lifeEnergy} is 3:
+							blissSetcooldown("HeartLock::%uuid of player%", toMilliseconds(2, 20), player)
+							set {_num} to 2.5
+						else if {_lifeEnergy} is 2:
+							blissSetcooldown("HeartLock::%uuid of player%", toMilliseconds(2, 30), player)
+							set {_num} to 1.5
+						else:
+							blissSetcooldown("HeartLock::%uuid of player%", toMilliseconds(2, 35), player)
+							set {_num} to 1.5
+
+						set {-LifeHeartDrainerActive::%player's uuid%} to true
+						if {-LifeHeartDrainerPlayers::*} does not contain player:
+							add player to {-LifeHeartDrainerPlayers::*}
+						set {-LifeHeartDrainerRadius::%player's uuid%} to {_num}
+						set {-LifeHeartDrainerCenter::%player's uuid%} to location of player
+						send "<##FE04B4>🔮 <##B8FFFB>You used &f💘<##FE04B4>Heart Drainer" to player
+
+						set {_s} to 1
+						set {_loc} to player's location
+						loop {_num} + {_num} times:
+							if loop-value is not {_num} + {_num}:
+								LifeCircle({_s}, {_loc})
+								add 0.5 to {_s}
+								wait 1 tick
+							else:
+								LifeCirclelast({_s}, {_loc})
+						set {-LifeHeartDrainerActive::%player's uuid%} to false
+						remove player from {-LifeHeartDrainerPlayers::*}
+						delete {-LifeHeartDrainerRadius::%player's uuid%}
+						delete {-LifeHeartDrainerCenter::%player's uuid%}
+					else:
+						set {_message} to getCooldownSeconds("HeartLock::%uuid of player%")
+						send "<##FE04B4>🔮 <##FF686F>Your &f💘<##FE04B4>Heart Drainer <##FF686F>ability is on cooldown for <##FE04B4>%{_message}%s" to player
+				else:
+					send "&f🔺 <##FD8988>You need a Tier 2 gem to cast this skill!" to player
+
+on script load:
+	loop all players:
+		if {-LifeHeartLockActive::%loop-player's uuid%} is true:
+			if {-LifeHeartLockPlayers::*} does not contain loop-player:
+				add loop-player to {-LifeHeartLockPlayers::*}
+
+on death:
+	delete {-LifeVortexCasting::%victim's uuid%}
+	delete {-LifeHealthBaseMax::%victim's uuid%}
+	delete {-LifeHealthPrecinctDelta::%victim's uuid%}
+	delete {-LifeHealthCircleDelta::%victim's uuid%}
+	delete {-LifeHealthCircleOwner::%victim's uuid%}
+	delete {-LifeCircleInsideOwner::%victim's uuid%}
+	delete {-LifeHeartDrainer::%victim's uuid%}
+	delete {-LifeHeartDrainerAppliedAt::%victim's uuid%}
+	remove victim from {-LifeHeartDrainerAffectedPlayers::*}
+	delete {-LifeHeartDrainerDelta::%victim's uuid%}
+	delete {-LifeHeartDrainerActive::%victim's uuid%}
+	remove victim from {-LifeHeartDrainerPlayers::*}
+	delete {-LifeHeartDrainerRadius::%victim's uuid%}
+	delete {-LifeHeartDrainerCenter::%victim's uuid%}
+	delete {HeartLocked::%victim's uuid%}
+	delete {-LifeHeartLockActive::%victim's uuid%}
+	remove victim from {-LifeHeartLockPlayers::*}
+	delete {-LifeHeartLockMax::%victim's uuid%}
+	delete {-LifeHeartLockAppliedAt::%victim's uuid%}
+	delete {-LifeHeartLockLineAppliedAt::%victim's uuid%}
+	delete {-LifeHeartLockCaster::%victim's uuid%}
+	delete {HeartLockMax::%victim's uuid%}
+	delete {HeartPrecinctDrain::%victim's uuid%}
+	delete {HeartPrecinctDelta::%victim's uuid%}
+	delete {HeartPrecinctAppliedAt::%victim's uuid%}
+	delete {-LifeHealthPrecinctDelta::%victim's uuid%}
+	remove victim from {HeartPrecinctDrainPlayers::*}
+	remove victim from {-LifeCircleOwners::*}
+
+on quit:
+	delete {-LifeVortexCasting::%player's uuid%}
+	remove player from {-LifeCircleOwners::*}
+	remove player from {-LifeHeartDrainerPlayers::*}
+	remove player from {-LifeHeartDrainerAffectedPlayers::*}
+	delete {-LifeHeartDrainerActive::%player's uuid%}
+	delete {-LifeHeartDrainerRadius::%player's uuid%}
+	delete {-LifeHeartDrainerCenter::%player's uuid%}
+	remove player from {HeartPrecinctDrainPlayers::*}
+	delete {-LifeCircleActive::%player's uuid%}
+	delete {-LifeCircleActiveRadius::%player's uuid%}
+	delete {-LifeCircleActiveCenter::%player's uuid%}
+	delete {-LifeCircleRegen::%player's uuid%}
+	delete {-LifeCircleRegenRadius::%player's uuid%}
+	delete {-LifeCircleRegenCenter::%player's uuid%}
+	delete {-LifeHealthCircleDelta::%player's uuid%}
+	delete {-LifeHealthCircleOwner::%player's uuid%}
+	delete {-LifeCircleInsideOwner::%player's uuid%}
+	delete {-LifeHealthPrecinctDelta::%player's uuid%}
+	delete {HeartPrecinctDelta::%player's uuid%}
+	delete {HeartPrecinctDrain::%player's uuid%}
+	delete {HeartPrecinctAppliedAt::%player's uuid%}
+	delete {-LifeHeartDrainer::%player's uuid%}
+	delete {-LifeHeartDrainerAppliedAt::%player's uuid%}
+	delete {-LifeHeartDrainerDelta::%player's uuid%}
+	delete {HeartLocked::%player's uuid%}
+	delete {HeartLockMax::%player's uuid%}
+	delete {-LifeHeartLockActive::%player's uuid%}
+	remove player from {-LifeHeartLockPlayers::*}
+	delete {-LifeHeartLockMax::%player's uuid%}
+	delete {-LifeHeartLockAppliedAt::%player's uuid%}
+	delete {-LifeHeartLockLineAppliedAt::%player's uuid%}
+	delete {-LifeHeartLockCaster::%player's uuid%}
+
+function LifeNormalMax(p: player) :: number:
+	set {_pUUID} to uuid of {_p}
+	set {_h} to 10
+	if {_p} has 1 of dragon egg:
+		set {_h} to 15
+	if {dragongames::%{_pUUID}%} is true:
+		if {hearts::%{_pUUID}%} is set:
+			add {hearts::%{_pUUID}%} to {_h}
+	return {_h}
+
+function LifeRecalculateHealth(p: player):
+	set {_pUUID} to uuid of {_p}
+	if {-LifeHeartLockActive::%{_pUUID}%} is true:
+		if {-LifeHeartLockMax::%{_pUUID}%} is set:
+			set {_lockedMax} to {-LifeHeartLockMax::%{_pUUID}%}
+			if {_lockedMax} < 1:
+				set {_lockedMax} to 1
+			set {_p}'s max health to {_lockedMax}
+			if {_p}'s health > {_lockedMax}:
+				set {_p}'s health to {_lockedMax}
+		stop
+	if {HeartLocked::%{_pUUID}%} is true:
+		if {-LifeHeartDrainer::%{_pUUID}%} is not true:
+			stop
+	set {_newMax} to LifeNormalMax({_p})
+	set {-LifeHealthBaseMax::%{_pUUID}%} to {_newMax}
+	if {-LifeHealthPrecinctDelta::%{_pUUID}%} is set:
+		add {-LifeHealthPrecinctDelta::%{_pUUID}%} to {_newMax}
+	if {-LifeHealthCircleDelta::%{_pUUID}%} is set:
+		add {-LifeHealthCircleDelta::%{_pUUID}%} to {_newMax}
+	if {-LifeHeartDrainerDelta::%{_pUUID}%} is set:
+		add {-LifeHeartDrainerDelta::%{_pUUID}%} to {_newMax}
+	if {_newMax} < 1:
+		set {_newMax} to 1
+	set {_p}'s max health to {_newMax}
+	if {_p}'s health > {_newMax}:
+		set {_p}'s health to {_newMax}
+
+every 1 tick:
+	if {-LifeHeartDrainerPlayers::*} is not set:
+		stop
+	loop {-LifeHeartDrainerPlayers::*}:
+		set {_drainerOwner} to loop-value
+		if {_drainerOwner} is online:
+			set {_perfUUIDdrainerOwner} to uuid of {_drainerOwner}
+			if {-LifeHeartDrainerActive::%{_perfUUIDdrainerOwner}%} is true:
+				if {-LifeHeartDrainerRadius::%{_perfUUIDdrainerOwner}%} is set:
+					if {-LifeHeartDrainerCenter::%{_perfUUIDdrainerOwner}%} is set:
+						loop all players in radius {-LifeHeartDrainerRadius::%{_perfUUIDdrainerOwner}%} around {-LifeHeartDrainerCenter::%{_perfUUIDdrainerOwner}%}:
+							set {_perfLoopUUID} to uuid of loop-player
+							if loop-player is not {_drainerOwner}:
+								if IsTrusted({_drainerOwner}, loop-player) is not true:
+									if {HeartPrecinctDrain::%{_perfLoopUUID}%} is not true:
+										if {-LifeHeartLockActive::%{_perfLoopUUID}%} is not true:
+											if {-LifeHeartDrainer::%{_perfLoopUUID}%} is not true:
+												if {-LifeHealthBaseMax::%{_perfLoopUUID}%} is not set:
+													set {-LifeHealthBaseMax::%{_perfLoopUUID}%} to LifeNormalMax(loop-player)
+												set {-LifeHeartDrainer::%{_perfLoopUUID}%} to true
+												if {-LifeHeartDrainerAffectedPlayers::*} does not contain loop-player:
+													add loop-player to {-LifeHeartDrainerAffectedPlayers::*}
+												set {-LifeHeartDrainerAppliedAt::%{_perfLoopUUID}%} to now
+												set {-LifeHeartDrainerDelta::%{_perfLoopUUID}%} to -2
+												set {HeartLocked::%{_perfLoopUUID}%} to true
+												LifeRecalculateHealth(loop-player)
+												set {HeartLockMax::%{_perfLoopUUID}%} to loop-player's max health
+												send "<##FE04B4>🔮 <##B8FFFB>Your heart count has been reduced by <##FE04B4>2 hearts <##B8FFFB>for <##FE04B4>20 seconds." to loop-player
+				else:
+					remove {_drainerOwner} from {-LifeHeartDrainerPlayers::*}
+		else:
+			remove {_drainerOwner} from {-LifeHeartDrainerPlayers::*}
+
+every 1 second:
+	if {-LifeHeartDrainerAffectedPlayers::*} is not set:
+		stop
+	loop {-LifeHeartDrainerAffectedPlayers::*}:
+		set {_affected} to loop-value
+		if {_affected} is not online:
+			remove {_affected} from {-LifeHeartDrainerAffectedPlayers::*}
+			continue
+		if {-LifeHeartDrainer::%{_affected}'s uuid%} is true:
+			if {-LifeHeartDrainerAppliedAt::%{_affected}'s uuid%} is set:
+				if difference between now and {-LifeHeartDrainerAppliedAt::%{_affected}'s uuid%} is greater than or equal to 20 seconds:
+					delete {-LifeHeartDrainer::%{_affected}'s uuid%}
+					delete {-LifeHeartDrainerAppliedAt::%{_affected}'s uuid%}
+					delete {-LifeHeartDrainerDelta::%{_affected}'s uuid%}
+					delete {HeartLockMax::%{_affected}'s uuid%}
+					set {HeartLocked::%{_affected}'s uuid%} to false
+					LifeRecalculateHealth({_affected})
+					remove {_affected} from {-LifeHeartDrainerAffectedPlayers::*}
+		else:
+			remove {_affected} from {-LifeHeartDrainerAffectedPlayers::*}
+
+every 1 tick:
+	if {HeartPrecinctDrainPlayers::*} is not set:
+		stop
+	loop {HeartPrecinctDrainPlayers::*}:
+		set {_affected} to loop-value
+		if {_affected} is not online:
+			remove {_affected} from {HeartPrecinctDrainPlayers::*}
+			continue
+		if {HeartPrecinctDrain::%{_affected}'s uuid%} is true:
+			if {HeartPrecinctAppliedAt::%{_affected}'s uuid%} is set:
+				if difference between now and {HeartPrecinctAppliedAt::%{_affected}'s uuid%} is greater than or equal to 30 seconds:
+					delete {HeartPrecinctDrain::%{_affected}'s uuid%}
+					delete {HeartPrecinctAppliedAt::%{_affected}'s uuid%}
+					delete {HeartPrecinctDelta::%{_affected}'s uuid%}
+					delete {-LifeHealthPrecinctDelta::%{_affected}'s uuid%}
+					LifeRecalculateHealth({_affected})
+					remove {_affected} from {HeartPrecinctDrainPlayers::*}
+		else:
+			remove {_affected} from {HeartPrecinctDrainPlayers::*}
+
+every 5 seconds:
+	loop all players:
+		set {_lifeUUID} to uuid of loop-player
+		if {HeartLocked::%{_lifeUUID}%} is not true:
+			if {-LifeHeartLockActive::%{_lifeUUID}%} is not true:
+				if {HeartPrecinctDrain::%{_lifeUUID}%} is not true:
+					if {-LifeHeartDrainer::%{_lifeUUID}%} is not true:
+						if {-LifeHealthCircleOwner::%{_lifeUUID}%} is not set:
+							set {_baseHealth} to LifeNormalMax(loop-player)
+							set {-LifeHealthBaseMax::%{_lifeUUID}%} to {_baseHealth}
+							if loop-player's max health is not {_baseHealth}:
+								set loop-player's max health to {_baseHealth}
+
+on drop:
+	if event-item is dragon egg:
+		if {HeartLocked::%player's uuid%} is not true:
+			if {-LifeHeartLockActive::%player's uuid%} is not true:
+				if {HeartPrecinctDrain::%player's uuid%} is not true:
+					if {-LifeHeartDrainer::%player's uuid%} is not true:
+						if {-LifeHealthCircleOwner::%player's uuid%} is not set:
+							set {-LifeHealthBaseMax::%player's uuid%} to LifeNormalMax(player)
+							set player's max health to {-LifeHealthBaseMax::%player's uuid%}
+
+on pickup:
+	if event-item is dragon egg:
+		if {HeartLocked::%player's uuid%} is not true:
+			if {-LifeHeartLockActive::%player's uuid%} is not true:
+				if {HeartPrecinctDrain::%player's uuid%} is not true:
+					if {-LifeHeartDrainer::%player's uuid%} is not true:
+						if {-LifeHealthCircleOwner::%player's uuid%} is not set:
+							set {-LifeHealthBaseMax::%player's uuid%} to LifeNormalMax(player)
+							set player's max health to {-LifeHealthBaseMax::%player's uuid%}
+
+on join:
+	if {HeartLocked::%player's uuid%} is not true:
+		if {-LifeHeartLockActive::%player's uuid%} is not true:
+			set {-LifeHealthBaseMax::%player's uuid%} to LifeNormalMax(player)
+			set player's max health to {-LifeHealthBaseMax::%player's uuid%}
+
+on right click on entity:
+	if isDisabled(player) is true:
+		stop
+	if isWieldingGemOrGold(player's held item, "life") is not true:
+		stop
+	if getTier(player's held item) is not 2:
+		send "&f🔺 <##FD8988>You need a Tier 2 gem to cast this skill!" to player
+		stop
+	if gemNotBroken(player's held item) is not true:
+		stop
+	set {_victim} to clicked entity
+	if {_victim} is not a player:
+		send "<##FFD773>🔮 <##FFE4AB>This ability requires a player target!" to player
+		stop
+	if {_victim}'s uuid is player's uuid:
+		stop
+
+	if canUsePower("HeartPrecinct::%uuid of player%") is not true:
+		set {_m} to getCooldownMinutes("HeartPrecinct::%uuid of player%")
+		set {_s} to getCooldownSeconds("HeartPrecinct::%uuid of player%")
+		if {_m} is greater than 0:
+			send "<##FE04B4>🔮 <##FF686F>Your &f💖<##FE04B4>Life Circle <##FF686F>ability is on cooldown for <##FE04B4>%{_m}%m %{_s}%s" to player
+		else:
+			send "<##FE04B4>🔮 <##FF686F>Your &f💖<##FE04B4>Life Circle <##FF686F>ability is on cooldown for <##FE04B4>%{_s}%s" to player
+		stop
+	if isGoldGem(player's held item) is true:
+		blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 0), player)
+	else if getEnergy(player's held item) > 4:
+		blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 0), player)
+	else if getEnergy(player's held item) is 4:
+		blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 0), player)
+	else if getEnergy(player's held item) is 3:
+		blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 10), player)
+	else if getEnergy(player's held item) is 2:
+		blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 20), player)
+	else:
+		blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 35), player)
+		
+	if isGoldGem(player's held item) is true:
+		blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 0), player)
+	else if getEnergy(player's held item) > 4:
+		blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 0), player)
+	else if getEnergy(player's held item) is 4:
+		blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 0), player)
+	else if getEnergy(player's held item) is 3:
+		blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 10), player)
+	else if getEnergy(player's held item) is 2:
+		blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 20), player)
+	else:
+		blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 35), player)		
+
+	if {-LifeHealthBaseMax::%player's uuid%} is not set:
+		set {-LifeHealthBaseMax::%player's uuid%} to LifeNormalMax(player)
+	send "<##FE04B4>🔮 <##B8FFFB>You have activated group &f💖<##FE04B4>Life Circle &r&7(Radius 3)" to player			
+	set {_buffedCount} to 0
+	loop all players:
+		set {_perfLoopUUID} to uuid of loop-player
+		set {_applyPrecinct} to false
+		if loop-player is player:
+			set {_applyPrecinct} to true
+		else if distance between location of loop-player and location of {_victim} is less than or equal to 3:
+			if IsTrusted(player, loop-player) is true:
+				set {_applyPrecinct} to true
+		if {_applyPrecinct} is true:
+			if {-LifeHeartLockActive::%{_perfLoopUUID}%} is not true:
+				if {-LifeHeartDrainer::%{_perfLoopUUID}%} is true:
+					delete {-LifeHeartDrainer::%{_perfLoopUUID}%}
+					delete {-LifeHeartDrainerAppliedAt::%{_perfLoopUUID}%}
+					delete {-LifeHeartDrainerDelta::%{_perfLoopUUID}%}
+					delete {HeartLockMax::%{_perfLoopUUID}%}
+					set {HeartLocked::%{_perfLoopUUID}%} to false
+					remove loop-player from {-LifeHeartDrainerAffectedPlayers::*}
+					LifeRecalculateHealth(loop-player)
+				set {-LifeHealthPrecinctDelta::%{_perfLoopUUID}%} to 5
+				set {HeartPrecinctDelta::%{_perfLoopUUID}%} to 5
+				set {HeartPrecinctDrain::%{_perfLoopUUID}%} to true
+				if {HeartPrecinctDrainPlayers::*} does not contain loop-player:
+					add loop-player to {HeartPrecinctDrainPlayers::*}
+				set {HeartPrecinctAppliedAt::%{_perfLoopUUID}%} to now
+				LifeRecalculateHealth(loop-player)
+				set loop-player's health to loop-player's max health
+				add 1 to {_buffedCount}
+
+	loop 12 times:
+		set {_visualRadius} to 3 * loop-number / 12
+		LifeCircleReal({_visualRadius}, {_victim})
+		wait 1 tick
+	LifeCircleRealLast(3, {_victim})
+
+on right click:
+	if clicked entity is set:
+		stop
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "life") is true:
+			if getTier(player's held item) is 2:
+				if gemNotBroken(player's held item) is true:
+					if canUsePower("LifeCircle::%uuid of player%") is true:
+						if isGoldGem(player's held item) is true:
+							blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 0), player)
+						else if getEnergy(player's held item) > 4:
+							blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 0), player)
+						else if getEnergy(player's held item) is 4:
+							blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 0), player)
+						else if getEnergy(player's held item) is 3:
+							blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 10), player)
+						else if getEnergy(player's held item) is 2:
+							blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 20), player)
+						else:
+							blissSetcooldown("LifeCircle::%uuid of player%", toMilliseconds(3, 35), player)
+
+						if isGoldGem(player's held item) is true:
+							blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 0), player)
+						else if getEnergy(player's held item) > 4:
+							blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 0), player)
+						else if getEnergy(player's held item) is 4:
+							blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 0), player)
+						else if getEnergy(player's held item) is 3:
+							blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 10), player)
+						else if getEnergy(player's held item) is 2:
+							blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 20), player)
+						else:
+							blissSetcooldown("HeartPrecinct::%uuid of player%", toMilliseconds(3, 35), player)							
+							
+						if isGoldGem(player's held item) is true:
+							set {_num} to 3.5
+						else if getEnergy(player's held item) > 4:
+							set {_num} to 3.5
+						else if getEnergy(player's held item) is 4:
+							set {_num} to 3.5
+						else if getEnergy(player's held item) is 3:
+							set {_num} to 2.5
+						else if getEnergy(player's held item) is 2:
+							set {_num} to 2.5
+						else:
+							set {_num} to 1.5
+
+						send "<##FE04B4>🔮 <##B8FFFB>You used &f💖<##FE04B4>Life Circle" to player
+						set {-LifeCircleRegen::%player's uuid%} to true
+						set {-LifeCircleRegenRadius::%player's uuid%} to {_num}
+						set {-LifeCircleRegenCenter::%player's uuid%} to location of player
+						set {-LifeCircleActive::%player's uuid%} to true
+						if {-LifeCircleOwners::*} does not contain player:
+							add player to {-LifeCircleOwners::*}
+						set {-LifeCircleActiveRadius::%player's uuid%} to {_num}
+						set {-LifeCircleActiveCenter::%player's uuid%} to location of player
+						set {-Lifeblessed::%player's uuid%} to true
+
+						loop 12 times:
+							if {-LifeCircleActive::%player's uuid%} is not true:
+								stop loop
+							set {-LifeCircleActiveCenter::%player's uuid%} to location of player
+							set {-LifeCircleRegenCenter::%player's uuid%} to location of player
+							if player's helmet is not air:
+								set durability of player's helmet to durability of player's helmet + 1
+							if player's chestplate is not air:
+								set durability of player's chestplate to durability of player's chestplate + 1
+							if player's leggings is not air:
+								set durability of player's leggings to durability of player's leggings + 1
+							if player's boots is not air:
+								set durability of player's boots to durability of player's boots + 1
+
+							make 1 of happy_villager at location 1 block above player with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+							LifeCircle1({_num}, player)
+							loop 10 times:
+								LifeCircle1({_num}, player)
+								wait 5 ticks
+
+						set {_circleOwnerUUID} to uuid of player
+						loop all players:
+							set {_perfLoopUUID} to uuid of loop-player
+							if {-LifeHealthCircleOwner::%{_perfLoopUUID}%} is {_circleOwnerUUID}:
+								delete {-LifeHealthCircleDelta::%{_perfLoopUUID}%}
+								delete {-LifeHealthCircleOwner::%{_perfLoopUUID}%}
+								delete {-LifeCircleInsideOwner::%{_perfLoopUUID}%}
+								delete {-LifeCircleRegen::%{_perfLoopUUID}%}
+								delete {-Lifeblessed::%{_perfLoopUUID}%}
+								LifeRecalculateHealth(loop-player)
+
+						delete {-LifeCircleActive::%player's uuid%}
+						remove player from {-LifeCircleOwners::*}
+						delete {-LifeCircleActiveRadius::%player's uuid%}
+						delete {-LifeCircleActiveCenter::%player's uuid%}
+						delete {-LifeCircleRegen::%player's uuid%}
+						delete {-LifeCircleRegenRadius::%player's uuid%}
+						delete {-LifeCircleRegenCenter::%player's uuid%}
+						delete {-Lifeblessed::%player's uuid%}
+				else:
+					set {_m} to getCooldownMinutes("LifeCircle::%uuid of player%")
+					set {_s} to getCooldownSeconds("LifeCircle::%uuid of player%")
+					if {_m} > 0:
+						send "<##FE04B4>🔮 <##FF686F>Your &f💖<##FE04B4>Life Circle <##FF686F>ability is on cooldown for <##FE04B4>%{_m}%m %{_s}%s" to player
+					else:
+						send "<##FE04B4>🔮 <##FF686F>Your &f💖<##FE04B4>Life Circle <##FF686F>ability is on cooldown for <##FE04B4>%{_s}%s" to player
+			else:
+				send "&f🔺 <##FD8988>You need a Tier 2 gem to cast this skill!" to player
+
+function LifeBlocks(p: player):
+
+	set {_player} to {_p}
+	set {_radius} to 3
+	set {_blocks::*} to air
+	set {_loc3} to location of {_p}
+
+	set {_b1} to Dead Tube Coral Block
+	set {_b2} to Dead Fire Coral Block
+	set {_b3} to Dead Bubble Coral Block
+	set {_b4} to Dead Brain Coral Block
+	set {_b5} to Tuff
+	set {_b6} to Dead Horn Coral Fan
+
+	set {_grass} to dead brain coral
+
+	loop blocks in radius {_radius} around {_player}:
+		if loop-block is not air:
+			wait 1 tick
+			set {_originalType} to loop-block's type
+			set {_blockLoc} to loop-block's location
+
+			add {_blockLoc} to {_blocks::*}
+			set {_blocks::%{_blockLoc}%} to {_originalType}
+			dustparticlering1({_loc3}, 254, 4, 180, 1.5, 3)
+
+			set loop-block to {_b1}
+			chance of 35%
+			set loop-block to {_b2}
+			chance of 35%
+			set loop-block to {_b3}
+			chance of 35%
+			set loop-block to {_b4}
+			chance of 35%
+			set loop-block to {_b5}
+			if loop-block is short grass:
+				set loop-block to {_grass}
+			else if loop-block is tall grass:
+				set loop-block to {_grass}
+
+	wait 5 seconds
+
+	loop {_blocks::*}:
+		set {_blockLoc} to loop-value
+		set {_originalType} to {_blocks::%{_blockLoc}%}
+		if {_originalType} is not air:
+			wait 1 tick
+			set block at {_blockLoc} to {_originalType}
+
+function LifeCircleAssignCandidate(owner: player, victim: player):
+	set {_victimUUID} to uuid of {_victim}
+	if {-LifeCircleCandidateLocked::%{_victimUUID}%} is true:
+		stop
+	if {-LifeCircleCandidatePlayers::*} does not contain {_victim}:
+		add {_victim} to {-LifeCircleCandidatePlayers::*}
+	set {-LifeCircleCandidateOwner::%{_victimUUID}%} to uuid of {_owner}
+	if {_owner} is {_victim}:
+		set {-LifeCircleCandidateDelta::%{_victimUUID}%} to 2
+		set {-LifeCircleCandidateRegen::%{_victimUUID}%} to true
+	else if IsTrusted({_owner}, {_victim}) is true:
+		set {-LifeCircleCandidateDelta::%{_victimUUID}%} to 2
+		set {-LifeCircleCandidateRegen::%{_victimUUID}%} to true
+	else:
+		set {-LifeCircleCandidateDelta::%{_victimUUID}%} to -4
+		set {-LifeCircleCandidateRegen::%{_victimUUID}%} to false
+		set {-LifeCircleCandidateLocked::%{_victimUUID}%} to true
+
+function LifeCircleApplyCandidate(victim: player, hasCandidate: boolean):
+	set {_victimUUID} to uuid of {_victim}
+	if {_hasCandidate} is true:
+		set {_desiredDelta} to {-LifeCircleCandidateDelta::%{_victimUUID}%}
+		set {_desiredOwner} to {-LifeCircleCandidateOwner::%{_victimUUID}%}
+		if {-LifeCircleCandidateRegen::%{_victimUUID}%} is true:
+			set {-LifeCircleRegen::%{_victimUUID}%} to true
+		else:
+			delete {-LifeCircleRegen::%{_victimUUID}%}
+		if {-LifeHealthCircleDelta::%{_victimUUID}%} is not {_desiredDelta}:
+			set {-LifeHealthCircleDelta::%{_victimUUID}%} to {_desiredDelta}
+			set {-LifeHealthCircleOwner::%{_victimUUID}%} to {_desiredOwner}
+			set {-LifeCircleInsideOwner::%{_victimUUID}%} to {_desiredOwner}
+			if {_victim} is online:
+				LifeRecalculateHealth({_victim})
+		else if {-LifeHealthCircleOwner::%{_victimUUID}%} is not {_desiredOwner}:
+			set {-LifeHealthCircleOwner::%{_victimUUID}%} to {_desiredOwner}
+			set {-LifeCircleInsideOwner::%{_victimUUID}%} to {_desiredOwner}
+			if {_victim} is online:
+				LifeRecalculateHealth({_victim})
+	else:
+		if {-LifeHealthCircleDelta::%{_victimUUID}%} is set:
+			delete {-LifeHealthCircleDelta::%{_victimUUID}%}
+			delete {-LifeHealthCircleOwner::%{_victimUUID}%}
+			delete {-LifeCircleInsideOwner::%{_victimUUID}%}
+			delete {-LifeCircleRegen::%{_victimUUID}%}
+			delete {-Lifeblessed::%{_victimUUID}%}
+			if {_victim} is online:
+				LifeRecalculateHealth({_victim})
+		else if {-LifeHealthCircleOwner::%{_victimUUID}%} is set:
+			delete {-LifeHealthCircleOwner::%{_victimUUID}%}
+			delete {-LifeCircleInsideOwner::%{_victimUUID}%}
+			delete {-LifeCircleRegen::%{_victimUUID}%}
+			delete {-Lifeblessed::%{_victimUUID}%}
+			if {_victim} is online:
+				LifeRecalculateHealth({_victim})
+	delete {-LifeCircleCandidateDelta::%{_victimUUID}%}
+	delete {-LifeCircleCandidateOwner::%{_victimUUID}%}
+	delete {-LifeCircleCandidateRegen::%{_victimUUID}%}
+	delete {-LifeCircleCandidateLocked::%{_victimUUID}%}
+
+every 2 ticks:
+	set {_previousCircleVictims::*} to {-LifeCircleAffectedPlayers::*}
+	clear {-LifeCircleCandidatePlayers::*}
+	loop {_previousCircleVictims::*}:
+		set {_oldCircleVictimUUID} to uuid of loop-value
+		delete {-LifeCircleCandidateDelta::%{_oldCircleVictimUUID}%}
+		delete {-LifeCircleCandidateOwner::%{_oldCircleVictimUUID}%}
+		delete {-LifeCircleCandidateRegen::%{_oldCircleVictimUUID}%}
+		delete {-LifeCircleCandidateLocked::%{_oldCircleVictimUUID}%}
+	if {-LifeCircleOwners::*} is set:
+		loop {-LifeCircleOwners::*}:
+			set {_circleOwner} to loop-value
+			if {_circleOwner} is online:
+				set {_ownerUUID} to uuid of {_circleOwner}
+				if {-LifeCircleActive::%{_ownerUUID}%} is true:
+					set {_circleRadius} to {-LifeCircleActiveRadius::%{_ownerUUID}%}
+					if {_circleRadius} is set:
+						loop all players within {_circleRadius} blocks of {_circleOwner}:
+							set {_circleVictim} to loop-player
+							if distance between {_circleOwner} and {_circleVictim} is less than or equal to {_circleRadius}:
+								LifeCircleAssignCandidate({_circleOwner}, {_circleVictim})
+	set {_currentCircleVictims::*} to {-LifeCircleCandidatePlayers::*}
+	loop {_currentCircleVictims::*}:
+		LifeCircleApplyCandidate(loop-value, true)
+	loop {_previousCircleVictims::*}:
+		if loop-value is not in {_currentCircleVictims::*}:
+			LifeCircleApplyCandidate(loop-value, false)
+	clear {-LifeCircleAffectedPlayers::*}
+	loop {_currentCircleVictims::*}:
+		if loop-value is online:
+			add loop-value to {-LifeCircleAffectedPlayers::*}
+
+on damage:
+	if attacker is a player:
+		if {-LifeCircleRegen::%attacker's uuid%} is true:
+			apply potion effect of regeneration 2 to attacker for 2 seconds
+
+function LifeCircleReal(s: number, p: entity):
+	set {_pl} to location of {_p}
+	loop all players:
+		set {_perfLoopUUID} to uuid of loop-player
+		if {particlelvl::%{_perfLoopUUID}%} is "default":
+			loop 120 times:
+				set {_v} to spherical vector with radius {_s}, yaw (loop-value-2 * 3) and pitch 0
+				make 1 of dust using dustOption(rgb(254, 4, 180), 0.9) at {_pl} ~ {_v} with extra 0 with force for loop-player
+		if {particlelvl::%{_perfLoopUUID}%} is "less":
+			loop 120 times:
+				set {_v} to spherical vector with radius {_s}, yaw (loop-value-2 * 3) and pitch 0
+				make 1 of dust using dustOption(rgb(254, 4, 180), 0.4) at {_pl} ~ {_v} with extra 0 with force for loop-player
+		if {particlelvl::%{_perfLoopUUID}%} is "none":
+			loop 120 times:
+				set {_v} to spherical vector with radius {_s}, yaw (loop-value-2 * 3) and pitch 0
+				make 0 of dust using dustOption(rgb(254, 4, 180), 0.5) at {_pl} ~ {_v} with extra 0 with force for loop-player
+
+function LifeCircleRealLast(s: number, p: entity):
+	set {_pl} to location of {_p}
+	loop 3 times:
+		loop 120 times:
+			set {_v} to spherical vector with radius {_s}, yaw (loop-value-2 * 3) and pitch 0
+			make 1 of dust using dustOption(rgb(254, 4, 180), 0.9) at {_pl} ~ {_v} with extra 0 with force
+		wait 1 tick
+
+function LifeCircle(s: number, p: location):
+	set {_pl} to location of {_p}
+
+	loop all players:
+		set {_perfLoopUUID} to uuid of loop-player
+		if {particlelvl::%{_perfLoopUUID}%} is "default":
+
+			set {_spacing} to 0.1
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(255, 20, 147), 1) at {_pl} ~ {_v} for loop-player
+
+		else if {particlelvl::%{_perfLoopUUID}%} is "less":
+
+			set {_spacing} to 0.15
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(255, 20, 147), 1) at {_pl} ~ {_v} for loop-player
+
+		else if {particlelvl::%{_perfLoopUUID}%} is "none":
+
+			set {_spacing} to 0.5
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(255, 20, 147), 1) at {_pl} ~ {_v} for loop-player
+
+function LifeCircle1(s: number, p: location):
+	set {_pl} to location of {_p}
+
+	loop all players:
+		set {_perfLoopUUID} to uuid of loop-player
+		if {particlelvl::%{_perfLoopUUID}%} is "default":
+
+			set {_spacing} to 0.1
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(255, 20, 147), 1) at {_pl} ~ {_v} for loop-player
+
+		else if {particlelvl::%{_perfLoopUUID}%} is "less":
+
+			set {_spacing} to 0.15
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(255, 20, 147), 1) at {_pl} ~ {_v} for loop-player
+
+		else if {particlelvl::%{_perfLoopUUID}%} is "none":
+
+			set {_spacing} to 0.5
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(255, 20, 147), 1) at {_pl} ~ {_v} for loop-player
+
+function LifeCirclelast(s: number, p: location):
+	set {_pl} to location of {_p}
+	loop 7 times:
+		LifeCircle({_s}, {_pl})
+		wait 0.3 seconds
+
+function LifeHeartLockLine(p: player, v: player):
+	if {_p} is not online:
+		stop
+	if {_v} is not online:
+		stop
+	set {_start} to location 0.7 meters under {_p}'s head
+	set {_end} to location 0.7 meters under {_v}'s head
+	set {_distance} to distance between {_start} and {_end}
+	if {_distance} <= 0.1:
+		stop
+	set {_direction} to vector from {_p}'s head to {_v}'s head
+	set vector length of {_direction} to 0.1
+	loop all players:
+		set {_perfLoopUUID} to uuid of loop-player
+		if {particlelvl::%{_perfLoopUUID}%} is not "none":
+			set {_step} to {_start}
+			loop {_distance} / 0.1 times:
+				draw 1 dust using dustOption(rgb(254, 4, 180), 1) at {_step} with force for loop-player
+				if {particlelvl::%{_perfLoopUUID}%} is "default":
+					draw 1 of smoke at {_step} with extra 0 with force for loop-player
+				set {_step} to {_step} ~ {_direction}
+
+on damage:
+	if attacker is a player:
+		if victim is a player:
+			if isDisabled(attacker) is not true:
+				if isWieldingGemOrGold(attacker's held item, "life") is true:
+					if getTier(attacker's held item) is 2:
+						if gemNotBroken(attacker's held item) is true:
+							if {-LifeHeartLockActive::%victim's uuid%} is not true:
+								if canUsePower("HeartLock::%uuid of attacker%") is true:
+									set {_lifeEnergy} to getEnergy(attacker's held item)
+									if isGoldGem(attacker's held item) is true:
+										blissSetcooldown("HeartLock::%uuid of attacker%", toMilliseconds(2, 0), attacker)
+									else if {_lifeEnergy} > 4:
+										blissSetcooldown("HeartLock::%uuid of attacker%", toMilliseconds(2, 0), attacker)
+									else if {_lifeEnergy} is 4:
+										blissSetcooldown("HeartLock::%uuid of attacker%", toMilliseconds(2, 10), attacker)
+									else if {_lifeEnergy} is 3:
+										blissSetcooldown("HeartLock::%uuid of attacker%", toMilliseconds(2, 20), attacker)
+									else if {_lifeEnergy} is 2:
+										blissSetcooldown("HeartLock::%uuid of attacker%", toMilliseconds(2, 30), attacker)
+									else:
+										blissSetcooldown("HeartLock::%uuid of attacker%", toMilliseconds(2, 35), attacker)
+									set {_lockedMax} to victim's health
+									if {_lockedMax} < 1:
+										set {_lockedMax} to 1
+									set {-LifeHeartLockMax::%victim's uuid%} to {_lockedMax}
+									set {-LifeHeartLockActive::%victim's uuid%} to true
+									if victim is a player:
+										if {-LifeHeartLockPlayers::*} does not contain victim:
+											add victim to {-LifeHeartLockPlayers::*}
+									set {-LifeHeartLockAppliedAt::%victim's uuid%} to now
+									set {-LifeHeartLockLineAppliedAt::%victim's uuid%} to now
+									set {-LifeHeartLockCaster::%victim's uuid%} to attacker
+									set victim's max health to {_lockedMax}
+									if victim's health > {_lockedMax}:
+										set victim's health to {_lockedMax}
+									if attacker is online:
+										if victim is not invisible:
+											send "<##FE04B4>🔮 <##B8FFFB>You used &f💘<##FE04B4>Heart Lock <##B8FFFB>on <##FE04B4>%victim%" to attacker
+										else:
+											send "<##FE04B4>🔮 <##B8FFFB>You used &f💘<##FE04B4>Heart Lock <##B8FFFB>on <##FE04B4>&k???" to attacker
+										if attacker is not invisible:
+											send "<##FE04B4>🔮 <##B8FFFB>Your heart count has been locked for <##FE04B4>20 seconds <##B8FFFB>by <##FE04B4>%attacker%" to victim
+										else:
+											send "<##FE04B4>🔮 <##B8FFFB>Your heart count has been locked for <##FE04B4>20 seconds <##B8FFFB>by <##FE04B4>&k???" to victim
+
+every 1 tick:
+	if {-LifeHeartLockPlayers::*} is not set:
+		stop
+	loop {-LifeHeartLockPlayers::*}:
+		set {_lockedPlayer} to loop-value
+		if {_lockedPlayer} is online:
+			set {_lockedUUID} to uuid of {_lockedPlayer}
+			if {-LifeHeartLockActive::%{_lockedUUID}%} is true:
+				if {-LifeHeartLockAppliedAt::%{_lockedUUID}%} is set:
+					if difference between now and {-LifeHeartLockAppliedAt::%{_lockedUUID}%} is greater than or equal to 20 seconds:
+						delete {-LifeHeartLockActive::%{_lockedUUID}%}
+						delete {-LifeHeartLockMax::%{_lockedUUID}%}
+						delete {-LifeHeartLockAppliedAt::%{_lockedUUID}%}
+						delete {-LifeHeartLockLineAppliedAt::%{_lockedUUID}%}
+						delete {-LifeHeartLockCaster::%{_lockedUUID}%}
+						LifeRecalculateHealth({_lockedPlayer})
+						send "<##FE04B4>🔮 <##B8FFFB>Your &f💘<##FE04B4>Heart Lock <##B8FFFB>has expired." to {_lockedPlayer}
+						remove {_lockedPlayer} from {-LifeHeartLockPlayers::*}
+					else:
+						if {-LifeHeartLockLineAppliedAt::%{_lockedUUID}%} is set:
+							if difference between now and {-LifeHeartLockLineAppliedAt::%{_lockedUUID}%} is less than or equal to 2 seconds:
+								set {_lockCaster} to {-LifeHeartLockCaster::%{_lockedUUID}%}
+								if {_lockCaster} is online:
+									LifeHeartLockLine({_lockCaster}, {_lockedPlayer})
+				else:
+					remove {_lockedPlayer} from {-LifeHeartLockPlayers::*}
+		else:
+			remove {_lockedPlayer} from {-LifeHeartLockPlayers::*}
+
+function LifeVortexDustCircle(s: number, p: location):
+	if {_s} is less than or equal to 0:
+		stop
+	set {_center} to {_p}
+	set {_circleRadius} to {_s}
+	loop all players in radius 96 around {_center}:
+		set {_perfLoopUUID} to uuid of loop-player
+		if {particlelvl::%{_perfLoopUUID}%} is not "none":
+			set {_samples} to 75
+			if {particlelvl::%{_perfLoopUUID}%} is "less":
+				set {_samples} to 48
+			loop {_samples} times:
+				set {_angle} to loop-value-2 * 360 / {_samples}
+				set {_v} to spherical vector with radius {_circleRadius}, yaw {_angle} and pitch 0
+				make 1 of dust using dustOption(rgb(254, 4, 180), 0.9) at {_center} ~ {_v} with extra 0 with force for loop-player
+
+function LifeVortexCompleteCircle(s: number, p: location):
+	set {_center} to {_p}
+	set {_circleRadius} to {_s}
+	loop 72 times:
+		set {_angle} to loop-number * 360 / 72
+		set {_v} to spherical vector with radius {_circleRadius}, yaw {_angle} and pitch 0
+		make 1 of dust using dustOption(rgb(254, 4, 180), 0.9) at {_center} ~ {_v} with extra 0 with force
+
+on consume:
+	if isDisabled(player) is not true:
+		if event-item is not golden apple or enchanted golden apple:
+			if isWieldingGemOrGold(player's offhand item, "life") is true:
+				if any:
+					isGoldGem(player's offhand item) is true
+					getEnergy(player's offhand item) > 2
+				then:
+					wait 1 tick
+					if getGemTier(player's offhand item) is 1:
+						add player's saturation / 2 to player's saturation
+					if getTier(player's offhand item) is 2:
+						add player's saturation to player's saturation
+
+on eat golden apple:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's offhand item, "life") is true:
+			if any:
+				isGoldGem(player's offhand item) is true
+				getEnergy(player's offhand item) > 2
+			then:
+				remove absorption from player
+				apply absorption 2 to player for 1 minute
+				wait 1 tick
+				set player's saturation to 20
+
+on eat enchanted golden apple:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's offhand item, "life") is true:
+			if any:
+				isGoldGem(player's offhand item) is true
+				getEnergy(player's offhand item) > 2
+			then:
+				remove absorption from player
+				apply absorption 5 to player for 1 minute
+				wait 1 tick
+				set player's saturation to 20
+
+on right click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's offhand item, "life") is true:
+			if any:
+				isGoldGem(player's offhand item) is true
+				getEnergy(player's offhand item) > 1
+			then:
+				if clicked block is not grass block or sand or gravel or moss block:
+					player is sneaking
+					apply 1 bonemeal to event-block
+
+on damage:
+	if isDisabled(attacker) is not true:
+		if isWieldingGemOrGold(attacker's offhand item, "life") is true:
+			if getEnergy(attacker's offhand item) > 4:
+				if getTier(attacker's offhand item) is 2:
+					if victim is a wither skeleton or a wither or a zombie or a stray or a husk or a drowned or a phantom or a skeleton or a zoglin or a zombie villager or a zombified piglin:
+						draw 10 of dust using dustOption(rgb(254, 4, 180), 1) at location 1 block above victim with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+						add damage to damage
+				if getGemTier(attacker's offhand item) is 1:
+					if victim is a wither skeleton or a wither or a zombie or a stray or a husk or a drowned or a phantom or a skeleton or a zoglin or a zombie villager or a zombified piglin:
+						draw 10 of dust using dustOption(rgb(254, 4, 180), 1) at location 1 block above victim with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+						add damage / 2 to damage
+
+on damage:
+	if isDisabled(victim) is not true:
+		if isWieldingGemOrGold(victim's offhand item, "life") is true:
+			if getEnergy(victim's offhand item) > 3:
+				damage was caused by wither effect or wither potion effect
+				cancel event
+
+		if isWieldingGemOrGold(victim's held item, "life") is true:
+			if getEnergy(victim's held item) > 3:
+				damage was caused by wither effect or wither potion effect
+				cancel event
+
+on right click:
+	if isDisabled(player) is not true:
+		if handCheck(player's held item) is true:
+			if difference between {-LifeDBC::%player%} and now is less than 0.2 seconds:
+				if isWieldingGemOrGold(player's offhand item, "life") is true:
+					if gemNotBroken(player's offhand item) is true:
+						if {-LifeVortexCasting::%player's uuid%} is true:
+							stop
+						if canUsePower("Vitality::%uuid of player%") is true:
+							set {-LifeVortexCasting::%player's uuid%} to true
+							blissSetcooldown("Vitality::%uuid of player%", toMilliseconds(0, 59), player)
+							send "<##FE04B4>🔮 <##B8FFFB>You used &f💖<##FE04B4>Vitality Vortex" to player
+							set {-lifeActive} to true
+							set {_loc} to location of player
+							set x-coordinate of {_loc} to floor(x-coordinate of {_loc}) + 0.5
+							set z-coordinate of {_loc} to floor(z-coordinate of {_loc}) + 0.5
+							set {_radius} to 4
+							set {_circleRadius} to {_radius}
+							delete {_vortexStepBlocks::*}
+							delete {_vortexCat::*}
+							delete {_vortexData::*}
+							delete {_vortexChanged::*}
+							delete {_vortexWaterScan::*}
+							set the player's food level to player's food level + 6
+							set player's saturation to player's saturation + 12
+
+							set {_loc2} to location 0.3 blocks above {_loc}
+							set {_frames} to 14
+							set {_shellsPerBlock} to 3
+							set {_totalShells} to {_radius} * {_shellsPerBlock}
+							set {_scanRadius} to {_radius} + 1
+							loop blocks in radius {_scanRadius} around {_loc}:
+								set {_candidateLoc} to location of loop-block
+								set {_dx} to (floor(x-coordinate of {_candidateLoc}) + 0.5) - x-coordinate of {_loc}
+								set {_dy} to (floor(y-coordinate of {_candidateLoc}) + 0.5) - y-coordinate of {_loc}
+								set {_dz} to (floor(z-coordinate of {_candidateLoc}) + 0.5) - z-coordinate of {_loc}
+								set {_distance} to sqrt(({_dx} * {_dx}) + ({_dy} * {_dy}) + ({_dz} * {_dz}))
+								if {_distance} is less than or equal to {_radius}:
+									add {_candidateLoc} to {_vortexWaterScan::*}
+								if loop-block is air:
+									continue
+								set {_shell} to ceil({_distance} * {_shellsPerBlock})
+								if {_shell} < 1:
+									set {_shell} to 1
+								if {_shell} <= {_totalShells}:
+									set {_c} to ""
+									if any:
+										loop-block is cornflower
+										loop-block is poppy
+										loop-block is sunflower
+										loop-block is dandelion
+										loop-block is blue orchid
+										loop-block is short grass
+										loop-block is tall grass
+										loop-block is fern
+										loop-block is large fern
+										loop-block is tagged with minecraft tag "minecraft:flower"
+									then:
+										set {_c} to "plant"
+									if {_c} is "plant":
+										if "%block data of loop-block%" contains "half=upper":
+											set {_c} to "upper"
+									if {_c} is "":
+										if loop-block is tagged with minecraft tag "minecraft:leaves":
+											set {_c} to "leaves"
+									if {_c} is "":
+										if any:
+											loop-block is tagged with minecraft tag "minecraft:logs"
+											loop-block is tagged with minecraft tag "minecraft:plank"
+											loop-block is tagged with minecraft tag "minecraft:log"
+											loop-block is tagged with minecraft tag "minecraft:planks"
+										then:
+											set {_c} to "wood"
+									if {_c} is "":
+										if any:
+											loop-block is grass block
+											loop-block is stone
+											loop-block is dirt
+											loop-block is tagged with minecraft tag "minecraft:mud"
+											loop-block is tagged with minecraft tag "minecraft:sand"
+											loop-block is gravel
+											loop-block is tagged with minecraft tag "minecraft:deepslate"
+										then:
+											set {_c} to "terrain"
+									if {_c} is "":
+										if loop-block is water:
+											set {_c} to "water"
+									if {_c} is not "":
+										set {_vortexCat::%{_candidateLoc}%} to {_c}
+										set {_vortexData::%{_candidateLoc}%} to block data of loop-block
+										add {_candidateLoc} to {_vortexChanged::*}
+										set {_step} to ceil(({_shell} * {_frames}) / {_totalShells})
+										add {_candidateLoc} to {_vortexStepBlocks::%{_step}%::*}
+
+							loop {_frames} times:
+								set {_frame} to loop-number
+								set {_visualRadius} to ({_circleRadius} * {_frame}) / {_frames}
+								set {_prevVisual} to ({_circleRadius} * ({_frame} - 1)) / {_frames}
+								loop {_vortexStepBlocks::%{_frame}%::*}:
+									set {_vortexBlockLoc} to loop-value-2
+									set {_vortexBlock} to block at {_vortexBlockLoc}
+									set {_vortexType} to {_vortexCat::%{_vortexBlockLoc}%}
+									if {_vortexType} is "plant":
+										set {-unbreakable2::%{_vortexBlock}%} to true
+										set block at {_vortexBlockLoc} to dead tube coral fan
+										set {_coralData} to block at {_vortexBlockLoc}'s block data
+										if {_coralData} is Waterlogged:
+											set {_coralData} to {_coralData}.clone()
+											{_coralData}.setWaterlogged(false)
+											set block data of block at {_vortexBlockLoc} to {_coralData}
+										set {_effectType} to PotionEffectType.REGENERATION
+										set {_effect} to new PotionEffect({_effectType}, 20, 1, false, false, true)
+										player.addPotionEffect({_effect}, true)
+									else if {_vortexType} is "upper":
+										set block at {_vortexBlockLoc} to air
+									else if {_vortexType} is "leaves":
+										set {-unbreakable3::%{_vortexBlock}%} to true
+										set block at {_vortexBlockLoc} to tuff or dead tube coral block or dead bubble coral block
+										set {_effectType} to PotionEffectType.ABSORPTION
+										set {_effect} to new PotionEffect({_effectType}, 1800, 1, false, false, true)
+										player.addPotionEffect({_effect}, true)
+									else if {_vortexType} is "wood":
+										set {-unbreakable2::%{_vortexBlock}%} to true
+										set block at {_vortexBlockLoc} to acacia log
+										set {_effectType} to PotionEffectType.RESISTANCE
+										set {_effect} to new PotionEffect({_effectType}, 20, 0, false, false, true)
+										player.addPotionEffect({_effect}, true)
+									else if {_vortexType} is "terrain":
+										set {-unbreakable::%{_vortexBlock}%} to true
+										set block at {_vortexBlockLoc} to tuff or dead tube coral block or dead bubble coral block or dead brain coral block or dead fire coral block or dead horn coral block
+									else if {_vortexType} is "water":
+										set block at {_vortexBlockLoc} to air
+								LifeVortexDustCircle({_prevVisual} + ({_visualRadius} - {_prevVisual}) / 3, {_loc2})
+								LifeVortexDustCircle({_prevVisual} + (({_visualRadius} - {_prevVisual}) * 2) / 3, {_loc2})
+								LifeVortexDustCircle({_visualRadius}, {_loc2})
+								wait 1 tick
+							LifeVortexCompleteCircle({_circleRadius}, {_loc2})
+							loop 120 times:
+								if mod(loop-number, 2) is 0:
+									LifeVortexCompleteCircle({_circleRadius}, {_loc2})
+								wait 2 ticks
+								loop {_vortexWaterScan::*}:
+									set {_wl} to loop-value-2
+									set {_waterBlock} to block at {_wl}
+									if {_waterBlock} is water:
+										if {_vortexData::%{_wl}%} is not set:
+											set {_vortexData::%{_wl}%} to block data of {_waterBlock}
+											add {_wl} to {_vortexChanged::*}
+										set block at {_wl} to air
+										stop loop
+
+							set {-lifeActive} to false
+							loop {_vortexChanged::*}:
+								set {_blockLoc} to loop-value
+								set {_data} to {_vortexData::%{_blockLoc}%}
+								if {_data} is set:
+									set {_restoreBlock} to block at {_blockLoc}
+									{_restoreBlock}.setBlockData({_data}, false)
+								set {-unbreakable::%block at {_blockLoc}%} to false
+								delete {-unbreakable2::%block at {_blockLoc}%}
+								delete {-unbreakable3::%block at {_blockLoc}%}
+							delete {-lifeActive}
+							delete {-LifeVortexCasting::%player's uuid%}
+							blissSetcooldown("Vitality::%uuid of player%", toMilliseconds(0, 31), player)
+
+						else:
+							set {_m} to getCooldownMinutes("Vitality::%uuid of player%")
+							set {_s} to getCooldownSeconds("Vitality::%uuid of player%")
+							if {_m} > 0:
+								send "<##FE04B4>🔮 <##FF686F>Your &f💖<##FE04B4>Vitality Vortex <##FF686F>ability is on cooldown for <##FE04B4>%{_m}%m %{_s}%s" to player
+							else:
+								send "<##FE04B4>🔮 <##FF686F>Your &f💖<##FE04B4>Vitality Vortex <##FF686F>ability is on cooldown for <##FE04B4>%{_s}%s" to player
+			else:
+				set {-LifeDBC::%player%} to now

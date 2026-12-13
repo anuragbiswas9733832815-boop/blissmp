@@ -1,0 +1,761 @@
+
+import:
+	org.bukkit.potion.PotionEffect
+	org.bukkit.potion.PotionEffectType
+
+import:
+	net.minecraft.world.phys.Vec3
+	net.minecraft.world.entity.PositionMoveRotation
+	net.minecraft.world.entity.Relative
+	net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
+
+
+function goldGemDisplayName(gem: text) :: text:
+	if {_gem} is "astra":
+		return "<##A01FFF>&lᴀsᴛʀᴀ"
+	if {_gem} is "wealth":
+		return "<##0EC912>&lᴡᴇᴀʟᴛʜ"
+	if {_gem} is "puff":
+		return "<##EFEFEF>&lᴘᴜғғ"
+	if {_gem} is "speed":
+		return "<##FEFD17>&lsᴘᴇᴇᴅ"
+	if {_gem} is "life":
+		return "<##FE04B4>&lʟɪғᴇ"
+	if {_gem} is "strength":
+		return "<##F10103>&lsᴛʀᴇɴɢᴛʜ"
+	if {_gem} is "flux":
+		return "<##5ED7FF>&lғʟᴜx"
+	if {_gem} is "fire":
+		return "<##FE8120>&lғɪʀᴇ"
+	return {_gem}
+
+function gemOrGold(i: item) :: string:
+	if isGoldGem({_i}) is true:
+		set {_sel} to goldGemField({_i}, "selected")
+		if {_sel} is not "":
+			return {_sel}
+		return ""
+	return getGem({_i})
+
+function tierOrGold(i: item) :: integer:
+	if isGoldGem({_i}) is true:
+		return 2
+	return getTier({_i})
+
+function energyOrGold(i: item) :: integer:
+	if isGoldGem({_i}) is true:
+		return {bcfg::goldgem::goldgem-energy}
+	return getEnergy({_i})
+
+function isGoldLocked(p: player) :: boolean:
+	if {-GoldLocked::%uuid of {_p}%} is true:
+		return true
+	return false
+
+
+function goldGemIndex(list: strings) :: integer:
+	set {_n} to 0
+	if {_list::*} contains "strength":
+		add 1 to {_n}
+	if {_list::*} contains "fire":
+		add 2 to {_n}
+	if {_list::*} contains "speed":
+		add 4 to {_n}
+	if {_list::*} contains "wealth":
+		add 8 to {_n}
+	if {_list::*} contains "flux":
+		add 16 to {_n}
+	if {_list::*} contains "astra":
+		add 32 to {_n}
+	if {_list::*} contains "life":
+		add 64 to {_n}
+	if {_list::*} contains "puff":
+		add 128 to {_n}
+	return {_n}
+
+function nextGoldGem(list: strings, current: text) :: text:
+	set {_size} to size of {_list::*}
+	if {_size} is 0:
+		return ""
+	set {_found} to false
+	loop {_list::*}:
+		if {_found} is true:
+			return loop-value
+		if loop-value is {_current}:
+			set {_found} to true
+	loop {_list::*}:
+		return loop-value
+	return ""
+
+
+function buildGoldGem(harvested: strings, selected: text) :: item:
+	set {_index} to goldGemIndex({_harvested::*})
+	set {_cmd} to 4000 + {_index}
+
+	set {_i} to prismarine crystals named "&x&F&6&C&5&0&0&lɢᴏʟᴅ &x&F&F&D&7&7&3ɢᴇᴍ"
+
+	delete {_lore::*}
+	add "&f&lᴡᴀᴛᴄʜ ᴛʜᴇ ʟɪɴᴇs ᴏғ ʀᴇᴀʟɪᴛʏ ғʀᴀʏ ᴀs ᴇɪɢʜᴛ sᴏᴜʟs ʙᴇᴄᴏᴍᴇ ᴏɴᴇ" to {_lore::*}
+	add "&8(Dormant)" to {_lore::*}
+	add "&f(&x&8&B&6&5&D&DMythic&f)" to {_lore::*}
+	add "" to {_lore::*}
+	add "&x&F&6&C&5&0&0🔮 &x&F&F&D&7&7&3ᴘᴀssɪᴠᴇs" to {_lore::*}
+	add "&7- &x&B&C&B&C&B&C&keeeeeee21ff" to {_lore::*}
+	add "&7- &x&B&C&B&C&B&C&ke214gfkff" to {_lore::*}
+	add "&7- &x&B&C&B&C&B&C&keskibidf" to {_lore::*}
+	add "&7- &x&B&C&B&C&B&C&keadsdkoesf" to {_lore::*}
+	add "" to {_lore::*}
+	add "&x&F&6&C&5&0&0🔮 &x&F&F&7&C&0&0&lᴀʙɪʟɪᴛʏ" to {_lore::*}
+	add "&7- &x&F&F&7&C&0&0&keeeeeee21fa" to {_lore::*}
+	add "" to {_lore::*}
+	add "&x&F&6&C&5&0&0🔮 &x&F&F&B&B&0&2&lᴘᴏᴡᴇʀѕ" to {_lore::*}
+	add "&7- &x&F&F&D&A&7&6&keedsqa" to {_lore::*}
+	add "&7- &x&F&F&D&A&7&6&keedsqaad" to {_lore::*}
+	add "" to {_lore::*}
+	add "&7- &x&F&F&7&C&0&0&keeeeeee" to {_lore::*}
+	add "&7- &F&F&9&9&9&keedsqa" to {_lore::*}
+
+	set {_joined} to join {_harvested::*} with ","
+	add "&8harvested:%{_joined}%" to {_lore::*}
+	add "&8selected:%{_selected}%" to {_lore::*}
+
+	set lore of {_i} to {_lore::*}
+	set custom model data of {_i} to {_cmd}
+	set item flags of {_i} to hide enchants
+	enchant {_i} with mending 1
+
+	return {_i}
+
+function goldGemHarvestList(index: integer) :: strings:
+	set {_n} to {_index}
+	if mod({_n}, 2) is 1:
+		add "strength" to {_h::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "fire" to {_h::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "speed" to {_h::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "wealth" to {_h::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "flux" to {_h::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "astra" to {_h::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "life" to {_h::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "puff" to {_h::*}
+	return {_h::*}
+
+
+function GiveGoldGem(p: player):
+	delete {_harvested::*}
+	set {_selected} to ""
+	loop all items in {_p}'s inventory:
+		if IsGem(loop-item) is true:
+			set {_absorbedGem} to getGem(loop-item)
+			if {_absorbedGem} is set:
+				add {_absorbedGem} to {_harvested::*}
+				set {_selected} to {_absorbedGem}
+			set loop-item to air
+			stop loop
+
+	give {_p} buildGoldGem({_harvested::*}, {_selected})
+	send "<##F6C500>🔮 &aYou have been granted the &6&lGOLD GEM&a!" to {_p}
+	if {_selected} is not "":
+		send "<##F6C500>🔮 &7Your %goldGemDisplayName({_selected})%&7 gem was absorbed into it." to {_p}
+
+
+function victimGoldTarget(victim: player, gg: item) :: item:
+	set {_hf} to goldGemField({_gg}, "harvested")
+	delete {_list::*}
+	if {_hf} is set:
+		if {_hf} is not "":
+			set {_list::*} to {_hf} split at ","
+	loop all items in {_victim}'s inventory:
+		if IsGem(loop-item) is true:
+			set {_t} to getGem(loop-item)
+			if {_t} is set:
+				set {_already} to false
+				if {_list::*} contains {_t}:
+					set {_already} to true
+				if {_already} is false:
+					return loop-item
+
+on damage:
+	if attacker is a player:
+		if victim is a player:
+			if attacker is not victim:
+				if victim's gamemode is survival or adventure:
+					set {_gg} to goldGemOf(attacker)
+					if {_gg} is set:
+						if isVictimWhitelisted(attacker, victim) is true:
+							set {_absHearts} to (absorption amount of victim) / 2
+							if final damage > health of victim:
+								set {_vgem} to victimGoldTarget(victim, {_gg})
+								if {_vgem} is set:
+									cancel event
+									GoldGemHarvest(attacker, victim, {_vgem})
+
+function GoldGemHarvestAnimation(victim: player, gem: text):
+	stop
+
+function GoldGemHarvest(attacker: player, victim: player, victimGem: item):
+	set {_gtype} to getGem({_victimGem})
+	if {_gtype} is not set:
+		stop
+
+	loop all items in {_victim}'s inventory:
+		if loop-item is {_victimGem}:
+			set loop-item to air
+			stop loop
+
+	set {_maxhp} to {_victim}'s max health
+	set health of {_victim} to min(20, {_maxhp})
+	set {_totalHoldTicks} to {bcfg::goldgem::goldgem-harvest-hold-ticks} + {bcfg::goldgem::goldgem-harvest-final-delay-ticks} + 10
+	set {_victim}.noDamageTicks to {_totalHoldTicks}
+
+	if {-Options::GoldGem::LockVictimGem} is true:
+		set {-GoldLocked::%uuid of {_victim}%} to true
+		add "%uuid of {_victim}%" to {-GoldLockedBy::%uuid of {_attacker}%::*}
+		send "<##F6C500>🔮 &cYour gem was fully harvested! You can't get a new gem until your harvester dies." to {_victim}
+
+	loop all items in {_attacker}'s inventory:
+		if isGoldGem(loop-item) is true:
+			set {_hf} to goldGemField(loop-item, "harvested")
+			delete {_harvested::*}
+			if {_hf} is set:
+				if {_hf} is not "":
+					set {_harvested::*} to {_hf} split at ","
+			add {_gtype} to {_harvested::*}
+			set {_selected} to goldGemField(loop-item, "selected")
+			if {_selected} is "":
+				set {_selected} to {_gtype}
+			set loop-item to buildGoldGem({_harvested::*}, {_selected})
+			stop loop
+
+	send "<##F6C500>🔮 &6&lHARVEST! &r&7You harvested the %goldGemDisplayName({_gtype})%&7 gem from &f%{_victim}%" to {_attacker}
+	broadcast "<##F6C500>🔮 &6&l%{_attacker}% &7harvested the %goldGemDisplayName({_gtype})%&7 gem from &f%{_victim}%&7!"
+	set {-HarvestedBy::%uuid of {_victim}%} to {_attacker}
+
+	GoldGemHarvestAnimation({_victim}, {_gtype})
+
+	set {-GoldHarvestKill::%uuid of {_victim}%} to true
+
+on death of player:
+	if {-GoldHarvestKill::%uuid of victim%} is set:
+		delete {-GoldHarvestKill::%uuid of victim%}
+		if {-HarvestedBy::%uuid of victim%} is set:
+			set {_attacker} to {-HarvestedBy::%uuid of victim%}
+			set the death message to "%victim%'s soul was repurposed"
+			delete {-HarvestedBy::%uuid of victim%}
+
+
+command /victim <text> [<text>]:
+	trigger:
+		set {_gg} to goldGemOf(player)
+		if {_gg} is not set:
+			send "<##F6C500>🔮 &cYou need a Gold Gem to use this command!" to player
+			stop
+
+		set {_action} to arg-1 in lowercase
+		if {_action} is "list":
+			victimList(player)
+		else if {_action} is "add":
+			if arg 2 is not set:
+				send "&cUsage: /victim add <player>" to player
+				stop
+			victimAdd(player, arg-2)
+		else if {_action} is "remove":
+			if arg 2 is not set:
+				send "&cUsage: /victim remove <player>" to player
+				stop
+			victimRemove(player, arg-2)
+		else:
+			send "<##F6C500>🔮 &aVictim Whitelist Usage:" to player
+			send "&7  /victim list &8- view your whitelist" to player
+			send "&7  /victim add <player> &8- add player to whitelist" to player
+			send "&7  /victim remove <player> &8- remove player from whitelist" to player
+			send "&7&oNote: Leave list empty to allow harvesting from anyone" to player
+
+function victimList(p: player):
+	set {_uuid} to uuid of {_p}
+	set {_victims::*} to {-VictimWhitelist::%{_uuid}%::*}
+	if {_victims::*} is not set:
+		send "<##F6C500>🔮 &7Your whitelist is empty. &aYou can harvest from anyone." to {_p}
+		stop
+	send "<##F6C500>🔮 &7Harvest Whitelist (&a%size of {_victims::*}%&7):" to {_p}
+	loop {_victims::*}:
+		set {_vp} to loop-value parsed as offline player
+		if {_vp} is set:
+			send "&7  • &f%{_vp}%" to {_p}
+
+function victimAdd(p: player, targetName: text):
+	set {_uuid} to uuid of {_p}
+	set {_target} to {_targetName} parsed as offline player
+	if {_target} is not set:
+		send "&cPlayer not found: %{_targetName}%" to {_p}
+		stop
+	if {_p} is {_target}:
+		send "<##F6C500>🔮 &cYou can't add yourself to your whitelist!" to {_p}
+		stop
+	add {_target} to {-VictimWhitelist::%{_uuid}%::*}
+	send "<##F6C500>🔮 &aAdded &f%{_target}% &ato your harvest whitelist." to {_p}
+
+function victimRemove(p: player, targetName: text):
+	set {_uuid} to uuid of {_p}
+	set {_target} to {_targetName} parsed as offline player
+	if {_target} is not set:
+		send "&cPlayer not found: %{_targetName}%" to {_p}
+		stop
+	if {-VictimWhitelist::%{_uuid}%::*} does not contain {_target}:
+		send "<##F6C500>🔮 &c%{_target}% &cis not on your whitelist." to {_p}
+		stop
+	remove {_target} from {-VictimWhitelist::%{_uuid}%::*}
+	send "<##F6C500>🔮 &aRemoved &f%{_target}% &afrom your harvest whitelist." to {_p}
+
+function isVictimWhitelisted(harvester: player, victim: player) :: boolean:
+	set {_uuid} to uuid of {_harvester}
+	set {_victims::*} to {-VictimWhitelist::%{_uuid}%::*}
+	if {_victims::*} is not set:
+		return true
+	loop {_victims::*}:
+		if loop-value is uuid of {_victim}:
+			return true
+	return false
+
+on tab complete of "/victim":
+	set tab completions for position 1 to "add", "remove", "list"
+	set tab completions for position 2 to all players
+
+
+
+command /changeselected <text>:
+	aliases: /changegemselected, /goldengem:changeselected
+	trigger:
+		set {_gg} to goldGemOf(player)
+		if {_gg} is not set:
+			send "<##F6C500>🔮 &cYou need the Gold Gem somewhere in your inventory!" to player
+			stop
+
+		set {_target} to arg-1 in lowercase
+		set {_hf} to goldGemField({_gg}, "harvested")
+		delete {_harvested::*}
+		if {_hf} is set:
+			if {_hf} is not "":
+				set {_harvested::*} to {_hf} split at ","
+		set {_has} to false
+		if {_harvested::*} contains {_target}:
+			set {_has} to true
+		if {_has} is false:
+			send "<##F6C500>🔮 &cYou haven't harvested the %goldGemDisplayName({_target})%&c gem yet!" to player
+			if player has permission "op":
+				send "<##F6C500>🔮 &8[debug] raw harvested field: '%{_hf}%'" to player
+			stop
+
+		loop all items in player's inventory:
+			if loop-item is {_gg}:
+				set loop-item to buildGoldGem({_harvested::*}, {_target})
+				stop loop
+
+		send "<##F6C500>🔮 &aActive gem switched to %goldGemDisplayName({_target})%" to player
+		play sound "block.amethyst_block.resonate" with volume 1 and pitch 1.2 to player
+
+on tab complete of "/changeselected" and "/changegemselected" and "/goldengem:changeselected":
+	set tab completions for position 1 to "strength", "fire", "speed", "wealth", "flux", "astra", "life" and "puff"
+
+
+command /mugmswitch:
+	trigger:
+		set {_gg} to goldGemOf(player)
+		if {_gg} is not set:
+			send "<##F6C500>🔮 &cYou need the Gold Gem somewhere in your inventory!" to player
+			stop
+
+		set {_hf} to goldGemField({_gg}, "harvested")
+		if {_hf} is not set:
+			send "<##F6C500>🔮 &cYou haven't harvested any gems yet!" to player
+			stop
+
+		if {_hf} is "":
+			send "<##F6C500>🔮 &cYou haven't harvested any gems yet!" to player
+			stop
+
+		delete {_harvested::*}
+		set {_harvested::*} to {_hf} split at ","
+
+		set {_current} to goldGemField({_gg}, "selected")
+
+		if size of {_harvested::*} is 1:
+			set {_randomGem} to {_harvested::1}
+		else:
+			loop 20 times:
+				set {_randomGem} to random element out of {_harvested::*}
+				if {_randomGem} is not {_current}:
+					exit loop
+
+		loop all items in player's inventory:
+			if loop-item is {_gg}:
+				set loop-item to buildGoldGem({_harvested::*}, {_randomGem})
+				stop loop
+
+		send "<##F6C500>🔮 &aRandomly switched to %goldGemDisplayName({_randomGem})%" to player
+		play sound "block.amethyst_block.resonate" with volume 1 and pitch 1.2 at player
+
+
+on death of player:
+	delete {_none::*}
+	loop all items in victim's inventory:
+		if isGoldGem(loop-item) is true:
+			set loop-item to buildGoldGem({_none::*}, "")
+	delete {_goldDrops::*}
+	loop the drops:
+		if isGoldGem(loop-value) is true:
+			add loop-value to {_goldDrops::*}
+	loop {_goldDrops::*}:
+		remove loop-value from the drops
+		add buildGoldGem({_none::*}, "") to the drops
+
+	loop {-GoldLockedBy::%victim's uuid%::*}:
+		delete {-GoldLocked::%loop-value%}
+	delete {-GoldLockedBy::%victim's uuid%::*}
+
+
+every 3 seconds:
+	loop all players:
+		set {_gg} to goldGemOf(loop-player)
+		if {_gg} is not set:
+			continue
+		if isDisabled(loop-player) is true:
+			continue
+		set {_hf} to goldGemField({_gg}, "harvested")
+		delete {_h::*}
+		if {_hf} is set:
+			if {_hf} is not "":
+				set {_h::*} to {_hf} split at ","
+
+		if {_h::*} contains "fire":
+			set {_effectType} to PotionEffectType.FIRE_RESISTANCE
+			set {_effect} to new PotionEffect({_effectType}, 80, 0, true, false, true)
+			loop-player.addPotionEffect({_effect}, true)
+
+		if {_h::*} contains "speed":
+			set {_effectType} to PotionEffectType.SPEED
+			set {_effect} to new PotionEffect({_effectType}, 80, 0, true, false, true)
+			loop-player.addPotionEffect({_effect}, true)
+			if {-speed::dolphingrace} is true:
+				if loop-player is swimming:
+					if boots of loop-player is air:
+						apply dolphins grace to loop-player for BCSecs({bcfg::goldgem::dur-every02second-1})
+					else if boots of loop-player is not enchanted with depth strider:
+						apply dolphins grace to loop-player for BCSecs({bcfg::goldgem::dur-every02second-2})
+
+		if {_h::*} contains "strength":
+			set {_effectType} to PotionEffectType.STRENGTH
+			set {_effect} to new PotionEffect({_effectType}, 80, 0, true, false, true)
+			loop-player.addPotionEffect({_effect}, true)
+
+		if {_h::*} contains "wealth":
+			set {_effectType} to PotionEffectType.LUCK
+			set {_effect} to new PotionEffect({_effectType}, 80, 0, true, false, true)
+			loop-player.addPotionEffect({_effect}, true)
+			set {_effectType} to PotionEffectType.HERO_OF_THE_VILLAGE
+			set {_effect} to new PotionEffect({_effectType}, 80, 1, true, false, true)
+			loop-player.addPotionEffect({_effect}, true)
+
+		if {_h::*} contains "flux":
+			if loop-player has a potion effect of slowness:
+				remove slowness from potion effects of loop-player
+			if loop-player has a potion effect of hunger:
+				remove hunger from potion effects of loop-player
+			if loop-player has a potion effect of weakness:
+				remove weakness from potion effects of loop-player
+
+
+on damage:
+	if damage cause is not attack:
+		stop
+	if attacker is victim:
+		stop
+	if isDisabled(attacker) is not true:
+		if attacker is a player:
+			if GoldGemHasGem(attacker, "fire") is true:
+				if attacker is not victim:
+					chance of 15%
+					ignite the victim
+
+on shoot:
+	if isDisabled(shooter) is not true:
+		if shooter is a player:
+			if projectile is an arrow:
+				if GoldGemHasGem(shooter, "fire") is true:
+					chance of 15%
+					ignite the event-projectile
+
+on damage:
+	if damage cause is fall:
+		if victim is a player:
+			if GoldGemHasGem(victim, "puff") is true:
+				cancel event
+
+on game event sculk_sensor_tendrils_clicking:
+	if GoldGemHasGem(player, "puff") is true:
+		cancel event
+
+on block trample:
+	if isDisabled(event-entity) is not true:
+		if event-entity is a player:
+			if GoldGemHasGem(player, "puff") is true:
+				cancel event
+
+on damage:
+	if damage cause is not attack:
+		stop
+	if attacker is victim:
+		stop
+	if isDisabled(attacker) is not true:
+		if attacker is a player:
+			if GoldGemHasGem(attacker, "life") is true:
+				if victim is a wither skeleton or a wither or a zombie or a stray or a husk or a drowned or a phantom or a skeleton or a zoglin or a zombie villager or a zombified piglin:
+					draw 10 of dust using dustOption(rgb(254, 4, 180), 1) at location 1 block above victim with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+					if isWieldingGemOrGold(attacker's offhand item, "life") is not true:
+						add damage * {bcfg::goldgem::goldgem-life-undead-bonus} to damage
+
+on damage:
+	if victim is a player:
+		if GoldGemHasGem(victim, "life") is true:
+			damage was caused by wither effect or wither potion effect
+			cancel event
+
+on damage:
+	if victim is a player:
+		if {-phasing::%victim's uuid%} is not true:
+			if victim is not attacker:
+				if GoldGemHasGem(victim, "astra") is true:
+					if victim's health < 2:
+						chance of 10%
+						cancel event
+						set {-phasing::%victim's uuid%} to true
+						hide victim
+						wait 10 ticks
+						reveal victim
+						set {-phasing::%victim's uuid%} to false
+						add 1 to progress of the custom advancement "bliss/phase" for victim
+					else:
+						chance of 10%
+						cancel event
+						set {-phasing::%victim's uuid%} to true
+						hide victim
+						wait 10 ticks
+						reveal victim
+						set {-phasing::%victim's uuid%} to false
+
+on shoot:
+	if isDisabled(shooter) is not true:
+		if shooter is a player:
+			if event-projectile is an arrow:
+				if GoldGemHasGem(shooter, "flux") is true:
+					chance of 20%
+					set {-fluxShot1::%shooter's uuid%} to true
+					set {-fluxShot::%event-projectile%} to true
+
+on damage:
+	if victim is a player:
+		if attacker is charged creeper:
+			if GoldGemHasGem(victim, "flux") is true:
+				cancel event
+
+on damage:
+	if attacker is a player:
+		if damage cause is attack:
+			if GoldGemHasGem(attacker, "flux") is true:
+				set {_uuid} to uuid of attacker
+				if {-GoldFlowTarget::%{_uuid}%} is victim:
+					if {-GoldFlowStack::%{_uuid}%} is set:
+						if {-GoldFlowStack::%{_uuid}%} < {bcfg::goldgem::goldgem-flux-conduction-max}:
+							add {bcfg::goldgem::goldgem-flux-conduction-step} to {-GoldFlowStack::%{_uuid}%}
+					else:
+						set {-GoldFlowStack::%{_uuid}%} to {bcfg::goldgem::goldgem-flux-conduction-step}
+				else:
+					set {-GoldFlowTarget::%{_uuid}%} to victim
+					set {-GoldFlowStack::%{_uuid}%} to {bcfg::goldgem::goldgem-flux-conduction-step}
+				add {-GoldFlowStack::%{_uuid}%} to damage
+
+
+function goldGemPreviewItem(index: integer) :: item:
+	delete {_harvested::*}
+	set {_n} to {_index}
+	if mod({_n}, 2) is 1:
+		add "strength" to {_harvested::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "fire" to {_harvested::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "speed" to {_harvested::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "wealth" to {_harvested::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "flux" to {_harvested::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "astra" to {_harvested::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "life" to {_harvested::*}
+	set {_n} to floor({_n} / 2)
+	if mod({_n}, 2) is 1:
+		add "puff" to {_harvested::*}
+
+	set {_i} to buildGoldGem({_harvested::*}, "")
+	set {_lore::*} to lore of {_i}
+	add "" to {_lore::*}
+	add "&e&l[Preview] &7Index: &f%{_index}% &7CMD: &f%4000 + {_index}%" to {_lore::*}
+	delete {_names::*}
+	loop {_harvested::*}:
+		add goldGemDisplayName(loop-value) to {_names::*}
+	if size of {_names::*} is 0:
+		add "&e[Preview] &7Fragments: &8none" to {_lore::*}
+	else:
+		add "&e[Preview] &7Fragments: &f%join {_names::*} with ", "%" to {_lore::*}
+	set lore of {_i} to {_lore::*}
+	return {_i}
+
+function openGoldGemGUI(p: player, page: integer):
+	set {_perPage} to 45
+	set {_totalPages} to floor(255 / {_perPage}) + 1
+	if {_page} < 1:
+		set {_page} to 1
+	if {_page} > {_totalPages}:
+		set {_page} to {_totalPages}
+
+	set {_gui} to a new chest inventory with 6 rows with name "<##F6C500>&lGold Gem &7Stages &8(%{_page}%/%{_totalPages}%)"
+
+	set {_start} to ({_page} - 1) * {_perPage}
+	set {_slot} to 0
+	loop {_perPage} times:
+		set {_index} to {_start} + (loop-value - 1)
+		if {_index} <= 255:
+			set slot {_slot} of {_gui} to goldGemPreviewItem({_index})
+		add 1 to {_slot}
+
+	loop 9 times:
+		set slot (44 + loop-value) of {_gui} to gray stained glass pane named " "
+	if {_page} > 1:
+		set slot 45 of {_gui} to an arrow named "&a&l← Previous Page"
+	set slot 49 of {_gui} to a paper named "&e&lPage %{_page}% &7/ %{_totalPages}%" with lore "&7256 possible gold gem stages", "&7(every harvested-gem combination)"
+	if {_page} < {_totalPages}:
+		set slot 53 of {_gui} to an arrow named "&a&lNext Page →"
+
+	set {-GoldGemGUIPage::%uuid of {_p}%} to {_page}
+	open {_gui} to {_p}
+
+command /goldgemgui [<integer>]:
+	permission: op
+	trigger:
+		if arg-1 is set:
+			openGoldGemGUI(player, arg-1)
+		else:
+			openGoldGemGUI(player, 1)
+
+on tab complete of "/goldgemgui":
+	set tab completions for position 1 to 1, 2, 3, 4, 5 and 6
+
+on inventory click:
+	if name of event-inventory contains "Gold Gem":
+		cancel event
+		if event-item is an arrow:
+			set {_page} to {-GoldGemGUIPage::%uuid of player%}
+			if {_page} is not set:
+				set {_page} to 1
+			if name of event-item contains "Previous":
+				openGoldGemGUI(player, {_page} - 1)
+			else if name of event-item contains "Next":
+				openGoldGemGUI(player, {_page} + 1)
+		else if event-item is prismarine crystals:
+			if custom model data of event-item >= 4000:
+				set {_idx} to (custom model data of event-item) - 4000
+				set {_h::*} to goldGemHarvestList({_idx})
+				set {_sel} to ""
+				if {_h::1} is set:
+					set {_sel} to {_h::1}
+				give player buildGoldGem({_h::*}, {_sel})
+				send "<##F6C500>🔮 &aGold gem stage &6%{_idx}%&a given." to player
+				play sound "entity.item.pickup" with volume 1 and pitch 1.4 at player
+
+on inventory drag:
+	if name of event-inventory contains "Gold Gem":
+		cancel event
+
+
+on tab complete of "/testharvest":
+	set tab completions for position 1 to "strength", "fire", "speed", "wealth", "flux", "astra", "life" and "puff"
+
+
+effect:
+	patterns:
+		(add|apply) (vel[ocit(y|ies)]|movement|momentum) %vector% to %players%
+		(add|apply) (rot[ation][s]|dir[ection][s]) [yaw] %number%[,| and] [pitch] %number% to %players%
+		(add|apply) (vel[ocity]|movement|momentum) %vector%[,| and] (rot[ation][s]|dir[ection][s]) [yaw] %number%[,| and] [pitch] %number% to %players%
+	trigger:
+		if (matched pattern) is 1:
+			set {_vel} to expr-1
+			set {_players::*} to exprs-2
+		else if (matched pattern) is 2:
+			set {_yaw} to expr-1
+			set {_pitch} to expr-2
+			set {_players::*} to exprs-3
+		else if (matched pattern) is 3:
+			set {_vel} to expr-1
+			set {_yaw} to expr-2
+			set {_pitch} to expr-3
+			set {_players::*} to exprs-4
+
+		loop {_players::*} where [input is a player]:
+			add ({_yaw} ? 0) to (metadata value "queuedPacketYaw" of loop-value)
+			add ({_pitch} ? 0) to (metadata value "queuedPacketPitch" of loop-value)
+			add ({_vel} ? vector(0,0,0)) to (metadata value "queuedPacketVel" of loop-value)
+			(metadata value "lastPositionPacket" of loop-value) isn't now
+			set (metadata value "lastPositionPacket" of loop-value) to now
+
+			set {_yaw} to (metadata value "queuedPacketYaw" of loop-value)
+			set {_pitch} to (metadata value "queuedPacketPitch" of loop-value)
+			set {_vel} to (metadata value "queuedPacketVel" of loop-value)
+			delete (metadata value "queuedPacketYaw" of loop-value)
+			delete (metadata value "queuedPacketPitch" of loop-value)
+			delete (metadata value "queuedPacketVel" of loop-value)
+
+			set {_velVec3} to new Vec3((x of {_vel}),(y of {_vel}),(z of {_vel}))
+			set {_posMoveRot} to new PositionMoveRotation(Vec3.ZERO, {_velVec3}, {_yaw}, 0-{_pitch})
+			set {_flags} to Relative.ALL
+
+			set {_p} to loop-value.getHandle()
+			set {_tpId} to (random integer from -2147483648 to 2147483648)
+			set {_packet} to ClientboundPlayerPositionPacket.of({_tpId}, {_posMoveRot}, {_flags})
+			{_p}.connection.send({_packet})
+
+
+
+function testSky(l: location):
+	spawn item display at location(x coordinate of {_l}, (y coordinate of {_l}) + 40, z coordinate of {_l}, world of {_l})
+	set {_e} to last spawned entity
+	set the item of {_e} to paper with custom model data 570
+	set display scale of {_e} to vector(-600, -600, -600)
+	set view range of {_e} to 10
+	set block light override of {_e} to 15
+	set sky light override of {_e} to 15
+	wait BCSecs({bcfg::goldgem::len-testSky-1})
+	kill {_e}
+
+command /testSky:
+	permission: op
+	trigger:
+		testSky(player's location)

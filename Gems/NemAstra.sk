@@ -1,0 +1,352 @@
+command /astra:dagger:
+	aliases: /astra-dagger, /dagger
+	trigger:
+		if {AstraNemGem::%player's uuid%} is not true:
+			send "<##A01FFF>🔮 &cYou aren't cursed." to player
+			stop
+		if {-AstralProjection::%player's uuid%} is true:
+			stop
+		if {-Unbounded::%player's uuid%} is true:
+			stop
+		if isDisabled(player) is true:
+			stop
+		if {-Daggers::%player's uuid%} is not true:
+			if canUsePower("Daggers::%uuid of player%") is not true:
+				set {_message} to getActionBarCooldown("Daggers::%uuid of player%")
+				send "<##A01FFF>🔮 <##C7C7C7>Phantom Daggers <##FF686F>are on cooldown for <##A01FFF>%{_message}%" to player
+				stop
+			send "<##A01FFF>🔮 <##B8FFFB>You have used <##C7C7C7>Phantom Daggers" to player
+			if {-daggersBossBar::%uuid of player%} is set:
+				remove player from bossbar players of {-daggersBossBar::%uuid of player%}
+			set {-daggersBossBar::%uuid of player%} to boss bar with id "%uuid of player%sdaggers" with title "Daggers" with color aqua with progress 100
+			set bar style of {-daggersBossBar::%uuid of player%} to solid bar
+			set bar progress of {-daggersBossBar::%uuid of player%} to 100
+			add player to bossbar players of {-daggersBossBar::%uuid of player%}
+			set {-daggerAmount::%player's uuid%} to 5
+			set {-Daggers::%player's uuid%} to true
+			set {-daggercooldown::%player's uuid%} to false
+			spawn armor stand at location of player with nbt compound from "{Marker:1b,Invisible:1b,Tags:""%player%dag1"",ArmorItems:[{},{},{},{id:nautilus_shell,tag:{CustomModelData:230},Count:1}],ArmorDropChances:[0f,0f,0f,0f]}"
+			set {-Dagger1::%player's uuid%} to last spawned armor stand
+			set helmet of {-Dagger1::%player's uuid%} to nautilus shell with custom model data 230
+			make {-Dagger1::%player's uuid%} invulnerable
+			make {-Dagger1::%player's uuid%} invisible
+			spawn armor stand at location of player with nbt compound from "{Marker:1b,Invisible:1b,Tags:""%player%dag2"",ArmorItems:[{},{},{},{id:nautilus_shell,tag:{CustomModelData:230},Count:1}],ArmorDropChances:[0f,0f,0f,0f]}"
+			set {-Dagger2::%player's uuid%} to last spawned armor stand
+			set helmet of {-Dagger2::%player's uuid%} to nautilus shell with custom model data 230
+			make {-Dagger2::%player's uuid%} invulnerable
+			make {-Dagger2::%player's uuid%} invisible
+			spawn armor stand at location of player with nbt compound from "{Marker:1b,Invisible:1b,Tags:""%player%dag3"",ArmorItems:[{},{},{},{id:nautilus_shell,tag:{CustomModelData:230},Count:1}],ArmorDropChances:[0f,0f,0f,0f]}"
+			set {-Dagger3::%player's uuid%} to last spawned armor stand
+			set helmet of {-Dagger3::%player's uuid%} to nautilus shell with custom model data 230
+			make {-Dagger3::%player's uuid%} invulnerable
+			make {-Dagger3::%player's uuid%} invisible
+			spawn armor stand at location of player with nbt compound from "{Marker:1b,Invisible:1b,Tags:""%player%dag4"",ArmorItems:[{},{},{},{id:nautilus_shell,tag:{CustomModelData:230},Count:1}],ArmorDropChances:[0f,0f,0f,0f]}"
+			set {-Dagger4::%player's uuid%} to last spawned armor stand
+			set helmet of {-Dagger4::%player's uuid%} to nautilus shell with custom model data 230
+			make {-Dagger4::%player's uuid%} invulnerable
+			make {-Dagger4::%player's uuid%} invisible
+			spawn armor stand at location of player with nbt compound from "{Marker:1b,Invisible:1b,Tags:""%player%dag5"",ArmorItems:[{},{},{},{id:nautilus_shell,tag:{CustomModelData:230},Count:1}],ArmorDropChances:[0f,0f,0f,0f]}"
+			set {-Dagger5::%player's uuid%} to last spawned armor stand
+			set helmet of {-Dagger5::%player's uuid%} to nautilus shell with custom model data 230
+			make {-Dagger5::%player's uuid%} invulnerable
+			make {-Dagger5::%player's uuid%} invisible
+			stop
+		if {-daggercooldown::%player's uuid%} is true:
+			stop
+		play sound "item.trident.throw" at player
+		if {-daggerAmount::%player's uuid%} is 5:
+			remove 1 from {-daggerAmount::%player's uuid%}
+			kill {-Dagger5::%player's uuid%}
+			Dagger5(player)
+		else if {-daggerAmount::%player's uuid%} is 4:
+			remove 1 from {-daggerAmount::%player's uuid%}
+			kill {-Dagger3::%player's uuid%}
+			Dagger3(player)
+		else if {-daggerAmount::%player's uuid%} is 3:
+			remove 1 from {-daggerAmount::%player's uuid%}
+			kill {-Dagger1::%player's uuid%}
+			Dagger1(player)
+		else if {-daggerAmount::%player's uuid%} is 2:
+			remove 1 from {-daggerAmount::%player's uuid%}
+			kill {-Dagger2::%player's uuid%}
+			Dagger2(player)
+		else if {-daggerAmount::%player's uuid%} is 1:
+			remove 1 from {-daggerAmount::%player's uuid%}
+			kill {-Dagger4::%player's uuid%}
+			Dagger4(player)
+			# Fully reset the NemGem dagger state after the fifth shot.
+			set {-Daggers::%player's uuid%} to false
+			set {-daggerAmount::%player's uuid%} to 0
+			kill {-Dagger1::%player's uuid%}
+			kill {-Dagger2::%player's uuid%}
+			kill {-Dagger3::%player's uuid%}
+			kill {-Dagger4::%player's uuid%}
+			kill {-Dagger5::%player's uuid%}
+			if {-daggersBossBar::%uuid of player%} is set:
+				set bar progress of {-daggersBossBar::%uuid of player%} to 0
+				remove player from bossbar players of {-daggersBossBar::%uuid of player%}
+			set {-daggersBossBar::%uuid of player%} to boss bar with id "%uuid of player%sdaggers" with title "Daggers" with color aqua with progress 0
+			set {-daggercooldown::%player's uuid%} to false
+			blissSetcooldown("Daggers::%uuid of player%", toMilliseconds(1, 30), player)
+			stop
+		set {-daggercooldown::%player's uuid%} to true
+		wait 7 ticks
+		set {-daggercooldown::%player's uuid%} to false
+
+command /astra:drift:
+	aliases: /astra-drift, /drift
+	trigger:
+		if {AstraNemGem::%player's uuid%} is not true:
+			send "<##A01FFF>🔮 &cYou aren't cursed." to player
+			stop
+		if player's gamemode is spectator:
+			stop
+		if isDisabled(player) is true:
+			stop
+		if canUsePower("Drift::%uuid of player%") is not true:
+			set {_bb} to getCooldownSeconds("Drift::%uuid of player%")
+			send "<##A01FFF>🔮 <##FF686F>Your <##C7C7C7>Dimensional Drift <##FF686F>skill is on cooldown for <##A01FFF>%{_bb}%" to player
+			stop
+		if player is sneaking:
+			stop
+
+		set {_uuid} to player's uuid
+		set {-jumpAmount::%{_uuid}%} to 2
+		blissSetcooldown("Drift::%uuid of player%", toMilliseconds(0, 40), player)
+		apply invisibility to player for 200 ticks
+		send "<##A01FFF>🔮 <##FF686F>You used <##C7C7C7>Dimensional Drift" to player
+
+		summon horse at player
+		set {_horse} to last spawned entity
+		set {-astraHorse::%{_uuid}%} to {_horse}
+		make {_horse} invulnerable
+		make {_horse} invisible
+		set {_horse}'s movement speed attribute to 0.243
+		set {_horse}'s max health to 53
+		execute console command "attribute %uuid of {_horse}% horse.jump_strength base set 1.2"
+		equip {_horse} with a saddle
+		set owner of {_horse} to player
+		make player ride {_horse}
+		set {-driftActive::%{_uuid}%} to true
+		set {-driftNoFall::%{_uuid}%} to true
+		wait 6 seconds
+		set {-driftActive::%{_uuid}%} to false
+		remove invisibility from potion effects of player
+		if {-astraHorse::%player's uuid%} is alive:
+			{_horse}.eject()
+			kill {-astraHorse::%player's uuid%}
+		wait 5 seconds
+		if {-astraHorse::%player's uuid%} is alive:
+			{_horse}.eject()
+			kill {-astraHorse::%player's uuid%}
+		set {-driftNoFall::%{_uuid}%} to false
+
+command /astra:unbounded:
+	trigger:
+		if {AstraNemGem::%player's uuid%} is not true:
+			send "##A01FFF>🔮 &cYou aren't cursed." to player
+			stop
+		if player's gamemode is spectator:
+			stop
+		if isDisabled(player) is true:
+			stop
+		if {-UnboundedArmed::%player's uuid%} is true:
+			set {-UnboundedArmed::%player's uuid%} to false
+			send "<##A01FFF>🔮 <##B8FFFB>Unbounded is now <##FF686F>OFF." to player
+			stop
+		if canUsePower("Unbounded::%uuid of player%") is not true:
+			set {_bb} to getCooldownSeconds("Unbounded::%uuid of player%")
+			send "<##A01FFF>🔮 <##C7C7C7>Unbounded <##FF686F>is on cooldown for <##A01FFF>%{_bb}%" to player
+			stop
+		set {-UnboundedArmed::%player's uuid%} to true
+		send "<##A01FFF>🔮 <##B8FFFB>Unbounded is now <##A01FFF>ON!" to player
+		send "<##A01FFF>🔮 <##B8FFFB>Next time you hit a player, <##C7C7C7>Unbounded <##B8FFFB>will activate." to player
+		wait 5 seconds
+		set {-UnboundedArmed::%player's uuid%} to false
+
+on damage:
+	if attacker is a player:
+		if victim is a player:
+			if attacker is not victim:
+				if {AstraNemGem::%attacker's uuid%} is true:
+					if {-UnboundedArmed::%attacker's uuid%} is true:
+						if isDisabled(attacker) is not true:
+							if canUsePower("Unbounded::%uuid of attacker%") is true:
+								set {-UnboundedArmed::%attacker's uuid%} to false
+								set {-Unbounded::%attacker's uuid%} to true
+								blissSetcooldown("Unbounded::%uuid of attacker%", toMilliseconds(2, 15), attacker)
+								cancel event
+								if victim is not invisible:
+									send "<##A01FFF>🔮 <##B8FFFB>You have used <##C7C7C7>Unbounded <##B8FFFB>on &2%victim's name%" to attacker
+								else:
+									send "<##A01FFF>🔮 <##B8FFFB>You have used <##C7C7C7>Unbounded <##B8FFFB>on &2&k???" to attacker
+								set attacker's gamemode to spectator
+								teleport attacker to victim
+								wait 1 tick
+								set spectator target of attacker to victim
+								wait 15 seconds
+								if {-Unbounded::%attacker's uuid%} is true:
+									set {-Unbounded::%attacker's uuid%} to false
+									set attacker's gamemode to survival
+on player stop spectating:
+	if {-Unbounded::%player's uuid%} is true:
+		set {-Unbounded::%player's uuid%} to false
+		blissSetcooldown("Unbounded::%uuid of player%", toMilliseconds(2, 15), player)
+		set player's gamemode to survival
+
+on damage:
+	loop all players:
+		if loop-player's gamemode is spectator:
+			if loop-player is within 0.3 blocks of victim:
+				if {-Unbounded::%loop-player's uuid%} is true:
+					set {-Unbounded::%loop-player's uuid%} to false
+					set loop-player's gamemode to survival
+
+
+
+function NemAstraSetPersonalBorder(player: player, radius: number = 50, warning: number = 5, buffer: number = 10):
+	set worldborder of {_player} to a virtual worldborder:
+		set worldborder radius to {_radius}
+		set world border center of event-worldborder to location of {_player}
+		set worldborder warning distance of event-worldborder to {_warning}
+		set world border damage buffer of event-worldborder to {_buffer}
+
+on disconnect:
+	if {-Unbounded::%player's uuid%} is true:
+		set {-Unbounded::%player's uuid%} to false
+		blissSetcooldown("Unbounded::%uuid of player%", toMilliseconds(2, 15), player)
+	delete {-UnboundedArmed::%player's uuid%}
+
+
+command /astra:projectandvoid:
+	trigger:
+		if {AstraNemGem::%player's uuid%} is not true:
+			send "<##A01FFF>🔮 <##B8FFFB>Run /nemgem first." to player
+			stop
+		if isDisabled(player) is true:
+			stop
+		if target entity of player is set:
+			if canUsePower("Void::%uuid of player%") is not true:
+				set {_bb} to getCooldownSeconds("Void::%uuid of player%")
+				send "<##A01FFF>🔮 <##C7C7C7>Astral Void <##FF686F>is on cooldown for <##A01FFF>%{_bb}%" to player
+				stop
+			set {_target} to target entity of player
+			send "<##A01FFF>🔮 <##B8FFFB>You have activated <##C7C7C7>Astral Void" to player
+			blissSetcooldown("Void::%uuid of player%", toMilliseconds(2, 30), player)
+			set {_loc} to location of {_target}
+			loop 60 times:
+				loop all players within 8 blocks of {_loc}:
+					if loop-player is not player:
+						if IsTrusted(player, loop-player) is not true:
+							set {-Disabled::%loop-player's uuid%} to 2
+				domeparticles({_loc}, 7, 1)
+				wait 1 second
+			stop
+		if {-AstralProjection::%player's uuid%} is true:
+			stop
+		if canUsePower("Astral::%uuid of player%") is not true:
+			set {_bb} to getCooldownSeconds("Astral::%uuid of player%")
+			send "<##A01FFF>🔮 <##C7C7C7>Astral Projection <##FF686F>is on cooldown for <##A01FFF>%{_bb}%" to player
+			stop
+		blissSetcooldown("Astral::%uuid of player%", toMilliseconds(4, 45), player)
+		send "<##A01FFF>🔮 <##B8FFFB>You have activated <##C7C7C7>Astral Projection" to player
+		set {-Loc::%player's uuid%} to location of player
+		spawn a citizen named "&k???" at location of player
+		set {_npc} to last spawned citizen
+		set skin of citizen last spawned npc to "%player%"
+		set {-npc::%player's uuid%} to {_npc}
+		set {-AstralProjection::%player's uuid%} to true
+		set gravity of {_npc} to false
+		set player's gamemode to spectator
+		NemAstraSetPersonalBorder(player, 100)
+		wait 1 tick
+		if {-AstralProjection::%player's uuid%} is not true:
+			stop
+		while {-AstralProjection::%player's uuid%} is true:
+			set {_loc} to location of player
+			if block at {_loc} is not air or water:
+				apply blindness 4 to player for 2 seconds
+			if player is within 100 blocks of {_loc}:
+				draw 10 of dust using dustOption(rgb(156, 16, 255), 1) at player with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+			else:
+				set {_direction} to vector between player and {_loc}
+				push player {_direction} with force 0.5
+			wait 10 ticks
+		wait 15 seconds
+		if {-AstralProjection::%player's uuid%} is true:
+			set {-AstralProjection::%player's uuid%} to false
+			set player's gamemode to survival
+			teleport player to {-Loc::%player's uuid%}
+			reset world border of player
+			if {-npc::%player's uuid%} is set:
+				{-npc::%player's uuid%}.despawn()
+				{-npc::%player's uuid%}.destroy()
+				delete {-npc::%player's uuid%}
+			send "<##A01FFF>🔮 <##B8FFFB>Your <##C7C7C7>Astral Projection <##B8FFFB>has ended" to player
+
+command /astra:captureplace:
+	trigger:
+		if {AstraNemGem::%player's uuid%} is not true:
+			send "<##A01FFF>🔮 <##B8FFFB>Run /nemgem first." to player
+			stop
+		if {-mobkills::%player%::2} is set:
+			set {_e} to {-mobkills::%player%::2} parsed as entity type
+			spawn {_e} at location 2 blocks in front of player
+			set {-AstraSpawning::%last spawned entity%} to 3
+			remove {-mobkills::%player%::2} from {-mobkills::%player%::*}
+		else if {-mobkills::%player%::1} is set:
+			set {_e} to {-mobkills::%player%::1} parsed as entity type
+			spawn {_e} at location 2 blocks in front of player
+			set {-AstraSpawning::%last spawned entity%} to 3
+			clear {-mobkills::%player%::*}
+
+# Passive
+on damage:
+	if victim is a player:
+		if victim is not attacker:
+			if {-phasing::%victim's uuid%} is not true:
+				if {AstraNemGem::%victim's uuid%} is true:
+					chance of 10%:
+						cancel event
+						set {-phasing::%victim's uuid%} to true
+						hide victim
+						wait 10 ticks
+						reveal victim
+						set {-phasing::%victim's uuid%} to false
+						if victim's health < 2:
+							add 1 to progress of the custom advancement "bliss/phase" for victim
+
+on death:
+	if attacker is a player:
+		if {AstraNemGem::%attacker's uuid%} is true:
+			if victim is not player:
+				set {_mobLoc} to location of victim
+				set {_mobType} to "%victim%"
+				add {_mobLoc} to {-mobLocs::*}
+				add {_mobType} to {-mobTypes::*}
+				loop 60 times:
+					if attacker is within 1 blocks of {_mobLoc}:
+						heal attacker by 2 hearts
+						set attacker's saturation to attacker's saturation + 4
+						set {_index} to 0
+						loop {-mobLocs::*}:
+							add 1 to {_index}
+							if loop-value-2 is {_mobLoc}:
+								set {_mobType} to {-mobTypes::%{_index}%}
+								stop loop
+						if size of {-mobkills::%attacker%::*} >= 2:
+							remove {-mobkills::%attacker%::2} from {-mobkills::%attacker%::*}
+						add {_mobType} to {-mobkills::%attacker%::*}
+						remove {_mobLoc} from {-mobLocs::*}
+						remove {-mobTypes::%{_index}%} from {-mobTypes::*}
+						add {_mobLoc} to {-collectedMobLocs::*}
+						heal attacker by 2 hearts
+						set attacker's saturation to attacker's saturation + 3
+						stop loop
+					else:
+						make 180 of dust using dustOption(rgb(160, 31, 255), 1) at location 1 block above {_mobLoc} with offset vector(0.15, 0.15, 0.15) with extra 0 with force
+						wait 0.5 seconds
+
+on damage:
+	if {-phasing::%victim's uuid%} is true:
+		cancel event

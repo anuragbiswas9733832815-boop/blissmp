@@ -1,0 +1,1642 @@
+import:
+    org.bukkit.craftbukkit.inventory.CraftItemStack
+    net.citizensnpcs.api.CitizensAPI
+    org.bukkit.entity.EntityType
+    net.citizensnpcs.trait.SkinTrait
+    net.skinsrestorer.api.SkinsRestorerProvider
+    net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket
+    net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket
+    net.minecraft.network.syncher.EntityDataSerializers
+    net.minecraft.network.syncher.SynchedEntityData$DataValue
+    net.minecraft.world.entity.Entity
+    java.util.ArrayList
+    org.bukkit.entity.Snowball
+    org.bukkit.event.player.PlayerInputEvent
+    org.bukkit.util.Vector
+    java.lang.Math
+    java.lang.Byte
+    net.minecraft.world.scores.Scoreboard
+    net.minecraft.ChatFormatting
+
+function astraApplyPlayerSkin(npc: object, p: player):
+    set {_skinTrait} to {_npc}.getOrAddTrait(SkinTrait.class)
+    set {_skinData} to SkinsRestorerProvider.get().getPlayerStorage().getSkinOfPlayer({_p}.getUniqueId())
+    if {_skinData} is set:
+        if {_skinData}.isPresent() is true:
+            set {_skinProperty} to {_skinData}.get()
+            set {_texture} to {_skinProperty}.getValue()
+            set {_signature} to {_skinProperty}.getSignature()
+            if {_texture} is set:
+                if {_signature} is set:
+                    {_skinTrait}.setSkinPersistent("%{_p}%", {_signature}, {_texture})
+                    stop
+    {_skinTrait}.setSkinName({_p}.getName(), true)
+
+on load:
+    loop {-AstraDaggerProjectiles::*}:
+        if loop-value is a projectile:
+            loop-value.remove()
+    delete {-AstraDaggerProjectiles::*}
+    delete {-AstraDaggerShooter::*}
+    delete {-AstraDaggerSpawnedAt::*}
+    delete {-AstraDaggerHit::*}
+    delete {-AstraDaggerProcessing::*}
+    loop all worlds:
+        set {_cacheWorld} to loop-world
+        stop loop
+    if {_cacheWorld} is not set:
+        stop
+    set {_cacheLocation} to spawn location of {_cacheWorld}
+    set x-coordinate of {_cacheLocation} to 29000000
+    set y-coordinate of {_cacheLocation} to 200
+    set z-coordinate of {_cacheLocation} to 29000000
+    set {-astraCacheLocation} to {_cacheLocation}
+    loop all players:
+        set {_disabledUUID} to uuid of loop-player
+        if {-Disabled::%{_disabledUUID}%} is not set:
+            set {-Disabled::%{_disabledUUID}%} to 0
+        else if {-Disabled::%{_disabledUUID}%} > 0:
+            if {-AstraDisabledPlayers::*} does not contain loop-player:
+                add loop-player to {-AstraDisabledPlayers::*}
+
+function astraEnsureNpcCache(p: player):
+    set {_uuid} to uuid of {_p}
+    delete {_npc}
+    delete {_npcCreated}
+    if {-astraCacheNpcId::%{_uuid}%} is set:
+        set {_npc} to CitizensAPI.getNPCRegistry().getById({-astraCacheNpcId::%{_uuid}%})
+    if {_npc} is not set:
+        set {_npc} to CitizensAPI.getNPCRegistry().createNPC(EntityType.PLAYER, {_p}.getName())
+        set {-astraCacheNpcId::%{_uuid}%} to {_npc}.getId()
+        set {_npcCreated} to true
+    if {_npc}.getName() is not {_p}.getName():
+        {_npc}.setName({_p}.getName())
+    set {_skin} to {_npc}.getOrAddTrait(SkinTrait.class)
+    astraApplyPlayerSkin({_npc}, {_p})
+    set {-astraSkinCacheNpc::%{_uuid}%} to {_npc}
+    if {-astraCacheLocation} is set:
+        if {_npc}.isSpawned() is true:
+            set {_cacheEntity} to {_npc}.getEntity()
+            if world of {_cacheEntity} is world of {-astraCacheLocation}:
+                if distance between location of {_cacheEntity} and {-astraCacheLocation} is greater than 0.5:
+                    {_cacheEntity}.teleport({-astraCacheLocation})
+            else:
+                {_cacheEntity}.teleport({-astraCacheLocation})
+        else:
+            {_npc}.spawn({-astraCacheLocation})
+        set gravity of {_npc} to false
+    if {_npcCreated} is true:
+        CitizensAPI.getNPCRegistry().saveToStore()
+
+function astraReturnProjectionNpc(p: player):
+    set {_uuid} to uuid of {_p}
+    set {_npc} to {-astraSkinCacheNpc::%{_uuid}%}
+    if {_npc} is not set:
+        set {_npc} to {-npc::%{_uuid}%}
+    if {_npc} is set:
+        if {-astraCacheLocation} is set:
+            if {_npc}.isSpawned() is true:
+                set {_cacheEntity} to {_npc}.getEntity()
+                if world of {_cacheEntity} is world of {-astraCacheLocation}:
+                    if distance between location of {_cacheEntity} and {-astraCacheLocation} is greater than 0.5:
+                        {_cacheEntity}.teleport({-astraCacheLocation})
+                else:
+                    {_cacheEntity}.teleport({-astraCacheLocation})
+            else:
+                {_npc}.spawn({-astraCacheLocation})
+        if {_npc}.getName() is not {_p}.getName():
+            {_npc}.setName({_p}.getName())
+        set {_skin} to {_npc}.getOrAddTrait(SkinTrait.class)
+        if {_p} is online:
+            astraApplyPlayerSkin({_npc}, {_p})
+        else:
+            {_skin}.setSkinName(name of {_p}, false)
+        set gravity of {_npc} to false
+        set {-astraSkinCacheNpc::%{_uuid}%} to {_npc}
+        delete {-npc::%{_uuid}%}
+function astraSetDisabled(target: entity, duration: number):
+	set {_targetUUID} to uuid of {_target}
+	set {-Disabled::%{_targetUUID}%} to {_duration}
+	if {_target} is a player:
+		if {_target} is online:
+			if {-AstraDisabledPlayers::*} does not contain {_target}:
+				add {_target} to {-AstraDisabledPlayers::*}
+
+every 1 second:
+	if {-AstraDisabledPlayers::*} is not set:
+		stop
+	loop {-AstraDisabledPlayers::*}:
+		set {_disabledPlayer} to loop-value
+		if {_disabledPlayer} is online:
+			set {_disabledUUID} to uuid of {_disabledPlayer}
+			if {-Disabled::%{_disabledUUID}%} is set:
+				if {-Disabled::%{_disabledUUID}%} > 0:
+					remove 1 from {-Disabled::%{_disabledUUID}%}
+				if {-Disabled::%{_disabledUUID}%} <= 0:
+					set {-Disabled::%{_disabledUUID}%} to 0
+					remove {_disabledPlayer} from {-AstraDisabledPlayers::*}
+			else:
+				set {-Disabled::%{_disabledUUID}%} to 0
+				remove {_disabledPlayer} from {-AstraDisabledPlayers::*}
+		else:
+			remove {_disabledPlayer} from {-AstraDisabledPlayers::*}
+
+function astraGlowEntry(target: entity) :: text:
+	set {_handle} to {_target}.getHandle()
+	return {_handle}.getScoreboardName()
+
+function astraSpookedName(target: entity) :: text:
+	if {_target} is a player:
+		return name of {_target}
+	set {_name} to "%type of {_target}%"
+	replace all "_" in {_name} with " "
+	return {_name}
+
+function astraEnsureViewerGlowTeam(viewer: player) :: object:
+	set {_viewerUUID} to uuid of {_viewer}
+	if {-AstraGlowViewerTeam::%{_viewerUUID}%} is not set:
+		if {-AstraGlowViewerTeamCounter} is not set:
+			set {-AstraGlowViewerTeamCounter} to 0
+		add 1 to {-AstraGlowViewerTeamCounter}
+		set {_teamName} to "AGV%{-AstraGlowViewerTeamCounter}%"
+		set {_board} to new Scoreboard()
+		set {_team} to {_board}.addPlayerTeam({_teamName})
+		set {_purple} to ChatFormatting.valueOf("DARK_PURPLE")
+		{_team}.setColor({_purple})
+		set {-AstraGlowViewerTeam::%{_viewerUUID}%} to {_team}
+		delete {-AstraGlowViewerTeamSent::%{_viewerUUID}%}
+	return {-AstraGlowViewerTeam::%{_viewerUUID}%}
+
+function astraSendViewerGlowTeam(viewer: player):
+	set {_team} to astraEnsureViewerGlowTeam({_viewer})
+	set {_teamPacket} to ClientboundSetPlayerTeamPacket.createAddOrModifyPacket({_team}, true)
+	{_viewer}.getHandle().connection.send({_teamPacket})
+	set {-AstraGlowViewerTeamSent::%uuid of {_viewer}%} to true
+
+function astraGlowPacket(target: entity, glowing: boolean) :: object:
+	set {_handle} to {_target}.getHandle()
+	set {_accessor} to {-AstraGlowSharedFlagsAccessor}
+	if {_accessor} is not set:
+		set {_flagsField} to Entity.class.getDeclaredField("DATA_SHARED_FLAGS_ID")
+		{_flagsField}.setAccessible(true)
+		set {_accessor} to {_flagsField}.get(null)
+		set {-AstraGlowSharedFlagsAccessor} to {_accessor}
+	set {_flagsObject} to {_handle}.getEntityData().get({_accessor})
+	set {_flags} to {_flagsObject}.intValue()
+
+	if {_flags} < 0:
+		add 256 to {_flags}
+
+	set {_glowFlag} to mod(floor({_flags} / 64), 2)
+	set {_shouldGlow} to false
+	if {_glowing} is true:
+		set {_shouldGlow} to true
+	else if {_target}.isGlowing() is true:
+		set {_shouldGlow} to true
+	if {_shouldGlow} is true:
+		if {_glowFlag} is 0:
+			add 64 to {_flags}
+	else:
+		if {_glowFlag} is 1:
+			remove 64 from {_flags}
+
+	if {_flags} > 127:
+		remove 256 from {_flags}
+
+	set {_byteValue} to Byte.valueOf("%{_flags}%")
+	set {_values} to new ArrayList()
+	set {_value} to new DataValue(0, EntityDataSerializers.BYTE, {_byteValue})
+	{_values}.add({_value})
+	return new ClientboundSetEntityDataPacket({_target}.getEntityId(), {_values})
+
+function astraViewerAuthorized(owner: player, viewer: player) :: boolean:
+	if uuid of {_viewer} is uuid of {_owner}:
+		return true
+	if IsTrusted({_owner}, {_viewer}) is true:
+		return true
+	return false
+
+function astraApplyViewerGlow(ownerUUID: text, target: entity, viewer: player):
+	set {_targetUUID} to "%uuid of {_target}%"
+	set {_viewerUUID} to uuid of {_viewer}
+	set {_entry} to astraGlowEntry({_target})
+	set {_team} to astraEnsureViewerGlowTeam({_viewer})
+
+	if {-AstraGlowViewerTeamSent::%{_viewerUUID}%} is not true:
+		astraSendViewerGlowTeam({_viewer})
+
+	if {-AstraGlowMembership::%{_viewerUUID}%::%{_targetUUID}%} is not true:
+		set {_joinPacket} to ClientboundSetPlayerTeamPacket.createPlayerPacket({_team}, {_entry}, ClientboundSetPlayerTeamPacket.Action.ADD)
+		{_viewer}.getHandle().connection.send({_joinPacket})
+		set {-AstraGlowMembership::%{_viewerUUID}%::%{_targetUUID}%} to true
+
+	set {_glowPacket} to astraGlowPacket({_target}, true)
+	{_viewer}.getHandle().connection.send({_glowPacket})
+
+function astraRemoveViewerGlow(target: entity, viewer: player):
+	set {_targetUUID} to "%uuid of {_target}%"
+	set {_viewerUUID} to uuid of {_viewer}
+	set {_team} to astraEnsureViewerGlowTeam({_viewer})
+	set {_entry} to astraGlowEntry({_target})
+
+	if {-AstraGlowMembership::%{_viewerUUID}%::%{_targetUUID}%} is true:
+		set {_leavePacket} to ClientboundSetPlayerTeamPacket.createPlayerPacket({_team}, {_entry}, ClientboundSetPlayerTeamPacket.Action.REMOVE)
+		{_viewer}.getHandle().connection.send({_leavePacket})
+		delete {-AstraGlowMembership::%{_viewerUUID}%::%{_targetUUID}%}
+
+	set {_glowPacket} to astraGlowPacket({_target}, false)
+	{_viewer}.getHandle().connection.send({_glowPacket})
+
+function astraAddGlowSource(ownerUUID: text, target: entity, viewer: player):
+	set {_targetUUID} to "%uuid of {_target}%"
+	set {_viewerUUID} to uuid of {_viewer}
+	if {-AstraGlowSources::%{_targetUUID}%::%{_viewerUUID}%::*} does not contain {_ownerUUID}:
+		add {_ownerUUID} to {-AstraGlowSources::%{_targetUUID}%::%{_viewerUUID}%::*}
+	astraApplyViewerGlow({_ownerUUID}, {_target}, {_viewer})
+
+function astraRemoveGlowSource(ownerUUID: text, targetUUID: text, target: entity, viewer: player):
+	set {_viewerUUID} to uuid of {_viewer}
+	if {-AstraGlowSources::%{_targetUUID}%::%{_viewerUUID}%::*} contains {_ownerUUID}:
+		remove {_ownerUUID} from {-AstraGlowSources::%{_targetUUID}%::%{_viewerUUID}%::*}
+	if {-AstraGlowSources::%{_targetUUID}%::%{_viewerUUID}%::*} is not set:
+		astraRemoveViewerGlow({_target}, {_viewer})
+
+function astraEndAstralTag(ownerUUID: text, targetUUID: text, target: entity):
+	remove {_ownerUUID} from {-AstraGlowTagOwners::%{_targetUUID}%::*}
+
+	loop all players:
+		set {_viewer} to loop-player
+		astraRemoveGlowSource({_ownerUUID}, {_targetUUID}, {_target}, {_viewer})
+
+	if {-AstraGlowTagOwners::%{_targetUUID}%::*} is not set:
+		set {_entry} to astraGlowEntry({_target})
+		loop all players:
+			set {_viewer} to loop-player
+			if {-AstraGlowMembership::%uuid of {_viewer}%::%{_targetUUID}%} is true:
+				astraRemoveViewerGlow({_target}, {_viewer})
+		delete {-AstraGlowOriginalState::%{_targetUUID}%}
+
+right click on entity:
+	if {-AstralProjection::%player's uuid%} is true:
+		if player's gamemode is spectator:
+			set {_target} to target entity of player
+			if {_target} is not set:
+				stop
+
+			set {_targetUUID} to "%uuid of {_target}%"
+			set {_ownerUUID} to "%uuid of player%"
+
+			if {_target} is invisible:
+				send "<##A01FFF>🔮 <##B8FFFB>Tagged &k???" to player
+			else if {_target} is a player:
+				send "<##A01FFF>🔮 <##B8FFFB>Tagged %name of {_target}%" to player
+			else:
+				send "<##A01FFF>🔮 <##B8FFFB>Tagged %astraSpookedName({_target})%" to player
+
+			set {-AstraTagged::%{_ownerUUID}%::%{_targetUUID}%} to {_target}
+			if {-AstraTagOwners::*} does not contain player:
+				add player to {-AstraTagOwners::*}
+			set {-AstraTaggedAt::%{_ownerUUID}%::%{_targetUUID}%} to now
+
+			if {-AstraGlowTagOwners::%{_targetUUID}%::*} is not set:
+				set {-AstraGlowOriginalState::%{_targetUUID}%} to {_target}.isGlowing()
+			if {-AstraGlowTagOwners::%{_targetUUID}%::*} does not contain {_ownerUUID}:
+				add {_ownerUUID} to {-AstraGlowTagOwners::%{_targetUUID}%::*}
+
+			loop all players:
+				if astraViewerAuthorized(player, loop-player) is true:
+					astraAddGlowSource({_ownerUUID}, {_target}, loop-player)
+
+every 4 ticks:
+	if {-AstraTagOwners::*} is not set:
+		stop
+	loop {-AstraTagOwners::*}:
+		set {_owner} to loop-value
+		if {_owner} is online:
+			set {_ownerUUID} to uuid of {_owner}
+			loop {-AstraTagged::%{_ownerUUID}%::*}:
+				set {_target} to loop-value-2
+				if {_target} is not set:
+					stop loop
+				set {_targetUUID} to "%uuid of {_target}%"
+				if {_target} is not alive:
+					astraEndAstralTag({_ownerUUID}, {_targetUUID}, {_target})
+					delete {-AstraTagged::%{_ownerUUID}%::%{_targetUUID}%}
+					delete {-AstraTaggedAt::%{_ownerUUID}%::%{_targetUUID}%}
+				else if difference between now and {-AstraTaggedAt::%{_ownerUUID}%::%{_targetUUID}%} is greater than 20 seconds:
+					astraEndAstralTag({_ownerUUID}, {_targetUUID}, {_target})
+					delete {-AstraTagged::%{_ownerUUID}%::%{_targetUUID}%}
+					delete {-AstraTaggedAt::%{_ownerUUID}%::%{_targetUUID}%}
+				else:
+					loop all players:
+						set {_viewer} to loop-player
+						if astraViewerAuthorized({_owner}, {_viewer}) is true:
+							astraAddGlowSource({_ownerUUID}, {_target}, {_viewer})
+						else:
+							astraRemoveGlowSource({_ownerUUID}, {_targetUUID}, {_target}, {_viewer})
+		else:
+			remove {_owner} from {-AstraTagOwners::*}
+
+left click:
+	if player's gamemode is not spectator:
+		if {-Unbounded::%player's uuid%} is not true:
+			if {-AstralProjection::%player's uuid%} is not true:
+				if isDisabled(player) is not true:
+					if isWieldingGemOrGold(player's held item, "astra") is true:
+						if getTier(player's held item) is 2:
+							if gemNotBroken(player's held item) is true:
+								if {-Daggers::%player's uuid%} is not true:
+									if canUsePower("Daggers::%uuid of player%") is true:
+										send "<##A01FFF>🔮 <##B8FFFB>You have used <##c7c7c7>Phantom Daggers" to player
+										set {_uuid} to uuid of player
+										set {-daggersBossBar::%{_uuid}%} to boss bar with id "%{_uuid}%sdaggers" with title "Daggers" with color aqua with progress 100
+										set bar progress of {-daggersBossBar::%{_uuid}%} to 100
+										set bar style of {-daggersBossBar::%{_uuid}%} to solid bar
+										add player to bossbar players of {-daggersBossBar::%{_uuid}%}
+										set {-daggerAmount::%player's uuid%} to 5
+										set {-Daggering} to player
+										set {-Daggers::%player's uuid%} to true
+										if {-AstraDaggerPlayers::*} does not contain player:
+											add player to {-AstraDaggerPlayers::*}
+										set {-ShotDagger5::%player's uuid%} to false
+										set {-ShotDagger4::%player's uuid%} to false
+										set {-ShotDagger3::%player's uuid%} to false
+										set {-ShotDagger2::%player's uuid%} to false
+										set {-ShotDagger1::%player's uuid%} to false
+										spawn armor stand at location of player with nbt compound from "{Marker:1b,Invisible:1b,Tags:""%player%dag1"",ArmorItems:[{},{},{},{id:nautilus_shell,tag:{CustomModelData:230},Count:1}],ArmorDropChances:[0f,0f,0f,0f]}"
+										set {-Dagger1::%player's uuid%} to last spawned armor stand
+										set helmet of {-Dagger1::%player's uuid%} to nautilus shell with custom model data 230 with enchantment glint
+										make {-Dagger1::%player's uuid%} invulnerable
+										make {-Dagger1::%player's uuid%} invisible
+										{-Dagger1::%player's uuid%}.addScoreboardTag("astra_phantom_dagger_display")
+										spawn armor stand at location of player with nbt compound from "{Marker:1b,Invisible:1b,Tags:""%player%dag2"",ArmorItems:[{},{},{},{id:nautilus_shell,tag:{CustomModelData:230},Count:1}],ArmorDropChances:[0f,0f,0f,0f]}"
+										set {-Dagger2::%player's uuid%} to last spawned armor stand
+										set helmet of {-Dagger2::%player's uuid%} to nautilus shell with custom model data 230 with enchantment glint
+										make {-Dagger2::%player's uuid%} invulnerable
+										make {-Dagger2::%player's uuid%} invisible
+										{-Dagger2::%player's uuid%}.addScoreboardTag("astra_phantom_dagger_display")
+										spawn armor stand at location of player with nbt compound from "{Marker:1b,Invisible:1b,Tags:""%player%dag3"",ArmorItems:[{},{},{},{id:nautilus_shell,tag:{CustomModelData:230},Count:1}],ArmorDropChances:[0f,0f,0f,0f]}"
+										set {-Dagger3::%player's uuid%} to last spawned armor stand
+										set helmet of {-Dagger3::%player's uuid%} to nautilus shell with custom model data 230 with enchantment glint
+										make {-Dagger3::%player's uuid%} invulnerable
+										make {-Dagger3::%player's uuid%} invisible
+										{-Dagger3::%player's uuid%}.addScoreboardTag("astra_phantom_dagger_display")
+										spawn armor stand at location of player with nbt compound from "{Marker:1b,Invisible:1b,Tags:""%player%dag4"",ArmorItems:[{},{},{},{id:nautilus_shell,tag:{CustomModelData:230},Count:1}],ArmorDropChances:[0f,0f,0f,0f]}"
+										set {-Dagger4::%player's uuid%} to last spawned armor stand
+										set helmet of {-Dagger4::%player's uuid%} to nautilus shell with custom model data 230 with enchantment glint
+										make {-Dagger4::%player's uuid%} invulnerable
+										make {-Dagger4::%player's uuid%} invisible
+										{-Dagger4::%player's uuid%}.addScoreboardTag("astra_phantom_dagger_display")
+										spawn armor stand at location of player with nbt compound from "{Marker:1b,Invisible:1b,Tags:""%player%dag5"",ArmorItems:[{},{},{},{id:nautilus_shell,tag:{CustomModelData:230},Count:1}],ArmorDropChances:[0f,0f,0f,0f]}"
+										set {-Dagger5::%player's uuid%} to last spawned armor stand
+										set helmet of {-Dagger5::%player's uuid%} to nautilus shell with custom model data 230 with enchantment glint
+										make {-Dagger5::%player's uuid%} invulnerable
+										make {-Dagger5::%player's uuid%} invisible
+										{-Dagger5::%player's uuid%}.addScoreboardTag("astra_phantom_dagger_display")
+								else if {-daggercooldown::%player's uuid%} is false:
+									if {-Daggers::%player's uuid%} is true:
+										play sound "item.trident.throw" at player
+										set {-daggercooldown::%player's uuid%} to true
+										if {-daggerAmount::%player's uuid%} is 5:
+											remove 1 from {-daggerAmount::%player's uuid%}
+											set {-ShotDagger5::%player's uuid%} to true
+											kill {-Dagger5::%player's uuid%}
+											Dagger5(player)
+										else if {-daggerAmount::%player's uuid%} is 4:
+											remove 1 from {-daggerAmount::%player's uuid%}
+											set {-ShotDagger3::%player's uuid%} to true
+											kill {-Dagger3::%player's uuid%}
+											Dagger3(player)
+										else if {-daggerAmount::%player's uuid%} is 3:
+											remove 1 from {-daggerAmount::%player's uuid%}
+											set {-ShotDagger1::%player's uuid%} to true
+											kill {-Dagger1::%player's uuid%}
+											Dagger1(player)
+										else if {-daggerAmount::%player's uuid%} is 2:
+											remove 1 from {-daggerAmount::%player's uuid%}
+											set {-ShotDagger2::%player's uuid%} to true
+											kill {-Dagger2::%player's uuid%}
+											Dagger2(player)
+										else if {-daggerAmount::%player's uuid%} is 1:
+											remove 1 from {-daggerAmount::%player's uuid%}
+											set {-ShotDagger4::%player's uuid%} to true
+											kill {-Dagger4::%player's uuid%}
+											Dagger4(player)
+											set {-Daggers::%player's uuid%} to false
+											remove player from bossbar players of {-daggersBossBar::%uuid of player%}
+											if getEnergy(player's held item) is 1:
+												blissSetcooldown("Daggers::%uuid of player%", toMilliseconds(1, 50), player)
+											if getEnergy(player's held item) is 2:
+												blissSetcooldown("Daggers::%uuid of player%", toMilliseconds(1, 45), player)
+											if getEnergy(player's held item) is 3:
+												blissSetcooldown("Daggers::%uuid of player%", toMilliseconds(1, 40), player)
+											if getEnergy(player's held item) is 4:
+												blissSetcooldown("Daggers::%uuid of player%", toMilliseconds(1, 35), player)
+											if getEnergy(player's held item) > 4:
+												blissSetcooldown("Daggers::%uuid of player%", toMilliseconds(1, 30), player)
+											if isGoldGem(player's held item) is true:
+												blissSetcooldown("Daggers::%uuid of player%", toMilliseconds(1, 30), player)
+											delete {-Daggering}
+										wait 10 ticks
+										set {-daggercooldown::%player's uuid%} to false
+
+on join:
+	delete {-AstraGlowViewerTeamSent::%uuid of player%}
+	delete {-AstraGlowMembership::%uuid of player%::*}
+	wait 2 ticks
+	if {-AstraGlowViewerTeam::%uuid of player%} is set:
+		astraSendViewerGlowTeam(player)
+
+on respawn:
+	delete {-AstraGlowViewerTeamSent::%uuid of player%}
+	delete {-AstraGlowMembership::%uuid of player%::*}
+	wait 2 ticks
+	if {-AstraGlowViewerTeam::%uuid of player%} is set:
+		astraSendViewerGlowTeam(player)
+
+on player start spectating:
+	if {-AstralProjection::%player's uuid%} is true:
+		if {AstraNemGem::%player's uuid%} is true:
+			set {_NemGemSpook} to true
+		else:
+			if isWieldingGemOrGold(player's held item, "astra") is true:
+				if getTier(player's held item) is 2:
+					if gemNotBroken(player's held item) is true:
+						set {_NemGemSpook} to true
+
+		if {_NemGemSpook} is true:
+			set {_target} to spectator target of player
+			if {_target} is not set:
+				stop
+			if {_target} is invisible:
+				send "<##A01FFF>🔮 <##B8FFFB>Spooked &e&k??? <##B8FFFB>for &e10s" to player
+			else:
+				send "<##A01FFF>🔮 <##B8FFFB>Spooked &e%astraSpookedName({_target})% <##B8FFFB>for &e10s" to player
+			if player is invisible:
+				send "<##A01FFF>🔮 <##B8FFFB>You have been Spooked by &e%player% <##B8FFFB>for &e10 &7seconds" to {_target}
+			else:
+				send "<##A01FFF>🔮 <##B8FFFB>You have been Spooked by &e%player% <##B8FFFB>for &e10 &7seconds" to {_target}
+			apply darkness to {_target} for 10 seconds
+			play sound "entity.warden.nearby_closer" with volume 20 and pitch 0.5 at {_target}
+			astraSetDisabled({_target}, 10)
+			teleport player to {-Loc::%player's uuid%}
+			set player's gamemode to survival
+			astraReturnProjectionNpc(player)
+			set {-AstralProjection::%player's uuid%} to false
+			remove player from {-AstraProjectionPlayers::*}
+			delete {-AstraProjectionTicks::%player's uuid%}
+			reset world border of player
+			if {dragongames::%player's uuid%} is true:
+				DragonGamesBorder(player, 1000)
+			if {AstraNemGem::%player's uuid%} is true:
+				blissSetcooldown("Astral::%uuid of player%", toMilliseconds(4, 45), player)
+			else:
+				if getEnergy(player's held item) is 1:
+					blissSetcooldown("Astral::%uuid of player%", toMilliseconds(6, 30), player)
+				if getEnergy(player's held item) is 2:
+					blissSetcooldown("Astral::%uuid of player%", toMilliseconds(5, 45), player)
+				if getEnergy(player's held item) is 3:
+					blissSetcooldown("Astral::%uuid of player%", toMilliseconds(4, 30), player)
+				if getEnergy(player's held item) is 4:
+					blissSetcooldown("Astral::%uuid of player%", toMilliseconds(3, 45), player)
+				if getEnergy(player's held item) is 5:
+					blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 30), player)
+				if isGoldGem(player's held item) is true:
+					blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 30), player)
+
+right click on entity:
+	if player's gamemode is not spectator:
+		if isDisabled(player) is not true:
+			if isWieldingGemOrGold(player's held item, "astra") is true:
+				if getTier(player's held item) is 2:
+					if gemNotBroken(player's held item) is true:
+						if canUsePower("Astral::%uuid of player%") is true:
+							send "<##A01FFF>🔮 <##B8FFFB>You have activated &7Astral Void" to player
+							If getEnergy(player's held item) is 1:
+								blissSetcooldown("Astral::%uuid of player%", toMilliseconds(3, 0), player)
+							If getEnergy(player's held item) is 2:
+								blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 50), player)
+							If getEnergy(player's held item) is 3:
+								blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 40), player)
+							If getEnergy(player's held item) is 4:
+								blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 35), player)
+							If getEnergy(player's held item) > 4:
+								blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 30), player)
+							If isGoldGem(player's held item) is true:
+								blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 30), player)
+							set {_loc} to (target entity of player)'s location
+							set {-AstraVoidLoc::%player's uuid%} to {_loc}
+							set {-AstraVoidTicks::%player's uuid%} to 600
+							if {-AstraVoidPlayers::*} does not contain player:
+								add player to {-AstraVoidPlayers::*}
+							loop all players within 8 blocks of {_loc}:
+								if loop-player is not player:
+									if IsTrusted(player, loop-player) is not true:
+										astraSetDisabled(loop-player, 2)
+								domeparticles({_loc}, 7, 1)
+
+every 10 ticks:
+	if {-AstraVoidPlayers::*} is not set:
+		stop
+	loop {-AstraVoidPlayers::*}:
+		set {_voidOwner} to loop-value
+		if {_voidOwner} is online:
+			set {_perfUUIDvoidOwner} to uuid of {_voidOwner}
+			if {-AstraVoidTicks::%{_perfUUIDvoidOwner}%} is greater than 0:
+				remove 10 from {-AstraVoidTicks::%{_perfUUIDvoidOwner}%}
+				set {_loc} to {-AstraVoidLoc::%{_perfUUIDvoidOwner}%}
+				if {_loc} is set:
+					loop all players within 8 blocks of {_loc}:
+						if loop-player is not {_voidOwner}:
+							if IsTrusted({_voidOwner}, loop-player) is not true:
+								astraSetDisabled(loop-player, 2)
+					domeparticles({_loc}, 7, 1)
+			else:
+				delete {-AstraVoidTicks::%{_perfUUIDvoidOwner}%}
+				delete {-AstraVoidLoc::%{_perfUUIDvoidOwner}%}
+				remove {_voidOwner} from {-AstraVoidPlayers::*}
+		else:
+			delete {-AstraVoidTicks::%{_voidOwner}'s uuid%}
+			delete {-AstraVoidLoc::%{_voidOwner}'s uuid%}
+			remove {_voidOwner} from {-AstraVoidPlayers::*}
+
+on npc left click:
+	loop all players:
+		set {_perfLoopUUID} to uuid of loop-player
+		if {-npc::%{_perfLoopUUID}%} is event-npc:
+			if {-AstralProjection::%{_perfLoopUUID}%} is true:
+				if loop-player's gamemode is spectator:
+					set loop-player's gamemode to survival
+					set {-AstralProjection::%{_perfLoopUUID}%} to false
+					remove loop-player from {-AstraProjectionPlayers::*}
+					delete {-AstraProjectionTicks::%{_perfLoopUUID}%}
+					teleport loop-player to event-npc
+					astraReturnProjectionNpc(loop-player)
+					loop all items in loop-player's inventory:
+						if IsGem(loop-value-2) is true:
+							if getEnergy(loop-value-2) is 1:
+								blissSetcooldown("Astral::%{_perfLoopUUID}%", toMilliseconds(2, 50), loop-player)
+							if getEnergy(loop-value-2) is 2:
+								blissSetcooldown("Astral::%{_perfLoopUUID}%", toMilliseconds(2, 45), loop-player)
+							if getEnergy(loop-value-2) is 3:
+								blissSetcooldown("Astral::%{_perfLoopUUID}%", toMilliseconds(2, 40), loop-player)
+							if getEnergy(loop-value-2) is 4:
+								blissSetcooldown("Astral::%{_perfLoopUUID}%", toMilliseconds(2, 35), loop-player)
+							if getEnergy(loop-value-2) > 4:
+								blissSetcooldown("Astral::%{_perfLoopUUID}%", toMilliseconds(2, 30), loop-player)
+					reset world border of loop-player
+					if {dragongames::%{_perfLoopUUID}%} is true:
+						DragonGamesBorder(loop-player, 1000)
+
+every 1 tick:
+	if {-AstraProjectionPlayers::*} is not set:
+		stop
+	loop {-AstraProjectionPlayers::*}:
+		set {_projectionPlayer} to loop-value
+		if {_projectionPlayer} is online:
+			set {_perfUUIDprojectionPlayer} to uuid of {_projectionPlayer}
+			if {-AstralProjection::%{_perfUUIDprojectionPlayer}%} is true:
+				if {_projectionPlayer}'s gamemode is spectator:
+					astraParticles({_projectionPlayer})
+			else:
+				remove {_projectionPlayer} from {-AstraProjectionPlayers::*}
+				delete {-AstraProjectionTicks::%{_perfUUIDprojectionPlayer}%}
+		else:
+			remove {_projectionPlayer} from {-AstraProjectionPlayers::*}
+			delete {-AstraProjectionTicks::%{_projectionPlayer}'s uuid%}
+
+every 5 ticks:
+	if {-AstraProjectionPlayers::*} is not set:
+		stop
+	loop {-AstraProjectionPlayers::*}:
+		set {_projectionPlayer} to loop-value
+		if {_projectionPlayer} is online:
+			set {_perfUUIDprojectionPlayer} to uuid of {_projectionPlayer}
+			if {-AstralProjection::%{_perfUUIDprojectionPlayer}%} is true:
+				if {_projectionPlayer}'s gamemode is not spectator:
+					reset world border of {_projectionPlayer}
+					if {dragongames::%{_perfUUIDprojectionPlayer}%} is true:
+						DragonGamesBorder({_projectionPlayer}, 1000)
+			else:
+				remove {_projectionPlayer} from {-AstraProjectionPlayers::*}
+				delete {-AstraProjectionTicks::%{_perfUUIDprojectionPlayer}%}
+		else:
+			remove {_projectionPlayer} from {-AstraProjectionPlayers::*}
+			delete {-AstraProjectionTicks::%{_projectionPlayer}'s uuid%}
+
+every 10 ticks:
+	if {-AstraProjectionPlayers::*} is not set:
+		stop
+	loop {-AstraProjectionPlayers::*}:
+		set {_projectionPlayer} to loop-value
+		if {_projectionPlayer} is online:
+			set {_projectionUUID} to uuid of {_projectionPlayer}
+			if {-AstralProjection::%{_projectionUUID}%} is true:
+				if {-AstraProjectionTicks::%{_projectionUUID}%} is not set:
+					set {-AstraProjectionTicks::%{_projectionUUID}%} to 72000
+				remove 10 from {-AstraProjectionTicks::%{_projectionUUID}%}
+				if {-AstraProjectionTicks::%{_projectionUUID}%} is less than or equal to 0:
+					astraFinishProjection({_projectionPlayer})
+				else:
+					set {_loc} to location of {_projectionPlayer}
+					set {_currentBlock} to block at {_loc}
+					if {_currentBlock} is not air:
+						if {_currentBlock} is not water:
+							apply blindness 4 to {_projectionPlayer} for 2 seconds
+			else:
+				remove {_projectionPlayer} from {-AstraProjectionPlayers::*}
+				delete {-AstraProjectionTicks::%{_projectionUUID}%}
+		else:
+			remove {_projectionPlayer} from {-AstraProjectionPlayers::*}
+			delete {-AstraProjectionTicks::%{_projectionUUID}%}
+
+function astraParticles(p: player):
+	set {_astra.ghost.idk.%{_p}%} to location 1.2 metres above and 0.5 metres forward and 0.5 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location 1.2 metres above and -0.5 metres forward and -0.5 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location 1.2 metres above and -0.5 metres forward and 0.5 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location 1.2 metres above and 0.5 metres forward and -0.5 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location 0.4 metres above and 0.3 metres forward and 0.3 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location 0.4 metres above and -0.3 metres forward and -0.3 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location 0.4 metres above and -0.3 metres forward and 0.3 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location 0.4 metres above and 0.3 metres forward and -0.3 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location 1.6 metres above and 0.3 metres forward and 0.3 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location 1.6 metres above and -0.3 metres forward and -0.3 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location 1.6 metres above and -0.3 metres forward and 0.3 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location 1.6 metres above and 0.3 metres forward and -0.3 metres left {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+	set {_astra.ghost.idk.%{_p}%} to location at {_p}
+	draw 1 dust using dustOption(rgb(106, 11, 184), 1) at {_astra.ghost.idk.%{_p}%} with extra 0 with force
+
+function astraEquip(n: object, p: player):
+	if {_n}.isSpawned() is true:
+		set {_ent} to {_n}.getEntity()
+		set helmet of {_ent} to helmet of {_p}
+		set chestplate of {_ent} to chestplate of {_p}
+		set leggings of {_ent} to leggings of {_p}
+		set boots of {_ent} to boots of {_p}
+		set tool of {_ent} to tool of {_p}
+		set offhand tool of {_ent} to offhand tool of {_p}
+
+function setPersonalBorder(player: player, radius: number = 50, warning: number = 5, buffer: number = 10):
+	set worldborder of {_player} to a virtual worldborder:
+		set worldborder radius to {_radius}
+		set world border center of event-worldborder to location of {_player}
+		set worldborder warning distance of event-worldborder to {_warning}
+		set world border damage buffer of event-worldborder to {_buffer}
+
+on join:
+	astraEnsureNpcCache(player)
+	if {-AstralProjection::%player's uuid%} is true:
+		if player's gamemode is spectator:
+			set player's gamemode to survival
+			set {-AstralProjection::%player's uuid%} to false
+			remove player from {-AstraProjectionPlayers::*}
+			delete {-AstraProjectionTicks::%player's uuid%}
+			teleport player to {-Loc::%player's uuid%}
+			set {_npc} to {-npc::%player's uuid%}
+			loop all items in player's inventory:
+				if IsGem(loop-item) is true:
+					if getEnergy(loop-item) is 1:
+						blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 50), player)
+					if getEnergy(loop-item) is 2:
+						blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 45), player)
+					if getEnergy(loop-item) is 3:
+						blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 40), player)
+					if getEnergy(loop-item) is 4:
+						blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 35), player)
+					if getEnergy(loop-item) > 4:
+						blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 30), player)
+			if isGoldGem(player's held item) is true:
+				blissSetcooldown("Astral::%uuid of player%", toMilliseconds(2, 30), player)
+			astraReturnProjectionNpc(player)
+			reset world border of player
+			if {dragongames::%player's uuid%} is true:
+				DragonGamesBorder(player, 1000)
+
+function astraFinishProjection(p: player):
+	set {_uuid} to uuid of {_p}
+	set {_npc} to {-npc::%{_uuid}%}
+	set {_p}'s gamemode to survival
+	set {-AstralProjection::%{_uuid}%} to false
+	remove {_p} from {-AstraProjectionPlayers::*}
+	delete {-AstraProjectionTicks::%{_uuid}%}
+	teleport {_p} to {-Loc::%{_uuid}%}
+	loop all items in {_p}'s inventory:
+		if IsGem(loop-item) is true:
+			if getEnergy(loop-item) is 1:
+				blissSetcooldown("Astral::%{_uuid}%", toMilliseconds(2, 50), {_p})
+			if getEnergy(loop-item) is 2:
+				blissSetcooldown("Astral::%{_uuid}%", toMilliseconds(2, 45), {_p})
+			if getEnergy(loop-item) is 3:
+				blissSetcooldown("Astral::%{_uuid}%", toMilliseconds(2, 40), {_p})
+			if getEnergy(loop-item) is 4:
+				blissSetcooldown("Astral::%{_uuid}%", toMilliseconds(2, 35), {_p})
+			if getEnergy(loop-item) > 4:
+				blissSetcooldown("Astral::%{_uuid}%", toMilliseconds(2, 30), {_p})
+	if isGoldGem({_p}'s held item) is true:
+		blissSetcooldown("Astral::%{_uuid}%", toMilliseconds(2, 30), {_p})
+	reset world border of {_p}
+	if {_npc} is set:
+		astraReturnProjectionNpc({_p})
+	if {dragongames::%{_uuid}%} is true:
+		DragonGamesBorder({_p}, 1000)
+	send "<##A01FFF>🔮 <##B8FFFB>Your <##C7C7C7>Astral Projection <##B8FFFB>has ended" to {_p}
+
+on right click:
+	if clicked block is not set:
+		if isDisabled(player) is not true:
+			if isWieldingGemOrGold(player's held item, "astra") is true:
+				if getTier(player's held item) is 2:
+					if gemNotBroken(player's held item) is true:
+						if canUsePower("Astral::%uuid of player%") is true:
+							if {-AstralProjection::%player's uuid%} is not true:
+								if getEnergy(player's held item) > 0:
+									blissSetcooldown("Astral::%uuid of player%", toMilliseconds(7, 45), player)
+								if getEnergy(player's held item) > 2:
+									blissSetcooldown("Astral::%uuid of player%", toMilliseconds(5, 45), player)
+								if getEnergy(player's held item) > 4:
+									blissSetcooldown("Astral::%uuid of player%", toMilliseconds(4, 45), player)
+								if getEnergy(player's held item) > 6:
+									blissSetcooldown("Astral::%uuid of player%", toMilliseconds(4, 0), player)
+								if getEnergy(player's held item) > 7:
+									blissSetcooldown("Astral::%uuid of player%", toMilliseconds(3, 45), player)
+								if isGoldGem(player's held item) is true:
+									blissSetcooldown("Astral::%uuid of player%", toMilliseconds(3, 45), player)
+								send "<##A01FFF>🔮 <##B8FFFB>You have activated <##c7c7c7>Astral Projection" to player
+								set {-Loc::%player's uuid%} to location of player
+								set {_uuid} to uuid of player
+								set {_loc} to player's location
+								astraEnsureNpcCache(player)
+								set {_npc} to {-astraSkinCacheNpc::%player's uuid%}
+								if player is not invisible:
+									if {_npc}.getName() is not player.getName():
+										{_npc}.setName(player.getName())
+									set {_skin} to {_npc}.getOrAddTrait(SkinTrait.class)
+									astraApplyPlayerSkin({_npc}, player)
+								else:
+									if {_npc}.getName() is not "§k???":
+										{_npc}.setName("§k???")
+									set {_skin} to {_npc}.getOrAddTrait(SkinTrait.class)
+									if {_skin}.getTexture() is not set:
+										{_skin}.setSkinName("mugm_", true)
+									else if {_skin}.getSkinName() is not "mugm_":
+										{_skin}.setSkinName("mugm_", true)
+								if {_npc}.isSpawned() is true:
+									{_npc}.getEntity().teleport({_loc})
+								else:
+									{_npc}.spawn({_loc})
+								astraEquip({_npc}, player)
+								set {-npc::%player's uuid%} to {_npc}
+								set {-AstralProjection::%player's uuid%} to true
+								set {-AstraProjectionTicks::%player's uuid%} to 72000
+								if {-AstraProjectionPlayers::*} does not contain player:
+									add player to {-AstraProjectionPlayers::*}
+								set gravity of {_npc} to false
+								set player's gamemode to spectator
+								setPersonalBorder(player, 100)
+
+on right click:
+	if handCheck(player's held item) is true:
+		if player's gamemode is not spectator:
+			if isDisabled(player) is not true:
+				if isWieldingGemOrGold(player's offhand item, "astra") is true:
+					if getTier(player's offhand item) is 1 or 2:
+						if gemNotBroken(player's offhand item) is true:
+							if {-DoubleClick::%player's uuid%} is not set:
+								set {-DoubleClick::%player's uuid%} to true
+
+							else:
+								delete {-DoubleClick::%player's uuid%}
+								if canUsePower("Drift::%uuid of player%") is true:
+									if player is not sneaking:
+										set {_uuid} to player's uuid
+										set {-jumpAmount::%{_uuid}%} to 2
+
+										blissSetcooldown("Drift::%uuid of player%", toMilliseconds(0, 36), player)
+
+										apply invisibility to player for 200 ticks
+										send "<##A01FFF>🔮 <##FF686F>You used <##C7C7C7>Dimensional Drift" to player
+
+										summon horse at player
+										set {_horse} to last spawned entity
+										set {-astraHorse::%{_uuid}%} to {_horse}
+
+										make {_horse} invulnerable
+										make {_horse} invisible
+
+										set {_horse}'s movement speed attribute to 0.243
+										set {_horse}'s max health to 53
+
+										set owner of {_horse} to player
+
+										make player ride {_horse}
+										wait 1 tick
+										set {-driftActive::%{_uuid}%} to true
+										delete {-AstraDriftJumpKeyDown::%{_uuid}%}
+										if {-AstraDriftPlayers::*} does not contain player:
+											add player to {-AstraDriftPlayers::*}
+										set {-driftNoFall::%{_uuid}%} to true
+										wait 6 seconds
+										set {-driftActive::%{_uuid}%} to false
+										remove player from {-AstraDriftPlayers::*}
+										remove invisibility from potion effects of player
+										delete {-AstraDriftJumpKeyDown::%{_uuid}%}
+
+										set {_activeHorse} to {-astraHorse::%player's uuid%}
+										if {_activeHorse} is set:
+											if {_activeHorse} is alive:
+												{_activeHorse}.eject()
+												make {_activeHorse} silent
+												kill {_activeHorse}
+											delete {-astraHorse::%player's uuid%}
+
+									wait 5 seconds
+									set {_activeHorse} to {-astraHorse::%player's uuid%}
+									if {_activeHorse} is set:
+										if {_activeHorse} is alive:
+											{_activeHorse}.eject()
+											make {_activeHorse} silent
+											kill {_activeHorse}
+										delete {-astraHorse::%player's uuid%}
+
+function astraControlDriftHorse(p: player, horse: entity):
+	set {_input} to {_p}.getCurrentInput()
+	set {_yaw} to {_p}.getLocation().getYaw()
+	set {_radians} to Math.toRadians({_yaw})
+	set {_sin} to Math.sin({_radians})
+	set {_sin} to 0 - {_sin}
+	set {_cos} to Math.cos({_radians})
+	set {_forward} to new Vector({_sin}, 0, {_cos})
+	set {_left} to {_forward}.clone()
+	{_left}.rotateAroundY(1.57079632679)
+	set {_move} to new Vector(0, 0, 0)
+	if {_input}.isForward() is true:
+		{_move}.add({_forward})
+	if {_input}.isBackward() is true:
+		{_move}.subtract({_forward})
+	if {_input}.isLeft() is true:
+		{_move}.add({_left})
+	if {_input}.isRight() is true:
+		{_move}.subtract({_left})
+	set {_velocity} to {_horse}.getVelocity()
+	if {_move}.lengthSquared() > 0:
+		{_move}.normalize()
+		{_move}.multiply(0.243)
+		{_velocity}.setX({_move}.getX())
+		{_velocity}.setZ({_move}.getZ())
+	else:
+		{_velocity}.setX({_velocity}.getX() * 0.55)
+		{_velocity}.setZ({_velocity}.getZ() * 0.55)
+	{_horse}.setVelocity({_velocity})
+	{_horse}.setRotation({_p}.getLocation().getYaw(), 0)
+
+function astraDriftJump(p: player):
+	set {_uuid} to uuid of {_p}
+	if {-driftActive::%{_uuid}%} is not true:
+		stop
+	if {-Jumping::%{_uuid}%} is true:
+		stop
+	if {-jumpAmount::%{_uuid}%} is not set:
+		stop
+	if {-jumpAmount::%{_uuid}%} <= 0:
+		stop
+	if {_p} is not riding {-astraHorse::%{_uuid}%}:
+		stop
+	set {-Jumping::%{_uuid}%} to true
+	remove 1 from {-jumpAmount::%{_uuid}%}
+	set {_horse} to {-astraHorse::%{_uuid}%}
+	wait 3 ticks
+	if {_p} is not online:
+		stop
+	if {-driftActive::%{_uuid}%} is not true:
+		delete {-Jumping::%{_uuid}%}
+		stop
+	if {_horse} is alive:
+		{_horse}.eject()
+		make {_horse} silent
+		kill {_horse}
+	push {_p} up at speed 0.70
+	push {_p} forward at speed 1.3
+	set {-driftHorseLock::%{_uuid}%} to true
+	wait 8 ticks
+	delete {-driftHorseLock::%{_uuid}%}
+	wait 3 ticks
+	set {-Jumping::%{_uuid}%} to false
+	if {_horse} is alive:
+		{_horse}.eject()
+		kill {_horse}
+
+on PlayerInputEvent:
+	set {_inputPlayer} to event.getPlayer()
+	set {_input} to event.getInput()
+	set {_uuid} to uuid of {_inputPlayer}
+	if {-driftActive::%{_uuid}%} is not true:
+		delete {-AstraDriftJumpKeyDown::%{_uuid}%}
+		stop
+	if {_input}.isJump() is true:
+		if {-AstraDriftJumpKeyDown::%{_uuid}%} is not true:
+			set {-AstraDriftJumpKeyDown::%{_uuid}%} to true
+			if {_inputPlayer} is riding {-astraHorse::%{_uuid}%}:
+				astraDriftJump({_inputPlayer})
+	else:
+		delete {-AstraDriftJumpKeyDown::%{_uuid}%}
+
+every 1 ticks:
+	if {-AstraDriftPlayers::*} is not set:
+		stop
+	loop {-AstraDriftPlayers::*}:
+		set {_driftPlayer} to loop-value
+		if {_driftPlayer} is online:
+			set {_uuid} to uuid of {_driftPlayer}
+			if {-driftActive::%{_uuid}%} is true:
+				if {-jumpAmount::%{_uuid}%} is not set:
+					set {-jumpAmount::%{_uuid}%} to 0
+				set {_horseAlive} to false
+				if {-astraHorse::%{_uuid}%} is set:
+					if {-astraHorse::%{_uuid}%} is alive:
+						set {_horseAlive} to true
+						set {_trackedHorse} to {-astraHorse::%{_uuid}%}
+						if {_driftPlayer} is riding {_trackedHorse}:
+							astraControlDriftHorse({_driftPlayer}, {_trackedHorse})
+				set {_driftStopped} to false
+				if {_horseAlive} is false:
+					if vehicle of {_driftPlayer} is not set:
+						if {_driftPlayer} is on ground:
+							if {-jumpAmount::%{_uuid}%} <= 0:
+								remove invisibility from potion effects of {_driftPlayer}
+								set {-driftActive::%{_uuid}%} to false
+								set {-driftNoFall::%{_uuid}%} to false
+								delete {-Jumping::%{_uuid}%}
+								delete {-driftHorseLock::%{_uuid}%}
+								remove {_driftPlayer} from {-AstraDriftPlayers::*}
+								set {_driftStopped} to true
+							else:
+								if {-Jumping::%{_uuid}%} is not true:
+									delete {-driftHorseLock::%{_uuid}%}
+									summon horse at {_driftPlayer}
+									set {_horse} to last spawned entity
+									if {_horse} is a horse:
+										set {-astraHorse::%{_uuid}%} to {_horse}
+										make {_horse} invulnerable
+										make {_horse} invisible
+										set {_horse}'s movement speed attribute to 0.243
+										set {_horse}'s max health to 53
+										set owner of {_horse} to {_driftPlayer}
+										make {_driftPlayer} ride {_horse}
+									else:
+										remove invisibility from potion effects of {_driftPlayer}
+										set {-driftActive::%{_uuid}%} to false
+										set {-driftNoFall::%{_uuid}%} to false
+										remove {_driftPlayer} from {-AstraDriftPlayers::*}
+										set {_driftStopped} to true
+				if {_driftStopped} is not true:
+					set {_loc} to location 1 block above {_driftPlayer}
+					draw 20 of dust using dustOption(rgb(156, 16, 255), 1) at {_loc} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+			else:
+				remove {_driftPlayer} from {-AstraDriftPlayers::*}
+		else:
+			remove {_driftPlayer} from {-AstraDriftPlayers::*}
+on sneak toggle:
+	if player is riding {-astraHorse::%player's uuid%}:
+		remove invisibility from potion effects of player
+		set {_horse} to {-astraHorse::%player's uuid%}
+		if {_horse} is alive:
+			{_horse}.eject()
+			kill {_horse}
+		set {-driftActive::%player's uuid%} to false
+		set {-driftNoFall::%player's uuid%} to false
+		delete {-jumpAmount::%player's uuid%}
+		delete {-AstraDriftJumpKeyDown::%player's uuid%}
+		delete {-Jumping::%player's uuid%}
+		delete {-driftHorseLock::%player's uuid%}
+		delete {-astraHorse::%player's uuid%}
+		remove player from {-AstraDriftPlayers::*}
+		blissSetcooldown("Drift::%uuid of player%", toMilliseconds(0, 31), player)
+
+on damage:
+	if damage cause is fall:
+		if {-driftNoFall::%victim's uuid%} is true:
+			cancel event
+
+function astraGetAstraEnergy(p: player) :: number:
+	set {_energy} to 5
+	loop all items in {_p}'s inventory:
+		if isGoldGem(loop-item) is true:
+			return 5
+		if isWieldingGemOrGold(loop-item, "astra") is true:
+			set {_energy} to getEnergy(loop-item)
+			if {_energy} > 5:
+				set {_energy} to 5
+			return {_energy}
+	return {_energy}
+
+function astraHauntedGem(p: player) :: text:
+	loop all items in {_p}'s inventory:
+		if isGoldGem(loop-item) is true:
+			return "&x&F&6&C&5&0&0&lɢᴏʟᴅ &x&F&F&D&7&7&3ɢᴇᴍ"
+		set {_gem} to getGem(loop-item)
+		if {_gem} is "astra":
+			return "<##A01FFF>&lᴀsᴛʀᴀ"
+		if {_gem} is "wealth":
+			return "<##0EC912>&lᴡᴇᴀʟᴛʜ"
+		if {_gem} is "puff":
+			return "<##EFEFEF>&lᴘᴜғғ"
+		if {_gem} is "speed":
+			return "<##FEFD17>&lsᴘᴇᴇᴅ"
+		if {_gem} is "life":
+			return "<##FE04B4>&lʟɪғᴇ"
+		if {_gem} is "strength":
+			return "<##F10103>&lѕᴛʀᴇɴɢᴛʜ"
+		if {_gem} is "flux":
+			return "<##5ED7FF>&lғʟᴜx"
+		if {_gem} is "fire":
+			return "<##FE8120>&lғɪʀᴇ"
+	return ""
+
+function astraSetHauntingCooldown(p: player):
+	set {_pUUID} to uuid of {_p}
+	set {_energy} to {-UnboundEnergy::%{_pUUID}%}
+	if {_energy} is not set:
+		set {_energy} to astraGetAstraEnergy({_p})
+	if {_energy} > 5:
+		set {_energy} to 5
+	if {_energy} is 5:
+		blissSetcooldown("Daggers::%{_pUUID}%", toMilliseconds(4, 30), {_p})
+	else if {_energy} is 4:
+		blissSetcooldown("Daggers::%{_pUUID}%", toMilliseconds(5, 0), {_p})
+	else if {_energy} is 3:
+		blissSetcooldown("Daggers::%{_pUUID}%", toMilliseconds(5, 30), {_p})
+	else if {_energy} is 2:
+		blissSetcooldown("Daggers::%{_pUUID}%", toMilliseconds(6, 0), {_p})
+	else:
+		blissSetcooldown("Daggers::%{_pUUID}%", toMilliseconds(6, 30), {_p})
+
+function astraFinishUnbound(p: player, victim: player):
+	set {_pUUID} to uuid of {_p}
+	if {-UnboundFinishing::%{_pUUID}%} is true:
+		stop
+	set {-UnboundFinishing::%{_pUUID}%} to true
+
+	set {-Unbounded::%{_pUUID}%} to false
+	remove {_p} from {-AstraUnboundedPlayers::*}
+	set {_gem} to astraHauntedGem({_victim})
+
+	if {_victim} is online:
+		astraSetDisabled({_victim}, 30)
+		if {_gem} is not "":
+			if {_victim} is invisible:
+				send "<##A01FFF>🔮 <##B8FFFB>You haunted and disabled &e&k???&e's %{_gem}% <##B8FFFB>for &e30s" to {_p}
+			else:
+				send "<##A01FFF>🔮 <##B8FFFB>You haunted and disabled &e%{_victim}%'s %{_gem}% <##B8FFFB>for &e30s" to {_p}
+		else:
+			send "<##A01FFF>🔮 <##B8FFFB>You haunted and disabled &e%{_victim}% <##B8FFFB>for &e30s" to {_p}
+
+	astraSetHauntingCooldown({_p})
+	delete {-UnboundVictim::%{_pUUID}%}
+	delete {-UnboundEnergy::%{_pUUID}%}
+	wait 1 tick
+	delete {-UnboundFinishing::%{_pUUID}%}
+
+on damage:
+	if {-AstraDaggerVictimDamage::%uuid of victim%} is true:
+		stop
+	if {-Daggers::%attacker's uuid%} is not true:
+		if {-AstraDaggerDamage::%attacker's uuid%} is not true:
+			if victim is not attacker:
+				if isDisabled(attacker) is not true:
+					if isWieldingGemOrGold(attacker's held item, "astra") is true:
+						if getTier(attacker's held item) is 2:
+							if gemNotBroken(attacker's held item) is true:
+								if victim is a player:
+									if canUsePower("Daggers::%uuid of attacker%") is true:
+										if {-Unbounded::%attacker's uuid%} is not true:
+											set {-Unbounded::%attacker's uuid%} to true
+											if {-AstraUnboundedPlayers::*} does not contain attacker:
+												add attacker to {-AstraUnboundedPlayers::*}
+											set {-UnboundFinishing::%attacker's uuid%} to false
+											set {-UnboundVictim::%attacker's uuid%} to victim
+											set {-UnboundEnergy::%attacker's uuid%} to astraGetAstraEnergy(attacker)
+											cancel event
+											if victim is not invisible:
+												send "<##A01FFF>🔮 <##B8FFFB>You have used <##C7C7C7>Unbounded <##B8FFFB>on &2%name of victim%" to attacker
+											else:
+												send "<##A01FFF>🔮 <##B8FFFB>You have used <##C7C7C7>Unbounded <##B8FFFB>on &2&k???" to attacker
+											set attacker's gamemode to spectator
+											wait 1 tick
+											if {-Unbounded::%attacker's uuid%} is true:
+												set spectator target of attacker to victim
+									else:
+										set {_message} to getActionBarCooldown("Daggers::%uuid of attacker%")
+										send "<##A01FFF>🔮 <##C7C7C7>Unbounded <##FF686F>is on cooldown for <##A01FFF>%{_message}%" to attacker
+								else:
+									send "<##A01FFF>🔮&c You can only unbound on &eplayers" to attacker
+
+every 1 tick:
+	if {-AstraUnboundedPlayers::*} is not set:
+		stop
+	loop {-AstraUnboundedPlayers::*}:
+		set {_unboundPlayer} to loop-value
+		if {_unboundPlayer} is online:
+			if {-Unbounded::%{_unboundPlayer}'s uuid%} is true:
+				if {_unboundPlayer}'s gamemode is spectator:
+					astraParticles({_unboundPlayer})
+			else:
+				remove {_unboundPlayer} from {-AstraUnboundedPlayers::*}
+		else:
+			remove {_unboundPlayer} from {-AstraUnboundedPlayers::*}
+
+on sneak toggle:
+	if {-Unbounded::%player's uuid%} is true:
+		if player's gamemode is spectator:
+			set {_victim} to {-UnboundVictim::%player's uuid%}
+			if {_victim} is not set:
+				set {-Unbounded::%player's uuid%} to false
+				set player's gamemode to survival
+				stop
+			if {-UnboundFinishing::%player's uuid%} is not true:
+				set {-Unbounded::%player's uuid%} to false
+				set player's gamemode to survival
+				wait 1 tick
+				teleport player to {_victim}
+				astraFinishUnbound(player, {_victim})
+				make 150 of dust using dustOption(rgb(160, 31, 255), 1) at location of player with offset vector(1, 1, 1) with extra 0 with force
+				play sound "entity.enderman.teleport" with volume 2 and pitch 0.7 at player
+
+on player stop spectating:
+	if {-Unbounded::%player's uuid%} is true:
+		set {_victim} to {-UnboundVictim::%player's uuid%}
+		if {_victim} is set:
+			set {-Unbounded::%player's uuid%} to false
+			set player's gamemode to survival
+			wait 1 tick
+			teleport player to {_victim}
+			astraFinishUnbound(player, {_victim})
+		else:
+			set {-Unbounded::%player's uuid%} to false
+			set player's gamemode to survival
+
+on disconnect:
+	if {-AstralProjection::%player's uuid%} is true:
+		astraReturnProjectionNpc(player)
+	remove player from {-AstraProjectionPlayers::*}
+	remove player from {-AstraVoidPlayers::*}
+	remove player from {-AstraDriftPlayers::*}
+	if {-astraHorse::%player's uuid%} is set:
+		set {_driftHorse} to {-astraHorse::%player's uuid%}
+		if {_driftHorse} is alive:
+			{_driftHorse}.eject()
+			make {_driftHorse} silent
+			kill {_driftHorse}
+	delete {-astraHorse::%player's uuid%}
+	set {-driftActive::%player's uuid%} to false
+	set {-driftNoFall::%player's uuid%} to false
+	delete {-jumpAmount::%player's uuid%}
+	delete {-Jumping::%player's uuid%}
+	delete {-driftHorseLock::%player's uuid%}
+	delete {-AstraDriftJumpKeyDown::%player's uuid%}
+	remove player from {-AstraUnboundedPlayers::*}
+	remove player from {-AstraDaggerPlayers::*}
+	remove player from {-AstraTagOwners::*}
+	delete {-AstraProjectionTicks::%player's uuid%}
+	delete {-AstraVoidTicks::%player's uuid%}
+	delete {-AstraVoidLoc::%player's uuid%}
+	if {-Unbounded::%player's uuid%} is true:
+		set {-Unbounded::%player's uuid%} to false
+	delete {-UnboundVictim::%player's uuid%}
+	delete {-UnboundEnergy::%player's uuid%}
+	delete {-UnboundFinishing::%player's uuid%}
+
+on player teleport:
+	if {-Unbounded::%player's uuid%} is true:
+		cancel event
+	if {-AstralProjection::%player's uuid%} is true:
+		if teleport cause is spectate:
+			cancel event
+
+on damage:
+	if {-phasing::%victim's uuid%} is not true:
+		victim is not attacker
+		loop all items in victim's inventory:
+			isWieldingGemOrGold(loop-item, "astra") is true:
+				if getTier(loop-item) is 2:
+					if victim's health < 2:
+						chance of 10%
+						cancel event
+						set {-phasing::%victim's uuid%} to true
+						hide victim
+						wait 10 ticks
+						reveal victim
+						set {-phasing::%victim's uuid%} to false
+						add 1 to progress of the custom advancement "bliss/phase" for victim
+					else:
+						chance of 10%
+						cancel event
+						set {-phasing::%victim's uuid%} to true
+						hide victim
+						wait 10 ticks
+						reveal victim
+						set {-phasing::%victim's uuid%} to false
+				if getTier(loop-item) is 1:
+					if victim's health < 2:
+						chance of 5%
+						cancel event
+						set {-phasing::%victim's uuid%} to true
+						apply invisibility to victim for 10 ticks
+						hide victim
+						wait 10 ticks
+						reveal victim
+						set {-phasing::%victim's uuid%} to false
+						add 1 to progress of the custom advancement "bliss/phase" for victim
+					else:
+						chance of 5%
+						cancel event
+						set {-phasing::%victim's uuid%} to true
+						apply invisibility to victim for 10 ticks
+						hide victim
+						wait 10 ticks
+						reveal victim
+						set {-phasing::%victim's uuid%} to false
+
+on join:
+	if {-Disabled::%player's uuid%} is not set:
+		set {-Disabled::%player's uuid%} to 0
+	else if {-Disabled::%player's uuid%} > 0:
+		if {-AstraDisabledPlayers::*} does not contain player:
+			add player to {-AstraDisabledPlayers::*}
+	reveal player
+
+on damage:
+	if {-phasing::%victim's uuid%} is true:
+		cancel event
+
+on death:
+	if attacker is a player:
+		if isWieldingGemOrGold(attacker's offhand item, "astra") is true:
+			if any:
+				isGoldGem(attacker's offhand item) is true
+				getEnergy(attacker's offhand item) > 2
+			then:
+				if victim is not player:
+					set {_mobLoc} to location of victim
+					set {_mobType} to "%victim%"
+					add {_mobLoc} to {-mobLocs::*}
+					add {_mobType} to {-mobTypes::*}
+
+					loop 60 times:
+						if attacker is within 1 blocks of {_mobLoc}:
+							heal attacker by 2 hearts
+							set attacker's saturation to attacker's saturation + 4
+							set {_index} to 0
+							loop {-mobLocs::*}:
+								add 1 to {_index}
+								if loop-value-2 is {_loc}:
+									set {_mobType} to {-mobTypes::%{_index}%}
+									stop loop
+
+							if size of {-mobkills::%attacker%::*} >= 2:
+								remove {-mobkills::%attacker%::2} from {-mobkills::%attacker%::*}
+
+							add {_mobType} to {-mobkills::%attacker%::*}
+
+							remove {_loc} from {-mobLocs::*}
+							remove {-mobTypes::%{_index}%} from {-mobTypes::*}
+							add {_loc} to {-collectedMobLocs::*}
+							if isGoldGem(attacker's offhand item) is not true:
+								set {_energy} to getEnergy(attacker's offhand item)
+								SetEnergy(attacker, {_energy} - 1)
+								wait 4 ticks
+								SetEnergy(attacker, {_energy})
+							heal attacker by 2 hearts
+							set attacker's saturation to attacker's saturation + 3
+							stop loop
+						else:
+							make 180 of dust using dustOption(rgb(160, 31, 255), 1) at location 1 block above {_mobLoc} with offset vector(0.15, 0.15, 0.15) with extra 0 with force
+							wait 0.5 seconds
+
+				else:
+					set {_mobLoc} to location of victim
+
+					loop 60 times:
+						if attacker is within 1 blocks of {_mobLoc}:
+							heal attacker by 4 hearts
+							set attacker's saturation to attacker's saturation + 10
+							stop loop
+						else:
+							make 180 of dust using dustOption(rgb(160, 31, 255), 1) at location 1 block above {_mobLoc} with offset vector(0.15, 0.15, 0.15) with extra 0 with force
+							wait 0.5 seconds
+
+on death:
+	loop all items in victim's inventory:
+		if isWieldingGemOrGold(loop-item, "astra") is true:
+			draw 250 of dust using dustOption(rgb(160, 31, 255), 1) at location 1 blocks above victim with offset vector(1, 1, 1) with extra 0 with force
+
+right click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's offhand item, "astra") is true:
+			if any:
+				isGoldGem(player's offhand item) is true
+				getEnergy(player's offhand item) > 1
+			then:
+				if player is sneaking:
+					if clicked block is set:
+						if clicked block is within 5 blocks of player:
+							if {-mobkills::%player%::2} is set:
+								set {_e} to {-mobkills::%player%::2} parsed as entity type
+								spawn {_e} at location 1 block above clicked block
+								set {-AstraSpawning::%last spawned entity%} to 3
+								remove {-mobkills::%player%::2} from {-mobkills::%player%::*}
+							else:
+								if {-mobkills::%player%::1} is set:
+									set {_e} to {-mobkills::%player%::1} parsed as entity type
+									spawn {_e} at location 1 block above clicked block
+									set {-AstraSpawning::%last spawned entity%} to 3
+									clear {-mobkills::%player%::*}
+
+every 5 ticks:
+	if {-AstraDaggerPlayers::*} is not set:
+		stop
+	loop {-AstraDaggerPlayers::*}:
+		set {_daggerPlayer} to loop-value
+		if {_daggerPlayer} is online:
+			set {_perfUUIDdaggerPlayer} to uuid of {_daggerPlayer}
+			if {-Daggers::%{_perfUUIDdaggerPlayer}%} is true:
+				if bar progress of {-daggersBossBar::%{_perfUUIDdaggerPlayer}%} > 0:
+					remove 1 from bar progress of {-daggersBossBar::%{_perfUUIDdaggerPlayer}%}
+				else:
+					remove {_daggerPlayer} from bossbar players of {-daggersBossBar::%{_perfUUIDdaggerPlayer}%}
+					kill {-Dagger1::%{_perfUUIDdaggerPlayer}%}
+					kill {-Dagger2::%{_perfUUIDdaggerPlayer}%}
+					kill {-Dagger3::%{_perfUUIDdaggerPlayer}%}
+					kill {-Dagger4::%{_perfUUIDdaggerPlayer}%}
+					kill {-Dagger5::%{_perfUUIDdaggerPlayer}%}
+					set {-daggerAmount::%{_perfUUIDdaggerPlayer}%} to 0
+					set {-Daggers::%{_perfUUIDdaggerPlayer}%} to false
+					blissSetcooldown("Daggers::%{_perfUUIDdaggerPlayer}%", toMilliseconds(4, 35), {_daggerPlayer})
+					delete {-Daggering}
+					remove {_daggerPlayer} from {-AstraDaggerPlayers::*}
+			else:
+				remove {_daggerPlayer} from {-AstraDaggerPlayers::*}
+		else:
+			remove {_daggerPlayer} from {-AstraDaggerPlayers::*}
+
+every 2 ticks:
+	if {-AstraDaggerPlayers::*} is not set:
+		stop
+	loop {-AstraDaggerPlayers::*}:
+		set {_daggerPlayer} to loop-value
+		if {_daggerPlayer} is online:
+			set {_daggerUUID} to uuid of {_daggerPlayer}
+			if {-Daggers::%{_daggerUUID}%} is true:
+				if {-daggerAmount::%{_daggerUUID}%} is 5:
+					teleport {-Dagger1::%{_daggerUUID}%} to location 2 blocks infront and 0.1 blocks below and 0.1 blocks left {_daggerPlayer}
+					teleport {-Dagger2::%{_daggerUUID}%} to location 1.5 blocks infront and 1 blocks left and 0.1 blocks below {_daggerPlayer}
+					teleport {-Dagger3::%{_daggerUUID}%} to location 1.5 blocks infront and 1 blocks right and 0.1 blocks below {_daggerPlayer}
+					teleport {-Dagger4::%{_daggerUUID}%} to location 0.5 blocks infront and 1.7 blocks left and 0.1 blocks below {_daggerPlayer}
+					teleport {-Dagger5::%{_daggerUUID}%} to location 0.5 blocks infront and 1.7 blocks right and 0.1 blocks below {_daggerPlayer}
+				if {-daggerAmount::%{_daggerUUID}%} is 4:
+					teleport {-Dagger1::%{_daggerUUID}%} to location 2 blocks infront and 0.1 blocks below and 0.1 blocks left {_daggerPlayer}
+					teleport {-Dagger2::%{_daggerUUID}%} to location 1.5 blocks infront and 1 blocks left and 0.1 blocks below {_daggerPlayer}
+					teleport {-Dagger3::%{_daggerUUID}%} to location 1.5 blocks infront and 1 blocks right and 0.1 blocks below {_daggerPlayer}
+					teleport {-Dagger4::%{_daggerUUID}%} to location 0.5 blocks infront and 1.7 blocks left and 0.1 blocks below {_daggerPlayer}
+				if {-daggerAmount::%{_daggerUUID}%} is 3:
+					teleport {-Dagger1::%{_daggerUUID}%} to location 2 blocks infront and 0.1 blocks below and 0.1 blocks left {_daggerPlayer}
+					teleport {-Dagger2::%{_daggerUUID}%} to location 1.5 blocks infront and 1 blocks left and 0.1 blocks below {_daggerPlayer}
+					teleport {-Dagger4::%{_daggerUUID}%} to location 0.5 blocks infront and 1.7 blocks left and 0.1 blocks below {_daggerPlayer}
+				if {-daggerAmount::%{_daggerUUID}%} is 2:
+					teleport {-Dagger2::%{_daggerUUID}%} to location 1.5 blocks infront and 1 blocks left and 0.1 blocks below {_daggerPlayer}
+					teleport {-Dagger4::%{_daggerUUID}%} to location 0.5 blocks infront and 1.7 blocks left and 0.1 blocks below {_daggerPlayer}
+				if {-daggerAmount::%{_daggerUUID}%} is 1:
+					teleport {-Dagger4::%{_daggerUUID}%} to location 0.5 blocks infront and 1.7 blocks left and 0.1 blocks below {_daggerPlayer}
+
+function astraLaunchDagger(p: player):
+	set {_projectile} to {_p}.launchProjectile(Snowball.class)
+	if {_projectile} is not set:
+		stop
+	set gravity of {_projectile} to false
+	set {_daggerItem} to nautilus shell with custom model data 230 with enchantment glint
+	set {_nmsItem} to CraftItemStack.asNMSCopy({_daggerItem})
+	{_projectile}.getHandle().setItem({_nmsItem})
+	{_projectile}.addScoreboardTag("astra_phantom_dagger")
+	set {_eye} to {_p}.getEyeLocation()
+	set {_direction} to {_eye}.getDirection().normalize()
+	set {_directionX} to {_direction}.getX()
+	set {_negativeX} to 0 - {_directionX}
+	set {_directionZ} to {_direction}.getZ()
+	set {_left} to vector({_directionZ}, 0, {_negativeX})
+	if {_left}.length() > 0:
+		set {_left} to {_left}.normalize()
+	set {_spawnLocation} to {_eye}.clone().add({_direction}.clone().multiply(0.1)).add({_left}.clone().multiply(0.2))
+	{_projectile}.teleport({_spawnLocation})
+	{_projectile}.setVelocity({_direction}.multiply(2.5))
+	{_projectile}.setShooter({_p})
+	set {_projectileUUID} to uuid of {_projectile}
+	set {-AstraDaggerShooter::%{_projectileUUID}%} to {_p}
+	set {-AstraDaggerSpawnedAt::%{_projectileUUID}%} to now
+	delete {-AstraDaggerHit::%{_projectileUUID}%}
+	add {_projectile} to {-AstraDaggerProjectiles::*}
+
+function Dagger5(p: player):
+	astraLaunchDagger({_p})
+
+function Dagger3(p: player):
+	astraLaunchDagger({_p})
+
+function Dagger1(p: player):
+	astraLaunchDagger({_p})
+
+function Dagger2(p: player):
+	astraLaunchDagger({_p})
+
+function Dagger4(p: player):
+	astraLaunchDagger({_p})
+
+function astraIsPhantomDaggerDisplay(target: entity) :: boolean:
+	if {_target} is an armor stand:
+		if {_target} has the scoreboard tag "astra_phantom_dagger_display":
+			return true
+	return false
+
+function astraClearDaggerProjectile(projectile: entity):
+	set {_projectileUUID} to uuid of {_projectile}
+	{_projectile}.removeScoreboardTag("astra_phantom_dagger")
+	{_projectile}.remove()
+	remove {_projectile} from {-AstraDaggerProjectiles::*}
+	delete {-AstraDaggerShooter::%{_projectileUUID}%}
+	delete {-AstraDaggerSpawnedAt::%{_projectileUUID}%}
+	delete {-AstraDaggerHit::%{_projectileUUID}%}
+	delete {-AstraDaggerProcessing::%{_projectileUUID}%}
+
+every 2 ticks:
+	if {-AstraDaggerProjectiles::*} is not set:
+		stop
+	set {_daggerSnapshot::*} to {-AstraDaggerProjectiles::*}
+	loop {_daggerSnapshot::*}:
+		set {_daggerProjectile} to loop-value
+		if {_daggerProjectile} is set:
+			set {_daggerUUID} to uuid of {_daggerProjectile}
+			if {-AstraDaggerSpawnedAt::%{_daggerUUID}%} is not set:
+				astraClearDaggerProjectile({_daggerProjectile})
+			else if difference between now and {-AstraDaggerSpawnedAt::%{_daggerUUID}%} is greater than 18 seconds:
+				astraClearDaggerProjectile({_daggerProjectile})
+		else:
+			remove loop-value from {-AstraDaggerProjectiles::*}
+
+function astraDaggerDealDamage(shooter: player, target: entity) :: boolean:
+	if {_target} is not a living entity:
+		return false
+	if {_target} is {_shooter}:
+		return false
+	if {_target}.isDead() is true:
+		return false
+	set {_targetUUID} to uuid of {_target}
+	set {_beforeHealth} to health of {_target}
+	set {-AstraDaggerDamage::%uuid of {_shooter}%} to true
+	set {-AstraDaggerDeathShooter::%{_targetUUID}%} to {_shooter}
+	set {-AstraDaggerDeathTarget::%{_targetUUID}%} to true
+	set {-AstraDaggerForceDeath::%{_targetUUID}%} to true
+	set invulnerability time of {_target} to 0 seconds
+	TDamage({_shooter}, {_target}, 2.5, "disable")
+	set invulnerability time of {_target} to 0 seconds
+	if {_target}.isDead() is false:
+		if health of {_target} >= {_beforeHealth}:
+			set invulnerability time of {_target} to 0 seconds
+			damage {_target} by 2.5
+			set invulnerability time of {_target} to 0 seconds
+	if health of {_target} > 0:
+		delete {-AstraDaggerDeathShooter::%{_targetUUID}%}
+		delete {-AstraDaggerDeathTarget::%{_targetUUID}%}
+		delete {-AstraDaggerForceDeath::%{_targetUUID}%}
+	delete {-AstraDaggerDamage::%uuid of {_shooter}%}
+	return true
+
+function astraDaggerHit(shooter: player, projectile: entity, target: entity) :: boolean:
+	set {_projectileUUID} to uuid of {_projectile}
+	if {-AstraDaggerHit::%{_projectileUUID}%} is true:
+		return false
+	if {_target} is not a living entity:
+		astraClearDaggerProjectile({_projectile})
+		return false
+	if {_target} is {_shooter}:
+		astraClearDaggerProjectile({_projectile})
+		return false
+	if astraIsPhantomDaggerDisplay({_target}) is true:
+		astraClearDaggerProjectile({_projectile})
+		return false
+	if {_target} is a player:
+		if IsTrusted({_shooter}, {_target}) is true:
+			astraClearDaggerProjectile({_projectile})
+			return false
+	set {-AstraDaggerHit::%{_projectileUUID}%} to true
+	if astraDaggerDealDamage({_shooter}, {_target}) is true:
+		astraClearDaggerProjectile({_projectile})
+		if {_target} is a player:
+			set {-beingDaggered::%uuid of {_target}%} to true
+			set {-Daggering::%uuid of {_target}%} to {_target}
+			set {-disabled::%uuid of {_target}%} to 10
+			add 1 to progress of the custom advancement "bliss/dagger" for {_shooter}
+		else:
+			set {-disabled::%uuid of {_target}%} to 10
+		return true
+	astraClearDaggerProjectile({_projectile})
+	return false
+
+on projectile collide:
+	set {_daggerProjectile} to event-projectile
+	if {_daggerProjectile} is not set:
+		stop
+	if {_daggerProjectile} does not have the scoreboard tag "astra_phantom_dagger":
+		stop
+	set {_daggerUUID} to uuid of {_daggerProjectile}
+	if {-AstraDaggerHit::%{_daggerUUID}%} is true:
+		cancel event
+		stop
+	if {-AstraDaggerProcessing::%{_daggerUUID}%} is true:
+		cancel event
+		stop
+	set {_target} to event-entity
+	if {_target} is not set:
+		stop
+	if astraIsPhantomDaggerDisplay({_target}) is true:
+		cancel event
+		stop
+	set {_shooter} to {-AstraDaggerShooter::%{_daggerUUID}%}
+	if {_shooter} is not a player:
+		set {_shooter} to {_daggerProjectile}.getShooter()
+	if {_shooter} is not a player:
+		cancel event
+		set {-AstraDaggerProcessing::%{_daggerUUID}%} to true
+		wait 1 tick
+		if {_daggerProjectile} is set:
+			astraClearDaggerProjectile({_daggerProjectile})
+		stop
+	if {_target} is {_shooter}:
+		cancel event
+		stop
+	if {_target} is not a living entity:
+		cancel event
+		stop
+	cancel event
+	set {-AstraDaggerProcessing::%{_daggerUUID}%} to true
+	wait 1 tick
+	if {_daggerProjectile} is not set:
+		delete {-AstraDaggerProcessing::%{_daggerUUID}%}
+		stop
+	delete {-AstraDaggerProcessing::%{_daggerUUID}%}
+	astraDaggerHit({_shooter}, {_daggerProjectile}, {_target})
+
+on projectile hit:
+	set {_daggerProjectile} to event-projectile
+	if {_daggerProjectile} is not set:
+		stop
+	if {_daggerProjectile} does not have the scoreboard tag "astra_phantom_dagger":
+		stop
+	set {_daggerUUID} to uuid of {_daggerProjectile}
+	if event-block is set:
+		if {-AstraDaggerProcessing::%{_daggerUUID}%} is true:
+			stop
+		set {-AstraDaggerProcessing::%{_daggerUUID}%} to true
+		wait 1 tick
+		if {_daggerProjectile} is set:
+			astraClearDaggerProjectile({_daggerProjectile})
+
+on death:
+	set {_deathShooter} to {-AstraDaggerDeathShooter::%victim's uuid%}
+	if {_deathShooter} is set:
+		set {_daggerDeath} to false
+		if attacker is {_deathShooter}:
+			set {_daggerDeath} to true
+		if {-AstraDaggerForceDeath::%victim's uuid%} is true:
+			set {_daggerDeath} to true
+		if {_daggerDeath} is true:
+			if victim is not invisible:
+				if {_deathShooter} is not invisible:
+					set death message to "%victim% was pierced by %{_deathShooter}%"
+				else:
+					set death message to "%victim% was pierced by &k???"
+			else:
+				if {_deathShooter} is not invisible:
+					set death message to "&k??? &fwas pierced by %{_deathShooter}%"
+				else:
+					set death message to "&k??? &fwas pierced by &k???"
+		delete {-AstraDaggerDeathShooter::%victim's uuid%}
+		delete {-AstraDaggerDeathTarget::%victim's uuid%}
+	delete {-AstraDaggerForceDeath::%victim's uuid%}
+
+on join:
+	set {-daggercooldown::%player's uuid%} to false
+
+command /daggercooldown:
+	permission: op
+	trigger:
+		set {-daggercooldown::%player's uuid%} to false

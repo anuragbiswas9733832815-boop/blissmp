@@ -1,0 +1,1537 @@
+import:
+	java.time.Duration
+	java.lang.System
+	org.bukkit.Particle
+	java.lang.String
+	org.bukkit.event.inventory.InventoryClickEvent
+	org.bukkit.inventory.PlayerInventory
+	org.bukkit.entity.Fireball
+	org.bukkit.util.Vector
+	org.bukkit.Location
+	org.bukkit.potion.PotionEffect
+	org.bukkit.potion.PotionEffectType
+	org.bukkit.Material
+	org.bukkit.block.data.BlockData
+	org.bukkit.block.Block
+	org.bukkit.block.data.Waterlogged
+	org.bukkit.event.world.GenericGameEvent
+	org.bukkit.Bukkit
+	com.hyperdondon.glowingEntitiesLib.GlowingEntitiesLib
+	org.bukkit.ChatColor
+
+function updateFluxSpeed(p: player):
+	set {_uuid} to uuid of {_p}
+	set {_moved} to {-fluxMoved::%{_uuid}%}
+	set {_tier} to floor({_moved} / 100)
+	if {_tier} >= 20:
+		set {-fluxMoved::%{_uuid}%} to 0
+		set {_p}'s walk speed to 0.2
+		loop 20 times:
+			delete {-fluxSpeed%loop-value%::%{_uuid}%}
+	else:
+		set {_p}'s walk speed to 0.2 + ({_tier} * 0.02)
+		if {_tier} > 0:
+			if {-fluxSpeed%{_tier}%::%{_uuid}%} is not true:
+				send "&7Now moving at +%{_tier}*10%%% speed!" to {_p}
+				set {-fluxSpeed%{_tier}%::%{_uuid}%} to true
+
+function updateFluxDamage(attacker: player) :: number:
+	set {_uuid} to uuid of {_attacker}
+	set {_count} to {-fluxDamaged::%{_uuid}%}
+	set {_dmg} to 0.8 + (min({_count}, 21) / 21) * 0.7
+	return {_dmg}
+
+function removeDebuffEffects(p: player):
+	if {_p} has a potion effect of slowness:
+		remove slowness from potion effects of {_p}
+	if {_p} has a potion effect of hunger:
+		remove hunger from potion effects of {_p}
+	if {_p} has a potion effect of weakness:
+		remove weakness from potion effects of {_p}
+
+function checkwalkstats(p:player):
+	set {_sprint} to sprint_one_cm statistic of {_p}
+	set {_walk} to walk_one_cm statistic of {_p}
+	set {_cm} to {_sprint} + {_walk}
+	if {oldsprintstats::%uuid of {_p}%} is not set:
+		set {oldsprintstats::%uuid of {_p}%} to {_cm}
+
+	else:
+		if {oldsprintstats::%uuid of {_p}%} != {_cm}:
+			set {-fluxMovedTimer::%{_p}'s uuid%} to 6
+			add 2 to {-fluxMoved::%{_p}'s uuid%}
+			updateFluxSpeed({_p})
+			set {oldsprintstats::%uuid of {_p}%} to {_cm}
+
+#every 1 second:
+#	loop all players:
+#		if {-FluxFlowState::%loop-player's uuid%} is true:
+#			checkwalkstats(loop-player)
+#		else:
+#			if gemNotBroken(loop-player's offhand item) is true:
+#				if isWieldingGemOrGold(loop-player's held item, "flux") is true:
+#					removeDebuffEffects(loop-player)
+#				else if isWieldingGemOrGold(loop-player's offhand item, "flux") is true:
+#					removeDebuffEffects(loop-player)
+#					checkwalkstats(loop-player)
+
+
+on shoot:
+	if isDisabled(shooter) is not true:
+		if getEnergy(shooter's offhand item) > 3:
+			if isWieldingGemOrGold(shooter's offhand item, "flux") is true:
+				if gemNotBroken(shooter's offhand item) is true:
+					if event-projectile is an arrow:
+						chance of 15%:
+							set {-fluxShot1::%shooter's uuid%} to true
+							set {-fluxShot::%event-projectile%} to true
+
+
+on projectile hit:
+	if event-projectile is an arrow:
+		set {-fluxShot::%event-projectile%} to false
+
+on shoot:
+	if isDisabled(shooter) is not true:
+		if isWieldingGemOrGold(shooter's offhand item, "flux") is true:
+			if event-projectile is an arrow:
+				loop 100 times:
+					wait 1 tick
+					if {-fluxShot::%event-projectile%} is true:
+						draw 1 of dust using dustOption(rgb(94, 215, 255), 2) at location of event-projectile with extra 0.000000001 with force
+					else:
+						stop loop
+
+
+on damage:
+	if isDisabled(attacker) is not true:
+		if event-projectile is an arrow:
+			if {-fluxShot1::%attacker's uuid%} is true:
+				strike lightning effect at victim's location
+				play sound "block.beacon.activate" with volume 10 at victim
+				set victim's health to victim's health - 0.5
+				Stun(victim, 2)
+				set {-fluxShot::%event-projectile%} to false
+				set {-fluxShot1::%attacker's uuid%} to false
+
+
+on damage:
+	if damage cause is not attack:
+		stop
+	if attacker is victim:
+		stop
+	if isDisabled(attacker) is not true:
+		set {-fluxMoved::%victim's uuid%} to 0
+		set {-fluxDamaged::%victim's uuid%} to 0
+		set the victim's walk speed to 0.2
+
+		if getGem(attacker's offhand item) is "flux":
+			if getEnergy(attacker's offhand item) > 1:
+
+				set {-fluxDamagedTimer::%attacker's uuid%} to 3
+				add 1 to {-fluxDamaged::%attacker's uuid%}
+
+
+				set {_dmg} to 0.8 + (min({-fluxDamaged::%attacker's uuid%}, 21) / 21) * 0.7
+				add {_dmg} to damage
+				set {_msg} to "&7Damage increased by %Format({_dmg})%!"
+
+
+				if {-fluxMsgCooldown::%attacker's uuid%} is not set:
+					send {_msg} to attacker
+					set {-fluxMsgCooldown::%attacker's uuid%} to true
+
+					wait 2 seconds
+
+					delete {-fluxMsgCooldown::%attacker's uuid%}
+
+		else if {-FluxFlowState::%attacker's uuid%} is true:
+			set {-fluxDamagedTimer::%attacker's uuid%} to 3
+			add 1 to {-fluxDamaged::%attacker's uuid%}
+			set {_dmg} to 0.8 + (min({-fluxDamaged::%attacker's uuid%}, 21) / 21) * 0.7
+			add {_dmg} to damage
+			set {_msg} to "&7Damage increased by %Format({_dmg})%!"
+			if {-fluxMsgCooldown::%attacker's uuid%} is not set:
+				send {_msg} to attacker
+				set {-fluxMsgCooldown::%attacker's uuid%} to true
+				wait 2 seconds
+				delete {-fluxMsgCooldown::%attacker's uuid%}
+
+
+
+on damage:
+	if isDisabled(victim) is not true:
+		if attacker is charged creeper:
+			if getTier(victim's offhand item) is 2:
+				if isWieldingGemOrGold(victim's offhand item, "flux") is true:
+					if getEnergy(victim's offhand item) > 4:
+						cancel event
+
+			if getTier(victim's held item) is 2:
+				if isWieldingGemOrGold(victim's held item, "flux") is true:
+					if getEnergy(victim's held item) > 4:
+						cancel event
+
+
+
+
+
+
+on left click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "flux") is true:
+			set {_uuid} to uuid of player
+			if getTier(player's held item) is 2:
+				if canUsePower("EnergyBeam::%player's uuid%") is true:
+					if {-player_dropping::%player%} is not set:
+						if {-invdropping::%player%} is not true:
+							set {_beamEnergy} to getEnergy(player's held item)
+							if {_beamEnergy} is 1:
+								blissSetcooldown("EnergyBeam::%uuid of player%", toMilliseconds(0, 50), player)
+							if {_beamEnergy} is 2:
+								blissSetcooldown("EnergyBeam::%uuid of player%", toMilliseconds(0, 45), player)
+							if {_beamEnergy} is 3:
+								blissSetcooldown("EnergyBeam::%uuid of player%", toMilliseconds(0, 40), player)
+							if {_beamEnergy} is 4:
+								blissSetcooldown("EnergyBeam::%uuid of player%", toMilliseconds(0, 35), player)
+							if {_beamEnergy} > 4:
+								blissSetcooldown("EnergyBeam::%uuid of player%", toMilliseconds(0, 30), player)
+							if {_beamEnergy} = 0:
+								stop
+							set {-fluxCharging::%player's uuid%} to false
+							set {fluxchargeHidden::%player's uuid%} to 0
+							set {-fluxOvercharging::%player's uuid%} to false
+							set {-fluxtrueOvercharging::%player's uuid%} to false
+							set {fluxKineticDMG::%player's uuid%} to {fluxKinetic::%player's uuid%}
+							delete {fluxBeamHit::%player's uuid%::*}
+							set {-dura} to {fluxKineticDMG::%player's uuid%} + 44
+							set {-fluxKiller} to player
+							if {fluxKinetic::%player's uuid%} is 0:
+								set {_pl2} to location 1.6 above player
+								play sound "entity.zombie_villager.converted" with volume 20 at player
+								play sound "block.beacon.power_select" with volume 20 and pitch 1 at player
+								play sound "block.beacon.activate" with volume 20 and pitch 2 at player
+								play sound "block.respawn_anchor.deplete" with volume 20 and pitch 1 at player
+								play sound "block.respawn_anchor.set_spawn" with volume 20 and pitch 1 at player
+								play sound "entity.lightning_bolt.thunder" with volume 20 and pitch 0.8 at player
+								energyboom651({_pl2}, player)
+								loop 6 times:
+									energyboom6544844({_pl2})
+									wait 3 ticks
+							if {fluxKinetic::%player's uuid%} is between 0.01 and 5:
+								set {fluxKinetic::%player's uuid%} to 0
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.7 seconds
+								set {_pl} to location 3 meters infront and 1.6 above player
+								set {_pl2} to location 1 meters infront and 1.6 above player
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at player
+								play sound "entity.generic.explode" with volume 20 and pitch 0.75 at player
+								energyboom659({_pl2}, player)
+								loop 6 times:
+									energyboom654444({_pl2})
+									wait 3 ticks
+							if {fluxKinetic::%player's uuid%} is 5:
+								set {fluxKinetic::%player's uuid%} to 0
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.7 seconds
+								set {_pl} to location 3 meters infront and 1.6 above player
+								set {_pl2} to location 1 meters infront and 1.6 above player
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at player
+								play sound "entity.generic.explode" with volume 20 and pitch 0.75 at player
+								energyboom65444({_pl2}, player)
+								loop 6 times:
+									energyboom654444({_pl2})
+									wait 3 ticks
+							if {fluxKinetic::%player's uuid%} is between 5 and 11:
+								set {fluxKinetic::%player's uuid%} to 0
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.7 seconds
+								set {_pl} to location 3 meters infront and 1.6 above player
+								set {_pl2} to location 1 meters infront and 1.6 above player
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at player
+								play sound "entity.generic.explode" with volume 20 and pitch 0.75 at player
+								energyboom654({_pl2}, player)
+								loop 6 times:
+									energyboom6544({_pl2})
+									wait 3 ticks
+							if {fluxKinetic::%player's uuid%} is between 11 and 20:
+								set {fluxKinetic::%player's uuid%} to 0
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.7 seconds
+								set {_pl} to location 3 meters infront and 1.6 above player
+								set {_pl2} to location 1 meters infront and 1.6 above player
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at player
+								play sound "entity.generic.explode" with volume 20 and pitch 0.75 at player
+								energyboom607({_pl2}, player)
+								loop 5 times:
+									energyboom6077({_pl2})
+									wait 5 ticks
+							if {fluxKinetic::%player's uuid%} is between 20 and 41:
+								set {fluxKinetic::%player's uuid%} to 0
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.7 seconds
+								set {_pl} to location 3 meters infront and 1.6 above player
+								set {_pl2} to location 1 meters infront and 1.6 above player
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at player
+								play sound "entity.generic.explode" with volume 20 and pitch 0.75 at player
+								BeamImpact({_pl2}, player)
+								energyboom609999({_pl2}, player)
+								loop 8 times:
+									energyboom60999({_pl2})
+									wait 3 ticks
+							if {fluxKinetic::%player's uuid%} is between 41 and 56:
+								set {fluxKinetic::%player's uuid%} to 0
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.25 seconds
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.7 seconds
+								set {_pl} to location 3 meters infront and 1.6 above player
+								set {_pl2} to location 1 meters infront and 1.6 above player
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at player
+								play sound "entity.generic.explode" with volume 20 and pitch 0.75 at player
+								energyboom609({_pl2}, player)
+								loop 8 times:
+									energyboom6099({_pl2})
+									wait 3 ticks
+							if {fluxKinetic::%player's uuid%} is between 56 and 65:
+								set {fluxKinetic::%player's uuid%} to 0
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.25 seconds
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.7 seconds
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at player
+								play sound "entity.generic.explode" with volume 20 and pitch 0.75 at player
+								play sound "entity.lightning_bolt.thunder" with volume 20 and pitch 0.8 at player
+								set {fluxShootingBeam.%player's uuid%} to true
+								set {_pl} to location 3 meters infront and 1.6 above player
+								set {_pl2} to location 1 meters infront and 1.6 above player
+								set {_pl3} to location 2 meters infront and 1.6 above and 3 right of player
+								energyboom314dmg({_pl2}, player)
+								energyboom314dmg({_pl2}, player)
+								energyboom315dmg({_pl2}, player)
+								energyboom316({_pl2}, player)
+								energyboom1002({_pl2}, player)
+								wait 0.8 seconds
+								energyboom314dmg({_pl2}, player)
+								energyboom315dmg({_pl2}, player)
+								energyboom317({_pl2}, player)
+								energyboom1002({_pl2}, player)
+								wait 0.2 seconds
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								wait 0.7 seconds
+								energyboom314dmg({_pl2}, player)
+								energyboom315dmg({_pl2}, player)
+								energyboom318({_pl2}, player)
+								energyboom1002({_pl2}, player)
+								wait 0.2 seconds
+								set {fluxShootingBeam.%player's uuid%} to false
+
+							if {fluxKinetic::%player's uuid%} is between 65 and 76:
+								set {fluxKinetic::%player's uuid%} to 0
+								play sound "entity.warden.sonic_charge" with volume 10 and pitch 1 at player
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.21 seconds
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.21 seconds
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 1.3 seconds
+								play sound "block.amethyst_block.break" with volume 20 and pitch 1.2 at player
+								set {_pl} to location 3 meters infront and 1.6 above player
+								set {_pl2} to location 1 meters infront and 1.6 above player
+								energyboom314dmg({_pl2}, player)
+								energyboom314dmg({_pl2}, player)
+								energyboom315dmg({_pl2}, player)
+								energyboom1002({_pl2}, player)
+								energyboom500({_pl2}, player)
+								wait 0.5 seconds
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at player
+								play sound "entity.generic.explode" with volume 20 and pitch 0.75 at player
+								play sound "entity.lightning_bolt.thunder" with volume 20 and pitch 0.8 at player
+								set {fluxShootingBeam.%player's uuid%} to true
+								energyboom314dmg({_pl2}, player)
+								energyboom315dmg({_pl2}, player)
+								energyboom1002({_pl2}, player)
+								wait 0.8 seconds
+								energyboom314dmg({_pl2}, player)
+								energyboom315dmg({_pl2}, player)
+								energyboom1002({_pl2}, player)
+								wait 0.2 seconds
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								wait 0.7 seconds
+								energyboom314dmg({_pl2}, player)
+								energyboom315dmg({_pl2}, player)
+								energyboom500({_pl2}, player)
+								energyboom1002({_pl2}, player)
+								wait 0.2 seconds
+								set {fluxShootingBeam.%player's uuid%} to false
+
+							if {fluxKinetic::%player's uuid%} is between 76 and 85:
+								set {fluxKinetic::%player's uuid%} to 0
+								play sound "entity.warden.sonic_charge" with volume 10 and pitch 1 at player
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.21 seconds
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.21 seconds
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 1.3 seconds
+								play sound "block.amethyst_block.break" with volume 20 and pitch 1.2 at player
+								set {_pl} to location 3 meters infront and 1.6 above player
+								set {_pl2} to location 1 meters infront and 1.6 above player
+								BeamImpact({_pl2}, player)
+								energyboom3144dmg({_pl2}, player)
+								energyboom3155dmg({_pl2}, player)
+								energyboom1002({_pl2}, player)
+
+								wait 0.5 seconds
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at player
+								play sound "entity.generic.explode" with volume 20 and pitch 0.75 at player
+								play sound "entity.lightning_bolt.thunder" with volume 20 and pitch 0.8 at player
+								set {fluxShootingBeam.%player's uuid%} to true
+								energyboom3144dmg({_pl2}, player)
+								energyboom3155dmg({_pl2}, player)
+								energyboom500({_pl2}, player)
+								energyboom503({_pl2}, player)
+								energyboom504({_pl2}, player)
+								energyboom1002({_pl2}, player)
+
+								wait 0.8 seconds
+								energyboom3144dmg({_pl2}, player)
+								energyboom3155dmg({_pl2}, player)
+								energyboom501({_pl2}, player)
+								energyboom502({_pl2}, player)
+								energyboom1002({_pl2}, player)
+
+								wait 0.2 seconds
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+
+								wait 0.7 seconds
+								energyboom3144dmg({_pl2}, player)
+								energyboom3155dmg({_pl2}, player)
+								energyboom1002({_pl2}, player)
+
+								wait 0.4 seconds
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+
+								wait 0.4 seconds
+								energyboom3144dmg({_pl2}, player)
+								energyboom3155dmg({_pl2}, player)
+								energyboom1002({_pl2}, player)
+								wait 0.2 seconds
+								set {fluxShootingBeam.%player's uuid%} to false
+
+							if {fluxKinetic::%player's uuid%} is between 85 and 100.1:
+								set {fluxBandMode::%player's uuid%} to "100"
+								set {fluxDmgOpen::%player's uuid%} to false
+								set {fluxKinetic::%player's uuid%} to 0
+								play sound "entity.warden.sonic_charge" with volume 10 and pitch 1 at player
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.21 seconds
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.21 seconds
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 1.3 seconds
+								play sound "block.amethyst_block.break" with volume 20 and pitch 1.2 at player
+								set {_pl} to location 3 meters infront and 1.6 above player
+								set {_pl2} to location 2 meters infront and 1.6 above player
+								set {_pl3} to location 1.3 meters infront and 1.6 above player
+								BeamImpact({_pl2}, player)
+								energyboom31444dmg({_pl2}, player)
+								energyboom3155dmg({_pl3}, player)
+								energyboom1002({_pl2}, player)
+								energyboom505({_pl2}, player)
+
+								wait 0.5 seconds
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at player
+								play sound "entity.generic.explode" with volume 20 and pitch 0.75 at player
+								play sound "entity.lightning_bolt.thunder" with volume 20 and pitch 0.8 at player
+								set {fluxShootingBeam.%player's uuid%} to true
+								energyBeam100Waves({_pl2}, player)
+								delete {fluxDmgHit::%player's uuid%::*}
+								set {fluxDmgOpen::%player's uuid%} to true
+								energyboom31444dmg({_pl2}, player)
+								energyboom3155dmg({_pl3}, player)
+								energyboom1002({_pl2}, player)
+								set {fluxDmgOpen::%player's uuid%} to false
+
+								wait 0.8 seconds
+								energyboom31444dmg({_pl2}, player)
+								energyboom3155dmg({_pl3}, player)
+								energyboom505({_pl2}, player)
+								energyboom506({_pl2}, player)
+								energyboom507({_pl2}, player)
+								energyboom508({_pl2}, player)
+								energyboom509({_pl2}, player)
+								energyboom1002({_pl2}, player)
+
+								wait 0.2 seconds
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+
+								wait 0.7 seconds
+								energyboom31444dmg({_pl2}, player)
+								energyboom3155dmg({_pl3}, player)
+								energyboom1002({_pl2}, player)
+								energyboom505({_pl2}, player)
+								energyboom506({_pl2}, player)
+								energyboom507({_pl2}, player)
+
+								wait 0.4 seconds
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+
+								wait 0.4 seconds
+								energyboom31444dmg({_pl2}, player)
+								energyboom3155dmg({_pl3}, player)
+								energyboom1002({_pl2}, player)
+								energyboom508({_pl2}, player)
+								energyboom509({_pl2}, player)
+								wait 0.2 seconds
+								set {fluxShootingBeam.%player's uuid%} to false
+
+								delete {fluxBandMode::%player's uuid%}
+								delete {fluxDmgOpen::%player's uuid%}
+								delete {fluxDmgHit::%player's uuid%::*}
+							if {fluxKinetic::%player's uuid%} is between 100.1 and 199.99:
+								set {_s} to 0.5
+								set {fluxKinetic::%player's uuid%} to 0
+								set {_energy} to getEnergy(player's held item) - 1
+								SetEnergy(player, {_energy})
+								loop 20 times:
+									add 0.5 to {_s}
+									FluxCircle({_s}, player)
+									wait 1 tick
+							if {fluxKinetic::%player's uuid%} is 200:
+								set {-flux200WaveActive::%player's uuid%} to true
+								set {fluxShootingBeam.%player's uuid%} to true
+								set {fluxKinetic::%player's uuid%} to 0
+								play sound "entity.warden.sonic_charge" with volume 10 and pitch 1 at player
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.21 seconds
+								play sound "item.axe.scrape" with volume 20 and pitch 0.5 at player
+								wait 0.21 seconds
+								play sound "item.axe.scrape" with volume 20 and pitch 0.75 at player
+								wait 1.4 seconds
+								damage player by 0.001 hearts
+								set player's health to 0.1
+								play sound "block.amethyst_block.break" with volume 20 and pitch 1.2 at player
+								set {_pl} to location 3 meters infront and 1.6 above player
+								set {_pl2} to location 2 meters infront and 1.6 above player
+								energyboom313({_pl2}, player)
+								energyboom312({_pl}, player)
+								push player up at speed 2
+								push player backwards at speed 4
+								wait 0.5 seconds
+								energyboom313({_pl2}, player)
+								energyboom312({_pl}, player)
+								energyboom1001({_pl2}, player)
+								energyboom513({_pl2}, player)
+								energyboom5132({_pl2}, player)
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+								play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at player
+								play sound "entity.generic.explode" with volume 20 and pitch 0.75 at player
+
+								wait 0.7 second
+								energyboom313({_pl2}, player)
+								energyboom312({_pl}, player)
+								energyboom1001({_pl2}, player)
+								energyboom510({_pl2}, player)
+								energyboom5102({_pl2}, player)
+								energyboom513({_pl2}, player)
+								energyboom5132({_pl2}, player)
+
+								wait 0.4 second
+								play sound "block.beacon.power_select" with volume 20 and pitch 1.6 at player
+								play sound "block.beacon.deactivate" with volume 20 and pitch 2 at player
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+
+								wait 0.2 seconds
+								energyboom313({_pl2}, player)
+								energyboom312({_pl}, player)
+								energyboom1001({_pl2}, player)
+
+								energyboom510({_pl2}, player)
+								energyboom5102({_pl2}, player)
+								energyboom511({_pl2}, player)
+								energyboom5112({_pl2}, player)
+								energyboom513({_pl2}, player)
+								energyboom5132({_pl2}, player)
+
+								wait 0.7 seconds
+								energyboom313({_pl2}, player)
+								energyboom312({_pl}, player)
+								energyboom1001({_pl2}, player)
+								energyboom510({_pl2}, player)
+								energyboom5102({_pl2}, player)
+								energyboom511({_pl2}, player)
+								energyboom5112({_pl2}, player)
+								energyboom513({_pl2}, player)
+								energyboom5132({_pl2}, player)
+								energyboom5132({_pl2}, player)
+
+								wait 0.2 seconds
+
+								play sound "block.beacon.power_select" with volume 20 and pitch 1.6 at player
+								play sound "block.beacon.deactivate" with volume 20 and pitch 2 at player
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+
+								wait 0.4 seconds
+								energyboom313({_pl2}, player)
+								energyboom312({_pl}, player)
+								energyboom1001({_pl2}, player)
+								energyboom510({_pl2}, player)
+								energyboom5102({_pl2}, player)
+								energyboom511({_pl2}, player)
+								energyboom5112({_pl2}, player)
+								energyboom513({_pl2}, player)
+								energyboom5132({_pl2}, player)
+								wait 0.7 seconds
+								energyboom313({_pl2}, player)
+								energyboom312({_pl}, player)
+								energyboom1001({_pl2}, player)
+								energyboom510({_pl2}, player)
+								energyboom5102({_pl2}, player)
+								energyboom511({_pl2}, player)
+								energyboom5112({_pl2}, player)
+								energyboom513({_pl2}, player)
+								energyboom5132({_pl2}, player)
+								play sound "block.beacon.power_select" with volume 20 and pitch 1.6 at player
+								play sound "block.beacon.deactivate" with volume 20 and pitch 2 at player
+								play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at player
+
+								wait 0.2 seconds
+								set {fluxShootingBeam.%player's uuid%} to false
+								delete {-flux200WaveActive::%player's uuid%}
+
+					else:
+						delete {-player_dropping::%player%}
+
+
+on inventory close:
+	if name of event-inventory is "&9Watt Deposit (%{fluxcharge::%player's uuid%}% watts)":
+		loop all items in event-inventory:
+			if loop-item is diamond block:
+				set {_wattdiablomount} to item amount of loop-item
+				set {_wattdiablodd} to {_wattdiablomount} * 17352
+				add {_wattdiablodd} to {fluxcharge::%player's uuid%}
+				set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 20000
+			if loop-item is a diamond:
+				set {_wattdiamount} to item amount of loop-item
+				set {_wattdiadd} to {_wattdiamount} * 1928
+				add {_wattdiadd} to {fluxcharge::%player's uuid%}
+				set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 20000
+			if loop-item is a netherite ingot:
+				set {_wattnethamount} to item amount of loop-item
+				set {_wattnethadd} to {_wattnethamount} * 46819
+				add {_wattnethadd} to {fluxcharge::%player's uuid%}
+				set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 20000
+			if loop-item is a netherite block:
+				set {_wattnethbamount} to item amount of loop-item
+				set {_wattnethbadd} to {_wattnethbamount} * 421378
+				add {_wattnethbadd} to {fluxcharge::%player's uuid%}
+				set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 20000
+			if loop-item is a wither skeleton skull:
+				set {_wattwssamount} to item amount of loop-item
+				set {_wattwssadd} to {_wattwssamount} * 112047
+				add {_wattwssadd} to {fluxcharge::%player's uuid%}
+				set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 20000
+			if loop-item is a nether star:
+				set {_wattnsamount} to item amount of loop-item
+				set {_wattnsadd} to {_wattnsamount} * 336141
+				add {_wattnsadd} to {fluxcharge::%player's uuid%}
+		set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 20000
+		send "&f🔮 You now have %{fluxcharge::%player's uuid%}% watts, up to %Format({fluxchargepercent::%player's uuid%})%%% charge." to player
+
+on inventory click:
+	if any:
+		inventory action is drop one item from slot
+		inventory action is drop all from slot
+	then:
+		if getGem(event-item) is "flux":
+			cancel event
+			if getTier(event-item) is 2:
+				if getEnergy(event-item) is not 0:
+					set {-invdropping::%player%} to true
+					set {_FluxChargeGUI} to a new chest inventory with 3 row with name "&9Watt Deposit (%{fluxcharge::%player's uuid%}% watts)"
+					open {_FluxChargeGUI} to player
+					wait 3 second
+					set {-invdropping::%player%} to false
+		
+on drop:
+	if getGem(event-item) is "flux":
+		if getTier(event-item) is 2:
+			if getEnergy(event-item) is not 0:
+				set {-player_dropping::%player%} to true
+				if {fluxchargepercent::%player's uuid%} > 0:
+					if {-fluxCharging::%player's uuid%} is not true:
+						send "&aCharging started!" to player
+						set {-fluxCharging::%player's uuid%} to true
+						set {fluxDrop.%player's uuid%} to true
+						set {-fluxOvercharging::%player's uuid%} to false
+						wait 2 seconds
+						set {fluxDrop.%player's uuid%} to false
+					else:
+						send "&cCharging paused!" to player
+						set {-fluxCharging::%player's uuid%} to false
+				else:
+					send "&cYou don't have enough energy to charge!" to player
+
+command /openwattgui:
+	trigger:
+		if any:
+			isWieldingGemOrGold(player's held item, "flux") is true
+			isWieldingGemOrGold(player's offhand item, "flux") is true
+		then:
+			set {_FluxChargeGUI} to a new chest inventory with 3 row with name "&9Watt Deposit (%{fluxcharge::%player's uuid%}% watts)"
+			open {_FluxChargeGUI} to player
+		else:
+			send "&cYou need a Flux gem to open the Watt Deposit!" to player
+
+command /watts [<text>] [<text>]:
+	permission: op
+	trigger:
+		if arg-1 is "reset":
+			set {fluxcharge::%player's uuid%} to 0
+			set {fluxchargepercent::%player's uuid%} to 0
+			send "&cYour watts have been reset!" to player
+		else if arg-1 is "add":
+			if arg-2 is set:
+				set {_i} to arg-2 parsed as number
+				add {_i} to {fluxcharge::%player's uuid%}
+				set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 20000
+				send "&aAdded %arg-2% watts!" to player
+			else:
+				send "&cYou need to specify an amount of watts to add!" to player
+		else if arg-1 is "remove":
+			if arg-2 is set:
+				set {_i} to arg-2 parsed as number
+				remove {_i} from {fluxcharge::%player's uuid%}
+				set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 20000
+				send "&aRemoved %arg-2% watts!" to player
+			else:
+				send "&cYou need to specify an amount of watts to remove!" to player
+		else if arg-1 is "set":
+			if arg-2 is set:
+				set {_i} to arg-2 parsed as number
+				set {fluxcharge::%player's uuid%} to {_i}
+				set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 20000
+				send "&aSet your watts to %arg-2%!" to player
+			else:
+				send "&cYou need to specify an amount of watts to set!" to player
+		else if arg-1 is "percent":
+			send "&f🔮 You now have %{fluxcharge::%player's uuid%}% watts, up to %Format({fluxchargepercent::%player's uuid%})%%% charge." to player
+		else:
+			send "&f🔮 You now have %{fluxcharge::%player's uuid%}% watts, up to %Format({fluxchargepercent::%player's uuid%})%%% charge." to player
+		
+on tab complete for "/watts":
+	set tab completion for position 1 to "start", "stop", "reset", "percent", "add", "remove", "set"
+		
+
+command /startcharging:
+	trigger:
+		if {fluxchargepercent::%player's uuid%} > 0:
+			send "&aCharging started!" to player
+			set {-fluxCharging::%player's uuid%} to true
+			set {-fluxOvercharging::%player's uuid%} to false
+		else:
+			send "&cYou don't have enough energy to charge!" to player
+
+command /maxwatts:
+	permission: op
+	trigger:
+		set {fluxcharge::%player's uuid%} to 2000000
+		set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 2000000 * 100
+
+command /resetwatts:
+	permission: op
+	trigger:
+		set {fluxcharge::%player's uuid%} to 0
+		set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 2000000 * 100
+
+command /stopcharging:
+	trigger:
+		stopCharging(player)
+
+command /reset-charge:
+	permission: op
+	trigger:
+		loop all offlineplayers:
+			set {fluxKinetic::%loop-offlineplayer's uuid%} to 0
+
+function updateFluxCharging(p: player):
+	set {_uuid} to uuid of {_p}
+	if {-fluxCharging::%{_uuid}%} is true:
+		draw 16 of dust using dustOption(rgb(94, 215, 255), 1) at location 1 block above {_p} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+		draw 4 of smoke at location 1 block above {_p} with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+		if {fluxchargepercent::%{_uuid}%} > 0.667:
+			if {fluxKinetic::%{_uuid}%} > 99.99:
+				set {fluxOverChargeTime.%{_uuid}%} to 5
+				set {-fluxOvercharging::%{_uuid}%} to true
+				set {-fluxCharging::%{_uuid}%} to false
+			else:
+				add 0.667 to {fluxKinetic::%{_uuid}%}
+				remove 0.667 from {fluxchargepercent::%{_uuid}%}
+				add 1 to progress of the custom advancement "bliss/flux" for {_p}
+		else:
+			add {fluxchargepercent::%{_uuid}%} to {fluxKinetic::%{_uuid}%}
+			set {fluxchargepercent::%{_uuid}%} to 0
+			set {-fluxCharging::%{_uuid}%} to false
+			set {fluxcharge::%{_uuid}%} to 0
+			send "&f🔮 You ran out of watts, your gem is charged at %Format({fluxKinetic::%{_uuid}%})%%%" to {_p}
+			if {fluxKinetic::%{_uuid}%} > 100:
+				set {-fluxOvercharging::%{_uuid}%} to true
+
+function hasFluxGem(p: player) :: boolean:
+	if isWieldingGemOrGold({_p}'s held item, "flux") is true:
+		return true
+	else if isWieldingGemOrGold({_p}'s offhand item, "flux") is true:
+		return true
+	else:
+		return false
+
+on join:
+	if {fluxKinetic::%player's uuid%} is not set:
+		set {fluxKinetic::%player's uuid%} to 0
+	while player is online:
+		Groupflowstatefix(player)
+		if isWieldingGemOrGold(player's offhand item, "flux") is true:
+			isDisabled(player) is not true
+			if getEnergy(player's offhand item) > 1:
+				checkwalkstats(player)
+				updateFluxHasteEffect(player)
+		else:
+			if {-FluxFlowState::%player's uuid%} is true:
+				set {_fluxFlowEligible} to true
+			if {_fluxFlowEligible} is true:
+				checkwalkstats(player)
+				updateFluxHasteEffect(player)
+		wait 1 tick
+
+on break:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's offhand item, "flux") is true:
+			if gemNotBroken(player's offhand item) is true:
+				set {-fluxBrokenTimer::%player's uuid%} to 6
+				add 1 to {-fluxBroken::%player's uuid%}
+	if {-FluxFlowState::%player's uuid%} is true:
+		set {-fluxBrokenTimer::%player's uuid%} to 6
+		add 1 to {-fluxBroken::%player's uuid%}
+
+# Charging and removing debuffs while the player is online
+on join:
+	while player is online:
+		if holdsflux(player) is true:
+			isDisabled(player) is not true
+			if gemNotBroken(player's held item) is true:
+				if getTier(player's held item) is 2:
+					if getEnergy(player's held item) is not 0:
+						updateFluxCharging(player)
+					if getEnergy(player's held item) > 4:
+						removeDebuffEffects(player)
+			if gemNotBroken(player's offhand item) is true:
+				if getTier(player's offhand item) is 2:
+					if getEnergy(player's offhand item) is not 0:
+						updateFluxCharging(player)
+					if getEnergy(player's offhand item) > 4:
+						removeDebuffEffects(player)
+				if getTier(player's offhand item) is 1:
+					if getEnergy(player's offhand item) > 4:
+						removeDebuffEffects(player)
+		else if holdsflux(player) is false:
+			if {fluxDrop.%player's uuid%} is not true:
+				stopCharging(player)
+		wait 1 second
+
+function holdsflux(p: player) :: boolean:
+	if isWieldingGemOrGold({_p}'s held item, "flux") is true:
+		return true
+	else if isWieldingGemOrGold({_p}'s offhand item, "flux") is true:
+		return true
+	else if getGem({_p}'s held item) is "flux":
+		return true
+	else if getGem({_p}'s offhand item) is "flux":
+		return true
+	else:
+		return false
+
+
+on join:
+	while player is online:
+		if {-fluxBrokenTimer::%player's uuid%} > 0:
+			remove 1 from {-fluxBrokenTimer::%player's uuid%}
+		if {-fluxBrokenTimer::%player's uuid%} is 0:
+			set {-fluxBroken::%player's uuid%} to 0
+		if {-fluxDamagedTimer::%player's uuid%} > 0:
+			remove 0.4 from {-fluxDamagedTimer::%player's uuid%}
+		if {-fluxDamagedTimer::%player's uuid%} is 0:
+			set {-fluxDamaged::%player's uuid%} to 0
+		if {-fluxMovedTimer::%player's uuid%} > 0:
+			remove 1 from {-fluxMovedTimer::%player's uuid%}
+		if {-fluxMovedTimer::%player's uuid%} is 0:
+			set {-fluxMoved::%player's uuid%} to 0
+			set {-fluxSpeed1::%player's uuid%} to false
+			set {-fluxSpeed2::%player's uuid%} to false
+			set {-fluxSpeed3::%player's uuid%} to false
+			set {-fluxSpeed4::%player's uuid%} to false
+			set {-fluxSpeed5::%player's uuid%} to false
+			set {-fluxSpeed6::%player's uuid%} to false
+			set {-fluxSpeed7::%player's uuid%} to false
+			set {-fluxSpeed8::%player's uuid%} to false
+			set {-fluxSpeed9::%player's uuid%} to false
+			set {-fluxSpeed10::%player's uuid%} to false
+		wait 4 ticks
+
+function updateFluxHasteEffect(p: player):
+	set {_uuid} to uuid of {_p}
+	if {-fluxBroken::%{_uuid}%} > 0:
+		set {_level} to floor({-fluxBroken::%{_uuid}%} / 4)
+		if {_level} > 0:
+			if {_level} > 10:
+				set {_level} to 10
+			set {_effectType} to PotionEffectType.HASTE
+			set {_effect} to new PotionEffect({_effectType}, 40, {_level} - 1, true, false, true)
+			{_p}.addPotionEffect({_effect}, true)
+
+function stopCharging(p: player):
+	set {_uuid} to uuid of {_p}
+	if {-fluxCharging::%{_uuid}%} is true:
+		set {-fluxCharging::%{_uuid}%} to false
+		send "&cCharging paused!" to {_p}
+	if {-fluxOvercharging::%{_uuid}%} is true:
+		set {-fluxOvercharging::%{_uuid}%} to false
+		send "&cOvercharging stopped!" to {_p}
+	if {-fluxtrueOvercharging::%{_uuid}%} is true:
+		set {-fluxtrueOvercharging::%{_uuid}%} to false
+		send "&cOvercharging stopped!" to {_p}
+
+on death:
+	if victim is a player:
+		set {fluxKinetic::%victim's uuid%} to 0
+		stopCharging(victim)
+
+every 1.5 seconds:
+	loop all players:
+		if {-fluxOvercharging::%loop-player's uuid%} is true:
+			send "&cᴡᴀʀɴɪɴɢ: ᴅᴏ ɴᴏᴛ ʀᴇʟᴇᴀsᴇ ʙᴇᴀᴍ ᴜɴᴛɪʟ 200%%" to loop-player
+			draw 16 of dust using dustOption(rgb(94, 215, 255), 1) at location 1 block above loop-player with offset vector(0.4 ,0.4 ,0.4) with extra 0 with force
+			send title "&c&lWARNING" with subtitle "&6Overcharging begins in... 5" to loop-player
+			wait 1 second
+			draw 16 of dust using dustOption(rgb(94, 215, 255), 1) at location 1 block above loop-player with offset vector(0.4 ,0.4 ,0.4) with extra 0 with force
+			send title "&c&lWARNING" with subtitle "&6Overcharging begins in... 4" to loop-player
+			wait 1 second
+			draw 16 of dust using dustOption(rgb(94, 215, 255), 1) at location 1 block above loop-player with offset vector(0.4 ,0.4 ,0.4) with extra 0 with force
+			send title "&c&lWARNING" with subtitle "&6Overcharging begins in... 3" to loop-player
+			wait 1 second
+			draw 16 of dust using dustOption(rgb(94, 215, 255), 1) at location 1 block above loop-player with offset vector(0.4 ,0.4 ,0.4) with extra 0 with force
+			send title "&c&lWARNING" with subtitle "&6Overcharging begins in... 2" to loop-player
+			wait 1 second
+			draw 16 of dust using dustOption(rgb(94, 215, 255), 1) at location 1 block above loop-player with offset vector(0.4 ,0.4 ,0.4) with extra 0 with force
+			send title "&c&lWARNING" with subtitle "&6Overcharging begins in... 1" to loop-player for 1 second
+			wait 1 second
+			set {-fluxOvercharging::%loop-player's uuid%} to false
+			set {-fluxtrueOvercharging::%loop-player's uuid%} to true
+		else:
+			if {-fluxCharging::%loop-player's uuid%} is not true:
+				stopCharging(loop-player)
+		if {-fluxtrueOvercharging::%loop-player's uuid%} is true:
+			if {fluxKinetic::%loop-player's uuid%} < 115:
+				add 0.666666666667 to {fluxKinetic::%loop-player's uuid%}
+				add 1 to progress of the custom advancement "bliss/flux" for loop-player
+				draw 16 of dust using dustOption(rgb(94, 215, 255), 1) at location 1 block above loop-player with offset vector(0.4 ,0.4 ,0.4) with extra 0 with force
+				draw 4 of smoke at location 1 block above loop-player with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+				if {fluxKinetic::%loop-player's uuid%} > 101:
+					if {fluxKinetic::%loop-player's uuid%} < 121:
+						damage loop-player by 1 hearts
+				if {fluxKinetic::%loop-player's uuid%} > 121:
+					if {fluxKinetic::%loop-player's uuid%} < 140:
+						damage loop-player by 2 hearts
+				if {fluxKinetic::%loop-player's uuid%} > 141:
+					if {fluxKinetic::%loop-player's uuid%} < 161:
+						damage loop-player by 3 hearts
+				if {fluxKinetic::%loop-player's uuid%} > 161:
+					if {fluxKinetic::%loop-player's uuid%} < 181:
+						damage loop-player by 4 hearts
+				if {fluxKinetic::%loop-player's uuid%} > 181:
+					if {fluxKinetic::%loop-player's uuid%} < 201:
+						damage loop-player by 5 hearts
+			if {fluxKinetic::%loop-player's uuid%} >= 115:
+				draw 15 of dust using dustOption(rgb(94, 215, 255), 0.8) at location 1 block above loop-player with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+				draw 4 of smoke at location 1 block above loop-player with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+				damage loop-player by 5 hearts
+				set {fluxKinetic::%loop-player's uuid%} to 200
+				set {fluxcharge::%loop-player's uuid%} to 0
+				set {fluxchargepercent::%loop-player's uuid%} to 0
+
+on death:
+	if victim is a player:
+		set {fluxKinetic::%victim's uuid%} to 0
+		set {-fluxtrueOvercharging::%victim's uuid%} to false
+		set {-fluxCharging::%victim's uuid%} to false
+
+on right click:
+	if isWieldingGemOrGold(player's offhand item, "flux") is true:
+		if getTier(player's offhand item) is 2:
+			if {fluxcharge::%player's uuid%} is set:
+				if player's held item is a diamond block:
+					if {fluxcharge::%player's uuid%} < 2000000:
+						set {_potentialCharge} to {fluxcharge::%player's uuid%} + 17352
+
+						if {_potentialCharge} > 2000000:
+							set {_neededCharge} to 2000000 - {fluxcharge::%player's uuid%}
+							add {_neededCharge} to {fluxcharge::%player's uuid%}
+						else:
+							add 17352 to {fluxcharge::%player's uuid%}
+						remove 1 of diamond block from player's inventory
+						set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 2000000 * 100
+						set {fluxchargeHidden::%player's uuid%} to {fluxcharge::%player's uuid%}
+						send "&f🔮 You now have %{fluxcharge::%player's uuid%}% watts, up to %Format({fluxchargepercent::%player's uuid%})%%% charge." to player
+
+
+						set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 2000000 * 100
+
+						send "&f🔮 You now have %{fluxcharge::%player's uuid%}% watts, up to %Format({fluxchargepercent::%player's uuid%})%%% charge." to player
+
+			else:
+				set {fluxcharge::%player's uuid%} to 0
+
+on right click:
+	set {_item} to player's held item
+	if any:
+		isSword({_item}) is true
+		isAxe({_item}) is true
+		{_item} is air
+	then:
+		if isWieldingGemOrGold(player's offhand item, "flux") is true:
+			if gemNotBroken(player's offhand item) is true:
+				if player is sneaking:
+					stop
+				if {-DoubleClick::%player's uuid%} is not set:
+					set {-DoubleClick::%player's uuid%} to true
+				else:
+					delete {-DoubleClick::%player's uuid%}
+					set {_uuid} to uuid of player
+
+					if canUsePower("KineticBurst::%uuid of player%") is true:
+						if getEnergy(player's offhand item) > 0:
+							blissSetcooldown("KineticBurst::%uuid of player%", toMilliseconds(0, 31), player)
+
+						send "<#03eaff>🔮 You have activated <##FF686F>Kinetic Burst" to player
+
+						set {_fluxholder} to player
+						loop all entities within 5 blocks of the player:
+							if loop-entity is not {_fluxholder}:
+								if IsTrusted(player, loop-entity) is not true:
+									set {_direction} to vector between {_fluxholder} and loop-entity
+									set {_d} to {damage::%player's uuid%} * 5 percent of loop-entity's health
+									set {_d1} to {_d} / 2
+									realDamage(loop-entity, {_d1})
+									push loop-entity {_direction} at speed 2
+								else:
+									send "<##FFD773>🔮 &fYou cannot cast negative powers on allies!" to {_fluxholder}
+
+						set {_s} to 1
+						set {_loc} to player's location
+
+						loop 10 times:
+							if loop-value is not 10:
+								FluxCircle({_s}, {_loc})
+								wait 1 tick
+								add 0.5 to {_s}
+							else:
+								FluxCirclelast({_s}, {_loc})
+								set {damage::%player's uuid%} to 0
+
+					else:
+						set {_message} to getCooldownSeconds("KineticBurst::%uuid of player%")
+						send "<#03eaff>🔮 <##FF686F> Kinetic Burst is on cooldown for <##0EC912>%{_message}%s" to player
+
+on damage:
+	if attacker is set:
+		if {-KinOvALT::%attacker's uuid%} is true:
+			loop all players:
+				if attacker is not loop-player:
+					if {-KinOvMAIN::%loop-player's uuid%} is true:
+						add 1 to {-KinOvMAINCOUNTER::%loop-player's uuid%}
+						if {-KinOvMAINCOUNTER::%loop-player's uuid%} is 3:
+							send "&7You have &b3 &cATTACK &7points. &7Your next hit will do &b1.1x damage." to loop-player
+						else if {-KinOvMAINCOUNTER::%loop-player's uuid%} is 6:
+							send "&7You have &b6 &cATTACK &7points. &7Your next hit will do &b1.2x damage." to loop-player
+						else if {-KinOvMAINCOUNTER::%loop-player's uuid%} is 9:
+							send "&7You have &b9 &cATTACK &7points. &7Your next hit will do &b1.3x damage." to loop-player
+						else if {-KinOvMAINCOUNTER::%loop-player's uuid%} is 12:
+							send "&7You have &b12 &cATTACK &7points. &7Your next hit will do &b1.4x damage." to loop-player
+						else if {-KinOvMAINCOUNTER::%loop-player's uuid%} is 15:
+							send "&7You have &b15 &cATTACK &7points. &7Your next hit will do &b1.5x damage." to loop-player
+
+
+on damage:
+	if {-KinOvMAIN::%attacker's uuid%} is true:
+		if {-KinOvMAINCOUNTER::%attacker's uuid%} is between 3 and 6:
+			set damage to damage * 1.1
+			knock victim (vector from attacker to victim) with strength 0.7
+			set {-KinOvMAINCOUNTER::%attacker's uuid%} to 0
+		if {-KinOvMAINCOUNTER::%attacker's uuid%} is between 6 and 9:
+			set damage to damage * 1.2
+			knock victim (vector from attacker to victim) with strength 0.7
+			set {-KinOvMAINCOUNTER::%attacker's uuid%} to 0
+		if {-KinOvMAINCOUNTER::%attacker's uuid%} is between 9 and 12:
+			set damage to damage * 1.3
+			knock victim (vector from attacker to victim) with strength 0.7
+			set {-KinOvMAINCOUNTER::%attacker's uuid%} to 0
+		if {-KinOvMAINCOUNTER::%attacker's uuid%} is between 12 and 15:
+			set damage to damage * 1.4
+			knock victim (vector from attacker to victim) with strength 0.7
+			set {-KinOvMAINCOUNTER::%attacker's uuid%} to 0
+		if {-KinOvMAINCOUNTER::%attacker's uuid%} is between 15 and 15:
+			set damage to damage * 1.5
+			knock victim (vector from attacker to victim) with strength 0.7
+			set {-KinOvMAINCOUNTER::%attacker's uuid%} to 0
+
+on break:
+	if {-KinOvALT::%player's uuid%} is true:
+		loop all players:
+			if player is not loop-player:
+				if {-KinOvMAIN::%loop-player's uuid%} is true:
+					add 1 to {fluxBroken.%loop-player's uuid%}
+					if {fluxBroken.%loop-player's uuid%} is 5:
+						send "&7You have &b1 &eMINING &7point, giving you Haste level &b1 &7for &b20s&7." to loop-player
+						apply haste 1 to loop-player for 20 seconds
+					if {fluxBroken.%loop-player's uuid%} is 10:
+						send "&7You have &b2 &eMINING &7points, giving you Haste level &b2 &7for &b40s&7." to loop-player
+						apply haste 2 to loop-player for 40 seconds
+					if {fluxBroken.%loop-player's uuid%} is 15:
+						send "&7You have &b3 &eMINING &7points, giving you Haste level &b3 &7for &b60s&7." to loop-player
+						apply haste 3 to loop-player for 60 seconds
+					if {fluxBroken.%loop-player's uuid%} is 20:
+						send "&7You have &b4 &eMINING &7points, giving you Haste level &b4 &7for &b80s&7." to loop-player
+						apply haste 4 to loop-player for 80 seconds
+					if {fluxBroken.%loop-player's uuid%} is 25:
+						send "&7You have &b5 &eMINING &7points, giving you Haste level &b5 &7for &b100s&7." to loop-player
+						apply haste 5 to loop-player for 100 seconds
+
+
+on script load:
+	set {-Options::KineticOverdriveTrustedVariant} to true
+	if {-Options::KineticOverdriveTrustedVariant} is false:
+		loop all players:
+			set {-FluxFlowState::%loop-player's uuid%} to false
+			delete {-FluxFlowStateTime::%loop-player's uuid%}
+			delete {-FluxFlowStateSource::%loop-player's uuid%}
+			if isWieldingGemOrGold(loop-player's offhand item, "flux") is not true:
+				set loop-player's walk speed to 0.2
+				set {-fluxMoved::%loop-player's uuid%} to 0
+				set {-fluxDamaged::%loop-player's uuid%} to 0
+				set {-fluxBroken::%loop-player's uuid%} to 0
+				set {-fluxMovedTimer::%loop-player's uuid%} to 0
+				set {-fluxDamagedTimer::%loop-player's uuid%} to 0
+				set {-fluxBrokenTimer::%loop-player's uuid%} to 0
+
+
+
+function Groupflowstatefix(p: player):
+	loop {-FluxFlowPlayers::*}:
+		set {_fp} to {_p}
+		if {_fp} is not online:
+			remove {_fp} from {-FluxFlowPlayers::*}
+			continue
+		if {-FluxFlowState::%{_fp}'s uuid%} is true:
+			if {-FluxFlowStateTime::%{_fp}'s uuid%} > 0:
+				remove 1 from {-FluxFlowStateTime::%{_fp}'s uuid%}
+			if {-FluxFlowStateTime::%{_fp}'s uuid%} is 0:
+				set {-FluxFlowState::%{_fp}'s uuid%} to false
+				if isWieldingGemOrGold({_fp}'s offhand item, "flux") is not true:
+					set {_fp}'s walk speed to 0.2
+					set {-fluxMoved::%{_fp}'s uuid%} to 0
+					set {-fluxDamaged::%{_fp}'s uuid%} to 0
+					set {-fluxBroken::%{_fp}'s uuid%} to 0
+					set {-fluxMovedTimer::%{_fp}'s uuid%} to 0
+					set {-fluxDamagedTimer::%{_fp}'s uuid%} to 0
+					set {-fluxBrokenTimer::%{_fp}'s uuid%} to 0
+					delete {-FluxFlowStateTime::%{_fp}'s uuid%}
+					delete {-FluxFlowStateSource::%{_fp}'s uuid%}
+				remove {_fp} from {-FluxFlowPlayers::*}
+		else:
+			remove {_fp} from {-FluxFlowPlayers::*}
+
+on right click:
+	if {-Options::KineticOverdriveTrustedVariant} is not true:
+		stop
+	if event-block is set:
+		stop
+	if targeted entity of player is set:
+		stop
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "flux") is true:
+			if getTier(player's held item) is 2:
+				if canUsePower("KineticOverdrive::%uuid of player%") is true:
+					set {_energy} to getEnergy(player's held item)
+					if gemNotBroken(player's held item) is false:
+						stop
+					if {_energy} is 1:
+						blissSetcooldown("KineticOverdrive::%uuid of player%", toMilliseconds(2, 40), player)
+						set {_num} to 0
+					else if {_energy} is 2:
+						blissSetcooldown("KineticOverdrive::%uuid of player%", toMilliseconds(2, 30), player)
+						set {_num} to 0.5
+					else if {_energy} is 3:
+						blissSetcooldown("KineticOverdrive::%uuid of player%", toMilliseconds(2, 20), player)
+						set {_num} to 0.5
+					else if {_energy} is 4:
+						blissSetcooldown("KineticOverdrive::%uuid of player%", toMilliseconds(2, 10), player)
+						set {_num} to 1.5
+					else if {_energy} > 4:
+						blissSetcooldown("KineticOverdrive::%uuid of player%", toMilliseconds(2, 0), player)
+						set {_num} to 1.5
+					set {_loc} to location of player
+					send "<#03eaff>🔮 You have activated Kinetic Overdrive!" to player
+					loop 5 times:
+						FluxCircleReal({_num}, {_loc})
+						add 0.5 to {_num}
+						wait 1 tick
+					FluxCircleRealLast({_num}, {_loc})
+					loop all players within {_num} blocks of {_loc}:
+						if loop-player is not player:
+							if IsTrusted(player, loop-player) is true:
+								set {-FluxFlowState::%loop-player's uuid%} to true
+								if {-FluxFlowPlayers::*} does not contain loop-player:
+									add loop-player to {-FluxFlowPlayers::*}
+								set {-FluxFlowStateTime::%loop-player's uuid%} to 60
+								set {-FluxFlowStateSource::%loop-player's uuid%} to player
+								set {-fluxMoved::%loop-player's uuid%} to 0
+								set {-fluxDamaged::%loop-player's uuid%} to 0
+								set {-fluxBroken::%loop-player's uuid%} to 0
+								set {-fluxMovedTimer::%loop-player's uuid%} to 0
+								set {-fluxDamagedTimer::%loop-player's uuid%} to 0
+								set {-fluxBrokenTimer::%loop-player's uuid%} to 0
+								set loop-player's walk speed to 0.2
+								set {_currentFlowStats} to sprint_one_cm statistic of loop-player
+								add walk_one_cm statistic of loop-player to {_currentFlowStats}
+								set {oldsprintstats::%loop-player's uuid%} to {_currentFlowStats}
+								send "<#03eaff>🔮 You have been affected with %player%'s Kinetic Overdrive!" to loop-player
+on right click on entity:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "flux") is true:
+			if getTier(player's held item) is 2:
+				if canUsePower("KineticOverdrive::%uuid of player%") is true:
+					set {_energy} to getEnergy(player's held item)
+					if gemNotBroken(player's held item) is false:
+						stop
+					if {_energy} is 1:
+						blissSetcooldown("KineticOverdrive::%uuid of player%", toMilliseconds(2, 40), player)
+						set {_num} to 0
+					else if {_energy} is 2:
+						blissSetcooldown("KineticOverdrive::%uuid of player%", toMilliseconds(2, 30), player)
+						set {_num} to 0.5
+					else if {_energy} is 3:
+						blissSetcooldown("KineticOverdrive::%uuid of player%", toMilliseconds(2, 20), player)
+						set {_num} to 0.5
+					else if {_energy} is 4:
+						blissSetcooldown("KineticOverdrive::%uuid of player%", toMilliseconds(2, 10), player)
+						set {_num} to 1.5
+					else if {_energy} > 4:
+						blissSetcooldown("KineticOverdrive::%uuid of player%", toMilliseconds(2, 0), player)
+						set {_num} to 1.5
+					set {_loc} to location of player
+					send "<#03eaff>🔮 You have activated Kinetic Overdrive!" to player
+					set {-KinOvMAIN::%player's uuid%} to true
+					set {-KinOvALT::%target entity of player's uuid%} to true
+					set {-KinOvMAINCOUNTER::%player's uuid%} to 0
+					send "<#03eaff>🔮 You have been affected with %player%'s Kinetic Overdrive! &7Radius %{_num}%" to target entity of player
+					set {_loc} to location of target entity of player
+					loop 5 times:
+						FluxCircleReal({_num}, {_loc})
+						add 0.5 to {_num}
+						wait 1 tick
+					FluxCircleRealLast({_num}, {_loc})
+					set {_p} to player
+					loop all players within {_num} blocks of player:
+						if loop-player is not {_p}:
+							if IsTrusted(player, loop-player) is false:
+								set {-KinOvALT::%loop-player's uuid%} to true
+								send "<#03eaff>🔮 You have been affected with %player%'s Kinetic Overdrive! &7Radius %{_num}%" to loop-player
+								wait 30 seconds
+								set {-KinOvALT::%loop-player's uuid%} to false
+					wait 30 seconds
+					set {-KinOvALT::%target entity of player's uuid%} to false
+					set {-KinOvMAIN::%player's uuid%} to false
+					delete {-KinOvMAINCOUNTER::%player's uuid%}
+					remove haste from the player
+					set {fluxBroken.%player's uuid%} to 0
+
+				else:
+					set {_bb} to getActionBarCooldown("KineticOverdrive::%uuid of player%")
+					send "<#03eaff>🔮 <##FF686F>Your Kinetic Energy is on cooldown for <##0EC912>%{_bb}%" to player
+
+
+function FluxCircleReal(s: number, pl: location):
+	loop 360 times:
+		set {_v} to spherical vector with radius {_s}, yaw loop-value and pitch 0
+		make 1 of dust using dustOption(rgb(94, 215, 255), 0.9) at {_pl} ~ {_v} with extra 0 with force
+		draw 1 of happy villager at {_pl} ~ {_v} with extra 0 with force
+
+function FluxCircleRealLast(s: number, pl: location):
+	loop 10 times:
+		loop 360 times:
+			set {_v} to spherical vector with radius {_s}, yaw loop-value-2 and pitch 0
+			make 1 of dust using dustOption(rgb(94, 215, 255), 0.9) at {_pl} ~ {_v} with extra 0 with force
+			draw 1 of happy villager at {_pl} ~ {_v} with extra 0 with force
+		wait 0.3 seconds
+
+
+on damage:
+	if damage cause is not attack:
+		stop
+	if attacker is victim:
+		stop
+	if all:
+		{-Options::FluxGroundForNonPlayers} is false
+		victim is not a player
+	then:
+		stop
+	if isDisabled(attacker) is not true:
+		if isWieldingGemOrGold(attacker's held item, "flux") is true:
+			if getTier(attacker's held item) is 2:
+				gemNotBroken(attacker's held item) is true
+				if canUsePower("EnergyBeam::%uuid of attacker%") is true:
+					set {_uuid} to uuid of attacker
+					if attacker is not victim:
+						if IsTrusted(attacker, victim) is true:
+							send "<##FFD773>🔮 &fYou cannot cast negative powers on allies!" to attacker
+						else:
+							if victim is invisible:
+								send "<#03eaff>🔮 You have used Ground on <##0EC912>&k???" to attacker
+							else:
+								send "<#03eaff>🔮 You have used Ground on <##0EC912>%victim.getName()%" to attacker
+
+							if attacker is invisible:
+								send "<#03eaff>🔮 You have been affected with Ground by <##0EC912>&b&k???" to victim
+							else:
+								send "<#03eaff>🔮 You have been affected with Ground by <##0EC912>&b%attacker.getName()%" to victim
+							if getEnergy(attacker's held item) is 1:
+								blissSetcooldown("EnergyBeam::%uuid of attacker%", toMilliseconds(0, 50), attacker)
+							if getEnergy(attacker's held item) is 2:
+								blissSetcooldown("EnergyBeam::%uuid of attacker%", toMilliseconds(0, 45), attacker)
+							if getEnergy(attacker's held item) is 3:
+								blissSetcooldown("EnergyBeam::%uuid of attacker%", toMilliseconds(0, 40), attacker)
+							if getEnergy(attacker's held item) is 4:
+								blissSetcooldown("EnergyBeam::%uuid of attacker%", toMilliseconds(0, 35), attacker)
+							if getEnergy(attacker's held item) > 4:
+								blissSetcooldown("EnergyBeam::%uuid of attacker%", toMilliseconds(0, 30), attacker)
+
+							set {_groundCharge} to {fluxKinetic::%attacker's uuid%}
+							if {_groundCharge} is not set:
+								set {_groundCharge} to 0
+							if {_groundCharge} > 100:
+								set {_groundCharge} to 100
+							if {_groundCharge} < 0:
+								set {_groundCharge} to 0
+							wait 5 ticks
+							if {_groundCharge} > 0:
+								GroundShuffle(victim)
+							set {-ground::%victim's uuid%} to true
+							set {_groundRadius} to floor({_groundCharge} / 20)
+							if {_groundRadius} > 5:
+								set {_groundRadius} to 5
+							fluxGroundPulse(location of victim, {_groundRadius})
+							if {_groundRadius} > 0:
+								loop all living entities within {_groundRadius} blocks of victim:
+									if loop-entity is not attacker:
+										if loop-entity is not victim:
+											set {_groundAllowed} to true
+											if loop-entity is a player:
+												if IsTrusted(attacker, loop-entity) is true:
+													set {_groundAllowed} to false
+											if {_groundAllowed} is true:
+												Stun(loop-entity, 4)
+							set {-fluxKiller} to attacker
+							Stun(victim, 4)
+							set {_d} to {_groundCharge} percent of victim's health
+							set {_d1} to {_d} / 2
+							realDamage(victim, {_d1})
+							if {-Options::FluxGroundDamage} is true:
+								ticklessDamage(victim)
+							wait 4 seconds
+							delete {-fluxKiller}
+							delete {-ground::%victim's uuid%}
+							set {fluxKinetic::%attacker's uuid%} to 0
+							delete {-fluxLine::%victim's uuid%}
+
+				else:
+					set {_message} to getActionBarCooldown("EnergyBeam::%uuid of attacker%")
+					send "<#03eaff>🔮 <##FF686F>Your Ground is on cooldown for <##0EC912>%{_message}%" to attacker
+
+function fluxGroundPulse(center: location, radius: number):
+	set {_center} to {_center}
+	add 0.12 to y-coordinate of {_center}
+	loop 16 times:
+		set {_ringRadius} to {_radius} * (loop-number / 16)
+		set {_points} to floor((2 * pi * {_ringRadius}) / 0.12)
+		if {_points} < 12:
+			set {_points} to 12
+		set {_pointIndex} to 0
+		loop {_points} times:
+			add 1 to {_pointIndex}
+			set {_angle} to ({_pointIndex} - 1) * 360 / {_points}
+			set {_offset} to spherical vector with radius {_ringRadius}, yaw {_angle} and pitch 0
+			set {_point} to {_center} ~ {_offset}
+			draw 5 of dust using dustOption(rgb(94, 215, 255), 1.45) at {_point} with offset vector(0.08, 0.06, 0.08) with extra 0 with force
+			draw 2 of smoke at {_point} with offset vector(0.04, 0.02, 0.04) with extra 0 with force
+		wait 1 tick
+
+function groundLine(attacker: entity, victim: entity):
+	set {_distance} to distance between {_attacker} and {_victim}
+	if {_distance} > 20:
+		set {_distance} to 20
+
+	set {_loc} to location 0.8 blocks above {_attacker}
+	set {_v} to vector from {_loc} to location 0.8 blocks above {_victim}
+	set vector length of {_v} to 0.1
+	loop {_distance} / 0.1 times:
+		make 3 of dust using dustOption(rgb(94, 215, 255), 1) at {_loc}
+		make 1 of smoke at {_loc} with extra 0
+		set {_loc} to {_loc} ~ {_v}
+
+
+function groundEntity(entity: entity, caster: player):
+	set {-ground::%{_entity}'s uuid%} to true
+	Stun({_entity}, 3)
+	ticklessDamage({_entity})
+	wait 1 second
+	set {fluxKinetic::%{_caster}'s uuid%} to 0
+
+function Stun(entity: entity, n: number):
+	set {_loc} to location of {_entity}
+	loop ({_n} * 20) times:
+		if any:
+			abs(x coord of {_entity} - x coord of {_loc}) > 0.005
+			abs(y coord of {_entity} - y coord of {_loc}) > 0.005
+			abs(z coord of {_entity} - z coord of {_loc}) > 0.005
+		then:
+			set yaw of {_loc} to yaw of {_entity}
+			set pitch of {_loc} to pitch of {_entity}
+			teleport {_entity} to {_loc}
+		wait 1 tick
+
+
+function ticklessDamage(p: entity):
+	set invulnerability time of {_p} to 0 ticks
+	damage {_p} by 0.001
+	wait 1 tick
+
+on join:
+	if {fluxKinetic::%player's uuid%} is not set:
+		set {fluxKinetic::%player's uuid%} to 0
+
+on death of player:
+	if {-damaged::%victim's uuid%} is true:
+		if {-fluxKiller} is invisible:
+			set death message to "%victim% was obliterated by &k???"
+		else:
+			set death message to "%victim% was obliterated by %{-fluxKiller}%"
+
+on death of player:
+	if {-ground::%victim's uuid%} is true:
+		if {-fluxKiller} is invisible:
+			set death message to "%victim% experienced high voltage from &k???"
+		else:
+			set death message to "%victim% experienced high voltage from %{-fluxKiller}%"
+
+function realDamage(p: entity, a: number):
+	damage {_p} by 0.001
+	if {_p}'s health < {_num}:
+		if any:
+			{_p}'s held item is a totem of undying
+			{_p}'s offhand item is a totem of undying
+		then:
+			damage {_p} by 151515
+		else:
+			set {_p}'s health to {_p}'s health - {_a}
+			add {_p} to {-dontdmgagain::*}
+	else:
+		set {_p}'s health to {_p}'s health - {_a}
+
+
+function FluxCircle(s: number, p: location):
+	set {_pl} to location of {_p}
+	loop all players:
+		if {particlelvl::%loop-player's uuid%} is "default":
+
+			set {_spacing} to 0.1
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(94, 215, 255), 1) at {_pl} ~ {_v} for loop-player
+				draw 1 of smoke at {_pl} ~ {_v} with extra 0 with force for loop-player
+
+		if {particlelvl::%loop-player's uuid%} is "less":
+
+			set {_spacing} to 0.15
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(94, 215, 255), 1) at {_pl} ~ {_v} for loop-player
+		if {particlelvl::%loop-player's uuid%} is "none":
+
+			set {_spacing} to 0.5
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(94, 215, 255), 1) at {_pl} ~ {_v} for loop-player
+
+
+function FluxCirclelast(s: number, p: location):
+	set {_pl} to location of {_p}
+	loop 7 times:
+		FluxCircle({_s}, {_pl})
+		wait 0.3 seconds
+
+function FluxCircleEXP(s: number, p: player):
+	set {_pl} to location of {_p}
+	set {_step} to 3
+	set {_iterations} to 360 * {_s} / {_step}
+	loop {_iterations} times:
+		set {_angle} to loop-value * {_step}
+		set {_v} to spherical vector radius {_s}, yaw {_angle}, pitch (0)
+		draw 1 of happy_villager at {_pl} ~ {_v} with extra 0.000000001 with force
+
+
+on damage:
+	if isWieldingGemOrGold(victim's offhand item, "flux") is true:
+		set {_finaldmg} to final damage / 3
+		add {_finaldmg} to {damage::%victim's uuid%}
+		set {timesHit::%victim's uuid%} to 0
+		wait 15 seconds
+		remove {_finaldmg} from {damage::%victim's uuid%}
+
+
+function GroundShuffle(player: player):
+
+	set {_i} to random number between 1 and 9
+	loop {_i} times:
+		set {_slot.%loop-number%} to slot (loop-number - 1) of {_player}'s inventory
+
+		add {_slot.%loop-number%} to {_shuffle::*}
+
+	set {_shuffle::*} to shuffled {_shuffle::*}
+
+	loop {_i} times:
+		set slot (loop-number - 1) of {_player}'s inventory to {_shuffle::%loop-number%}

@@ -1,0 +1,77 @@
+function domeparticles(origin: location, h: number, r: number):
+	sphereparticles({_origin}, 8, 160, 31, 255)
+
+
+
+# Helper functions
+#2
+function dustparticlering2(pl: location, r: number, g: number, b: number, h: number, radius: number):
+	loop all players:
+		if {particlelvl::%loop-player's uuid%} is "default":
+			set {_spacing} to 0.3
+			set {_circumference} to 2 * pi * {_radius}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_radius}, yaw {_angle} and pitch 0
+				draw 1 of dust using dustOption(rgb({_r}, {_g}, {_b}), 1.3) at location {_h} meter above {_pl} ~ {_v} for loop-player
+		
+		if {particlelvl::%loop-player's uuid%} is "less":
+			set {_spacing} to 0.5
+			set {_circumference} to 2 * pi * {_radius}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_radius}, yaw {_angle} and pitch 0
+				draw 1 of dust using dustOption(rgb({_r}, {_g}, {_b}), 1) at location {_h} meter above {_pl} ~ {_v} for loop-player
+		
+		if {particlelvl::%loop-player's uuid%} is "none":
+			set {_spacing} to 0.7
+			set {_circumference} to 2 * pi * {_radius}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_radius}, yaw {_angle} and pitch 0
+				draw 1 of dust using dustOption(rgb({_r}, {_g}, {_b}), 1) at location {_h} meter above {_pl} ~ {_v} for loop-player
+				
+function sphereparticles(origin: location, radius: number, r: number = 160, g: number = 31, b: number = 255):
+	set {_view} to {_radius} + 48
+	loop all players within {_view} blocks of {_origin}:
+		set {_spacing} to 0
+		set {_layerstep} to 0
+		set {_size} to 1
+		if {particlelvl::%loop-player's uuid%} is "default":
+			set {_spacing} to 0.3
+			set {_layerstep} to 1
+			set {_size} to 1.3
+		if {particlelvl::%loop-player's uuid%} is "less":
+			set {_spacing} to 0.5
+			set {_layerstep} to 1.5
+		if {particlelvl::%loop-player's uuid%} is "none":
+			set {_spacing} to 0.7
+			set {_layerstep} to 2
+		if {_spacing} > 0:
+			set {_layers} to floor((2 * {_radius}) / {_layerstep})
+			if {_layers} < 2:
+				set {_layers} to 2
+			set {_steps} to {_layers} + 1
+			loop {_steps} times:
+				set {_i} to loop-value-2
+				set {_y} to ({_i} - 1) * ((2 * {_radius}) / {_layers})
+				set {_y} to {_y} - {_radius}
+				set {_inner} to ({_radius} * {_radius}) - ({_y} * {_y})
+				if {_inner} < 0:
+					set {_inner} to 0
+				set {_ring} to sqrt({_inner})
+				set {_center} to location {_y} meters above {_origin}
+				if {_ring} < 0.05:
+					draw 1 of dust using dustOption(rgb({_r}, {_g}, {_b}), {_size}) at {_center} for loop-player
+				else:
+					set {_points} to floor((2 * pi * {_ring}) / {_spacing})
+					if {_points} < 1:
+						set {_points} to 1
+					loop {_points} times:
+						set {_p} to loop-value-3
+						set {_angle} to {_p} * 360 / {_points}
+						set {_v} to spherical vector with radius {_ring}, yaw {_angle} and pitch 0
+						draw 1 of dust using dustOption(rgb({_r}, {_g}, {_b}), {_size}) at {_center} ~ {_v} for loop-player

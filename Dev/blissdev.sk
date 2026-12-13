@@ -1,0 +1,3878 @@
+import:
+	java.lang.System
+	java.lang.Integer
+	java.lang.reflect.Array
+	org.bukkit.Bukkit
+	org.bukkit.WorldCreator
+	org.bukkit.WorldType
+	org.bukkit.World$Environment
+	org.bukkit.GameRule
+	org.bukkit.Color as BukkitColor
+	org.bukkit.Material
+	org.bukkit.Registry
+	org.bukkit.inventory.ItemStack
+	org.bukkit.entity.Interaction
+	org.bukkit.entity.ItemDisplay$ItemDisplayTransform
+	org.bukkit.entity.Display$Billboard
+	org.bukkit.entity.Display$Brightness
+	org.bukkit.entity.TextDisplay$TextAlignment
+	org.bukkit.potion.PotionEffect
+	org.bukkit.potion.PotionEffectType
+	org.bukkit.potion.PotionType
+	org.bukkit.enchantments.Enchantment
+	org.bukkit.util.Vector
+	org.bukkit.NamespacedKey
+	org.bukkit.scoreboard.Team$Option
+	org.bukkit.scoreboard.Team$OptionStatus
+	org.bukkit.persistence.PersistentDataType
+	org.bukkit.inventory.meta.EnchantmentStorageMeta
+	org.bukkit.inventory.meta.PotionMeta
+	org.bukkit.entity.Villager
+	org.joml.Vector3f
+	org.joml.Quaternionf
+	org.joml.AxisAngle4f
+	com.mojang.math.Transformation
+	org.bukkit.event.player.PlayerInteractEntityEvent
+	java.io.File
+	java.util.Random
+	org.bukkit.block.structure.StructureRotation
+	org.bukkit.block.structure.Mirror
+
+on load:
+	HONameplateClear()
+	set {-ho::worldName} to "bliss_controlroom"
+	set {-ho::gold} to "<##FFE164>"
+	set {-ho::grey} to "<##AAAAAA>"
+	set {-ho::titleMs} to 1873800000
+	set {-ho::enchSkip::*} to "lure", "luck_of_the_sea", "bane_of_arthropods", "fire_protection", "smite" and "projectile_protection"
+	set {-ho::potionSkip::*} to "oozing", "hero_of_the_village", "absorption", "bad_omen", "conduit_power", "jump_boost", "levitation", "luck", "glowing", "unluck", "wither", "weakness", "water_breathing", "wind_charged", "nausea", "raid_omen", "hunger" and "infested"
+	set {-ho::borderSteps::*} to 3000, 5000, 10000 and 15000
+	set {-ho::armorPieces::*} to "HELMET", "CHESTPLATE", "LEGGINGS" and "BOOTS"
+	set {-ho::armorTiers::*} to "LEATHER", "GOLDEN", "CHAINMAIL", "IRON", "DIAMOND" and "NETHERITE"
+	set {-ho::abil::names::*} to "Dimensional Daggers", "Astral Projection", "Dimensional Drift", "Dash", "Double-Jump Stomp", "Breezy Bash", "Blur", "Speed Storm", "Thunder Step", "Kinetic Burst", "Kinetic Overdrive", "Energy Beam", "Nullify / Frailer", "Chad Strength", "Bounty Hunter", "Fireball", "Campfire", "Crisp", "Circle of Life", "Heart Lock", "Vitality Vortex", "Life Grow", "Rich Rush", "Unfortune" and "Sky Hook"
+	set {-ho::abil::keys::*} to "Daggers", "Astral", "Drift", "Dash", "DoubleJump", "BreezyBash", "Blur", "SpeedStorm", "Thunder", "KineticBurst", "KineticOverdrive", "EnergyBeam", "Frailer", "ChadStrength", "Bounty", "Fireball", "Campfire", "Crisp", "LifeCircle", "HeartLock", "Vitality", "LifeGrow", "RichRush", "Unfortunate" and "SkyHook"
+	set {-ho::abil::gems::*} to "astra", "astra", "astra", "puff", "puff", "puff", "speed", "speed", "speed", "flux", "flux", "flux", "strength", "strength", "strength", "fire", "fire", "fire", "life", "life", "life", "life", "wealth", "wealth" and "astra"
+	delete {ho::abil::ban::BloodRitual}
+	delete {ho::abil::ban::BloodLinking}
+	delete {ho::abil::ban::AuratusParry}
+	delete {ho::abil::pct::BloodRitual}
+	delete {ho::abil::pct::BloodLinking}
+	delete {ho::abil::pct::AuratusParry}
+	if {ho::kit::prismatic} is not set:
+		set {ho::kit::prismatic} to true
+	loop {-ho::armorPieces::*}:
+		if {ho::armorTier::%loop-value%} is not set:
+			set {ho::armorTier::%loop-value%} to 6
+	loop "DIAMOND", "NETHERITE" and "TURTLE":
+		if {ho::kit::armor::%loop-value%} is not set:
+			set {ho::kit::armor::%loop-value%} to true
+	loop "turtleMaster", "cobwebs", "godApples", "elytra", "villagers" and "shield":
+		if {ho::kit::%loop-value%} is not set:
+			set {ho::kit::%loop-value%} to true
+	if {ho::kit::pearlMult} is not set:
+		set {ho::kit::pearlMult} to 1
+	if {ho::kit::pearlLimit} is not set:
+		set {ho::kit::pearlLimit} to -1
+	if {ho::kit::totemLimit} is not set:
+		set {ho::kit::totemLimit} to -1
+	if {ho::kit::potions} is not set:
+		set {ho::kit::potions} to "ALL"
+	if {ho::kit::wind} is not set:
+		set {ho::kit::wind} to "ALLOWED"
+	if {ho::kit::borderSize} is not set:
+		set {ho::kit::borderSize} to 0
+	HOLoadWorld()
+	HORebuildAll()
+
+function HONow() :: number:
+	return System.currentTimeMillis()
+
+function HOFmt(ms: number) :: text:
+	if {_ms} < 0:
+		set {_ms} to 0
+	set {_s} to floor({_ms} / 1000)
+	set {_h} to floor({_s} / 3600)
+	set {_m} to floor(mod({_s}, 3600) / 60)
+	set {_sec} to mod({_s}, 60)
+	set {_mm} to "%{_m}%"
+	if {_m} < 10:
+		set {_mm} to "0%{_m}%"
+	set {_ss} to "%{_sec}%"
+	if {_sec} < 10:
+		set {_ss} to "0%{_sec}%"
+	if {_h} > 0:
+		return "%{_h}%h %{_mm}%m %{_ss}%s"
+	return "%{_m}%m %{_ss}%s"
+
+function HOPretty(key: text) :: text:
+	set {_parts::*} to {_key} split at "_"
+	set {_out} to ""
+	set {_i} to 0
+	loop {_parts::*}:
+		add 1 to {_i}
+		if loop-value is "":
+			continue
+		if {_out} is not "":
+			set {_out} to "%{_out}% "
+		if {_i} > 1:
+			if loop-value is "of" or "the":
+				set {_out} to "%{_out}%%loop-value%"
+				continue
+		set {_out} to "%{_out}%%(first character of loop-value) in upper case%%subtext of loop-value from characters 2 to (length of loop-value)%"
+	return {_out}
+
+function HOWorld() :: world:
+	return world({-ho::worldName})
+
+function HOLoadWorld():
+	if world({-ho::worldName}) is set:
+		stop
+	set {_wc} to new WorldCreator({-ho::worldName})
+	{_wc}.environment(Environment.NORMAL)
+	{_wc}.type(WorldType.FLAT)
+	{_wc}.generateStructures(false)
+	{_wc}.generatorSettings("{""layers"":[],""biome"":""minecraft:the_void""}")
+	set {_w} to Bukkit.createWorld({_wc})
+	{_w}.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false)
+	{_w}.setGameRule(GameRule.DO_WEATHER_CYCLE, false)
+	{_w}.setGameRule(GameRule.DO_MOB_SPAWNING, false)
+	{_w}.setGameRule(GameRule.KEEP_INVENTORY, true)
+	{_w}.setGameRule(GameRule.FALL_DAMAGE, false)
+	{_w}.setTime(18000)
+
+function HOPlayer() :: player:
+	if {ho::uuid} is not set:
+		stop
+	loop all players:
+		if "%uuid of loop-player%" is {ho::uuid}:
+			return loop-player
+
+function HOIsHonored(p: player) :: boolean:
+	if {ho::uuid} is not set:
+		return false
+	if {ho::uuid} is "%uuid of {_p}%":
+		return true
+	return false
+
+function HOTitleLeft() :: number:
+	if {ho::trialEndsAt} is not set:
+		return 0
+	return max(0, {ho::trialEndsAt} - HONow())
+
+
+function HOSet(p: player, msg: text):
+	if {ho::uuid} is set:
+		if {ho::uuid} is not "%uuid of {_p}%":
+			HOTeamRemove({ho::name})
+	set {ho::uuid} to "%uuid of {_p}%"
+	set {ho::name} to "%{_p}%"
+	set {honoredone} to {_p}'s uuid
+	set {ho::trialEndsAt} to HONow() + {-ho::titleMs}
+	if {-me::hoEnd} is set:
+		if {-me::hoEnd} > HONow():
+			set {ho::trialEndsAt} to {-me::hoEnd}
+	HOTeamAdd("%{_p}%")
+	if {_msg} is not "":
+		broadcast {_msg}
+	send title "&6✦ Honored One ✦" with subtitle "" to {_p} for 3 seconds with fade in 10 ticks and fade out 20 ticks
+
+function HOTeamAdd(name: text):
+	set {_t_hoteam} to Bukkit.getScoreboardManager().getMainScoreboard().getTeam("BlissHO")
+	if {_t_hoteam} is not set:
+		set {_t_hoteam} to Bukkit.getScoreboardManager().getMainScoreboard().registerNewTeam("BlissHO")
+		{_t_hoteam}.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER)
+	Bukkit.getScoreboardManager().getMainScoreboard().getTeam("BlissHO").addEntry({_name})
+
+function HOTeamRemove(name: text):
+	if {_name} is not set:
+		stop
+	set {_t} to Bukkit.getScoreboardManager().getMainScoreboard().getTeam("BlissHO")
+	if {_t} is set:
+		{_t}.removeEntry({_name})
+
+function HOClear():
+	HOTeamRemove({ho::name})
+	delete {ho::uuid}
+	delete {ho::name}
+	delete {ho::trialEndsAt}
+	delete {honoredone}
+	HONameplateClear()
+
+function HOClaim(victim: player, killer: player):
+	if {_killer} is not set:
+		stop
+	if {_killer} is {_victim}:
+		stop
+	HOSet({_killer}, "&6✦ &e%{_killer}% &6has claimed the title of &l&eHonored One&6 from &e%{_victim}%&6!")
+
+function HOCompass(kind: text) :: item:
+	if {_kind} is "juggernaut":
+		set {_i} to compass named "<##ff5555>&lJuggernaut's Compass" with lore "&7Points to the <##ffcc00>Honored One" and "&7while the Assessment window is open."
+	else:
+		set {_i} to compass named "<##ffcc00>&lHonored One Compass" with lore "&7Points to the <##ffcc00>Honored One&7."
+	set {_s} to {_i}.getRandom()
+	set {_m} to {_s}.getItemMeta()
+	{_m}.setLodestoneTracked(false)
+	{_m}.getPersistentDataContainer().set(NamespacedKey.fromString("bliss:ho_compass"), PersistentDataType.STRING, {_kind})
+	{_s}.setItemMeta({_m})
+	return {_s}
+
+function HOIsCompass(i: item) :: boolean:
+	if {_i} is not a compass:
+		return false
+	set {_s} to {_i}.getRandom()
+	if "%{_s}.hasItemMeta()%" is not "true":
+		return false
+	set {_k} to NamespacedKey.fromString("bliss:ho_compass")
+	set {_has} to {_s}.getItemMeta().getPersistentDataContainer().has({_k})
+	if "%{_has}%" is "true":
+		return true
+	return false
+
+function HOAimCompasses():
+	set {_ho} to HOPlayer()
+	set {_track} to false
+	if {_ho} is set:
+		set {_track} to true
+	loop all players:
+		set {_target} to {_none}
+		if {_track} is true:
+			if world of loop-player is world of {_ho}:
+				set {_target} to location of {_ho}
+		if loop-player's inventory does not contain compass:
+			continue
+		set {_i} to 0
+		loop 41 times:
+			set {_it} to slot {_i} of loop-player's inventory
+			if HOIsCompass({_it}) is true:
+				if HOAim({_it}, {_target}) is true:
+					set slot {_i} of loop-player's inventory to {_it}
+			add 1 to {_i}
+
+function HOAim(it: item, target: location) :: boolean:
+	set {_s} to {_it}.getRandom()
+	set {_m} to {_s}.getItemMeta()
+	set {_cur} to {_m}.getLodestone()
+	if {_target} is not set:
+		if {_cur} is not set:
+			return false
+		{_m}.setLodestone({_none})
+	else:
+		if {_cur} is set:
+			if world of {_cur} is world of {_target}:
+				if distance between {_cur} and {_target} < 0.1:
+					return false
+		{_m}.setLodestoneTracked(false)
+		{_m}.setLodestone({_target})
+	{_s}.setItemMeta({_m})
+	return true
+
+function HONameplateClear():
+	loop all entities:
+		if scoreboard tags of loop-entity contains "BlissHONameplate":
+			kill loop-entity
+	delete {ho::nameplate}
+
+function HONameplateMount(t: entity, p: player):
+	{_p}.addPassenger({_t})
+
+function HONameplateTick():
+	set {_p} to HOPlayer()
+	if {_p} is not set:
+		if {ho::nameplate} is set:
+			HONameplateClear()
+		stop
+	set {_t} to {ho::nameplate}
+	set {_fresh} to false
+	if {_t} is not set:
+		set {_fresh} to true
+	else if {_t} is not alive:
+		set {_fresh} to true
+	else if world of {_t} is not world of {_p}:
+		set {_fresh} to true
+	if {_fresh} is true:
+		HONameplateClear()
+		set {_t} to (world of {_p}).spawn((location of {_p} ~ vector(0, 1.8, 0)), Interaction.class)
+		{_t}.setInteractionWidth(0.0)
+		{_t}.setInteractionHeight(0.3)
+		{_t}.setResponsive(false)
+		{_t}.setPersistent(false)
+		{_t}.setCustomNameVisible(true)
+		set {ho::nameplateMountAt} to 0
+		delete {ho::nameplateText}
+		add "BlissHONameplate" to scoreboard tags of {_t}
+		set {ho::nameplate} to {_t}
+	set {_target} to (location of {_p} ~ vector(0, 1.8, 0))
+	if distance between {_t} and {_target} > 12:
+		teleport {_t} to {_target}
+		set {ho::nameplateMountAt} to 39
+	add 1 to {ho::nameplateMountAt}
+	if {ho::nameplateMountAt} >= 40:
+		set {ho::nameplateMountAt} to 0
+		HONameplateMount({_t}, {_p})
+	set {_left} to HOTitleLeft()
+	if {_left} <= 0:
+		set {_txt} to ""
+	else:
+		set {_txt} to "<##FFB024>%HOFmt({_left})%"
+	if {ho::nameplateText} is not {_txt}:
+		set {ho::nameplateText} to {_txt}
+		if {_txt} is "":
+			{_t}.setCustomNameVisible(false)
+		else:
+			set name of {_t} to {_txt}
+			{_t}.setCustomNameVisible(true)
+
+function HOAuraTick():
+	set {_p} to HOPlayer()
+	if {_p} is not set:
+		stop
+	set {_w} to world of {_p}
+	set {_l} to location of {_p}
+	set {_d} to {_p}.getLocation().getDirection()
+	set {_fx} to {_d}.getX()
+	set {_fz} to {_d}.getZ()
+	set {_len} to sqrt(({_fx} * {_fx}) + ({_fz} * {_fz}))
+	if {_len} < 0.001:
+		set {_fx} to 0
+		set {_fz} to 1
+		set {_len} to 1
+	set {_fx} to {_fx} / {_len}
+	set {_fz} to {_fz} / {_len}
+	set {_rx} to 0 - {_fz}
+	set {_rz} to {_fx}
+	set {_moved} to false
+	if {-ho::aura::last} is set:
+		if world of {-ho::aura::last} is {_w}:
+			if distance between {-ho::aura::last} and {_l} > 0.02:
+				set {_moved} to true
+	set {-ho::aura::last} to {_l}
+	if {_moved} is false:
+		add 9.6 to {-ho::aura::wing}
+		set {_back} to {_l} ~ vector({_fx} * -0.7, 1.1, {_fz} * -0.7)
+		loop 2 times:
+			set {_a} to {-ho::aura::wing} + ((loop-value - 1) * 180)
+			set {_vx} to ({_rx} * cos({_a}))
+			set {_vy} to sin({_a})
+			set {_vz} to ({_rz} * cos({_a}))
+			draw 0 of end_rod at {_back} with delta vector({_vx}, {_vy}, {_vz}) with extra 0.091 with force
+	set {_ang} to random number between 0 and 360
+	set {_rad} to 0.35 * sqrt(random number between 0 and 1)
+	draw 1 of dust using dustOption(rgb(255, 184, 62), 1) at ({_l} ~ vector(cos({_ang}) * {_rad}, 0.15, sin({_ang}) * {_rad})) with extra 0 with force
+	set {_halo} to {_l} ~ vector(0, 1.9, 0)
+	if {_moved} is false:
+		add 11.46 to {-ho::aura::halo}
+	loop 2 times:
+		set {_side} to 1
+		if loop-value is 2:
+			set {_side} to -1
+		set {_nx} to sin(22) * {_side}
+		set {_ny} to cos(22)
+		if {_moved} is true:
+			set {_j} to 0
+			loop 8 times:
+				set {_t} to {_j} * 45
+				HOHaloPoint({_halo}, {_nx}, {_ny}, {_t})
+				add 1 to {_j}
+		else:
+			set {_start} to {-ho::aura::halo}
+			if loop-value is 2:
+				add 180 to {_start}
+			set {_j} to 0
+			loop 4 times:
+				set {_t} to {_start} - 60 + (60 * {_j} / 3)
+				HOHaloPoint({_halo}, {_nx}, {_ny}, {_t})
+				add 1 to {_j}
+
+function HOHaloPoint(c: location, nx: number, ny: number, t: number):
+	set {_ux} to {_ny}
+	set {_uy} to 0 - {_nx}
+	set {_uz} to 0
+	set {_wx} to 0
+	set {_wy} to 0
+	set {_wz} to 1
+	set {_x} to (cos({_t}) * 0.5 * {_ux}) + (sin({_t}) * 0.5 * {_wx})
+	set {_y} to (cos({_t}) * 0.5 * {_uy}) + (sin({_t}) * 0.5 * {_wy})
+	set {_z} to (cos({_t}) * 0.5 * {_uz}) + (sin({_t}) * 0.5 * {_wz})
+	draw 1 of dust using dustOption(rgb(255, 184, 62), 0.28) at ({_c} ~ vector({_x}, {_y}, {_z})) with extra 0 with force
+
+every tick:
+	if {ho::uuid} is set:
+		HONameplateTick()
+		HOAuraTick()
+
+every 20 ticks:
+	if {ho::uuid} is set:
+		HOAimCompasses()
+
+every second:
+	if {ho::uuid} is set:
+		if {ho::trialEndsAt} is set:
+			if HONow() >= {ho::trialEndsAt}:
+				delete {ho::trialEndsAt}
+
+on death of player:
+	if HOIsHonored(victim) is not true:
+		stop
+	if {-ho::lossEnabled} is not true:
+		stop
+	if attacker is a player:
+		HOClaim(victim, attacker)
+
+command /holoss [<text>]:
+	permission: op
+	trigger:
+		if arg-1 is "on":
+			set {-ho::lossEnabled} to true
+			send "&aHonored One can now be lost on death." to sender
+		else if arg-1 is "off":
+			delete {-ho::lossEnabled}
+			send "&aHonored One is locked. Dying never removes it." to sender
+		else:
+			if {-ho::lossEnabled} is true:
+				send "&7Title loss on death: &aENABLED" to sender
+			else:
+				send "&7Title loss on death: &cLOCKED" to sender
+
+on tab complete for "/holoss":
+	set tab completions for position 1 to "on" and "off"
+
+on join:
+	if HOIsHonored(player) is true:
+		HOTeamAdd("%player%")
+
+
+function HOTextDisplay(l: location, text: text, tag: text, scale: number) :: entity:
+	set {_sl} to {_l}
+	if {_scale} is not 1:
+		set {_sl} to {_l} ~ vector(0, 0 - (({_scale} - 1) * 0.125) - 0.05, 0)
+	spawn a text display at {_sl}
+	set {_t} to last spawned text display
+	set text of {_t} to {_text}
+	set billboard of {_t} to center
+	{_t}.setAlignment(TextAlignment.CENTER)
+	{_t}.setBackgroundColor(BukkitColor.fromARGB(0, 0, 0, 0))
+	{_t}.setShadowed(true)
+	{_t}.setSeeThrough(false)
+	{_t}.setDefaultBackground(false)
+	{_t}.setBrightness(new Brightness(15, 15))
+	{_t}.setPersistent(false)
+	add {_tag} to scoreboard tags of {_t}
+	if {_scale} is not 1:
+		set display scale of {_t} to vector({_scale}, {_scale}, {_scale})
+	return {_t}
+
+function HOItemDisplay(l: location, it: item, scale: number, tag: text, fixed: boolean) :: entity:
+	spawn an item display at {_l}
+	set {_e} to last spawned item display
+	set the item of {_e} to {_it}
+	{_e}.setItemDisplayTransform(ItemDisplayTransform.GROUND)
+	if {_fixed} is true:
+		set billboard of {_e} to fixed
+		{_e}.setRotation(yaw of {_l}, pitch of {_l})
+		set teleport duration of {_e} to 1 tick
+	else:
+		set billboard of {_e} to center
+	{_e}.setBrightness(new Brightness(15, 15))
+	{_e}.setPersistent(false)
+	set display scale of {_e} to vector({_scale}, {_scale}, {_scale})
+	add {_tag} to scoreboard tags of {_e}
+	return {_e}
+
+function HOInteraction(l: location, size: number, tag: text, action: text, data: text) :: entity:
+	set {_w} to world of {_l}
+	set {_e} to {_w}.spawn(({_l} ~ vector(0, 0 - ({_size} / 2), 0)), Interaction.class)
+	{_e}.setInteractionWidth({_size})
+	{_e}.setInteractionHeight({_size})
+	{_e}.setResponsive(true)
+	{_e}.setPersistent(false)
+	add {_tag} to scoreboard tags of {_e}
+	add {_action} to scoreboard tags of {_e}
+	if {_data} is not "":
+		add "hodata:%{_data}%" to scoreboard tags of {_e}
+	return {_e}
+
+function HOData(e: entity) :: text:
+	loop ...{_e}.getScoreboardTags():
+		if loop-value starts with "hodata:":
+			return subtext of loop-value from character 8 to (length of loop-value)
+	return ""
+
+function HOKill(tag: text):
+	loop all entities:
+		if scoreboard tags of loop-entity contains {_tag}:
+			kill loop-entity
+
+function HOFacing(l: location) :: vector:
+	set {_yaw} to yaw of {_l}
+	return vector(0 - cos({_yaw}), 0, 0 - sin({_yaw}))
+
+function HOBookItem(glint: boolean) :: item:
+	set {_s} to new ItemStack(Material.ENCHANTED_BOOK)
+	if {_glint} is true:
+		set {_m} to {_s}.getItemMeta()
+		{_m}.setEnchantmentGlintOverride(true)
+		{_s}.setItemMeta({_m})
+	return {_s}
+
+function HOPotionItem(colorRgb: number, glint: boolean) :: item:
+	set {_s} to new ItemStack(Material.POTION)
+	set {_m} to {_s}.getItemMeta()
+	if {_colorRgb} < 0:
+		{_m}.setBasePotionType(PotionType.WATER)
+	else:
+		{_m}.setColor(BukkitColor.fromRGB({_colorRgb}))
+		if {_glint} is true:
+			{_m}.setEnchantmentGlintOverride(true)
+	{_s}.setItemMeta({_m})
+	return {_s}
+
+function HOEnchList() :: texts:
+	set {_out::*} to {_none}
+	loop ...Registry.ENCHANTMENT.stream().toList():
+		set {_k} to loop-value.getKey().getKey()
+		if {-ho::enchSkip::*} contains {_k}:
+			continue
+		add {_k} to {_out::*}
+	set {_sorted::*} to sorted {_out::*}
+	return {_sorted::*}
+
+function HOEnch(key: text) :: object:
+	return Registry.ENCHANTMENT.get(NamespacedKey.fromString("minecraft:%{_key}%"))
+
+function HOEnchCap(key: text) :: number:
+	if {ho::enchCap::%{_key}%} is set:
+		return {ho::enchCap::%{_key}%}
+	return -1
+
+function HOPotionList() :: texts:
+	set {_out::*} to {_none}
+	loop ...Registry.EFFECT.stream().toList():
+		set {_k} to loop-value.getKey().getKey()
+		if {-ho::potionSkip::*} contains {_k}:
+			continue
+		add {_k} to {_out::*}
+	set {_sorted::*} to sorted {_out::*}
+	return {_sorted::*}
+
+function HOPotion(key: text) :: object:
+	return Registry.EFFECT.get(NamespacedKey.fromString("minecraft:%{_key}%"))
+
+function HOPotionCap(key: text) :: number:
+	if {ho::potionCap::%{_key}%} is set:
+		return {ho::potionCap::%{_key}%}
+	return -1
+
+function HORingSpot(base: location, index: number) :: location:
+	set {_ring} to floor({_index} / 12)
+	set {_slot} to mod({_index}, 12)
+	set {_a} to (360 * {_slot} / 12) + (mod({_ring}, 2) * 15)
+	return {_base} ~ vector(cos({_a}) * 6, 0.5 + ({_ring} * 1.5), sin({_a}) * 6)
+
+function HOIdleStart(kind: text):
+	set {-ho::idle::%{_kind}%::run} to true
+
+function HOIdleTick():
+	if world({-ho::worldName}) is not set:
+		stop
+	if size of (all players in HOWorld()) is 0:
+		stop
+	loop "ench", "potion", "armor" and "gem":
+		if {-ho::idle::%loop-value%::run} is not true:
+			continue
+		add 5.73 to {-ho::idle::%loop-value%::spin}
+		add 3.542 to {-ho::idle::%loop-value%::tilt}
+		if {-ho::idle::%loop-value%::spin} > 360:
+			remove 360 from {-ho::idle::%loop-value%::spin}
+		if {-ho::idle::%loop-value%::tilt} > 360:
+			remove 360 from {-ho::idle::%loop-value%::tilt}
+		set {_k} to loop-value
+		set {_i} to 0
+		loop {-ho::idle::%{_k}%::n} times:
+			add 1 to {_i}
+			set {_e} to {-ho::idle::%{_k}%::ents::%{_i}%}
+			if {_e} is not alive:
+				continue
+			set {_base} to {-ho::idle::%{_k}%::base::%{_i}%}
+			set {_mode} to {-ho::idle::%{_k}%::mode::%{_i}%}
+			set interpolation delay of {_e} to 0 ticks
+			set interpolation duration of {_e} to 2 ticks
+			if {_mode} is "spin":
+				set left transformation rotation of {_e} to axisAngle({-ho::idle::%{_k}%::spin}, vector(0, 1, 0))
+				set right transformation rotation of {_e} to axisAngle({-ho::idle::%{_k}%::tilt}, vector(1, 0, 0))
+			else if {_mode} is "upright":
+				set left transformation rotation of {_e} to axisAngle({-ho::idle::%{_k}%::spin}, vector(0, 1, 0))
+
+function HOIdleAdd(kind: text, e: entity, base: location, mode: text):
+	add 1 to {-ho::idle::%{_kind}%::n}
+	set {_i} to {-ho::idle::%{_kind}%::n}
+	set {-ho::idle::%{_kind}%::ents::%{_i}%} to {_e}
+	set {-ho::idle::%{_kind}%::base::%{_i}%} to {_base}
+	set {-ho::idle::%{_kind}%::mode::%{_i}%} to {_mode}
+
+function HOIdleClear(kind: text):
+	delete {-ho::idle::%{_kind}%::*}
+
+every 2 ticks:
+	HOIdleTick()
+
+function HOEnchBuild():
+	HOEnchTeardown()
+	set {_spot} to {ho::cr::enchants}
+	if {_spot} is not set:
+		stop
+	set {_l} to {_spot} ~ vector(0, 1.2, 0)
+	set {_book} to HOItemDisplay({_l}, HOBookItem(true), 1.54, "BlissEnchantLimit", true)
+	HOIdleAdd("ench", {_book}, {_l}, "spin")
+	HOTextDisplay(({_l} ~ vector(0, 0.77, 0)), "%{-ho::gold}%&lEnchantment Limit", "BlissEnchantLimit", 1)
+	HOInteraction({_l}, 1.96, "BlissEnchantLimit", "BlissEnchantLimitRoot", "")
+	HOIdleStart("ench")
+	set {-ho::ench::standing} to true
+	HORecordBuilt("BlissEnchantLimit")
+
+function HOEnchTeardown():
+	set {-ho::ench::gen} to ({-ho::ench::gen} + 1)
+	HOKill("BlissEnchantLimit")
+	HOIdleClear("ench")
+	delete {-ho::ench::open}
+	delete {-ho::ench::editing}
+	delete {-ho::ench::standing}
+	delete {-ho::ench::spread::*}
+
+
+function HOEnchExpand():
+	set {_list::*} to HOEnchList()
+	if size of {_list::*} is 0:
+		stop
+	HOKill("BlissEnchantSpread")
+	delete {-ho::ench::spread::*}
+	set {-ho::ench::open} to true
+	set {-ho::ench::gen} to ({-ho::ench::gen} + 1)
+	set {_gen} to {-ho::ench::gen}
+	set {_base} to {ho::cr::enchants} ~ vector(0, 1.2, 0)
+	set {_i} to 0
+	loop {_list::*}:
+		set {_key} to loop-value
+		set {_target} to HORingSpot({ho::cr::enchants}, {_i})
+		set {_e} to HOItemDisplay({_base}, HOBookItem(false), 1.26, "BlissEnchantLimit", false)
+		add "BlissEnchantSpread" to scoreboard tags of {_e}
+		set teleport duration of {_e} to 3 ticks
+		set {-ho::ench::spread::%{_key}%} to {_e}
+		HOEnchSpreadLabel({_key}, {_target}, {_gen}, {_e})
+		add 1 to {_i}
+		if mod({_i}, 3) is 0:
+			wait 1 tick
+			if {-ho::ench::gen} is not {_gen}:
+				stop
+
+function HOEnchSpreadLabel(key: text, target: location, gen: number, e: entity):
+	wait 1 tick
+	if {-ho::ench::gen} is not {_gen}:
+		stop
+	if {_e} is alive:
+		teleport {_e} to {_target}
+	wait 3 ticks
+	if {-ho::ench::gen} is not {_gen}:
+		stop
+	set {_cap} to HOEnchCap({_key})
+	set {_label} to HOPretty({_key})
+	if {_cap} >= 0:
+		set {_label} to "%{_label}% [%{_cap}%]"
+	set {_t} to HOTextDisplay(({_target} ~ vector(0, 0.77, 0)), "%{-ho::gold}%&l%{_label}%", "BlissEnchantLimit", 1)
+	add "BlissEnchantSpread" to scoreboard tags of {_t}
+	set {_i} to HOInteraction({_target}, 1.68, "BlissEnchantLimit", "BlissEnchantLimitPick", {_key})
+	add "BlissEnchantSpread" to scoreboard tags of {_i}
+
+function HOEnchCollapse():
+	delete {-ho::ench::open}
+	set {-ho::ench::gen} to ({-ho::ench::gen} + 1)
+	set {_gen} to {-ho::ench::gen}
+	set {_base} to {ho::cr::enchants} ~ vector(0, 1.2, 0)
+	loop all entities:
+		if scoreboard tags of loop-entity contains "BlissEnchantSpread":
+			if loop-entity is an item display:
+				set teleport duration of loop-entity to 3 ticks
+				teleport loop-entity to {_base}
+			else:
+				kill loop-entity
+	delete {-ho::ench::spread::*}
+	wait 4 ticks
+	HOKill("BlissEnchantSpread")
+
+
+function HOLevelText(n: number) :: text:
+	if {_n} is 0:
+		return "Banned"
+	return "Level %{_n}%"
+
+function HOEnchAdjust(d: number):
+	if {-ho::ench::editing} is not set:
+		stop
+	set {_en} to HOEnch({-ho::ench::editing})
+	set {_max} to max(1, {_en}.getMaxLevel())
+	set {-ho::ench::editLevel} to max(0, min({_max}, {-ho::ench::editLevel} + {_d}))
+	set {_t} to {-ho::ench::levelText}
+	if {_t} is alive:
+		set text of {_t} to "%{-ho::gold}%&l%HOLevelText({-ho::ench::editLevel})%"
+	set {_pitch} to 0.8
+	if {_d} > 0:
+		set {_pitch} to 1.6
+	play sound "block.note_block.hat" with volume 1.4 and pitch {_pitch} at {ho::cr::enchants}
+
+function HOEnchSave(p: player):
+	if {-ho::ench::editing} is not set:
+		stop
+	set {_key} to {-ho::ench::editing}
+	set {ho::enchCap::%{_key}%} to {-ho::ench::editLevel}
+	delete {-ho::ench::editing}
+	HOKill("BlissEnchantEditor")
+	send "&7Enchantment limit saved." to {_p}
+	set {_v} to "max %{-ho::ench::editLevel}%"
+	if {-ho::ench::editLevel} is 0:
+		set {_v} to "banned"
+	broadcast "&e✦ &6Enchantment Limit set: &e%HOPretty({_key})% &7→ &f%{_v}%"
+
+function HOPotionBuild():
+	HOPotionTeardown()
+	set {_spot} to {ho::cr::potions}
+	if {_spot} is not set:
+		stop
+	set {_l} to {_spot} ~ vector(0, 1.2, 0)
+	set {_b} to HOItemDisplay({_l}, HOPotionItem(-1, false), 1.54, "BlissPotionLimit", true)
+	HOIdleAdd("potion", {_b}, {_l}, "spin")
+	HOTextDisplay(({_l} ~ vector(0, 0.77, 0)), "%{-ho::gold}%&lPotion Limit", "BlissPotionLimit", 1)
+	HOInteraction({_l}, 1.96, "BlissPotionLimit", "BlissPotionLimitRoot", "")
+	HOIdleStart("potion")
+	set {-ho::potion::standing} to true
+	HORecordBuilt("BlissPotionLimit")
+
+function HOPotionTeardown():
+	set {-ho::potion::gen} to ({-ho::potion::gen} + 1)
+	HOKill("BlissPotionLimit")
+	HOIdleClear("potion")
+	delete {-ho::potion::open}
+	delete {-ho::potion::editing}
+	delete {-ho::potion::standing}
+
+
+function HOPotionExpand():
+	set {_list::*} to HOPotionList()
+	if size of {_list::*} is 0:
+		stop
+	HOKill("BlissPotionSpread")
+	set {-ho::potion::open} to true
+	set {-ho::potion::gen} to ({-ho::potion::gen} + 1)
+	set {_gen} to {-ho::potion::gen}
+	set {_base} to {ho::cr::potions} ~ vector(0, 1.2, 0)
+	set {_i} to 0
+	loop {_list::*}:
+		set {_key} to loop-value
+		set {_target} to HORingSpot({ho::cr::potions}, {_i})
+		set {_pt} to HOPotion({_key})
+		set {_col} to {_pt}.getColor().asRGB()
+		set {_e} to HOItemDisplay({_base}, HOPotionItem({_col}, false), 1.26, "BlissPotionLimit", false)
+		add "BlissPotionSpread" to scoreboard tags of {_e}
+		set teleport duration of {_e} to 3 ticks
+		HOPotionSpreadLabel({_key}, {_target}, {_gen}, {_e})
+		add 1 to {_i}
+		if mod({_i}, 3) is 0:
+			wait 1 tick
+			if {-ho::potion::gen} is not {_gen}:
+				stop
+
+function HOPotionSpreadLabel(key: text, target: location, gen: number, e: entity):
+	wait 1 tick
+	if {-ho::potion::gen} is not {_gen}:
+		stop
+	if {_e} is alive:
+		teleport {_e} to {_target}
+	wait 3 ticks
+	if {-ho::potion::gen} is not {_gen}:
+		stop
+	set {_cap} to HOPotionCap({_key})
+	set {_label} to HOPretty({_key})
+	if {_cap} >= 0:
+		set {_label} to "%{_label}% [%{_cap}%]"
+	set {_t} to HOTextDisplay(({_target} ~ vector(0, 0.77, 0)), "%{-ho::gold}%&l%{_label}%", "BlissPotionLimit", 1)
+	add "BlissPotionSpread" to scoreboard tags of {_t}
+	set {_i} to HOInteraction({_target}, 1.68, "BlissPotionLimit", "BlissPotionLimitPick", {_key})
+	add "BlissPotionSpread" to scoreboard tags of {_i}
+
+function HOPotionCollapse():
+	delete {-ho::potion::open}
+	set {-ho::potion::gen} to ({-ho::potion::gen} + 1)
+	set {_base} to {ho::cr::potions} ~ vector(0, 1.2, 0)
+	loop all entities:
+		if scoreboard tags of loop-entity contains "BlissPotionSpread":
+			if loop-entity is an item display:
+				set teleport duration of loop-entity to 3 ticks
+				teleport loop-entity to {_base}
+			else:
+				kill loop-entity
+	wait 4 ticks
+	HOKill("BlissPotionSpread")
+
+
+function HOPotionAdjust(d: number):
+	if {-ho::potion::editing} is not set:
+		stop
+	set {-ho::potion::editLevel} to max(0, min(5, {-ho::potion::editLevel} + {_d}))
+	set {_t} to {-ho::potion::levelText}
+	if {_t} is alive:
+		set text of {_t} to "%{-ho::gold}%&l%HOLevelText({-ho::potion::editLevel})%"
+	set {_pitch} to 0.8
+	if {_d} > 0:
+		set {_pitch} to 1.6
+	play sound "block.note_block.hat" with volume 1.4 and pitch {_pitch} at {ho::cr::potions}
+
+function HOPotionSave(p: player):
+	if {-ho::potion::editing} is not set:
+		stop
+	set {_key} to {-ho::potion::editing}
+	set {ho::potionCap::%{_key}%} to {-ho::potion::editLevel}
+	delete {-ho::potion::editing}
+	HOKill("BlissPotionEditor")
+	send "&7Potion limit saved." to {_p}
+	set {_v} to "max %{-ho::potion::editLevel}%"
+	if {-ho::potion::editLevel} is 0:
+		set {_v} to "banned"
+	broadcast "&e✦ &6Potion Limit set: &e%HOPretty({_key})% &7→ &f%{_v}%"
+
+function HOArmorMat(tier: text, piece: text) :: item:
+	set {_n} to "%lowercase {_tier}% %lowercase {_piece}%"
+	set {_it} to {_n} parsed as item type
+	if {_it} is not set:
+		set {_it} to air
+	return {_it}
+
+function HOArmorBuild():
+	HOArmorTeardown()
+	set {_spot} to {ho::cr::armor}
+	if {_spot} is not set:
+		stop
+	set {_w} to world of {_spot}
+	set {_c} to location((floor(x coordinate of {_spot})) + 0.5, floor(y coordinate of {_spot}), (floor(z coordinate of {_spot})) + 0.5, {_w})
+	set {_b} to block at {_c}
+	if {_b} is not quartz pillar:
+		set {ho::cr::shrine::loc} to location of {_b}
+		set {ho::cr::shrine::data} to {_b}.getBlockData().getAsString()
+		set block at {_c} to quartz pillar
+	set {_top} to {_c} ~ vector(0, 1.4, 0)
+	set {_edge} to HOItemDisplay({_top}, {-item::PEdgeItem}, 1.26, "BlissArmorLimit", true)
+	set glowing of {_edge} to true
+	set glow color override of {_edge} to rgb(255, 228, 100)
+	HOIdleAdd("armor", {_edge}, {_top}, "upright")
+	HOTextDisplay(({_top} ~ vector(0, 1.25, 0)), "%{-ho::gold}%&lPrismatic Edge", "BlissArmorLimit", 1)
+	set {_pf} to HOFacing({_spot})
+	if {ho::cr::arrival} is set:
+		set {_pa} to vector((x coordinate of {ho::cr::arrival}) - (x coordinate of {_spot}), 0, (z coordinate of {ho::cr::arrival}) - (z coordinate of {_spot}))
+		if standard length of {_pa} > 0.01:
+			set vector length of {_pa} to 1
+			set {_pf} to {_pa}
+	set {_ps} to vector(0 - (z of {_pf}), 0, x of {_pf})
+	set {_prow} to {_top} ~ vector(0, 1.65, 0)
+	HOInteraction(({_prow} ~ ({_ps} * -0.85)), 0.6, "BlissArmorLimit", "BlissArmorLimitOff", "PRISMATIC")
+	HOInteraction(({_prow} ~ ({_ps} * 0.85)), 0.6, "BlissArmorLimit", "BlissArmorLimitOn", "PRISMATIC")
+	set {-ho::armor::toggleText::PRISMATIC} to HOTextDisplay({_prow}, HOToggleLine("PRISMATIC"), "BlissArmorLimit", 1)
+	set {_d} to {_spot}.getDirection()
+	set {_fx} to {_d}.getX()
+	set {_fz} to {_d}.getZ()
+	set {_len} to sqrt(({_fx} * {_fx}) + ({_fz} * {_fz}))
+	if {_len} < 0.001:
+		set {_fx} to 0
+		set {_fz} to 1
+		set {_len} to 1
+	set {_fx} to {_fx} / {_len}
+	set {_fz} to {_fz} / {_len}
+	HOArmorDial("PEARL_LIMIT", HOPartSpot("pearllimit", {_c}, 1, {_fx}, {_fz}))
+	HOArmorToggle("WEB", HOPartSpot("web", {_c}, 2, {_fx}, {_fz}), HOPartSide("web", 2, {_fx}, {_fz}))
+	HOArmorToggle("ELYTRA", HOPartSpot("elytra", {_c}, 3.3, {_fx}, {_fz}), HOPartSide("elytra", 3.3, {_fx}, {_fz}))
+	set {_l_hoarmorstand} to HOPartSpot("stand", {_c}, 4, {_fx}, {_fz})
+	set {_side_hoarmorstand} to HOPartSide("stand", 4, {_fx}, {_fz})
+	set {_yaw_hoarmorstand} to HOYawTo({_l_hoarmorstand})
+	set {_sl_hoarmorstand} to location(x coordinate of {_l_hoarmorstand}, y coordinate of {_l_hoarmorstand}, z coordinate of {_l_hoarmorstand}, world of {_l_hoarmorstand}, {_yaw_hoarmorstand}, 0)
+	spawn an armor stand at {_sl_hoarmorstand}
+	set {_s_hoarmorstand} to last spawned armor stand
+	set gravity of {_s_hoarmorstand} to false
+	{_s_hoarmorstand}.setInvulnerable(true)
+	{_s_hoarmorstand}.setCanPickupItems(false)
+	{_s_hoarmorstand}.setPersistent(false)
+	{_s_hoarmorstand}.setSilent(true)
+	{_s_hoarmorstand}.setBasePlate(true)
+	{_s_hoarmorstand}.setArms(false)
+	add "BlissArmorLimit" to scoreboard tags of {_s_hoarmorstand}
+	add "BlissArmorLimitStand" to scoreboard tags of {_s_hoarmorstand}
+	set {-ho::armor::stand} to {_s_hoarmorstand}
+	HOArmorDress()
+	HOTextDisplay(({_l_hoarmorstand} ~ vector(0, 2.35, 0)), "%{-ho::gold}%&lArmor Limit", "BlissArmorLimit", 1)
+	set {_ys_hoarmorstand::*} to 1.8, 1.3, 0.85 and 0.35
+	set {_i_hoarmorstand} to 0
+	loop {-ho::armorPieces::*}:
+		add 1 to {_i_hoarmorstand}
+		set {_row_hoarmorstand} to {_l_hoarmorstand} ~ vector(0, {_ys_hoarmorstand::%{_i_hoarmorstand}%}, 0)
+		set {_r_hoarmorstand} to {_row_hoarmorstand} ~ ({_side_hoarmorstand} * 0.95)
+		set {_lft_hoarmorstand} to {_row_hoarmorstand} ~ ({_side_hoarmorstand} * -0.95)
+		HOTextDisplay({_r_hoarmorstand}, "&f", "BlissArmorLimit", 1.3)
+		HOInteraction({_r_hoarmorstand}, 0.45, "BlissArmorLimit", "BlissArmorLimitUp", loop-value)
+		HOTextDisplay({_lft_hoarmorstand}, "&f", "BlissArmorLimit", 1.3)
+		HOInteraction({_lft_hoarmorstand}, 0.45, "BlissArmorLimit", "BlissArmorLimitDown", loop-value)
+	HOArmorToggle("GOD_APPLE", HOPartSpot("godapple", {_c}, 4.7, {_fx}, {_fz}), HOPartSide("godapple", 4.7, {_fx}, {_fz}))
+	HOArmorToggle("VILLAGER", HOPartSpot("villager", {_c}, 6, {_fx}, {_fz}), HOPartSide("villager", 6, {_fx}, {_fz}))
+	HOArmorToggle("SHIELD", HOPartSpot("shield", {_c}, 7, {_fx}, {_fz}), HOPartSide("shield", 7, {_fx}, {_fz}))
+	HOArmorDial("PEARL_COOLDOWN", HOPartSpot("pearlcooldown", {_c}, 8, {_fx}, {_fz}))
+	HOArmorDial("TOTEM_LIMIT", HOPartSpot("totemlimit", {_c}, 9, {_fx}, {_fz}))
+	HOIdleStart("armor")
+	set {-ho::armor::standing} to true
+	HORecordBuilt("BlissArmorLimit")
+
+function HOArcDir(step: number, fx: number, fz: number) :: vector:
+	set {_a} to {_step} * 36
+	return vector(({_fx} * cos({_a})) - ({_fz} * sin({_a})), 0, ({_fx} * sin({_a})) + ({_fz} * cos({_a})))
+
+function HOArcSpot(c: location, step: number, fx: number, fz: number) :: location:
+	set {_v} to HOArcDir({_step}, {_fx}, {_fz})
+	return {_c} ~ ({_v} * 8)
+
+function HOArcSide(step: number, fx: number, fz: number) :: vector:
+	set {_v} to HOArcDir({_step}, {_fx}, {_fz})
+	return vector(0 - (z of {_v}), 0, x of {_v})
+
+function HOPartSpot(part: text, c: location, step: number, fx: number, fz: number) :: location:
+	if {ho::cr::armorPart::%{_part}%} is set:
+		return {ho::cr::armorPart::%{_part}%}
+	return HOArcSpot({_c}, {_step}, {_fx}, {_fz})
+
+function HOPartSide(part: text, step: number, fx: number, fz: number) :: vector:
+	if {ho::cr::armorPart::%{_part}%} is set:
+		set {_f} to HOFacing({ho::cr::armorPart::%{_part}%})
+		return vector(0 - (z of {_f}), 0, x of {_f})
+	return HOArcSide({_step}, {_fx}, {_fz})
+
+function HOYawTo(from: location) :: number:
+	set {_dx} to (x coordinate of {ho::cr::armor}) - (x coordinate of {_from})
+	set {_dz} to (z coordinate of {ho::cr::armor}) - (z coordinate of {_from})
+	return atan2({_dz}, 0 - {_dx})
+
+function HOArmorTeardown():
+	HOKill("BlissArmorLimit")
+	HOIdleClear("armor")
+	delete {-ho::armor::standing}
+	delete {-ho::armor::toggleText::*}
+	delete {-ho::armor::dialText::*}
+	delete {-ho::armor::stand}
+
+function HOArmorRestoreShrine():
+	if {ho::cr::shrine::loc} is not set:
+		stop
+	set {_b} to block at {ho::cr::shrine::loc}
+	if {_b} is quartz pillar:
+		{_b}.setBlockData(Bukkit.createBlockData({ho::cr::shrine::data}), false)
+	delete {ho::cr::shrine::*}
+
+
+function HOArmorDress():
+	set {_s} to {-ho::armor::stand}
+	if {_s} is not alive:
+		loop all entities:
+			if scoreboard tags of loop-entity contains "BlissArmorLimitStand":
+				set {_s} to loop-entity
+				set {-ho::armor::stand} to loop-entity
+	if {_s} is not alive:
+		stop
+	set helmet of {_s} to HOArmorMat({-ho::armorTiers::%{ho::armorTier::HELMET}%}, "HELMET")
+	set chestplate of {_s} to HOArmorMat({-ho::armorTiers::%{ho::armorTier::CHESTPLATE}%}, "CHESTPLATE")
+	set leggings of {_s} to HOArmorMat({-ho::armorTiers::%{ho::armorTier::LEGGINGS}%}, "LEGGINGS")
+	set boots of {_s} to HOArmorMat({-ho::armorTiers::%{ho::armorTier::BOOTS}%}, "BOOTS")
+
+function HOToggleTitle(k: text) :: text:
+	if {_k} is "PRISMATIC":
+		return "Prismatic Edge"
+	if {_k} is "GOD_APPLE":
+		return "God Apple Toggle"
+	if {_k} is "ELYTRA":
+		return "Elytra Toggle"
+	if {_k} is "VILLAGER":
+		return "Villager Toggle"
+	if {_k} is "SHIELD":
+		return "Shield Toggle"
+	return "Web Toggle"
+
+function HOToggleKey(k: text) :: text:
+	if {_k} is "PRISMATIC":
+		return "prismatic"
+	if {_k} is "GOD_APPLE":
+		return "godApples"
+	if {_k} is "ELYTRA":
+		return "elytra"
+	if {_k} is "VILLAGER":
+		return "villagers"
+	if {_k} is "SHIELD":
+		return "shield"
+	return "cobwebs"
+
+function HOToggleState(k: text) :: text:
+	if {ho::kit::%HOToggleKey({_k})%} is true:
+		return "<##5BE05B>&lEnabled"
+	return "<##FF4A4A>&lDisabled"
+
+function HOIconOff(k: text) :: text:
+	if {ho::kit::%HOToggleKey({_k})%} is true:
+		return "&f"
+	return "&f"
+
+function HOIconOn(k: text) :: text:
+	if {ho::kit::%HOToggleKey({_k})%} is true:
+		return "&f"
+	return "&f"
+
+function HOToggleLine(k: text) :: text:
+	return "%HOIconOff({_k})%  %HOToggleState({_k})%  %HOIconOn({_k})%"
+
+
+function HOShieldOffset() :: vector:
+	if {ho::cr::shieldOff::x} is set:
+		return vector({ho::cr::shieldOff::x}, {ho::cr::shieldOff::y}, {ho::cr::shieldOff::z})
+	return vector(-0.55, 0.55, 0.55)
+
+function HOArmorToggle(k: text, l: location, side: vector):
+	set {_bodyY} to 1.2
+	if {_k} is "VILLAGER":
+		set {_bodyY} to 2.05
+	set {_body} to {_l} ~ vector(0, {_bodyY}, 0)
+	if {_k} is "VILLAGER":
+		set {_yaw} to HOYawTo({_l})
+		spawn a villager at location(x coordinate of {_l}, y coordinate of {_l}, z coordinate of {_l}, world of {_l}, {_yaw}, 0)
+		set {_v} to last spawned villager
+		{_v}.setAI(false)
+		{_v}.setInvulnerable(true)
+		{_v}.setSilent(true)
+		{_v}.setCollidable(false)
+		{_v}.setPersistent(false)
+		{_v}.setRemoveWhenFarAway(false)
+		add "BlissArmorLimit" to scoreboard tags of {_v}
+	else:
+		set {_it} to cobweb
+		if {_k} is "GOD_APPLE":
+			set {_it} to enchanted golden apple
+		else if {_k} is "ELYTRA":
+			set {_it} to elytra
+		else if {_k} is "SHIELD":
+			set {_it} to shield
+		set {_yaw} to HOYawTo({_l})
+		if {_k} is "SHIELD":
+			if {ho::cr::shieldFlip} is not true:
+				add 180 to {_yaw}
+		set {_bl} to location(x coordinate of {_body}, y coordinate of {_body}, z coordinate of {_body}, world of {_body}, {_yaw}, 0)
+		set {_e} to HOItemDisplay({_bl}, {_it}, 1.4, "BlissArmorLimit", true)
+		if {_k} is "SHIELD":
+			{_e}.setItemDisplayTransform(ItemDisplayTransform.NONE)
+			set display scale of {_e} to vector(1.1, 1.1, 1.1)
+			set display translation of {_e} to HOShieldOffset()
+		else:
+			HOIdleAdd("armor", {_e}, {_bl}, "spin")
+	HOTextDisplay(({_body} ~ vector(0, 0.95, 0)), "%{-ho::gold}%&l%HOToggleTitle({_k})%", "BlissArmorLimit", 1)
+	set {_row} to {_body} ~ vector(0, 1.5, 0)
+	set {_off} to {_row} ~ ({_side} * -0.85)
+	set {_on} to {_row} ~ ({_side} * 0.85)
+	HOInteraction({_off}, 0.6, "BlissArmorLimit", "BlissArmorLimitOff", {_k})
+	HOInteraction({_on}, 0.6, "BlissArmorLimit", "BlissArmorLimitOn", {_k})
+	set {-ho::armor::toggleText::%{_k}%} to HOTextDisplay({_row}, HOToggleLine({_k}), "BlissArmorLimit", 1)
+
+function HODialText(k: text) :: text:
+	if {_k} is "PEARL_COOLDOWN":
+		return "Modifier: x%HOFix2({ho::kit::pearlMult})%"
+	if {_k} is "TOTEM_LIMIT":
+		if {ho::kit::totemLimit} is -1:
+			return "Limit: Unlimited"
+		return "Limit: %{ho::kit::totemLimit}%"
+	if {ho::kit::pearlLimit} is -1:
+		return "Limit: Unlimited"
+	return "Limit: %{ho::kit::pearlLimit}%"
+
+function HOFix2(n: number) :: text:
+	set {_r} to round({_n} * 100)
+	set {_w} to floor({_r} / 100)
+	set {_f} to mod({_r}, 100)
+	if {_f} < 10:
+		return "%{_w}%.0%{_f}%"
+	return "%{_w}%.%{_f}%"
+
+function HOArmorDial(k: text, l: location):
+	set {_body} to {_l} ~ vector(0, 1.2, 0)
+	set {_it} to 1 of ender pearl
+	set {_title} to "Pearl Limit"
+	if {_k} is "PEARL_COOLDOWN":
+		set {_title} to "Pearl Cooldown Modifier"
+	else if {_k} is "TOTEM_LIMIT":
+		set {_it} to 1 of totem of undying
+		set {_title} to "Totem Limit"
+	set {_e} to HOItemDisplay({_body}, {_it}, 1.4, "BlissArmorLimit", true)
+	HOIdleAdd("armor", {_e}, {_body}, "spin")
+	HOTextDisplay(({_body} ~ vector(0, 0.7, 0)), "%{-ho::gold}%&l%{_title}%", "BlissArmorLimit", 1)
+	set {_down} to {_body} ~ vector(0, 1.15, 0)
+	set {_mid} to {_body} ~ vector(0, 1.6, 0)
+	set {_up} to {_body} ~ vector(0, 2.05, 0)
+	HOTextDisplay({_down}, "&f", "BlissArmorLimit", 1.35)
+	HOInteraction({_down}, 0.4, "BlissArmorLimit", "BlissArmorLimitModDown", {_k})
+	HOTextDisplay({_up}, "&f", "BlissArmorLimit", 1.35)
+	HOInteraction({_up}, 0.4, "BlissArmorLimit", "BlissArmorLimitModUp", {_k})
+	set {-ho::armor::dialText::%{_k}%} to HOTextDisplay({_mid}, "%{-ho::gold}%&l%HODialText({_k})%", "BlissArmorLimit", 1)
+
+function HOPearlLimitStep(d: number):
+	set {_n} to {ho::kit::pearlLimit}
+	if {_n} is -1:
+		if {_d} >= 0:
+			stop
+		set {_n} to 32
+	else:
+		add {_d} to {_n}
+		if {_n} > 32:
+			set {_n} to -1
+		else if {_n} < 4:
+			set {_n} to 4
+	set {ho::kit::pearlLimit} to {_n}
+
+function HOTotemLimitStep(d: number):
+	set {_n} to {ho::kit::totemLimit}
+	if {_n} is -1:
+		if {_d} >= 0:
+			stop
+		set {_n} to 8
+	else:
+		add {_d} to {_n}
+		if {_n} > 8:
+			set {_n} to -1
+		else if {_n} < 1:
+			set {_n} to 1
+	set {ho::kit::totemLimit} to {_n}
+
+function HOBorderBuild():
+	HOKill("BlissWorldBorder")
+	delete {-ho::border::standing}
+	set {_spot} to {ho::cr::border}
+	if {_spot} is not set:
+		stop
+	set {_l} to {_spot} ~ vector(0, 1.2, 0)
+	spawn an item display at ({_l} ~ vector(0, 0.4, 0))
+	set {_e} to last spawned item display
+	set the item of {_e} to paper with custom model data 730
+	set billboard of {_e} to center
+	{_e}.setBrightness(new Brightness(15, 15))
+	set display scale of {_e} to vector(2.6, 2.6, 2.6)
+	{_e}.setDisplayWidth(3.6)
+	{_e}.setDisplayHeight(3.6)
+	{_e}.setPersistent(false)
+	add "BlissWorldBorder" to scoreboard tags of {_e}
+	HOTextDisplay(({_l} ~ vector(0, 1.95, 0)), "%{-ho::gold}%&lWorld Border Size", "BlissWorldBorder", 1)
+	set {_down} to {_l} ~ vector(0, 2.15, 0)
+	set {_mid} to {_l} ~ vector(0, 2.6, 0)
+	set {_up} to {_l} ~ vector(0, 3.05, 0)
+	HOTextDisplay({_down}, "&f", "BlissWorldBorder", 1.35)
+	HOInteraction({_down}, 0.4, "BlissWorldBorder", "BlissWorldBorderDown", "")
+	HOTextDisplay({_up}, "&f", "BlissWorldBorder", 1.35)
+	HOInteraction({_up}, 0.4, "BlissWorldBorder", "BlissWorldBorderUp", "")
+	set {-ho::border::text} to HOTextDisplay({_mid}, "%{-ho::gold}%&l%HOBorderText()%", "BlissWorldBorder", 1)
+	add "BlissWorldBorderText" to scoreboard tags of {-ho::border::text}
+	set {-ho::border::standing} to true
+	HORecordBuilt("BlissWorldBorder")
+
+function HOBorderIndex() :: number:
+	set {_i} to 0
+	loop {-ho::borderSteps::*}:
+		add 1 to {_i}
+		if loop-value is {ho::kit::borderSize}:
+			return {_i}
+	return 2
+
+function HOBorderText() :: text:
+	set {_v} to {-ho::borderSteps::%HOBorderIndex()%}
+	return "Size: %floor({_v} / 1000)%k blocks"
+
+function HOBorderStep(d: number) :: boolean:
+	set {_i} to HOBorderIndex()
+	set {_n} to max(1, min(size of {-ho::borderSteps::*}, {_i} + {_d}))
+	set {_changed} to false
+	if {_n} is not {_i}:
+		set {_changed} to true
+	if {ho::kit::borderSize} is not {-ho::borderSteps::%{_n}%}:
+		set {_changed} to true
+	set {ho::kit::borderSize} to {-ho::borderSteps::%{_n}%}
+	return {_changed}
+
+function HORebuildAll():
+	if {ho::cr::enchants} is set:
+		HOEnchBuild()
+	if {ho::cr::potions} is set:
+		HOPotionBuild()
+	if {ho::cr::armor} is set:
+		HOArmorBuild()
+	if {ho::cr::border} is set:
+		HOBorderBuild()
+	if {ho::cr::abilities} is set:
+		HOGemBuild()
+	if {ho::cr::arrival} is set:
+		HOSkyBuild()
+
+function HOSkyBuild():
+	HOKill("BlissCRSky")
+	if {ho::cr::skyOff} is true:
+		stop
+	set {_l} to {ho::cr::arrival}
+	if {_l} is not set:
+		stop
+	spawn an item display at location(x coordinate of {_l}, (y coordinate of {_l}) + 40, z coordinate of {_l}, world of {_l})
+	set {_e} to last spawned item display
+	set the item of {_e} to paper with custom model data 731
+	set display scale of {_e} to vector(-600, -600, -600)
+	set view range of {_e} to 10
+	{_e}.setBrightness(new Brightness(15, 15))
+	{_e}.setPersistent(false)
+	add "BlissCRSky" to scoreboard tags of {_e}
+	HORecordBuilt("BlissCRSky")
+
+function HOCountTag(tag: text) :: number:
+	set {_n} to 0
+	loop all entities:
+		if scoreboard tags of loop-entity contains {_tag}:
+			add 1 to {_n}
+	return {_n}
+
+function HORecordBuilt(tag: text):
+	set {-ho::built::%{_tag}%} to HOCountTag({_tag})
+
+function HOStanding(tag: text) :: boolean:
+	set {_n} to HOCountTag({_tag})
+	if {_n} is 0:
+		return false
+	if {-ho::built::%{_tag}%} is set:
+		if {_n} < {-ho::built::%{_tag}%}:
+			return false
+	return true
+
+function HOEnsureStations():
+	if {ho::cr::enchants} is set:
+		if HOStanding("BlissEnchantLimit") is not true:
+			HOEnchBuild()
+	if {ho::cr::potions} is set:
+		if HOStanding("BlissPotionLimit") is not true:
+			HOPotionBuild()
+	if {ho::cr::armor} is set:
+		if HOStanding("BlissArmorLimit") is not true:
+			HOArmorBuild()
+	if {ho::cr::border} is set:
+		if HOStanding("BlissWorldBorder") is not true:
+			HOBorderBuild()
+	if {ho::cr::abilities} is set:
+		if HOStanding("BlissGemLimit") is not true:
+			HOGemBuild()
+	if {ho::cr::arrival} is set:
+		if HOStanding("BlissCRSky") is not true:
+			HOSkyBuild()
+
+every 30 seconds:
+	HOEnsureStations()
+
+on world change:
+	if world of player is HOWorld():
+		HOEnsureStations()
+
+on join:
+	if world of player is HOWorld():
+		HOEnsureStations()
+
+on PlayerInteractEntityEvent:
+	set {_e} to event.getRightClicked()
+	if {_e} is not set:
+		stop
+	set {_p} to event.getPlayer()
+	set {_tags::*} to ...{_e}.getScoreboardTags()
+	if {_tags::*} contains "BlissEnchantLimit":
+		event.setCancelled(true)
+		if "%event.getHand().name()%" is not "HAND":
+			stop
+		set {_ud} to false
+		if {_tags::*} contains "BlissEnchantLimitUp":
+			set {_ud} to true
+		if {_tags::*} contains "BlissEnchantLimitDown":
+			set {_ud} to true
+		if {_ud} is false:
+			play sound "block.enchantment_table.use" with volume 1.4 and pitch 1 at {_e}
+		if {_tags::*} contains "BlissEnchantLimitRoot":
+			if {-ho::ench::editing} is not set:
+				if {-ho::ench::open} is true:
+					HOEnchCollapse()
+				else:
+					HOEnchExpand()
+		else if {_tags::*} contains "BlissEnchantLimitPick":
+			set {_key_hoenchedit} to HOData({_e})
+			HOEnchCollapse()
+			HOKill("BlissEnchantEditor")
+			set {-ho::ench::editing} to {_key_hoenchedit}
+			set {_cap_hoenchedit} to HOEnchCap({_key_hoenchedit})
+			set {_en_hoenchedit} to HOEnch({_key_hoenchedit})
+			set {_max_hoenchedit} to max(1, {_en_hoenchedit}.getMaxLevel())
+			if {_cap_hoenchedit} < 0:
+				set {_cap_hoenchedit} to {_max_hoenchedit}
+			set {-ho::ench::editLevel} to {_cap_hoenchedit}
+			set {_l_hoenchedit} to {ho::cr::enchants} ~ vector(0, 2.4, 0)
+			set {_book_hoenchedit} to HOItemDisplay({_l_hoenchedit}, HOBookItem(false), 2.1, "BlissEnchantLimit", true)
+			add "BlissEnchantEditor" to scoreboard tags of {_book_hoenchedit}
+			HOIdleAdd("ench", {_book_hoenchedit}, {_l_hoenchedit}, "spin")
+			set {_lvl_hoenchedit} to HOTextDisplay(({_l_hoenchedit} ~ vector(0, 1.12, 0)), "%{-ho::gold}%&l%HOLevelText({-ho::ench::editLevel})%", "BlissEnchantLimit", 1)
+			add "BlissEnchantEditor" to scoreboard tags of {_lvl_hoenchedit}
+			set {-ho::ench::levelText} to {_lvl_hoenchedit}
+			set {_name_hoenchedit} to HOTextDisplay(({_l_hoenchedit} ~ vector(0, -0.7, 0)), "%{-ho::gold}%&l%HOPretty({_key_hoenchedit})%", "BlissEnchantLimit", 1)
+			add "BlissEnchantEditor" to scoreboard tags of {_name_hoenchedit}
+			set {_save_hoenchedit} to HOInteraction({_l_hoenchedit}, 1.96, "BlissEnchantLimit", "BlissEnchantLimitSave", "")
+			add "BlissEnchantEditor" to scoreboard tags of {_save_hoenchedit}
+			set {_f_hoenchedit} to HOFacing({ho::cr::enchants})
+			set {_up_hoenchedit} to {_l_hoenchedit} ~ ({_f_hoenchedit} * 1.54)
+			set {_down_hoenchedit} to {_l_hoenchedit} ~ ({_f_hoenchedit} * -1.54)
+			loop HOTextDisplay({_up_hoenchedit}, "&f", "BlissEnchantLimit", 1.35), HOInteraction({_up_hoenchedit}, 1, "BlissEnchantLimit", "BlissEnchantLimitUp", ""), HOTextDisplay({_down_hoenchedit}, "&f", "BlissEnchantLimit", 1.35) and HOInteraction({_down_hoenchedit}, 1, "BlissEnchantLimit", "BlissEnchantLimitDown", ""):
+				add "BlissEnchantEditor" to scoreboard tags of loop-value
+		else if {_tags::*} contains "BlissEnchantLimitUp":
+			HOEnchAdjust(1)
+		else if {_tags::*} contains "BlissEnchantLimitDown":
+			HOEnchAdjust(-1)
+		else if {_tags::*} contains "BlissEnchantLimitSave":
+			HOEnchSave({_p})
+		stop
+	if {_tags::*} contains "BlissPotionLimit":
+		event.setCancelled(true)
+		if "%event.getHand().name()%" is not "HAND":
+			stop
+		set {_ud} to false
+		if {_tags::*} contains "BlissPotionLimitUp":
+			set {_ud} to true
+		if {_tags::*} contains "BlissPotionLimitDown":
+			set {_ud} to true
+		if {_ud} is false:
+			play sound "block.brewing_stand.brew" with volume 1.4 and pitch 1 at {_e}
+		if {_tags::*} contains "BlissPotionLimitRoot":
+			if {-ho::potion::editing} is not set:
+				if {-ho::potion::open} is true:
+					HOPotionCollapse()
+				else:
+					HOPotionExpand()
+		else if {_tags::*} contains "BlissPotionLimitPick":
+			set {_key_hopotionedit} to HOData({_e})
+			HOPotionCollapse()
+			HOKill("BlissPotionEditor")
+			set {-ho::potion::editing} to {_key_hopotionedit}
+			set {_cap_hopotionedit} to HOPotionCap({_key_hopotionedit})
+			if {_cap_hopotionedit} < 0:
+				set {_cap_hopotionedit} to 2
+			set {-ho::potion::editLevel} to {_cap_hopotionedit}
+			set {_l_hopotionedit} to {ho::cr::potions} ~ vector(0, 2.4, 0)
+			set {_pt_hopotionedit} to HOPotion({_key_hopotionedit})
+			set {_col_hopotionedit} to {_pt_hopotionedit}.getColor().asRGB()
+			set {_b_hopotionedit} to HOItemDisplay({_l_hopotionedit}, HOPotionItem({_col_hopotionedit}, false), 1.68, "BlissPotionLimit", true)
+			add "BlissPotionEditor" to scoreboard tags of {_b_hopotionedit}
+			HOIdleAdd("potion", {_b_hopotionedit}, {_l_hopotionedit}, "spin")
+			set {_name_hopotionedit} to HOTextDisplay(({_l_hopotionedit} ~ vector(0, 0.77, 0)), "%{-ho::gold}%&l%HOPretty({_key_hopotionedit})%", "BlissPotionLimit", 1)
+			add "BlissPotionEditor" to scoreboard tags of {_name_hopotionedit}
+			set {_lvl_hopotionedit} to HOTextDisplay(({_l_hopotionedit} ~ vector(0, 1.12, 0)), "%{-ho::gold}%&l%HOLevelText({-ho::potion::editLevel})%", "BlissPotionLimit", 1)
+			add "BlissPotionEditor" to scoreboard tags of {_lvl_hopotionedit}
+			set {-ho::potion::levelText} to {_lvl_hopotionedit}
+			set {_save_hopotionedit} to HOInteraction({_l_hopotionedit}, 1.96, "BlissPotionLimit", "BlissPotionLimitSave", "")
+			add "BlissPotionEditor" to scoreboard tags of {_save_hopotionedit}
+			set {_f_hopotionedit} to HOFacing({ho::cr::potions})
+			set {_up_hopotionedit} to {_l_hopotionedit} ~ ({_f_hopotionedit} * 1.54)
+			set {_down_hopotionedit} to {_l_hopotionedit} ~ ({_f_hopotionedit} * -1.54)
+			loop HOTextDisplay({_up_hopotionedit}, "&f", "BlissPotionLimit", 1.35), HOInteraction({_up_hopotionedit}, 1, "BlissPotionLimit", "BlissPotionLimitUp", ""), HOTextDisplay({_down_hopotionedit}, "&f", "BlissPotionLimit", 1.35) and HOInteraction({_down_hopotionedit}, 1, "BlissPotionLimit", "BlissPotionLimitDown", ""):
+				add "BlissPotionEditor" to scoreboard tags of loop-value
+		else if {_tags::*} contains "BlissPotionLimitUp":
+			HOPotionAdjust(1)
+		else if {_tags::*} contains "BlissPotionLimitDown":
+			HOPotionAdjust(-1)
+		else if {_tags::*} contains "BlissPotionLimitSave":
+			HOPotionSave({_p})
+		stop
+	if {_tags::*} contains "BlissArmorLimit":
+		event.setCancelled(true)
+		if "%event.getHand().name()%" is not "HAND":
+			stop
+		set {_k} to HOData({_e})
+		if {_tags::*} contains "BlissArmorLimitModUp" or "BlissArmorLimitModDown":
+			set {_d} to 1
+			set {_pitch} to 1.6
+			if {_tags::*} contains "BlissArmorLimitModDown":
+				set {_d} to -1
+				set {_pitch} to 0.8
+			if {_k} is "PEARL_COOLDOWN":
+				set {ho::kit::pearlMult} to max(0, min(4, round(({ho::kit::pearlMult} + ({_d} * 0.25)) * 4) / 4))
+			else if {_k} is "TOTEM_LIMIT":
+				HOTotemLimitStep({_d})
+			else:
+				HOPearlLimitStep({_d})
+			set {_t} to {-ho::armor::dialText::%{_k}%}
+			if {_t} is alive:
+				set text of {_t} to "%{-ho::gold}%&l%HODialText({_k})%"
+			play sound "block.note_block.hat" with volume 1.2 and pitch {_pitch} at {_e}
+			stop
+		if {_tags::*} contains "BlissArmorLimitOn" or "BlissArmorLimitOff":
+			set {_on} to false
+			set {_pitch} to 0.7
+			if {_tags::*} contains "BlissArmorLimitOn":
+				set {_on} to true
+				set {_pitch} to 1.5
+			set {ho::kit::%HOToggleKey({_k})%} to {_on}
+			set {_k_hotogglerefresh} to {_k}
+			set {_t_hotogglerefresh} to {-ho::armor::toggleText::%{_k_hotogglerefresh}%}
+			if {_t_hotogglerefresh} is alive:
+				set text of {_t_hotogglerefresh} to HOToggleLine({_k_hotogglerefresh})
+			play sound "block.note_block.pling" with volume 1.2 and pitch {_pitch} at {_e}
+			stop
+		if {_tags::*} contains "BlissArmorLimitUp" or "BlissArmorLimitDown":
+			set {_d} to 1
+			if {_tags::*} contains "BlissArmorLimitDown":
+				set {_d} to -1
+			set {_n} to max(1, min(6, {ho::armorTier::%{_k}%} + {_d}))
+			set {ho::armorTier::%{_k}%} to {_n}
+			HOArmorDress()
+			HOArmorConvertAll()
+			send action bar "&7%HOPretty({_k} in lower case)%: &e%HOPretty({-ho::armorTiers::%{_n}%} in lower case)%" to {_p}
+			set {_tn} to {-ho::armorTiers::%{_n}%}
+			set {_snd} to "item.armor.equip_%{_tn} in lower case%"
+			if {-ho::armorTiers::%{_n}%} is "GOLDEN":
+				set {_snd} to "item.armor.equip_gold"
+			else if {-ho::armorTiers::%{_n}%} is "CHAINMAIL":
+				set {_snd} to "item.armor.equip_chain"
+			play sound {_snd} with volume 1 and pitch 1 at {_e}
+		stop
+	if {_tags::*} contains "BlissGemLimit":
+		event.setCancelled(true)
+		if "%event.getHand().name()%" is not "HAND":
+			stop
+		set {_ud} to false
+		if {_tags::*} contains "BlissGemLimitUp":
+			set {_ud} to true
+		if {_tags::*} contains "BlissGemLimitDown":
+			set {_ud} to true
+		if {_ud} is false:
+			play sound "block.amethyst_block.chime" with volume 1.4 and pitch 1 at {_e}
+		if {_tags::*} contains "BlissGemLimitRoot":
+			if {-ho::gem::editing} is not set:
+				if {-ho::gem::open} is true:
+					HOGemCollapse()
+				else:
+					HOGemExpand()
+		else if {_tags::*} contains "BlissGemLimitPick":
+			set {_key_hogemedit} to HOData({_e})
+			HOGemCollapse()
+			HOKill("BlissGemEditor")
+			set {-ho::gem::editing} to {_key_hogemedit}
+			set {-ho::gem::editPct} to HOAbilPct({_key_hogemedit})
+			set {-ho::gem::editBan} to false
+			if {ho::abil::ban::%{_key_hogemedit}%} is true:
+				set {-ho::gem::editBan} to true
+			set {_i_hogemedit} to HOAbilIndex({_key_hogemedit})
+			set {_l_hogemedit} to {ho::cr::abilities} ~ vector(0, 2.4, 0)
+			set {_icon_hogemedit} to HOItemDisplay({_l_hogemedit}, HOGemIcon({-ho::abil::gems::%{_i_hogemedit}%}), 2.1, "BlissGemLimit", true)
+			add "BlissGemEditor" to scoreboard tags of {_icon_hogemedit}
+			HOIdleAdd("gem", {_icon_hogemedit}, {_l_hogemedit}, "spin")
+			set {_name_hogemedit} to HOTextDisplay(({_l_hogemedit} ~ vector(0, -0.7, 0)), "%{-ho::gold}%&l%{-ho::abil::names::%{_i_hogemedit}%}%", "BlissGemLimit", 1)
+			add "BlissGemEditor" to scoreboard tags of {_name_hogemedit}
+			set {_val_hogemedit} to HOTextDisplay(({_l_hogemedit} ~ vector(0, 1.12, 0)), "%{-ho::gold}%&l%HOAbilValueText({_key_hogemedit})%", "BlissGemLimit", 1)
+			add "BlissGemEditor" to scoreboard tags of {_val_hogemedit}
+			set {-ho::gem::valueText} to {_val_hogemedit}
+			set {_save_hogemedit} to HOInteraction({_l_hogemedit}, 1.96, "BlissGemLimit", "BlissGemLimitSave", "")
+			add "BlissGemEditor" to scoreboard tags of {_save_hogemedit}
+			set {_f_hogemedit} to HOFacing({ho::cr::abilities})
+			set {_side_hogemedit} to vector(0 - (z of {_f_hogemedit}), 0, x of {_f_hogemedit})
+			set {_up_hogemedit} to {_l_hogemedit} ~ ({_f_hogemedit} * 1.54)
+			set {_down_hogemedit} to {_l_hogemedit} ~ ({_f_hogemedit} * -1.54)
+			set {_ban_hogemedit} to {_l_hogemedit} ~ ({_side_hogemedit} * -1.54)
+			set {_allow_hogemedit} to {_l_hogemedit} ~ ({_side_hogemedit} * 1.54)
+			loop HOTextDisplay({_up_hogemedit}, "&f", "BlissGemLimit", 1.35), HOInteraction({_up_hogemedit}, 1, "BlissGemLimit", "BlissGemLimitUp", ""), HOTextDisplay({_down_hogemedit}, "&f", "BlissGemLimit", 1.35), HOInteraction({_down_hogemedit}, 1, "BlissGemLimit", "BlissGemLimitDown", ""), HOTextDisplay({_ban_hogemedit}, "&f", "BlissGemLimit", 1.6), HOInteraction({_ban_hogemedit}, 0.6, "BlissGemLimit", "BlissGemLimitBan", ""), HOTextDisplay({_allow_hogemedit}, "&f", "BlissGemLimit", 1.6) and HOInteraction({_allow_hogemedit}, 0.6, "BlissGemLimit", "BlissGemLimitAllow", ""):
+				add "BlissGemEditor" to scoreboard tags of loop-value
+		else if {_tags::*} contains "BlissGemLimitUp":
+			HOGemAdjust(1)
+		else if {_tags::*} contains "BlissGemLimitDown":
+			HOGemAdjust(-1)
+		else if {_tags::*} contains "BlissGemLimitBan":
+			HOGemSetBan(true)
+		else if {_tags::*} contains "BlissGemLimitAllow":
+			HOGemSetBan(false)
+		else if {_tags::*} contains "BlissGemLimitSave":
+			HOGemSave({_p})
+		stop
+	if {_tags::*} contains "BlissWorldBorder":
+		event.setCancelled(true)
+		if "%event.getHand().name()%" is not "HAND":
+			stop
+		set {_ud} to false
+		if {_tags::*} contains "BlissWorldBorderUp":
+			set {_ud} to true
+		if {_tags::*} contains "BlissWorldBorderDown":
+			set {_ud} to true
+		if {_ud} is false:
+			stop
+		set {_d} to 1
+		set {_pitch} to 1.6
+		if {_tags::*} contains "BlissWorldBorderDown":
+			set {_d} to -1
+			set {_pitch} to 0.8
+		set {_ch} to HOBorderStep({_d})
+		if {_ch} is not true:
+			set {_pitch} to 0.6
+		set {_t} to {-ho::border::text}
+		if {_t} is not alive:
+			loop all entities:
+				if scoreboard tags of loop-entity contains "BlissWorldBorderText":
+					set {_t} to loop-entity
+					set {-ho::border::text} to loop-entity
+		if {_t} is alive:
+			set text of {_t} to "%{-ho::gold}%&l%HOBorderText()%"
+		play sound "block.note_block.hat" with volume 1.2 and pitch {_pitch} at {_e}
+		stop
+
+
+function HOFlash(l: location, n: number, dx: number, dy: number, dz: number):
+	draw {_n} of flash using rgb(255, 255, 255) at {_l} with offset vector({_dx}, {_dy}, {_dz}) with extra 0 with force
+
+function HOEndRod(l: location):
+	draw 0 of end_rod at {_l} with extra 0 with force
+
+function HOStreakRun(l: location, v: vector, gold: boolean):
+	set {_p} to {_l}
+	loop 70 times:
+		loop 2 times:
+			set {_p} to {_p} ~ ({_v} * 0.5)
+			if {_gold} is true:
+				draw 1 of dust using dustOption(rgb(255, 196, 64), 1) at {_p} with extra 0 with force
+			else:
+				draw 1 of dust using dustOption(rgb(255, 255, 255), 1) at {_p} with extra 0 with force
+		wait 1 tick
+
+
+function HOBoltRun(l: location):
+	set {_start} to {_l} ~ vector((random number between -0.5 and 0.5) * 7, 11 + (random number between 0 and 7), (random number between -0.5 and 0.5) * 7)
+	set {_dir} to vector(random number between -0.5 and 0.5, -1, random number between -0.5 and 0.5)
+	set vector length of {_dir} to 1
+	set {_p} to {_start}
+	set {_pts::*} to {_none}
+	loop 5 times:
+		set {_dir} to {_dir} + vector((random number between -0.5 and 0.5) * 0.6, (random number between -0.5 and 0.5) * 0.6, (random number between -0.5 and 0.5) * 0.6)
+		set vector length of {_dir} to 1
+		set {_next} to {_p} ~ ({_dir} * (0.5 + (random number between 0 and 0.5)))
+		set {_seg} to vector from {_p} to {_next}
+		set {_n} to max(1, round((vector length of {_seg}) / 0.18))
+		set {_step} to {_seg} / {_n}
+		set {_q} to {_p}
+		loop ({_n} + 1) times:
+			add {_q} to {_pts::*}
+			set {_q} to {_q} ~ {_step}
+		set {_p} to {_next}
+		if chance of 45%:
+			set {_bd} to {_dir} + vector(random number between -0.5 and 0.5, random number between -0.5 and 0.5, random number between -0.5 and 0.5)
+			set vector length of {_bd} to 1
+			set {_bp} to {_p}
+			loop 2 times:
+				set {_bn} to {_bp} ~ ({_bd} * (0.5 + (random number between 0 and 0.5)))
+				set {_bseg} to vector from {_bp} to {_bn}
+				set {_bcount} to max(1, round((vector length of {_bseg}) / 0.18))
+				set {_bstep} to {_bseg} / {_bcount}
+				set {_bq} to {_bp}
+				loop ({_bcount} + 1) times:
+					add {_bq} to {_pts::*}
+					set {_bq} to {_bq} ~ {_bstep}
+				set {_bp} to {_bn}
+	if chance of 60%:
+		play sound "entity.lightning_bolt.thunder" with volume 0.3 and pitch 1.2 at {_l}
+	set {_total} to size of {_pts::*}
+	loop 20 times:
+		set {_show} to {_total}
+		if loop-value < 5:
+			set {_show} to round({_total} * loop-value / 5)
+		set {_i} to 0
+		loop {_pts::*}:
+			add 1 to {_i}
+			if {_i} > {_show}:
+				exit loop
+			draw 4 of electric_spark at loop-value-2 with offset vector(0.05, 0.05, 0.05) with extra 0 with force
+		wait 1 tick
+
+
+function HODestFlashRun(l: location, size: number):
+	loop 60 times:
+		if mod(loop-value, 4) is 0:
+			HOFlash(({_l} ~ vector(0, 2, 0)), 2, 5, 5, 5)
+		draw 120 of firework at ({_l} ~ vector(0, 2, 0)) with offset vector(8, 6, 8) with extra 0.5 with force
+		set {_h} to 0
+		loop 21 times:
+			HOEndRod({_l} ~ vector(0, {_h}, 0))
+			add 0.5 to {_h}
+		if loop-value is 30:
+			play sound "entity.generic.explode" with volume 8 and pitch 0.6 at {_l}
+		wait 1 tick
+
+function HOShockRingRun(l: location, radius: number, thick: number):
+	set {_t1} to random number between 0 and 180
+	set {_t2} to random number between 0 and 360
+	set {_t3} to random number between 0 and 180
+	set {_t4} to random number between 0 and 360
+	set {_t5} to random number between 0 and 180
+	set {_t6} to random number between 0 and 360
+	set {_r} to 0.4
+	set {_step} to 0.2 / {_thick}
+	while {_r} <= {_radius}:
+		HOTiltRing({_l}, {_r}, {_t1}, {_t2})
+		HOTiltRing({_l}, {_r}, {_t3}, {_t4})
+		HOTiltRing({_l}, {_r}, {_t5}, {_t6})
+		add 0.12 / {_thick} to {_step}
+		add {_step} to {_r}
+		wait 1 tick
+
+function HOTiltRing(l: location, r: number, tilt: number, spin: number):
+	set {_n} to min(220, max(12, floor(360 * {_r} / 0.2 / 57.2958)))
+	set {_ct} to cos({_tilt})
+	set {_st} to sin({_tilt})
+	set {_cs} to cos({_spin})
+	set {_ss} to sin({_spin})
+	set {_i} to 0
+	loop {_n} times:
+		set {_a} to 360 * {_i} / {_n}
+		set {_x0} to cos({_a}) * {_r}
+		set {_z0} to sin({_a}) * {_r}
+		set {_y1} to 0 - ({_z0} * {_st})
+		set {_z1} to {_z0} * {_ct}
+		set {_x2} to ({_x0} * {_cs}) - ({_z1} * {_ss})
+		set {_z2} to ({_x0} * {_ss}) + ({_z1} * {_cs})
+		if mod({_i}, 2) is 0:
+			draw 1 of dust using dustOption(rgb(255, 196, 64), 1) at ({_l} ~ vector({_x2}, {_y1}, {_z2})) with extra 0 with force
+		else:
+			draw 1 of dust using dustOption(rgb(255, 255, 255), 1) at ({_l} ~ vector({_x2}, {_y1}, {_z2})) with extra 0 with force
+		add 1 to {_i}
+
+
+function HOBlindOneRun(l: location):
+	loop 60 times:
+		if mod(loop-value, 4) is 0:
+			HOFlash(({_l} ~ vector(0, 2, 0)), 2, 5, 5, 5)
+		if loop-value is 30:
+			play sound "entity.generic.explode" with volume 8 and pitch 0.6 at {_l}
+		wait 1 tick
+
+function HOPedestalCentre() :: location:
+	if {PedestalLoc} is not set:
+		stop
+	return location((floor(x coordinate of {PedestalLoc})) + 0.5, (y coordinate of {PedestalLoc}) + 1.05, (floor(z coordinate of {PedestalLoc})) + 0.5, world of {PedestalLoc})
+
+every 5 ticks:
+	if world({-ho::worldName}) is not set:
+		stop
+	loop all players in HOWorld():
+		if y coordinate of loop-player < -100:
+			HOVoidReturn(loop-player)
+
+function HOVoidReturn(p: player):
+	set {_to} to HOPedestalCentre()
+	if {_to} is not set:
+		set {_to} to spawn of world("world")
+	if {_to} is not set:
+		stop
+	set {_p}'s fall distance to 0
+	teleport {_p} to {_to}
+	set {_p}'s fall distance to 0
+	play sound "entity.enderman.teleport" with volume 1 and pitch 0.7 at {_p}
+	send action bar "&7You fell out of the Control Room and were returned to the Pedestal." to {_p}
+
+function HOKitArmorKey(m: text) :: text:
+	if {_m} contains "diamond_helmet" or "diamond_chestplate" or "diamond_leggings" or "diamond_boots":
+		return "DIAMOND"
+	if {_m} contains "netherite_helmet" or "netherite_chestplate" or "netherite_leggings" or "netherite_boots":
+		return "NETHERITE"
+	if {_m} contains "turtle_helmet":
+		return "TURTLE"
+	return ""
+
+function HOKitArmorName(k: text) :: text:
+	if {_k} is "DIAMOND":
+		return "Diamond"
+	if {_k} is "NETHERITE":
+		return "Netherite"
+	return "Turtle Shell"
+
+function HOTierIndex(t: text) :: number:
+	set {_i} to 0
+	loop {-ho::armorTiers::*}:
+		add 1 to {_i}
+		if loop-value is {_t}:
+			return {_i}
+	return -1
+
+function HOPieceOf(m: text) :: text:
+	loop {-ho::armorPieces::*}:
+		if {_m} contains loop-value:
+			return loop-value
+	return ""
+
+function HOTierOf(m: text) :: text:
+	loop {-ho::armorTiers::*}:
+		if {_m} starts with loop-value:
+			return loop-value
+	return ""
+
+function HOEnforceArmor(p: player):
+	set {_slots::*} to "helmet", "chestplate", "leggings" and "boots"
+	loop {_slots::*}:
+		set {_slot} to loop-value
+		if {_slot} is "helmet":
+			set {_it} to helmet of {_p}
+		else if {_slot} is "chestplate":
+			set {_it} to chestplate of {_p}
+		else if {_slot} is "leggings":
+			set {_it} to leggings of {_p}
+		else:
+			set {_it} to boots of {_p}
+		if {_it} is not set:
+			continue
+		if {_it} is air:
+			continue
+		set {_m} to lowercase "%{_it}.getRandom().getType().name()%"
+		set {_M} to "%{_it}.getRandom().getType().name()%"
+		set {_msg} to ""
+		set {_k} to HOKitArmorKey({_m})
+		if {_k} is not "":
+			if {ho::kit::armor::%{_k}%} is not true:
+				set {_msg} to "%HOKitArmorName({_k})% armor is banned by the Honored One."
+		if {_msg} is "":
+			if {_m} is "elytra":
+				if {ho::kit::elytra} is not true:
+					set {_msg} to "Elytra are banned by the Honored One."
+					{_p}.setGliding(false)
+		if {_msg} is "":
+			set {_tier} to HOTierOf({_M})
+			set {_piece} to HOPieceOf({_M})
+			if {_tier} is not "":
+				if {_piece} is not "":
+					set {_ti} to HOTierIndex({_tier})
+					set {_cap} to {ho::armorTier::%{_piece}%}
+					if {_ti} > {_cap}:
+						set {_pl} to lowercase {_piece}
+						if {_pl} does not end with "s":
+							set {_pl} to "%{_pl}%s"
+						set {_msg} to "%HOPretty({_tier} in lower case)% %{_pl}% are above the Honored One's limit (%HOPretty({-ho::armorTiers::%{_cap}%} in lower case)%)."
+		if {_msg} is "":
+			continue
+		give {_it} to {_p}
+		if {_slot} is "helmet":
+			set helmet of {_p} to air
+		else if {_slot} is "chestplate":
+			set chestplate of {_p} to air
+		else if {_slot} is "leggings":
+			set leggings of {_p} to air
+		else:
+			set boots of {_p} to air
+		send "&c%{_msg}%" to {_p}
+
+function HOArmorCapped(piece: text) :: item:
+	set {_cap} to {ho::armorTier::%{_piece}%}
+	set {_it} to HOArmorMat({-ho::armorTiers::%{_cap}%}, {_piece})
+	enchant {_it} with protection 3, unbreaking 3 and mending
+	return {_it}
+
+function HOArmorConvertAll():
+	set {ho::armor::stamp} to HONow()
+	loop all players:
+		HOArmorConvert(loop-player)
+
+function HOArmorConvert(p: player):
+	set {ho::armor::seen::%uuid of {_p}%} to {ho::armor::stamp}
+	set {_n} to 0
+	loop "helmet", "chestplate", "leggings" and "boots":
+		set {_slot} to loop-value
+		if {_slot} is "helmet":
+			set {_it} to helmet of {_p}
+		else if {_slot} is "chestplate":
+			set {_it} to chestplate of {_p}
+		else if {_slot} is "leggings":
+			set {_it} to leggings of {_p}
+		else:
+			set {_it} to boots of {_p}
+		if {_it} is not set:
+			continue
+		if {_it} is air:
+			continue
+		set {_M} to "%{_it}.getRandom().getType().name()%"
+		set {_tier} to HOTierOf({_M})
+		set {_piece} to HOPieceOf({_M})
+		if {_tier} is "":
+			continue
+		if {_piece} is "":
+			continue
+		if HOTierIndex({_tier}) is {ho::armorTier::%{_piece}%}:
+			continue
+		set {_new} to HOArmorCapped({_piece})
+		if {_slot} is "helmet":
+			set helmet of {_p} to {_new}
+		else if {_slot} is "chestplate":
+			set chestplate of {_p} to {_new}
+		else if {_slot} is "leggings":
+			set leggings of {_p} to {_new}
+		else:
+			set boots of {_p} to {_new}
+		add 1 to {_n}
+	if {_n} > 0:
+		send "&6✦ &eYour worn armor was set to the Honored One's limit &7(%{_n}% piece(s))." to {_p}
+		play sound "item.armor.equip_generic" with volume 1 and pitch 0.8 at {_p}
+
+on join:
+	if {ho::armor::stamp} is set:
+		if {ho::armor::seen::%uuid of player%} is not {ho::armor::stamp}:
+			HOArmorConvert(player)
+
+on toggle gliding:
+	if event-entity is a player:
+		if {ho::kit::elytra} is not true:
+			if gamemode of event-entity is not creative:
+				cancel event
+
+function HOEnchExempt(s: object) :: boolean:
+	set {_t} to "%{_s}.getType().name()%"
+	if {_t} is "OBSIDIAN", "PRISMARINE_SHARD", "AMETHYST_SHARD" or "PRISMARINE_CRYSTALS":
+		return true
+	if {_t} is "DIAMOND_SWORD":
+		if {_s}.getItemMeta().hasCustomModelData() is true:
+			if "%{_s}.getItemMeta().getCustomModelData()%" is "14":
+				return true
+	return false
+
+function HOEnforceEnchants(p: player):
+	if {-ho::amplifying::%uuid of {_p}%} is true:
+		stop
+	set {_i} to 0
+	loop 41 times:
+		set {_it} to slot {_i} of {_p}'s inventory
+		if {_it} is set:
+			if {_it} is not air:
+				if {_it} is enchanted:
+					set {_s} to {_it}.getRandom()
+					set {_msg} to HOCapStack({_s})
+					if {_msg} is not "":
+						set slot {_i} of {_p}'s inventory to {_s}
+						send "&c%{_msg}%" to {_p}
+		add 1 to {_i}
+
+function HOCapStack(s: object) :: text:
+	if "%{_s}.hasItemMeta()%" is not "true":
+		return ""
+	if HOEnchExempt({_s}) is true:
+		return ""
+	set {_meta} to {_s}.getItemMeta()
+	set {_msg} to ""
+	set {_changed} to false
+	if {_meta} is an instance of EnchantmentStorageMeta:
+		loop ...{_meta}.getStoredEnchants().keySet().stream().toList():
+			set {_key} to loop-value.getKey().getKey()
+			set {_cap} to HOEnchCap({_key})
+			if {_cap} < 0:
+				continue
+			set {_lvl} to {_meta}.getStoredEnchantLevel(loop-value)
+			if {_lvl} <= {_cap}:
+				continue
+			{_meta}.removeStoredEnchant(loop-value)
+			if {_cap} > 0:
+				{_meta}.addStoredEnchant(loop-value, {_cap}, true)
+			set {_changed} to true
+			if {_msg} is "":
+				set {_msg} to HOCapMsg({_key}, {_cap})
+	loop ...{_meta}.getEnchants().keySet().stream().toList():
+		set {_key} to loop-value.getKey().getKey()
+		set {_cap} to HOEnchCap({_key})
+		if {_cap} < 0:
+			continue
+		set {_lvl} to {_meta}.getEnchantLevel(loop-value)
+		if {_lvl} <= {_cap}:
+			continue
+		{_meta}.removeEnchant(loop-value)
+		if {_cap} > 0:
+			{_meta}.addEnchant(loop-value, {_cap}, true)
+		set {_changed} to true
+		if {_msg} is "":
+			set {_msg} to HOCapMsg({_key}, {_cap})
+	if {_changed} is not true:
+		return ""
+	{_s}.setItemMeta({_meta})
+	return {_msg}
+
+function HOCapMsg(key: text, cap: number) :: text:
+	if {_cap} is 0:
+		return "%HOPretty({_key})% is banned by the Honored One."
+	return "%HOPretty({_key})% is capped at level %{_cap}% by the Honored One."
+
+function HOPearlCount(p: player) :: number:
+	set {_n} to 0
+	loop all items in {_p}'s inventory:
+		if loop-item is ender pearl:
+			add amount of loop-item to {_n}
+	return {_n}
+
+function HOTotemCount(p: player) :: number:
+	set {_n} to 0
+	loop all items in {_p}'s inventory:
+		if loop-item is totem of undying:
+			add amount of loop-item to {_n}
+	return {_n}
+
+function HOEnforceTotems(p: player):
+	set {_lim} to {ho::kit::totemLimit}
+	if {_lim} is -1:
+		stop
+	set {_over} to HOTotemCount({_p}) - {_lim}
+	if {_over} <= 0:
+		stop
+	remove {_over} of totem of undying from {_p}'s inventory
+	drop {_over} of totem of undying at {_p}
+	send "&eTotems are limited to &f%{_lim}%&e by the Honored One." to {_p}
+
+function HOEnforcePearls(p: player):
+	set {_lim} to {ho::kit::pearlLimit}
+	if {_lim} is -1:
+		stop
+	set {_over} to HOPearlCount({_p}) - {_lim}
+	if {_over} <= 0:
+		stop
+	remove {_over} of ender pearl from {_p}'s inventory
+	drop {_over} of ender pearl at {_p}
+	send "&eEnder pearls are limited to &f%{_lim}%&e by the Honored One." to {_p}
+
+function HOEnforceWind(p: player):
+	set {_n} to 0
+	loop all items in {_p}'s inventory:
+		if loop-item is wind charge:
+			add amount of loop-item to {_n}
+	if {_n} <= 16:
+		stop
+	remove ({_n} - 16) of wind charge from {_p}'s inventory
+	send "&eWind charges are capped at &f16&e." to {_p}
+
+function HOPotionMaxAmp(s: object) :: number:
+	set {_meta} to {_s}.getItemMeta()
+	set {_max} to -1
+	set {_base} to {_meta}.getBasePotionType()
+	if {_base} is set:
+		loop ...{_base}.getPotionEffects():
+			set {_max} to max({_max}, loop-value.getAmplifier())
+	loop ...{_meta}.getCustomEffects():
+		set {_max} to max({_max}, loop-value.getAmplifier())
+	return {_max}
+
+function HOPotionHasEffects(s: object) :: boolean:
+	set {_meta} to {_s}.getItemMeta()
+	set {_base} to {_meta}.getBasePotionType()
+	if {_base} is set:
+		if {_base}.getPotionEffects().size() > 0:
+			return true
+	if {_meta}.getCustomEffects().size() > 0:
+		return true
+	return false
+
+function HOPotionIsTurtle(s: object) :: boolean:
+	set {_meta} to {_s}.getItemMeta()
+	set {_base} to {_meta}.getBasePotionType()
+	if {_base} is set:
+		if "%{_base}.name()%" contains "TURTLE_MASTER":
+			return true
+	set {_res} to false
+	set {_slow} to false
+	loop ...{_meta}.getCustomEffects():
+		if "%loop-value.getType().getKey().getKey()%" is "resistance":
+			set {_res} to true
+		if "%loop-value.getType().getKey().getKey()%" is "slowness":
+			set {_slow} to true
+	if {_res} is true:
+		if {_slow} is true:
+			return true
+	return false
+
+function HOPotionRuleMsg() :: text:
+	if {ho::kit::potions} is "NONE":
+		return "&cPotions are banned by the Honored One."
+	if {ho::kit::potions} is "TIER1":
+		return "&cTier II potions are banned by the Honored One."
+	return "&cThat potion is banned by the Honored One."
+
+function HOPotionBlockMsg(s: object) :: text:
+	set {_meta} to {_s}.getItemMeta()
+	if {_meta} is not an instance of PotionMeta:
+		return ""
+	if {ho::kit::turtleMaster} is not true:
+		if HOPotionIsTurtle({_s}) is true:
+			return HOPotionRuleMsg()
+	if {ho::kit::potions} is "NONE":
+		if HOPotionHasEffects({_s}) is true:
+			return HOPotionRuleMsg()
+	else if {ho::kit::potions} is "TIER1":
+		if HOPotionMaxAmp({_s}) >= 1:
+			return HOPotionRuleMsg()
+	set {_base} to {_meta}.getBasePotionType()
+	set {_effects::*} to {_none}
+	if {_base} is set:
+		loop ...{_base}.getPotionEffects():
+			add loop-value to {_effects::*}
+	loop ...{_meta}.getCustomEffects():
+		add loop-value to {_effects::*}
+	loop {_effects::*}:
+		set {_key} to loop-value.getType().getKey().getKey()
+		set {_cap} to HOPotionCap({_key})
+		if {_cap} < 0:
+			continue
+		if {_cap} is 0:
+			return "&c%HOPretty({_key})% potions are banned by the Honored One."
+		if loop-value.getAmplifier() + 1 > {_cap}:
+			return "&c%HOPretty({_key})% is capped at level %{_cap}% by the Honored One."
+	return ""
+
+function HORuleMsg(p: player, msg: text):
+	set {_tick} to Bukkit.getCurrentTick()
+	if {-ho::ruleMsgTick::%uuid of {_p}%} is {_tick}:
+		stop
+	set {-ho::ruleMsgTick::%uuid of {_p}%} to {_tick}
+	send {_msg} to {_p}
+
+every 2 seconds:
+	loop all players:
+		HOEnforceArmor(loop-player)
+		HOEnforceEnchants(loop-player)
+		if {ho::kit::wind} is "CAPPED":
+			HOEnforceWind(loop-player)
+		HOEnforcePearls(loop-player)
+		HOEnforceTotems(loop-player)
+
+on block place of cobweb:
+	if {ho::kit::cobwebs} is not true:
+		cancel event
+		send "&cCobwebs are banned by the Honored One." to player
+
+on consume:
+	if event-item is enchanted golden apple:
+		if {ho::kit::godApples} is not true:
+			cancel event
+			send "&cGod apples are banned by the Honored One." to player
+			stop
+	if event-item is potion:
+		set {_msg} to HOPotionBlockMsg(event-item.getRandom())
+		if {_msg} is not "":
+			cancel event
+			send {_msg} to player
+
+on right click:
+	if player's tool is not set:
+		stop
+	set {_it} to player's tool
+	if {_it} is splash potion or lingering potion:
+		set {_msg} to HOPotionBlockMsg({_it}.getRandom())
+		if {_msg} is not "":
+			cancel event
+			HORuleMsg(player, {_msg})
+		stop
+	if {_it} is shield:
+		if {ho::kit::shield} is not true:
+			cancel event
+			HORuleMsg(player, "&cShields are banned by the Honored One.")
+		stop
+	if {_it} is wind charge:
+		if {ho::kit::wind} is "BANNED":
+			cancel event
+			HORuleMsg(player, "&cWind charges are banned by the Honored One.")
+		else if {ho::kit::wind} is "CAPPED":
+			set {_last} to {-ho::windLast::%uuid of player%}
+			if {_last} is set:
+				if HONow() - {_last} < 3000:
+					cancel event
+					HORuleMsg(player, "&eWind charge on cooldown for &f%ceil((3000 - (HONow() - {_last})) / 1000)%s&e.")
+					stop
+			set {-ho::windLast::%uuid of player%} to HONow()
+
+on right click on villager:
+	if {ho::kit::villagers} is true:
+		stop
+	if scoreboard tags of event-entity contains "BlissEventVillager":
+		stop
+	if {duke_dennis::%uuid of event-entity%}, {darren_watkins::%uuid of event-entity%} or {kaicenat::%uuid of event-entity%} is set:
+		stop
+	cancel event
+	if "%event.getHand().name()%" is "HAND":
+		send "&cVillager trading is banned by the Honored One." to player
+
+on inventory open:
+	if {ho::kit::villagers} is true:
+		stop
+	if type of event-inventory is not merchant inventory:
+		stop
+	set {_m} to event-inventory.getMerchant()
+	if {_m} is not an instance of Villager:
+		stop
+	if scoreboard tags of {_m} contains "BlissEventVillager":
+		stop
+	if {duke_dennis::%uuid of {_m}%}, {darren_watkins::%uuid of {_m}%} or {kaicenat::%uuid of {_m}%} is set:
+		stop
+	cancel event
+
+on projectile launch:
+	if projectile is an ender pearl:
+		if shooter is a player:
+			if {ho::kit::pearlMult} is not 1:
+				set {_ticks} to round(20 * {ho::kit::pearlMult})
+				set {_p} to shooter
+				wait 1 tick
+				{_p}.setCooldown(Material.ENDER_PEARL, {_ticks})
+		stop
+	if projectile is an arrow:
+		set {_a} to projectile
+		set {_base} to {_a}.getBasePotionType()
+		set {_custom::*} to ...{_a}.getCustomEffects()
+		set {_has} to false
+		if {_base} is set:
+			if {_base}.getPotionEffects().size() > 0:
+				set {_has} to true
+		if size of {_custom::*} > 0:
+			set {_has} to true
+		if {_has} is false:
+			stop
+		set {_msg} to ""
+		if {ho::kit::turtleMaster} is not true:
+			if {_base} is set:
+				if "%{_base}.name()%" contains "TURTLE_MASTER":
+					set {_msg} to HOPotionRuleMsg()
+		if {_msg} is "":
+			if {ho::kit::potions} is "NONE":
+				set {_msg} to HOPotionRuleMsg()
+			else if {ho::kit::potions} is "TIER1":
+				set {_max} to -1
+				if {_base} is set:
+					loop ...{_base}.getPotionEffects():
+						set {_max} to max({_max}, loop-value.getAmplifier())
+				loop {_custom::*}:
+					set {_max} to max({_max}, loop-value.getAmplifier())
+				if {_max} >= 1:
+					set {_msg} to HOPotionRuleMsg()
+		if {_msg} is "":
+			set {_effects::*} to {_none}
+			if {_base} is set:
+				loop ...{_base}.getPotionEffects():
+					add loop-value to {_effects::*}
+			loop {_custom::*}:
+				add loop-value to {_effects::*}
+			loop {_effects::*}:
+				set {_key} to loop-value.getType().getKey().getKey()
+				set {_cap} to HOPotionCap({_key})
+				if {_cap} < 0:
+					continue
+				if {_cap} is 0:
+					set {_msg} to "&c%HOPretty({_key})% potions are banned by the Honored One."
+					exit loop
+				if loop-value.getAmplifier() + 1 > {_cap}:
+					set {_msg} to "&c%HOPretty({_key})% is capped at level %{_cap}% by the Honored One."
+					exit loop
+		if {_msg} is "":
+			stop
+		cancel event
+		if shooter is a player:
+			send {_msg} to shooter
+
+on pickup:
+	if event-item is ender pearl:
+		set {_lim} to {ho::kit::pearlLimit}
+		if {_lim} is -1:
+			stop
+		if HOPearlCount(player) >= {_lim}:
+			cancel event
+	if event-item is totem of undying:
+		set {_lim} to {ho::kit::totemLimit}
+		if {_lim} is -1:
+			stop
+		if HOTotemCount(player) >= {_lim}:
+			cancel event
+
+on enchant:
+	set {_msgs::*} to {_none}
+	loop ...event.getEnchantsToAdd().keySet().stream().toList():
+		set {_key} to loop-value.getKey().getKey()
+		set {_cap} to HOEnchCap({_key})
+		if {_cap} < 0:
+			continue
+		set {_lvl} to event.getEnchantsToAdd().get(loop-value)
+		if {_lvl} <= {_cap}:
+			continue
+		if {_cap} is 0:
+			event.getEnchantsToAdd().remove(loop-value)
+		else:
+			event.getEnchantsToAdd().put(loop-value, {_cap})
+		send "&c%HOCapMsg({_key}, {_cap})%" to player
+	if event.getEnchantsToAdd().size() is 0:
+		cancel event
+
+on anvil prepare:
+	set {_r} to event-item
+	if {_r} is not set:
+		stop
+	if {_r} is air:
+		stop
+	set {_s} to {_r}.getRandom().clone()
+	if HOCapStack({_s}) is not "":
+		event.setResult({_s})
+
+on dispense:
+	set {_it} to event-item
+	if {_it} is splash potion or lingering potion:
+		if HOPotionBlockMsg({_it}.getRandom()) is not "":
+			cancel event
+		stop
+	if {_it} is wind charge:
+		if {ho::kit::wind} is not "ALLOWED":
+			cancel event
+
+
+command /hofx <text> <text> <number> <number> <number> [<text>]:
+	permission: op
+	executable by: console
+	trigger:
+		set {_w} to arg-2 parsed as world
+		if {_w} is not set:
+			stop
+		set {_l} to location(arg-3, arg-4, arg-5, {_w})
+		set {_a::*} to arg-6 split at " "
+		if arg-1 is "streak":
+			set {_v} to vector({_a::1} parsed as number, {_a::2} parsed as number, {_a::3} parsed as number)
+			set {_gold} to false
+			if {_a::4} is "1":
+				set {_gold} to true
+			HOStreakRun({_l}, {_v}, {_gold})
+		else if arg-1 is "bolt":
+			HOBoltRun({_l})
+		else if arg-1 is "blindone":
+			HOBlindOneRun({_l})
+		else if arg-1 is "destflash":
+			HODestFlashRun({_l}, {_a::1} parsed as number)
+		else if arg-1 is "shock":
+			HOShockRingRun({_l}, {_a::1} parsed as number, {_a::2} parsed as number)
+
+function HOSpotSet(kind: text, p: player):
+	set {_l} to location of {_p}
+	if {_kind} is "armor":
+		if block at {_p} is not quartz pillar:
+			if block below {_p} is quartz pillar:
+				set {_l} to {_l} ~ vector(0, -1, 0)
+	set {ho::cr::%{_kind}%} to {_l}
+	if {_kind} is "enchants":
+		HOEnchBuild()
+	else if {_kind} is "potions":
+		HOPotionBuild()
+	else if {_kind} is "armor":
+		HOArmorBuild()
+	else if {_kind} is "border":
+		HOBorderBuild()
+	else if {_kind} is "abilities":
+		HOGemBuild()
+
+function HOSpotClear(kind: text):
+	delete {ho::cr::%{_kind}%}
+	if {_kind} is "enchants":
+		HOEnchTeardown()
+	else if {_kind} is "potions":
+		HOPotionTeardown()
+	else if {_kind} is "armor":
+		HOArmorTeardown()
+		HOArmorRestoreShrine()
+	else if {_kind} is "border":
+		HOKill("BlissWorldBorder")
+	else if {_kind} is "abilities":
+		HOGemTeardown()
+
+function HOSpotStatus(kind: text, label: text, p: player):
+	set {_l} to {ho::cr::%{_kind}%}
+	if {_l} is set:
+		send "&7%{_label}%: &f%world of {_l}% &7@ &f%HOFix1(x coordinate of {_l})%, %HOFix1(y coordinate of {_l})%, %HOFix1(z coordinate of {_l})%" to {_p}
+	else:
+		send "&7No %{_label}% spot set &7(&f/assessment controlroom %{_kind}% set&7)." to {_p}
+
+function HOFix1(n: number) :: text:
+	set {_r} to round({_n} * 10)
+	set {_w} to floor({_r} / 10)
+	set {_f} to mod(abs({_r}), 10)
+	if {_r} < 0:
+		if {_w} is 0:
+			return "-0.%{_f}%"
+	return "%{_w}%.%{_f}%"
+
+function HOBuildRoom():
+	HOLoadWorld()
+	set {_w} to HOWorld()
+	set {_f} to new File("plugins/Skript/controlroom.nbt")
+	if "%{_f}.exists()%" is "true":
+		set {_s} to Bukkit.getStructureManager().loadStructure({_f})
+		{_s}.place(location(-60, 40, -57, {_w}), false, StructureRotation.NONE, Mirror.NONE, 0, 1.0, new Random())
+	else:
+		execute console command "execute in minecraft:%{-ho::worldName}% run place template bliss:controlroom -60 40 -57"
+	if {ho::cr::arrival} is not set:
+		set {ho::cr::arrival} to location(0.5, 73, 0.5, {_w}, 0, 0)
+	if {ho::cr::enchants} is not set:
+		set {ho::cr::enchants} to location(0.5, 73, -20.5, {_w}, 0, 0)
+	if {ho::cr::potions} is not set:
+		set {ho::cr::potions} to location(0.5, 73, 20.5, {_w}, 180, 0)
+	if {ho::cr::border} is not set:
+		set {ho::cr::border} to location(20.5, 73, 0.5, {_w}, 90, 0)
+	if {ho::cr::armor} is not set:
+		set {ho::cr::armor} to location(-20.5, 73, 0.5, {_w}, -90, 0)
+	wait 40 ticks
+	HORebuildAll()
+
+command /assessment [<text>] [<text>] [<text>] [<text>] [<text>]:
+	aliases: /ho
+	permission: op
+	trigger:
+		if arg-1 is "honoredone" or "ho":
+			if arg-2 is "set":
+				set {_t} to arg-3 parsed as player
+				if {_t} is not set:
+					send "&cPlayer not found / offline." to player
+					stop
+				HOSet({_t}, "&6✦ &e%{_t}% &6is now the &l&eHonored One&6.")
+				send "&aSet %{_t}% as the Honored One." to player
+			else if arg-2 is "clear":
+				HOClear()
+				send "&eHonored One cleared." to player
+			else:
+				if {ho::uuid} is not set:
+					send "&7There is no Honored One." to player
+				else:
+					send "&7Honored One: &6%{ho::name}% &7(&f%HOFmt(HOTitleLeft())% &7left)" to player
+			stop
+		if arg-1 is "compass":
+			if arg-2 is "juggernaut":
+				set {_t} to arg-3 parsed as player
+				if {_t} is not set:
+					set {_t} to player
+				give HOCompass("juggernaut") to {_t}
+				send "&aHanded a Juggernaut's Compass to &e%{_t}%&a." to player
+			else if arg-2 is "player":
+				set {_t} to arg-3 parsed as player
+				if {_t} is not set:
+					set {_t} to player
+				give HOCompass("player") to {_t}
+				send "&aHanded an Honored One Compass to &e%{_t}%&a." to player
+			else if arg-2 is "all":
+				set {_n} to 0
+				loop all players:
+					if HOIsHonored(loop-player) is true:
+						continue
+					give HOCompass("player") to loop-player
+					add 1 to {_n}
+				send "&aHanded an Honored One Compass to &e%{_n}% &aplayer(s)." to player
+			else if arg-2 is "clear":
+				set {_t} to arg-3 parsed as player
+				if {_t} is not set:
+					send "&cPlayer not found / offline." to player
+					stop
+				set {_n} to 0
+				set {_i} to 0
+				loop 41 times:
+					set {_it} to slot {_i} of {_t}'s inventory
+					if HOIsCompass({_it}) is true:
+						set slot {_i} of {_t}'s inventory to air
+						add 1 to {_n}
+					add 1 to {_i}
+				send "&eRemoved &c%{_n}% &eHO compass(es) from %{_t}%." to player
+			else:
+				send "&7/assessment compass <juggernaut|player|all|clear> [player]" to player
+			stop
+		if arg-1 is "controlroom" or "cr":
+			if arg-2 is "set":
+				set {ho::cr::arrival} to location of player
+				send "&aControl Room arrival point set to your location &7(&f%world of player%&7). The Honored One is delivered here when the final window closes." to player
+			else if arg-2 is "clear":
+				delete {ho::cr::arrival}
+				send "&eControl Room location cleared." to player
+			else if arg-2 is "tp" or "teleport":
+				set {_l} to {ho::cr::arrival}
+				if {_l} is not set:
+					send "&cThe Control Room location is not set &7(&f/assessment controlroom set&7)." to player
+					stop
+				teleport player to {_l}
+				send "&aTeleported to the Control Room &7(&f%world of {_l}%&7)." to player
+			else if arg-2 is "dimension" or "world":
+				HOLoadWorld()
+				set {_to} to {ho::cr::arrival}
+				if {_to} is not set:
+					set {_to} to location(0.5, 73, 0.5, HOWorld())
+				teleport player to {_to}
+				send "&aTeleported into the &f%{-ho::worldName}% &adimension." to player
+			else if arg-2 is "anchor":
+				set {_w} to world of player
+				set {_cx} to floor(x coordinate of player) + 0.5
+				set {_cy} to floor(y coordinate of player)
+				set {_cz} to floor(z coordinate of player) + 0.5
+				set {ho::cr::arrival} to location({_cx}, {_cy}, {_cz}, {_w}, 0, 0)
+				set {ho::cr::enchants} to location({_cx}, {_cy}, {_cz} - 21, {_w}, 0, 0)
+				set {ho::cr::potions} to location({_cx}, {_cy}, {_cz} + 21, {_w}, 180, 0)
+				set {ho::cr::border} to location({_cx} + 21, {_cy}, {_cz}, {_w}, 90, 0)
+				set {ho::cr::armor} to location({_cx} - 21, {_cy}, {_cz}, {_w}, -90, 0)
+				HORebuildAll()
+				send "&aStations anchored on your position: arrival here, enchants 21 north, potions 21 south, border 21 east, armor 21 west. Move any with the spot commands." to player
+			else if arg-2 is "build":
+				HOBuildRoom()
+				send "&aPlacing the Control Room build from the litematic in &f%{-ho::worldName}%&a." to player
+			else if arg-2 is "enchants" or "enchant":
+				if arg-3 is "set":
+					HOSpotSet("enchants", player)
+					send "&aEnchantment Limit holograms moved here." to player
+					send "&7The book floats &f1.2 &7blocks up; the spread is a &f6&7-block-wide stack of rings starting &f0.5 &7up and climbing &f1.5 &7blocks at a time." to player
+				else if arg-3 is "clear":
+					HOSpotClear("enchants")
+					send "&eEnchantment Limit spot cleared — the books are gone until a new spot is set." to player
+				else:
+					HOSpotStatus("enchants", "Enchantment holograms", player)
+			else if arg-2 is "potions" or "potion":
+				if arg-3 is "set":
+					HOSpotSet("potions", player)
+					send "&aPotion Limit holograms placed here." to player
+					send "&7The bottle floats &f1.2 &7blocks up; the spread is a &f6&7-block-wide stack of rings climbing &f1.5 &7blocks at a time." to player
+				else if arg-3 is "clear":
+					HOSpotClear("potions")
+					send "&ePotion Limit spot cleared." to player
+				else:
+					HOSpotStatus("potions", "Potion holograms", player)
+			else if arg-2 is "armor" or "armour":
+				set {_shieldSub} to ""
+				if arg-3 is "shield":
+					set {_shieldSub} to arg-4
+				if {_shieldSub} is "offset":
+					if arg-5 is "reset":
+						delete {ho::cr::shieldOff::*}
+						HOArmorBuild()
+						send "&eShield offset reset to default." to player
+					else if arg-5 is set:
+						set {_v::*} to arg-5 split at " "
+						if size of {_v::*} is not 3:
+							send "&cUsage: /assessment controlroom armor shield offset <x> <y> <z> &7(current: %HOShieldOffset()%)" to player
+							stop
+						set {ho::cr::shieldOff::x} to {_v::1} parsed as number
+						set {ho::cr::shieldOff::y} to {_v::2} parsed as number
+						set {ho::cr::shieldOff::z} to {_v::3} parsed as number
+						HOArmorBuild()
+						send "&aShield offset set to &f%HOShieldOffset()%&a. &7x = sideways, y = up, z = depth. Default -0.55 0.55 0.55." to player
+					else:
+						send "&7Shield offset: &f%HOShieldOffset()% &8-- &f/assessment controlroom armor shield offset <x> <y> <z>|reset" to player
+					stop
+				if {_shieldSub} is "flip":
+					if {ho::cr::shieldFlip} is true:
+						delete {ho::cr::shieldFlip}
+					else:
+						set {ho::cr::shieldFlip} to true
+					HOArmorBuild()
+					send "&aShield turned around." to player
+					stop
+				if arg-3 is "web" or "elytra" or "stand" or "godapple" or "villager" or "shield" or "pearllimit" or "pearlcooldown" or "totemlimit":
+					if arg-4 is "set":
+						set {ho::cr::armorPart::%arg-3%} to location of player
+						HOArmorBuild()
+						send "&aArmor Limit part &f%arg-3% &amoved to your position (facing the way you look)." to player
+					else if arg-4 is "clear":
+						delete {ho::cr::armorPart::%arg-3%}
+						HOArmorBuild()
+						send "&ePart &f%arg-3% &eback on the arc." to player
+					else:
+						set {_pl} to {ho::cr::armorPart::%arg-3%}
+						if {_pl} is set:
+							send "&7Part &f%arg-3%&7: &f%HOFix1(x coordinate of {_pl})%, %HOFix1(y coordinate of {_pl})%, %HOFix1(z coordinate of {_pl})%" to player
+						else:
+							send "&7Part &f%arg-3% &7sits on the arc &7(&f/assessment controlroom armor %arg-3% set&7 to move it)." to player
+					stop
+			else if arg-2 is "armor" or "armour":
+				if arg-3 is "set":
+					HOSpotSet("armor", player)
+					send "&aArmor Limit centrepiece placed here." to player
+					send "&7Prismatic Edge on this spot; the ring is &f8 &7blocks out and the &fentrance &7is the way you were facing." to player
+				else if arg-3 is "clear":
+					HOSpotClear("armor")
+					send "&eArmor Limit centrepiece cleared." to player
+				else:
+					HOSpotStatus("armor", "Armor Limit", player)
+			else if arg-2 is "abilities" or "gems":
+				if arg-3 is "set":
+					HOSpotSet("abilities", player)
+					send "&aGem Abilities holograms placed here." to player
+					send "&7The star floats &f1.2 &7blocks up; click it to fan out one gem icon per ability in rings of 12, radius 6." to player
+				else if arg-3 is "clear":
+					HOSpotClear("abilities")
+					send "&eGem Abilities spot cleared." to player
+				else:
+					HOSpotStatus("abilities", "Gem Abilities", player)
+			else if arg-2 is "sky":
+				if arg-3 is "clear" or "off" or "kill":
+					set {ho::cr::skyOff} to true
+					HOKill("BlissCRSky")
+					send "&eControl Room skybox removed &7(&f/assessment controlroom sky build &7to bring it back)." to player
+				else if arg-3 is "build" or "on":
+					delete {ho::cr::skyOff}
+					HOSkyBuild()
+					send "&aControl Room skybox built." to player
+				else:
+					set {_s} to "&aup"
+					if HOStanding("BlissCRSky") is not true:
+						set {_s} to "&cdown"
+					if {ho::cr::skyOff} is true:
+						set {_s} to "%{_s}% &7(disabled)"
+					send "&7Control Room skybox: %{_s}% &8-- &f/assessment controlroom sky <build|clear>" to player
+			else if arg-2 is "spawn":
+				if arg-3 is "set":
+					set {ho::cr::arrival} to location of player
+					send "&aControl Room spawn set to your position &7(&f%world of player%&7). The Honored One arrives here." to player
+				else:
+					HOSpotStatus("arrival", "Control Room spawn", player)
+			else if arg-2 is "border":
+				if arg-3 is "set":
+					HOSpotSet("border", player)
+					send "&aWorld Border dial placed here." to player
+				else if arg-3 is "clear":
+					HOSpotClear("border")
+					send "&eWorld Border dial cleared." to player
+				else:
+					HOSpotStatus("border", "World Border dial", player)
+			else:
+				set {_l} to {ho::cr::arrival}
+				if {_l} is set:
+					send "&7Control Room: &f%world of {_l}% &7@ &f%HOFix1(x coordinate of {_l})%, %HOFix1(y coordinate of {_l})%, %HOFix1(z coordinate of {_l})%" to player
+				else:
+					send "&7The Control Room location is not set &7(&f/assessment controlroom set&7)." to player
+				HOSpotStatus("enchants", "Enchantment holograms", player)
+				HOSpotStatus("potions", "Potion holograms", player)
+				HOSpotStatus("armor", "Armor Limit", player)
+				HOSpotStatus("abilities", "Gem Abilities", player)
+				HOSpotStatus("border", "World Border dial", player)
+			stop
+		send "&6Run the Assessment (Honored One) event." to player
+		send "&6/assessment honoredone <set <player>|clear|status> &7- who carries the title" to player
+		send "&6/assessment window <start|stop|status> &7- the daily 2-hour tracking window" to player
+		send "&6/assessment day <1-11|next|status> &7- advance or read the day counter" to player
+		send "&6/assessment compass <juggernaut|player|all|clear> [player] &7- hand out tracking compasses" to player
+		send "&6/assessment cage <set [radius]|clear|status> &7- the cage around the pedestal" to player
+		send "&6/assessment ritual &7- start the Honored One summon ritual" to player
+		send "&6/assessment controlroom <set|clear|tp|status|dimension|build|anchor|ask|leave|ascend>" to player
+		send "&6/assessment controlroom <enchants|potions|armor|border|abilities|spawn> <set|clear|status>" to player
+		send "&6/assessment controlroom armor <web|elytra|stand|godapple|villager|shield|pearllimit|pearlcooldown|totemlimit> <set|clear|status> &7- move one piece of the arc" to player
+
+on tab complete for "/assessment" and "/ho":
+	set tab completions for position 1 to "honoredone", "compass" and "controlroom"
+	if tab arg-1 is "honoredone":
+		set tab completions for position 2 to "set", "clear" and "status"
+	else if tab arg-1 is "compass":
+		set tab completions for position 2 to "juggernaut", "player", "all" and "clear"
+	else if tab arg-1 is "controlroom":
+		set tab completions for position 2 to "set", "clear", "tp", "status", "dimension", "build", "anchor", "enchants", "potions", "armor", "border", "abilities", "spawn" and "sky"
+		if tab arg-2 is "sky":
+			set tab completions for position 3 to "build" and "clear"
+		if tab arg-2 is "armor":
+			set tab completions for position 3 to "set", "clear", "status", "web", "elytra", "stand", "godapple", "villager", "shield", "pearllimit", "pearlcooldown" and "totemlimit"
+			set tab completions for position 4 to "set", "clear" and "status"
+		else:
+			set tab completions for position 3 to "set", "clear" and "status"
+
+command /sethonored [<player>]:
+	permission: op
+	trigger:
+		set {_t} to arg-1
+		if {_t} is not set:
+			set {_t} to player
+		HOSet({_t}, "&6✦ &e%{_t}% &6is now the &l&eHonored One&6.")
+
+command /delhonored:
+	permission: op
+	trigger:
+		HOClear()
+
+command /crspawn [<text>]:
+	permission: op
+	aliases: /controlroomspawn, /setcrspawn
+	trigger:
+		if arg-1 is "tp":
+			if {ho::cr::arrival} is not set:
+				send "&cThe Control Room spawn is not set &7(&f/crspawn&7)." to player
+				stop
+			teleport player to {ho::cr::arrival}
+			send "&aTeleported to the Control Room spawn." to player
+		else if arg-1 is "clear":
+			delete {ho::cr::arrival}
+			send "&eControl Room spawn cleared." to player
+		else if arg-1 is "status":
+			HOSpotStatus("arrival", "Control Room spawn", player)
+		else:
+			set {ho::cr::arrival} to location of player
+			send "&aControl Room spawn set to your position &7(&f%world of player%&7, facing %round(yaw of player)%°). Players arrive here." to player
+
+on tab complete for "/crspawn", "/controlroomspawn" and "/setcrspawn":
+	set tab completions for position 1 to "tp", "clear" and "status"
+
+function HOInRoomWorld(p: player) :: boolean:
+	if world of {_p} is HOWorld():
+		return true
+	return false
+
+on block break:
+	if HOInRoomWorld(player) is true:
+		if player's gamemode is not creative:
+			cancel event
+
+on block place:
+	if HOInRoomWorld(player) is true:
+		if player's gamemode is not creative:
+			cancel event
+
+on right click:
+	if clicked block is set:
+		if HOInRoomWorld(player) is true:
+			if player's gamemode is not creative:
+				cancel event
+
+on damage:
+	if world of victim is HOWorld():
+		cancel event
+
+on drop:
+	if HOInRoomWorld(player) is true:
+		if player's gamemode is not creative:
+			cancel event
+
+on PlayerInteractEntityEvent:
+	set {_e} to event.getRightClicked()
+	if {_e} is not set:
+		stop
+	set {_p} to event.getPlayer()
+	if world of {_p} is not HOWorld():
+		stop
+	if {_p}'s gamemode is creative:
+		stop
+	set {_tags::*} to ...{_e}.getScoreboardTags()
+	if {_tags::*} contains "BlissEnchantLimit", "BlissPotionLimit", "BlissArmorLimit", "BlissWorldBorder" or "BlissGemLimit":
+		stop
+	event.setCancelled(true)
+
+function HOGemIcon(gem: text) :: item:
+	if {_gem} is "heretic":
+		if {Bliss.Heretic.Gem} is set:
+			return {Bliss.Heretic.Gem}
+	if {_gem} is "auratus":
+		if {Bliss.Auratus.Gem} is set:
+			return {Bliss.Auratus.Gem}
+	if {-gem::%{_gem}%::2::10} is set:
+		return {-gem::%{_gem}%::2::10}
+	return prismarine shard
+
+function HOAbilIndex(key: text) :: number:
+	set {_i} to 0
+	loop {-ho::abil::keys::*}:
+		add 1 to {_i}
+		if loop-value is {_key}:
+			return {_i}
+	return 0
+
+function HOAbilPct(key: text) :: number:
+	if {ho::abil::pct::%{_key}%} is set:
+		return {ho::abil::pct::%{_key}%}
+	return 100
+
+function HOAbilLabel(key: text) :: text:
+	set {_i} to HOAbilIndex({_key})
+	set {_n} to {-ho::abil::names::%{_i}%}
+	if {ho::abil::ban::%{_key}%} is true:
+		return "%{_n}% [Banned]"
+	set {_p} to HOAbilPct({_key})
+	if {_p} is not 100:
+		return "%{_n}% [x%HOFix2({_p} / 100)%]"
+	return {_n}
+
+function HOAbilValueText(key: text) :: text:
+	if {-ho::gem::editBan} is true:
+		return "Banned"
+	return "x%HOFix2({-ho::gem::editPct} / 100)%"
+
+function HOAbilityMult(p: player) :: number:
+	set {_u} to "%uuid of {_p}%"
+	if {-ho::lastAbility::%{_u}%} is not set:
+		return 1
+	if HONow() - {-ho::lastAbilityAt::%{_u}%} > 10000:
+		return 1
+	return HOAbilPct({-ho::lastAbility::%{_u}%}) / 100
+
+function HOGemBuild():
+	HOGemTeardown()
+	set {_spot} to {ho::cr::abilities}
+	if {_spot} is not set:
+		stop
+	set {_l} to {_spot} ~ vector(0, 1.2, 0)
+	set {_root} to HOItemDisplay({_l}, nether star, 1.54, "BlissGemLimit", true)
+	HOIdleAdd("gem", {_root}, {_l}, "spin")
+	HOTextDisplay(({_l} ~ vector(0, 0.77, 0)), "%{-ho::gold}%&lGem Abilities", "BlissGemLimit", 1)
+	HOInteraction({_l}, 1.96, "BlissGemLimit", "BlissGemLimitRoot", "")
+	HOIdleStart("gem")
+	HORecordBuilt("BlissGemLimit")
+
+function HOGemTeardown():
+	set {-ho::gem::gen} to ({-ho::gem::gen} + 1)
+	HOKill("BlissGemLimit")
+	HOIdleClear("gem")
+	delete {-ho::gem::open}
+	delete {-ho::gem::editing}
+
+
+function HOGemExpand():
+	HOKill("BlissGemSpread")
+	set {-ho::gem::open} to true
+	set {-ho::gem::gen} to ({-ho::gem::gen} + 1)
+	set {_gen} to {-ho::gem::gen}
+	set {_base} to {ho::cr::abilities} ~ vector(0, 1.2, 0)
+	set {_i} to 0
+	loop {-ho::abil::keys::*}:
+		set {_key} to loop-value
+		set {_gem} to {-ho::abil::gems::%loop-index%}
+		set {_target} to HORingSpot({ho::cr::abilities}, {_i})
+		set {_e} to HOItemDisplay({_base}, HOGemIcon({_gem}), 1.26, "BlissGemLimit", false)
+		add "BlissGemSpread" to scoreboard tags of {_e}
+		set teleport duration of {_e} to 3 ticks
+		HOGemSpreadLabel({_key}, {_target}, {_gen}, {_e})
+		add 1 to {_i}
+		if mod({_i}, 3) is 0:
+			wait 1 tick
+			if {-ho::gem::gen} is not {_gen}:
+				stop
+
+function HOGemSpreadLabel(key: text, target: location, gen: number, e: entity):
+	wait 1 tick
+	if {-ho::gem::gen} is not {_gen}:
+		stop
+	if {_e} is alive:
+		teleport {_e} to {_target}
+	wait 3 ticks
+	if {-ho::gem::gen} is not {_gen}:
+		stop
+	set {_t} to HOTextDisplay(({_target} ~ vector(0, 0.77, 0)), "%{-ho::gold}%&l%HOAbilLabel({_key})%", "BlissGemLimit", 1)
+	add "BlissGemSpread" to scoreboard tags of {_t}
+	set {_i} to HOInteraction({_target}, 1.68, "BlissGemLimit", "BlissGemLimitPick", {_key})
+	add "BlissGemSpread" to scoreboard tags of {_i}
+
+function HOGemCollapse():
+	delete {-ho::gem::open}
+	set {-ho::gem::gen} to ({-ho::gem::gen} + 1)
+	set {_base} to {ho::cr::abilities} ~ vector(0, 1.2, 0)
+	loop all entities:
+		if scoreboard tags of loop-entity contains "BlissGemSpread":
+			if loop-entity is an item display:
+				set teleport duration of loop-entity to 3 ticks
+				teleport loop-entity to {_base}
+			else:
+				kill loop-entity
+	wait 4 ticks
+	HOKill("BlissGemSpread")
+
+
+function HOGemAdjust(d: number):
+	if {-ho::gem::editing} is not set:
+		stop
+	set {-ho::gem::editBan} to false
+	set {-ho::gem::editPct} to max(25, min(200, {-ho::gem::editPct} + ({_d} * 25)))
+	HOGemRefreshValue()
+	set {_pitch} to 0.8
+	if {_d} > 0:
+		set {_pitch} to 1.6
+	play sound "block.note_block.hat" with volume 1.4 and pitch {_pitch} at {ho::cr::abilities}
+
+function HOGemSetBan(b: boolean):
+	if {-ho::gem::editing} is not set:
+		stop
+	set {-ho::gem::editBan} to {_b}
+	HOGemRefreshValue()
+	set {_pitch} to 1.5
+	if {_b} is true:
+		set {_pitch} to 0.7
+	play sound "block.note_block.pling" with volume 1.2 and pitch {_pitch} at {ho::cr::abilities}
+
+function HOGemRefreshValue():
+	set {_t} to {-ho::gem::valueText}
+	if {_t} is alive:
+		set text of {_t} to "%{-ho::gold}%&l%HOAbilValueText({-ho::gem::editing})%"
+
+function HOGemSave(p: player):
+	if {-ho::gem::editing} is not set:
+		stop
+	set {_key} to {-ho::gem::editing}
+	set {_i} to HOAbilIndex({_key})
+	if {-ho::gem::editBan} is true:
+		set {ho::abil::ban::%{_key}%} to true
+		set {_v} to "banned"
+	else:
+		delete {ho::abil::ban::%{_key}%}
+		set {ho::abil::pct::%{_key}%} to {-ho::gem::editPct}
+		set {_v} to "x%HOFix2({-ho::gem::editPct} / 100)%"
+		if {-ho::gem::editPct} is 100:
+			set {_v} to "allowed"
+	delete {-ho::gem::editing}
+	HOKill("BlissGemEditor")
+	send "&7Gem ability rule saved." to {_p}
+	broadcast "&e✦ &6Gem Ability set: &e%{-ho::abil::names::%{_i}%}% &7→ &f%{_v}%"
+
+function PEdgeAllowed(p: player) :: boolean:
+	if {ho::kit::prismatic} is false:
+		return false
+	return true
+
+
+command /blissdev [<text>] [<text>] [<text>] [<text>] [<text>] [<text>] [<text>] [<text>]:
+	permission: op
+	permission message: &cOnly operators can use /blissdev.
+	trigger:
+		set {_sub} to arg-1 in lowercase
+		if arg-1 is not set:
+			set {_sub} to "help"
+		set {_a1} to arg-2
+		set {_a2} to arg-3
+		set {_a3} to arg-4
+
+		if {_sub} is "help":
+			send "" to sender
+			send "&6&lBlissDev &8- &7admin tools" to sender
+			send "&8Press tab after /blissdev to see every subcommand." to sender
+			send "" to sender
+			send "&e/blissdev assessment &7honoredone, compass, controlroom" to sender
+			send "&e/blissdev prog &7phase 1 to 4 or reset" to sender
+			send "&e/blissdev pedestal &7set, activate, deactivate" to sender
+			send "&e/blissdev recipe &7upgrader, trader, repair, restoration" to sender
+			send "&e/blissdev set-energy, addenergy, set-tier, watts" to sender
+			send "&e/blissdev flower &7[player] [radius] &8- end rod flower effect" to sender
+			send "&e/blissdev config &7the Bliss Config menu - gems, events, rules" to sender
+			send "&e/blissdev bmenu &7[tab] &8- &7the chest menu: gems, mythics, players" to sender
+			send "&e/blissdev guide &7the admin guide, every command explained" to sender
+			send "&e/blissdev blade &7Prismatic Blade settings" to sender
+			send "&e/blissdev bindingvows &7Binding Vow (fireball) settings, give and take" to sender
+			send "&e/blissdev vows &7Trading / Link / Hotbar vow settings menu" to sender
+			send "&e/blissdev bvtrade &7[player] [amount] &8- &7give a Trading Vow &8(/tradingvow)" to sender
+			send "&e/blissdev bvlink &7[player] [amount] &8- &7give a Link Vow &8(/linkvow)" to sender
+			send "&e/blissdev bvhotbar &7[player] [amount] &8- &7give a Hotbar Vow &8(/hotbarvow)" to sender
+			send "&e/blissdev bvstatus &7[player] &8/ &ebvreset &7<player> &8- &7check or clear vows" to sender
+			send "&e/blissdev chain &7prog4 (chain links) or prog5 (particle trail good)" to sender
+			send "&e/cd &7reset cooldowns" to sender
+			send "" to sender
+
+		else if {_sub} is "dragongames":
+			if {_a1} is "Start":
+				set {DragonGames} to true
+				loop all players:
+					set {dragongames::%loop-player's uuid%} to true
+					set {points::%loop-player's uuid%} to 0
+					set {hearts::%loop-player's uuid%} to 0
+					DragonGamesBorder(loop-player, 1000)
+					DragonGamesUpdateTab(loop-player)
+			else if {_a1} is "End":
+				DragonGamesEnd()
+			else if {_a1} is "Revive":
+				if {_a2} is not set:
+					send "&fUsage: /blissdev dragongames Revive <player>" to sender
+					stop
+				set {_p} to {_a2} parsed as player
+				if {dragongames::%{_p}'s uuid%} is not set:
+					set {dragongames::%{_p}'s uuid%} to true
+					set {_p}'s max health to 10
+					DragonGamesBorder({_p}, 1000)
+			else:
+				send "&fUsage: /blissdev dragongames <Start|End|Revive>" to sender
+		else if {_sub} is "worth":
+			if {DragonGames} is true:
+				if {_a1} is set:
+					set {_p} to {_a1} parsed as player
+					if {_a2} is set:
+						set {worth::%{_p}'s uuid%} to {_a2} parsed as integer
+					send "&a%{_a1}%'s Current Worth is &2%{points::%{_p}'s uuid%}%$" to sender
+		else if {_sub} is "bloodmoonstart":
+			if {DragonGames} is not true:
+				send "&cDragon Games isn't running." to sender
+			else if {BloodMoon} is true:
+				send "&cA Blood Moon is already active." to sender
+			else:
+				set {BloodMoon} to true
+				set {BloodMoonMobCount} to 0
+				loop all worlds:
+					set time of loop-world to 0:00
+				loop all players:
+					if {dragongames::%loop-player's uuid%} is true:
+						startBloodMoonBar(loop-player)
+		else if {_sub} is "bloodmoonend":
+			if {DragonGames} is not true:
+				send "&cDragon Games isn't running." to sender
+			else if {BloodMoon} is not true:
+				send "&cThere is no active Blood Moon." to sender
+			else:
+				set {BloodMoon} to false
+				delete {BloodMoonMobCount}
+				loop all worlds:
+					set time of loop-world to 7:00
+				broadcast "&e&lThe Blood Moon has ended."
+
+		else if {_sub} is "glowing":
+			if {timer.running1} is true:
+				send "&cA timer is already running." to sender
+				stop
+			set {timer.running1} to true
+			set {timer.remaining1} to 5 hours
+			while {timer.running1} is true:
+				if {timer.remaining1} <= 0 seconds:
+					loop all players:
+						set glowing of loop-player to false
+					delete {timer.running1} and {timer.remaining1}
+					stop
+				send action bar "&6Glowing: &e&l%bdClock({timer.remaining1})%" to all players
+				loop all players:
+					if busyHand(loop-player) is false:
+						set glowing of loop-player to true
+				wait 1 tick
+				remove 0.05 second from {timer.remaining1}
+		else if {_sub} is "glowing-end":
+			if {timer.running1} is not true:
+				send "&cNo timer is running." to sender
+				stop
+			set {timer.running1} to false
+			send action bar "" to all players
+			send "&aTimer ended." to sender
+			loop all players:
+				set glowing of loop-player to false
+		else if {_sub} is "double-energy":
+			if {timer.running} is true:
+				send "&cA timer is already running." to sender
+				stop
+			set {timer.running} to true
+			set {timer.remaining} to 2 hours
+			while {timer.running} is true:
+				if {timer.remaining} <= 0 seconds:
+					set {timer.running} to false
+					stop loop
+				if {timer.remaining} >= 1 hour:
+					if busyHand(player) is false:
+						send action bar "&x&4&5&F&5&C&CDouble Energy: &e&l%bdClock({timer.remaining})%" to all players
+				wait 1 tick
+				remove 0.05 second from {timer.remaining}
+		else if {_sub} is "endtimer":
+			if {timer.running} is not true:
+				send "&cNo timer is running." to sender
+				stop
+			set {timer.running} to false
+			send action bar "" to all players
+			send "&aTimer ended." to sender
+
+		else if {_sub} is "lostsouls" or "lost-souls":
+			if {_a1} is "start":
+				startLostSoulsSession()
+			else if {_a1} is "set":
+				bdSetSoulBeacon(player)
+			else if {_a1} is "beginning":
+				if {_sub} is "lost-souls":
+					startLostSoulsBeginning(player)
+				else:
+					send "&6/blissdev lostsouls &7<start|set|info>" to sender
+			else if {_a1} is "info":
+				send "&6Lost Souls&7 - Progression 4 event. Set the compass's location with /blissdev lostsouls set and summon the three souls with /blissdev villagersoul DukeDennis|DarrenWatkins|KaiCenat, then run /blissdev lostsouls start. Once the story ends, the particle compass beacon appears tracking each summoned soul's live location." to sender
+			else:
+				send "&6/blissdev lostsouls &7<start|set|info|beginning>" to sender
+		else if {_sub} is "villagersoul":
+			if {_a1} is not set:
+				give player {villager.soul.1}
+				give player {villager.soul.2}
+				give player {villager.soul.3}
+			else:
+				if {_a1} contains "DukeDennis":
+					give player {villager.soul.1}
+				if {_a1} contains "DarrenWatkins":
+					give player {villager.soul.2}
+				if {_a1} contains "KaiCenat":
+					give player {villager.soul.3}
+		else if {_sub} is "resetduke":
+			delete {duke_helmet_used} and {duke_leggings_used} and {duke_mace_used}
+			bdKillTraders("duke_dennis")
+			send "&aDukeDennis trades reset!" to sender
+		else if {_sub} is "resetdarren":
+			delete {darren_chest_used} and {darren_boots_used} and {darren_mace_used}
+			bdKillTraders("darren_watkins")
+			send "&aDarrenWatkins trades reset!" to sender
+		else if {_sub} is "resetkai":
+			delete {kai_sword_used} and {kai_axe_used} and {kai_mace_used}
+			bdKillTraders("kaicenat")
+			send "&aKaiCenat trades reset!" to sender
+
+		else if {_sub} is "gems":
+			gemGui(player)
+		else if {_sub} is "config":
+			if sender is not a player:
+				send "&cOpen this in game." to sender
+				stop
+			bcHome(player)
+		else if {_sub} is "bmenu" or "menu":
+			if sender is not a player:
+				send "&cOpen this in game." to sender
+				stop
+			bhubOpen(player, {_a1} ? "home")
+		else if {_sub} is "guide" or "help2" or "adminguide":
+			if sender is not a player:
+				send "&cOpen this in game." to sender
+				stop
+			bguideHome(player)
+		else if {_sub} is "blade" or "pedge":
+			if sender is not a player:
+				send "&cOpen this in game." to sender
+				stop
+			bcBladeDialog(player)
+		else if {_sub} is "bindingvows" or "bindingvow":
+			if sender is not a player:
+				send "&cOpen this in game." to sender
+				stop
+			bcfgVowDialog(player)
+		else if {_sub} is "vows":
+			if sender is not a player:
+				send "&cOpen this in game." to sender
+				stop
+			vowsDialog(player)
+		else if {_sub} is "bvtrade" or "bvlink" or "bvhotbar":
+			set {_kind} to "trade"
+			if {_sub} is "bvlink":
+				set {_kind} to "link"
+			else if {_sub} is "bvhotbar":
+				set {_kind} to "hotbar"
+			set {_t} to {_a1} parsed as player if {_a1} is set, else player
+			if {_t} is not set:
+				send "&cUsage: &7/blissdev %{_sub}% <player> [amount]" to sender
+				stop
+			set {_amt} to 1
+			if {_a2} parsed as integer is set:
+				set {_amt} to {_a2} parsed as integer
+			if {_amt} < 1:
+				set {_amt} to 1
+			vowGive({_t}, {_kind}, {_amt})
+			send "&a✚ Gave &f%{_amt}%x %vowName({_kind})% &ato &f%{_t}%&a." to sender
+			if vowOn({_kind}) is false:
+				send "&e⚠ That vow is turned off right now &7(/blissdev vows)" to sender
+		else if {_sub} is "bvstatus":
+			set {_t} to {_a1} parsed as player if {_a1} is set, else player
+			if {_t} is not set:
+				send "&cUsage: &7/blissdev bvstatus <player>" to sender
+				stop
+			send "&6Vows of &f%{_t}%&6: %vowStatus({_t})%" to sender
+		else if {_sub} is "bvreset":
+			set {_t} to {_a1} parsed as player
+			if {_t} is not set:
+				send "&cUsage: &7/blissdev bvreset <player>" to sender
+				stop
+			vowReset({_t})
+			send "&eCleared the active link / hotbar vow of &f%{_t}%&e." to sender
+		else if {_sub} is "giveobsidian":
+			give 1 of {-enchobi} to player
+			refreshEnchantedObsidianGlow(player)
+		else if {_sub} is "megamace":
+			give player {Mega::Mace}
+		else if {_sub} is "prismaticblade":
+			set {_i} to diamond sword named "&x&F&F&B&C&E&0ᴘ&x&F&4&C&1&E&1ʀ&x&E&8&C&5&E&2ɪ&x&D&D&C&A&E&3ꜱ&x&D&2&C&F&E&5ᴍ&x&C&7&D&4&E&6ᴀ&x&B&B&D&8&E&7ᴛ&x&B&0&D&D&E&8ɪ&x&A&E&E&2&E&6ᴄ &x&A&A&E&C&E&3ʙ&x&A&9&F&0&E&1ʟ&x&A&7&F&5&D&Fᴀ&x&A&5&F&A&D&Eᴅ&x&A&3&F&F&D&Cᴇ" with custom model data 14
+			give {_i} to player
+		else if {_sub} is "restoraionitems":
+			if {_a1} is "RestoraionTomb0":
+				give 1 of {-Bliss.Revive.0} to player
+			else if {_a1} is "RestoraionTomb1":
+				give 1 of {-Bliss.Revive.1} to player
+			else if {_a1} is "RestoraionTomb2":
+				give 1 of {-Bliss.Revive.2} to player
+			else if {_a1} is "RestoraionTomb3":
+				give 1 of {-Bliss.Revive.3} to player
+			else if {_a1} is "Repairkit":
+				give 1 of {-Bliss.Repair.4} to player
+			else if {_a1} is "GemFragment":
+				give 1 of {-Bliss.Fragment} to player
+			else:
+				send "&cUsage: &7/blissdev restoraionitems <RestoraionTomb0-3|Repairkit|GemFragment>" to sender
+		else if {_sub} is "mythiccancel":
+			set {_found} to false
+			loop all items in player's inventory:
+				set {_mt} to "%getMythical(loop-item)%"
+				set {_isMythic} to false
+				if {_mt} is not "none":
+					if {_mt} is not "":
+						if {_mt} is not "<none>":
+							set {_isMythic} to true
+				if isAuratus(loop-item) is true:
+					set {_isMythic} to true
+				if {_isMythic} is true:
+					set {_gem} to loop-item
+					remove loop-item from player's inventory
+					drop {_gem} at player
+					set {_found} to true
+					stop loop
+			delete {MythicOwned::%uuid of player%}
+			if {_found} is true:
+				send "&aMythic Gem released. You are no longer its owner." to player
+			else:
+				send "&cYou don't have a Mythic Gem in your inventory." to player
+		else if {_sub} is "chain":
+			set {_style} to "%{_a1}%" in lowercase
+			if {_style} is "prog5":
+				set {bcfg::auratus::chain-style} to "prog5"
+				bdChainCancel()
+				send "&x&F&F&F&F&C&2✿ &fAuratus chain set to &x&F&F&F&F&C&2&lParticle Trail &7(prog 5) &8- trail particles #FFFFC2" to sender
+			else if {_style} is "prog4":
+				set {bcfg::auratus::chain-style} to "prog4"
+				bdChainCancel()
+				send "&6⛓ &fAuratus chain set to &6&lChain Links &7(prog 4)" to sender
+			else:
+				set {_now} to {bcfg::auratus::chain-style} ? "prog4"
+				send "&7Auratus chain style: &f%{_now}%" to sender
+				send "&cUsage: &7/blissdev chain <prog4|prog5>" to sender
+		else if {_sub} is "chaincancel":
+			bdChainCancel()
+			send "&aAll active Auratus chains have been cancelled and reset." to sender
+
+		else if {_sub} is "prog":
+			if {_a1} is "reset":
+				loop 5 times:
+					set {Prog%loop-number%} to false
+				set {SmpStarted} to false
+			else if {_a1} is "1" or "2" or "3" or "4":
+				set {_n} to {_a1} parsed as integer
+				loop 5 times:
+					set {Prog%loop-number%} to false
+				set {Prog%{_n}%} to true
+				set {SmpStarted} to true
+				if {_n} <= 2:
+					set {_graceOn} to false
+					if {_n} is 1:
+						set {_graceOn} to true
+					bdGiveGems({_graceOn})
+				else:
+					execute console command "blissdev recipe upgrader ON"
+					execute console command "blissdev recipe trader ON"
+				set {_title::1} to "&x&C&A&F&C&A&4&lPhase 1"
+				set {_stl::1} to "&x&F&9&F&4&D&3The Creation of Everything"
+				set {_border::1} to "2000 200"
+				set {_title::2} to "&c&lPhase 2"
+				set {_stl::2} to "&x&F&C&8&8&8&8Into the Fire"
+				set {_border::2} to "5000 500"
+				set {_title::3} to "&5&lPhase 3"
+				set {_stl::3} to "&x&E&B&2&E&D&8The Next journey"
+				set {_border::3} to "6000 500"
+				set {_title::4} to "&a&lPhase 4"
+				set {_stl::4} to "&x&7&C&D&A&A&0Village and Pillage"
+				set {_border::4} to "16000 300"
+				play sound "minecraft:ui.toast.challenge_complete" at volume 1 at pitch 1 to all players
+				send title {_title::%{_n}%} with subtitle {_stl::%{_n}%} to all players
+				execute console command "worldborder set %{_border::%{_n}%}%"
+			else:
+				send "&cUsage: &7/blissdev prog <1|2|3|4|reset>" to sender
+		else if {_sub} is "progportal":
+			if {_a1} is "enable":
+				set {-progportal::active} to true
+				send "&aProg portal event &lENABLED&a - sockets now accept Enchanted Obsidian." to player
+			else if {_a1} is "disable":
+				delete {-progportal::active}
+				send "&cProg portal event &lDISABLED&c." to player
+			else if {_a1} is "wand":
+				give 1 of blaze rod named "&5Portal Wand" with lore "&7Left-click: frame corner 1", "&7Right-click: frame corner 2", "&7Then run &d/progportal scan" to player
+				send "&aPortal Wand given. Select the frame's two opposite outer corners, then run &d/progportal scan" to player
+			else if {_a1} is "scan":
+				bdPortalScan(player)
+			else if {_a1} is "corner1":
+				set {-progportal::c1} to location of target block
+				delete {-progportal::autoBounds}
+				send "&aPortal corner 1 set to &e%{-progportal::c1}%" to player
+			else if {_a1} is "corner2":
+				set {-progportal::c2} to location of target block
+				delete {-progportal::autoBounds}
+				send "&aPortal corner 2 set to &e%{-progportal::c2}%" to player
+			else if {_a1} is "slot":
+				set {_l} to location of target block
+				set {_k} to ppKey({_l})
+				if {-progportal::slot::%{_k}%} is set:
+					send "&cThat block is already a slot." to player
+					stop
+				set {-progportal::slot::%{_k}%} to {_l}
+				add {_k} to {-progportal::order::*}
+				send "&aSlot &e%size of {-progportal::slot::*}%&a added at &e%{_l}%" to player
+			else if {_a1} is "undo":
+				set {_k} to last element of {-progportal::order::*}
+				if {_k} is not set:
+					send "&cNo slots to remove." to player
+					stop
+				delete {-progportal::slot::%{_k}%} and {-progportal::filled::%{_k}%}
+				remove {_k} from {-progportal::order::*}
+				send "&aRemoved slot &e%{_k}%&a. &7(%size of {-progportal::slot::*}% left)" to player
+			else if {_a1} is "clear":
+				delete {-progportal::c1} and {-progportal::c2} and {-progportal::autoBounds} and {-progportal::lit}
+				clear {-progportal::slot::*}
+				clear {-progportal::filled::*}
+				clear {-progportal::order::*}
+				loop all shulkers:
+					if scoreboard tags of loop-entity contains "ppglow":
+						delete loop-entity
+				send "&aPortal setup wiped." to player
+			else if {_a1} is "unlight":
+				ppUnlight()
+				send "&aPortal blocks removed and slots re-armed." to player
+			else if {_a1} is "light":
+				ppLight()
+			else if {_a1} is "info":
+				send "&7Corner 1: &e%{-progportal::c1}%" to player
+				send "&7Corner 2: &e%{-progportal::c2}%" to player
+				send "&7Slots: &e%size of {-progportal::slot::*}% &7(filled: &e%size of {-progportal::filled::*}%&7)" to player
+				if {-progportal::active} is set:
+					send "&7Event: &aenabled" to player
+				else:
+					send "&7Event: &cdisabled" to player
+				send "&7Lit: &e%whether {-progportal::lit} is set%" to player
+			else:
+				send "&7/blissdev progportal enable|disable|wand|scan|corner1|corner2|slot|undo|clear|unlight|light|info" to player
+
+		else if {_sub} is "set-wither":
+			set {_soul1} to player's location
+			set {Jigsaw} to location 1 block above {_soul1}
+			set {_soul2} to location 1 block north of {Jigsaw}
+			set {Skull} to location 1 block above {Jigsaw}
+			set {_soul3} to location 1 block south of {Jigsaw}
+			wait 5 ticks
+			set block at {_soul1} to soul sand
+			set block at {_soul2} to soul sand
+			set block at {_soul3} to soul sand
+			wait 10 ticks
+			set block at (location 1 block above {_soul2}) to wither_skeleton_skull
+			set block at (location 1 block above {_soul3}) to wither_skeleton_skull
+			set block at {Jigsaw} to jigsaw block[orientation=up_south]
+		else if {_sub} is "wither":
+			set {_l} to {Jigsaw}
+			witherVFX({_l}, 12)
+			set block at {_l} to air
+			delete {Jigsaw}
+			create an explosion of force 1.4 at {_l}
+			summon a wither at {_l}
+			set last spawned entity's max health to 400
+			set last spawned entity's health to 400
+			apply glowing 2 to last spawned entity for 30 minutes
+			broadcast "&4The Wither Appeared"
+			loop 70 times:
+				teleport last spawned entity to {_l}
+				wait 2 ticks
+
+		else if {_sub} is "pedestal":
+			if {_a1} is "set":
+				set {PedestalLoc} to location 1 block below player
+				wait 10 ticks
+				set {ParticleLoc} to location 1 block above {PedestalLoc}
+				set {PedestalLoc1} to location 1 block above {PedestalLoc}
+				set {Gems} to location 4 blocks below {PedestalLoc}
+				set {DebrisLoc} to location 2 blocks below player
+				delete {-rt}
+				bdPedestalReset()
+			else if {_a1} is "activate":
+				delete {-rt}
+				set {PedestalBreakTimer} to 0
+				set {PedestalDura} to 0
+				set {PedestalActive} to true
+				play sound "block.beacon.ambient" with volume 40 and pitch 1.6 at {PedestalLoc}
+				set block at {PedestalLoc} to air
+				set block at {DebrisLoc} to air
+				set block at (location 1 block below {DebrisLoc}) to bedrock
+				bdPedestalBuild(true)
+				bdPedestalReset()
+				set {RevivalProgress} to false
+				set {PedestalBusy} to false
+				loop all players:
+					set {RevivalLocked.%loop-player%} to false
+					set {-attempts.%loop-player's uuid%} to 0
+				broadcast "&x&5&E&D&7&F&F&lPedestal has Opened"
+			else if {_a1} is "deactivate":
+				delete {-rt}
+				set {PedestalActive} to false
+				set block at {PedestalLoc} to bedrock
+				set block at {DebrisLoc} to air
+				bdPedestalBuild(false)
+				bdPedestalReset()
+				broadcast "&x&6&1&6&0&5&F&lPedestal has Closed"
+				execute console command "weather clear"
+				loop all players:
+					set {-attempts.%loop-player's uuid%} to 0
+			else:
+				send "&cUsage: &7/blissdev pedestal <set|activate|deactivate>" to sender
+
+		else if {_sub} is "recipe":
+			if {_a2} is not "ON" or "OFF":
+				send "&cUsage: &7/blissdev recipe <upgrader|trader|repair|restoration> <ON|OFF>" to sender
+				stop
+			set {_on} to true if {_a2} is "ON", else false
+			if {_a1} is "upgrader":
+				set {Upgrader} to {_on}
+				bdRecipeAnnounce("&x&A&C&F&F&8&2&lᴜᴘɢʀᴀᴅᴇʀ", {_on})
+				if {_on} is true:
+					register new shaped recipe for {-upgrader} using dragon breath, {-Bliss.Fragment}, dragon breath, {-Bliss.Fragment}, wither skeleton skull, {-Bliss.Fragment}, dragon breath, {-Bliss.Fragment}, dragon breath with id "upgrader"
+				else:
+					remove custom recipe "upgrader"
+			else if {_a1} is "trader":
+				set {Trader} to {_on}
+				bdRecipeAnnounce("&x&E&9&C&2&F&F&lᴛʀᴀᴅᴇʀ", {_on})
+				if {_on} is true:
+					register new shaped recipe for {-trader} using diamond block, dragon breath, diamond block, dragon breath, sculk catalyst, dragon breath, diamond block, dragon breath, diamond block with id "trader"
+				else:
+					remove custom recipe "trader"
+			else if {_a1} is "repair":
+				set {RepairKit} to {_on}
+				bdRecipeAnnounce("&7&lʀᴇᴘᴀɪʀ ᴋɪᴛ", {_on})
+				if {_on} is true:
+					register new shaped recipe for {-Bliss.Repair.4} using {-Bliss.Fragment}, anvil, {-Bliss.Fragment}, netherite ingot, netherite_upgrade_smithing_template, netherite ingot, {-Bliss.Fragment}, anvil, {-Bliss.Fragment} with id "repairkit"
+				else:
+					remove custom recipe "repairkit"
+			else if {_a1} is "restoration":
+				set {Restoration} to {_on}
+				bdRecipeAnnounce("&dRestoration &fItem", {_on})
+				if {_on} is true:
+					register new shaped recipe for {-Bliss.Revive.3} using red candle, lime candle, light blue candle, pink candle, {-Bliss.Restoration.Core}, purple candle, yellow candle, white candle, orange candle with id "restorationitem"
+				else:
+					remove custom recipe "restorationitem"
+
+		else if {_sub} is "set-tier":
+			if {_a1} is set:
+				set {_p} to player
+				if {_a2} is set:
+					set {_p} to {_a2} parsed as player
+				setTier({_p}, {_a1} parsed as integer)
+		else if {_sub} is "addenergy":
+			set {_p} to {_a1} parsed as player
+			set {_n} to {_a2} parsed as number
+			if {_p} is not set:
+				send "&cUsage: &7/blissdev addenergy <player> <number>" to sender
+				stop
+			if {_n} is not set:
+				send "&cUsage: &7/blissdev addenergy <player> <number>" to sender
+				stop
+			AddEnergy({_p}, {_n})
+		else if {_sub} is "set-energy":
+			set {_p} to {_a1} parsed as player
+			set {_n} to {_a2} parsed as integer
+			if {_p} is not set:
+				send "&cUsage: &7/blissdev set-energy <player> <number>" to sender
+				stop
+			if {_n} is not set:
+				send "&cUsage: &7/blissdev set-energy <player> <number>" to sender
+				stop
+			SetEnergy({_p}, {_n})
+		else if {_sub} is "watts":
+			if {_a1} is "reset":
+				set {fluxcharge::%player's uuid%} to 0
+				send "&cYour watts have been reset!" to player
+			else if {_a1} is "add" or "remove" or "set":
+				set {_n} to {_a2} parsed as number
+				if {_n} is not set:
+					send "&cYou need to specify an amount of watts to %{_a1}%!" to player
+					stop
+				if {_a1} is "add":
+					add {_n} to {fluxcharge::%player's uuid%}
+				else if {_a1} is "remove":
+					remove {_n} from {fluxcharge::%player's uuid%}
+				else:
+					set {fluxcharge::%player's uuid%} to {_n}
+			set {fluxchargepercent::%player's uuid%} to {fluxcharge::%player's uuid%} / 20000
+			send "&f🔮 You now have %{fluxcharge::%player's uuid%}% watts, up to %Format({fluxchargepercent::%player's uuid%})%%% charge." to player
+
+		else if {_sub} is "flower":
+			set {_t} to {_a1} parsed as player
+			if {_t} is not set:
+				set {_t} to player
+			set {_r} to 2.5
+			if {_a2} parsed as number is set:
+				set {_r} to {_a2} parsed as number
+			bdFlower({_t}, {_r})
+
+		else if {_sub} is "testprophet":
+			play sound "sabor:minecraft.custom.prophetspeech" to all players
+			wait 0.25 seconds
+			set {_l::*} to split "It has been a long silence...|Has it not?|Once again, we stand at the edge of yet another end.|So now...|I offer a second test.|This time, one among you has received something far greater.|THE HONORED ONE|walks among you already...|But this title they will not hold for long.|For what they possess is not strength,|But access.|Deep Beneath the surface|Lies the power to shape all.|The world, the gems|Some may call it...|The Control Room|Even the server's final fate.|But such power is not given|It is claimed.|For the next 10 days, the title of Honored One will drift|Passed through Ambush, Betrayal, and Despair.|You will be seen as a threat|to others' vision of what this world should be|And they will try to manipulate you|Kill you|And destroy you.|But know this:|When my timer ends, the one who holds the title shall ascend|And all others will face the consequences of their decisions.|But, to ensure he who rises is worthy...|I've set my own measures in motion.|They are already watching.|If you believe divinity|could be held so easily...|Then you understand nothing at all.|The Assessment has begun." at "|"
+			set {_pause::1} to 0
+			set {_pause::7} to 10
+			set {_pause::13} to -9
+			loop size of {_l::*} times:
+				set {_n} to loop-number
+				set {_text} to {_l::%{_n}%}
+				set {_dur} to ceil((length of {_text}) / 15 * 20)
+				set {_st} to ""
+				if {_n} is 7:
+					set {_st} to "<bold>"
+				Dialogue(all players, {_text}, {_dur}, "#FFD360", "#FFFFFF", {_st})
+				set {_w} to {_dur} + 12
+				if {_pause::%{_n}%} is set:
+					add {_pause::%{_n}%} to {_w}
+				set {_ticks} to max({_w}, 1)
+				wait "%{_ticks}% ticks" parsed as timespan
+			wait 2 seconds
+			send action bar "" to all players
+
+		else if {_sub} is "assessment":
+			set {_a4} to arg-5
+			set {_a5} to arg-6
+			set {_a6} to arg-7
+			set {_a7} to arg-8
+			if {_a1} is "honoredone" or "ho":
+				if {_a2} is "set":
+					set {_t} to {_a3} parsed as player
+					if {_t} is not set:
+						send "&cPlayer not found / offline." to player
+						stop
+					HOSet({_t}, "&6✦ &e%{_t}% &6is now the &l&eHonored One&6.")
+					send "&aSet %{_t}% as the Honored One." to player
+				else if {_a2} is "clear":
+					HOClear()
+					send "&eHonored One cleared." to player
+				else if {ho::uuid} is not set:
+					send "&7There is no Honored One." to player
+				else:
+					send "&7Honored One: &6%{ho::name}% &7(&f%HOFmt(HOTitleLeft())% &7left)" to player
+			else if {_a1} is "compass":
+				if {_a2} is "juggernaut" or "player":
+					set {_t} to {_a3} parsed as player
+					if {_t} is not set:
+						set {_t} to player
+					give HOCompass({_a2}) to {_t}
+					send "&aHanded a %{_a2}% compass to &e%{_t}%&a." to player
+				else if {_a2} is "all":
+					set {_n} to 0
+					loop all players:
+						if HOIsHonored(loop-player) is not true:
+							give HOCompass("player") to loop-player
+							add 1 to {_n}
+					send "&aHanded an Honored One Compass to &e%{_n}% &aplayer(s)." to player
+				else if {_a2} is "clear":
+					set {_t} to {_a3} parsed as player
+					if {_t} is not set:
+						send "&cPlayer not found / offline." to player
+						stop
+					set {_n} to 0
+					loop 41 times:
+						set {_i} to loop-number - 1
+						set {_it} to slot {_i} of {_t}'s inventory
+						if HOIsCompass({_it}) is true:
+							set slot {_i} of {_t}'s inventory to air
+							add 1 to {_n}
+					send "&eRemoved &c%{_n}% &eHO compass(es) from %{_t}%." to player
+				else:
+					send "&7/blissdev assessment compass <juggernaut|player|all|clear> [player]" to player
+			else if {_a1} is "controlroom" or "cr":
+				set {_c2} to ""
+				set {_c3} to ""
+				set {_c4} to ""
+				set {_c5} to ""
+				set {_c6} to ""
+				set {_c7} to ""
+				if {_a2} is set:
+					set {_c2} to {_a2}
+				if {_a3} is set:
+					set {_c3} to {_a3}
+				if {_a4} is set:
+					set {_c4} to {_a4}
+				if {_a5} is set:
+					set {_c5} to {_a5}
+				if {_a6} is set:
+					set {_c6} to {_a6}
+				if {_a7} is set:
+					set {_c7} to {_a7}
+				bdControlRoom(player, {_c2}, {_c3}, {_c4}, {_c5}, {_c6}, {_c7})
+			else:
+				send "&6/blissdev assessment honoredone <set <player>|clear|status>" to player
+				send "&6/blissdev assessment compass <juggernaut|player|all|clear> [player]" to player
+				send "&6/blissdev assessment controlroom <set|clear|tp|status|dimension|build|anchor|sky|spawn>" to player
+				send "&6/blissdev assessment controlroom <enchants|potions|armor|border|abilities> <set|clear|status>" to player
+				send "&6/blissdev assessment controlroom armor <part> <set|clear|status> &7| &6shield offset <x> <y> <z>|reset &7| &6shield flip" to player
+		else:
+			send "&cUnknown subcommand &7%arg-1%&c. Run &e/blissdev help&c." to sender
+
+
+on tab complete of "/blissdev":
+	set tab completions for position 1 to "help", "chain", "assessment", "dragongames", "worth", "bloodmoonstart", "bloodmoonend", "glowing", "double-energy", "glowing-end", "endtimer", "lostsouls", "lost-souls", "gems", "villagersoul", "giveobsidian", "prog", "set-wither", "wither", "resetduke", "resetdarren", "resetkai", "progportal", "restoraionitems", "pedestal", "watts", "recipe", "set-tier", "addenergy", "set-energy", "mythiccancel", "chaincancel", "megamace", "prismaticblade", "testprophet", "flower", "config", "bmenu", "guide", "blade", "bindingvows", "vows", "bvtrade", "bvlink", "bvhotbar", "bvstatus", "bvreset"
+	if tab arg-1 is "bvtrade" or "bvlink" or "bvhotbar":
+		set tab completions for position 2 to all players
+		set tab completions for position 3 to 1, 2, 3, 5 and 10
+	else if tab arg-1 is "bvstatus" or "bvreset":
+		set tab completions for position 2 to all players
+	if tab arg-1 is "assessment":
+		set tab completions for position 2 to "honoredone", "compass" and "controlroom"
+		if tab arg-2 is "honoredone":
+			set tab completions for position 3 to "set", "clear" and "status"
+			if tab arg-3 is "set":
+				set tab completions for position 4 to all players
+		else if tab arg-2 is "compass":
+			set tab completions for position 3 to "juggernaut", "player", "all" and "clear"
+		else if tab arg-2 is "controlroom":
+			set tab completions for position 3 to "set", "clear", "tp", "status", "dimension", "build", "anchor", "enchants", "potions", "armor", "border", "abilities", "spawn" and "sky"
+			if tab arg-3 is "sky":
+				set tab completions for position 4 to "build" and "clear"
+			else if tab arg-3 is "armor":
+				set tab completions for position 4 to "set", "clear", "status", "web", "elytra", "stand", "godapple", "villager", "shield", "pearllimit", "pearlcooldown" and "totemlimit"
+				set tab completions for position 5 to "set", "clear", "status", "offset" and "flip"
+			else:
+				set tab completions for position 4 to "set", "clear" and "status"
+	else if tab arg-1 is "flower":
+		set tab completions for position 2 to all players
+		set tab completions for position 3 to 2, 3 and 4
+	else if tab arg-1 is "dragongames":
+		set tab completions for position 2 to "Start", "End" and "Revive"
+	else if tab arg-1 is "worth":
+		set tab completions for position 2 to all players
+	else if tab arg-1 is "lostsouls":
+		set tab completions for position 2 to "start", "set" and "info"
+	else if tab arg-1 is "lost-souls":
+		set tab completions for position 2 to "beginning", "start" and "set"
+	else if tab arg-1 is "villagersoul":
+		set tab completions for position 2 to "DukeDennis", "DarrenWatkins" and "KaiCenat"
+	else if tab arg-1 is "prog":
+		set tab completions for position 2 to "reset", "1", "2", "3" and "4"
+	else if tab arg-1 is "bmenu" or "menu":
+		set tab completions for position 2 to "home", "gems", "mythics", "events", "server", "players", "quick", "config", "cooldowns", "merged" and "guide"
+	else if tab arg-1 is "chain":
+		set tab completions for position 2 to "prog4" and "prog5"
+	else if tab arg-1 is "progportal":
+		set tab completions for position 2 to "enable", "disable", "wand", "scan", "corner1", "corner2", "slot", "undo", "clear", "unlight", "light" and "info"
+	else if tab arg-1 is "restoraionitems":
+		set tab completions for position 2 to "RestoraionTomb0", "RestoraionTomb1", "RestoraionTomb2", "RestoraionTomb3", "Repairkit" and "GemFragment"
+	else if tab arg-1 is "pedestal":
+		set tab completions for position 2 to "set", "activate" and "deactivate"
+	else if tab arg-1 is "watts":
+		set tab completions for position 2 to "reset", "percent", "add", "remove" and "set"
+	else if tab arg-1 is "recipe":
+		set tab completions for position 2 to "upgrader", "trader", "repair" and "restoration"
+		set tab completions for position 3 to "ON" and "OFF"
+	else if tab arg-1 is "set-tier":
+		set tab completions for position 2 to 1 and 2
+		set tab completions for position 3 to all players
+	else if tab arg-1 is "set-energy":
+		set tab completions for position 2 to all players
+		set tab completions for position 3 to 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+
+
+function bdClock(t: timespan) :: text:
+	set {_s} to rounded up ({_t} / 1 second)
+	return "%floor({_s} / 3600)%h %floor(mod({_s}, 3600) / 60)%m %mod({_s}, 60)%s"
+
+function bdRecipeAnnounce(name: text, on: boolean):
+	if {_on} is true:
+		broadcast "&e(i)&f. %{_name}% &erecipe is now &l&aenabled"
+	else:
+		broadcast "&e(i)&f. %{_name}% &erecipe is now &l&cdisabled"
+
+function bdGiveGems(grace: boolean):
+	set {_gems::*} to "strength", "speed", "fire", "life", "puff", "wealth", "astra" and "flux"
+	loop all players:
+		set {_has} to false
+		loop all items in loop-player's inventory:
+			if IsGem(loop-item) is true:
+				set {_has} to true
+				stop loop
+		if {_has} is false:
+			set {_gem} to a random element out of {_gems::*}
+			give {-gem::%{_gem}%::1::5} to loop-player
+			if {_grace} is true:
+				set {joined::%loop-player's uuid%} to true
+				set {grace::%loop-player's uuid%} to 300
+
+function bdSetSoulBeacon(p: player):
+	set {_l} to location of {_p}
+	set x-coord of {_l} to floor(x-coord of {_l}) + 0.5
+	set z-coord of {_l} to floor(z-coord of {_l}) + 0.5
+	set {-lostsouls::beacon} to {_l}
+	set {-lostsouls::markerActive} to true
+	set {-lostsouls::markerCenter} to {_l}
+	send "&aCompass location set to your position." to {_p}
+
+function bdKillTraders(tag: text):
+	loop all villagers:
+		set {_id} to uuid of loop-entity
+		if {_tag} is "duke_dennis":
+			if {duke_dennis::%{_id}%} is set:
+				delete {duke_dennis::%{_id}%}
+				kill loop-entity
+		else if {_tag} is "darren_watkins":
+			if {darren_watkins::%{_id}%} is set:
+				delete {darren_watkins::%{_id}%}
+				kill loop-entity
+		else if {_tag} is "kaicenat":
+			if {kaicenat::%{_id}%} is set:
+				delete {kaicenat::%{_id}%}
+				kill loop-entity
+
+function bdChainCancel():
+	loop all players:
+		AuratusResetState(loop-player)
+	loop all entities:
+		if scoreboard tags of loop-entity contains "blissauratus":
+			loop-entity.remove()
+		else if scoreboard tags of loop-entity contains "pedge":
+			loop-entity.remove()
+
+function bdPedestalReset():
+	set {Beacon} to false
+	set {Debris} to false
+	set {PedestalRepair} to false
+	set {PedestalCount} to 0
+	set {PedestalTimer} to 0
+	set {PedestalRevive} to false
+	set {-Reviving} to false
+	set {RevivalProgress} to false
+
+function bdPedestalBuild(on: boolean):
+	add "0,-1 0,1 1,0 -1,0|gilded_blackstone|blackstone" to {_g::*}
+	add "1,-1 1,1 -1,-1 -1,1|gold_block|netherite_block" to {_g::*}
+	add "-1,-2 1,-2 -2,1 -2,-1 2,-1 2,1|raw_gold_block|basalt[axis=x]" to {_g::*}
+	add "1,2 -1,2|raw_gold_block|basalt[axis=z]" to {_g::*}
+	add "2,0 -2,0|cherry_log[axis=x]|polished_basalt[axis=x]" to {_g::*}
+	add "0,-2 0,2|cherry_log[axis=z]|polished_basalt[axis=z]" to {_g::*}
+	add "3,0 -3,0 0,-3 0,3 3,-2 3,2 -3,-2 -3,2 2,-3 -2,-3 2,3 -2,3|cherry_planks|polished_deepslate" to {_g::*}
+	add "3,-1 3,1 -3,-1 -3,1 2,-2 2,2 -2,-2 -2,2|stripped_cherry_log[axis=x]|deepslate_tiles" to {_g::*}
+	add "1,-3 -1,-3 1,3 -1,3|stripped_cherry_log[axis=z]|deepslate_tiles" to {_g::*}
+	add "4,0 -4,0 0,-4 0,4 4,-1 4,-2 4,1 4,2 -4,-1 -4,-2 -4,1 -4,2 1,-4 2,-4 -1,-4 -2,-4 1,4 2,4 -1,4 -2,4 3,-3 3,3 -3,-3 -3,3|quartz_bricks|polished_blackstone_bricks" to {_g::*}
+	add "5,0 5,-1 5,1|smooth_quartz_stairs[facing=west]|blackstone_stairs[facing=west]" to {_g::*}
+	add "-5,0 -5,-1 -5,1|smooth_quartz_stairs[facing=east]|blackstone_stairs[facing=east]" to {_g::*}
+	add "0,-5 1,-5 -1,-5|smooth_quartz_stairs[facing=south]|blackstone_stairs[facing=south]" to {_g::*}
+	add "0,5 1,5 -1,5|smooth_quartz_stairs[facing=north]|blackstone_stairs[facing=north]" to {_g::*}
+	loop {_g::*}:
+		set {_part::*} to split loop-value at "|"
+		if {_on} is true:
+			set {_data} to "minecraft:%{_part::2}%"
+		else:
+			set {_data} to "minecraft:%{_part::3}%"
+		set {_bd} to {_data} parsed as blockdata
+		set {_coords::*} to split {_part::1} at " "
+		set {_ci} to 0
+		loop size of {_coords::*} times:
+			add 1 to {_ci}
+			set {_xz::*} to split {_coords::%{_ci}%} at ","
+			set {_dx} to {_xz::1} parsed as number
+			set {_dz} to {_xz::2} parsed as number
+			set block at ({PedestalLoc} ~ vector({_dx}, 0, {_dz})) to {_bd}
+
+
+function bdFlower(p: player, radius: number):
+	set {_c} to location of {_p}
+	add 0.15 to y-coordinate of {_c}
+	set {_pr} to {_radius} * 0.92
+	set {_i} to 0
+	loop 30 times:
+		set {_k} to 0
+		loop 2 times:
+			set {_u} to -90 + {_i} * 6 + {_k} * 3
+			set {_rho} to {_pr} * cos({_u})
+			set {_j} to 0
+			loop 6 times:
+				set {_th} to {_j} * 60 + {_u} + 40 * cos({_u})
+				set {_l} to {_c} ~ vector({_rho} * cos({_th}), 0, {_rho} * sin({_th}))
+				draw 2 end rod at {_l} with offset vector(0.04, 0.04, 0.04) with extra 0
+				add 1 to {_j}
+			add 1 to {_k}
+		set {_m} to 0
+		loop 3 times:
+			set {_a} to {_i} * 12 + {_m} * 4
+			set {_l} to {_c} ~ vector({_radius} * cos({_a}), 0, {_radius} * sin({_a}))
+			draw 1 end rod at {_l} with offset vector(0.03, 0.03, 0.03) with extra 0
+			add 1 to {_m}
+		add 1 to {_i}
+		wait 1 tick
+
+
+function bdPortalScan(p: player):
+	if {-progportal::w1} is not set:
+		send "&cSelect both frame corners with the Portal Wand first." to {_p}
+		stop
+	if {-progportal::w2} is not set:
+		send "&cSelect both frame corners with the Portal Wand first." to {_p}
+		stop
+	clear {-progportal::slot::*}
+	clear {-progportal::filled::*}
+	clear {-progportal::order::*}
+	delete {-progportal::lit}
+	set {_w1} to {-progportal::w1}
+	set {_w2} to {-progportal::w2}
+	set {_x1} to floor(min(x coordinate of {_w1}, x coordinate of {_w2}))
+	set {_x2} to floor(max(x coordinate of {_w1}, x coordinate of {_w2}))
+	set {_y1} to floor(min(y coordinate of {_w1}, y coordinate of {_w2}))
+	set {_y2} to floor(max(y coordinate of {_w1}, y coordinate of {_w2}))
+	set {_z1} to floor(min(z coordinate of {_w1}, z coordinate of {_w2}))
+	set {_z2} to floor(max(z coordinate of {_w1}, z coordinate of {_w2}))
+	set {_w} to world of {_w1}
+	loop integers from {_x1} to {_x2}:
+		loop integers from {_y1} to {_y2}:
+			loop integers from {_z1} to {_z2}:
+				set {_l} to location(loop-value-1, loop-value-2, loop-value-3, {_w})
+				if block at {_l} is redstone block:
+					set {_k} to ppKey({_l})
+					set {-progportal::slot::%{_k}%} to {_l}
+					add {_k} to {-progportal::order::*}
+					set block at {_l} to air
+	if size of {-progportal::slot::*} is 0:
+		send "&cNo redstone markers found in the selection. Place a redstone block on each socket spot, then scan again." to {_p}
+		stop
+	set {-progportal::c1} to location({_x1}, {_y1}, {_z1}, {_w})
+	set {-progportal::c2} to location({_x2}, {_y2}, {_z2}, {_w})
+	set {-progportal::autoBounds} to true
+	set {_alongX} to false
+	if ({_x2} - {_x1}) >= ({_z2} - {_z1}):
+		set {_alongX} to true
+	loop {-progportal::slot::*}:
+		set {_sy} to floor(y coordinate of loop-value)
+		if {_alongX} is true:
+			set {_sa} to floor(x coordinate of loop-value)
+			set {_lo} to {_x1}
+			set {_hi} to {_x2}
+		else:
+			set {_sa} to floor(z coordinate of loop-value)
+			set {_lo} to {_z1}
+			set {_hi} to {_z2}
+		set {_dBot} to {_sy} - {_y1}
+		set {_dTop} to {_y2} - {_sy}
+		set {_dMin} to {_sa} - {_lo}
+		set {_dMax} to {_hi} - {_sa}
+		set {_kx} to 0
+		set {_ky} to 0
+		set {_kz} to 0
+		set {_m} to min({_dBot}, {_dTop}, {_dMin}, {_dMax})
+		if {_m} is {_dBot}:
+			set {_ky} to 1
+		else if {_m} is {_dTop}:
+			set {_ky} to -1
+		else if {_alongX} is true:
+			set {_kx} to 1 if {_m} is {_dMin}, else -1
+		else:
+			set {_kz} to 1 if {_m} is {_dMin}, else -1
+		ppDress(loop-value, {_kx}, {_ky}, {_kz})
+	set {_n} to size of {-progportal::slot::*}
+	send "&aScan complete: &e%{_n}% &aslot(s) registered." to {_p}
+	if {_n} is not 8:
+		send "&eHeads up: the reference frame uses 8 slots - you have %{_n}%." to {_p}
+	send "&aThe portal will light inside the frame opening when all slots are filled." to {_p}
+
+
+function bdControlRoom(p: player, a2: text = "", a3: text = "", a4: text = "", a5: text = "", a6: text = "", a7: text = ""):
+	set {_labels::enchants} to "Enchantment holograms"
+	set {_labels::potions} to "Potion holograms"
+	set {_labels::border} to "World Border dial"
+	set {_labels::abilities} to "Gem Abilities"
+	set {_labels::armor} to "Armor Limit"
+
+	if {_a2} is "set" or "spawn":
+		if {_a2} is "spawn":
+			if {_a3} is not "set":
+				HOSpotStatus("arrival", "Control Room spawn", {_p})
+				stop
+		set {ho::cr::arrival} to location of {_p}
+		send "&aControl Room arrival point set to your location &7(&f%world of {_p}%&7)." to {_p}
+	else if {_a2} is "clear":
+		delete {ho::cr::arrival}
+		send "&eControl Room location cleared." to {_p}
+	else if {_a2} is "tp" or "teleport":
+		if {ho::cr::arrival} is not set:
+			send "&cThe Control Room location is not set &7(&f/blissdev assessment controlroom set&7)." to {_p}
+			stop
+		teleport {_p} to {ho::cr::arrival}
+		send "&aTeleported to the Control Room." to {_p}
+	else if {_a2} is "dimension" or "world":
+		HOLoadWorld()
+		set {_to} to {ho::cr::arrival}
+		if {_to} is not set:
+			set {_to} to location(0.5, 73, 0.5, HOWorld())
+		teleport {_p} to {_to}
+		send "&aTeleported into the &f%{-ho::worldName}% &adimension." to {_p}
+	else if {_a2} is "anchor":
+		set {_w} to world of {_p}
+		set {_cx} to floor(x coordinate of {_p}) + 0.5
+		set {_cy} to floor(y coordinate of {_p})
+		set {_cz} to floor(z coordinate of {_p}) + 0.5
+		set {ho::cr::arrival} to location({_cx}, {_cy}, {_cz}, {_w}, 0, 0)
+		set {ho::cr::enchants} to location({_cx}, {_cy}, {_cz} - 21, {_w}, 0, 0)
+		set {ho::cr::potions} to location({_cx}, {_cy}, {_cz} + 21, {_w}, 180, 0)
+		set {ho::cr::border} to location({_cx} + 21, {_cy}, {_cz}, {_w}, 90, 0)
+		set {ho::cr::armor} to location({_cx} - 21, {_cy}, {_cz}, {_w}, -90, 0)
+		HORebuildAll()
+		send "&aStations anchored: arrival here, enchants 21 north, potions 21 south, border 21 east, armor 21 west." to {_p}
+	else if {_a2} is "build":
+		HOBuildRoom()
+		send "&aPlacing the Control Room build in &f%{-ho::worldName}%&a." to {_p}
+	else if {_a2} is "sky":
+		if {_a3} is "clear" or "off" or "kill":
+			set {ho::cr::skyOff} to true
+			HOKill("BlissCRSky")
+			send "&eControl Room skybox removed." to {_p}
+		else if {_a3} is "build" or "on":
+			delete {ho::cr::skyOff}
+			HOSkyBuild()
+			send "&aControl Room skybox built." to {_p}
+		else:
+			set {_s} to "&aup"
+			if HOStanding("BlissCRSky") is not true:
+				set {_s} to "&cdown"
+			if {ho::cr::skyOff} is true:
+				set {_s} to "%{_s}% &7(disabled)"
+			send "&7Control Room skybox: %{_s}% &8-- &f/blissdev assessment controlroom sky <build|clear>" to {_p}
+	else if {_a2} is "enchants" or "enchant" or "potions" or "potion" or "border" or "abilities" or "gems":
+		set {_key} to {_a2}
+		if {_a2} is "enchant":
+			set {_key} to "enchants"
+		else if {_a2} is "potion":
+			set {_key} to "potions"
+		else if {_a2} is "gems":
+			set {_key} to "abilities"
+		if {_a3} is "set":
+			HOSpotSet({_key}, {_p})
+			send "&a%{_labels::%{_key}%}% placed here." to {_p}
+		else if {_a3} is "clear":
+			HOSpotClear({_key})
+			send "&e%{_labels::%{_key}%}% cleared." to {_p}
+		else:
+			HOSpotStatus({_key}, {_labels::%{_key}%}, {_p})
+	else if {_a2} is "armor" or "armour":
+		set {_shieldSub} to ""
+		if {_a3} is "shield":
+			set {_shieldSub} to {_a4}
+		if {_shieldSub} is "offset":
+			if {_a5} is "reset":
+				delete {ho::cr::shieldOff::*}
+				HOArmorBuild()
+				send "&eShield offset reset to default." to {_p}
+			else if {_a7} is not "":
+				set {ho::cr::shieldOff::x} to {_a5} parsed as number
+				set {ho::cr::shieldOff::y} to {_a6} parsed as number
+				set {ho::cr::shieldOff::z} to {_a7} parsed as number
+				HOArmorBuild()
+				send "&aShield offset set to &f%HOShieldOffset()%&a. &7x = sideways, y = up, z = depth. Default -0.55 0.55 0.55." to {_p}
+			else:
+				send "&7Shield offset: &f%HOShieldOffset()% &8-- &f/blissdev assessment controlroom armor shield offset <x> <y> <z>|reset" to {_p}
+		else if {_shieldSub} is "flip":
+			if {ho::cr::shieldFlip} is true:
+				delete {ho::cr::shieldFlip}
+			else:
+				set {ho::cr::shieldFlip} to true
+			HOArmorBuild()
+			send "&aShield turned around." to {_p}
+		else if {_a3} is "web" or "elytra" or "stand" or "godapple" or "villager" or "shield" or "pearllimit" or "pearlcooldown" or "totemlimit":
+			if {_a4} is "set":
+				set {ho::cr::armorPart::%{_a3}%} to location of {_p}
+				HOArmorBuild()
+				send "&aArmor Limit part &f%{_a3}% &amoved to your position." to {_p}
+			else if {_a4} is "clear":
+				delete {ho::cr::armorPart::%{_a3}%}
+				HOArmorBuild()
+				send "&ePart &f%{_a3}% &eback on the arc." to {_p}
+			else if {ho::cr::armorPart::%{_a3}%} is set:
+				set {_pl} to {ho::cr::armorPart::%{_a3}%}
+				send "&7Part &f%{_a3}%&7: &f%HOFix1(x coordinate of {_pl})%, %HOFix1(y coordinate of {_pl})%, %HOFix1(z coordinate of {_pl})%" to {_p}
+			else:
+				send "&7Part &f%{_a3}% &7sits on the arc." to {_p}
+		else if {_a3} is "set":
+			HOSpotSet("armor", {_p})
+			send "&aArmor Limit centrepiece placed here." to {_p}
+		else if {_a3} is "clear":
+			HOSpotClear("armor")
+			send "&eArmor Limit centrepiece cleared." to {_p}
+		else:
+			HOSpotStatus("armor", "Armor Limit", {_p})
+	else:
+		if {ho::cr::arrival} is set:
+			set {_l} to {ho::cr::arrival}
+			send "&7Control Room: &f%world of {_l}% &7@ &f%HOFix1(x coordinate of {_l})%, %HOFix1(y coordinate of {_l})%, %HOFix1(z coordinate of {_l})%" to {_p}
+		else:
+			send "&7The Control Room location is not set &7(&f/blissdev assessment controlroom set&7)." to {_p}
+		loop "enchants", "potions", "armor", "abilities" and "border":
+			HOSpotStatus(loop-value, {_labels::%loop-value%}, {_p})

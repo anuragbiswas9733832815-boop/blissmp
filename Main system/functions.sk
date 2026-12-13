@@ -1,0 +1,892 @@
+# Made by Smp Remakers And EvokerCord
+#- discord.gg/evokercord
+# Hyper's Lib
+#Reminds the user to enable memory variables once they restart the server with the library for the first time and then later.
+on skript start:
+	if {-Memory_variable} is set:
+		send "&ePlease enable memory variables for much better performance and near 0 lag, they are easy to enable." to console
+		send "&ePlease read https://sovdee.gitbook.io/skript-tutorials/core-concepts/variables/memory-variables-metadata-and-alternatives" to console
+		send "&eIf you still don't know how to, DM hyperdondonreal on discord and ask for help." to console
+	set {-Memory_variable} to true
+# FUNCTIONS
+#Import Java classes to be able to use
+
+on skript start:
+	if {-Memory_variable} is set:
+		send "&ePlease enable memory variables for much better performance and near 0 lag, they are easy to enable." to console
+		send "&ePlease read https://sovdee.gitbook.io/skript-tutorials/core-concepts/variables/memory-variables-metadata-and-alternatives" to console
+		send "&eIf you still don't know how to, DM hyperdondonreal on discord and ask for help." to console
+	set {-Memory_variable} to true
+
+function isGemorGold(i: item, gem: text) :: boolean:
+	if IsGem({_i}) is true:
+		if getGem({_i}) is {_gem}:
+			return true
+	if isGoldGem({_i}) is true:
+		set {_hf} to goldGemField({_i}, "harvested")
+		if {_hf} is not "":
+			set {_list::*} to {_hf} split at ","
+			if {_list::*} contains {_gem}:
+				return true
+	return false
+
+function isGoldGem(i: item) :: boolean:
+	if isMythical({_i}) is true:
+		if getMythical({_i}) is "gold":
+			return true
+	return false
+
+function goldGemOf(p: player) :: item:
+	loop all items in {_p}'s inventory:
+		if isGoldGem(loop-item) is true:
+			return loop-item
+
+function goldGemField(i: item, key: text) :: text:
+	set {_needle} to "%{_key}%:"
+	loop lore of {_i}:
+		if loop-value contains {_needle}:
+			set {_line} to loop-value
+			replace all "&8" with "" in {_line}
+			replace all "§8" with "" in {_line}
+			replace all {_needle} with "" in {_line}
+			return {_line}
+	return ""
+
+function GoldGemHasGem(p: player, gem: text) :: boolean:
+	set {_i} to goldGemOf({_p})
+	if {_i} is not set:
+		return false
+	set {_hf} to goldGemField({_i}, "harvested")
+	if {_hf} is set:
+		if {_hf} is not "":
+			set {_list::*} to {_hf} split at ","
+			if {_list::*} contains {_gem}:
+				return true
+	return false
+
+
+
+function isWieldingGemOrGold(i: item, gem: text) :: boolean:
+	if IsGem({_i}) is true:
+		if getGem({_i}) is {_gem}:
+			return true
+	if isGoldGem({_i}) is true:
+		if goldGemField({_i}, "selected") is {_gem}:
+			return true
+	return false
+
+
+function gemNotBroken(i: item) :: boolean:
+	if isGoldGem({_i}) is true:
+		return true
+	if getEnergy({_i}) is not 0:
+		return true
+	return false
+
+import:
+	java.lang.System
+	org.bukkit.Particle
+	java.lang.String
+	org.bukkit.event.inventory.InventoryClickEvent
+	org.bukkit.inventory.PlayerInventory
+	org.bukkit.entity.Fireball
+	org.bukkit.util.Vector
+	org.bukkit.Location
+	org.bukkit.potion.PotionEffect
+	org.bukkit.potion.PotionEffectType
+	org.bukkit.Material
+	org.bukkit.block.data.BlockData
+	org.bukkit.block.Block
+	org.bukkit.block.data.Waterlogged
+	org.bukkit.event.world.GenericGameEvent
+	org.bukkit.Bukkit
+	com.hyperdondon.glowingEntitiesLib.GlowingEntitiesLib
+	org.bukkit.ChatColor
+
+
+function setTrim(p: player):
+	set {_trim} to {_trim} parsed as a TrimMaterial
+
+	set {_existingTrim} to armor trim of {_p}'s helmet
+	set {_trimPattern} to trim pattern of {_existingTrim}
+	set armor trim of {_p}'s helmet to armor trim using {-TrimItem} with {_trimPattern}
+
+	set {_existingTrim} to armor trim of {_p}'s chestplate
+	set {_trimPattern} to trim pattern of {_existingTrim}
+	set armor trim of {_p}'s chestplate to armor trim using {-TrimItem} with {_trimPattern}
+
+	set {_existingTrim} to armor trim of {_p}'s leggings
+	set {_trimPattern} to trim pattern of {_existingTrim}
+	set armor trim of {_p}'s leggings to armor trim using {-TrimItem} with {_trimPattern}
+
+	set {_existingTrim} to armor trim of {_p}'s boots
+	set {_trimPattern} to trim pattern of {_existingTrim}
+	set armor trim of {_p}'s boots to armor trim using {-TrimItem} with {_trimPattern}
+
+
+on block place:
+	if isMythical(event-block) is true:
+		cancel event
+
+function isBindingGem(i: item):: boolean:
+	if {_i}'s lore contains "&f&lʏᴏᴜ ꜰᴇᴇʟ ᴛʜᴇ ᴀɪʀ ɢᴇᴛᴛɪɴɢ ᴡᴀʀᴍᴇʀ ᴀʀᴏᴜɴᴅ ʏᴏᴜ":
+		return true
+	else:
+		return false
+
+function IsGem(i: item) :: boolean:
+	if {_i} is air:
+		return false
+
+	set {_name} to name of {_i}
+	if {_name} is not set:
+		return false
+
+	if {_name} contains "ғɪʀᴇ":
+		if {_name} contains "ɢᴇᴍ":
+			return true
+	if {_name} contains "ғʟᴜx":
+		if {_name} contains "ɢᴇᴍ":
+			return true
+	if {_name} contains "sᴛʀᴇɴɢᴛʜ":
+		if {_name} contains "ɢᴇᴍ":
+			return true
+	if {_name} contains "ʟɪғᴇ":
+		if {_name} contains "ɢᴇᴍ":
+			return true
+	if {_name} contains "sᴘᴇᴇᴅ":
+		if {_name} contains "ɢᴇᴍ":
+			return true
+	if {_name} contains "ᴘᴜғғ":
+		if {_name} contains "ɢᴇᴍ":
+			return true
+	if {_name} contains "ᴡᴇᴀʟᴛʜ":
+		if {_name} contains "ɢᴇᴍ":
+			return true
+	if {_name} contains "ᴀsᴛʀᴀ":
+		if {_name} contains "ɢᴇᴍ":
+			return true
+
+	if {_name} contains "ɢᴏʟᴅ":
+		if {_name} contains "ɢᴇᴍ":
+			if isGoldGem({_i}) is true:
+				return true
+
+	if {_name} contains "ғɪʀᴇ":
+		if {_i}'s lore contains "&f&lʏᴏᴜ ꜰᴇᴇʟ ᴛʜᴇ ᴀɪʀ ɢᴇᴛᴛɪɴɢ ᴡᴀʀᴍᴇʀ ᴀʀᴏᴜɴᴅ ʏᴏᴜ":
+			return true
+
+	return false
+
+function getGem(i: item) :: string:
+	if {_i} is air:
+		return ""
+	if name of {_i} contains "<##FE8120>&lғɪʀᴇ":
+		if lore of {_i} contains "&f&lʏᴏᴜ ꜰᴇᴇʟ ᴛʜᴇ ᴀɪʀ ɢᴇᴛᴛɪɴɢ":
+			return "VowGem"
+		else:
+			return "fire"
+	else if name of {_i} contains "<##5ED7FF>&lғʟᴜx":
+		return "flux"
+	else if name of {_i} contains "<##F10103>&lsᴛʀᴇɴɢᴛʜ":
+		return "strength"
+	else if name of {_i} contains "<##FE04B4>&lʟɪғᴇ":
+		return "life"
+	else if name of {_i} contains "<##FEFD17>&lsᴘᴇᴇᴅ":
+		return "speed"
+	else if name of {_i} contains "<##EFEFEF>&lᴘᴜғғ":
+		return "puff"
+	else if name of {_i} contains "<##0EC912>&lᴡᴇᴀʟᴛʜ":
+		return "wealth"
+	else if name of {_i} contains "<##A01FFF>&lᴀsᴛʀᴀ":
+		return "astra"
+
+
+function getGemTier(i: item) :: int:
+	if {_i} is amethyst shard:
+		return 1
+	else:
+		if isGoldGem({_i}) is true:
+			return 2
+		else:
+			return 2
+
+function getTier(i: item) :: int:
+	if {_i} is amethyst shard:
+		if isGoldGem({_i}) is true:
+			return 1
+		else:
+			return 1
+	else:
+		if isGoldGem({_i}) is true:
+			return 2
+		else:
+			return 2
+
+function getEnergy(i: item) :: int:
+	if {_i} is air:
+		return 0
+	if lore of {_i} contains "&f(<##57FFC7>Pristine&f + <##96FFD9>5&f)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>5&7) " or "&f(<##57FFC7>Pristine&f + <##96FFD9>5&7)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>5)":
+		return 10
+	else if lore of {_i} contains "&f(<##57FFC7>Pristine&f + <##96FFD9>4&f)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>4&7) " or "&f(<##57FFC7>Pristine&f + <##96FFD9>4&7)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>4)":
+		return 9
+	else if lore of {_i} contains "&f(<##57FFC7>Pristine&f + <##96FFD9>3&f)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>3&7) " or "&f(<##57FFC7>Pristine&f + <##96FFD9>3&7)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>3)":
+		return 8
+	else if lore of {_i} contains "&f(<##57FFC7>Pristine&f + <##96FFD9>2&f)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>2&7) " or "&f(<##57FFC7>Pristine&f + <##96FFD9>2&7)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>2)":
+		return 7
+	else if lore of {_i} contains "&f(<##57FFC7>Pristine&f + <##96FFD9>1&f)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>1&7) " or "&f(<##57FFC7>Pristine&f + <##96FFD9>1&7)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>1)":
+		return 6
+	else if lore of {_i} contains "&f(<##57FFC7>Pristine&f)" or "&f(<##57FFC7>Pristine&7) " or "&f(<##57FFC7>Pristine&7)":
+		return 5
+	else if lore of {_i} contains "&f(<##57FF8F>Scratched&f)" or "&f(<##57FF8F>Scratched&7) " or "&f(<##57FF8F>Scratched&7)":
+		return 4
+	else if lore of {_i} contains "&f(<##7958DB>Cracked&f)" or "&f(<##7958DB>Cracked&7) " or "&f(<##7958DB>Cracked&7)":
+		return 3
+	else if lore of {_i} contains "&f(<##FFC929>Damaged&f)" or "&f(<##FFC929>Damaged&7) " or "&f(<##FFC929>Damaged&7)":
+		return 2
+	else if lore of {_i} contains "&f(<##FF1111>Ruined&f)" or "&f(<##FF1111>Ruined&7) " or "&f(""<##FF1111>Ruined&f"")" or "&f(<##FF1111>Ruined&f) " or "&f(<##FF1111>Ruined&7)":
+		return 1
+	else if lore of {_i} contains "&f&lᴜsᴇʟᴇss":
+		return 0
+	else if isGoldGem({_i}) is true:
+		return 10
+
+function actualGem(i: item) :: boolean:
+	if lore of {_i} contains "&f(<##57FFC7>Pristine&f + <##96FFD9>5&f)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>5&7) " or "&f(<##57FFC7>Pristine&f + <##96FFD9>5&7)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>5)":
+		return true
+	else if lore of {_i} contains "&f(<##57FFC7>Pristine&f + <##96FFD9>4&f)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>4&7) " or "&f(<##57FFC7>Pristine&f + <##96FFD9>4&7)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>4)":
+		return true
+	else if lore of {_i} contains "&f(<##57FFC7>Pristine&f + <##96FFD9>3&f)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>3&7) " or "&f(<##57FFC7>Pristine&f + <##96FFD9>3&7)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>3)":
+		return true
+	else if lore of {_i} contains "&f(<##57FFC7>Pristine&f + <##96FFD9>2&f)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>2&7) " or "&f(<##57FFC7>Pristine&f + <##96FFD9>2&7)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>2)":
+		return true
+	else if lore of {_i} contains "&f(<##57FFC7>Pristine&f + <##96FFD9>1&f)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>1&7) " or "&f(<##57FFC7>Pristine&f + <##96FFD9>1&7)" or "&f(<##57FFC7>Pristine&f + <##96FFD9>1)":
+		return true
+	else if lore of {_i} contains "&f(<##57FFC7>Pristine&f)" or "&f(<##57FFC7>Pristine&7) " or "&f(<##57FFC7>Pristine&7)":
+		return true
+	else if lore of {_i} contains "&f(<##57FF8F>Scratched&f)" or "&f(<##57FF8F>Scratched&7) " or "&f(<##57FF8F>Scratched&7)":
+		return true
+	else if lore of {_i} contains "&f(<##7958DB>Cracked&f)" or "&f(<##7958DB>Cracked&7) " or "&f(<##7958DB>Cracked&7)":
+		return true
+	else if lore of {_i} contains "&f(<##FFC929>Damaged&f)" or "&f(<##FFC929>Damaged&7) " or "&f(<##FFC929>Damaged&7)":
+		return true
+	else if lore of {_i} contains "&f(<##FF1111>Ruined&f)" or "&f(<##FF1111>Ruined&7) " or "&f(""<##FF1111>Ruined&f"")" or "&f(<##FF1111>Ruined&f) " or "&f(<##FF1111>Ruined&7)":
+		return true
+	else if lore of {_i} contains "&f&lᴜsᴇʟᴇss":
+		return true
+	else:
+		return false
+
+function AddEnergy(p: player, n: number):
+	if {_n} <= 0:
+		stop
+
+	if {Energy::%{_p}'s uuid%} >= 5:
+		send "&cYou already have the maximum energy of &ePristine +5&c!" to {_p}
+		stop
+
+	add {_n} to {Energy::%{_p}'s uuid%}
+
+	if {Energy::%{_p}'s uuid%} > 5:
+		set {Energy::%{_p}'s uuid%} to 5
+
+	set {_new} to {Energy::%{_p}'s uuid%}
+
+	loop all items in {_p}'s inventory:
+		if IsGem(loop-item) is true:
+			set {_gem} to getGem(loop-item)
+			set {_tier} to getTier(loop-item)
+			set loop-item to {-gem::%{_gem}%::%{_tier}%::%{_new}%}
+	actionbarRefreshPlayer({_p})
+
+function SetEnergy(p: player, n: number):
+	set {Energy::%{_p}'s uuid%} to {_n}
+	loop all items in {_p}'s inventory:
+		if IsGem(loop-item) is true:
+			set {_gem} to getGem(loop-item)
+			set loop-item to {-gem::%{_gem}%::%getTier(loop-item)%::%{_n}%}
+	actionbarRefreshPlayer({_p})
+
+function setTier(p: player, n: number):
+	loop all items in {_p}'s inventory:
+		if IsGem(loop-item) is true:
+			set {_e} to getEnergy(loop-item)
+			set {_gem} to getGem(loop-item)
+			set loop-item to {-gem::%{_gem}%::%{_n}%::%{_e}%}
+	actionbarRefreshPlayer({_p})
+
+
+function isMythical(item: item) :: boolean:
+	if {_item}'s name contains  "&x&8&7&1&6&1&B&lʜᴇʀᴇᴛɪᴄ &x&F&F&D&7&7&3ɢᴇᴍ":
+		return true
+	if name of {_item} contains "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ":
+		return true
+	if lore of {_item} contains "&f&lᴡᴀᴛᴄʜ ᴛʜᴇ ʟɪɴᴇs ᴏғ ʀᴇᴀʟɪᴛʏ ғʀᴀʏ ᴀs ᴇɪɢʜᴛ sᴏᴜʟs ʙᴇᴄᴏᴍᴇ ᴏɴᴇ":
+		return true
+	if lore of {_item} contains "&f&lᴛʜᴇ ᴘɪɴɴᴀᴄʟᴇ ᴏғ ʙʟɪss", "&f(&x&F&F&D&7&7&3Awakened&f)":
+		return true
+	else:
+		return false
+
+function getMythical(item: item):: string:
+	if name of {_item} contains "&x&8&7&1&6&1&B&lʜᴇʀᴇᴛɪᴄ &x&F&F&D&7&7&3ɢᴇᴍ":
+		return "heretic"
+	if name of {_item} contains "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ":
+		return "auratus"
+	if lore of {_item} contains "&f&lᴡᴀᴛᴄʜ ᴛʜᴇ ʟɪɴᴇs ᴏғ ʀᴇᴀʟɪᴛʏ ғʀᴀʏ ᴀs ᴇɪɢʜᴛ sᴏᴜʟs ʙᴇᴄᴏᴍᴇ ᴏɴᴇ":
+		return "gold"
+	if lore of {_item} contains "&f&lᴛʜᴇ ᴘɪɴɴᴀᴄʟᴇ ᴏғ ʙʟɪss", "&f(&x&F&F&D&7&7&3Awakened&f)":
+		return "gold"
+
+
+function handCheck(item: item) :: boolean:
+	if any:
+		{_item} is air
+		isSword({_item}) is true
+		isAxe({_item}) is true
+	then:
+		return true
+	return false
+
+options:
+	armor_dura_mult: 4
+	iframe_ticks: 0
+
+function isShielding(victim: entity, attacker: entity, angle: number = 60) :: boolean:
+	if {_victim}'s active tool is not a shield:
+		return false
+	set {_look} to normalized vector in direction of {_victim}
+	set {_toattacker} to normalized vector from {_victim} to {_attacker}
+	set {_dot} to {_look} dot {_toattacker}
+	if {_dot} >= cos({_angle}):
+		play sound "item.shield.block" at volume 1.8 at pitch 1.2 at {_victim}
+		return true
+	return false
+
+function TDamage(a: player, v: entity, d: number, shield_mode: text = "normal", angle: number = 60):
+	if {_shield_mode} is "bypass":
+		set {_t} to {_d}
+	else:
+		if isShielding({_v}, {_a}, {_angle}) is true:
+			chance of (1 / (enchantment level of unbreaking of {_v}'s active tool) + 1):
+				subtract (floor({_d}) + 1) from durability of {_v}'s active tool
+			if {_shield_mode} is "disable":
+				if {_v} is a player:
+					set item cooldown of shield for {_v} to 5 seconds
+				interrupt use of {_v}'s active item
+				play sound "item.shield.break" at {_v}
+			stop
+		set {_t} to {_d}
+	if invulnerability time of {_v} > (0 ticks):
+		if {_t} <= {-iframeDmg::%uuid of {_v}%}:
+			stop
+	set {-iframeDmg::%uuid of {_v}%} to {_t}
+	set invulnerability time of {_v} to ({@iframe_ticks} ticks)
+	set {_absHearts} to (absorption amount of {_v}) / 2
+	if {_t} >= health of {_v} + {_absHearts}:
+		make {_a} damage {_v} by 50
+	else:
+		play hurt animation on {_v}
+		play sound "entity.generic.hurt" at {_v}
+		set {_left} to {_t} - {_absHearts}
+		set absorption amount of {_v} to max(0, (absorption amount of {_v}) - ({_t} * 2))
+		if {_left} > 0:
+			set health of {_v} to health of {_v} - {_left}
+	set {_kbDir} to normalized vector from location of {_a} to location of {_v}
+	set velocity of {_v} to velocity of {_v} + ({_kbDir} * 0.4)
+	if {_v} is a player:
+		set saturation of {_v} to max(0, saturation of {_v} - ({_t} * 0.75))
+		set food level of {_v} to max(0, food level of {_v} - ({_t} * 0.375))
+	set {_duraDmg} to floor({_t} * {@armor_dura_mult})
+	if {_duraDmg} > 0:
+		if {_v} is a player:
+			if helmet of {_v} is not air:
+				chance of (1 / (enchantment level of unbreaking of helmet of {_v}) + 1):
+					damage helmet of {_v} by {_duraDmg}
+			if chestplate of {_v} is not air:
+				chance of (1 / (enchantment level of unbreaking of chestplate of {_v}) + 1):
+					damage chestplate of {_v} by {_duraDmg}
+			if leggings of {_v} is not air:
+				chance of (1 / (enchantment level of unbreaking of leggings of {_v}) + 1):
+					damage leggings of {_v} by {_duraDmg}
+			if boots of {_v} is not air:
+				chance of (1 / (enchantment level of unbreaking of boots of {_v}) + 1):
+					damage boots of {_v} by {_duraDmg}
+
+
+function isArmor(item: item) :: boolean:
+	if any:
+		isBoots({_item}) is true
+		isChestplate({_item}) is true
+		isLeggings({_item}) is true
+		isHelmet({_item}) is true
+	then:
+		return true
+	return false
+
+function isBoots(item: item) :: boolean:
+	if any:
+		{_item} is diamond boots
+		{_item} is iron boots
+		{_item} is netherite boots
+		{_item} is golden boots
+		{_item} is leather boots
+		{_item} is chainmail boots
+		{_item} is copper boots
+	then:
+		return true
+	return false
+
+function isChestplate(item: item) :: boolean:
+	if any:
+		{_item} is diamond chestplate
+		{_item} is iron chestplate
+		{_item} is netherite chestplate
+		{_item} is golden chestplate
+		{_item} is leather chestplate
+		{_item} is chainmail chestplate
+		{_item} is copper chestplate
+	then:
+		return true
+	return false
+
+function isLeggings(item: item) :: boolean:
+	if any:
+		{_item} is diamond leggings
+		{_item} is iron leggings
+		{_item} is netherite leggings
+		{_item} is golden leggings
+		{_item} is leather leggings
+		{_item} is chainmail leggings
+		{_item} is copper leggings
+	then:
+		return true
+	return false
+
+function isHelmet(item: item) :: boolean:
+	if any:
+		{_item} is diamond helmet
+		{_item} is iron helmet
+		{_item} is netherite helmet
+		{_item} is golden helmet
+		{_item} is leather helmet
+		{_item} is chainmail helmet
+		{_item} is copper helmet
+	then:
+		return true
+	return false
+
+function isShield(item: item) :: boolean:
+	if {_item} is shield:
+		return true
+	else:
+		return false
+
+function isElytra(item: item) :: boolean:
+	if {_item} is elytra:
+		return true
+	else:
+		return false
+
+function isPickaxe(item: item) :: boolean:
+	if any:
+		{_item} is diamond pickaxe
+		{_item} is iron pickaxe
+		{_item} is netherite pickaxe
+		{_item} is golden pickaxe
+		{_item} is stone pickaxe
+		{_item} is wooden pickaxe
+		{_item} is copper pickaxe
+	then:
+		return true
+	return false
+
+function isAxe(item: item) :: boolean:
+	if any:
+		{_item} is diamond axe
+		{_item} is iron axe
+		{_item} is netherite axe
+		{_item} is golden axe
+		{_item} is stone axe
+		{_item} is wooden axe
+		{_item} is copper axe
+	then:
+		return true
+	return false
+
+function isShovel(item: item) :: boolean:
+	if any:
+		{_item} is diamond shovel
+		{_item} is iron shovel
+		{_item} is netherite shovel
+		{_item} is golden shovel
+		{_item} is stone shovel
+		{_item} is wooden shovel
+		{_item} is copper shovel
+	then:
+		return true
+	return false
+
+function isHoe(item: item) :: boolean:
+	if any:
+		{_item} is diamond hoe
+		{_item} is iron hoe
+		{_item} is netherite hoe
+		{_item} is golden hoe
+		{_item} is stone hoe
+		{_item} is wooden hoe
+		{_item} is copper hoe
+	then:
+		return true
+	return false
+
+function isSword(item: item) :: boolean:
+	if any:
+		{_item} is diamond sword
+		{_item} is iron sword
+		{_item} is netherite sword
+		{_item} is golden sword
+		{_item} is stone sword
+		{_item} is wooden sword
+		{_item} is copper sword
+	then:
+		return true
+	return false
+
+function isTool(i: item):: boolean:
+	if any:
+		isAxe({_i}) is true
+		isPickaxe({_i}) is true
+		isShovel({_i}) is true
+		isHoe({_i}) is true
+	then:
+		return true
+	return false
+
+
+function isAtAPIChange() :: boolean:
+	if any:
+		Bukkit.getBukkitVersion() contains "1.8"
+		Bukkit.getBukkitVersion() contains "1.9"
+		Bukkit.getBukkitVersion() contains "1.10"
+		Bukkit.getBukkitVersion() contains "1.11"
+		Bukkit.getBukkitVersion() contains "1.12"
+		Bukkit.getBukkitVersion() contains "1.13"
+		Bukkit.getBukkitVersion() contains "1.14"
+		Bukkit.getBukkitVersion() contains "1.15"
+		Bukkit.getBukkitVersion() contains "1.16"
+		Bukkit.getBukkitVersion() contains "1.17"
+		Bukkit.getBukkitVersion() contains "1.18"
+		Bukkit.getBukkitVersion() contains "1.19"
+		Bukkit.getBukkitVersion() contains "1.20.1"
+		Bukkit.getBukkitVersion() contains "1.20.2"
+		Bukkit.getBukkitVersion() contains "1.20.3"
+		Bukkit.getBukkitVersion() contains "1.20.4"
+	then:
+		return false
+	return true
+
+condition server[(-| )version] is at [bukkit(-| )](API|api) change:
+	check:
+		isAtAPIChange() is true
+		continue
+
+condition server[(-| )version] is not at [bukkit(-| )](API|api) change:
+	check:
+		isAtAPIChange() is false
+		continue
+
+function formatDouble(num: number) :: string:
+	if mod({_num}, 1) = 0:
+		return "%{_num}%.0"
+	else:
+		return "%{_num}%"
+
+function getCooldown(cooldown: text) :: int:
+	return {-Cooldown::%{_cooldown}%}
+
+function getCooldownSeconds(cooldown: text) :: int:
+	set {_now} to unix timestamp of now
+	set {_remaining} to {-Cooldown::%{_cooldown}%} - ({_now} * 1000)
+	if {_remaining} <= 0:
+		return 0
+	return floor(mod(floor({_remaining} / 1000), 60))
+
+function getCooldownMinutes(cooldown: text) :: int:
+	set {_now} to unix timestamp of now
+	set {_remaining} to {-Cooldown::%{_cooldown}%} - ({_now} * 1000)
+	if {_remaining} <= 0:
+		return 0
+	return floor({_remaining} / 60000)
+
+function blissSetcooldown(cooldown: text, value: int, p: player, raw: boolean = false):
+	if {_raw} is not true:
+		set {_value} to bcfgScale({_cooldown}, {_value})
+	if {_p} has 1 of dragon egg:
+		if {bliss::cfg::dragonegg} is not false:
+			set {_value} to floor({_value} / 2)
+	# Hotbar Vow (Mythical/Vows.sk) shortens every cooldown while it's sworn
+	set {_value} to hvScaleCd({_cooldown}, {_p}, {_value})
+	set {_now} to unix timestamp of now
+	set {-Cooldown::%{_cooldown}%} to ({_now} * 1000) + {_value}
+	if {CooldownBatch::%uuid of {_p}%} is not true:
+		actionbarRefreshPlayer({_p})
+
+function doesCooldownExist(cooldown: text) :: boolean:
+	set {_deadline} to {-Cooldown::%{_cooldown}%}
+	if {_deadline} is set:
+		return true
+	return false
+
+function resetcooldown(p: player):
+	set {_uuid} to {_p}'s uuid
+	set {CooldownBatch::%{_uuid}%} to true
+	set {-Clouds::%{_uuid}%} to 3
+	blissSetcooldown("Unfortunate::%{_uuid}%", 0, {_p})
+	blissSetcooldown("RichRush::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Blur::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Thunder::%{_uuid}%", 0, {_p})
+	blissSetcooldown("SpeedStorm::%{_uuid}%", 0, {_p})
+	blissSetcooldown("DoubleJump::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Dash::%{_uuid}%", 0, {_p})
+	blissSetcooldown("BreezyBash::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Puff::Enchanting::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Vitality::%{_uuid}%", 0, {_p})
+	blissSetcooldown("HeartLock::%{_uuid}%", 0, {_p})
+	blissSetcooldown("LifeCircle::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Frailer::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Bounty::%{_uuid}%", 0, {_p})
+	blissSetcooldown("ChadStrength::%{_uuid}%", 0, {_p})
+	blissSetcooldown("EnergyBeam::%{_uuid}%", 0, {_p})
+	blissSetcooldown("KineticBurst::%{_uuid}%", 0, {_p})
+	blissSetcooldown("KineticOverdrive::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Fireball::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Crisp::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Campfire::%{_uuid}%", 0, {_p})
+	blissSetcooldown("CampfireActive::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Daggers::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Drift::%{_uuid}%", 0, {_p})
+	blissSetcooldown("Astral::%{_uuid}%", 0, {_p})
+	blissSetcooldown("BloodRitual::%{_uuid}%", 0, {_p})
+	blissSetcooldown("BloodLinking::%{_uuid}%", 0, {_p})
+	set {-HereticCharges::%{_uuid}%} to 2
+	set {AuratusCharges::%{_uuid}%} to 2
+	set {AuratusSec3.%{_uuid}%} to 0
+	set {AuratusMin3.%{_uuid}%} to 0
+	set {AuratusSec1.%{_uuid}%} to 0
+	set {AuratusMin1.%{_uuid}%} to 0
+	delete {AuratusExpiry2.%{_uuid}%}
+	set {AuratusSec2.%{_uuid}%} to -1
+	set {AuratusMin2.%{_uuid}%} to -1
+	set {AuratusMax2.%{_uuid}%} to -1
+	set {Auratus.cooldown2::%{_uuid}%} to false
+	set {-Disabled::%{_uuid}%} to 0
+	set {HereticCharges::%{_uuid}%} to 2
+	set {HereticMin1.%{_uuid}%} to 0
+	set {HereticSec1.%{_uuid}%} to 0
+	set {HereticMin2.%{_uuid}%} to 0
+	set {HereticSec2.%{_uuid}%} to 0
+	set {HereticMin3.%{_uuid}%} to 0
+	set {HereticSec3.%{_uuid}%} to 0
+	set {HereticMin4.%{_uuid}%} to 0
+	set {HereticSec4.%{_uuid}%} to 0
+	delete {CooldownBatch::%{_uuid}%}
+	actionbarRefreshPlayer({_p})
+
+function setDCooldown(cooldown: text, value: int):
+	set {_value} to bcfgScale({_cooldown}, {_value})
+	set {_parts::*} to {_cooldown} split at "::"
+	set {_uuidText} to last element of {_parts::*}
+	set {_p} to player({_uuidText}, true)
+	if {_p} is set:
+		set {_value} to hvScaleCd({_cooldown}, {_p}, {_value})
+	set {_now} to unix timestamp of now
+	set {-Cooldown::%{_cooldown}%} to ({_now} * 1000) + {_value}
+	if {_p} is set:
+		if {CooldownBatch::%uuid of {_p}%} is not true:
+			actionbarRefreshPlayer({_p})
+
+
+function ensureBlissCooldowns(p: player):
+	set {_u} to uuid of {_p}
+	set {CooldownBatch::%{_u}%} to true
+	set {_names::*} to "Unfortunate", "RichRush", "DoubleJump", "Fireball", "Crisp", "Campfire", "CampfireActive", "CampfireActive1", "CampfireActive2", "CampfireActive3", "Blur", "Thunder", "SpeedStorm", "KineticBurst", "EnergyBeam", "KineticOverdrive", "Dash", "BreezyBash", "Autoenchanting", "Daggers", "Drift", "Astral", "Disabled", "BloodLinking", "BloodRitual"
+	loop {_names::*}:
+		if doesCooldownExist("%loop-value%::%{_u}%") is not true:
+			setDCooldown("%loop-value%::%{_u}%", 0)
+	if {-HereticMin1::%{_u}%} is not set:
+		set {-HereticMin1::%{_u}%} to 1
+	if {-HereticSec1::%{_u}%} is not set:
+		set {-HereticSec1::%{_u}%} to 10
+	delete {CooldownBatch::%{_u}%}
+	actionbarRefreshPlayer({_p})
+
+
+on join:
+	ensureBlissCooldowns(player)
+
+
+on skript start:
+	loop all players:
+		ensureBlissCooldowns(loop-player)
+
+
+function isCooldownReady(cooldown: text) :: boolean:
+	set {_deadline} to {-Cooldown::%{_cooldown}%}
+	if {_deadline} is not set:
+		return true
+	set {_now} to unix timestamp of now
+	set {_remaining} to {_deadline} - ({_now} * 1000)
+	if {_remaining} <= 0:
+		return true
+	return false
+
+
+function toMilliseconds(minutes: int, seconds: int) :: int:
+	return ({_minutes} * 60000) + ({_seconds} * 1000)
+
+
+function IsTrusted(attacker: player, victim: player) :: boolean:
+	if {-Trusted::%uuid of {_attacker}%::*} contains uuid of {_victim}:
+		return true
+	return false
+
+function restoreGem(p: player) :: int:
+	loop all items in {_p}'s inventory:
+		if IsGem(loop-item) is true:
+			set {_t} to 1
+			set {_energy} to 5
+			if {gemnames::list::*} is not set:
+				set {gemnames::list::*} to "strength", "fire", "speed", "wealth", "flux", "astra", "puff", "life"
+			set {_getGem} to random element out of {gemnames::list::*}
+			set loop-value to {-gem::%{_getGem}%::%{_t}%::%{_energy}%}
+	play sound "entity.player.levelup" to {_p}
+	loop all items in {_p}'s inventory:
+		if getGem(loop-value) is "astra":
+			set {_gem} to "<##A01FFF>&lᴀsᴛʀᴀ"
+		else if getGem(loop-value) is "wealth":
+			set {_gem} to "<##0EC912>&lᴡᴇᴀʟᴛʜ"
+		else if getGem(loop-value) is "puff":
+			set {_gem} to "<##EFEFEF>&lᴘᴜғғ"
+		else if getGem(loop-value) is "speed":
+			set {_gem} to "<##FEFD17>&lsᴘᴇᴇᴅ"
+		else if getGem(loop-value) is "life":
+			set {_gem} to "<##FE04B4>&lʟɪғᴇ"
+		else if getGem(loop-value) is "strength":
+			set {_gem} to "<##F10103>&lsᴛʀᴇɴɢᴛʜ"
+		else if getGem(loop-value) is "flux":
+			set {_gem} to "<##5ED7FF>&lғʟᴜx"
+		else if getGem(loop-value) is "fire":
+			set {_gem} to "<##FE8120>&lғɪʀᴇ"
+	set {-energyrequired::%{_p}'s uuid%} to 0
+
+
+function getActionBarCooldown(cooldow: text, show_decimal: boolean = false) :: text:
+	if bcfgBlocked({_cooldow}) is true:
+		return "&cDisabled"
+	set {_deadline} to {-Cooldown::%{_cooldow}%}
+	if {_deadline} is not set:
+		return "&aReady!"
+	set {_now} to unix timestamp of now
+	set {_remaining} to {_deadline} - ({_now} * 1000)
+	if {_remaining} <= 0:
+		return "&aReady!"
+	set {_totalSeconds} to ceil({_remaining} / 1000)
+	set {_cooldownMinutes} to floor({_totalSeconds} / 60)
+	set {_cooldownSeconds} to mod({_totalSeconds}, 60)
+	if {_cooldownMinutes} > 0:
+		if {_cooldownSeconds} < 1:
+			return "&b%{_cooldownMinutes}%m"
+		return "&b%{_cooldownMinutes}%m %{_cooldownSeconds}%s"
+	return "&b%{_cooldownSeconds}%s"
+
+function getActionBarCd(cooldow: text, show_decimal: boolean = false) :: text:
+	if bcfgBlocked({_cooldow}) is true:
+		return "&cDisabled"
+	set {_deadline} to {-Cooldown::%{_cooldow}%}
+	if {_deadline} is not set:
+		return "&cReady!"
+	set {_now} to unix timestamp of now
+	set {_remaining} to {_deadline} - ({_now} * 1000)
+	if {_remaining} <= 0:
+		return "&cReady!"
+	set {_totalSeconds} to ceil({_remaining} / 1000)
+	set {_cooldownMinutes} to floor({_totalSeconds} / 60)
+	set {_cooldownSeconds} to mod({_totalSeconds}, 60)
+	if {_cooldownMinutes} > 0:
+		if {_cooldownSeconds} < 1:
+			return "&7%{_cooldownMinutes}%m"
+		return "&7%{_cooldownMinutes}%m %{_cooldownSeconds}%s"
+	return "&7%{_cooldownSeconds}%s"
+
+
+function addUnremovableItem(i: item, checkName: boolean = true, checkLore: boolean = true):
+	if {-UnremovableItems::*} is set:
+		set {_size} to size of {-UnremovableItems::*} + 1
+	else:
+		set {_size} to 1
+	set {-UnremovableItems::%{_size}%} to {_i}
+	set {-UnremovableItems::checkNames::%{_size}%} to {_checkName}
+	set {-UnremovableItems::checkLore::%{_size}%} to {_checkLore}
+
+function isUnremovable(i: item) :: boolean:
+	loop {-UnremovableItems::*}:
+		if loop-value is {_i}:
+			return true
+		if {-UnremovableItems::checkNames::%loop-iteration%} is true:
+			if name of loop-value is name of {_i}:
+				return true
+		if {-UnremovableItems::checkLore::%loop-iteration%} is true:
+			if lore of loop-value is lore of {_i}:
+				return true
+	return false
+
+on inventory click:
+	if player's open inventory = event-inventory:
+		if any:
+			click action is lmb
+			click action is rmb
+		then:
+			if isUnremovable(player's cursor slot) is true:
+				cancel event
+
+on inventory drag:
+	set {_slots::*} to event.getRawSlots()
+	loop {_slots::*}:
+		set {_slot} to "%loop-value%"
+		replace all "[" with "" in {_slot}
+		replace all "]" with "" in {_slot}
+		set {_list::*} to split {_slot} at ", "
+
+	loop {_list::*}:
+		set {_num} to loop-value parsed as integer
+		if player's open inventory = event.getView().getInventory({_num}):
+			if isUnremovable(past event-item) is true:
+				cancel event
+on drop:
+	isUnremovable(event-item) is true
+	cancel event
+
+on inventory click:
+	isUnremovable(event-item) is true
+	event-inventory is player's inventory
+	player cannot hold 1 water bucket
+	cancel event
+
+
+# "1m 30s" / "45s" with no colour codes - for chat cooldown messages
+function cdPlain(cooldown: text) :: text:
+	set {_deadline} to {-Cooldown::%{_cooldown}%}
+	if {_deadline} is not set:
+		return "0s"
+	set {_remaining} to {_deadline} - ((unix timestamp of now) * 1000)
+	if {_remaining} <= 0:
+		return "0s"
+	set {_t} to ceil({_remaining} / 1000)
+	set {_m} to floor({_t} / 60)
+	set {_s} to mod({_t}, 60)
+	if {_m} > 0:
+		if {_s} < 1:
+			return "%{_m}%m"
+		return "%{_m}%m %{_s}%s"
+	return "%{_s}%s"

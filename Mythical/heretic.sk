@@ -1,0 +1,3024 @@
+import:
+    org.bukkit.Color as BukkitColor
+    org.bukkit.FireworkEffect
+    org.bukkit.FireworkEffect$Type as FireworkShape
+
+on join:
+	if {HereticCharges::%player%} is not set:
+		set {HereticCharges::%player%} to 2
+	if {HereticCharges::%player%} < 2:
+		if {HereticSec1.%player%} is not set:
+			set {HereticSec1.%player%} to 15
+		else if {HereticSec1.%player%} <= 0:
+			set {HereticSec1.%player%} to 15
+	if {HereticMin1.%player%} is not set:
+		set {HereticMin1.%player%} to 0
+	if {HereticSec1.%player%} is not set:
+		set {HereticSec1.%player%} to 0
+	if {HereticMin2.%player%} is not set:
+		set {HereticMin2.%player%} to 0
+	if {HereticSec2.%player%} is not set:
+		set {HereticSec2.%player%} to 0
+	if {HereticMin3.%player%} is not set:
+		set {HereticMin3.%player%} to 0
+	if {HereticSec3.%player%} is not set:
+		set {HereticSec3.%player%} to 0
+	if {HereticMin4.%player%} is not set:
+		set {HereticMin4.%player%} to 0
+	if {HereticSec4.%player%} is not set:
+		set {HereticSec4.%player%} to 0
+
+on skript start:
+	loop all players:
+		if {HereticCharges::%loop-player%} is not set:
+			set {HereticCharges::%loop-player%} to 2
+		if {HereticCharges::%loop-player%} < 2:
+			if {HereticSec1.%loop-player%} is not set:
+				set {HereticSec1.%loop-player%} to 15
+			else if {HereticSec1.%loop-player%} <= 0:
+				set {HereticSec1.%loop-player%} to 15
+		if {HereticMin1.%loop-player%} is not set:
+			set {HereticMin1.%loop-player%} to 0
+		if {HereticSec1.%loop-player%} is not set:
+			set {HereticSec1.%loop-player%} to 0
+		if {HereticMin2.%loop-player%} is not set:
+			set {HereticMin2.%loop-player%} to 0
+		if {HereticSec2.%loop-player%} is not set:
+			set {HereticSec2.%loop-player%} to 0
+		if {HereticMin3.%loop-player%} is not set:
+			set {HereticMin3.%loop-player%} to 0
+		if {HereticSec3.%loop-player%} is not set:
+			set {HereticSec3.%loop-player%} to 0
+
+every 20 ticks:
+	loop all players:
+		set {_p} to loop-player
+
+		if {HereticSec1.%{_p}%} is not set:
+			set {HereticSec1.%{_p}%} to 0
+		if {HereticCharges::%{_p}%} is not set:
+			set {HereticCharges::%{_p}%} to 2
+
+		if {HereticCharges::%{_p}%} < 2:
+			if {HereticSec1.%{_p}%} <= 0:
+				set {HereticSec1.%{_p}%} to 15
+				if {Heretic.cooldown3::%{_p}%} is not true:
+					actionbarCooldownReset({_p}, 15)
+			else:
+				subtract 1 from {HereticSec1.%{_p}%}
+				if {HereticSec1.%{_p}%} <= 0:
+					add 1 to {HereticCharges::%{_p}%}
+					if {HereticCharges::%{_p}%} < 2:
+						set {HereticSec1.%{_p}%} to 15
+						if {Heretic.cooldown3::%{_p}%} is not true:
+							actionbarCooldownReset({_p}, 15)
+					else:
+						set {HereticSec1.%{_p}%} to 0
+		else:
+			set {HereticSec1.%{_p}%} to 0
+
+		if {HereticSec2.%{_p}%} > 0:
+			subtract 1 from {HereticSec2.%{_p}%}
+		if {HereticMin2.%{_p}%} > 0:
+			if {HereticSec2.%{_p}%} <= 0:
+				subtract 1 from {HereticMin2.%{_p}%}
+				if {HereticMin2.%{_p}%} > 0:
+					set {HereticSec2.%{_p}%} to 59
+		if {HereticMin2.%{_p}%} <= 0:
+			if {HereticSec2.%{_p}%} <= 0:
+				set {Heretic.cooldown2::%{_p}%} to false
+
+		if {HereticSec3.%{_p}%} > 0:
+			subtract 1 from {HereticSec3.%{_p}%}
+		if {HereticMin3.%{_p}%} > 0:
+			if {HereticSec3.%{_p}%} <= 0:
+				subtract 1 from {HereticMin3.%{_p}%}
+				if {HereticMin3.%{_p}%} > 0:
+					set {HereticSec3.%{_p}%} to 59
+		if {HereticMin3.%{_p}%} <= 0:
+			if {HereticSec3.%{_p}%} <= 0:
+				set {Heretic.cooldown3::%{_p}%} to false
+
+				delete {HereticFountainArmed::%uuid of {_p}%}
+
+		if {HereticSec4.%{_p}%} > 0:
+			subtract 1 from {HereticSec4.%{_p}%}
+		if {HereticMin4.%{_p}%} > 0:
+			if {HereticSec4.%{_p}%} <= 0:
+				subtract 1 from {HereticMin4.%{_p}%}
+				if {HereticMin4.%{_p}%} > 0:
+					set {HereticSec4.%{_p}%} to 59
+
+function HereticGround(loc: location) :: location:
+	set {_g} to {_loc}
+	loop 12 times:
+		if block at {_g} is solid:
+			stop loop
+		set {_g} to location 1 meter below {_g}
+	if block at {_g} is not solid:
+		return {_loc}
+	return location(x-coordinate of {_loc}, floor(y-coordinate of {_g}) + 1, z-coordinate of {_loc}, world of {_loc})
+
+function hereticCanAffect(owner: player, target: player) :: boolean:
+	if {_target} is {_owner}:
+		return false
+	if IsTrusted({_owner}, {_target}) is true:
+		return false
+	return true
+
+function hereticHasGemInHand(p: player) :: boolean:
+	if {_p} is not online:
+		return false
+	if mythicIsGem({_p}'s held item, "heretic") is true:
+		return true
+	if mythicIsGem({_p}'s off hand item, "heretic") is true:
+		return true
+	return false
+
+function hereticApplyBleeding(target: player, seconds: number):
+	if {_target} is not online:
+		stop
+
+	if {_seconds} <= 0:
+		stop
+
+	if {HereticBleeding::%{_target}%} is set:
+		if {HereticBleeding::%{_target}%} > {_seconds}:
+
+			stop
+
+	set {HereticBleeding::%{_target}%} to {_seconds}
+	if {HereticBleedingPlayers::*} does not contain {_target}:
+		add {_target} to {HereticBleedingPlayers::*}
+
+every 5 ticks:
+	loop all players:
+		set {_strengthPlayer} to loop-player
+		set {_strengthId} to uuid of {_strengthPlayer}
+
+		if mythicIsGem({_strengthPlayer}'s off hand item, "heretic") is not true:
+			delete {HereticEnduringStrengthAmp::%{_strengthId}%}
+			continue
+
+		if {HereticEnduringStrengthAmpVersion::%{_strengthId}%} is not 2:
+			delete {HereticEnduringStrengthAmp::%{_strengthId}%}
+			set {HereticEnduringStrengthAmpVersion::%{_strengthId}%} to 2
+
+		set {_activeStrength} to {_strengthPlayer}'s active strength effect
+		if {_activeStrength} is not set:
+			delete {HereticEnduringStrengthAmp::%{_strengthId}%}
+			continue
+
+		set {_bukkitStrength} to {_activeStrength}.asBukkitPotionEffect()
+		set {_amp} to {_bukkitStrength}.getAmplifier()
+		if {HereticEnduringStrengthAmp::%{_strengthId}%} is {_amp}:
+			continue
+
+		if {_amp} is 0:
+			set the duration of {_strengthPlayer}'s active strength effect to 16 minutes
+			set {HereticEnduringStrengthAmp::%{_strengthId}%} to 0
+		else if {_amp} is 1:
+			set the duration of {_strengthPlayer}'s active strength effect to 8 minutes
+			set {HereticEnduringStrengthAmp::%{_strengthId}%} to 1
+		else:
+			set {HereticEnduringStrengthAmp::%{_strengthId}%} to {_amp}
+
+every 20 ticks:
+	if {HereticBleedingPlayers::*} is not set:
+		stop
+
+	loop {HereticBleedingPlayers::*}:
+		set {_bleedingPlayer} to loop-value
+		if {_bleedingPlayer} is a player:
+			if {_bleedingPlayer} is online:
+				if {HereticBleeding::%{_bleedingPlayer}%} is set:
+					if {HereticBleedingFountainRefresh::%{_bleedingPlayer}%} is true:
+						delete {HereticBleedingFountainRefresh::%{_bleedingPlayer}%}
+					else:
+						subtract 1 from {HereticBleeding::%{_bleedingPlayer}%}
+					if {HereticBleeding::%{_bleedingPlayer}%} <= 0:
+						delete {HereticBleeding::%{_bleedingPlayer}%}
+						delete {HereticBleedingFountainRefresh::%{_bleedingPlayer}%}
+						delete {HereticBleedFountain::%{_bleedingPlayer}%}
+						delete {HereticBleedVisualPhase::%uuid of {_bleedingPlayer}%}
+						remove {_bleedingPlayer} from {HereticBleedingPlayers::*}
+			else:
+				remove {_bleedingPlayer} from {HereticBleedingPlayers::*}
+		else:
+			remove {_bleedingPlayer} from {HereticBleedingPlayers::*}
+
+on death:
+	set {_deathFountain} to {-HereticFountain::%victim%}
+	if {_deathFountain} is alive:
+		kill {_deathFountain}
+	remove victim from {HereticFountainOwners::*}
+	delete {-HereticFountain::%victim%}
+	delete {HereticFountainState::%victim%}
+	delete {HereticFountainAge::%victim%}
+	delete {HereticFountainImpact::%victim%}
+	set {_deathOwnerUuid} to uuid of victim
+	cleanupHereticBloodLaunchDisplays("%{_deathOwnerUuid}%")
+	set {_deathBurstRocket} to {HereticFountainBurstRocket::%{_deathOwnerUuid}%}
+	if {_deathBurstRocket} is alive:
+		kill {_deathBurstRocket}
+	delete {HereticFountainBurstRocket::%{_deathOwnerUuid}%}
+	delete {HereticFountainBurstAngle::%{_deathOwnerUuid}%::*}
+	delete {HereticFountainBurstDistance::%{_deathOwnerUuid}%::*}
+	delete {HereticFountainBurstRise::%{_deathOwnerUuid}%::*}
+	loop {HereticFountainThrowProjectile::%{_deathOwnerUuid}%::*}:
+		set {_oldThrowProjectile} to loop-value-1
+		if {_oldThrowProjectile} is set:
+			if {_oldThrowProjectile} is alive:
+				kill {_oldThrowProjectile}
+	delete {HereticFountainThrowProjectile::%{_deathOwnerUuid}%::*}
+	delete {HereticFountainThrowFrame::%{_deathOwnerUuid}%::*}
+	delete {HereticFountainThrowTargets::%{_deathOwnerUuid}%::*}
+	delete {HereticFountainWaveAges::%victim%::*}
+	delete {HereticFountainGround::%victim%}
+	delete {HereticBleeding::%victim%}
+	delete {HereticFountainDamageLock::%uuid of victim%}
+	delete {HereticBleedingFountainRefresh::%victim%}
+	delete {HereticBleedFountain::%victim%}
+	delete {HereticBleedVisualPhase::%uuid of victim%}
+	remove victim from {HereticBleedingPlayers::*}
+	remove victim from {HereticBloodLaunchVisualPlayers::*}
+
+on quit:
+	delete {HereticBleedVisualPhase::%uuid of player%}
+	remove player from {HereticFountainOwners::*}
+	set {_quitFountain} to {-HereticFountain::%player%}
+	if {_quitFountain} is alive:
+		kill {_quitFountain}
+	delete {-HereticFountain::%player%}
+	delete {HereticFountainState::%player%}
+	delete {HereticFountainAge::%player%}
+	delete {HereticFountainImpact::%player%}
+	set {_quitOwnerUuid} to uuid of player
+	cleanupHereticBloodLaunchDisplays("%{_quitOwnerUuid}%")
+	set {_quitBurstRocket} to {HereticFountainBurstRocket::%{_quitOwnerUuid}%}
+	if {_quitBurstRocket} is alive:
+		kill {_quitBurstRocket}
+	delete {HereticFountainBurstRocket::%{_quitOwnerUuid}%}
+	delete {HereticFountainBurstAngle::%{_quitOwnerUuid}%::*}
+	delete {HereticFountainBurstDistance::%{_quitOwnerUuid}%::*}
+	delete {HereticFountainBurstRise::%{_quitOwnerUuid}%::*}
+	loop {HereticFountainThrowProjectile::%{_quitOwnerUuid}%::*}:
+		set {_oldThrowProjectile} to loop-value-1
+		if {_oldThrowProjectile} is set:
+			if {_oldThrowProjectile} is alive:
+				kill {_oldThrowProjectile}
+	delete {HereticFountainThrowProjectile::%{_quitOwnerUuid}%::*}
+	delete {HereticFountainThrowFrame::%{_quitOwnerUuid}%::*}
+	delete {HereticFountainThrowTargets::%{_quitOwnerUuid}%::*}
+	delete {HereticFountainWaveAges::%player%::*}
+	delete {HereticFountainGround::%player%}
+
+every 2 ticks:
+	if {HereticBleedingPlayers::*} is not set:
+		stop
+	loop {HereticBleedingPlayers::*}:
+		set {_bleedingPlayer} to loop-value
+		if {_bleedingPlayer} is a player:
+			if {_bleedingPlayer} is online:
+				if {HereticBleeding::%{_bleedingPlayer}%} is set:
+					if {HereticBleeding::%{_bleedingPlayer}%} > 0:
+						set {_base} to location of {_bleedingPlayer}
+						add 0.08 to y-coordinate of {_base}
+
+						loop 4 times:
+							set {_bleedPoint} to {_base}
+							add random number between -0.42 and 0.42 to x-coordinate of {_bleedPoint}
+							add random number between 0.12 and 1.82 to y-coordinate of {_bleedPoint}
+							add random number between -0.42 and 0.42 to z-coordinate of {_bleedPoint}
+							if random integer between 1 and 3 is 1:
+								make 1 of dust using dustOption(rgb(255, 0, 18), 1.0) at {_bleedPoint} with extra 0
+							else:
+								make 1 of dust using dustOption(rgb(190, 0, 12), 1.0) at {_bleedPoint} with extra 0
+							draw 1 redstone block block particles with an extra value of 0 at {_bleedPoint}
+				else:
+					delete {HereticBleeding::%{_bleedingPlayer}%}
+					delete {HereticBleedFountain::%{_bleedingPlayer}%}
+					delete {HereticBleedVisualPhase::%uuid of {_bleedingPlayer}%}
+					remove {_bleedingPlayer} from {HereticBleedingPlayers::*}
+			else:
+				remove {_bleedingPlayer} from {HereticBleedingPlayers::*}
+		else:
+			remove {_bleedingPlayer} from {HereticBleedingPlayers::*}
+
+on damage:
+	if attacker is a player:
+		if {HereticFountainDamageLock::%uuid of victim%} is true:
+			stop
+		if damage was caused by projectile:
+			stop
+		if mythicIsGem(attacker's off hand item, "heretic") is true:
+			set {_baseDamage} to damage
+			set {_damageMultiplier} to 1
+			if {HereticBloodAutoDamageLock::%uuid of attacker%} is not true:
+				if victim is a player:
+					if {HereticBleeding::%victim%} is set:
+						if {HereticBleeding::%victim%} > 0:
+							add 0.5 to {_damageMultiplier}
+			if attacker is on ground:
+				set {_attackCooldown} to attacker.getAttackCooldown()
+				if {_attackCooldown} <= 0.85:
+					if {_damageMultiplier} > 1:
+						set damage to {_baseDamage} * {_damageMultiplier}
+					stop
+				add 0.5 to {_damageMultiplier}
+				set damage to {_baseDamage} * {_damageMultiplier}
+				set {_critBox} to victim.getBoundingBox()
+				set {_critBodyHeight} to {_critBox}.getHeight()
+				set {_critBodyWidthX} to {_critBox}.getWidthX()
+				set {_critBodyWidthZ} to {_critBox}.getWidthZ()
+				set {_critMinX} to {_critBox}.getMinX()
+				set {_critMaxX} to {_critBox}.getMaxX()
+				set {_critMinY} to {_critBox}.getMinY()
+				set {_critMinZ} to {_critBox}.getMinZ()
+				set {_critMaxZ} to {_critBox}.getMaxZ()
+				if {_critBodyHeight} is not set:
+					set {_critBodyHeight} to 1.8
+				if {_critBodyHeight} < 0.25:
+					set {_critBodyHeight} to 0.25
+				if {_critBodyWidthX} is not set:
+					set {_critBodyWidthX} to 0.6
+				if {_critBodyWidthZ} is not set:
+					set {_critBodyWidthZ} to 0.6
+				set {_critBase} to location of victim
+				set {_critExpand} to 0.32
+				set {_critXLow} to {_critMinX} - {_critExpand}
+				set {_critXHigh} to {_critMaxX} + {_critExpand}
+				set {_critZLow} to {_critMinZ} - {_critExpand}
+				set {_critZHigh} to {_critMaxZ} + {_critExpand}
+				loop 48 times:
+					set {_critPoint} to {_critBase}
+					set {_critSide} to random integer between 1 and 4
+					set {_critMargin} to random number between 0.12 and 0.34
+					if {_critSide} is 1:
+						set x-coordinate of {_critPoint} to {_critMinX} - {_critMargin}
+						set z-coordinate of {_critPoint} to random number between {_critZLow} and {_critZHigh}
+					else if {_critSide} is 2:
+						set x-coordinate of {_critPoint} to {_critMaxX} + {_critMargin}
+						set z-coordinate of {_critPoint} to random number between {_critZLow} and {_critZHigh}
+					else if {_critSide} is 3:
+						set z-coordinate of {_critPoint} to {_critMinZ} - {_critMargin}
+						set x-coordinate of {_critPoint} to random number between {_critXLow} and {_critXHigh}
+					else:
+						set z-coordinate of {_critPoint} to {_critMaxZ} + {_critMargin}
+						set x-coordinate of {_critPoint} to random number between {_critXLow} and {_critXHigh}
+					set y-coordinate of {_critPoint} to {_critMinY}
+					set {_critHeightPart} to random number between 0.04 and 1.02
+					add ({_critBodyHeight} * {_critHeightPart}) to y-coordinate of {_critPoint}
+					draw 1 crit particles with an extra value of 0.00001 at {_critPoint}
+				play sound "entity.player.attack.crit" with volume 1 and pitch 1.06 at victim
+			else:
+				if {_damageMultiplier} > 1:
+					set damage to {_baseDamage} * {_damageMultiplier}
+
+function drawBloodSawAura(loc: location, spin: number, charged: boolean, facing: vector):
+	set {_sawParticleItem} to command block with custom model data 22
+	set {_facing} to {_facing}
+	set y-coordinate of {_facing} to 0
+	if vector length of {_facing} < 0.01:
+		set {_facing} to vector(0, 0, 1)
+	else:
+		set vector length of {_facing} to 1
+	set {_leftX} to 0 - (z-coordinate of {_facing})
+	set {_leftZ} to x-coordinate of {_facing}
+
+	set {_mistCount} to 8
+	set {_mistWidth} to 1.00
+	if {_charged} is not true:
+		set {_mistCount} to 15
+		set {_mistWidth} to 1.55
+	loop {_mistCount} times:
+		set {_mist} to {_loc}
+		if {_charged} is not true:
+			add (random number between -0.08 and 0.14) to y-coordinate of {_mist}
+		set {_negativeMistWidth} to 0 - {_mistWidth}
+		set {_mistSide} to random number between {_negativeMistWidth} and {_mistWidth}
+		add ({_leftX} * {_mistSide}) to x-coordinate of {_mist}
+		add ({_leftZ} * {_mistSide}) to z-coordinate of {_mist}
+		set {_mistPush} to 0
+		set {_mistSpeed} to 0
+		if chance of 45%:
+			set {_mistPush} to random number between 0.16 and 0.36
+			set {_mistSpeed} to 0.32
+		else if chance of 55%:
+			set {_mistPush} to random number between 0.09 and 0.16
+			set {_mistSpeed} to 0.16
+		else:
+			draw 0 {_sawParticleItem} item particles with an offset of vector(0, 0, 0) with an extra value of 0 at {_mist}
+		draw 1 redstone block block particles with an extra value of 0.05 at {_mist}
+
+	set {_innerMistCount} to 5
+	set {_innerMistWidth} to 0.62
+	if {_charged} is not true:
+		set {_innerMistCount} to 8
+		set {_innerMistWidth} to 0.88
+	set {_negativeInnerMistWidth} to 0 - {_innerMistWidth}
+	loop {_innerMistCount} times:
+		set {_innerMist} to {_loc}
+		if {_charged} is not true:
+			add (random number between -0.08 and 0.14) to y-coordinate of {_innerMist}
+		set {_innerSide} to random number between {_negativeInnerMistWidth} and {_innerMistWidth}
+		add ({_leftX} * {_innerSide}) to x-coordinate of {_innerMist}
+		add ({_leftZ} * {_innerSide}) to z-coordinate of {_innerMist}
+		set {_innerPush} to 0
+		set {_innerSpeed} to 0
+		if chance of 45%:
+			set {_innerPush} to random number between 0.12 and 0.21
+			set {_innerSpeed} to 0.27
+		else if chance of 55%:
+			set {_innerPush} to random number between 0.009 and 0.022
+			set {_innerSpeed} to 0.013
+		if {_innerPush} is not 0:
+			if chance of 50%:
+				set {_innerPush} to 0 - {_innerPush}
+			draw 0 {_sawParticleItem} item particles with an offset of vector(({_leftX} * {_innerPush}), 0, ({_leftZ} * {_innerPush})) with an extra value of {_innerSpeed} at {_innerMist}
+		else:
+			draw 0 {_sawParticleItem} item particles with an offset of vector(0, 0, 0) with an extra value of 0 at {_innerMist}
+
+	set {_outerMistCount} to 4
+	set {_outerMistWidth} to 1.50
+	if {_charged} is not true:
+		set {_outerMistCount} to 7
+		set {_outerMistWidth} to 2.10
+	loop {_outerMistCount} times:
+		set {_outerMist} to {_loc}
+		if {_charged} is not true:
+			add (random number between -0.08 and 0.14) to y-coordinate of {_outerMist}
+		set {_negativeOuterMistWidth} to 0 - {_outerMistWidth}
+		set {_outerSide} to random number between {_negativeOuterMistWidth} and {_outerMistWidth}
+		add ({_leftX} * {_outerSide}) to x-coordinate of {_outerMist}
+		add ({_leftZ} * {_outerSide}) to z-coordinate of {_outerMist}
+		set {_outerPush} to 0
+		set {_outerSpeed} to 0
+		if chance of 45%:
+			set {_outerPush} to random number between 0.18 and 0.32
+			set {_outerSpeed} to 0.34
+		else if chance of 55%:
+			set {_outerPush} to random number between 0.014 and 0.035
+			set {_outerSpeed} to 0.018
+		if {_outerPush} is not 0:
+			if chance of 50%:
+				set {_outerPush} to 0 - {_outerPush}
+			draw 0 {_sawParticleItem} item particles with an offset of vector(({_leftX} * {_outerPush}), 0, ({_leftZ} * {_outerPush})) with an extra value of {_outerSpeed} at {_outerMist}
+		else:
+			draw 0 {_sawParticleItem} item particles with an offset of vector(0, 0, 0) with an extra value of 0 at {_outerMist}
+
+	if {_charged} is true:
+		loop 10 times:
+			set {_pairedPoint} to {_loc}
+			set {_pairedSide} to random number between -2.15 and 2.15
+			add ({_leftX} * {_pairedSide}) to x-coordinate of {_pairedPoint}
+			add ({_leftZ} * {_pairedSide}) to z-coordinate of {_pairedPoint}
+			draw 1 soul fire flame particles with an extra value of 0 at {_pairedPoint}
+
+function hereticBloodsawArmorDamage(target: player, amount: number):
+	set {_helmet} to helmet of {_target}
+	if {_helmet} is not air:
+		add {_amount} to durability of {_helmet}
+		if durability of {_helmet} >= maximum durability of {_helmet}:
+			set durability of {_helmet} to maximum durability of {_helmet} - 6
+	set {_chest} to chestplate of {_target}
+	if {_chest} is not air:
+		add {_amount} to durability of {_chest}
+		if durability of {_chest} >= maximum durability of {_chest}:
+			set durability of {_chest} to maximum durability of {_chest} - 6
+	set {_legs} to leggings of {_target}
+	if {_legs} is not air:
+		add {_amount} to durability of {_legs}
+		if durability of {_legs} >= maximum durability of {_legs}:
+			set durability of {_legs} to maximum durability of {_legs} - 6
+	set {_boots} to boots of {_target}
+	if {_boots} is not air:
+		add {_amount} to durability of {_boots}
+		if durability of {_boots} >= maximum durability of {_boots}:
+			set durability of {_boots} to maximum durability of {_boots} - 6
+
+function createBloodSawDisplay(loc: location, scale: number) :: entity:
+	set {_item} to command block with custom model data 22
+	spawn item display at {_loc}
+	set {_display} to last spawned entity
+	set item of {_display} to {_item}
+	set item transform of {_display} to no transform
+	set transformation translation of {_display} to vector(0, 0, 0)
+	set transformation scale of {_display} to vector({_scale}, {_scale}, {_scale})
+	set left transformation rotation of {_display} to quaternion(1, 0, 0, 0)
+	set right transformation rotation of {_display} to quaternion(1, 0, 0, 0)
+	set interpolation duration of {_display} to 1 tick
+	set interpolation delay of {_display} to 0 ticks
+	set teleport duration of {_display} to 1 tick
+	return {_display}
+
+function spinBloodSawDisplay(display: entity, baseYaw: number, basePitch: number, spinDegrees: number):
+	if {_display} is not alive:
+		stop
+	set yaw of {_display} to {_baseYaw}
+	set pitch of {_display} to {_basePitch}
+	set left transformation rotation of {_display} to axisAngle({_spinDegrees}, vector(0, 1, 0))
+	set interpolation duration of {_display} to 2 ticks
+	set interpolation delay of {_display} to 0 ticks
+	set teleport duration of {_display} to 1 tick	
+
+function launchBloodSaw(p: player):
+	if mythicIsGem({_p}'s held item, "heretic") is not true:
+		stop
+
+	set {_launch} to {_p}'s eye location
+	set {_direction} to vector in direction of {_p}
+	if vector length of {_direction} < 0.01:
+		set {_direction} to vector(0, 0, 1)
+	else:
+		set vector length of {_direction} to 1
+
+	set {_sawSpeed} to 1.25
+	set {_sawLife} to 120
+	set {_maxBounces} to 4
+	set {_launchVector} to {_direction}
+	set vector length of {_launchVector} to 0.32
+	set {_loc} to {_launch} ~ {_launchVector}
+	subtract 0.26 from y-coordinate of {_loc}
+
+	set {_saw} to createBloodSawDisplay({_loc}, 1.56)
+	if {_saw} is not set:
+		stop
+	set {_sawId} to uuid of {_saw}
+	set {_spawnYaw} to yaw of {_direction}
+	set {_spawnPitch} to pitch of {_direction}
+	spinBloodSawDisplay({_saw}, {_spawnYaw}, {_spawnPitch}, 0)
+	set block light override of {_saw} to 15
+	set sky light override of {_saw} to 15
+
+	add {_sawId} to {HereticActiveSawIds::*}
+	add {_saw} to {HereticActiveSaws::%{_p}%::*}
+	set {HereticSawEntity::%{_sawId}%} to {_saw}
+	set {HereticSawOwner::%{_sawId}%} to {_p}
+	set {HereticSawDirection::%{_sawId}%} to {_direction}
+	set {HereticSawOriginalDirection::%{_sawId}%} to {_direction}
+	set {HereticSawLocation::%{_sawId}%} to {_loc}
+	set {HereticSawLife::%{_sawId}%} to {_sawLife}
+	set {HereticSawBounces::%{_sawId}%} to 0
+	set {HereticSawSpeed::%{_sawId}%} to {_sawSpeed}
+	set {HereticSawMaxBounces::%{_sawId}%} to {_maxBounces}
+	set {HereticSawSpin::%{_sawId}%} to 0
+	set {HereticBloodSawCharged::%{_sawId}%} to false
+	set {HereticLastBloodSaw::%{_p}%} to {_saw}
+	set {HereticLastBloodSawAt::%{_p}%} to now
+
+function cleanupBloodSaw(sawId: text):
+	set {_saw} to {HereticSawEntity::%{_sawId}%}
+	set {_owner} to {HereticSawOwner::%{_sawId}%}
+	if {_owner} is set:
+		remove {_saw} from {HereticActiveSaws::%{_owner}%::*}
+		if {HereticLastBloodSaw::%{_owner}%} is {_saw}:
+			delete {HereticLastBloodSaw::%{_owner}%}
+			delete {HereticLastBloodSawAt::%{_owner}%}
+	remove {_sawId} from {HereticActiveSawIds::*}
+	delete {HereticSawEntity::%{_sawId}%}
+	delete {HereticSawOwner::%{_sawId}%}
+	delete {HereticSawDirection::%{_sawId}%}
+	delete {HereticSawOriginalDirection::%{_sawId}%}
+	delete {HereticSawLocation::%{_sawId}%}
+	delete {HereticSawLife::%{_sawId}%}
+	delete {HereticSawBounces::%{_sawId}%}
+	delete {HereticSawSpeed::%{_sawId}%}
+	delete {HereticSawMaxBounces::%{_sawId}%}
+	delete {HereticSawSpin::%{_sawId}%}
+	delete {HereticBloodSawCharged::%{_sawId}%}
+	delete {HereticBloodSawHitBounce::%{_sawId}%::*}
+	if {_saw} is alive:
+		kill {_saw}
+
+function hereticBloodSawKnockback(target: entity, origin: location, flightDirection: vector, bounce: number):
+	set {_facing} to {_flightDirection}
+	if standard length of {_facing} < 0.01:
+		set {_facing} to vector(0, 0, 1)
+	else:
+		set vector length of {_facing} to 1
+	set {_strength} to 1.20 + ({_bounce} * 0.35)
+	if {_strength} > 2.50:
+		set {_strength} to 2.50
+	set {_forwardX} to x-coordinate of {_facing} * {_strength}
+	set {_forwardZ} to z-coordinate of {_facing} * {_strength}
+	set {_forwardY} to (y-coordinate of {_facing} * {_strength}) + 0.12
+	set velocity of {_target} to vector({_forwardX}, {_forwardY}, {_forwardZ})
+
+function updateBloodSaw(sawId: text):
+	set {_saw} to {HereticSawEntity::%{_sawId}%}
+	if {_saw} is not set:
+		cleanupBloodSaw({_sawId})
+		stop
+	if {_saw} is not alive:
+		cleanupBloodSaw({_sawId})
+		stop
+	set {_owner} to {HereticSawOwner::%{_sawId}%}
+	if {_owner} is not a player:
+		cleanupBloodSaw({_sawId})
+		stop
+	set {_loc} to {HereticSawLocation::%{_sawId}%}
+	set {_direction} to {HereticSawDirection::%{_sawId}%}
+	set {_life} to {HereticSawLife::%{_sawId}%}
+	set {_bounces} to {HereticSawBounces::%{_sawId}%}
+	set {_maxBounces} to {HereticSawMaxBounces::%{_sawId}%}
+	if {_maxBounces} is not set:
+		set {_maxBounces} to 4
+	set {_speed} to {HereticSawSpeed::%{_sawId}%}
+	set {_spin} to {HereticSawSpin::%{_sawId}%}
+	if {_loc} is not set:
+		cleanupBloodSaw({_sawId})
+		stop
+	if {_direction} is not set:
+		cleanupBloodSaw({_sawId})
+		stop
+	if {_life} <= 0:
+		cleanupBloodSaw({_sawId})
+		stop
+
+	set {_microStep} to {_speed} / 12
+	set {_fountainTriggered} to false
+	loop 12 times:
+		set {_stepLoc} to {_loc} ~ ({_direction} * {_microStep})
+		set {_hitX} to false
+		set {_hitY} to false
+		set {_hitZ} to false
+		set {_test} to {_loc}
+		add x-coordinate of {_direction} * {_microStep} to x-coordinate of {_test}
+		set {_blockCheckX} to floor(x-coordinate of {_test})
+		set {_blockCheckY} to floor(y-coordinate of {_test})
+		set {_blockCheckZ} to floor(z-coordinate of {_test})
+		set {_blockCheckKey} to "%{_blockCheckX}%:%{_blockCheckY}%:%{_blockCheckZ}%"
+		if {_solidCache::%{_blockCheckKey}%} is not set:
+			if block at {_test} is solid:
+				set {_solidCache::%{_blockCheckKey}%} to true
+			else:
+				set {_solidCache::%{_blockCheckKey}%} to false
+		if {_solidCache::%{_blockCheckKey}%} is true:
+			set {_hitX} to true
+		set {_test} to {_loc}
+		add y-coordinate of {_direction} * {_microStep} to y-coordinate of {_test}
+		set {_blockCheckX} to floor(x-coordinate of {_test})
+		set {_blockCheckY} to floor(y-coordinate of {_test})
+		set {_blockCheckZ} to floor(z-coordinate of {_test})
+		set {_blockCheckKey} to "%{_blockCheckX}%:%{_blockCheckY}%:%{_blockCheckZ}%"
+		if {_solidCache::%{_blockCheckKey}%} is not set:
+			if block at {_test} is solid:
+				set {_solidCache::%{_blockCheckKey}%} to true
+			else:
+				set {_solidCache::%{_blockCheckKey}%} to false
+		if {_solidCache::%{_blockCheckKey}%} is true:
+			set {_hitY} to true
+		set {_test} to {_loc}
+		add z-coordinate of {_direction} * {_microStep} to z-coordinate of {_test}
+		set {_blockCheckX} to floor(x-coordinate of {_test})
+		set {_blockCheckY} to floor(y-coordinate of {_test})
+		set {_blockCheckZ} to floor(z-coordinate of {_test})
+		set {_blockCheckKey} to "%{_blockCheckX}%:%{_blockCheckY}%:%{_blockCheckZ}%"
+		if {_solidCache::%{_blockCheckKey}%} is not set:
+			if block at {_test} is solid:
+				set {_solidCache::%{_blockCheckKey}%} to true
+			else:
+				set {_solidCache::%{_blockCheckKey}%} to false
+		if {_solidCache::%{_blockCheckKey}%} is true:
+			set {_hitZ} to true
+
+		set {_blockCheckX} to floor(x-coordinate of {_stepLoc})
+		set {_blockCheckY} to floor(y-coordinate of {_stepLoc})
+		set {_blockCheckZ} to floor(z-coordinate of {_stepLoc})
+		set {_blockCheckKey} to "%{_blockCheckX}%:%{_blockCheckY}%:%{_blockCheckZ}%"
+		if {_solidCache::%{_blockCheckKey}%} is not set:
+			if block at {_stepLoc} is solid:
+				set {_solidCache::%{_blockCheckKey}%} to true
+			else:
+				set {_solidCache::%{_blockCheckKey}%} to false
+		if {_solidCache::%{_blockCheckKey}%} is true:
+			if abs(x-coordinate of {_direction}) >= abs(y-coordinate of {_direction}):
+				if abs(x-coordinate of {_direction}) >= abs(z-coordinate of {_direction}):
+					set {_hitX} to true
+				else:
+					set {_hitZ} to true
+			else:
+				if abs(y-coordinate of {_direction}) >= abs(z-coordinate of {_direction}):
+					set {_hitY} to true
+				else:
+					set {_hitZ} to true
+
+		set {_test} to {_stepLoc}
+		add 0.30 to x-coordinate of {_test}
+		set {_blockCheckX} to floor(x-coordinate of {_test})
+		set {_blockCheckY} to floor(y-coordinate of {_test})
+		set {_blockCheckZ} to floor(z-coordinate of {_test})
+		set {_blockCheckKey} to "%{_blockCheckX}%:%{_blockCheckY}%:%{_blockCheckZ}%"
+		if {_solidCache::%{_blockCheckKey}%} is not set:
+			if block at {_test} is solid:
+				set {_solidCache::%{_blockCheckKey}%} to true
+			else:
+				set {_solidCache::%{_blockCheckKey}%} to false
+		if {_solidCache::%{_blockCheckKey}%} is true:
+			set {_hitX} to true
+		set {_test} to {_stepLoc}
+		subtract 0.30 from x-coordinate of {_test}
+		set {_blockCheckX} to floor(x-coordinate of {_test})
+		set {_blockCheckY} to floor(y-coordinate of {_test})
+		set {_blockCheckZ} to floor(z-coordinate of {_test})
+		set {_blockCheckKey} to "%{_blockCheckX}%:%{_blockCheckY}%:%{_blockCheckZ}%"
+		if {_solidCache::%{_blockCheckKey}%} is not set:
+			if block at {_test} is solid:
+				set {_solidCache::%{_blockCheckKey}%} to true
+			else:
+				set {_solidCache::%{_blockCheckKey}%} to false
+		if {_solidCache::%{_blockCheckKey}%} is true:
+			set {_hitX} to true
+		set {_test} to {_stepLoc}
+		add 0.30 to z-coordinate of {_test}
+		set {_blockCheckX} to floor(x-coordinate of {_test})
+		set {_blockCheckY} to floor(y-coordinate of {_test})
+		set {_blockCheckZ} to floor(z-coordinate of {_test})
+		set {_blockCheckKey} to "%{_blockCheckX}%:%{_blockCheckY}%:%{_blockCheckZ}%"
+		if {_solidCache::%{_blockCheckKey}%} is not set:
+			if block at {_test} is solid:
+				set {_solidCache::%{_blockCheckKey}%} to true
+			else:
+				set {_solidCache::%{_blockCheckKey}%} to false
+		if {_solidCache::%{_blockCheckKey}%} is true:
+			set {_hitZ} to true
+		set {_test} to {_stepLoc}
+		subtract 0.30 from z-coordinate of {_test}
+		set {_blockCheckX} to floor(x-coordinate of {_test})
+		set {_blockCheckY} to floor(y-coordinate of {_test})
+		set {_blockCheckZ} to floor(z-coordinate of {_test})
+		set {_blockCheckKey} to "%{_blockCheckX}%:%{_blockCheckY}%:%{_blockCheckZ}%"
+		if {_solidCache::%{_blockCheckKey}%} is not set:
+			if block at {_test} is solid:
+				set {_solidCache::%{_blockCheckKey}%} to true
+			else:
+				set {_solidCache::%{_blockCheckKey}%} to false
+		if {_solidCache::%{_blockCheckKey}%} is true:
+			set {_hitZ} to true
+		set {_test} to {_stepLoc}
+		add 0.22 to y-coordinate of {_test}
+		set {_blockCheckX} to floor(x-coordinate of {_test})
+		set {_blockCheckY} to floor(y-coordinate of {_test})
+		set {_blockCheckZ} to floor(z-coordinate of {_test})
+		set {_blockCheckKey} to "%{_blockCheckX}%:%{_blockCheckY}%:%{_blockCheckZ}%"
+		if {_solidCache::%{_blockCheckKey}%} is not set:
+			if block at {_test} is solid:
+				set {_solidCache::%{_blockCheckKey}%} to true
+			else:
+				set {_solidCache::%{_blockCheckKey}%} to false
+		if {_solidCache::%{_blockCheckKey}%} is true:
+			set {_hitY} to true
+		set {_test} to {_stepLoc}
+		subtract 0.22 from y-coordinate of {_test}
+		set {_blockCheckX} to floor(x-coordinate of {_test})
+		set {_blockCheckY} to floor(y-coordinate of {_test})
+		set {_blockCheckZ} to floor(z-coordinate of {_test})
+		set {_blockCheckKey} to "%{_blockCheckX}%:%{_blockCheckY}%:%{_blockCheckZ}%"
+		if {_solidCache::%{_blockCheckKey}%} is not set:
+			if block at {_test} is solid:
+				set {_solidCache::%{_blockCheckKey}%} to true
+			else:
+				set {_solidCache::%{_blockCheckKey}%} to false
+		if {_solidCache::%{_blockCheckKey}%} is true:
+			set {_hitY} to true
+
+		set {_hitBlock} to false
+		if {_hitX} is true:
+			set {_hitBlock} to true
+		if {_hitY} is true:
+			set {_hitBlock} to true
+		if {_hitZ} is true:
+			set {_hitBlock} to true
+		if {_hitBlock} is true:
+			set {_bounceImpactLoc} to {_stepLoc}
+			if {_bounces} >= {_maxBounces}:
+				cleanupBloodSaw({_sawId})
+				set {_bounceLimitReached} to true
+				stop loop
+			if {_hitX} is true:
+				set x-coordinate of {_direction} to 0 - x-coordinate of {_direction}
+			if {_hitY} is true:
+				set y-coordinate of {_direction} to 0 - y-coordinate of {_direction}
+			if {_hitZ} is true:
+				set z-coordinate of {_direction} to 0 - z-coordinate of {_direction}
+			set vector length of {_direction} to 1
+			if {HereticBloodSawCharged::%{_sawId}%} is not true:
+				play sound "bliss:strength.fracture.impact" with volume 0.6 and pitch 1 at {_saw}
+				loop 26 times:
+					set {_bounceFlame} to a soul fire flame particle
+					set particle count of {_bounceFlame} to 0
+					set particle offset of {_bounceFlame} to vector((random number between -0.55 and 0.55), (random number between -0.45 and 0.55), (random number between -0.55 and 0.55))
+					set particle speed of {_bounceFlame} to 0.30
+					draw {_bounceFlame} at {_bounceImpactLoc}
+			add 1 to {_bounces}
+			set {_speed} to min(1.48, {_speed} + 0.005)
+			set {HereticSawBounces::%{_sawId}%} to {_bounces}
+			set {HereticSawSpeed::%{_sawId}%} to {_speed}
+			set {HereticSawDirection::%{_sawId}%} to {_direction}
+			set {_bounceYaw} to yaw of {_direction}
+			set {_bouncePitch} to pitch of {_direction}
+			spinBloodSawDisplay({_saw}, {_bounceYaw}, {_bouncePitch}, {_spin})
+			set {_loc} to {_loc} ~ ({_direction} * 0.10)
+			if {HereticBloodSawCharged::%{_sawId}%} is true:
+				if {HereticFountainArmed::%uuid of {_owner}%} is true:
+					if hereticStartFountain({_owner}, {_loc}, false) is true:
+						burstBloodSawImpact({_loc})
+						set {_fountainTriggered} to true
+						delete {HereticFountainArmed::%uuid of {_owner}%}
+						stop loop
+			delete {HereticBloodSawHitBounce::%{_sawId}%::*}
+		else:
+			set {_loc} to {_stepLoc}
+
+	if {_fountainTriggered} is true:
+		cleanupBloodSaw({_sawId})
+		stop
+	if {_bounceLimitReached} is true:
+		stop
+
+	if {_saw} is not alive:
+		cleanupBloodSaw({_sawId})
+		stop
+	set {_segmentCenter} to {_loc} ~ ({_direction} * ({_microStep} * 2))
+	loop living entities in radius 2.15 around {_segmentCenter}:
+		if {_saw} is not alive:
+			stop loop
+		if loop-entity is not {_owner}:
+			if loop-entity is not {_saw}:
+				if loop-entity is a player:
+					if hereticCanAffect({_owner}, loop-entity) is not true:
+						continue
+				if {_saw} is not alive:
+					stop loop
+				set {_targetId} to "%{_sawId}%::%uuid of loop-entity%"
+				if {HereticBloodSawHitBounce::%{_targetId}%} is not {_bounces}:
+					set {HereticBloodSawHitBounce::%{_targetId}%} to {_bounces}
+					if {_saw} is alive:
+						damage loop-entity by 9
+						hereticBloodSawKnockback(loop-entity, {_loc}, {_direction}, {_bounces})
+					else:
+						stop loop
+					if {HereticBloodSawCharged::%{_sawId}%} is true:
+						set {_impactPoint} to location of loop-entity
+						if {HereticFountainArmed::%uuid of {_owner}%} is true:
+							if hereticStartFountain({_owner}, {_impactPoint}, false) is true:
+								burstBloodSawImpact({_impactPoint})
+								set {_fountainTriggered} to true
+								delete {HereticFountainArmed::%uuid of {_owner}%}
+								stop loop
+				if {_fountainTriggered} is true:
+					stop loop
+
+	if {_fountainTriggered} is true:
+		cleanupBloodSaw({_sawId})
+		stop
+
+	set {_spin} to {_spin} + 150
+	if {_spin} >= 360:
+		subtract 360 from {_spin}
+	set {HereticSawSpin::%{_sawId}%} to {_spin}
+	set {HereticSawDirection::%{_sawId}%} to {_direction}
+	set {HereticSawLocation::%{_sawId}%} to {_loc}
+	set {HereticSawLife::%{_sawId}%} to {_life} - 1
+	play sound "bliss.bloodsaw" with volume 0.1 and pitch 1 at {_saw}			
+	set {_baseYaw} to yaw of {_direction}
+	set {_basePitch} to pitch of {_direction}
+	teleport {_saw} to {_loc}
+	spinBloodSawDisplay({_saw}, {_baseYaw}, {_basePitch}, {_spin})
+	drawBloodSawAura({_loc}, {_spin}, {HereticBloodSawCharged::%{_sawId}%}, {HereticSawOriginalDirection::%{_sawId}%})
+every 1 tick:
+	if {HereticActiveSawIds::*} is not set:
+		stop
+	set {_activeSawSnapshot::*} to {HereticActiveSawIds::*}
+	loop {_activeSawSnapshot::*}:
+		set {_activeSaw} to {HereticSawEntity::%loop-value%}
+		if {_activeSaw} is set:
+			if {_activeSaw} is alive:
+				updateBloodSaw(loop-value)				
+			else:
+				cleanupBloodSaw(loop-value)
+		else:
+			cleanupBloodSaw(loop-value)
+
+function drawFountainCore(owner: player, ground: location, spin: number, sub: number):
+	set {_frame} to ({_spin} / 15) * 5
+	add {_sub} to {_frame}
+	set {_keep} to 1
+	if {_spin} > 195:
+		set {_keep} to (255 - {_spin}) / 60
+	loop 20 times:
+		set {_r} to 1.25 * ((random number between 0 and 1) ^ 0.5)
+		set {_yaw} to random number between 0 and 360
+		set {_pitch} to random number between 0 and 90
+		set {_v} to spherical vector with radius {_r}, yaw {_yaw} and pitch {_pitch}
+		set {_loc} to {_ground} ~ vector(x component of {_v}, abs(y component of {_v}) * 0.72, z component of {_v})
+		if chance of {_keep}:
+			make 1 of dust_color_transition using dustTransition(rgb(150, 10, 12), rgb(80, 0, 0), 1.1) at {_loc} with extra 0
+
+function renderHereticFountainHelixFrame(ground: location, frame: number):
+	set {_cycle} to mod({_frame}, 20)
+	if {_cycle} >= 16:
+		stop
+
+	set {_front} to 10.0 * (({_cycle} + 1) / 16)
+	set {_sectionStart} to max(0, {_front} - 1.35)
+
+	loop all players in radius 48 around {_ground}:
+		set {_viewer} to loop-player
+		set {_eye} to eye location of {_viewer}
+		set {_dx} to (x-coordinate of {_eye}) - (x-coordinate of {_ground})
+		set {_dz} to (z-coordinate of {_eye}) - (z-coordinate of {_ground})
+		set {_horizontalLength} to sqrt(({_dx} * {_dx}) + ({_dz} * {_dz}))
+		if {_horizontalLength} <= 0.001:
+			set {_viewerYaw} to yaw of {_viewer}
+			set {_rightX} to cos({_viewerYaw})
+			set {_rightZ} to sin({_viewerYaw})
+		else:
+			set {_rightX} to {_dz} / {_horizontalLength}
+			set {_rightZ} to (0 - {_dx}) / {_horizontalLength}
+
+		set {_h} to floor({_sectionStart} / 0.18) * 0.18
+		while {_h} <= {_front}:
+			if {_h} < 0.73:
+				set {_spread} to 0.54
+			else if {_h} < 2.43:
+				set {_progress} to ({_h} - 0.73) / 1.70
+				set {_length} to 1.70
+				set {_v0} to 0.54
+				set {_m0} to 0
+				set {_v1} to 0
+				set {_m1} to -0.36
+			else if {_h} < 5.27:
+				set {_progress} to ({_h} - 2.43) / 2.84
+				set {_length} to 2.84
+				set {_v0} to 0
+				set {_m0} to -0.36
+				set {_v1} to -0.72
+				set {_m1} to 0
+			else if {_h} < 8.43:
+				set {_progress} to ({_h} - 5.27) / 3.16
+				set {_length} to 3.16
+				set {_v0} to -0.72
+				set {_m0} to 0
+				set {_v1} to 0
+				set {_m1} to 0.36
+			else:
+				set {_progress} to ({_h} - 8.43) / 1.17
+				set {_length} to 1.17
+				set {_v0} to 0
+				set {_m0} to 0.36
+				set {_v1} to 0.54
+				set {_m1} to 0
+
+			if {_h} >= 0.73:
+				set {_t2} to {_progress} * {_progress}
+				set {_t3} to {_t2} * {_progress}
+				set {_spread} to (((2 * {_t3} - 3 * {_t2} + 1) * {_v0}) + (({_t3} - 2 * {_t2} + {_progress}) * ({_length} * {_m0})) + ((-2 * {_t3} + 3 * {_t2}) * {_v1}) + (({_t3} - {_t2}) * ({_length} * {_m1}))) * 1
+
+			loop 4 times:
+				set {_strand} to loop-number - 1
+				if {_strand} is 0:
+					set {_sideX} to -1
+				else if {_strand} is 1:
+					set {_sideX} to 1
+				else if {_strand} is 2:
+					set {_sideX} to 1
+				else:
+					set {_sideX} to -1
+
+				set {_localX} to {_sideX} * {_spread}
+				set {_heightOffset} to {_h} + 0.15
+				set {_offsetX} to {_rightX} * {_localX}
+				set {_offsetZ} to {_rightZ} * {_localX}
+				set {_flamePoint} to {_ground} ~ vector({_offsetX}, {_heightOffset}, {_offsetZ})
+
+				set {_flameParticle} to a soul fire flame particle
+				set particle count of {_flameParticle} to 0
+				if {_strand} < 2:
+					set particle offset of {_flameParticle} to vector(0, -1.24, 0)
+				else:
+					set particle offset of {_flameParticle} to vector(0, 1.24, 0)
+				set particle speed of {_flameParticle} to 0.09
+				draw {_flameParticle} at {_flamePoint} for {_viewer}
+
+			set {_centerDustHeight} to {_h} + 0.15
+			set {_centerDustPoint} to {_ground} ~ vector(0, {_centerDustHeight}, 0)
+			draw 1 redstone block block particles with an extra value of 0 at {_centerDustPoint} for {_viewer}
+			add 0.18 to {_h}
+			
+function drawFountainShockwave(ground: location, frame: number):
+	if {_frame} < 0:
+		stop
+	if {_frame} >= 18:
+		stop
+
+	set {_top} to location 9.6 meters above {_ground}
+	set {_p} to {_frame} / 17
+	set {_radius} to 0.55 + (6.05 * {_p})
+	set {_radialWave} to {_radius} * 0.06
+	set {_verticalWave} to 1.12
+	set {_secondaryVertical} to {_verticalWave} * 0.08
+	set {_tertiaryVertical} to {_verticalWave} * 0.025
+
+	if {_frame} is 0:
+		set {_flashWhite} to rgb(255, 255, 255)
+		draw 2 {_flashWhite} flash particles at {_top}
+
+	loop 240 times:
+		set {_deg} to (loop-number - 1) * (360 / 240)
+		set {_fiveWave} to sin({_deg} * 6) * {_radialWave}
+		set {_softWave} to sin(({_deg} * 12) + 18) * ({_radialWave} * 0.03)
+		set {_r} to {_radius} + {_fiveWave} + {_softWave}
+		if {_r} < 0.05:
+			set {_r} to 0.05
+		if {_r} > 6.6:
+			set {_r} to 6.6
+
+		set {_off} to spherical vector with radius {_r}, yaw {_deg} and pitch 0
+		set {_at} to {_top} ~ {_off}
+		set {_verticalA} to sin({_deg} * 6) * {_verticalWave}
+		set {_verticalB} to sin(({_deg} * 12) + 18) * {_secondaryVertical}
+		set {_verticalC} to cos(({_deg} * 18) - 12) * {_tertiaryVertical}
+		add {_verticalA} + {_verticalB} + {_verticalC} to y-coordinate of {_at}
+
+		make 1 of dust using dustOption(rgb(76, 0, 0), 1.20) at {_at} with extra 0
+
+function burstBloodSawImpact(loc: location):
+	set {_burstBase} to {_loc}
+	add 0.08 to y-coordinate of {_burstBase}
+	play sound "entity.firework_rocket.blast" with volume 0.08 and pitch 1.0 at {_burstBase}
+	play sound "block.amethyst_block.chime" with volume 0.8 and pitch 1.55 at {_burstBase}
+	set {_effectBuilder} to FireworkEffect.builder()
+	{_effectBuilder}.with(FireworkShape.BALL)
+	{_effectBuilder}.withColor(BukkitColor.fromRGB(255, 0, 0))
+	{_effectBuilder}.withFade(BukkitColor.fromRGB(115, 0, 0))
+	set {_redBurstEffect} to {_effectBuilder}.build()
+	spawn a firework at {_burstBase}
+	set {_redBurstRocket} to last spawned entity
+	if {_redBurstRocket} is not set:
+		stop
+	set {_redBurstMeta} to {_redBurstRocket}.getFireworkMeta()
+	{_redBurstMeta}.addEffect({_redBurstEffect})
+	{_redBurstMeta}.addEffect({_redBurstEffect})
+	{_redBurstMeta}.addEffect({_redBurstEffect})
+	{_redBurstMeta}.addEffect({_redBurstEffect})
+	{_redBurstMeta}.setPower(0)
+	{_redBurstRocket}.setFireworkMeta({_redBurstMeta})
+	{_redBurstRocket}.setGravity(false)
+	set velocity of {_redBurstRocket} to vector(0, 0, 0)
+	make {_redBurstRocket} silent
+	{_redBurstRocket}.detonate()
+
+function drawFountainFlames(anchor: location, frame: number):
+	loop 3 times:
+		set {_radius} to random number between 2.75 and 4.85
+		set {_angle} to random number between 0 and 360
+		set {_height} to random number between 1.00 and 3.85
+		set {_point} to {_anchor}
+		add cos({_angle}) * {_radius} to x-coordinate of {_point}
+		add {_height} to y-coordinate of {_point}
+		add sin({_angle}) * {_radius} to z-coordinate of {_point}
+		set {_inward} to normalized vector from {_point} to {_anchor}
+		set vector length of {_inward} to 0.46
+		set {_flameParticle} to a small flame particle
+		set particle count of {_flameParticle} to 0
+		set particle offset of {_flameParticle} to {_inward}
+		set particle speed of {_flameParticle} to 0.36
+		draw {_flameParticle} at {_point}
+
+function cleanupFountainProjectile(ownerId: text, targetId: text):
+	set {_projectile} to {HereticFountainThrowProjectile::%{_ownerId}%::%{_targetId}%}
+	if {_projectile} is set:
+		if {_projectile} is alive:
+			kill {_projectile}
+	delete {HereticFountainThrowProjectile::%{_ownerId}%::%{_targetId}%}
+	delete {HereticFountainThrowFrame::%{_ownerId}%::%{_targetId}%}
+
+function drawBloodThrow(owner: player, origin: location, target: player, frame: number):
+	if {_target} is not online:
+		stop
+	if {_frame} < 1:
+		stop
+	if {_frame} > 5:
+		set {_frame} to 5
+
+	set {_ownerId} to "%uuid of {_owner}%"
+	set {_targetId} to "%uuid of {_target}%"
+	set {_from} to {_origin}
+	add 0.18 to y-coordinate of {_from}
+	set {_to} to location 0.82 meters above {_target}
+	if world of {_from} is not world of {_to}:
+		cleanupFountainProjectile({_ownerId}, {_targetId})
+		stop
+
+	set {_progress} to ({_frame} - 1) / 4
+	if {_progress} < 0:
+		set {_progress} to 0
+	if {_progress} > 1:
+		set {_progress} to 1
+
+	set {_dx} to (x-coordinate of {_to}) - (x-coordinate of {_from})
+	set {_dy} to (y-coordinate of {_to}) - (y-coordinate of {_from})
+	set {_dz} to (z-coordinate of {_to}) - (z-coordinate of {_from})
+	set {_arc} to 5.2 * {_progress} * (1 - {_progress})
+	set {_headX} to (x-coordinate of {_from}) + ({_dx} * {_progress})
+	set {_headY} to (y-coordinate of {_from}) + ({_dy} * {_progress}) + {_arc}
+	set {_headZ} to (z-coordinate of {_from}) + ({_dz} * {_progress})
+	set {_head} to location({_headX}, {_headY}, {_headZ}, world of {_from})
+
+	set {_carrier} to {HereticFountainThrowProjectile::%{_ownerId}%::%{_targetId}%}
+	if {_carrier} is not set:
+		spawn armor stand at {_head}
+		set {_carrier} to last spawned entity
+		set visibility of {_carrier} to false
+		set marker property of {_carrier} to true
+		set small property of {_carrier} to true
+		set gravity of {_carrier} to false
+		make {_carrier} silent
+		make {_carrier} invulnerable
+		set {HereticFountainThrowProjectile::%{_ownerId}%::%{_targetId}%} to {_carrier}
+	else:
+		if {_carrier} is not alive:
+			spawn armor stand at {_head}
+			set {_carrier} to last spawned entity
+			set visibility of {_carrier} to false
+			set marker property of {_carrier} to true
+			set small property of {_carrier} to true
+			set gravity of {_carrier} to false
+			make {_carrier} silent
+			make {_carrier} invulnerable
+			set {HereticFountainThrowProjectile::%{_ownerId}%::%{_targetId}%} to {_carrier}
+	teleport {_carrier} to {_head}
+
+	set {_bloodDust} to rgb(148, 8, 20) dust particle of size 1.16
+	set particle distribution of {_bloodDust} to vector(0.07, 0.07, 0.07)
+
+	if {_frame} is 1:
+		draw 12 of {_bloodDust} at {_from}
+
+	draw 8 of {_bloodDust} at {_head}
+
+	loop 20 times:
+		set {_tailProgress} to {_progress} - (loop-number * 0.05)
+		if {_tailProgress} >= 0:
+			set {_tailArc} to 5.2 * {_tailProgress} * (1 - {_tailProgress})
+			set {_tailX} to (x-coordinate of {_from}) + ({_dx} * {_tailProgress})
+			set {_tailY} to (y-coordinate of {_from}) + ({_dy} * {_tailProgress}) + {_tailArc}
+			set {_tailZ} to (z-coordinate of {_from}) + ({_dz} * {_tailProgress})
+			set {_tailLoc} to location({_tailX}, {_tailY}, {_tailZ}, world of {_from})
+			draw 2 of {_bloodDust} at {_tailLoc}
+
+	if {_frame} is 5:
+		draw 12 of {_bloodDust} at {_to}
+
+function hereticStartFountain(owner: player, impact: location, snapGround: boolean) :: boolean:
+	if {_snapGround} is true:
+		set {_finalImpact} to HereticGround({_impact})
+	else:
+		set {_finalImpact} to {_impact}
+
+	set {_ownerId} to uuid of {_owner}
+	set {_oldBurstRocket} to {HereticFountainBurstRocket::%{_ownerId}%}
+	if {_oldBurstRocket} is alive:
+		kill {_oldBurstRocket}
+	delete {HereticFountainBurstRocket::%{_ownerId}%}
+	loop {HereticFountainThrowProjectile::%{_ownerId}%::*}:
+		set {_oldThrowProjectile} to loop-value-1
+		if {_oldThrowProjectile} is set:
+			if {_oldThrowProjectile} is alive:
+				kill {_oldThrowProjectile}
+	delete {HereticFountainThrowProjectile::%{_ownerId}%::*}
+	delete {HereticFountainThrowFrame::%{_ownerId}%::*}
+	clear {HereticFountainWaveAges::%{_owner}%::*}
+	delete {HereticFountainCoreSpin::%{_owner}%}
+	set {HereticFountainState::%{_owner}%} to true
+	if {_snapGround} is true:
+		set {Heretic.cooldown3::%{_owner}%} to true
+		actionbarCooldownReset({_owner}, 25)
+		set {HereticSec3.%{_owner}%} to 25
+		set {HereticMin3.%{_owner}%} to 0
+	if {_snapGround} is true:
+		set {HereticFountainGround::%{_owner}%} to {_finalImpact}
+	else:
+		set {HereticFountainGround::%{_owner}%} to HereticGround({_finalImpact})
+	set {HereticFountainAge::%{_owner}%} to 0
+	set {HereticFountainImpact::%{_owner}%} to {_finalImpact}
+
+	spawn armor stand at {_finalImpact}
+	set {_fountain} to last spawned entity
+	set visibility of {_fountain} to false
+	set marker property of {_fountain} to true
+	set small property of {_fountain} to true
+	set gravity of {_fountain} to false
+	make {_fountain} silent
+	make {_fountain} invulnerable
+	add "heretic-fountain" to scoreboard tags of {_fountain}
+	set {-HereticFountain::%{_owner}%} to {_fountain}
+	if {HereticFountainOwners::*} does not contain {_owner}:
+		add {_owner} to {HereticFountainOwners::*}
+
+	return true
+
+function createHereticFountain(owner: player, impact: location) :: boolean:
+	if {Heretic.cooldown3::%{_owner}%} is true:
+		return false
+	set {_started} to hereticStartFountain({_owner}, {_impact}, true)
+	return {_started}
+
+every 1 tick:
+	if {HereticFountainOwners::*} is not set:
+		stop
+	set {_fountainOwnerSnapshot::*} to {HereticFountainOwners::*}
+	loop {_fountainOwnerSnapshot::*}:
+		set {_owner} to loop-value
+		if {_owner} is a player:
+			set {_ownerUuid} to uuid of {_owner}
+			set {_fountain} to {-HereticFountain::%{_owner}%}
+			set {_age} to {HereticFountainAge::%{_owner}%}
+			set {_impact} to {HereticFountainImpact::%{_owner}%}
+			if {_fountain} is not set:
+				remove {_owner} from {HereticFountainOwners::*}
+				continue
+			if {_impact} is not set:
+				remove {_owner} from {HereticFountainOwners::*}
+				continue
+			if {_age} is not set:
+				set {_age} to 0
+
+			set {_bloodSourceGround} to {HereticFountainGround::%{_owner}%}
+			if {_bloodSourceGround} is not set:
+				set {_bloodSourceGround} to HereticGround({_impact})
+				set {HereticFountainGround::%{_owner}%} to {_bloodSourceGround}
+
+			set {_pendingBurstRocket} to {HereticFountainBurstRocket::%{_ownerUuid}%}
+			if {_pendingBurstRocket} is set:
+				if {_pendingBurstRocket} is alive:
+					{_pendingBurstRocket}.detonate()
+				delete {HereticFountainBurstRocket::%{_ownerUuid}%}
+
+			if {_age} >= 300:
+				if {_fountain} is alive:
+					kill {_fountain}
+				delete {-HereticFountain::%{_owner}%}
+				delete {HereticFountainState::%{_owner}%}
+				loop {HereticFountainThrowProjectile::%{_ownerUuid}%::*}:
+					set {_oldThrowProjectile} to loop-value-1
+					if {_oldThrowProjectile} is set:
+						if {_oldThrowProjectile} is alive:
+							kill {_oldThrowProjectile}
+				delete {HereticFountainThrowProjectile::%{_ownerUuid}%::*}
+				delete {HereticFountainThrowFrame::%{_ownerUuid}%::*}
+				delete {HereticFountainThrowTargets::%{_ownerUuid}%::*}
+				delete {HereticFountainGround::%{_owner}%}
+				delete {HereticFountainAge::%{_owner}%}
+				delete {HereticFountainImpact::%{_owner}%}
+				delete {HereticFountainBurstRocket::%{_ownerUuid}%}
+				delete {HereticFountainBurstAngle::%{_ownerUuid}%::*}
+				delete {HereticFountainBurstDistance::%{_ownerUuid}%::*}
+				delete {HereticFountainBurstRise::%{_ownerUuid}%::*}
+				delete {HereticFountainWaveAges::%{_owner}%::*}
+				delete {HereticFountainCoreSpin::%{_owner}%}
+				remove {_owner} from {HereticFountainOwners::*}
+				continue
+
+			set {_t} to {_age}
+			if {_t} >= 24:
+
+				if mod({_t} - 24, 10) is 0:
+					set {_pulse} to (({_t} - 24) / 10) + 1
+					if {_pulse} < 20:
+						set {_spin} to {_pulse} * 15
+						set {HereticFountainCoreSpin::%{_owner}%} to {_spin}
+						delete {HereticFountainCoreFinishedAge::%{_owner}%}
+
+				set {_coreAge} to mod({_t} - 24, 10)
+				if mod({_coreAge}, 2) is 0:
+					set {_coreSpin} to {HereticFountainCoreSpin::%{_owner}%}
+					if {_coreSpin} is set:
+						set {_coreSub} to {_coreAge} / 2
+						drawFountainCore({_owner}, {_bloodSourceGround}, {_coreSpin}, {_coreSub})
+
+				set {_helixFrame} to mod({_t} - 24, 20)
+				if {_helixFrame} is 0:
+					play sound "entity.ghast.warn" with volume 1 and pitch 1.16 at {_impact}
+					play sound "block.respawn_anchor.deplete" with volume 1 and pitch 1.36 at {_impact}
+					play sound "entity.ghast.shoot" with volume 1 and pitch 1.86 at {_impact}
+					play sound "entity.guardian.hurt" with volume 0.4 and pitch 1.0 at {_impact}
+				renderHereticFountainHelixFrame({_bloodSourceGround}, {_helixFrame})
+				if mod({_t}, 4) is 0:
+					drawFountainFlames(location of {_fountain}, {_t})
+
+			loop 8 times:
+				set {_ambientAngle} to random number between 0 and 360
+				set {_ambientRadius} to 5.5 * ((random number between 0 and 1) ^ 0.5)
+				set {_ambientPoint} to {_bloodSourceGround}
+				add cos({_ambientAngle}) * {_ambientRadius} to x-coordinate of {_ambientPoint}
+				add 0.04 to y-coordinate of {_ambientPoint}
+				add sin({_ambientAngle}) * {_ambientRadius} to z-coordinate of {_ambientPoint}
+				set {_ambientShade} to random integer between 1 and 4
+				if {_ambientShade} is 1:
+					set {_ambientColor} to rgb(135, 0, 7)
+				else if {_ambientShade} is 2:
+					set {_ambientColor} to rgb(198, 0, 12)
+				else if {_ambientShade} is 3:
+					set {_ambientColor} to rgb(255, 12, 24)
+				else:
+					set {_ambientColor} to rgb(255, 72, 83)
+				draw 1 {_ambientColor} dust particles of size 1.1 with an extra value of 0 at {_ambientPoint}
+				chance of 12%:
+					set {_ambientMyceliumPoint} to {_bloodSourceGround}
+					set {_sporeOffset} to spherical vector with radius (random number between 0.2 and 6), yaw (random number between 0 and 360) and pitch 0
+					set {_ambientMyceliumPoint} to {_ambientMyceliumPoint} ~ {_sporeOffset}
+					set {_ambientMycelium} to a crimson spore particle
+					set particle count of {_ambientMycelium} to 0
+					set particle offset of {_ambientMycelium} to vector(0, 0, 0)
+					set particle speed of {_ambientMycelium} to 0
+					draw {_ambientMycelium} at {_ambientMyceliumPoint}
+
+			if mod({_age}, 4) is 0:
+				set {_puddleColor} to rgb(105, 0, 5)
+				loop 70 times:
+					set {_puddleAngle} to random number between 0 and 360
+					set {_puddleShape} to 1 + (sin({_puddleAngle} * 2) * 0.025) + (cos({_puddleAngle} * 3) * 0.02)
+					set {_puddleHeight} to random number between 0 and 1.20
+					set {_puddleHeightRatio} to {_puddleHeight} / 1.20
+					set {_puddleSpread} to sqrt(1 - ({_puddleHeightRatio} * {_puddleHeightRatio}))
+					if {_puddleSpread} < 0:
+						set {_puddleSpread} to 0
+					set {_puddleRadius} to 1.65 * {_puddleSpread} * ((random number between 0 and 1) ^ 0.5) * {_puddleShape}
+					set {_puddleRadiusCap} to 1.65 * {_puddleSpread}
+					if {_puddleRadius} > {_puddleRadiusCap}:
+						set {_puddleRadius} to {_puddleRadiusCap}
+					set {_puddlePoint} to {_bloodSourceGround}
+					add 0.035 to y-coordinate of {_puddlePoint}
+					add {_puddleHeight} to y-coordinate of {_puddlePoint}
+					add (random number between -0.12 and 0.20) to y-coordinate of {_puddlePoint}
+					add cos({_puddleAngle}) * {_puddleRadius} to x-coordinate of {_puddlePoint}
+					add sin({_puddleAngle}) * {_puddleRadius} to z-coordinate of {_puddlePoint}
+					set {_puddleDust} to {_puddleColor} dust particle of size 1.6
+					set particle count of {_puddleDust} to 0
+					set {_puddleInward} to {_puddleSpread} * (random number between 0.018 and 0.05)
+					set particle offset of {_puddleDust} to vector((0 - (cos({_puddleAngle}) * {_puddleInward})), (random number between -0.12 and 0.22), (0 - (sin({_puddleAngle}) * {_puddleInward})))
+					set particle speed of {_puddleDust} to 0.08
+					draw {_puddleDust} at {_puddlePoint}
+
+			if {_age} >= 24:
+				if mod({_age} - 24, 20) is 15:
+					add {_age} to {HereticFountainWaveAges::%{_owner}%::*}
+				clear {_activeWaveAges::*}
+				loop {HereticFountainWaveAges::%{_owner}%::*}:
+					set {_waveStartAge} to loop-value-2
+					set {_waveAge} to {_age} - {_waveStartAge}
+					if {_waveAge} < 18:
+						set {_waveFrame} to {_waveAge}
+						drawFountainShockwave({_bloodSourceGround}, {_waveFrame})
+						add {_waveStartAge} to {_activeWaveAges::*}
+				set {HereticFountainWaveAges::%{_owner}%::*} to {_activeWaveAges::*}
+
+			loop all players in radius 2 around {_bloodSourceGround}:
+				set {_nearVictim} to loop-player
+				if {_nearVictim} is {_owner}:
+					continue
+				if IsTrusted({_owner}, {_nearVictim}) is true:
+					if {HereticBleedFountain::%{_nearVictim}%} is {_fountain}:
+						delete {HereticBleeding::%{_nearVictim}%}
+						delete {HereticBleedFountain::%{_nearVictim}%}
+						delete {HereticBleedingFountainRefresh::%{_nearVictim}%}
+						delete {HereticBleedVisualPhase::%uuid of {_nearVictim}%}
+						remove {_nearVictim} from {HereticBleedingPlayers::*}
+					continue
+				if world of {_nearVictim} is not world of {_bloodSourceGround}:
+					continue
+				loop 7 times:
+					set {_nearBloodPoint} to location of {_nearVictim}
+					add random number between -1.00 and 1.00 to x-coordinate of {_nearBloodPoint}
+					add random number between 0.02 and 0.10 to y-coordinate of {_nearBloodPoint}
+					add random number between -1.00 and 1.00 to z-coordinate of {_nearBloodPoint}
+					if random integer between 1 and 3 is 1:
+						make 1 of dust using dustOption(rgb(255, 0, 18), 1.0) at {_nearBloodPoint} with extra 0
+					else:
+						make 1 of dust using dustOption(rgb(190, 0, 12), 1.0) at {_nearBloodPoint} with extra 0
+					draw 1 redstone block block particles with an extra value of 0 at {_nearBloodPoint}
+					set {_nearMyceliumPoint} to {_nearBloodPoint}
+					add 1 to y-coordinate of {_nearMyceliumPoint}
+					set {_nearMycelium} to a mycelium particle
+					set particle count of {_nearMycelium} to 0
+					set particle offset of {_nearMycelium} to vector(0.025, -1, 0.025)
+					set particle speed of {_nearMycelium} to 0.72
+					draw {_nearMycelium} at {_nearMyceliumPoint}
+				hereticApplyBleeding({_nearVictim}, 2)
+				set {HereticBleedFountain::%{_nearVictim}%} to {_fountain}
+				set {HereticBleedingFountainRefresh::%{_nearVictim}%} to true
+
+			if {_age} >= 24:
+				if mod({_age} - 24, 20) is 0:
+					loop all players in radius 6 around {_bloodSourceGround}:
+						set {_perfLoopUUID} to uuid of loop-player
+						if loop-player is {_owner}:
+							continue
+						if {_perfLoopUUID} is {_ownerUuid}:
+							continue
+						if IsTrusted({_owner}, loop-player) is true:
+							continue
+						set {_victimId} to {_perfLoopUUID}
+						set {HereticFountainThrowFrame::%{_ownerUuid}%::%{_victimId}%} to 1
+						if {HereticFountainThrowTargets::%{_ownerUuid}%::*} does not contain loop-player:
+							add loop-player to {HereticFountainThrowTargets::%{_ownerUuid}%::*}
+
+			clear {_nextThrowTargets::*}
+			loop {HereticFountainThrowTargets::%{_ownerUuid}%::*}:
+				set {_throwTarget} to loop-value-2
+				if {_throwTarget} is a player:
+					set {_victimId} to uuid of {_throwTarget}
+					set {_throwTargetValid} to false
+					if {_throwTarget} is online:
+						if IsTrusted({_owner}, {_throwTarget}) is true:
+							if {HereticBleedFountain::%{_throwTarget}%} is {_fountain}:
+								delete {HereticBleeding::%{_throwTarget}%}
+								delete {HereticBleedFountain::%{_throwTarget}%}
+								delete {HereticBleedingFountainRefresh::%{_throwTarget}%}
+								delete {HereticBleedVisualPhase::%uuid of {_throwTarget}%}
+								remove {_throwTarget} from {HereticBleedingPlayers::*}
+								cleanupFountainProjectile({_ownerUuid}, "%{_victimId}%")
+						else if world of {_throwTarget} is world of {_bloodSourceGround}:
+							if distance between location of {_throwTarget} and {_bloodSourceGround} <= 6:
+								set {_throwTargetValid} to true
+					if {_throwTargetValid} is true:
+						set {_throwFrame} to {HereticFountainThrowFrame::%{_ownerUuid}%::%{_victimId}%}
+						if {_throwFrame} is set:
+							drawBloodThrow({_owner}, {_bloodSourceGround}, {_throwTarget}, {_throwFrame})
+							if {_throwFrame} >= 5:
+								loop 12 times:
+									set {_hitDustPoint} to location of {_throwTarget}
+									add random number between -0.62 and 0.62 to x-coordinate of {_hitDustPoint}
+									add random number between 0.12 and 1.82 to y-coordinate of {_hitDustPoint}
+									add random number between -0.62 and 0.62 to z-coordinate of {_hitDustPoint}
+									draw 1 rgb(88, 0, 0) dust particles of size 1.6 with an extra value of 0 at {_hitDustPoint}
+
+								damage {_throwTarget} by 3
+								if {_throwTarget} is alive:
+									hereticApplyBleeding({_throwTarget}, 2)
+								cleanupFountainProjectile({_ownerUuid}, "%{_victimId}%")
+							else:
+								add 1 to {HereticFountainThrowFrame::%{_ownerUuid}%::%{_victimId}%}
+								add {_throwTarget} to {_nextThrowTargets::*}
+						else:
+							cleanupFountainProjectile({_ownerUuid}, "%{_victimId}%")
+				else:
+
+					continue
+			set {HereticFountainThrowTargets::%{_ownerUuid}%::*} to {_nextThrowTargets::*}
+
+			add 1 to {HereticFountainAge::%{_owner}%}
+
+on left click:
+	if mythicIsGem(player's held item, "heretic") is not true:
+		stop
+
+	set {_fountainActive} to false
+	if {HereticFountainState::%player%} is true:
+		set {_fountainActive} to true
+	if {HereticBloodLinkLock::%uuid of player%} is true:
+		cancel event
+		stop
+	cancel event
+
+	if {HereticCharges::%player%} is not set:
+		set {HereticCharges::%player%} to 2
+
+	set {_previousSaw} to {HereticLastBloodSaw::%player%}
+	set {_pair} to false
+	if {_fountainActive} is false:
+		if {_previousSaw} is set:
+			if {HereticLastBloodSawAt::%player%} is set:
+				set {_pairAge} to difference between {HereticLastBloodSawAt::%player%} and now
+				if {_pairAge} <= 0.28 seconds:
+					if {_previousSaw} is alive:
+						set {_pair} to true
+
+	if {HereticCharges::%player%} <= 0:
+		stop
+
+	remove 1 from {HereticCharges::%player%}
+
+	if {HereticSec1.%player%} is not set:
+		set {HereticSec1.%player%} to 0
+	if {HereticSec1.%player%} <= 0:
+		set {HereticSec1.%player%} to 15
+		if {_fountainActive} is false:
+			actionbarCooldownReset(player, 15)
+
+	play sound "entity.zombie.attack_iron_door" with volume 0.6 and pitch 0.4 at player
+
+	if {_pair} is true:
+		if {_fountainActive} is false:
+
+			set {HereticBloodSawCharged::%uuid of {_previousSaw}%} to true
+			set {HereticFountainArmed::%uuid of player%} to true
+			set {Heretic.cooldown3::%player%} to true
+			set {HereticMin3.%player%} to 0
+			set {HereticSec3.%player%} to 25
+			actionbarCooldownReset(player, 25)
+			delete {HereticLastBloodSaw::%player%}
+			delete {HereticLastBloodSawAt::%player%}
+			stop
+
+	launchBloodSaw(player)
+	if {HereticCharges::%player%} <= 0:
+		if {_pair} is not true:
+			if {Heretic.cooldown3::%player%} is not true:
+				set {Heretic.cooldown3::%player%} to true
+				set {HereticMin3.%player%} to 0
+				set {HereticSec3.%player%} to 6
+				actionbarCooldownReset(player, 6)
+				delete {HereticFountainArmed::%uuid of player%}
+
+function hereticBloodFinalImpact(loc: location):
+	set {_center} to {_loc}
+	add 0.15 to y-coordinate of {_center}
+
+on damage:
+	if attacker is a player:
+		if {HereticBloodCrashActive::%uuid of attacker%} is true:
+			if {HereticBloodAutoDamageLock::%uuid of attacker%} is true:
+				stop
+			if {HereticBloodLinkLaunchGrace::%uuid of attacker%} is true:
+				cancel event
+			else if {HereticBloodAutoDamageLock::%uuid of attacker%} is not true:
+				cancel event
+
+every 1 tick:
+	if {HereticBloodCrashKnockbackTargets::*} is not set:
+		stop
+	loop {HereticBloodCrashKnockbackTargets::*}:
+		set {_knockTarget} to loop-value
+		if {_knockTarget} is set:
+			set {_knockId} to uuid of {_knockTarget}
+			set {_knockVector} to {HereticBloodCrashKnockbackVelocity::%{_knockId}%}
+			if {_knockTarget} is alive:
+				if {_knockVector} is set:
+					set velocity of {_knockTarget} to {_knockVector}
+			delete {HereticBloodCrashKnockbackEntity::%{_knockId}%}
+			delete {HereticBloodCrashKnockbackVelocity::%{_knockId}%}
+			remove {_knockTarget} from {HereticBloodCrashKnockbackTargets::*}
+
+function hereticBloodLinkRegisterVictim(crasher: player, victim: player):
+	set {_cid} to uuid of {_crasher}
+	set {_vid} to uuid of {_victim}
+
+	if {_victim} is {_crasher}:
+		stop
+
+	if hereticCanAffect({_crasher}, {_victim}) is not true:
+		stop
+
+	set {_existingGroup} to {HereticBloodLinkMember::%{_vid}%}
+	if {_existingGroup} is {_cid}:
+		set {HereticBloodLinkTime::%{_cid}%} to 30
+		if {HereticBloodLinkGroup::%{_cid}%} is not set:
+			set {HereticBloodLinkGroup::%{_cid}%} to {_cid}
+		if {HereticBloodLinkCaster::%{_cid}%} is not set:
+			set {HereticBloodLinkCaster::%{_cid}%} to {_crasher}
+		if {HereticBloodLinkGroupMembers::%{_cid}%::*} does not contain {_victim}:
+			add {_victim} to {HereticBloodLinkGroupMembers::%{_cid}%::*}
+		if {HereticBloodLinkActiveGroups::*} does not contain {_cid}:
+			add {_cid} to {HereticBloodLinkActiveGroups::*}
+		set {HereticBloodLinkState::%{_vid}%} to "linked"
+		stop
+
+	if {_existingGroup} is set:
+		stop
+
+	if {HereticBloodLinkGroup::%{_cid}%} is not set:
+		set {HereticBloodLinkGroup::%{_cid}%} to {_cid}
+		set {HereticBloodLinkCaster::%{_cid}%} to {_crasher}
+		set {HereticBloodLinkTime::%{_cid}%} to 30
+		clear {HereticBloodLinkGroupMembers::%{_cid}%::*}
+	if {HereticBloodLinkCaster::%{_cid}%} is not set:
+		set {HereticBloodLinkCaster::%{_cid}%} to {_crasher}
+	if {HereticBloodLinkActiveGroups::*} does not contain {_cid}:
+		add {_cid} to {HereticBloodLinkActiveGroups::*}
+	if {HereticBloodLinkGroupMembers::%{_cid}%::*} does not contain {_victim}:
+		add {_victim} to {HereticBloodLinkGroupMembers::%{_cid}%::*}
+	set {HereticBloodLinkMember::%{_vid}%} to {_cid}
+	set {HereticBloodLinkState::%{_vid}%} to "linked"
+	hereticApplyBleeding({_victim}, 2)
+	delete {HereticBleedFountain::%{_victim}%}
+	renderHereticBloodLinkNetwork({_cid}, {HereticBloodLinkVisualTick})
+
+function hereticBloodCrashHit(crasher: player, victim: entity):
+	if {_victim} is not alive:
+		stop
+	if {_victim} is an armor stand:
+		stop
+	if {_victim} is {_crasher}:
+		stop
+
+	if {_victim} is a player:
+		if hereticCanAffect({_crasher}, {_victim}) is not true:
+			stop
+
+	set {_cid} to uuid of {_crasher}
+	set {_vid} to uuid of {_victim}
+	if {_victim} is a player:
+		if {HereticBloodLinkMember::%{_vid}%} is {_cid}:
+			set {HereticBloodLinkTime::%{_cid}%} to 30
+	set {_tick} to {HereticBloodCrashTicks::%{_cid}%}
+
+	set {_impact} to location of {_victim}
+	add 0.7 to y-coordinate of {_impact}
+	set {_flameBase} to location of {_victim}
+	add 0.2 to y-coordinate of {_flameBase}
+	loop 36 times:
+		set {_flameAngle} to random number between 0 and 360
+		set {_flamePoint} to {_flameBase}
+		add (random number between -0.16 and 0.16) to x-coordinate of {_flamePoint}
+		add (random number between -0.12 and 0.18) to y-coordinate of {_flamePoint}
+		add (random number between -0.16 and 0.16) to z-coordinate of {_flamePoint}
+		set {_flameParticle} to a soul fire flame particle
+		set particle count of {_flameParticle} to 0
+		set particle offset of {_flameParticle} to vector(cos({_flameAngle}), random number between 0.15 and 0.85, sin({_flameAngle}))
+		set particle speed of {_flameParticle} to 0.10
+		draw {_flameParticle} at {_flamePoint}
+
+	set {_look} to vector in direction of {_crasher}
+	set y-coordinate of {_look} to 0
+	if vector length of {_look} < 0.01:
+		set {_look} to vector(0, 0, 1)
+	else:
+		set vector length of {_look} to 1
+	set x-coordinate of {_look} to 0 - x-coordinate of {_look}
+	set z-coordinate of {_look} to 0 - z-coordinate of {_look}
+	set {HereticBloodCrashReverse::%{_cid}%} to {_look}
+
+	if {HereticBloodCrashHits::%{_cid}%} is not set:
+		set {HereticBloodCrashHits::%{_cid}%} to 0
+	set {_crashSoundPitch} to 1.0 - ({HereticBloodCrashHits::%{_cid}%} * 0.05)
+	if {_crashSoundPitch} < 0.8:
+		set {_crashSoundPitch} to 0.8
+	play sound "minecraft:item.mace.smash_ground_heavy" with volume 0.8 and pitch {_crashSoundPitch} at {_impact}
+
+	set {_damage} to 6
+
+	if {_victim} is a player:
+		hereticBloodLinkRegisterVictim({_crasher}, {_victim})
+	set {HereticBloodAutoDamageLock::%{_cid}%} to true
+	damage {_victim} by {_damage}
+	delete {HereticBloodAutoDamageLock::%{_cid}%}
+	set {_victim}'s invulnerability time to 0 seconds
+
+	set {_knockDir} to {HereticBloodCrashHitDirection::%{_cid}%}
+	if {_knockDir} is not set:
+		set {_knockDir} to vector from {_crasher} to {_victim}
+	set y-coordinate of {_knockDir} to 0
+	if vector length of {_knockDir} < 0.001:
+		set {_knockDir} to vector in direction of {_crasher}
+		set y-coordinate of {_knockDir} to 0
+	if vector length of {_knockDir} > 0.001:
+		set vector length of {_knockDir} to 1
+	set {_knockback} to vector((x-coordinate of {_knockDir} * 0.10), 0.18, (z-coordinate of {_knockDir} * 0.10))
+	set velocity of {_victim} to {_knockback}
+	set {HereticBloodCrashKnockbackEntity::%{_vid}%} to {_victim}
+	set {HereticBloodCrashKnockbackVelocity::%{_vid}%} to {_knockback}
+	if {HereticBloodCrashKnockbackTargets::*} does not contain {_victim}:
+		add {_victim} to {HereticBloodCrashKnockbackTargets::*}
+
+	if {HereticBloodLinkCooldownArmed::%{_cid}%} is true:
+		if {Heretic.cooldown2::%{_crasher}%} is not true:
+			set {Heretic.cooldown2::%{_crasher}%} to true
+			actionbarCooldownReset({_crasher}, 15)
+			set {HereticSec2.%{_crasher}%} to 60
+			set {HereticMin2.%{_crasher}%} to 0
+	else:
+		set {HereticBloodLinkCooldownArmed::%{_cid}%} to true
+
+	add 1 to {HereticBloodCrashHits::%{_cid}%}
+	set {HereticBloodCrashTicks::%{_cid}%} to 0
+	set {HereticBloodCrashArmed::%{_cid}%} to false
+	set {HereticBloodLinkPhase::%{_cid}%} to "recovery"
+	set {HereticBloodLinkPhaseTicks::%{_cid}%} to 12
+	set {HereticBloodHitRegain::%{_cid}%} to true
+	set {HereticBloodFinalRecovery::%{_cid}%} to false
+	set {HereticBloodNoFallTicks::%{_cid}%} to 40
+	if {HereticBloodNoFallPlayers::*} does not contain {_crasher}:
+		add {_crasher} to {HereticBloodNoFallPlayers::*}
+	else:
+		set {HereticBloodLinkPhaseTicks::%{_cid}%} to 12
+	set {HereticBloodGliding::%{_cid}%} to false
+	set velocity of {_crasher} to vector(0, 0, 0)
+	set gliding state of {_crasher} to false
+	set fall distance of {_crasher} to 0
+	delete {HereticBloodLaunchBoostTicks::%{_cid}%}
+	delete {HereticBloodHitBoostTicks::%{_cid}%}
+
+on right click:
+	if {HereticBloodLinkLock::%uuid of player%} is true:
+		if mythicGemType(player's held item) is "none":
+			if mythicGemType(player's off hand item) is "none":
+				cancel event
+
+on left click:
+	if {HereticBloodLinkLock::%uuid of player%} is true:
+		if mythicGemType(player's held item) is "none":
+			if mythicGemType(player's off hand item) is "none":
+				cancel event
+
+on right click:
+	if mythicIsGem(player's held item, "heretic") is true:
+		if {HereticBloodCrashActive::%uuid of player%} is not true:
+			if {HereticBloodLinkState::%uuid of player%} is not "active":
+				if {HereticBloodLinkState::%uuid of player%} is not "linked":
+					if {Heretic.cooldown2::%player%} is not true:
+						delete {HereticBloodLinkLock::%uuid of player%}
+						delete {HereticBloodCrashLock::%uuid of player%}
+						delete {HereticBloodLinkCooldownArmed::%uuid of player%}
+		if {HereticBloodLinkLock::%uuid of player%} is true:
+			cancel event
+			stop
+		cancel event
+		if {Heretic.cooldown2::%player%} is true:
+			stop
+		if {HereticBloodCrashLock::%uuid of player%} is true:
+			stop
+		set {HereticBloodCrashLock::%uuid of player%} to true
+
+		set {HereticBloodLinkState::%uuid of player%} to "active"
+		if {HereticBloodActiveCasters::*} does not contain player:
+			add player to {HereticBloodActiveCasters::*}
+		delete {HereticBloodLinkCooldownArmed::%uuid of player%}
+		set {HereticBloodLinkLock::%uuid of player%} to true
+		set {HereticSec2.%player%} to 0
+		set {HereticMin2.%player%} to 0
+
+		delete {HereticBloodCrashActive::%uuid of player%}
+		delete {HereticBloodGliding::%uuid of player%}
+		delete {HereticBloodCrashTicks::%uuid of player%}
+		delete {HereticBloodCrashHits::%uuid of player%}
+		delete {HereticBloodFinalHoldTicks::%uuid of player%}
+		delete {HereticBloodLaunchBoostTicks::%uuid of player%}
+		delete {HereticBloodHitBoostTicks::%uuid of player%}
+		delete {HereticBloodHitRegain::%uuid of player%}
+		delete {HereticBloodCrashArmed::%uuid of player%}
+		delete {HereticBloodCrashPeakY::%uuid of player%}
+		delete {HereticBloodCrashPreviousLoc::%uuid of player%}
+		delete {HereticBloodCrashFirstVictim::%uuid of player%}
+		delete {HereticBloodLinkPendingVictim::%uuid of player%}
+		delete {HereticLastBloodSaw::%uuid of player%}
+		delete {HereticLastBloodSawAt::%uuid of player%}
+		delete {HereticBloodCrashLastHitTick::%uuid of player%::*}
+		delete {HereticBloodCrashHitDirection::%uuid of player%}
+
+		set {HereticBloodCrashActive::%uuid of player%} to true
+		set {HereticBloodGliding::%uuid of player%} to false
+		set {HereticBloodCrashTicks::%uuid of player%} to 0
+		set {HereticBloodCrashHits::%uuid of player%} to 0
+		set {HereticBloodCrashArmed::%uuid of player%} to false
+
+		set {HereticBloodLinkPhase::%uuid of player%} to "launch"
+		set {HereticBloodLinkPhaseTicks::%uuid of player%} to 16
+		set {HereticBloodLinkLaunchGrace::%uuid of player%} to true
+		set {HereticBloodLinkLaunchGraceTicks::%uuid of player%} to 16
+		play sound "bliss:strength.fracture.splinter" with volume 1 and pitch 1 at player
+		play sound "entity.warden.sonic_charge" with volume 1 and pitch 1 at player
+
+		set {_initialLaunch} to vector in direction of player
+		set y-coordinate of {_initialLaunch} to 0
+		if vector length of {_initialLaunch} < 0.01:
+			set {_initialLaunch} to vector(0, 0, 1)
+		else:
+			set vector length of {_initialLaunch} to 1
+		set x-coordinate of {_initialLaunch} to 0 - (x-coordinate of {_initialLaunch} * 0.32)
+		set z-coordinate of {_initialLaunch} to 0 - (z-coordinate of {_initialLaunch} * 0.32)
+		set y-coordinate of {_initialLaunch} to 2.10
+		set velocity of player to {_initialLaunch}
+		set gliding state of player to false
+		set fall distance of player to 0
+		set {_bloodLaunch} to location of player
+		add 0.12 to y-coordinate of {_bloodLaunch}
+
+		set {HereticBloodCrashPeakY::%uuid of player%} to y-coordinate of player
+		set {HereticBloodCrashPreviousLoc::%uuid of player%} to location of player
+
+		hereticBloodLinkLaunchVisual(player, {_bloodLaunch})
+		delete {HereticBloodCrashLock::%uuid of player%}
+
+function hereticBloodLinkLaunchVisual(p: player, loc: location):
+	set {_id} to uuid of {_p}
+	set {HereticBloodLaunchVisualYaw::%{_id}%} to yaw of {_p}
+	set {HereticBloodLaunchVisualPitch::%{_id}%} to pitch of {_p}
+	set {HereticBloodLaunchVisualLoc::%{_id}%} to {_loc}
+	set {HereticBloodLaunchVisualTicks::%{_id}%} to 54
+	if {HereticBloodLaunchVisualPlayers::*} does not contain {_p}:
+		add {_p} to {HereticBloodLaunchVisualPlayers::*}
+	set {HereticBloodLinkActivationFxLoc::%{_id}%} to {_loc}
+	set {HereticBloodLinkActivationFxTick::%{_id}%} to 0
+
+	loop 40 times:
+		set {_n} to loop-number-1
+		set {_a} to ({_n} - 1) * 9
+		set {_seed} to {_loc}
+		add 0.18 * cos({_a}) to x-coordinate of {_seed}
+		add 0.05 to y-coordinate of {_seed}
+		add 0.18 * sin({_a}) to z-coordinate of {_seed}
+		set {_flameParticle} to a soul fire flame particle
+		set particle count of {_flameParticle} to 0
+		set particle offset of {_flameParticle} to vector(cos({_a}) * 0.40, 0, sin({_a}) * 0.40)
+		set particle speed of {_flameParticle} to 0.72
+		draw {_flameParticle} at {_seed}
+
+	loop 12 times:
+		set {_n} to loop-number-1
+		set {_a} to random number between 0 and 360
+		set {_spreadSpeed} to random number between 0.48 and 0.95
+		set {_vx} to cos({_a}) * {_spreadSpeed}
+		if mod({_n}, 3) is 0:
+			set {_vy} to random number between 1.55 and 1.95
+		else:
+			set {_vy} to random number between 0.95 and 1.35
+		set {_vz} to sin({_a}) * {_spreadSpeed}
+
+		set {_drop} to {_loc}
+		set {HBLD::%{_id}%::X::%{_n}%} to x-coordinate of {_drop}
+		set {HBLD::%{_id}%::Y::%{_n}%} to y-coordinate of {_drop}
+		set {HBLD::%{_id}%::Z::%{_n}%} to z-coordinate of {_drop}
+		set {HBLD::%{_id}%::VX::%{_n}%} to {_vx}
+		set {HBLD::%{_id}%::VY::%{_n}%} to {_vy}
+		set {HBLD::%{_id}%::VZ::%{_n}%} to {_vz}
+		set {HBLD::%{_id}%::Age::%{_n}%} to 0
+
+	set {_groundBlock} to block below {_loc}
+	loop 40 times:
+		if {_groundBlock} is solid:
+			stop loop
+		set {_groundBlock} to block below {_groundBlock}
+
+	if {_groundBlock} is solid:
+		set {_groundData} to block data of {_groundBlock}
+		set {_gc} to location of {_groundBlock}
+		add 0.5 to x-coordinate of {_gc}
+		add 1.0 to y-coordinate of {_gc}
+		add 0.5 to z-coordinate of {_gc}
+
+		set {HereticBloodLaunchVisualBurstGround::%{_id}%} to {_gc}
+		set {HereticBloodLaunchVisualBurstData::%{_id}%} to {_groundData}
+		set {HereticBloodLaunchVisualBurstStage::%{_id}%} to 1
+		set {HereticBloodLaunchVisualBurstAge::%{_id}%} to 0
+
+function hereticBloodLinkDrawDroplet(loc: location, frame: number, lane: number, vx: number, vy: number, vz: number):
+
+	set {_pulse} to 1 + (sin(({_frame} * 18) + ({_lane} * 27)) * 0.08)
+
+	set {_topCenter} to {_loc}
+	add (0.10 * {_pulse}) to y-coordinate of {_topCenter}
+	draw 2 redstone block block particles with an extra value of 0 at {_topCenter}
+	draw 1 rgb(205, 0, 10) dust particles of size 1 with an extra value of 0 at {_topCenter}
+
+	set {_topLeft} to {_loc}
+	add (0.40 * {_pulse}) to x-coordinate of {_topLeft}
+	add (0.16 * {_pulse}) to y-coordinate of {_topLeft}
+	draw 1 redstone block block particles with an extra value of 0 at {_topLeft}
+
+	set {_topRight} to {_loc}
+	subtract (0.40 * {_pulse}) from x-coordinate of {_topRight}
+	add (0.16 * {_pulse}) to y-coordinate of {_topRight}
+	draw 1 redstone block block particles with an extra value of 0 at {_topRight}
+
+	set {_shoulderLeft} to {_loc}
+	add (0.54 * {_pulse}) to x-coordinate of {_shoulderLeft}
+	add (0.01 * {_pulse}) to y-coordinate of {_shoulderLeft}
+	draw 1 redstone block block particles with an extra value of 0 at {_shoulderLeft}
+
+	set {_shoulderRight} to {_loc}
+	subtract (0.54 * {_pulse}) from x-coordinate of {_shoulderRight}
+	add (0.01 * {_pulse}) to y-coordinate of {_shoulderRight}
+	draw 1 redstone block block particles with an extra value of 0 at {_shoulderRight}
+
+	set {_midLeft} to {_loc}
+	add (0.34 * {_pulse}) to x-coordinate of {_midLeft}
+	subtract (0.05 * {_pulse}) from y-coordinate of {_midLeft}
+	draw 1 redstone block block particles with an extra value of 0 at {_midLeft}
+
+	set {_midRight} to {_loc}
+	subtract (0.34 * {_pulse}) from x-coordinate of {_midRight}
+	subtract (0.05 * {_pulse}) from y-coordinate of {_midRight}
+	draw 1 redstone block block particles with an extra value of 0 at {_midRight}
+
+	draw 3 redstone block block particles with an extra value of 0 at {_loc}
+	draw 1 rgb(238, 0, 12) dust particles of size 1 with an extra value of 0 at {_loc}
+
+	set {_lowerLeft} to {_loc}
+	add (0.29 * {_pulse}) to x-coordinate of {_lowerLeft}
+	subtract (0.20 * {_pulse}) from y-coordinate of {_lowerLeft}
+	draw 1 redstone block block particles with an extra value of 0 at {_lowerLeft}
+
+	set {_lowerRight} to {_loc}
+	subtract (0.29 * {_pulse}) from x-coordinate of {_lowerRight}
+	subtract (0.20 * {_pulse}) from y-coordinate of {_lowerRight}
+	draw 1 redstone block block particles with an extra value of 0 at {_lowerRight}
+
+	set {_lowerCoreLeft} to {_loc}
+	add (0.12 * {_pulse}) to x-coordinate of {_lowerCoreLeft}
+	subtract (0.30 * {_pulse}) from y-coordinate of {_lowerCoreLeft}
+	draw 1 redstone block block particles with an extra value of 0 at {_lowerCoreLeft}
+
+	set {_lowerCoreRight} to {_loc}
+	subtract (0.12 * {_pulse}) from x-coordinate of {_lowerCoreRight}
+	subtract (0.30 * {_pulse}) from y-coordinate of {_lowerCoreRight}
+	draw 1 redstone block block particles with an extra value of 0 at {_lowerCoreRight}
+
+	set {_lowerCore} to {_loc}
+	subtract (0.40 * {_pulse}) from y-coordinate of {_lowerCore}
+	draw 2 redstone block block particles with an extra value of 0 at {_lowerCore}
+	draw 1 redstone block block particles with an extra value of 0 at {_lowerCore}
+
+	set {_tailNear} to {_loc}
+	remove {_vx} * 0.30 from x-coordinate of {_tailNear}
+	remove {_vy} * 0.19 from y-coordinate of {_tailNear}
+	remove {_vz} * 0.30 from z-coordinate of {_tailNear}
+	draw 2 redstone block block particles with an extra value of 0 at {_tailNear}
+
+	set {_tailMid} to {_loc}
+	remove {_vx} * 0.52 from x-coordinate of {_tailMid}
+	remove {_vy} * 0.33 from y-coordinate of {_tailMid}
+	remove {_vz} * 0.52 from z-coordinate of {_tailMid}
+	draw 2 redstone block block particles with an extra value of 0 at {_tailMid}
+
+	set {_tailFar} to {_loc}
+	remove {_vx} * 0.78 from x-coordinate of {_tailFar}
+	remove {_vy} * 0.49 from y-coordinate of {_tailFar}
+	remove {_vz} * 0.78 from z-coordinate of {_tailFar}
+	draw 2 redstone block block particles with an extra value of 0 at {_tailFar}
+	draw 1 redstone block block particles with an extra value of 0 at {_tailFar}
+
+every 1 tick:
+	if {HereticBloodLaunchVisualPlayers::*} is not set:
+		stop
+	loop {HereticBloodLaunchVisualPlayers::*}:
+		set {_p} to loop-value
+		if {_p} is a player:
+			set {_id} to uuid of {_p}
+
+			if {HereticBloodLaunchVisualBurstStage::%{_id}%} is set:
+				set {_burstStage} to {HereticBloodLaunchVisualBurstStage::%{_id}%}
+				set {_burstGround} to {HereticBloodLaunchVisualBurstGround::%{_id}%}
+				if {_burstStage} is 1:
+					loop 32 times:
+						set {_pointIndex} to loop-number-2
+						set {_baseYaw} to {HereticBloodLaunchVisualYaw::%{_id}%}
+						if {_baseYaw} is not set:
+							set {_baseYaw} to yaw of {_p}
+						set {_a} to {_baseYaw} + ({_pointIndex} * 137.508)
+						set {_radius} to 0.30 + (1.35 * sqrt(({_pointIndex} + 1) / 32))
+						set {_probe} to {_burstGround}
+						add cos({_a}) * {_radius} to x-coordinate of {_probe}
+						add sin({_a}) * {_radius} to z-coordinate of {_probe}
+						add 2 to y-coordinate of {_probe}
+						set {_surfaceBlock} to block below {_probe}
+						loop 10 times:
+							if {_surfaceBlock} is solid:
+								stop loop
+							set {_surfaceBlock} to block below {_surfaceBlock}
+						if {_surfaceBlock} is solid:
+							set {_columnKey} to "%world of {_surfaceBlock}%-%x-coordinate of {_surfaceBlock}%-%z-coordinate of {_surfaceBlock}%"
+							if {HereticBloodLaunchCrackColumnActive::%{_columnKey}%} is set:
+								continue loop
+							if {HereticBloodLaunchCrackColumnSeen::%{_id}%::%{_columnKey}%} is not set:
+								set {HereticBloodLaunchCrackColumnSeen::%{_id}%::%{_columnKey}%} to true
+								set {_surfaceTypeName} to "%type of {_surfaceBlock}%"
+								set {_skipCrackBlock} to false
+								if {_surfaceTypeName} contains "chest":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "barrel":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "furnace":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "hopper":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "dispenser":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "dropper":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "shulker":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "sign":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "skull":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "head":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "spawner":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "command_block":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "_bed":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "door":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "trapdoor":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "beehive":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "bee_nest":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "lectern":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "campfire":
+									set {_skipCrackBlock} to true
+								if {_surfaceTypeName} contains "banner":
+									set {_skipCrackBlock} to true
+								if {_skipCrackBlock} is false:
+									set {_surfaceData} to block data of {_surfaceBlock}
+									set {_blockLoc} to location of {_surfaceBlock}
+									set {_op} to {_blockLoc}
+									add 0.1 to x-coordinate of {_op}
+									add 0.1 to y-coordinate of {_op}
+									add 0.1 to z-coordinate of {_op}
+									set {_shardScale} to 1
+									set {_shardYaw} to {_a} + (random number between -12 and 12)
+									set {_shardYaw} to mod({_shardYaw}, 360)
+									if {_shardYaw} > 180:
+										remove 360 from {_shardYaw}
+									if {_shardYaw} < -180:
+										add 360 to {_shardYaw}
+									set {_shardTilt} to random number between -26 and 26
+									set {_shardAxisChoice} to random integer between 1 and 2
+									if {_shardAxisChoice} is 1:
+										set {_shardAxis} to vector(1, 0, 0)
+									else:
+										set {_shardAxis} to vector(0, 0, 1)
+									spawn a block display at {_op}
+									set {_shard} to last spawned entity
+									set block data of {_shard} to {_surfaceData}
+									set transformation scale of {_shard} to vector(1, 1, 1)
+									set transformation translation of {_shard} to vector(-0.5, -0.5, -0.5)
+									set left transformation rotation of {_shard} to axisAngle({_shardYaw}, vector(0, 1, 0))
+									set right transformation rotation of {_shard} to axisAngle({_shardTilt}, {_shardAxis})
+									set interpolation duration of {_shard} to 2 ticks
+									set interpolation delay of {_shard} to 0 ticks
+									set view range of {_shard} to 1.5
+									set {_shardId} to uuid of {_shard}
+									set {HereticBloodLaunchShardScale::%{_id}%::%{_shardId}%} to {_shardScale}
+									set {HereticBloodLaunchShardYaw::%{_id}%::%{_shardId}%} to {_shardYaw}
+									set {HereticBloodLaunchShardTilt::%{_id}%::%{_shardId}%} to {_shardTilt}
+									set {HereticBloodLaunchShardAxis::%{_id}%::%{_shardId}%} to {_shardAxisChoice}
+									set {HereticBloodLaunchShardBlockLoc::%{_id}%::%{_shardId}%} to {_blockLoc}
+									set {HereticBloodLaunchShardBlockData::%{_id}%::%{_shardId}%} to {_surfaceData}
+									set {HereticBloodLaunchShardColumnKey::%{_id}%::%{_shardId}%} to {_columnKey}
+									set {HereticBloodLaunchCrackColumnActive::%{_columnKey}%} to {_id}
+									add {_shard} to {HereticBloodLaunchBlockDisplays::%{_id}%::*}
+					set {HereticBloodLaunchVisualBurstStage::%{_id}%} to 2
+					set {HereticBloodLaunchVisualBurstAge::%{_id}%} to 0
+				else if {_burstStage} is 2:
+					add 1 to {HereticBloodLaunchVisualBurstAge::%{_id}%}
+					if {HereticBloodLaunchVisualBurstAge::%{_id}%} >= 40:
+						set {HereticBloodLaunchVisualBurstStage::%{_id}%} to 3
+						set {HereticBloodLaunchVisualBurstAge::%{_id}%} to 0
+				else if {_burstStage} is 3:
+					add 1 to {HereticBloodLaunchVisualBurstAge::%{_id}%}
+					set {_sinkAge} to {HereticBloodLaunchVisualBurstAge::%{_id}%}
+					if {_sinkAge} >= 35:
+						cleanupHereticBloodLaunchDisplays("%{_id}%")
+						if {HereticBloodLaunchVisualTicks::%{_id}%} is not set:
+							remove {_p} from {HereticBloodLaunchVisualPlayers::*}
+					else:
+						loop {HereticBloodLaunchBlockDisplays::%{_id}%::*}:
+							if loop-value-2 is alive:
+								set {_shardId} to uuid of loop-value-2
+								set {_startScale} to {HereticBloodLaunchShardScale::%{_id}%::%{_shardId}%}
+								set {_startYaw} to {HereticBloodLaunchShardYaw::%{_id}%::%{_shardId}%}
+								set {_startTilt} to {HereticBloodLaunchShardTilt::%{_id}%::%{_shardId}%}
+								set {_shardAxisChoice} to {HereticBloodLaunchShardAxis::%{_id}%::%{_shardId}%}
+								if {_startScale} is not set:
+									set {_startScale} to 1
+								if {_startYaw} is not set:
+									set {_startYaw} to 0
+								if {_startTilt} is not set:
+									set {_startTilt} to 0
+								if {_shardAxisChoice} is 2:
+									set {_sinkAxis} to vector(0, 0, 1)
+								else:
+									set {_sinkAxis} to vector(1, 0, 0)
+								if {_sinkAge} <= 22:
+									set {_alignProgress} to {_sinkAge} / 22
+									if {_alignProgress} > 1:
+										set {_alignProgress} to 1
+									set {_alignEase} to {_alignProgress} * {_alignProgress} * (3 - (2 * {_alignProgress}))
+									set {_sinkYaw} to {_startYaw} * (1 - {_alignEase})
+									set {_sinkTilt} to {_startTilt} * (1 - {_alignEase})
+									set {_sinkDepth} to 0.2 * {_alignEase}
+								else:
+									set {_dropProgress} to ({_sinkAge} - 22) / 12
+									if {_dropProgress} > 1:
+										set {_dropProgress} to 1
+									set {_sinkYaw} to 0
+									set {_sinkTilt} to 0
+									set {_sinkDepth} to 0.2 + ({_dropProgress} * {_dropProgress})
+								set transformation scale of loop-value-2 to vector({_startScale}, {_startScale}, {_startScale})
+								set transformation translation of loop-value-2 to vector(0 - ({_startScale} / 2), (0 - ({_startScale} / 2)) - {_sinkDepth}, 0 - ({_startScale} / 2))
+								set left transformation rotation of loop-value-2 to axisAngle({_sinkYaw}, vector(0, 1, 0))
+								set right transformation rotation of loop-value-2 to axisAngle({_sinkTilt}, {_sinkAxis})
+								set interpolation duration of loop-value-2 to 2 ticks
+								set interpolation delay of loop-value-2 to 0 ticks
+			if {HereticBloodLaunchVisualTicks::%{_id}%} is set:
+				if {HereticBloodLaunchVisualTicks::%{_id}%} > 0:
+					set {_origin} to {HereticBloodLaunchVisualLoc::%{_id}%}
+					if {_origin} is set:
+						loop 12 times:
+							set {_n} to loop-number-1
+							add 1 to {HBLD::%{_id}%::Age::%{_n}%}
+							set {_drop} to {_origin}
+							set x-coordinate of {_drop} to {HBLD::%{_id}%::X::%{_n}%}
+							set y-coordinate of {_drop} to {HBLD::%{_id}%::Y::%{_n}%}
+							set z-coordinate of {_drop} to {HBLD::%{_id}%::Z::%{_n}%}
+							hereticBloodLinkDrawDroplet({_drop}, {HBLD::%{_id}%::Age::%{_n}%}, {_n}, {HBLD::%{_id}%::VX::%{_n}%}, {HBLD::%{_id}%::VY::%{_n}%}, {HBLD::%{_id}%::VZ::%{_n}%})
+							add {HBLD::%{_id}%::VX::%{_n}%} to {HBLD::%{_id}%::X::%{_n}%}
+							add {HBLD::%{_id}%::VY::%{_n}%} to {HBLD::%{_id}%::Y::%{_n}%}
+							add {HBLD::%{_id}%::VZ::%{_n}%} to {HBLD::%{_id}%::Z::%{_n}%}
+							remove 0.092 from {HBLD::%{_id}%::VY::%{_n}%}
+							set {HBLD::%{_id}%::VX::%{_n}%} to {HBLD::%{_id}%::VX::%{_n}%} * 0.994
+							set {HBLD::%{_id}%::VZ::%{_n}%} to {HBLD::%{_id}%::VZ::%{_n}%} * 0.994
+					remove 1 from {HereticBloodLaunchVisualTicks::%{_id}%}
+				else:
+					delete {HereticBloodLaunchVisualTicks::%{_id}%}
+					delete {HereticBloodLaunchVisualLoc::%{_id}%}
+					delete {HBLD::%{_id}%::*}
+					if {HereticBloodLaunchVisualBurstStage::%{_id}%} is not set:
+						remove {_p} from {HereticBloodLaunchVisualPlayers::*}
+
+function renderHereticBloodLinkActivationFrame(p: player):
+	set {_id} to uuid of {_p}
+	if {HereticBloodLinkActivationFxTick::%{_id}%} is not set:
+		stop
+
+	set {_frame} to {HereticBloodLinkActivationFxTick::%{_id}%}
+	set {_center} to {HereticBloodLinkActivationFxLoc::%{_id}%}
+	if {_center} is not set:
+		stop
+
+	if {_frame} < 18:
+		set {_radius} to 0.18 + ({_frame} * 0.225)
+		if {_radius} > 4:
+			set {_radius} to 4
+		loop 40 times:
+			set {_n} to loop-number-1
+			set {_a} to ({_n} - 1) * 9 + ({_frame} * 2.2)
+			set {_point} to {_center}
+			add {_radius} * cos({_a}) to x-coordinate of {_point}
+			add 0.05 to y-coordinate of {_point}
+			add {_radius} * sin({_a}) to z-coordinate of {_point}
+			set {_flameParticle} to a soul fire flame particle
+			set particle count of {_flameParticle} to 0
+			set particle offset of {_flameParticle} to vector(cos({_a}) * (0.34 + ({_frame} * 0.012)), 0, sin({_a}) * (0.34 + ({_frame} * 0.012)))
+			set particle speed of {_flameParticle} to 0.66
+			draw {_flameParticle} at {_point}
+
+	if {_frame} is 0:
+		loop 266 times:
+			set {_ba} to random number between 0 and 360
+			set {_br} to 4 * ((random number between 0 and 1) ^ 0.5)
+			set {_bp} to {_center}
+			add cos({_ba}) * {_br} to x-coordinate of {_bp}
+			add random number between -0.55 and 0.65 to y-coordinate of {_bp}
+			add sin({_ba}) * {_br} to z-coordinate of {_bp}
+			draw 1 raid omen particles with an extra value of 0 at {_bp}
+
+	add 1 to {HereticBloodLinkActivationFxTick::%{_id}%}
+	if {HereticBloodLinkActivationFxTick::%{_id}%} >= 30:
+		delete {HereticBloodLinkActivationFxTick::%{_id}%}
+		delete {HereticBloodLinkActivationFxLoc::%{_id}%}
+
+every 1 tick:
+	if {HereticBloodActiveCasters::*} is not set:
+		stop
+	loop {HereticBloodActiveCasters::*}:
+		set {_p} to loop-value
+		set {_id} to uuid of {_p}
+
+		if {_p} is sneaking:
+			hereticStartOriginalCooldown({_p})
+			continue
+
+		if {HereticBloodLinkLaunchGraceTicks::%{_id}%} is set:
+			if {HereticBloodLinkLaunchGraceTicks::%{_id}%} > 0:
+				remove 1 from {HereticBloodLinkLaunchGraceTicks::%{_id}%}
+			else:
+				delete {HereticBloodLinkLaunchGraceTicks::%{_id}%}
+				delete {HereticBloodLinkLaunchGrace::%{_id}%}
+
+		renderHereticBloodLinkActivationFrame({_p})
+
+		if {HereticBloodFinalHoldTicks::%{_id}%} is set:
+			if {HereticBloodFinalHoldTicks::%{_id}%} > 0:
+				set velocity of {_p} to vector(0, 0, 0)
+				set gliding state of {_p} to false
+				remove 1 from {HereticBloodFinalHoldTicks::%{_id}%}
+			else:
+				delete {HereticBloodFinalHoldTicks::%{_id}%}
+
+		if {HereticBloodCrashActive::%{_id}%} is true:
+			add 1 to {HereticBloodCrashTicks::%{_id}%}
+
+			if {HereticBloodLinkPhase::%{_id}%} is "glide":
+				if {_p} is on ground:
+					hereticBloodCrashCheck({_p})
+					if {HereticBloodLinkPhase::%{_id}%} is "recovery":
+						continue
+					set gliding state of {_p} to false
+					hereticStartOriginalCooldown({_p})
+					continue
+
+			if {HereticBloodCrashTicks::%{_id}%} >= 120:
+				if {HereticBloodLinkPhase::%{_id}%} is not "recovery":
+					if {HereticBloodLinkPhase::%{_id}%} is "glide":
+						hereticBloodCrashCheck({_p})
+						if {HereticBloodLinkPhase::%{_id}%} is "recovery":
+							continue
+					hereticStartOriginalCooldown({_p})
+					continue
+
+			if {HereticBloodLinkPhase::%{_id}%} is "launch":
+				set gliding state of {_p} to false
+				set {_forward} to vector in direction of {_p}
+				set y-coordinate of {_forward} to 0
+				if vector length of {_forward} < 0.01:
+					set {_forward} to vector(0, 0, 1)
+				else:
+					set vector length of {_forward} to 1
+				set x-coordinate of {_forward} to 0 - (x-coordinate of {_forward} * 0.32)
+				set z-coordinate of {_forward} to 0 - (z-coordinate of {_forward} * 0.32)
+				set y-coordinate of {_forward} to 2.10
+				set velocity of {_p} to {_forward}
+				set fall distance of {_p} to 0
+				remove 1 from {HereticBloodLinkPhaseTicks::%{_id}%}
+				if {HereticBloodLinkPhaseTicks::%{_id}%} <= 0:
+					set {HereticBloodLinkPhase::%{_id}%} to "glide"
+					set {HereticBloodCrashPreviousLoc::%{_id}%} to location of {_p}
+					delete {HereticBloodLinkPhaseTicks::%{_id}%}
+					delete {HereticBloodLinkLaunchGrace::%{_id}%}
+					delete {HereticBloodLinkLaunchGraceTicks::%{_id}%}
+					set {HereticBloodGliding::%{_id}%} to true
+
+			else if {HereticBloodLinkPhase::%{_id}%} is "recovery":
+				set gliding state of {_p} to false
+				set {_back} to {HereticBloodCrashReverse::%{_id}%}
+				if {_back} is not set:
+					set {_back} to vector in direction of {_p}
+					set y-coordinate of {_back} to 0
+					if vector length of {_back} < 0.01:
+						set {_back} to vector(0, 0, 1)
+					else:
+						set vector length of {_back} to 1
+					set x-coordinate of {_back} to 0 - x-coordinate of {_back}
+					set z-coordinate of {_back} to 0 - z-coordinate of {_back}
+				set vector length of {_back} to 0.55
+				if {HereticBloodFinalRecovery::%{_id}%} is true:
+					set y-coordinate of {_back} to 0.30
+				else:
+					set y-coordinate of {_back} to 1.80
+				set velocity of {_p} to {_back}
+				set fall distance of {_p} to 0
+				remove 1 from {HereticBloodLinkPhaseTicks::%{_id}%}
+				if {HereticBloodLinkPhaseTicks::%{_id}%} <= 0:
+					delete {HereticBloodLinkPhaseTicks::%{_id}%}
+					delete {HereticBloodFinalRecovery::%{_id}%}
+					delete {HereticBloodHitRegain::%{_id}%}
+					set {HereticBloodLinkPhase::%{_id}%} to "glide"
+					set {HereticBloodCrashPreviousLoc::%{_id}%} to location of {_p}
+					set {HereticBloodGliding::%{_id}%} to true
+					play sound "bliss:strength.fracture.splinter" with volume 1 and pitch 0.86 at {_p}
+
+			else if {HereticBloodLinkPhase::%{_id}%} is "glide":
+				if {_p} is on ground:
+					set gliding state of {_p} to false
+					hereticStartOriginalCooldown({_p})
+					continue
+				set gliding state of {_p} to true
+				set {_forward} to vector in direction of {_p}
+				if vector length of {_forward} < 0.01:
+					set {_forward} to vector(0, 0, 1)
+				else:
+					set vector length of {_forward} to 1
+				set x-coordinate of {_forward} to x-coordinate of {_forward} * 2.45
+				set y-coordinate of {_forward} to y-coordinate of {_forward} * 2.45
+				set z-coordinate of {_forward} to z-coordinate of {_forward} * 2.45
+				set velocity of {_p} to {_forward}
+				set fall distance of {_p} to 0
+				set {HereticBloodGliding::%{_id}%} to true
+
+				loop 2 times:
+					set {_trailBase} to location of {_p}
+					set {_trailAngle} to (yaw of {_p}) + ((loop-number - 1) * 180)
+
+					set {_soulLane} to {_trailBase}
+					add cos({_trailAngle}) * 0.78 to x-coordinate of {_soulLane}
+					add (random number between 0.15 and 1.80) to y-coordinate of {_soulLane}
+					add sin({_trailAngle}) * 0.78 to z-coordinate of {_soulLane}
+					draw 1 soul fire flame particles with an extra value of 0 at {_soulLane}
+
+					set {_blockLane} to {_trailBase}
+					add cos({_trailAngle} + 120) * 0.92 to x-coordinate of {_blockLane}
+					add (random number between 0.10 and 1.65) to y-coordinate of {_blockLane}
+					add sin({_trailAngle} + 120) * 0.92 to z-coordinate of {_blockLane}
+					draw 1 redstone block block particles with an extra value of 0 at {_blockLane}
+
+					set {_dustLane} to {_trailBase}
+					add cos({_trailAngle} + 240) * 1.06 to x-coordinate of {_dustLane}
+					add (random number between 0.20 and 1.75) to y-coordinate of {_dustLane}
+					add sin({_trailAngle} + 240) * 1.06 to z-coordinate of {_dustLane}
+					draw 1 rgb(238, 0, 12) dust particles of size 1.18 with an extra value of 0 at {_dustLane}
+
+		hereticBloodCrashCheck({_p})
+
+on player move:
+	if {HereticBloodCrashActive::%uuid of player%} is true:
+		if {HereticBloodLinkPhase::%uuid of player%} is "glide":
+			if player is not on ground:
+				set gliding state of player to true
+				set {_steer} to vector in direction of player
+				if vector length of {_steer} < 0.01:
+					set {_steer} to vector(0, 0, 1)
+				set vector length of {_steer} to 2.45
+				set velocity of player to {_steer}
+				set fall distance of player to 0
+
+function hereticBloodCrashCheck(crasher: player):
+	set {_id} to uuid of {_crasher}
+	if {HereticBloodCrashActive::%{_id}%} is not true:
+		stop
+	if {_crasher} is dead:
+		stop
+
+	set {_current} to location of {_crasher}
+	set {_currentY} to y-coordinate of {_current}
+	if {HereticBloodCrashPeakY::%{_id}%} is not set:
+		set {HereticBloodCrashPeakY::%{_id}%} to {_currentY}
+	if {_currentY} > {HereticBloodCrashPeakY::%{_id}%}:
+		set {HereticBloodCrashPeakY::%{_id}%} to {_currentY}
+	if {_currentY} <= {HereticBloodCrashPeakY::%{_id}%} - 0.66:
+		set {HereticBloodCrashArmed::%{_id}%} to true
+
+	if {HereticBloodLinkPhase::%{_id}%} is not "glide":
+		set {HereticBloodCrashPreviousLoc::%{_id}%} to {_current}
+		stop
+	set {_graceTicks} to {HereticBloodLinkLaunchGraceTicks::%{_id}%}
+	if {_graceTicks} is set:
+		if {_graceTicks} > 0:
+			set {HereticBloodCrashPreviousLoc::%{_id}%} to {_current}
+			stop
+	if {HereticBloodCrashArmed::%{_id}%} is not true:
+		set {HereticBloodCrashPreviousLoc::%{_id}%} to {_current}
+		stop
+
+	set {_previous} to {HereticBloodCrashPreviousLoc::%{_id}%}
+	if {_previous} is not set:
+		set {HereticBloodCrashPreviousLoc::%{_id}%} to {_current}
+		stop
+
+	set {_dx} to x-coordinate of {_current} - x-coordinate of {_previous}
+	set {_dy} to y-coordinate of {_current} - y-coordinate of {_previous}
+	set {_dz} to z-coordinate of {_current} - z-coordinate of {_previous}
+	set {HereticBloodCrashPreviousLoc::%{_id}%} to {_current}
+	set {_lenSq} to ({_dx} * {_dx}) + ({_dy} * {_dy}) + ({_dz} * {_dz})
+	set {_impactDirection} to vector({_dx}, 0, {_dz})
+	if vector length of {_impactDirection} > 0.02:
+		set vector length of {_impactDirection} to 1
+		set {HereticBloodCrashHitDirection::%{_id}%} to {_impactDirection}
+	else:
+		delete {HereticBloodCrashHitDirection::%{_id}%}
+
+	set {_hitRadius} to 1.38
+	set {_verticalRadius} to 1.85
+	set {_travelDistance} to sqrt({_lenSq})
+	set {_searchRadius} to min(14, max(12, {_travelDistance} + 3.0))
+	delete {_bestTarget}
+	set {_bestDist} to 999999
+	set {_crasherVelocity} to velocity of {_crasher}
+	set {_descendingForPrediction} to false
+	if {_dy} < -0.01:
+		set {_descendingForPrediction} to true
+	else if y component of {_crasherVelocity} < -0.05:
+		set {_descendingForPrediction} to true
+
+	set {_shortLeadHorizontal} to {_crasherVelocity}
+	set y-coordinate of {_shortLeadHorizontal} to 0
+	set {_shortLeadHorizontal} to {_shortLeadHorizontal} * 2.75
+	if standard length of {_shortLeadHorizontal} > 4.0:
+		set vector length of {_shortLeadHorizontal} to 4.0
+	set {_shortLeadY} to y component of {_crasherVelocity} * 2.75
+	if {_shortLeadY} > 2.8:
+		set {_shortLeadY} to 2.8
+	if {_shortLeadY} < -2.8:
+		set {_shortLeadY} to -2.8
+	set {_futureCurrentShort} to {_current} ~ vector(x-coordinate of {_shortLeadHorizontal}, {_shortLeadY}, z-coordinate of {_shortLeadHorizontal})
+	set {_shortFdx} to x-coordinate of {_futureCurrentShort} - x-coordinate of {_current}
+	set {_shortFdy} to y-coordinate of {_futureCurrentShort} - y-coordinate of {_current}
+	set {_shortFdz} to z-coordinate of {_futureCurrentShort} - z-coordinate of {_current}
+	set {_shortFutureLenSq} to ({_shortFdx} * {_shortFdx}) + ({_shortFdy} * {_shortFdy}) + ({_shortFdz} * {_shortFdz})
+
+	set {_longLeadHorizontal} to {_crasherVelocity}
+	set y-coordinate of {_longLeadHorizontal} to 0
+	set {_longLeadHorizontal} to {_longLeadHorizontal} * 5.0
+	if standard length of {_longLeadHorizontal} > 4.0:
+		set vector length of {_longLeadHorizontal} to 4.0
+	set {_longLeadY} to y component of {_crasherVelocity} * 5.0
+	if {_longLeadY} > 2.8:
+		set {_longLeadY} to 2.8
+	if {_longLeadY} < -2.8:
+		set {_longLeadY} to -2.8
+	set {_futureCurrentLong} to {_current} ~ vector(x-coordinate of {_longLeadHorizontal}, {_longLeadY}, z-coordinate of {_longLeadHorizontal})
+	set {_longFdx} to x-coordinate of {_futureCurrentLong} - x-coordinate of {_current}
+	set {_longFdy} to y-coordinate of {_futureCurrentLong} - y-coordinate of {_current}
+	set {_longFdz} to z-coordinate of {_futureCurrentLong} - z-coordinate of {_current}
+	set {_longFutureLenSq} to ({_longFdx} * {_longFdx}) + ({_longFdy} * {_longFdy}) + ({_longFdz} * {_longFdz})
+
+	loop all living entities in radius {_searchRadius} around {_current}:
+		if loop-entity is an armor stand:
+			continue
+		if loop-entity is not alive:
+			continue
+		if loop-entity is not {_crasher}:
+			if loop-entity is player:
+				if hereticCanAffect({_crasher}, loop-entity) is not true:
+					continue
+			set {_candidate} to loop-entity
+			set {_candidateLoc} to location of {_candidate}
+			set {_candidateBestDist} to 999999
+			set {_targetDx} to x-coordinate of {_candidateLoc} - x-coordinate of {_current}
+			set {_targetDz} to z-coordinate of {_candidateLoc} - z-coordinate of {_current}
+			set {_targetHorizontalDistanceSquared} to ({_targetDx} * {_targetDx}) + ({_targetDz} * {_targetDz})
+			set {_targetVerticalDistance} to y-coordinate of {_candidateLoc} - y-coordinate of {_current}
+			if {_targetVerticalDistance} < 0:
+				set {_targetVerticalDistance} to 0 - {_targetVerticalDistance}
+			set {_localPredictionTicks} to 2.75
+			if {HereticBloodCrashArmed::%{_id}%} is true:
+				if {_descendingForPrediction} is true:
+					if {_targetHorizontalDistanceSquared} <= 64:
+						if {_targetVerticalDistance} <= 8:
+							set {_localPredictionTicks} to 5.0
+
+			if {_localPredictionTicks} is 5.0:
+				set {_fdx} to {_longFdx}
+				set {_fdy} to {_longFdy}
+				set {_fdz} to {_longFdz}
+				set {_futureLenSq} to {_longFutureLenSq}
+			else:
+				set {_fdx} to {_shortFdx}
+				set {_fdy} to {_shortFdy}
+				set {_fdz} to {_shortFdz}
+				set {_futureLenSq} to {_shortFutureLenSq}
+
+			set {_t} to 0
+			if {_lenSq} > 0.000001:
+				set {_px} to x-coordinate of {_candidateLoc} - x-coordinate of {_previous}
+				set {_py} to y-coordinate of {_candidateLoc} - y-coordinate of {_previous}
+				set {_pz} to z-coordinate of {_candidateLoc} - z-coordinate of {_previous}
+				set {_t} to (({_px} * {_dx}) + ({_py} * {_dy}) + ({_pz} * {_dz})) / {_lenSq}
+				if {_t} < 0:
+					set {_t} to 0
+				if {_t} > 1:
+					set {_t} to 1
+			set {_sampleLoc} to {_previous}
+			add {_dx} * {_t} to x-coordinate of {_sampleLoc}
+			add {_dy} * {_t} to y-coordinate of {_sampleLoc}
+			add {_dz} * {_t} to z-coordinate of {_sampleLoc}
+			set {_horizontalDx} to x-coordinate of {_candidateLoc} - x-coordinate of {_sampleLoc}
+			set {_horizontalDz} to z-coordinate of {_candidateLoc} - z-coordinate of {_sampleLoc}
+			set {_horizontalDist} to sqrt(({_horizontalDx} * {_horizontalDx}) + ({_horizontalDz} * {_horizontalDz}))
+			set {_verticalDist} to y-coordinate of {_candidateLoc} - y-coordinate of {_sampleLoc}
+			if {_verticalDist} < 0:
+				set {_verticalDist} to {_verticalDist} * -1
+			if {_horizontalDist} <= {_hitRadius}:
+				if {_verticalDist} <= {_verticalRadius}:
+					set {_candidateBestDist} to {_horizontalDist}
+
+			set {_candidateVelocity} to velocity of {_candidate}
+			set {_candidatePastHorizontal} to {_candidateVelocity}
+			set y component of {_candidatePastHorizontal} to 0
+			set {_candidatePastHorizontal} to {_candidatePastHorizontal} * (0 - ({_localPredictionTicks} * 0.50))
+			if standard length of {_candidatePastHorizontal} > 1.85:
+				set vector length of {_candidatePastHorizontal} to 1.85
+			set {_candidatePastY} to y component of {_candidateVelocity} * (0 - ({_localPredictionTicks} * 0.36))
+			if {_candidatePastY} > 1.85:
+				set {_candidatePastY} to 1.85
+			if {_candidatePastY} < -1.85:
+				set {_candidatePastY} to -1.85
+			set {_candidatePastLead} to vector(x component of {_candidatePastHorizontal}, {_candidatePastY}, z component of {_candidatePastHorizontal})
+			set {_candidatePastLoc} to {_candidateLoc} ~ {_candidatePastLead}
+			set {_pastT} to 0
+			if {_lenSq} > 0.000001:
+				set {_pastPx} to x-coordinate of {_candidatePastLoc} - x-coordinate of {_previous}
+				set {_pastPy} to y-coordinate of {_candidatePastLoc} - y-coordinate of {_previous}
+				set {_pastPz} to z-coordinate of {_candidatePastLoc} - z-coordinate of {_previous}
+				set {_pastT} to (({_pastPx} * {_dx}) + ({_pastPy} * {_dy}) + ({_pastPz} * {_dz})) / {_lenSq}
+				if {_pastT} < 0:
+					set {_pastT} to 0
+				if {_pastT} > 1:
+					set {_pastT} to 1
+			set {_pastSample} to {_previous}
+			add {_dx} * {_pastT} to x-coordinate of {_pastSample}
+			add {_dy} * {_pastT} to y-coordinate of {_pastSample}
+			add {_dz} * {_pastT} to z-coordinate of {_pastSample}
+			set {_pastHorizontalDx} to x-coordinate of {_candidatePastLoc} - x-coordinate of {_pastSample}
+			set {_pastHorizontalDz} to z-coordinate of {_candidatePastLoc} - z-coordinate of {_pastSample}
+			set {_pastHorizontalDist} to sqrt(({_pastHorizontalDx} * {_pastHorizontalDx}) + ({_pastHorizontalDz} * {_pastHorizontalDz}))
+			set {_pastVerticalDist} to y-coordinate of {_candidatePastLoc} - y-coordinate of {_pastSample}
+			if {_pastVerticalDist} < 0:
+				set {_pastVerticalDist} to {_pastVerticalDist} * -1
+			if {_pastHorizontalDist} <= {_hitRadius}:
+				if {_pastVerticalDist} <= {_verticalRadius}:
+					if {_pastHorizontalDist} < {_candidateBestDist}:
+						set {_candidateBestDist} to {_pastHorizontalDist}
+			set {_candidateLeadHorizontal} to {_candidateVelocity}
+			set y component of {_candidateLeadHorizontal} to 0
+			set {_candidateLeadHorizontal} to {_candidateLeadHorizontal} * ({_localPredictionTicks} * 0.50)
+			if standard length of {_candidateLeadHorizontal} > 2.65:
+				set vector length of {_candidateLeadHorizontal} to 2.65
+			set {_candidateLeadY} to y component of {_candidateVelocity} * ({_localPredictionTicks} * 0.30)
+			if {_candidateLeadY} > 1.80:
+				set {_candidateLeadY} to 1.80
+			if {_candidateLeadY} < -1.80:
+				set {_candidateLeadY} to -1.80
+			set {_candidateLead} to vector(x component of {_candidateLeadHorizontal}, {_candidateLeadY}, z component of {_candidateLeadHorizontal})
+			set {_candidateFuture} to {_candidateLoc} ~ {_candidateLead}
+
+			set {_futureT} to 0
+			if {_futureLenSq} > 0.000001:
+				set {_fpx} to x-coordinate of {_candidateFuture} - x-coordinate of {_current}
+				set {_fpy} to y-coordinate of {_candidateFuture} - y-coordinate of {_current}
+				set {_fpz} to z-coordinate of {_candidateFuture} - z-coordinate of {_current}
+				set {_futureT} to (({_fpx} * {_fdx}) + ({_fpy} * {_fdy}) + ({_fpz} * {_fdz})) / {_futureLenSq}
+				if {_futureT} < 0:
+					set {_futureT} to 0
+				if {_futureT} > 1:
+					set {_futureT} to 1
+			set {_futureSample} to {_current}
+			add {_fdx} * {_futureT} to x-coordinate of {_futureSample}
+			add {_fdy} * {_futureT} to y-coordinate of {_futureSample}
+			add {_fdz} * {_futureT} to z-coordinate of {_futureSample}
+			set {_futureHorizontalDx} to x-coordinate of {_candidateFuture} - x-coordinate of {_futureSample}
+			set {_futureHorizontalDz} to z-coordinate of {_candidateFuture} - z-coordinate of {_futureSample}
+			set {_futureHorizontalDist} to sqrt(({_futureHorizontalDx} * {_futureHorizontalDx}) + ({_futureHorizontalDz} * {_futureHorizontalDz}))
+			set {_futureVerticalDist} to y-coordinate of {_candidateFuture} - y-coordinate of {_futureSample}
+			if {_futureVerticalDist} < 0:
+				set {_futureVerticalDist} to {_futureVerticalDist} * -1
+			if {_futureHorizontalDist} <= {_hitRadius}:
+				if {_futureVerticalDist} <= {_verticalRadius}:
+					if {_futureHorizontalDist} < {_candidateBestDist}:
+						set {_candidateBestDist} to {_futureHorizontalDist}
+
+			if {_candidateBestDist} < {_bestDist}:
+				set {_bestDist} to {_candidateBestDist}
+				set {_bestTarget} to {_candidate}
+
+	if {_bestTarget} is set:
+		hereticBloodCrashHit({_crasher}, {_bestTarget})
+		
+function cleanupHereticBloodLaunchDisplays(id: text):
+	loop {HereticBloodLaunchBlockDisplays::%{_id}%::*}:
+		set {_shardId} to uuid of loop-value
+		set {_restoreLoc} to {HereticBloodLaunchShardBlockLoc::%{_id}%::%{_shardId}%}
+		set {_restoreData} to {HereticBloodLaunchShardBlockData::%{_id}%::%{_shardId}%}
+		if {_restoreLoc} is set:
+			if {_restoreData} is set:
+				if block at {_restoreLoc} is air:
+					set block at {_restoreLoc} to {_restoreData}
+		delete {HereticBloodLaunchShardScale::%{_id}%::%{_shardId}%}
+		delete {HereticBloodLaunchShardYaw::%{_id}%::%{_shardId}%}
+		delete {HereticBloodLaunchShardTilt::%{_id}%::%{_shardId}%}
+		delete {HereticBloodLaunchShardAxis::%{_id}%::%{_shardId}%}
+		set {_crackColumnKey} to {HereticBloodLaunchShardColumnKey::%{_id}%::%{_shardId}%}
+		if {_crackColumnKey} is set:
+			delete {HereticBloodLaunchCrackColumnActive::%{_crackColumnKey}%}
+		delete {HereticBloodLaunchShardBlockLoc::%{_id}%::%{_shardId}%}
+		delete {HereticBloodLaunchShardBlockData::%{_id}%::%{_shardId}%}
+		delete {HereticBloodLaunchShardColumnKey::%{_id}%::%{_shardId}%}
+		if loop-value is alive:
+			kill loop-value
+	delete {HereticBloodLaunchBlockDisplays::%{_id}%::*}
+	delete {HereticBloodLaunchCrackColumnSeen::%{_id}%::*}
+	delete {HereticBloodLaunchVisualYaw::%{_id}%}
+	delete {HereticBloodLaunchVisualPitch::%{_id}%}
+	delete {HereticBloodLaunchVisualBurstStage::%{_id}%}
+	delete {HereticBloodLaunchVisualBurstAge::%{_id}%}
+	delete {HereticBloodLaunchVisualBurstGround::%{_id}%}
+	delete {HereticBloodLaunchVisualBurstData::%{_id}%}
+
+function hereticStartOriginalCooldown(p: player):
+	set {_id} to uuid of {_p}
+	set {Heretic.cooldown2::%{_p}%} to true
+	actionbarCooldownReset({_p}, 15)
+	set {HereticMin2.%{_p}%} to 0
+	set {HereticSec2.%{_p}%} to 45
+	if {HereticBloodLinkMember::%{_id}%} is set:
+		set {HereticBloodLinkState::%{_id}%} to "linked"
+	else:
+		delete {HereticBloodLinkState::%{_id}%}
+	remove {_p} from {HereticBloodActiveCasters::*}
+	remove {_p} from {HereticBloodLaunchVisualPlayers::*}
+	delete {HereticBloodLinkLock::%{_id}%}
+	delete {HereticBloodLinkCooldownArmed::%{_id}%}
+	delete {HereticBloodLinkActivationFxTick::%{_id}%}
+	delete {HereticBloodLinkActivationFxLoc::%{_id}%}
+	delete {HereticBloodLaunchVisualTicks::%{_id}%}
+	delete {HereticBloodLaunchVisualLoc::%{_id}%}
+	delete {HereticBloodLaunchVisualYaw::%{_id}%}
+	delete {HereticBloodLaunchVisualPitch::%{_id}%}
+	delete {HBLD::%{_id}%::*}
+	cleanupHereticBloodLaunchDisplays("%{_id}%")
+	delete {HereticBloodCrashLock::%{_id}%}
+	delete {HereticBloodCrashActive::%{_id}%}
+	delete {HereticBloodGliding::%{_id}%}
+	delete {HereticBloodCrashArmed::%{_id}%}
+	delete {HereticBloodLinkPhase::%{_id}%}
+	delete {HereticBloodLinkPhaseTicks::%{_id}%}
+	delete {HereticBloodFinalRecovery::%{_id}%}
+	delete {HereticBloodHitRegain::%{_id}%}
+	delete {HereticBloodCrashReverse::%{_id}%}
+	delete {HereticBloodCrashHitDirection::%{_id}%}
+	delete {HereticBloodCrashHits::%{_id}%}
+	delete {HereticBloodLinkLaunchGrace::%{_id}%}
+	delete {HereticBloodLinkLaunchGraceTicks::%{_id}%}
+
+function hereticEndBloodLink(p: player, other: player):
+	hereticStartOriginalCooldown({_p})
+	hereticStartOriginalCooldown({_other})
+
+function hereticRenderBloodLinkSegment(startLoc: location, endLoc: location):
+	if world of {_startLoc} is not world of {_endLoc}:
+		stop
+
+	set {_originalDistance} to distance between {_startLoc} and {_endLoc}
+	if {_originalDistance} <= 0.04:
+		stop
+	set {_direction} to vector from {_startLoc} to {_endLoc}
+	if vector length of {_direction} <= 0.001:
+		stop
+	set vector length of {_direction} to 1
+
+	set {_inset} to 0.22
+	if {_originalDistance} < 1.0:
+		set {_inset} to {_originalDistance} * 0.08
+
+	set {_from} to location(x-coordinate of {_startLoc} + (x-coordinate of {_direction} * {_inset}), y-coordinate of {_startLoc} + (y-coordinate of {_direction} * {_inset}), z-coordinate of {_startLoc} + (z-coordinate of {_direction} * {_inset}), world of {_startLoc})
+	set {_to} to location(x-coordinate of {_endLoc} - (x-coordinate of {_direction} * {_inset}), y-coordinate of {_endLoc} - (y-coordinate of {_direction} * {_inset}), z-coordinate of {_endLoc} - (z-coordinate of {_direction} * {_inset}), world of {_endLoc})
+
+	set {_distance} to {_originalDistance} - (2 * {_inset})
+	if {_distance} < 0.04:
+		set {_from} to {_startLoc}
+		set {_to} to {_endLoc}
+		set {_distance} to {_originalDistance}
+	set {_dx} to (x-coordinate of {_to}) - (x-coordinate of {_from})
+	set {_dy} to ((y-coordinate of {_to}) - (y-coordinate of {_from})) * 0.68
+	set {_dz} to (z-coordinate of {_to}) - (z-coordinate of {_from})
+
+	set {_steps} to round({_distance} * 5.0)
+	if {_steps} < 2:
+		set {_steps} to 2
+	if {_steps} > 40:
+		set {_steps} to 40
+	loop {_steps} times:
+		set {_t} to loop-number / ({_steps} + 1)
+		set {_point} to location((x-coordinate of {_from}) + ({_dx} * {_t}), (y-coordinate of {_from}) + ({_dy} * {_t}) - 0.18, (z-coordinate of {_from}) + ({_dz} * {_t}), world of {_from})
+		draw 1 rgb(76, 0, 0) dust particles of size 1.1 with an extra value of 0 at {_point}
+
+function renderHereticBloodLinkNetwork(groupId: text, tickCount: number):
+	clear {_members::*}
+	loop {HereticBloodLinkGroupMembers::%{_groupId}%::*}:
+		set {_candidate} to loop-value
+		if {_candidate} is a player:
+			if {_candidate} is online:
+				if {_members::*} does not contain {_candidate}:
+					add {_candidate} to {_members::*}
+
+	set {_memberCount} to size of {_members::*}
+
+	if {_memberCount} < 2:
+		stop
+	set {_aIndex} to 1
+	while {_aIndex} < {_memberCount}:
+		set {_a} to {_members::%{_aIndex}%}
+		set {_bIndex} to {_aIndex} + 1
+		while {_bIndex} <= {_memberCount}:
+			set {_b} to {_members::%{_bIndex}%}
+			if {_a} is a player:
+				if {_b} is a player:
+					if {_a} is not {_b}:
+						if world of {_a} is world of {_b}:
+							set {_from} to location of {_a}
+							set {_to} to location of {_b}
+							add 0.78 to y-coordinate of {_from}
+							add 0.78 to y-coordinate of {_to}
+							hereticRenderBloodLinkSegment({_from}, {_to})
+			add 1 to {_bIndex}
+		add 1 to {_aIndex}
+
+function hereticClearBloodLinkGroup(groupId: text, applyCooldown: boolean):
+	loop {HereticBloodLinkGroupMembers::%{_groupId}%::*}:
+		set {_member} to loop-value
+		if {_member} is a player:
+			set {_memberId} to uuid of {_member}
+			if {HereticBloodLinkMember::%{_memberId}%} is {_groupId}:
+				if {_applyCooldown} is true:
+					if {_member} is online:
+						hereticStartOriginalCooldown({_member})
+				delete {HereticBloodLinkMember::%{_memberId}%}
+				delete {HereticBloodLinkState::%{_memberId}%}
+				delete {HereticBloodLinkLock::%{_memberId}%}
+				delete {HereticBloodReflectionLock::%{_memberId}%}
+	delete {HereticBloodLinkGroupMembers::%{_groupId}%::*}
+	delete {HereticBloodLinkTime::%{_groupId}%}
+	delete {HereticBloodLinkCaster::%{_groupId}%}
+	delete {HereticBloodLinkGroup::%{_groupId}%}
+	delete {HereticBloodLinkPendingVictim::%{_groupId}%}
+	remove {_groupId} from {HereticBloodLinkActiveGroups::*}
+
+every 1 tick:
+	add 1 to {HereticBloodLinkVisualTick}
+	if {HereticBloodLinkActiveGroups::*} is not set:
+		stop
+
+	set {_activeGroupSnapshot::*} to {HereticBloodLinkActiveGroups::*}
+	loop {_activeGroupSnapshot::*}:
+		set {_cid} to loop-value
+		set {_linkCaster} to {HereticBloodLinkCaster::%{_cid}%}
+
+		if {HereticBloodLinkGroup::%{_cid}%} is not set:
+			hereticClearBloodLinkGroup({_cid}, false)
+			continue
+		if {_linkCaster} is not a player:
+			hereticClearBloodLinkGroup({_cid}, true)
+			continue
+		if {_linkCaster} is not online:
+			hereticClearBloodLinkGroup({_cid}, true)
+			continue
+
+		set {_oldMembers::*} to {HereticBloodLinkGroupMembers::%{_cid}%::*}
+		clear {_validMembers::*}
+		set {_memberIndex} to 1
+		set {_oldMemberCount} to size of {_oldMembers::*}
+		while {_memberIndex} <= {_oldMemberCount}:
+			set {_member} to {_oldMembers::%{_memberIndex}%}
+			if {_member} is a player:
+				set {_memberId} to uuid of {_member}
+				set {_currentGroup} to {HereticBloodLinkMember::%{_memberId}%}
+				if {_member} is online:
+					if {_member} is not {_linkCaster}:
+						if hereticCanAffect({_linkCaster}, {_member}) is true:
+							if {_currentGroup} is not set:
+								set {HereticBloodLinkMember::%{_memberId}%} to {_cid}
+								set {HereticBloodLinkState::%{_memberId}%} to "linked"
+								add {_member} to {_validMembers::*}
+							else if {_currentGroup} is {_cid}:
+								set {HereticBloodLinkState::%{_memberId}%} to "linked"
+								if {_validMembers::*} does not contain {_member}:
+									add {_member} to {_validMembers::*}
+						else:
+							if {_currentGroup} is {_cid}:
+								delete {HereticBloodLinkMember::%{_memberId}%}
+								delete {HereticBloodLinkState::%{_memberId}%}
+								delete {HereticBleeding::%{_member}%}
+					else:
+						if {_currentGroup} is {_cid}:
+							delete {HereticBloodLinkMember::%{_memberId}%}
+							delete {HereticBloodLinkState::%{_memberId}%}
+							delete {HereticBleeding::%{_member}%}
+				else:
+					if {_currentGroup} is {_cid}:
+						delete {HereticBloodLinkMember::%{_memberId}%}
+						delete {HereticBloodLinkState::%{_memberId}%}
+						delete {HereticBleeding::%{_member}%}
+			add 1 to {_memberIndex}
+		set {HereticBloodLinkGroupMembers::%{_cid}%::*} to {_validMembers::*}
+
+		if size of {_validMembers::*} <= 0:
+			hereticClearBloodLinkGroup({_cid}, false)
+			continue
+
+		if {HereticBloodLinkTime::%{_cid}%} is not set:
+			set {HereticBloodLinkTime::%{_cid}%} to 30
+
+		if mod({HereticBloodLinkVisualTick}, 3) is 0:
+			renderHereticBloodLinkNetwork({_cid}, {HereticBloodLinkVisualTick})
+
+		if mod({HereticBloodLinkVisualTick}, 20) is 0:
+			subtract 1 from {HereticBloodLinkTime::%{_cid}%}
+			if {HereticBloodLinkTime::%{_cid}%} <= 0:
+				hereticClearBloodLinkGroup({_cid}, true)
+				continue
+
+		set {_memberCount} to size of {_validMembers::*}
+		if {_memberCount} > 1:
+			set {_sumX} to 0
+			set {_sumY} to 0
+			set {_sumZ} to 0
+			set {_memberIndex} to 1
+			while {_memberIndex} <= {_memberCount}:
+				set {_member} to {_validMembers::%{_memberIndex}%}
+				add x-coordinate of {_member} to {_sumX}
+				add y-coordinate of {_member} to {_sumY}
+				add z-coordinate of {_member} to {_sumZ}
+				add 1 to {_memberIndex}
+			set {_firstMember} to {_validMembers::1}
+			set {_center} to location of {_firstMember}
+			set x-coordinate of {_center} to {_sumX} / {_memberCount}
+			set y-coordinate of {_center} to {_sumY} / {_memberCount}
+			set z-coordinate of {_center} to {_sumZ} / {_memberCount}
+			set {_memberIndex} to 1
+			while {_memberIndex} <= {_memberCount}:
+				set {_member} to {_validMembers::%{_memberIndex}%}
+				if world of {_member} is world of {_center}:
+					if distance between {_member} and {_center} > 14:
+						set {_pull} to vector from {_member} to {_center}
+						if vector length of {_pull} > 0.001:
+							set vector length of {_pull} to 0.25
+							push {_member} {_pull}
+				add 1 to {_memberIndex}
+
+on damage:
+	if victim is a player:
+		if {HereticBloodReflectionLock::%uuid of victim%} is true:
+			stop
+		set {_groupId} to {HereticBloodLinkMember::%uuid of victim%}
+		if {_groupId} is set:
+			set {_sourceVictim} to victim
+			set {_sourceVelocityBefore} to velocity of {_sourceVictim}
+			set {_actualDamage} to damage
+			if {_actualDamage} <= 0:
+				stop
+			set {_linkCaster} to {HereticBloodLinkCaster::%{_groupId}%}
+			if {_linkCaster} is set:
+				if hereticCanAffect({_linkCaster}, {_sourceVictim}) is not true:
+					stop
+
+			clear {_linkedPlayers::*}
+			loop {HereticBloodLinkGroupMembers::%{_groupId}%::*}:
+				set {_linked} to loop-value
+				if {_linked} is a player:
+					if {_linked} is online:
+						if {_linked} is not {_sourceVictim}:
+							if {_linked} is alive:
+								set {HereticBloodReflectionLock::%uuid of {_linked}%} to true
+								add {_linked} to {_linkedPlayers::*}
+
+			loop {_linkedPlayers::*}:
+				set {_linked} to loop-value
+				if {_linked} is a player:
+					damage {_linked} by {_actualDamage}
+					delete {HereticBloodReflectionLock::%uuid of {_linked}%}
+
+			play sound "entity.player.hurt" with volume 1 and pitch 1 at {_sourceVictim}
+
+			wait 1 tick
+			if {_sourceVictim} is online:
+				if {_sourceVictim} is alive:
+					set {_sourceVelocityAfter} to velocity of {_sourceVictim}
+					set {_knockbackX} to (x-coordinate of {_sourceVelocityAfter}) - (x-coordinate of {_sourceVelocityBefore})
+					set {_knockbackY} to (y-coordinate of {_sourceVelocityAfter}) - (y-coordinate of {_sourceVelocityBefore})
+					set {_knockbackZ} to (z-coordinate of {_sourceVelocityAfter}) - (z-coordinate of {_sourceVelocityBefore})
+					set {_knockbackChange} to vector({_knockbackX}, {_knockbackY}, {_knockbackZ})
+					if vector length of {_knockbackChange} > 0.12:
+						if {_sourceVictim} is not on ground:
+							add 0.08 to {_knockbackY}
+						loop {_linkedPlayers::*}:
+							set {_linked} to loop-value
+							if {_linked} is a player:
+								if {_linked} is online:
+									if {_linked} is alive:
+										set {_linkedVelocity} to velocity of {_linked}
+										set velocity of {_linked} to vector((x-coordinate of {_linkedVelocity}) + {_knockbackX}, (y-coordinate of {_linkedVelocity}) + {_knockbackY}, (z-coordinate of {_linkedVelocity}) + {_knockbackZ})
+on quit:
+	delete {HereticEnduringStrengthAmp::%uuid of player%}
+	remove player from {HereticBloodActiveCasters::*}
+	remove player from {HereticBleedingPlayers::*}
+	remove player from {HereticBloodLaunchVisualPlayers::*}
+	delete {HereticBloodLinkState::%uuid of player%}
+	delete {HereticBloodLinkLock::%uuid of player%}
+	delete {HereticBloodLinkCooldownArmed::%uuid of player%}
+	delete {HereticBloodLinkActivationFxTick::%uuid of player%}
+	delete {HereticBloodLinkActivationFxLoc::%uuid of player%}
+	delete {HereticBloodCrashActive::%uuid of player%}
+	delete {HereticBloodGliding::%uuid of player%}
+	delete {HereticBloodCrashArmed::%uuid of player%}
+	delete {HereticBloodCrashTarget::%uuid of player%}
+	delete {HereticBloodCrashTime::%uuid of player%}
+	delete {HereticBloodReflectionLock::%uuid of player%}
+	delete {HereticBloodAutoDamageLock::%uuid of player%}
+	delete {HereticBloodAutoDamageCooldownTicks::%uuid of player%}
+	delete {HereticBloodLinkLaunchGrace::%uuid of player%}
+	delete {HereticBloodLinkLaunchGraceTicks::%uuid of player%}
+	delete {HereticBloodLinkPhase::%uuid of player%}
+	delete {HereticBloodLinkPhaseTicks::%uuid of player%}
+	delete {HereticBloodCrashLastHitTick::%uuid of player%::*}
+	delete {HereticBloodCrashHitDirection::%uuid of player%}
+	delete {HereticBloodCrashFirstVictim::%uuid of player%}
+	delete {HereticBloodSawHitBounce::%uuid of player%::*}
+	delete {HereticLastBloodSaw::%uuid of player%}
+	delete {HereticLastBloodSawAt::%uuid of player%}
+	delete {HereticBloodLinkPendingVictim::%uuid of player%}
+
+	set {_quitGroup} to {HereticBloodLinkMember::%uuid of player%}
+	if {_quitGroup} is set:
+		remove player from {HereticBloodLinkGroupMembers::%{_quitGroup}%::*}
+		delete {HereticBloodLinkMember::%uuid of player%}
+		delete {HereticBloodLinkState::%uuid of player%}
+		if size of {HereticBloodLinkGroupMembers::%{_quitGroup}%::*} < 2:
+			hereticClearBloodLinkGroup({_quitGroup}, true)
+	set {_ownedLinkGroup} to {HereticBloodLinkGroup::%uuid of player%}
+	if {_ownedLinkGroup} is set:
+		hereticClearBloodLinkGroup("%uuid of player%", true)
+on death:
+	remove victim from {HereticBloodActiveCasters::*}
+
+	set {_deathGroup} to {HereticBloodLinkMember::%uuid of victim%}
+	if {_deathGroup} is set:
+		remove victim from {HereticBloodLinkGroupMembers::%{_deathGroup}%::*}
+		delete {HereticBloodLinkMember::%uuid of victim%}
+		delete {HereticBloodLinkState::%uuid of victim%}
+		if size of {HereticBloodLinkGroupMembers::%{_deathGroup}%::*} < 2:
+			hereticClearBloodLinkGroup({_deathGroup}, true)
+	set {_ownedDeathGroup} to {HereticBloodLinkGroup::%uuid of victim%}
+	if {_ownedDeathGroup} is set:
+		hereticClearBloodLinkGroup("%uuid of victim%", true)
+	delete {HereticBloodLinkState::%uuid of victim%}
+	delete {HereticBloodLinkLock::%uuid of victim%}
+	if {HereticBloodCrashTarget::%uuid of victim%} is set:
+		set {_other} to {HereticBloodCrashTarget::%uuid of victim%}
+		delete {HereticBloodCrashTarget::%uuid of victim%}
+		delete {HereticBloodCrashTime::%uuid of victim%}
+
+		if {_other} is a player:
+			delete {HereticBloodCrashTarget::%uuid of {_other}%}
+			delete {HereticBloodCrashTime::%uuid of {_other}%}
+			hereticStartOriginalCooldown({_other})
+
+	delete {HereticBloodReflectionLock::%uuid of victim%}
+
+	if victim is a player:
+		set gliding state of victim to false
+		delete {HereticBloodCrashActive::%uuid of victim%}
+		delete {HereticBloodGliding::%uuid of victim%}
+		delete {HereticBloodCrashArmed::%uuid of victim%}
+		delete {HereticBloodCrashHits::%uuid of victim%}
+		delete {HereticBloodFinalHoldTicks::%uuid of victim%}
+		delete {HereticBloodLaunchBoostTicks::%uuid of victim%}
+		delete {HereticBloodHitBoostTicks::%uuid of victim%}
+		delete {HereticBloodLinkPhase::%uuid of victim%}
+		delete {HereticBloodLinkPhaseTicks::%uuid of victim%}
+		delete {HereticBloodCrashTicks::%uuid of victim%}
+		delete {HereticBloodSawHitBounce::%uuid of victim%::*}
+		delete {HereticBloodCrashPeakY::%uuid of victim%}
+		delete {HereticBloodCrashLastHitTick::%uuid of victim%::*}
+		delete {HereticBloodCrashHitDirection::%uuid of victim%}
+		delete {HereticBloodCrashFirstVictim::%uuid of victim%}
+
+every 1 tick:
+	if {HereticBloodNoFallPlayers::*} is not set:
+		stop
+	loop {HereticBloodNoFallPlayers::*}:
+		set {_noFallPlayer} to loop-value
+		if {_noFallPlayer} is not a player:
+			remove {_noFallPlayer} from {HereticBloodNoFallPlayers::*}
+			continue
+		if {_noFallPlayer} is not online:
+			set {_noFallUUID} to uuid of {_noFallPlayer}
+			delete {HereticBloodNoFallTicks::%{_noFallUUID}%}
+			remove {_noFallPlayer} from {HereticBloodNoFallPlayers::*}
+			continue
+		set {_noFallUUID} to uuid of {_noFallPlayer}
+		if {HereticBloodNoFallTicks::%{_noFallUUID}%} is set:
+			if {HereticBloodNoFallTicks::%{_noFallUUID}%} > 0:
+				remove 1 from {HereticBloodNoFallTicks::%{_noFallUUID}%}
+			else:
+				delete {HereticBloodNoFallTicks::%{_noFallUUID}%}
+				remove {_noFallPlayer} from {HereticBloodNoFallPlayers::*}
+		else:
+			remove {_noFallPlayer} from {HereticBloodNoFallPlayers::*}
+
+on damage:
+
+	if victim is player:
+		if damage was caused by fall:
+			if {HereticBloodNoFallTicks::%uuid of victim%} is set:
+				if {HereticBloodNoFallTicks::%uuid of victim%} > 0:
+					cancel event
+					stop
+
+on damage:
+	if victim is not a player:
+		stop
+	if mythicIsGem(victim's off hand item, "heretic") is not true:
+		stop
+	if damage <= 0:
+		stop
+
+	set {_hardeningCapHearts} to 6.5
+	set {_hardeningCapHealth} to {_hardeningCapHearts} * 2
+	set {_hardeningDamage} to damage
+	if {_hardeningDamage} > {_hardeningCapHealth}:
+		set {_hardeningDamage} to {_hardeningCapHealth}
+	cancel event
+	set {_healthAfterHardening} to health of victim - {_hardeningDamage}
+	if {_healthAfterHardening} < 0:
+		set {_healthAfterHardening} to 0
+	set health of victim to {_healthAfterHardening}

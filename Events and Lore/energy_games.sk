@@ -1,0 +1,448 @@
+import:
+	org.bukkit.util.Vector
+	org.bukkit.inventory.MerchantRecipe
+	org.bukkit.inventory.ItemStack
+	org.bukkit.NamespacedKey
+	org.bukkit.persistence.PersistentDataType
+	java.util.ArrayList
+
+function getTracker() :: item:
+	return a compass named "<##E30000>ᴘʟᴀʏ<##6B0202>ᴇʀ ᴛʀᴀ<##360000>ᴄᴋᴇʀ"
+
+function getRuleRequest() :: item:
+	return a paper named "<##FFE359>ʀᴜʟ<##E8C517>ᴇ ʀᴇǫᴜᴇsᴛ"
+
+function egTime(t: timespan) :: text:
+	set {_s} to rounded up ({_t} / 1 second)
+	return "%floor({_s} / 3600)%h %floor(mod({_s}, 3600) / 60)%m %mod({_s}, 60)%s"
+
+function isAnyGem(i: item) :: boolean:
+	if IsGem({_i}) is true:
+		return true
+	if isGoldGem({_i}) is true:
+		return true
+	if isMythical({_i}) is true:
+		return true
+	return false
+
+function busyHand(p: player) :: boolean:
+	if isAnyGem({_p}'s tool) is true:
+		return true
+	if isAnyGem({_p}'s offhand tool) is true:
+		return true
+	return false
+
+function egSetTeam(p: player):
+	if {EnergyGames} is not true:
+		remove {_p} from {-team-light-blue}
+		remove {_p} from {-team-red}
+		stop
+	if {participant::%{_p}'s uuid%} is false:
+		remove {_p} from {-team-light-blue}
+		add {_p} to {-team-red}
+	else:
+		remove {_p} from {-team-red}
+		add {_p} to {-team-light-blue}
+
+function egGlowIntro(p: player):
+	loop all players:
+		send "&a- %loop-player%" to {_p}
+	send "&e(!) You are now Glowing." to {_p}
+
+function egStopGlow():
+	delete {eg::glow::end}
+	loop all players:
+		set glowing of loop-player to false
+
+function egStopDouble():
+	delete {eg::double::end}
+
+function egStopSilence():
+	delete {eg::silence}
+	loop all players:
+		remove invisibility from loop-player
+
+
+function tagEnergyPiece(i: item, piece: text) :: item:
+	set {_s} to new ItemStack({_i})
+	set {_m} to {_s}.getItemMeta()
+	set {_k} to new NamespacedKey("energygames", "set_piece")
+	call {_m}.getPersistentDataContainer().set({_k}, PersistentDataType.STRING, {_piece})
+	call {_s}.setItemMeta({_m})
+	return {_s}
+
+function energyPieceType(i: item) :: text:
+	if {_i} is air:
+		return ""
+	set {_s} to new ItemStack({_i})
+	set {_m} to {_s}.getItemMeta()
+	if {_m} is not set:
+		return ""
+	set {_k} to new NamespacedKey("energygames", "set_piece")
+	set {_v} to {_m}.getPersistentDataContainer().get({_k}, PersistentDataType.STRING)
+	if {_v} is not set:
+		return ""
+	return "%{_v}%"
+
+function getEnergyHelmet() :: item:
+	set {_i} to a netherite helmet
+	return tagEnergyPiece({_i}, "helmet")
+
+function getEnergyChestplate() :: item:
+	set {_i} to a netherite chestplate
+	return tagEnergyPiece({_i}, "chestplate")
+
+function getEnergyLeggings() :: item:
+	set {_i} to a netherite leggings
+	return tagEnergyPiece({_i}, "leggings")
+
+function getEnergyBoots() :: item:
+	set {_i} to a netherite boots
+	return tagEnergyPiece({_i}, "boots")
+
+function giveEnergySet(p: player):
+	give getEnergyHelmet() to {_p}
+	give getEnergyChestplate() to {_p}
+	give getEnergyLeggings() to {_p}
+	give getEnergyBoots() to {_p}
+
+every second:
+	loop all players:
+		if energyPieceType(loop-player's helmet) is "helmet":
+			apply health boost to loop-player for 3 seconds
+		if energyPieceType(loop-player's chestplate) is "chestplate":
+			apply strength to loop-player for 3 seconds
+		if energyPieceType(loop-player's leggings) is "leggings":
+			apply weaving to loop-player for 3 seconds
+		if energyPieceType(loop-player's boots) is "boots":
+			apply speed to loop-player for 3 seconds
+
+
+on join:
+	if {EnergyGames} is true:
+		if {participant::%player's uuid%} is not set:
+			set {participant::%player's uuid%} to true
+			send "&b&lYou are now a part of &e&lEnergyGames" to player
+	egSetTeam(player)
+	if {eg::silence} is true:
+		apply invisibility to player for 99999 seconds
+
+on death of player:
+	if {EnergyGames} is true:
+		if {participant::%victim's uuid%} is true:
+			set {participant::%victim's uuid%} to false
+			if attacker is a player:
+				set {_item} to name of attacker's tool
+				if {_item} is not set:
+					set {_item} to "%type of attacker's tool%"
+				set death message to "&f%victim% was slain by %attacker% using [%{_item}%&f]"
+			broadcast "&c&lA Player Has Been Eliminated"
+			egSetTeam(victim)
+
+
+command /EnergyGames [<text>] [<text>] [<text>]:
+	aliases: /blissgems:EnergyGames
+	trigger:
+		if arg-1 is not set:
+			send "&cIncorrect Argument" to player
+			stop
+
+		if arg-1 is "trade":
+			if {EnergyGames} is not true:
+				send "&cEnergyGames is not running." to player
+				stop
+			spawn a villager at player
+			set {_v} to last spawned entity
+			set name of {_v} to "&e&lEnergy Merchant"
+			set custom name visibility of {_v} to true
+			set villager profession of {_v} to toolsmith profession
+			call {_v}.setVillagerLevel(5)
+			set {_dir} to (location of player).getDirection()
+			set {_flat} to new Vector({_dir}.getX(), 0, {_dir}.getZ())
+			call {_flat}.normalize()
+			call {_flat}.multiply(0.4)
+			call {_v}.setVelocity({_flat})
+			wait 5 ticks
+			setupTrades({_v})
+			open {_v}'s inventory to player
+			wait 8 seconds
+			if {_v} is valid:
+				kill {_v}
+			stop
+
+		if player is not op:
+			send "&cYou don't have permission." to player
+			stop
+
+		if arg-1 is "start":
+			if {DragonGames} is true:
+				send "&e(i)&f. &eYou cannot start energy games during &cDragonGames" to player
+				stop
+			set {EnergyGames} to true
+			loop all players:
+				set {participant::%loop-player's uuid%} to true
+				egSetTeam(loop-player)
+				send title "<##C8FFF5>ᴇɴᴇʀɢʏ ɢᴀᴍᴇꜱ ʜᴀᴠᴇ ʙᴇɢᴜɴ" to loop-player for 3 seconds
+				play sound "entity.ender_dragon.growl" with volume 0.6 to loop-player
+
+		else if arg-1 is "end":
+			loop all players:
+				delete {participant::%loop-player's uuid%}
+				remove loop-player from {-team-light-blue}
+				remove loop-player from {-team-red}
+			delete {EnergyGames}
+			if {eg::glow::end} is set:
+				egStopGlow()
+			if {eg::double::end} is set:
+				egStopDouble()
+			if {eg::silence} is true:
+				egStopSilence()
+
+		else if arg-1 is "tracker":
+			give 1 of getTracker() to player
+
+		else if arg-1 is "give":
+			if arg-2 is "set":
+				giveEnergySet(player)
+				send "&a(!) You received the Energy Set." to player
+			else:
+				send "&e(i). &fCorrect Usage /EnergyGames Give Set" to player
+
+		else if arg-1 is "rule":
+			if arg-2 is "give":
+				give 1 of getRuleRequest() to player
+			else if arg-2 is "list":
+				set {_count} to 0
+				loop {eg::rule::pending::*}:
+					add 1 to {_count}
+					send "&e#%loop-index% &7(%{eg::rule::owner::%loop-index%}%)&7: &f%loop-value%" to player
+				if {_count} is 0:
+					send "&7No pending rule requests." to player
+			else if arg-2 is "approve" or "deny":
+				if arg-3 is not set:
+					send "&e(i). &fCorrect Usage /EnergyGames Rule %arg-2% <id>" to player
+					stop
+				set {_id} to arg-3
+				set {_rule} to {eg::rule::pending::%{_id}%}
+				if {_rule} is not set:
+					send "&cNo pending rule request with id %{_id}%." to player
+					stop
+				set {_t} to {eg::rule::owner::%{_id}%}
+				delete {eg::rule::pending::%{_id}%}
+				delete {eg::rule::owner::%{_id}%}
+				if arg-2 is "approve":
+					broadcast "&e(!) &e%{_rule}%"
+					if {_t} is online:
+						send "&aYour rule request #%{_id}% was approved." to {_t}
+				else:
+					send "&e(i). &fDenied rule request #%{_id}%." to player
+					if {_t} is online:
+						send "&cYour rule request #%{_id}% was denied." to {_t}
+			else:
+				send "&e(i). &fCorrect Usage /EnergyGames Rule [Give/List/Approve/Deny] <id>" to player
+
+		else if arg-1 is "glowing":
+			if arg-2 is "start":
+				if {eg::glow::end} is set:
+					send "&cGlowing event is already running." to player
+					stop
+				set {eg::glow::end} to now + 5 hours
+				loop all players:
+					send title "&c&lʏᴏᴜ'ʀᴇ ɢʟᴏᴡɪɴɢ" with subtitle "&x&7&1&7&1&7&1ʏᴏᴜ ᴍᴜꜱᴛ ᴋɪʟʟ ᴀ ᴘʟᴀʏᴇʀ ᴡɪᴛʜɪɴ &a5 &x&7&1&7&1&7&1ʜᴏᴜʀꜱ" to loop-player for 5 seconds
+					egGlowIntro(loop-player)
+			else if arg-2 is "end":
+				if {eg::glow::end} is not set:
+					send "&cGlowing event is not running." to player
+					stop
+				egStopGlow()
+			else:
+				send "&e(i). &fCorrect Usage /EnergyGames Glowing [Start/End]" to player
+
+		else if arg-1 is "double-energy":
+			if arg-2 is "start":
+				if {eg::double::end} is set:
+					send "&cDouble Energy is already running." to player
+					stop
+				set {eg::double::end} to now + 2 hours
+				broadcast "&e(i). &b&lDouble Energy Event &a&lhas started."
+			else if arg-2 is "end":
+				if {eg::double::end} is not set:
+					send "&cDouble Energy is not running." to player
+					stop
+				egStopDouble()
+			else:
+				send "&e(i). &fCorrect Usage /EnergyGames Double-Energy [Start/End]" to player
+
+		else if arg-1 is "silence":
+			if arg-2 is "start":
+				set {eg::silence} to true
+				loop all players:
+					apply invisibility to loop-player for 99999 seconds
+				broadcast "&x&F&F&D&F&8&CAll players have been muted and made invisible"
+			else if arg-2 is "end":
+				if {eg::silence} is not true:
+					send "&cSilence is not active." to player
+					stop
+				egStopSilence()
+			else:
+				send "&e(i). &fCorrect Usage /EnergyGames Silence [Start/End]" to player
+
+		else:
+			send "&cIncorrect Argument" to player
+
+on tab complete of "/EnergyGames" and "/blissgems:EnergyGames":
+	if player is op:
+		set tab completions for position 1 to "Start", "End", "Tracker", "Give", "Rule", "Trade", "Glowing", "Double-Energy" and "Silence"
+		if tab arg-1 is "glowing" or "double-energy" or "silence":
+			set tab completions for position 2 to "Start" and "End"
+		if tab arg-1 is "give":
+			set tab completions for position 2 to "Set"
+		if tab arg-1 is "rule":
+			set tab completions for position 2 to "Give", "List", "Approve" and "Deny"
+		if tab arg-1 is "rule":
+			if tab arg-2 is "approve" or "deny":
+				delete {_ids::*}
+				loop {eg::rule::pending::*}:
+					add loop-index to {_ids::*}
+				set tab completions for position 3 to {_ids::*}
+	else:
+		set tab completions for position 1 to "Trade"
+
+every second:
+	if {eg::glow::end} is set:
+		if now >= {eg::glow::end}:
+			egStopGlow()
+		else:
+			set {_left} to difference between now and {eg::glow::end}
+			loop all players:
+				set glowing of loop-player to true
+				if busyHand(loop-player) is false:
+					send action bar "&eGlowing: &e&l%egTime({_left})%" to loop-player
+	if {eg::double::end} is set:
+		if now >= {eg::double::end}:
+			egStopDouble()
+		else:
+			set {_left} to difference between now and {eg::double::end}
+			loop all players:
+				if busyHand(loop-player) is false:
+					send action bar "<##45F5CC>Double Energy: &e&l%egTime({_left})%" to loop-player
+
+on chat:
+	if {-eg::rule::typing::%uuid of player%} is true:
+		cancel event
+		set {_msg} to message
+		delete {-eg::rule::typing::%uuid of player%}
+		if {_msg} is "cancel":
+			send "&cRule request cancelled." to player
+			stop
+		wait 1 tick
+		if player's tool is not getRuleRequest():
+			send "&cYou need to hold your Rule Request. Request cancelled." to player
+			stop
+		remove 1 of getRuleRequest() from player's inventory
+		add 1 to {eg::rule::next}
+		set {_id} to "%{eg::rule::next}%"
+		set {eg::rule::pending::%{_id}%} to {_msg}
+		set {eg::rule::owner::%{_id}%} to player
+		send "&aYour rule request #%{_id}% was sent to the admins:" to player
+		send "&e%{_msg}%" to player
+		loop all players:
+			if loop-player is op:
+				send "&e(i). &f%player% &7requested a rule &f#%{_id}%&7: &e%{_msg}%" to loop-player
+				send "&7Use &f/EnergyGames Rule Approve %{_id}% &7or &f/EnergyGames Rule Deny %{_id}%" to loop-player
+		stop
+	if {eg::silence} is true:
+		if player is not op:
+			cancel event
+			send "&cYou are muted right now." to player
+
+on quit:
+	delete {-eg::rule::typing::%uuid of player%}
+
+# Right click the Rule Request paper -> type your rule in chat
+on right click with paper:
+	if player's tool is not getRuleRequest():
+		stop
+	cancel event
+	if {-eg::rule::typing::%uuid of player%} is true:
+		stop
+	set {-eg::rule::typing::%uuid of player%} to true
+	send "&e(i). &fType your rule in chat. Type &ecancel &fto cancel." to player
+
+# Trades
+function setupTrades(v: object):
+	set {_recipes} to new ArrayList()
+
+	set {_trade1} to new MerchantRecipe(getTracker(), 999999)
+	set {_t1} to getEnergyToken()
+	call {_t1}.setAmount(3)
+	call {_trade1}.addIngredient(new ItemStack({_t1}))
+	call {_recipes}.add({_trade1})
+
+	set {_trade2} to new MerchantRecipe(getRuleRequest(), 999999)
+	set {_t2} to getEnergyToken()
+	call {_t2}.setAmount(2)
+	call {_trade2}.addIngredient(new ItemStack({_t2}))
+	call {_recipes}.add({_trade2})
+
+	call {_v}.setRecipes({_recipes})
+
+# Player Tracker
+on right click with compass:
+	if player's tool is not getTracker():
+		stop
+	cancel event
+	set {_gui} to a chest inventory with 6 rows named "&bSelect &cTarget"
+	set {-eg::gui::%uuid of player%} to {_gui}
+	delete {-eg::slot::%uuid of player%::*}
+	set {_slot} to 0
+	loop all players:
+		if loop-player is not player:
+			if {_slot} < 54:
+				set slot {_slot} of {_gui} to loop-player's skull named "&e%loop-player%" with lore "&7Click to track this player"
+				set {-eg::slot::%uuid of player%::%{_slot}%} to loop-player
+				add 1 to {_slot}
+	open {_gui} to player
+
+on inventory click:
+	if {-eg::gui::%uuid of player%} is not set:
+		stop
+	if event-inventory is not {-eg::gui::%uuid of player%}:
+		stop
+	cancel event
+	set {_slot} to index of event-slot
+	set {_target} to {-eg::slot::%uuid of player%::%{_slot}%}
+	if {_target} is not set:
+		stop
+	close player's inventory
+	if {_target} is not online:
+		send "&cThat player is no longer online." to player
+		stop
+	set {eg::track::target::%uuid of player%} to {_target}
+	set {eg::track::end::%uuid of player%} to now + 1 hour
+	send "&aYour tracker is now pointing to &e%{_target}%&a for 1 hour." to player
+
+on inventory close:
+	delete {-eg::gui::%uuid of player%}
+	delete {-eg::slot::%uuid of player%::*}
+
+every 10 ticks:
+	loop all players:
+		set {_end} to {eg::track::end::%uuid of loop-player%}
+		if {_end} is set:
+			set {_target} to {eg::track::target::%uuid of loop-player%}
+			if now >= {_end}:
+				send "&cYour tracker has expired." to loop-player
+				remove 1 of getTracker() from loop-player's inventory
+				delete {eg::track::end::%uuid of loop-player%}
+				delete {eg::track::target::%uuid of loop-player%}
+			else if {_target} is not online:
+				send "&cYour target went offline." to loop-player
+				delete {eg::track::end::%uuid of loop-player%}
+				delete {eg::track::target::%uuid of loop-player%}
+			else:
+				set {_left} to difference between now and {_end}
+				set compass target of loop-player to location of {_target}
+				if busyHand(loop-player) is false:
+					send action bar "&c&lTracking &4%{_target}% &c- %egTime({_left})%" to loop-player
+					send action bar "&4&lYou are being tracked - &c%egTime({_left})%" to {_target}

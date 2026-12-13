@@ -1,0 +1,1390 @@
+options:
+	prefix: <##A01FFF>&lʙʟɪss <##FE04B4>&lᴡᴀᴠᴇ &8» &7
+	title: <##A01FFF>&lʙ<##B01BEB>&lʟ<##C017D7>&lɪ<##D012C3>&ls<##E00EAF>&ls <##EF0A9B>&lᴡ<##F50E7A>&lᴀ<##F9285A>&lᴠ<##FE4F3A>&lᴇ
+	spawn-command: vexbot spawn %{_x}% %{_y}% %{_z}%
+	kit-command: vexbot givekit blissp4 %{_bn}%
+	backup-kit: true
+	skript-pvp: true
+	hit-range: 3.2
+	hit-delay: 550
+	chase-speed: 0.3
+	cleanup-command: none
+	team-name: blisswave
+	target-command: none
+	default-bots: 15
+	extra-per-wave: 2
+	max-bots: 50
+	max-waves: 5
+	break-time: 5
+	gems: fire, flux, life, puff, speed, strength, wealth, astra
+	aggro-range: 30
+	arena-radius: 60
+	ability-chance: 45
+	clear-bot-drops: true
+	give-gem-item: true
+
+import:
+	java.lang.System
+	org.bukkit.entity.Fireball
+	org.bukkit.Color as BColor
+
+
+on load:
+	set {-BWcfg::backup-kit} to "{@backup-kit}"
+	set {-BWcfg::cleanup-command} to "{@cleanup-command}"
+	set {-BWcfg::clear-bot-drops} to "{@clear-bot-drops}"
+	set {-BWcfg::give-gem-item} to "{@give-gem-item}"
+	set {-BWcfg::skript-pvp} to "{@skript-pvp}"
+	set {-BWcfg::target-command} to "{@target-command}"
+	bwHardReset()
+
+on unload:
+	bwHardReset()
+
+
+command /blisswave [<text>] [<integer>]:
+	permission: blisswave.admin
+	permission message: {@prefix}&cYou can't use this.
+	aliases: /bwave
+	trigger:
+		if arg-1 is "start":
+			if {-BW::active} is true:
+				send "{@prefix}&cA wave is already running. &7Use &f/blisswave stop &7first." to player
+				stop
+			set {_amt} to arg-2 ? {@default-bots}
+			if {_amt} < 1:
+				set {_amt} to 1
+			if {_amt} > {@max-bots}:
+				set {_amt} to {@max-bots}
+			bwStart(player, {_amt})
+		else if arg-1 is "stop":
+			if {-BW::active} is not true:
+				send "{@prefix}&cThere is no wave running." to player
+				stop
+			bwEnd("stopped")
+			send "{@prefix}&fThe wave has been &cstopped&f." to player
+		else if arg-1 is "skip":
+			if {-BW::phase} is not "fighting":
+				send "{@prefix}&cYou can only skip while bots are fighting." to player
+				stop
+			send "{@prefix}&fSkipping &dwave %{-BW::wave}%&f..." to player
+			bwClearBots()
+		else if arg-1 is "status":
+			if {-BW::active} is not true:
+				send "{@prefix}&7No wave is running." to player
+				stop
+			send "{@prefix}&fWave &d%{-BW::wave}%&7/&d{@max-waves} &8• &fPhase &e%{-BW::phase}% &8• &fBots left &c%size of {-BW::bots::*}%&7/&c%{-BW::total}%" to player
+			loop {-BW::bots::*}:
+				set {_u} to loop-index
+				set {_g} to {-BW::gem::%{_u}%}
+				send "  &8▪ %bwHex({_g})%%name of loop-value% &8» %bwHex({_g})%%bwName({_g})% ɢᴇᴍ &8• &c❤ &f%rounded (health of loop-value * 2)%" to player
+		else:
+			send "" to player
+			send "  {@title}" to player
+			send "" to player
+			send "  &d/blisswave start &7[bots] &8» &fStart waves at your spot" to player
+			send "  &d/blisswave stop &8» &fEnd the event and remove bots" to player
+			send "  &d/blisswave skip &8» &fClear the current wave" to player
+			send "  &d/blisswave status &8» &fSee wave and bot info" to player
+			send "" to player
+
+
+function bwHardReset():
+	loop {-BW::tag::*}:
+		kill loop-value
+	loop {-BW::bots::*}:
+		if loop-value is alive:
+			kill loop-value
+	if {-BW::bar} is set:
+		loop all players:
+			remove loop-player from bossbar players of {-BW::bar}
+	delete {-BW::*}
+
+function bwTeamSetup():
+	execute console command "team remove {@team-name}"
+	execute console command "team add {@team-name}"
+	execute console command "team modify {@team-name} friendlyFire false"
+	execute console command "team modify {@team-name} color light_purple"
+	execute console command "team modify {@team-name} prefix ""[Wave] """
+	execute console command "team modify {@team-name} collisionRule pushOtherTeams"
+
+function bwSetTarget(b: player, t: player):
+	set {_u} to "%uuid of {_b}%"
+	if {-BW::target::%{_u}%} is {_t}:
+		stop
+	set {-BW::target::%{_u}%} to {_t}
+	if {-BWcfg::target-command} is "none":
+		stop
+	set {_bn} to name of {_b}
+	set {_tn} to name of {_t}
+	execute console command "{@target-command}"
+
+function bwKit(b: player):
+	set helmet of {_b} to netherite helmet of protection 4 and unbreaking 3
+	set chestplate of {_b} to netherite chestplate of protection 4 and unbreaking 3
+	set leggings of {_b} to netherite leggings of protection 4 and unbreaking 3
+	set boots of {_b} to netherite boots of protection 4, feather falling 4 and unbreaking 3
+	set slot 0 of {_b}'s inventory to netherite sword of sharpness 5, unbreaking 3 and fire aspect 2
+	set slot 1 of {_b}'s inventory to netherite axe of sharpness 5 and unbreaking 3
+	set slot 2 of {_b}'s inventory to 16 of golden apple
+	set slot 3 of {_b}'s inventory to 3 of totem of undying
+	set {_b}'s offhand item to totem of undying
+	{_b}.getInventory().setHeldItemSlot(0)
+
+function bwFace(b: player, t: player):
+	set {_lc} to {_b}.getLocation()
+	{_lc}.setDirection(vector from (location of {_b}) to (location of {_t}))
+	{_b}.setRotation({_lc}.getYaw(), {_lc}.getPitch())
+
+function bwMelee(b: player):
+	set {_u} to "%uuid of {_b}%"
+	set {_t} to {-BW::target::%{_u}%}
+	if {_t} is not set:
+		stop
+	if bwValid({_t}) is false:
+		stop
+	if world of {_t} is not world of {_b}:
+		stop
+	set {_d} to distance between {_b} and {_t}
+	if {_d} > {@aggro-range}:
+		stop
+	bwFace({_b}, {_t})
+	if {_d} <= {@hit-range}:
+		if {-BW::swing::%{_u}%} is not set:
+			set {-BW::swing::%{_u}%} to 0
+		if {-BW::swing::%{_u}%} <= bwNow():
+			set {-BW::swing::%{_u}%} to bwNow() + {@hit-delay}
+			{_b}.swingMainHand()
+			{_b}.attack({_t})
+	else:
+		set {_v} to vector from (location of {_b}) to (location of {_t})
+		set y component of {_v} to 0
+		if vector length of {_v} > 0.1:
+			set vector length of {_v} to {@chase-speed}
+			set {_old} to {_b}.getVelocity()
+			if {_b} is on ground:
+				set {_ahead} to (location 0.5 meters above {_b}) ~ {_v}
+				if block at {_ahead} is solid:
+					set y component of {_v} to 0.42
+				else:
+					set y component of {_v} to {_old}.getY()
+			else:
+				set y component of {_v} to {_old}.getY()
+			set velocity of {_b} to {_v}
+
+function bwNow() :: number:
+	return System.currentTimeMillis()
+
+function bwPower() :: number:
+	return 1 + (({-BW::wave} ? 1) - 1) * 0.12
+
+function bwCdScale() :: number:
+	return max(0.45, 1 - (({-BW::wave} ? 1) - 1) * 0.08)
+
+function bwIsBot(e: entity) :: boolean:
+	if {-BW::bots::%uuid of {_e}%} is set:
+		return true
+	return false
+
+function bwValid(p: player) :: boolean:
+	if {_p} is not alive:
+		return false
+	if {-BW::bots::%uuid of {_p}%} is set:
+		return false
+	if gamemode of {_p} is creative or spectator:
+		return false
+	return true
+
+function bwFighters() :: players:
+	loop all players:
+		if loop-player is within {@arena-radius} blocks of {-BW::center}:
+			if {-BW::bots::%uuid of loop-player%} is not set:
+				add loop-player to {_out::*}
+	return {_out::*}
+
+function bwReady(b: player, a: text) :: boolean:
+	set {_k} to "%uuid of {_b}%::%{_a}%"
+	if {-BW::cd::%{_k}%} is not set:
+		return true
+	if {-BW::cd::%{_k}%} <= bwNow():
+		return true
+	return false
+
+function bwUse(b: player, a: text, s: number):
+	set {_k} to "%uuid of {_b}%::%{_a}%"
+	set {-BW::cd::%{_k}%} to bwNow() + ({_s} * 1000 * bwCdScale())
+	set {-BW::gcd::%uuid of {_b}%} to bwNow() + 2500
+
+function bwHit(b: player, t: living entity, hearts: number):
+	if {_t} is not alive:
+		stop
+	set {_amt} to {_hearts} * 2 * bwPower()
+	{_t}.setNoDamageTicks(0)
+	if {_b} is alive:
+		{_t}.damage({_amt}, {_b})
+	else:
+		damage {_t} by ({_amt} / 2) hearts
+
+
+function bwHex(g: text) :: text:
+	if {_g} is "fire":
+		return "<##FE8120>"
+	if {_g} is "flux":
+		return "<##5ED7FF>"
+	if {_g} is "life":
+		return "<##FE04B4>"
+	if {_g} is "puff":
+		return "<##EFEFEF>"
+	if {_g} is "speed":
+		return "<##FEFD17>"
+	if {_g} is "strength":
+		return "<##F10103>"
+	if {_g} is "wealth":
+		return "<##0EC912>"
+	return "<##A01FFF>"
+
+function bwName(g: text) :: text:
+	if {_g} is "fire":
+		return "ғɪʀᴇ"
+	if {_g} is "flux":
+		return "ғʟᴜx"
+	if {_g} is "life":
+		return "ʟɪғᴇ"
+	if {_g} is "puff":
+		return "ᴘᴜғғ"
+	if {_g} is "speed":
+		return "sᴘᴇᴇᴅ"
+	if {_g} is "strength":
+		return "sᴛʀᴇɴɢᴛʜ"
+	if {_g} is "wealth":
+		return "ᴡᴇᴀʟᴛʜ"
+	return "ᴀsᴛʀᴀ"
+
+function bwRGB(g: text) :: color:
+	if {_g} is "fire":
+		return rgb(254, 129, 32)
+	if {_g} is "flux":
+		return rgb(94, 215, 255)
+	if {_g} is "life":
+		return rgb(254, 4, 180)
+	if {_g} is "puff":
+		return rgb(239, 239, 239)
+	if {_g} is "speed":
+		return rgb(254, 253, 23)
+	if {_g} is "strength":
+		return rgb(241, 1, 3)
+	if {_g} is "wealth":
+		return rgb(14, 201, 18)
+	return rgb(160, 31, 255)
+
+function bwCMD(g: text) :: number:
+	if {_g} is "fire":
+		return 2
+	if {_g} is "flux":
+		return 16
+	if {_g} is "life":
+		return 4
+	if {_g} is "puff":
+		return 6
+	if {_g} is "speed":
+		return 8
+	if {_g} is "strength":
+		return 10
+	if {_g} is "wealth":
+		return 12
+	return 14
+
+function bwGemItem(g: text) :: item:
+	set {_i} to a prismarine shard with custom model data bwCMD({_g}) named "%bwHex({_g})%&l%bwName({_g})% <##FFD773>ɢᴇᴍ" with lore "&7Wielded by a <##FE04B4>Bliss Wave &7bot"
+	return {_i}
+
+
+function bwRing(l: location, r: number, c: color, size: number, count: number):
+	loop {_count} times:
+		set {_a} to loop-value * 360 / {_count}
+		set {_v} to spherical vector with radius {_r}, yaw {_a} and pitch 0
+		draw 1 of dust using dustOption({_c}, {_size}) at {_l} ~ {_v} with extra 0 with force
+
+function bwLine(a: location, b: location, c: color, size: number, step: number):
+	set {_v} to vector from {_a} to {_b}
+	set {_len} to vector length of {_v}
+	if {_len} <= 0.1:
+		stop
+	set vector length of {_v} to {_step}
+	set {_p} to {_a}
+	loop floor({_len} / {_step}) times:
+		draw 1 of dust using dustOption({_c}, {_size}) at {_p} with extra 0 with force
+		set {_p} to {_p} ~ {_v}
+
+function bwFloor(l: location) :: location:
+	set {_g} to location 8 meters above {_l}
+	loop 32 times:
+		if block at {_g} is solid:
+			return location(x-coordinate of {_g}, floor(y-coordinate of {_g}) + 1, z-coordinate of {_g}, world of {_g})
+		set {_g} to location 1 meter below {_g}
+	return {_l}
+
+function bwPopup(b: player, txt: text):
+	spawn a text display at location 2.9 meters above {_b}
+	set {_td} to last spawned entity
+	set text of {_td} to {_txt}
+	set billboard of {_td} to center
+	{_td}.setShadowed(true)
+	{_td}.setBackgroundColor(BColor.fromARGB(0, 0, 0, 0))
+	{_td}.setTeleportDuration(1)
+	loop 26 times:
+		if {_b} is alive:
+			set {_up} to 2.9 + (loop-value * 0.03)
+			teleport {_td} to location {_up} meters above {_b}
+		wait 1 tick
+	kill {_td}
+
+function bwTell(b: player, t: player, g: text, ability: text, verb: text):
+	send "%bwHex({_g})%🔮 %bwHex({_g})%%name of {_b}% <##B8FFFB>%{_verb}% %bwHex({_g})%%{_ability}%" to {_t}
+
+
+function bwStart(p: player, amt: number):
+	bwHardReset()
+	set {-BW::active} to true
+	set {-BW::session} to bwNow()
+	set {-BW::center} to location of {_p}
+	set {-BW::amount} to {_amt}
+	set {-BW::wave} to 0
+	set {-BW::phase} to "intro"
+	set {-BW::bar} to boss bar with id "blisswave" with title "{@title}" with color purple with progress 100
+	set bar style of {-BW::bar} to solid bar
+	set {_sid} to {-BW::session}
+	bwTeamSetup()
+	loop bwFighters():
+		add loop-value to bossbar players of {-BW::bar}
+		send title "{@title}" with subtitle "&7The gems are restless..." to loop-value for 2 seconds with fade in 10 ticks and fade out 10 ticks
+		play sound "block.end_portal.spawn" with volume 0.7 and pitch 1.2 to loop-value
+	loop 40 times:
+		if {-BW::session} is not {_sid}:
+			stop
+		set {_r} to 1.5 + (loop-value * 0.3)
+		bwRing(location 0.2 meters above {-BW::center}, {_r}, rgb(160, 31, 255), 1.6, 40)
+		bwRing(location 0.25 meters above {-BW::center}, {_r} * 0.8, rgb(254, 4, 180), 1.2, 30)
+		wait 1 tick
+	loop 3 times:
+		if {-BW::session} is not {_sid}:
+			stop
+		set {_n} to 4 - loop-value
+		loop bwFighters():
+			send title "<##FE04B4>&l%{_n}%" with subtitle "&7Get ready" to loop-value-2 for 1 second with fade in 0 ticks and fade out 5 ticks
+			play sound "block.note_block.pling" with volume 1 and pitch (0.8 + (loop-value-1 * 0.2)) to loop-value-2
+		wait 1 second
+	if {-BW::session} is {_sid}:
+		bwNextWave()
+
+function bwNextWave():
+	set {_sid} to {-BW::session}
+	add 1 to {-BW::wave}
+	set {-BW::phase} to "spawning"
+	set {-BW::empty} to 0
+	set {_n} to {-BW::amount} + (({-BW::wave} - 1) * {@extra-per-wave})
+	if {_n} > {@max-bots}:
+		set {_n} to {@max-bots}
+	set {-BW::total} to {_n}
+	set bar color of {-BW::bar} to pink
+	set bar progress of {-BW::bar} to 0
+	set bar title of {-BW::bar} to "{@title} &8» &fWave &d%{-BW::wave}%&7/&d{@max-waves} &8• &7Summoning bots..."
+	loop bwFighters():
+		send title "{@title}" with subtitle "&fWave <##FE04B4>&l%{-BW::wave}% &8• &c%{_n}% &fbots incoming" to loop-value for 3 seconds with fade in 5 ticks and fade out 15 ticks
+		play sound "event.raid.horn" with volume 0.8 and pitch 1 to loop-value
+	set {_gems::*} to "{@gems}" split at ", "
+	loop {_n} times:
+		if {-BW::session} is not {_sid}:
+			stop
+		set {_ang} to (loop-value * 360 / {_n}) + random number between -10 and 10
+		set {_rad} to random number between 7 and 11
+		set {_v} to spherical vector with radius {_rad}, yaw {_ang} and pitch 0
+		set {_spot} to bwFloor({-BW::center} ~ {_v})
+		set {_g} to random element out of {_gems::*}
+		bwPortal({_spot}, {_g})
+		wait 14 ticks
+		if {-BW::session} is not {_sid}:
+			stop
+		bwSummon({_spot}, {_g})
+		set bar progress of {-BW::bar} to (loop-value / {_n}) * 100
+		wait 4 ticks
+	if {-BW::session} is not {_sid}:
+		stop
+	set {-BW::total} to size of {-BW::bots::*}
+	if {-BW::total} is 0:
+		loop all players:
+			if loop-player has permission "blisswave.admin":
+				send "{@prefix}&cNo bots showed up. Check &fspawn-command &cat the top of blisswave.sk." to loop-player
+		bwEnd("stopped")
+		stop
+	set bar color of {-BW::bar} to purple
+	set {-BW::phase} to "fighting"
+	loop bwFighters():
+		send action bar "<##FE04B4>&l⚔ &fFIGHT! &7Clear all &c%{-BW::total}% &7bots" to loop-value
+		play sound "entity.ender_dragon.growl" with volume 0.5 and pitch 1.4 to loop-value
+	bwCheckClear()
+
+function bwPortal(l: location, g: text):
+	set {_c} to bwRGB({_g})
+	play sound "block.respawn_anchor.charge" with volume 1 and pitch 1.3 at {_l}
+	play sound "entity.evoker.prepare_summon" with volume 0.6 and pitch 1.6 at {_l}
+	loop 14 times:
+		set {_t} to loop-value
+		bwRing(location 0.1 meters above {_l}, 1.4 - ({_t} * 0.06), {_c}, 1.3, 18)
+		loop 3 times:
+			set {_a} to ({_t} * 40) + (loop-value-2 * 120)
+			set {_h} to {_t} * 0.2
+			set {_v} to spherical vector with radius 0.7, yaw {_a} and pitch 0
+			draw 1 of dust using dustOption({_c}, 1.6) at (location {_h} meters above {_l}) ~ {_v} with extra 0 with force
+			draw 1 of end_rod at (location {_h} meters above {_l}) ~ {_v} with extra 0 with force
+		wait 1 tick
+
+function bwSummon(spot: location, g: text):
+	set {_x} to x-coordinate of {_spot}
+	set {_y} to y-coordinate of {_spot}
+	set {_z} to z-coordinate of {_spot}
+	set {_before::*} to all players
+	execute console command "{@spawn-command}"
+	loop 10 times:
+		wait 2 ticks
+		loop all players:
+			if {_before::*} does not contain loop-player:
+				if {-BW::bots::%uuid of loop-player%} is not set:
+					set {_bot} to loop-player
+					exit 2 loops
+	if {_bot} is not set:
+		stop
+	set {_bn} to name of {_bot}
+	teleport {_bot} to {_spot}
+	execute console command "team join {@team-name} %{_bn}%"
+	execute console command "{@kit-command}"
+	set {_u} to "%uuid of {_bot}%"
+	set {-BW::bots::%{_u}%} to {_bot}
+	set {-BW::gem::%{_u}%} to {_g}
+	strike lightning effect at {_spot}
+	set {_c} to bwRGB({_g})
+	draw 40 of dust using dustOption({_c}, 1.8) at location 1 meter above {_spot} with offset vector(0.5, 0.9, 0.5) with extra 0 with force
+	draw 20 of firework at location 1 meter above {_spot} with offset vector(0.2, 0.5, 0.2) with extra 0.12 with force
+	play sound "block.amethyst_block.resonate" with volume 1.2 and pitch 0.8 at {_spot}
+	spawn a text display at location 2.35 meters above {_bot}
+	set {_td} to last spawned entity
+	set billboard of {_td} to center
+	{_td}.setShadowed(true)
+	{_td}.setBackgroundColor(BColor.fromARGB(0, 0, 0, 0))
+	{_td}.setTeleportDuration(2)
+	set text of {_td} to "%bwHex({_g})%&l%bwName({_g})% ɢᴇᴍ"
+	set {-BW::tag::%{_u}%} to {_td}
+	wait 10 ticks
+	if {_bot} is alive:
+		if {-BWcfg::backup-kit} is "true":
+			if {_bot}'s chestplate is air:
+				bwKit({_bot})
+		if {-BWcfg::give-gem-item} is "true":
+			give bwGemItem({_g}) to {_bot}
+		apply potion effect of resistance 1 to {_bot} for 3 seconds
+
+function bwCheckClear():
+	if {-BW::phase} is not "fighting":
+		stop
+	if size of {-BW::bots::*} > 0:
+		stop
+	if {-BW::wave} >= {@max-waves}:
+		bwVictory()
+	else:
+		bwBreak()
+
+function bwBreak():
+	set {_sid} to {-BW::session}
+	set {-BW::phase} to "break"
+	set bar color of {-BW::bar} to green
+	set bar progress of {-BW::bar} to 100
+	loop bwFighters():
+		send title "<##0EC912>&lᴡᴀᴠᴇ ᴄʟᴇᴀʀᴇᴅ" with subtitle "&fWave &d%{-BW::wave}% &fis down &8• &7catch your breath" to loop-value for 3 seconds with fade in 5 ticks and fade out 15 ticks
+		play sound "ui.toast.challenge_complete" with volume 0.8 and pitch 1.2 to loop-value
+		draw 30 of totem_of_undying at location 1 meter above loop-value with offset vector(0.4, 0.8, 0.4) with extra 0.3 with force
+		apply potion effect of regeneration 2 to loop-value for 5 seconds
+	loop {@break-time} times:
+		if {-BW::session} is not {_sid}:
+			stop
+		set {_left} to {@break-time} - loop-value + 1
+		set bar title of {-BW::bar} to "{@title} &8» &aWave cleared &8• &fNext wave in &e%{_left}%s"
+		set bar progress of {-BW::bar} to ({_left} / {@break-time}) * 100
+		if {_left} <= 3:
+			loop bwFighters():
+				play sound "block.note_block.hat" with volume 1 and pitch 1.5 to loop-value-2
+		wait 1 second
+	if {-BW::session} is {_sid}:
+		bwNextWave()
+
+function bwVictory():
+	set {-BW::phase} to "done"
+	loop bwFighters():
+		send title "<##FFD773>&lᴠɪᴄᴛᴏʀʏ" with subtitle "&fYou survived all &d{@max-waves} &fwaves" to loop-value for 4 seconds with fade in 5 ticks and fade out 20 ticks
+		play sound "ui.toast.challenge_complete" with volume 1 and pitch 1 to loop-value
+		play sound "entity.player.levelup" with volume 1 and pitch 0.8 to loop-value
+	set {_c} to {-BW::center}
+	loop 30 times:
+		set {_r} to loop-value * 0.5
+		bwRing(location 0.3 meters above {_c}, {_r}, rgb(255, 215, 115), 1.8, 50)
+		draw 6 of totem_of_undying at location 3 meters above {_c} with offset vector(2, 2, 2) with extra 0.2 with force
+		wait 1 tick
+	bwEnd("won")
+
+function bwEnd(why: text):
+	if {_why} is "stopped":
+		loop bwFighters():
+			send title "<##F10103>&lᴡᴀᴠᴇ ᴇɴᴅᴇᴅ" with subtitle "&7The Bliss Wave was called off" to loop-value for 2 seconds with fade in 5 ticks and fade out 10 ticks
+	if {_why} is "failed":
+		loop bwFighters():
+			send title "<##F10103>&lᴅᴇғᴇᴀᴛᴇᴅ" with subtitle "&7Wave &d%{-BW::wave}% &7was too much" to loop-value for 3 seconds with fade in 5 ticks and fade out 15 ticks
+			play sound "entity.wither.death" with volume 0.4 and pitch 1.2 to loop-value
+	set {-BW::phase} to "ending"
+	bwClearBots()
+	bwHardReset()
+	execute console command "team remove {@team-name}"
+
+function bwClearBots():
+	loop {-BW::bots::*}:
+		set {_b} to loop-value
+		set {_u} to loop-index
+		if {_b} is alive:
+			kill {_b}
+		kill {-BW::tag::%{_u}%}
+		delete {-BW::tag::%{_u}%}
+		delete {-BW::bots::%{_u}%}
+		delete {-BW::gem::%{_u}%}
+	bwCheckClear()
+
+function bwBotGone(b: player, killer: object):
+	set {_u} to "%uuid of {_b}%"
+	if {-BW::bots::%{_u}%} is not set:
+		stop
+	set {_g} to {-BW::gem::%{_u}%}
+	set {_l} to location of {_b}
+	kill {-BW::tag::%{_u}%}
+	delete {-BW::tag::%{_u}%}
+	delete {-BW::bots::%{_u}%}
+	delete {-BW::gem::%{_u}%}
+	delete {-BW::cd::%{_u}%::*}
+	delete {-BW::gcd::%{_u}%}
+	delete {-BW::target::%{_u}%}
+	delete {-BW::swing::%{_u}%}
+	draw 50 of dust using dustOption(bwRGB({_g}), 2) at location 1 meter above {_l} with offset vector(0.4, 0.8, 0.4) with extra 0 with force
+	draw 25 of soul at location 1 meter above {_l} with offset vector(0.3, 0.6, 0.3) with extra 0.05 with force
+	draw 10 of large_smoke at location 1 meter above {_l} with offset vector(0.3, 0.6, 0.3) with extra 0.03 with force
+	play sound "block.amethyst_cluster.break" with volume 1.4 and pitch 0.7 at {_l}
+	play sound "block.glass.break" with volume 1 and pitch 0.6 at {_l}
+	set {_left} to size of {-BW::bots::*}
+	loop bwFighters():
+		if {_killer} is a player:
+			send action bar "<##F10103>☠ %bwHex({_g})%%name of {_b}% &7was shattered by &f%name of {_killer}% &8• &c%{_left}% &7left" to loop-value
+		else:
+			send action bar "<##F10103>☠ %bwHex({_g})%%name of {_b}% &7was shattered &8• &c%{_left}% &7left" to loop-value
+	if {-BWcfg::cleanup-command} is not "none":
+		set {_bn} to name of {_b}
+		wait 1 tick
+		execute console command "{@cleanup-command}"
+	bwCheckClear()
+
+
+every 2 ticks:
+	if {-BW::active} is true:
+		loop {-BW::bots::*}:
+			if loop-value is alive:
+				teleport {-BW::tag::%loop-index%} to location 2.35 meters above loop-value
+				if {-BWcfg::skript-pvp} is "true":
+					if {-BW::phase} is "fighting":
+						bwMelee(loop-value)
+
+every 10 ticks:
+	if {-BW::active} is true:
+		if {-BW::phase} is "fighting":
+			loop {-BW::bots::*}:
+				set {_u} to loop-index
+				set {_g} to {-BW::gem::%{_u}%}
+				set text of {-BW::tag::%{_u}%} to "%bwHex({_g})%&l%bwName({_g})% ɢᴇᴍ%nl%&c❤ &f%rounded (health of loop-value * 2)%"
+				if loop-value is alive:
+					bwThink(loop-value)
+			set {_alive} to size of {-BW::bots::*}
+			if {-BW::total} > 0:
+				set bar progress of {-BW::bar} to ({_alive} / {-BW::total}) * 100
+			set bar title of {-BW::bar} to "{@title} &8» &fWave &d%{-BW::wave}%&7/&d{@max-waves} &8• &c☠ &f%{_alive}%&7/&f%{-BW::total}% &7bots left"
+		loop all players:
+			if loop-player is within {@arena-radius} blocks of {-BW::center}:
+				if {-BW::bots::%uuid of loop-player%} is not set:
+					add loop-player to bossbar players of {-BW::bar}
+			else:
+				remove loop-player from bossbar players of {-BW::bar}
+		set {_c} to {-BW::center}
+		set {_spin} to mod(bwNow() / 20, 360)
+		loop 3 times:
+			set {_a} to {_spin} + (loop-value * 120)
+			set {_v} to spherical vector with radius 1.2, yaw {_a} and pitch 0
+			draw 1 of end_rod at (location 0.3 meters above {_c}) ~ {_v} with extra 0 with force
+
+every 2 seconds:
+	if {-BW::active} is true:
+		if {-BW::phase} is "fighting":
+			set {_alive} to 0
+			loop bwFighters():
+				if bwValid(loop-value) is true:
+					add 1 to {_alive}
+			if {_alive} is 0:
+				add 1 to {-BW::empty}
+				if {-BW::empty} >= 4:
+					bwEnd("failed")
+			else:
+				set {-BW::empty} to 0
+
+
+on death of player:
+	if {-BW::bots::%uuid of victim%} is set:
+		if {-BWcfg::clear-bot-drops} is "true":
+			clear drops
+		set {_k} to attacker
+		bwBotGone(victim, {_k})
+
+on quit:
+	if {-BW::bots::%uuid of player%} is set:
+		bwBotGone(player, "none")
+
+on damage:
+	if {-BW::active} is not true:
+		stop
+	if attacker is set:
+		if {-BW::bots::%uuid of attacker%} is set:
+			if {-BW::bots::%uuid of victim%} is set:
+				cancel event
+				stop
+			if victim is not a player:
+				cancel event
+				stop
+	if {-BW::bots::%uuid of victim%} is set:
+		set {_vg} to {-BW::gem::%uuid of victim%}
+		if {_vg} is "puff":
+			if damage cause is fall:
+				cancel event
+				draw 12 of cloud at victim with offset vector(0.4, 0.1, 0.4) with extra 0.02 with force
+				stop
+		if {_vg} is "astra":
+			if attacker is a player:
+				if chance of 12%:
+					cancel event
+					draw 25 of reverse_portal at location 1 meter above victim with offset vector(0.3, 0.6, 0.3) with extra 0.3 with force
+					draw 10 of dust using dustOption(rgb(160, 31, 255), 1.4) at location 1 meter above victim with offset vector(0.4, 0.6, 0.4) with extra 0 with force
+					play sound "entity.illusioner.mirror_move" with volume 1 and pitch 1.4 at victim
+					send action bar "<##A01FFF>&o✦ %name of victim% phased through your hit" to attacker
+					stop
+	if attacker is a player:
+		if {-BW::bots::%uuid of attacker%} is set:
+			if {-BW::gem::%uuid of attacker%} is "fire":
+				if chance of 15%:
+					ignite victim for 3 seconds
+		if {-BW::unlucky::%uuid of attacker%} is set:
+			if {-BW::unlucky::%uuid of attacker%} > bwNow():
+				if chance of 30%:
+					cancel event
+					draw 8 of happy_villager at location 1 meter above victim with offset vector(0.3, 0.5, 0.3) with extra 0 with force
+					send action bar "<##0EC912>&l🍀 ᴍɪss &7Unfortunate made your hit slip" to attacker
+					stop
+		if {-BW::lockuntil::%uuid of attacker%} is set:
+			if {-BW::lockuntil::%uuid of attacker%} > bwNow():
+				if type of attacker's tool is {-BW::locktype::%uuid of attacker%}:
+					cancel event
+					send action bar "<##0EC912>&l🔒 &7Your item is locked by &aItem Lock" to attacker
+
+on right click:
+	if {-BW::lockuntil::%uuid of player%} is set:
+		if {-BW::lockuntil::%uuid of player%} > bwNow():
+			if type of player's tool is {-BW::locktype::%uuid of player%}:
+				cancel event
+				send action bar "<##0EC912>&l🔒 &7Your item is locked by &aItem Lock" to player
+
+on consume:
+	if {-BW::lockuntil::%uuid of player%} is set:
+		if {-BW::lockuntil::%uuid of player%} > bwNow():
+			if type of player's tool is {-BW::locktype::%uuid of player%}:
+				cancel event
+				send action bar "<##0EC912>&l🔒 &7Your item is locked by &aItem Lock" to player
+
+on heal:
+	if {-BW::heartlock::%uuid of event-entity%} is set:
+		if {-BW::heartlock::%uuid of event-entity%} > bwNow():
+			cancel event
+			draw 2 of dust using dustOption(rgb(254, 4, 180), 1) at location 1 meter above event-entity with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+
+on projectile hit:
+	set {_id} to "%uuid of event-projectile%"
+	set {_kind} to {-BW::proj::%{_id}%}
+	if {_kind} is not set:
+		stop
+	set {_b} to {-BW::projowner::%{_id}%}
+	set {_l} to location of event-projectile
+	delete {-BW::proj::%{_id}%}
+	delete {-BW::projowner::%{_id}%}
+	if {_kind} is "fireball":
+		bwBoom({_b}, {_l}, 3.5, 2.5, true)
+	else:
+		bwBoom({_b}, {_l}, 2, 1, false)
+
+
+function bwTarget(b: player) :: player:
+	set {_best} to {@aggro-range} + 1
+	loop all players in radius {@aggro-range} of {_b}:
+		if bwValid(loop-player) is true:
+			set {_dd} to distance between {_b} and loop-player
+			if {_dd} < {_best}:
+				set {_best} to {_dd}
+				set {_t} to loop-player
+	return {_t}
+
+function bwPassive(b: player, g: text):
+	if {_g} is "speed":
+		apply potion effect of speed 2 to {_b} for 3 seconds
+	else if {_g} is "life":
+		apply potion effect of regeneration 1 to {_b} for 3 seconds
+	else if {_g} is "fire":
+		apply potion effect of fire resistance 1 to {_b} for 3 seconds
+	else if {_g} is "puff":
+		apply potion effect of jump boost 2 to {_b} for 3 seconds
+
+function bwThink(b: player):
+	set {_u} to "%uuid of {_b}%"
+	set {_g} to {-BW::gem::%{_u}%}
+	bwPassive({_b}, {_g})
+	set {_t} to bwTarget({_b})
+	if {_t} is not set:
+		delete {-BW::target::%{_u}%}
+		stop
+	bwSetTarget({_b}, {_t})
+	if {-BW::gcd::%{_u}%} is set:
+		if {-BW::gcd::%{_u}%} > bwNow():
+			stop
+	if chance of {@ability-chance}%:
+		set {_d} to distance between {_b} and {_t}
+		if {_g} is "fire":
+			bwFire({_b}, {_t}, {_d})
+		else if {_g} is "flux":
+			bwFlux({_b}, {_t}, {_d})
+		else if {_g} is "life":
+			bwLife({_b}, {_t}, {_d})
+		else if {_g} is "puff":
+			bwPuff({_b}, {_t}, {_d})
+		else if {_g} is "speed":
+			bwSpeed({_b}, {_t}, {_d})
+		else if {_g} is "strength":
+			bwStrength({_b}, {_t}, {_d})
+		else if {_g} is "wealth":
+			bwWealth({_b}, {_t}, {_d})
+		else:
+			bwAstra({_b}, {_t}, {_d})
+
+
+function bwFire(b: player, t: player, d: number):
+	if {_d} <= 4.5:
+		if bwReady({_b}, "meteor") is true:
+			bwUse({_b}, "meteor", 40)
+			bwMeteor({_b}, {_t})
+			stop
+		if bwReady({_b}, "crisp") is true:
+			bwUse({_b}, "crisp", 35)
+			bwCrisp({_b})
+			stop
+	if {_d} >= 5:
+		if {_d} <= 28:
+			if bwReady({_b}, "fireball") is true:
+				bwUse({_b}, "fireball", 14)
+				bwFireball({_b}, {_t})
+
+function bwFireball(b: player, t: player):
+	bwPopup({_b}, "<##FE8120>&l🧨 ғɪʀᴇʙᴀʟʟ")
+	bwTell({_b}, {_t}, "fire", "Fireball", "is charging a")
+	spawn an item display at location 3 meters above {_b}
+	set {_disp} to last spawned entity
+	set item of {_disp} to fire charge
+	set display scale of {_disp} to vector(1.4, 1.4, 1.4)
+	{_disp}.setTeleportDuration(1)
+	loop 16 times:
+		if {_b} is not alive:
+			kill {_disp}
+			stop
+		teleport {_disp} to location 3 meters above {_b}
+		set {_a} to loop-value * 45
+		set {_v} to spherical vector with radius 0.9, yaw {_a} and pitch 0
+		draw 2 of dust using dustOption(rgb(254, 129, 32), 1.2) at (location 1 meter above {_b}) ~ {_v} with extra 0 with force
+		draw 1 of flame at location 3 meters above {_b} with offset vector(0.3, 0.3, 0.3) with extra 0.02 with force
+		if mod(loop-value, 4) is 0:
+			play sound "block.fire.ambient" with volume 1.5 and pitch 1.4 at {_b}
+		wait 1 tick
+	kill {_disp}
+	if {_b} is not alive:
+		stop
+	if {_t} is not alive:
+		stop
+	set {_from} to location 3 meters above {_b}
+	set {_v} to vector from {_from} to (location 1 meter above {_t})
+	set vector length of {_v} to 1.1
+	set {_fb} to (world of {_from}).spawn({_from}, Fireball.class)
+	{_fb}.setShooter({_b})
+	{_fb}.setYield(0)
+	{_fb}.setIsIncendiary(false)
+	{_fb}.setDirection({_v})
+	{_fb}.setVelocity({_v})
+	set {-BW::proj::%uuid of {_fb}%} to "fireball"
+	set {-BW::projowner::%uuid of {_fb}%} to {_b}
+	play sound "entity.blaze.shoot" with volume 2 and pitch 0.7 at {_from}
+	play sound "item.firecharge.use" with volume 2 and pitch 0.6 at {_from}
+	loop 80 times:
+		if {_fb} is not alive:
+			stop
+		draw 3 of flame at {_fb} with offset vector(0.2, 0.2, 0.2) with extra 0.01 with force
+		draw 2 of large_smoke at {_fb} with offset vector(0.15, 0.15, 0.15) with extra 0 with force
+		wait 1 tick
+	if {_fb} is alive:
+		delete {-BW::proj::%uuid of {_fb}%}
+		delete {-BW::projowner::%uuid of {_fb}%}
+		kill {_fb}
+
+function bwBoom(b: player, l: location, r: number, hearts: number, big: boolean):
+	draw 1 of explosion at {_l} with extra 0 with force
+	draw 35 of flame at {_l} with offset vector(0.8, 0.8, 0.8) with extra 0.08 with force
+	draw 15 of large_smoke at {_l} with offset vector(0.8, 0.6, 0.8) with extra 0.04 with force
+	draw 20 of dust using dustOption(rgb(254, 129, 32), 2) at {_l} with offset vector(1, 0.7, 1) with extra 0 with force
+	if {_big} is true:
+		play sound "entity.generic.explode" with volume 2 and pitch 0.8 at {_l}
+		bwRing(location 0.2 meters above {_l}, {_r}, rgb(254, 129, 32), 1.8, 36)
+	else:
+		play sound "entity.generic.explode" with volume 1 and pitch 1.5 at {_l}
+	loop all players in radius {_r} of {_l}:
+		if bwValid(loop-player) is true:
+			bwHit({_b}, loop-player, {_hearts})
+			ignite loop-player for 3 seconds
+			set {_v} to vector from {_l} to location of loop-player
+			if vector length of {_v} > 0.1:
+				set vector length of {_v} to 0.9
+				set y component of {_v} to 0.45
+				set velocity of loop-player to {_v}
+
+function bwMeteor(b: player, t: player):
+	bwPopup({_b}, "<##FE8120>&l☄ ᴍᴇᴛᴇᴏʀ sʜᴏᴡᴇʀ")
+	send "<##FE8120>🔮 %name of {_b}% <##B8FFFB>is raining a <##FE8120>Meteor Shower <##B8FFFB>on you!" to {_t}
+	play sound "entity.blaze.ambient" with volume 2 and pitch 0.5 at {_t}
+	loop 12 times:
+		if {_t} is not alive:
+			stop
+		if bwValid({_t}) is false:
+			stop
+		set {_l} to location of {_t}
+		add (random number between -1.5 and 1.5) to x-coordinate of {_l}
+		add (random number between -1.5 and 1.5) to z-coordinate of {_l}
+		bwRing(location 0.15 meters above {_l}, 1.2, rgb(195, 75, 58), 1.2, 16)
+		set {_sky} to location 12 meters above {_l}
+		set {_fb} to (world of {_sky}).spawn({_sky}, Fireball.class)
+		{_fb}.setShooter({_b})
+		{_fb}.setYield(0)
+		{_fb}.setIsIncendiary(false)
+		{_fb}.setDirection(vector(0, -0.8, 0))
+		{_fb}.setVelocity(vector(0, -1.2, 0))
+		set {-BW::proj::%uuid of {_fb}%} to "meteor"
+		set {-BW::projowner::%uuid of {_fb}%} to {_b}
+		wait 7 ticks
+
+function bwCrisp(b: player):
+	bwPopup({_b}, "<##FE8120>&l🥾 ᴄʀɪsᴘ")
+	set {_l} to location 0.2 meters above {_b}
+	play sound "item.firecharge.use" with volume 2 and pitch 0.6 at {_l}
+	play sound "block.fire.ambient" with volume 2 and pitch 0.7 at {_l}
+	loop 30 times:
+		if {-BW::active} is not true:
+			stop
+		set {_r} to min(5, loop-value * 0.75)
+		set {_n} to floor(2 * pi * {_r} / 0.6)
+		loop {_n} times:
+			set {_a} to loop-value-2 * 360 / {_n}
+			set {_v} to spherical vector with radius {_r}, yaw {_a} and pitch 0
+			set {_p} to {_l} ~ {_v}
+			draw 1 of dust using dustOption(rgb(30, 30, 35), 2.4) at {_p} with offset vector(0.3, 0.2, 0.3) with extra 0 with force
+			if chance of 35%:
+				draw 1 of flame at location 0.5 meters above {_p} with offset vector(0.1, 0.05, 0.1) with extra 0.01 with force
+			if chance of 15%:
+				draw 1 of large_smoke at {_p} with extra 0 with force
+		if mod(loop-value, 5) is 0:
+			loop all players in radius 5 of {_l}:
+				if bwValid(loop-player) is true:
+					ignite loop-player for 2 seconds
+					bwHit({_b}, loop-player, 0.5)
+					draw 4 of flame at location 1 meter above loop-player with offset vector(0.2, 0.4, 0.2) with extra 0.02 with force
+		wait 4 ticks
+
+
+function bwFlux(b: player, t: player, d: number):
+	if {_d} <= 5:
+		if bwReady({_b}, "kinetic") is true:
+			bwUse({_b}, "kinetic", 25)
+			bwKinetic({_b})
+			stop
+	if {_d} <= 8:
+		if bwReady({_b}, "ground") is true:
+			bwUse({_b}, "ground", 30)
+			bwGrounded({_b}, {_t})
+			stop
+	if {_d} <= 22:
+		if bwReady({_b}, "beam") is true:
+			bwUse({_b}, "beam", 18)
+			bwBeam({_b}, {_t})
+
+function bwBeam(b: player, t: player):
+	bwPopup({_b}, "<##5ED7FF>&l⚡ ғʟᴜx ʙᴇᴀᴍ")
+	bwTell({_b}, {_t}, "flux", "Flux Beam", "is charging a")
+	set {-BW::gcd::%uuid of {_b}%} to bwNow() + 3500
+	loop 24 times:
+		if {_b} is not alive:
+			stop
+		set {_c} to location 1.3 meters above {_b}
+		loop 3 times:
+			set {_v} to spherical vector with radius 1.8, yaw (random number between 0 and 360) and pitch (random number between -60 and 60)
+			set {_p} to {_c} ~ {_v}
+			bwLine({_p}, {_c}, rgb(94, 215, 255), 0.8, 0.45)
+		draw 2 of electric_spark at {_c} with offset vector(0.2, 0.2, 0.2) with extra 0 with force
+		if mod(loop-value, 6) is 0:
+			play sound "block.beacon.power_select" with volume 1.2 and pitch (0.8 + (loop-value * 0.04)) at {_b}
+		wait 1 tick
+	if {_b} is not alive:
+		stop
+	if {_t} is not alive:
+		stop
+	set {_from} to location 1.4 meters above {_b}
+	set {_to} to location 1 meter above {_t}
+	play sound "entity.warden.sonic_boom" with volume 1.2 and pitch 1.6 at {_from}
+	play sound "block.beacon.deactivate" with volume 1.5 and pitch 1.8 at {_to}
+	bwHit({_b}, {_t}, 3)
+	apply potion effect of slowness 2 to {_t} for 2 seconds
+	loop 6 times:
+		bwLine({_from}, {_to}, rgb(94, 215, 255), 1.6, 0.3)
+		bwLine({_from}, {_to}, rgb(255, 255, 255), 0.6, 0.6)
+		draw 6 of electric_spark at {_to} with offset vector(0.3, 0.4, 0.3) with extra 0.1 with force
+		draw 2 of end_rod at {_to} with offset vector(0.2, 0.3, 0.2) with extra 0.05 with force
+		wait 1 tick
+
+function bwKinetic(b: player):
+	bwPopup({_b}, "<##5ED7FF>&l💥 ᴋɪɴᴇᴛɪᴄ ʙᴜʀsᴛ")
+	set {_l} to location 0.2 meters above {_b}
+	play sound "entity.generic.explode" with volume 1.5 and pitch 1.6 at {_l}
+	play sound "entity.breeze.wind_burst" with volume 1.5 and pitch 0.8 at {_l}
+	loop all players in radius 6 of {_l}:
+		if bwValid(loop-player) is true:
+			bwHit({_b}, loop-player, 1.5)
+			set {_v} to vector from {_l} to location of loop-player
+			if vector length of {_v} > 0.1:
+				set vector length of {_v} to 1.5
+				set y component of {_v} to 0.6
+				set velocity of loop-player to {_v}
+			send "<##5ED7FF>🔮 %name of {_b}% <##B8FFFB>blasted you with <##5ED7FF>Kinetic Burst" to loop-player
+	loop 10 times:
+		set {_r} to loop-value * 0.6
+		bwRing({_l}, {_r}, rgb(94, 215, 255), 1.5, 40)
+		bwRing(location 0.4 meters above {_l}, {_r} * 0.9, rgb(255, 255, 255), 0.8, 24)
+		wait 1 tick
+
+function bwGrounded(b: player, t: player):
+	bwPopup({_b}, "<##5ED7FF>&l⛓ ɢʀᴏᴜɴᴅ")
+	send "<##5ED7FF>🔮 <##B8FFFB>You have been <##5ED7FF>Grounded <##B8FFFB>by <##5ED7FF>%name of {_b}%" to {_t}
+	apply potion effect of slowness 5 to {_t} for 3 seconds
+	set velocity of {_t} to vector(0, -1.5, 0)
+	play sound "block.chain.place" with volume 1.5 and pitch 0.6 at {_t}
+	play sound "block.beacon.activate" with volume 1 and pitch 1.8 at {_t}
+	loop 30 times:
+		if {_t} is not alive:
+			stop
+		set {_l} to location of {_t}
+		set {_spin} to loop-value * 12
+		bwRing(location 0.1 meters above {_l}, 0.9, rgb(94, 215, 255), 1, 14)
+		bwRing(location 2.1 meters above {_l}, 0.9, rgb(94, 215, 255), 1, 14)
+		loop 4 times:
+			set {_a} to {_spin} + (loop-value-2 * 90)
+			set {_v} to spherical vector with radius 0.9, yaw {_a} and pitch 0
+			bwLine((location 0.1 meters above {_l}) ~ {_v}, (location 2.1 meters above {_l}) ~ {_v}, rgb(94, 215, 255), 0.7, 0.35)
+		wait 2 ticks
+
+
+function bwLife(b: player, t: player, d: number):
+	if health of {_b} < 6:
+		if bwReady({_b}, "vortex") is true:
+			bwUse({_b}, "vortex", 45)
+			bwVortex({_b})
+			stop
+	if {_d} <= 6:
+		if bwReady({_b}, "drain") is true:
+			bwUse({_b}, "drain", 25)
+			bwDrain({_b}, {_t})
+			stop
+		if bwReady({_b}, "heartlock") is true:
+			bwUse({_b}, "heartlock", 50)
+			bwHeartLock({_b}, {_t})
+
+function bwDrain(b: player, t: player):
+	bwPopup({_b}, "<##FE04B4>&l💘 ʜᴇᴀʀᴛ ᴅʀᴀɪɴᴇʀ")
+	send "<##FE04B4>🔮 %name of {_b}% <##B8FFFB>is draining your hearts with <##FE04B4>Heart Drainer" to {_t}
+	bwHit({_b}, {_t}, 2)
+	play sound "entity.zombie_villager.cure" with volume 0.7 and pitch 1.8 at {_t}
+	loop 10 times:
+		if {_b} is not alive:
+			stop
+		set {_a} to location 1 meter above {_t}
+		set {_z} to location 1 meter above {_b}
+		set {_v} to vector from {_a} to {_z}
+		set {_len} to vector length of {_v}
+		if {_len} > 0.1:
+			set vector length of {_v} to {_len} * (loop-value / 10)
+			set {_p} to {_a} ~ {_v}
+			draw 2 of heart at {_p} with offset vector(0.15, 0.15, 0.15) with extra 0 with force
+			draw 4 of dust using dustOption(rgb(254, 4, 180), 1.3) at {_p} with offset vector(0.2, 0.2, 0.2) with extra 0 with force
+		wait 1 tick
+	if {_b} is alive:
+		heal {_b} by 3 hearts
+		draw 8 of heart at location 2 meters above {_b} with offset vector(0.4, 0.3, 0.4) with extra 0 with force
+		play sound "entity.player.levelup" with volume 0.6 and pitch 1.8 at {_b}
+
+function bwVortex(b: player):
+	bwPopup({_b}, "<##FE04B4>&l💖 ᴠɪᴛᴀʟɪᴛʏ ᴠᴏʀᴛᴇx")
+	play sound "block.beacon.activate" with volume 1 and pitch 1.5 at {_b}
+	apply potion effect of regeneration 3 to {_b} for 5 seconds
+	loop all players in radius 6 of {_b}:
+		if {-BW::bots::%uuid of loop-player%} is set:
+			apply potion effect of regeneration 2 to loop-player for 5 seconds
+	loop 40 times:
+		if {_b} is not alive:
+			stop
+		set {_l} to location of {_b}
+		set {_h} to mod(loop-value, 20) * 0.11
+		loop 2 times:
+			set {_a} to (loop-value-1 * 24) + (loop-value-2 * 180)
+			set {_v} to spherical vector with radius 1.1, yaw {_a} and pitch 0
+			draw 2 of dust using dustOption(rgb(254, 4, 180), 1.4) at (location {_h} meters above {_l}) ~ {_v} with extra 0 with force
+		if mod(loop-value, 5) is 0:
+			draw 1 of heart at location 2.2 meters above {_l} with offset vector(0.5, 0.2, 0.5) with extra 0 with force
+			draw 3 of happy_villager at location 1 meter above {_l} with offset vector(0.6, 0.6, 0.6) with extra 0 with force
+		wait 1 tick
+
+function bwHeartLock(b: player, t: player):
+	bwPopup({_b}, "<##FE04B4>&l🔒 ʜᴇᴀʀᴛ ʟᴏᴄᴋ")
+	send "<##FE04B4>🔮 <##B8FFFB>Your hearts have been locked by <##FE04B4>%name of {_b}% <##B8FFFB>for <##FE04B4>8 seconds" to {_t}
+	set {-BW::heartlock::%uuid of {_t}%} to bwNow() + 8000
+	play sound "block.chain.place" with volume 1.5 and pitch 0.8 at {_t}
+	play sound "block.respawn_anchor.deplete" with volume 1 and pitch 1.4 at {_t}
+	loop 16 times:
+		if {_t} is not alive:
+			stop
+		set {_a} to loop-value * 22.5
+		set {_v} to spherical vector with radius 0.8, yaw {_a} and pitch 0
+		draw 3 of dust using dustOption(rgb(254, 4, 180), 1.2) at (location 1.1 meters above {_t}) ~ {_v} with extra 0 with force
+		draw 1 of dust using dustOption(rgb(60, 60, 60), 1) at (location 1.1 meters above {_t}) ~ {_v} with offset vector(0.05, 0.05, 0.05) with extra 0 with force
+		wait 2 ticks
+
+
+function bwPuff(b: player, t: player, d: number):
+	if {_d} <= 4:
+		if bwReady({_b}, "bash") is true:
+			bwUse({_b}, "bash", 30)
+			bwBash({_b}, {_t})
+			stop
+	if {_d} >= 6:
+		if {_d} <= 18:
+			if bwReady({_b}, "dash") is true:
+				bwUse({_b}, "dash", 10)
+				bwDash({_b}, {_t})
+
+function bwDash(b: player, t: player):
+	bwPopup({_b}, "<##EFEFEF>&l⏫ ᴅᴀsʜ")
+	set {_v} to vector from location of {_b} to location of {_t}
+	set y component of {_v} to 0
+	if vector length of {_v} < 0.1:
+		stop
+	set vector length of {_v} to 1.7
+	set y component of {_v} to 0.38
+	set velocity of {_b} to {_v}
+	play sound "entity.breeze.wind_burst" with volume 1.2 and pitch 1.2 at {_b}
+	play sound "entity.ender_dragon.flap" with volume 1 and pitch 1.6 at {_b}
+	loop 10 times:
+		if {_b} is not alive:
+			stop
+		draw 4 of cloud at location 0.8 meters above {_b} with offset vector(0.3, 0.3, 0.3) with extra 0.01 with force
+		draw 3 of dust using dustOption(rgb(239, 239, 239), 1.4) at location 1 meter above {_b} with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+		wait 1 tick
+
+function bwBash(b: player, t: player):
+	bwPopup({_b}, "<##EFEFEF>&l☁ ʙʀᴇᴇᴢʏ ʙᴀsʜ")
+	send "<##EFEFEF>🔮 %name of {_b}% <##B8FFFB>hit you with <##EFEFEF>Breezy Bash" to {_t}
+	set velocity of {_t} to vector(0, 1.6, 0)
+	play sound "entity.breeze.shoot" with volume 1.5 and pitch 0.8 at {_t}
+	draw 25 of cloud at {_t} with offset vector(0.5, 0.2, 0.5) with extra 0.08 with force
+	loop 14 times:
+		if {_t} is not alive:
+			stop
+		draw 3 of cloud at {_t} with offset vector(0.2, 0.2, 0.2) with extra 0 with force
+		wait 1 tick
+	if {_t} is not alive:
+		stop
+	set velocity of {_t} to vector(0, -2.6, 0)
+	play sound "entity.ender_dragon.flap" with volume 1.5 and pitch 0.6 at {_t}
+	loop 20 times:
+		if {_t} is not alive:
+			stop
+		if {_t} is on ground:
+			exit loop
+		draw 3 of dust using dustOption(rgb(239, 239, 239), 1.6) at location 1 meter above {_t} with offset vector(0.2, 0.3, 0.2) with extra 0 with force
+		wait 1 tick
+	if {_t} is not alive:
+		stop
+	set {_l} to location 0.15 meters above {_t}
+	bwHit({_b}, {_t}, 1.5)
+	play sound "entity.generic.explode" with volume 1 and pitch 1.8 at {_l}
+	loop 6 times:
+		bwRing({_l}, loop-value * 0.6, rgb(239, 239, 239), 1.6, 30)
+		draw 8 of cloud at {_l} with offset vector(loop-value * 0.4, 0.05, loop-value * 0.4) with extra 0 with force
+		wait 1 tick
+
+
+function bwSpeed(b: player, t: player, d: number):
+	if {_d} <= 4:
+		if bwReady({_b}, "blur") is true:
+			bwUse({_b}, "blur", 28)
+			bwBlur({_b}, {_t})
+			stop
+	if {_d} >= 5:
+		if {_d} <= 20:
+			if bwReady({_b}, "thunder") is true:
+				bwUse({_b}, "thunder", 20)
+				bwThunder({_b}, {_t})
+
+function bwThunder(b: player, t: player):
+	set {_dir} to {_t}.getLocation().getDirection()
+	set y component of {_dir} to 0
+	if vector length of {_dir} < 0.1:
+		stop
+	set vector length of {_dir} to 1.8
+	set {_dest} to {_t}.getLocation().subtract({_dir})
+	if block at {_dest} is solid:
+		stop
+	if block above {_dest} is solid:
+		stop
+	set {_from} to location of {_b}
+	bwPopup({_b}, "<##FEFD17>&l⚡ ᴛʜᴜɴᴅᴇʀ sᴛᴇᴘ")
+	strike lightning effect at {_from}
+	teleport {_b} to {_dest}
+	play sound "entity.lightning_bolt.thunder" with volume 0.6 and pitch 1.6 at {_dest}
+	play sound "entity.enderman.teleport" with volume 1 and pitch 1.4 at {_dest}
+	bwLine(location 1 meter above {_from}, location 1 meter above {_dest}, rgb(254, 253, 23), 1.5, 0.3)
+	draw 20 of electric_spark at location 1 meter above {_dest} with offset vector(0.4, 0.6, 0.4) with extra 0.1 with force
+	send "<##FEFD17>🔮 %name of {_b}% <##B8FFFB>used <##FEFD17>Thunder Step <##B8FFFB>behind you!" to {_t}
+	bwHit({_b}, {_t}, 1)
+
+function bwBlur(b: player, t: player):
+	bwPopup({_b}, "<##FEFD17>&l💨 ʙʟᴜʀ")
+	send "<##FEFD17>🔮 <##B8FFFB>You have been affected by <##FEFD17>Blur <##B8FFFB>by <##FEFD17>%name of {_b}%" to {_t}
+	loop 4 times:
+		if {_t} is not alive:
+			stop
+		if {_b} is not alive:
+			stop
+		set {_a} to (loop-value * 90) + random number between -20 and 20
+		set {_v} to spherical vector with radius 1.3, yaw {_a} and pitch 0
+		set {_p} to (location 1 meter above {_t}) ~ {_v}
+		bwLine({_p}, location 1 meter above {_t}, rgb(254, 253, 23), 1.2, 0.25)
+		draw 1 of sweep_attack at location 1 meter above {_t} with extra 0 with force
+		draw 6 of crit at location 1 meter above {_t} with offset vector(0.3, 0.4, 0.3) with extra 0.2 with force
+		play sound "entity.player.attack.sweep" with volume 1 and pitch (1.2 + (loop-value * 0.15)) at {_t}
+		bwHit({_b}, {_t}, 0.75)
+		wait 4 ticks
+
+
+function bwStrength(b: player, t: player, d: number):
+	if {_d} <= 5:
+		if bwReady({_b}, "nullify") is true:
+			set {_buffed} to false
+			loop all players in radius 5 of {_b}:
+				if bwValid(loop-player) is true:
+					if loop-player has strength or speed or regeneration or resistance or absorption:
+						set {_buffed} to true
+			if {_buffed} is true:
+				bwUse({_b}, "nullify", 45)
+				bwNullify({_b})
+				stop
+		if bwReady({_b}, "frailer") is true:
+			bwUse({_b}, "frailer", 30)
+			bwFrailer({_b}, {_t})
+			stop
+	if {_d} <= 8:
+		if bwReady({_b}, "chad") is true:
+			bwUse({_b}, "chad", 40)
+			bwChad({_b})
+
+function bwStrip(t: player):
+	remove strength from {_t}
+	remove speed from {_t}
+	remove regeneration from {_t}
+	remove resistance from {_t}
+	remove absorption from {_t}
+	remove fire resistance from {_t}
+	remove haste from {_t}
+	remove jump boost from {_t}
+
+function bwFrailer(b: player, t: player):
+	bwPopup({_b}, "<##F10103>&l🤺 ғʀᴀɪʟᴇʀ")
+	send "<##F10303>🔮 <##B8FFFB>You have been affected with &f🤺<##F10303>Frailer <##B8FFFB>by <##F10303>%name of {_b}%" to {_t}
+	bwStrip({_t})
+	apply potion effect of weakness 1 to {_t} for 8 seconds
+	play sound "block.anvil.land" with volume 0.8 and pitch 0.6 at {_t}
+	play sound "entity.elder_guardian.curse" with volume 0.4 and pitch 1.6 at {_t}
+	set {_c} to location 1.1 meters above {_t}
+	loop 8 times:
+		bwLine({_c} ~ vector(-0.6, 0.6, 0), {_c} ~ vector(0.6, -0.6, 0), rgb(241, 1, 3), 1.3, 0.15)
+		bwLine({_c} ~ vector(0.6, 0.6, 0), {_c} ~ vector(-0.6, -0.6, 0), rgb(241, 1, 3), 1.3, 0.15)
+		wait 2 ticks
+
+function bwNullify(b: player):
+	bwPopup({_b}, "<##F10103>&l🤺 ɴᴜʟʟɪғʏ")
+	set {_l} to location 0.2 meters above {_b}
+	play sound "block.beacon.deactivate" with volume 1.5 and pitch 0.6 at {_l}
+	play sound "entity.wither.shoot" with volume 0.6 and pitch 0.5 at {_l}
+	loop all players in radius 5 of {_l}:
+		if bwValid(loop-player) is true:
+			bwStrip(loop-player)
+			send "<##F10303>🔮 %name of {_b}% <##B8FFFB>stripped your effects with <##F10303>Nullify" to loop-player
+			draw 15 of dust using dustOption(rgb(241, 1, 3), 1.2) at location 1 meter above loop-player with offset vector(0.3, 0.6, 0.3) with extra 0 with force
+	loop 10 times:
+		bwRing({_l}, loop-value * 0.5, rgb(241, 1, 3), 1.6, 40)
+		bwRing(location 0.3 meters above {_l}, loop-value * 0.45, rgb(40, 0, 0), 1.2, 30)
+		wait 1 tick
+
+function bwChad(b: player):
+	bwPopup({_b}, "<##F10103>&l⚔ ᴄʜᴀᴅ sᴛʀᴇɴɢᴛʜ")
+	apply potion effect of strength 2 to {_b} for 8 seconds
+	play sound "entity.ravager.roar" with volume 1 and pitch 1.3 at {_b}
+	loop 40 times:
+		if {_b} is not alive:
+			stop
+		if mod(loop-value, 10) is 1:
+			loop 6 times:
+				bwRing(location 0.15 meters above {_b}, loop-value-2 * 0.35, rgb(241, 1, 3), 1.4, 28)
+		draw 2 of dust using dustOption(rgb(241, 1, 3), 1.2) at location 1 meter above {_b} with offset vector(0.35, 0.6, 0.35) with extra 0 with force
+		if mod(loop-value, 4) is 0:
+			draw 2 of crit at location 1.2 meters above {_b} with offset vector(0.3, 0.4, 0.3) with extra 0.1 with force
+		wait 2 ticks
+
+
+function bwWealth(b: player, t: player, d: number):
+	if {_d} <= 6:
+		if bwReady({_b}, "lock") is true:
+			if {_t}'s tool is not air:
+				bwUse({_b}, "lock", 40)
+				bwItemLock({_b}, {_t})
+				stop
+		if bwReady({_b}, "unlucky") is true:
+			bwUse({_b}, "unlucky", 35)
+			bwUnlucky({_b}, {_t})
+
+function bwUnlucky(b: player, t: player):
+	bwPopup({_b}, "<##0EC912>&l🍀 ᴜɴғᴏʀᴛᴜɴᴀᴛᴇ")
+	send "<##0EC912>🔮 <##B8FFFB>You have been affected with &f🍀<##0EC912>Unfortunate <##B8FFFB>by &e%name of {_b}%" to {_t}
+	set {-BW::unlucky::%uuid of {_t}%} to bwNow() + 10000
+	play sound "entity.villager.no" with volume 1 and pitch 0.8 at {_t}
+	play sound "block.amethyst_block.chime" with volume 1 and pitch 0.5 at {_t}
+	bwLine(location 1.2 meters above {_b}, location 1.2 meters above {_t}, rgb(14, 201, 18), 1.2, 0.3)
+	loop 20 times:
+		if {_t} is not alive:
+			stop
+		set {_a} to loop-value * 36
+		set {_v} to spherical vector with radius 0.7, yaw {_a} and pitch 0
+		draw 2 of dust using dustOption(rgb(14, 201, 18), 1.1) at (location 2.2 meters above {_t}) ~ {_v} with extra 0 with force
+		draw 1 of happy_villager at location 1 meter above {_t} with offset vector(0.4, 0.5, 0.4) with extra 0 with force
+		wait 2 ticks
+
+function bwItemLock(b: player, t: player):
+	set {_type} to type of {_t}'s tool
+	bwPopup({_b}, "<##0EC912>&l🔒 ɪᴛᴇᴍ ʟᴏᴄᴋ")
+	send "<##0EC912>🔮 %name of {_b}% <##B8FFFB>locked your <##0EC912>%{_type}% <##B8FFFB>with <##0EC912>Item Lock <##B8FFFB>for <##0EC912>8 seconds" to {_t}
+	set {-BW::locktype::%uuid of {_t}%} to {_type}
+	set {-BW::lockuntil::%uuid of {_t}%} to bwNow() + 8000
+	play sound "block.chain.place" with volume 1.5 and pitch 1.2 at {_t}
+	play sound "block.iron_door.close" with volume 1 and pitch 1.4 at {_t}
+	loop 8 times:
+		if {_t} is not alive:
+			stop
+		bwRing(location 1 meter above {_t}, 0.6, rgb(14, 201, 18), 1, 12)
+		draw 2 of wax_off at location 1 meter above {_t} with offset vector(0.3, 0.3, 0.3) with extra 0 with force
+		wait 2 ticks
+
+
+function bwAstra(b: player, t: player, d: number):
+	if {_d} <= 6:
+		if bwReady({_b}, "void") is true:
+			bwUse({_b}, "void", 40)
+			bwVoid({_b})
+			stop
+	if {_d} <= 16:
+		if bwReady({_b}, "daggers") is true:
+			bwUse({_b}, "daggers", 20)
+			bwDaggers({_b}, {_t})
+
+function bwDaggers(b: player, t: player):
+	bwPopup({_b}, "<##A01FFF>&l🗡 ᴘʜᴀɴᴛᴏᴍ ᴅᴀɢɢᴇʀs")
+	bwTell({_b}, {_t}, "astra", "Phantom Daggers", "is throwing")
+	play sound "entity.illusioner.cast_spell" with volume 1.2 and pitch 1.3 at {_b}
+	set {_yaw} to yaw of {_b}
+	loop 5 times:
+		set {_a} to {_yaw} + 90 + ((loop-value - 3) * 30)
+		set {_v} to spherical vector with radius 1.2, yaw {_a} and pitch 0
+		set {_p} to (location 2.2 meters above {_b}) ~ {_v}
+		spawn an item display at {_p}
+		set {_dg::%loop-value%} to last spawned entity
+		set item of {_dg::%loop-value%} to nautilus shell with custom model data 230
+		set display scale of {_dg::%loop-value%} to vector(0.9, 0.9, 0.9)
+		{_dg::%loop-value%}.setTeleportDuration(1)
+		draw 6 of reverse_portal at {_p} with offset vector(0.1, 0.1, 0.1) with extra 0.05 with force
+	loop 10 times:
+		loop {_dg::*}:
+			draw 1 of dust using dustOption(rgb(160, 31, 255), 1) at loop-value-2 with offset vector(0.1, 0.1, 0.1) with extra 0 with force
+		wait 1 tick
+	loop {_dg::*}:
+		bwDaggerFly({_b}, {_t}, loop-value)
+		play sound "item.trident.throw" with volume 1 and pitch 1.5 at {_b}
+		wait 2 ticks
+
+function bwDaggerFly(b: player, t: player, dg: entity):
+	loop 30 times:
+		if {_t} is not alive:
+			exit loop
+		set {_pos} to location 1.1 meters above {_t}
+		set {_v} to vector from (location of {_dg}) to {_pos}
+		if vector length of {_v} < 1:
+			bwHit({_b}, {_t}, 0.6)
+			draw 12 of witch at {_pos} with offset vector(0.2, 0.3, 0.2) with extra 0.1 with force
+			draw 8 of dust using dustOption(rgb(160, 31, 255), 1.4) at {_pos} with offset vector(0.2, 0.3, 0.2) with extra 0 with force
+			play sound "entity.player.hurt_sweet_berry_bush" with volume 1 and pitch 1.5 at {_pos}
+			exit loop
+		set vector length of {_v} to 0.9
+		teleport {_dg} to (location of {_dg}) ~ {_v}
+		draw 2 of dust using dustOption(rgb(160, 31, 255), 1) at {_dg} with extra 0 with force
+		wait 1 tick
+	kill {_dg}
+
+function bwVoid(b: player):
+	bwPopup({_b}, "<##A01FFF>&l🌌 ᴀsᴛʀᴀʟ ᴠᴏɪᴅ")
+	set {_l} to location 1 meter above {_b}
+	play sound "block.end_portal.spawn" with volume 0.6 and pitch 1.6 at {_l}
+	play sound "entity.warden.heartbeat" with volume 1.5 and pitch 0.8 at {_l}
+	loop all players in radius 6 of {_l}:
+		if bwValid(loop-player) is true:
+			apply potion effect of blindness 1 to loop-player for 2 seconds
+			apply potion effect of darkness 1 to loop-player for 4 seconds
+			send "<##A01FFF>🔮 %name of {_b}% <##B8FFFB>dragged you into the <##A01FFF>Astral Void" to loop-player
+	loop 12 times:
+		set {_r} to 6 - (loop-value * 0.45)
+		loop 24 times:
+			set {_v} to spherical vector with radius {_r}, yaw (random number between 0 and 360) and pitch (random number between -50 and 50)
+			draw 1 of dust using dustOption(rgb(160, 31, 255), 1.5) at {_l} ~ {_v} with extra 0 with force
+			if chance of 30%:
+				draw 1 of dust using dustOption(rgb(25, 10, 40), 2) at {_l} ~ {_v} with extra 0 with force
+		draw 8 of reverse_portal at {_l} with offset vector(0.6, 0.6, 0.6) with extra 0.4 with force
+		wait 1 tick

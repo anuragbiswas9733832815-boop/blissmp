@@ -1,0 +1,1023 @@
+import:
+	java.time.Duration
+	java.lang.System
+	org.bukkit.Particle
+	java.lang.String
+	org.bukkit.event.inventory.InventoryClickEvent
+	org.bukkit.inventory.PlayerInventory
+	org.bukkit.inventory.CookingRecipe
+	org.bukkit.entity.Fireball
+	org.bukkit.util.Vector
+	org.bukkit.Location
+	org.bukkit.potion.PotionEffect
+	org.bukkit.potion.PotionEffectType
+	org.bukkit.Material
+	org.bukkit.block.data.BlockData
+	org.bukkit.block.Block
+	org.bukkit.block.data.Waterlogged
+	org.bukkit.event.world.GenericGameEvent
+	org.bukkit.Bukkit
+
+function meteorShowerEnabled() :: boolean:
+	if {@meteor-shower-enabled} is true:
+		return true
+	return false
+
+on load:
+	set {-FireGemMeteorShowerEnabled} to {@meteor-shower-enabled}
+	delete {-MeteorShowerProjectile::*}
+	delete {-CrispCookingResult::*}
+	delete {-CrispCookingFallback}
+	clear {-CrispSmeltCache::*}
+	set {_recipeIterator} to Bukkit.recipeIterator()
+	set {_recipeScanCount} to 0
+	while {_recipeIterator}.hasNext():
+		set {_recipe} to {_recipeIterator}.next()
+		add 1 to {_recipeScanCount}
+		if {_recipe} is an instance of CookingRecipe:
+			set {_inputChoice} to {_recipe}.getInputChoice()
+			if {_inputChoice} is set:
+				set {_choiceClass} to {_inputChoice}.getClass().getSimpleName()
+				if {_choiceClass} is "MaterialChoice":
+					set {_choiceIterator} to {_inputChoice}.getChoices().iterator()
+					while {_choiceIterator}.hasNext():
+						set {_choiceItem} to {_choiceIterator}.next()
+						set {_materialKey} to {_choiceItem}.getType().name()
+						if {-CrispCookingResult::%{_materialKey}%} is not set:
+							set {-CrispCookingResult::%{_materialKey}%} to {_recipe}.getResult().clone()
+				else:
+					set {-CrispCookingFallback} to true
+		if mod({_recipeScanCount}, 64) is 0:
+			wait 1 tick
+	loop all players:
+		if {-Crisped::%loop-player's uuid%} is true:
+			if {-CrispedPlayers::*} does not contain loop-player:
+				add loop-player to {-CrispedPlayers::*}
+
+function crispSmelt(stack: item) :: item:
+	if {_stack} is air:
+		return air
+	set {_materialKey} to {_stack}.getType().name()
+	if {-CrispCookingFallback} is not true:
+		set {_result} to {-CrispCookingResult::%{_materialKey}%}
+		if {_result} is set:
+			return {_result}.clone()
+		return air
+	set {_metaHash} to {_stack}.getItemMeta().hashCode()
+	set {_cacheKey} to "%{_materialKey}%-%{_metaHash}%"
+	if {-CrispSmeltCache::%{_cacheKey}%::checked} is true:
+		set {_cachedResult} to {-CrispSmeltCache::%{_cacheKey}%::result}
+		if {_cachedResult} is set:
+			return {_cachedResult}.clone()
+		return air
+	set {_recipeIterator} to Bukkit.recipeIterator()
+	while {_recipeIterator}.hasNext():
+		set {_recipe} to {_recipeIterator}.next()
+		if {_recipe} is an instance of CookingRecipe:
+			set {_inputChoice} to {_recipe}.getInputChoice()
+			if {_inputChoice} is set:
+				if {_inputChoice}.test({_stack}) is true:
+					set {-CrispSmeltCache::%{_cacheKey}%::result} to {_recipe}.getResult().clone()
+					set {-CrispSmeltCache::%{_cacheKey}%::checked} to true
+					return {-CrispSmeltCache::%{_cacheKey}%::result}.clone()
+	set {-CrispSmeltCache::%{_cacheKey}%::checked} to true
+	set {-CrispSmeltCache::%{_cacheKey}%::result} to air
+	return air
+
+on damage:
+	if isDisabled(attacker) is not true:
+		if isWieldingGemOrGold(attacker's offhand item, "fire") is true:
+			if gemNotBroken(attacker's offhand item) is true:
+				if attacker is not victim:
+					chance of 15%
+					ignite the victim
+
+on shoot:
+	if isDisabled(shooter) is not true:
+		if projectile is an arrow:
+			if isWieldingGemOrGold(shooter's offhand item, "fire") is true:
+				if gemNotBroken(shooter's offhand item) is true:
+					chance of 15%
+					ignite the event-projectile
+
+on death:
+	if {-Crisper} is set:
+		if {-Crisped::%victim's uuid%} is set:
+			if attacker is not set:
+				if victim is not invisible:
+					if {-Crisper} is not invisible:
+						set death message to "%victim% was set ablaze by %{-Crisper}%"
+					else:
+						set death message to "%victim% was set ablaze by &k???"
+				else:
+					if {-Crisper} is not invisible:
+						set death message to "&k??? &fwas set ablaze by %{-Crisper}%"
+					else:
+						set death message to "&k??? &fwas set ablaze by &k???"
+every 3 seconds:
+	if {-CrispedPlayers::*} is not set:
+		stop
+	loop {-CrispedPlayers::*}:
+		set {_crispedPlayer} to loop-value
+		if {_crispedPlayer} is online:
+			set {_crispedUUID} to uuid of {_crispedPlayer}
+			if {-Crisped::%{_crispedUUID}%} is true:
+				if {_crispedPlayer} is within 4 blocks of {-CrispLoc::%{_crispedUUID}%}:
+					set {_foodlvl} to food level of {_crispedPlayer}
+					set {foodlvl::%{_crispedUUID}%} to {_foodlvl} - 0.5
+					set food level of {_crispedPlayer} to {foodlvl::%{_crispedUUID}%}
+			else:
+				remove {_crispedPlayer} from {-CrispedPlayers::*}
+		else:
+			remove {_crispedPlayer} from {-CrispedPlayers::*}
+
+every 8 tick:
+	if {-CrispActivePlayers::*} is not set:
+		stop
+	loop {-CrispActivePlayers::*}:
+		set {_crispOwner} to loop-value
+		if {_crispOwner} is online:
+			set {_crispLoc} to {-CrispLoc::%{_crispOwner}'s uuid%}
+			if {_crispLoc} is set:
+				loop all dropped items in radius 5 around {_crispLoc}:
+					if loop-entity is on the ground:
+						set {_stack} to item of loop-entity
+						set {_out} to crispSmelt({_stack})
+						if {_out} is not air:
+							set {_inputAmount} to amount of {_stack}
+							set {_outputAmount} to amount of {_out}
+							set amount of {_out} to {_inputAmount} * {_outputAmount}
+							set loop-entity's item to {_out}
+							set {_smeltLoc} to location 0.25 blocks above loop-entity
+							play sound "block.fire.extinguish" with volume 1.5 and pitch 1.0 at {_smeltLoc}
+							draw 0 of flame at {_smeltLoc} with offset vector(0, 0.20, 0) with extra 1 with force
+							draw 0 of flame at {_smeltLoc} with offset vector(0.05, 0.15, 0.02) with extra 1 with force
+							draw 0 of flame at {_smeltLoc} with offset vector(-0.04, 0.12, -0.03) with extra 1 with force
+
+on pickup:
+	set {_gem} to false
+	if isWieldingGemOrGold(player's held item, "fire") is true:
+		set {_gem} to true
+	if isWieldingGemOrGold(player's offhand item, "fire") is true:
+		set {_gem} to true
+	if {_gem} is true:
+		set {_stack} to event-item
+		set {_out} to crispSmelt({_stack})
+		if {_out} is not air:
+			wait 1 tick
+			remove event-item from player
+			set {_amount} to amount of {_stack}
+			set amount of {_out} to {_amount}
+			give {_out} to player
+			set {_loc} to location of player
+			play sound "block.fire.extinguish" with volume 1.5 and pitch 1.0 at {_loc}
+			draw 5 of flame at location 0.5 blocks above player with offset vector(0.25, 0.4, 0.25) with extra 0 with force
+
+on join:
+	delete {-Crisped::%player's uuid%}
+	remove player from {-CrispedPlayers::*}
+	delete {-firecd::%player's uuid%}
+
+on death:
+	if {-MeteorShowerCaster} is set:
+		if {-MeteorShower::%victim's uuid%} is set:
+			if attacker is not set:
+				if victim is not invisible:
+					if {-MeteorShowerCaster} is not invisible:
+						set death message to "%victim% was caught in %{-MeteorShowerCaster}%'s meteor shower"
+					else:
+						set death message to "%victim% was caught in &k???&f's meteor shower"
+				else:
+					if {-MeteorShowerCaster} is not invisible:
+						set death message to "&k??? &fwas caught in %{-MeteorShowerCaster}%'s meteor shower"
+					else:
+						set death message to "&k??? &fwas caught in &k???&f's meteor shower"
+
+left click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "fire") is true:
+			if getTier(player's held item) is 2:
+				if gemNotBroken(player's held item) is true:
+					if canUsePower("Fireball::%uuid of player%") is true:
+						if {-ChargingFireball::%player's uuid%} is true:
+							blissSetcooldown("Fireball::%uuid of player%", toMilliseconds(1, 0), player)
+							send "<##FE8120>🔮 <##B8FFFB>You have launched a <##FE8120>fireball!" to player
+							set {-ChargingFireball::%player's uuid%} to false
+							remove player from {-FireballChargingPlayers::*}
+							remove player from bossbar players of {-Fireball::Bar::%player's uuid%}
+							make player invulnerable
+							make player shoot a fireball at speed 4
+							kill {-fireDisplay::%player's uuid%}
+							set {-Fireball} to player
+							wait 2 ticks
+							make player vulnerable
+							wait 5 seconds
+							delete {-Fireball}
+						else:
+							send "<##FE8120>🔮 <##B8FFFB>Charging &f🧨<##FE8120>fireball" to player
+							set {-ChargingFireball::%player's uuid%} to true
+							if {-FireballChargingPlayers::*} does not contain player:
+								add player to {-FireballChargingPlayers::*}
+							set {-Fireball::Bar::%player's uuid%} to boss bar with id "%player's uuid%sfireball" with title "Fireball Power" with color red with progress 0
+							set bar style of {-Fireball::Bar::%player's uuid%} to solid bar
+							set bar progress of {-Fireball::Bar::%player's uuid%} to 0
+							delete {-firecd::%player's uuid%}
+							add player to bossbar players of {-Fireball::Bar::%player's uuid%}
+							set {_loc} to location 3 meter above player
+							spawn an item display at {_loc}
+							set {-fireDisplay::%player's uuid%} to last spawned entity
+							set item of {-fireDisplay::%player's uuid%} to fire charge
+							set display scale of {-fireDisplay::%player's uuid%} to vector(1, 1, 1)
+				else:
+					set {_fb} to getActionBarCooldown("Fireball::%uuid of player%")
+					send "<##FE8120>🔮 <##FF686F>Your &f🧨<##FE8120>Fireball &cis on cooldown for &e%{_fb}%" to player
+
+every 1 tick:
+	if {-FireballChargingPlayers::*} is not set:
+		stop
+	loop {-FireballChargingPlayers::*}:
+		set {_p} to loop-value
+		if {_p} is online:
+			set {_uuid} to {_p}'s uuid
+			if {-ChargingFireball::%{_uuid}%} is true:
+				if isHoldingFireGem({_p}) is false:
+					kill {-fireDisplay::%{_uuid}%}
+					set {-ChargingFireball::%{_uuid}%} to false
+					remove {_p} from {-FireballChargingPlayers::*}
+					remove {_p} from bossbar players of {-Fireball::Bar::%{_uuid}%}
+				else:
+					fireaballCharge({_p})
+					if {-ChargingFireball::%{_uuid}%} is true:
+						set {_loc} to location 3 meters above {_p}
+						teleport {-fireDisplay::%{_uuid}%} to {_loc}
+			else:
+				remove {_p} from {-FireballChargingPlayers::*}
+		else:
+			remove {_p} from {-FireballChargingPlayers::*}
+
+function fireaballCharge(p: player):
+	set {_uuid} to {_p}'s uuid
+	if isDisabled({_p}) is not true:
+		if {-ChargingFireball::%{_uuid}%} is true:
+			if bar progress of {-Fireball::Bar::%{_uuid}%} < 99:
+				if {-firecd::%{_uuid}%} is not 8:
+					if the block below {_p} is obsidian or fire or lava or netherrack or magma block:
+						add 0.24 to bar progress of {-Fireball::Bar::%{_uuid}%}
+						draw 2 of dust using dustOption(rgb(254, 129, 32), 1) at location 1 block above {_p} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+						draw 1 of smoke at location 1 block above {_p} with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+					else:
+						add 0.12 to bar progress of {-Fireball::Bar::%{_uuid}%}
+						draw 2 of dust using dustOption(rgb(254, 129, 32), 1) at location 1 block above {_p} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+						draw 1 of smoke at location 1 block above {_p} with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+				else:
+					if the block below {_p} is obsidian or fire or lava or netherrack or magma block:
+						add 0.12 to bar progress of {-Fireball::Bar::%{_uuid}%}
+						draw 2 of dust using dustOption(rgb(254, 129, 32), 1) at location 1 block above {_p} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+						draw 1 of smoke at location 1 block above {_p} with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+						if {-firecd::%{_uuid}%} > 0:
+							remove 1 from {-firecd::%{_uuid}%}
+					else:
+						remove 0.85 from bar progress of {-Fireball::Bar::%{_uuid}%}
+						set {-firecd::%{_uuid}%} to 8
+			if bar progress of {-Fireball::Bar::%{_uuid}%} > 99:
+				if {-firecd::%{_uuid}%} is not set:
+					set {-firecd::%{_uuid}%} to 1
+				if {-firecd::%{_uuid}%} is not 8:
+					add 1 to {-firecd::%{_uuid}%}
+				else:
+					if the block below {_p} is obsidian or fire or lava or netherrack or magma block:
+						add 2.77 to bar progress of {-Fireball::Bar::%{_uuid}%}
+						draw 10 of dust using dustOption(rgb(254, 129, 32), 1) at location 1 block above {_p} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+						draw 4 of smoke at location 1 block above {_p} with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+						if {-firecd::%{_uuid}%} > 0:
+							remove 1 from {-firecd::%{_uuid}%}
+					else:
+						remove 0.85 from bar progress of {-Fireball::Bar::%{_uuid}%}
+						set {-firecd::%{_uuid}%} to 8
+			if bar progress of {-Fireball::Bar::%{_uuid}%} < 1:
+				if {-firecd::%{_uuid}%} is 8:
+					send "<##FE8120>🔮 <##B8FFFB>Your &f🧨<##FE8120>Fireball &cran out!" to {_p}
+					delete {-firecd::%{_uuid}%}
+					kill {-fireDisplay::%{_uuid}%}
+					set {-ChargingFireball::%{_uuid}%} to false
+					remove {_p} from bossbar players of {-Fireball::Bar::%{_uuid}%}
+					blissSetcooldown("Fireball::%{_uuid}%", toMilliseconds(1, 0), {_p})
+
+
+
+function isHoldingFireGem(p: player) :: boolean:
+	if isWieldingGemOrGold({_p}'s offhand item, "fire") is true:
+		return true
+	if isWieldingGemOrGold({_p}'s held item, "fire") is true:
+		return true
+	return false
+
+on death:
+	remove victim from bossbar players of {-Fireball::Bar::%victim's uuid%}
+	set {-ChargingFireball::%victim's uuid%} to false
+	remove victim from {-FireballChargingPlayers::*}
+	kill {-fireDisplay::%victim's uuid%}
+
+on shoot:
+	if projectile is a large fireball:
+		projectile.setSilent(true)
+
+on projectile hit:
+	if event-projectile is a large fireball:
+		set {_bar} to bar progress of {-Fireball::Bar::%shooter's uuid%}
+		if {_bar} is between 0 and 10:
+			create an explosion of force 3 at projectile
+		else if {_bar} is between 10 and 20:
+			create an explosion of force 3.5 at projectile
+		else if {_bar} is between 20 and 30:
+			create an explosion of force 4 at projectile
+		else if {_bar} is between 30 and 40:
+			create an explosion of force 4.5 at projectile
+		else if {_bar} is between 40 and 50:
+			create an explosion of force 5 at projectile
+		else if {_bar} is between 50 and 60:
+			create an explosion of force 5.5 at projectile
+		else if {_bar} is between 60 and 70:
+			create an explosion of force 6 at projectile
+		else if {_bar} is between 70 and 80:
+			create an explosion of force 7.5 at projectile
+		else if {_bar} is between 80 and 100:
+			create an explosion of force 8 at projectile
+
+on damage:
+	if damage cause is block explosion:
+		if {-Fireball} is set:
+			cancel event
+			if victim is not {-Fireball}:
+				if IsTrusted({-Fireball}, victim) is not true:
+					set {_uuid} to {-Fireball}'s uuid
+					set {_vuuid} to victim's uuid
+					if {-Fireball::HitCooldown::%{_vuuid}%} is not set:
+						set {_bar} to bar progress of {-Fireball::Bar::%{_uuid}%}
+						if {_bar} is between 0 and 10:
+							TDamage({-Fireball}, victim, 0.5)
+						else if {_bar} is between 10 and 20:
+							TDamage({-Fireball}, victim, 1)
+						else if {_bar} is between 20 and 30:
+							TDamage({-Fireball}, victim, 1.5)
+						else if {_bar} is between 30 and 40:
+							TDamage({-Fireball}, victim, 2)
+						else if {_bar} is between 40 and 50:
+							TDamage({-Fireball}, victim, 2.5)
+						else if {_bar} is between 50 and 60:
+							TDamage({-Fireball}, victim, 2.75)
+						else if {_bar} is between 60 and 70:
+							TDamage({-Fireball}, victim, 3)
+						else if {_bar} is between 70 and 80:
+							TDamage({-Fireball}, victim, 3.25)
+						else if {_bar} is between 80 and 90:
+							TDamage({-Fireball}, victim, 3.45)
+						else if {_bar} is between 90 and 100:
+							TDamage({-Fireball}, victim, 3.5)
+						set {-Fireball::HitCooldown::%{_vuuid}%} to true
+						wait 2 seconds
+						delete {-Fireball::HitCooldown::%{_vuuid}%}
+
+on projectile hit:
+	if event-projectile is a large fireball:
+		if {-MeteorShowerCaster} is set:
+			create a safe explosion of force 1.21 at event-projectile
+
+on death:
+	if attacker is not set:
+		if {-Fireball} is set:
+			if {-Fireball} is not invisible:
+				set death message to "%victim% ate a fireball from %{-Fireball}%"
+			else:
+				set death message to "%victim% ate a fireball from &k???"
+function cosyTimer(p: player, num: number):
+	set {_owner} to {_p}
+	set {_uuid} to {_owner}'s uuid
+	set {_stand} to {-CampfireStand::%{_uuid}%}
+	set {_campLoc} to {-CampfireLoc::%{_uuid}%}
+	if {_stand} is alive:
+		if {_campLoc} is set:
+			if canUsePower("CampfireActive::%{_uuid}%") is true:
+				removeCampfireStand({_owner})
+			else:
+				set {_message} to getCampfireCooldown("CampfireActive::%{_uuid}%")
+				set {_stand}'s display name to "&a%{_message}%"
+				show the custom name of {_stand}
+			loop all players within radius {_num} of {_campLoc}:
+				set {_nearbyPlayer} to loop-player
+				set {_eligible} to false
+				if {_nearbyPlayer} is {_owner}:
+					set {_eligible} to true
+				else if IsTrusted({_owner}, {_nearbyPlayer}) is true:
+					set {_eligible} to true
+				if {_eligible} is true:
+					if {_nearbyPlayer} is alive:
+						draw 2 of dust using dustOption(rgb(254, 129, 32), 1) at location 1 block above {_nearbyPlayer} with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+						make 2 of happy_villager at location 1 block above {_nearbyPlayer} with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+						apply potion effect of regeneration 3 to {_nearbyPlayer} for 3 seconds
+						apply potion effect of saturation 3 to {_nearbyPlayer} for 3 seconds
+
+function removeCampfireStand(p: player):
+	set {_pUUID} to uuid of {_p}
+	set {_e} to {-CampfireStand::%{_pUUID}%}
+	if {_e} is set:
+		{_e}.remove()
+	delete {-CampfireStand::%{_pUUID}%}
+
+function removeCurrentCampfire(p: player):
+	set {_uuid} to {_p}'s uuid
+	set {_oldLoc} to {-CampfireLoc::%{_uuid}%}
+	if {_oldLoc} is set:
+		if block at {_oldLoc} is a soul campfire:
+			set block at {_oldLoc} to air
+	removeCampfireStand({_p})
+	delete {-CampfireLoc::%{_uuid}%}
+
+function removeCampfire(p: player, b: block):
+	set {_uuid} to {_p}'s uuid
+	set {_bl} to location of {_b}
+	if {-CampfireLoc::%{_uuid}%} is {_bl}:
+		removeCampfireStand({_p})
+		delete {-CampfireLoc::%{_uuid}%}
+		delete {-CampfireActive::%{_uuid}%}
+		delete {-CampfireCooldown::%{_uuid}%}
+
+function campfireRing(l: location, r: number, red: number, green: number, blue: number, rotation: number):
+	set {_n} to floor((2 * pi * {_r}) / 0.8)
+	if {_n} < 8:
+		set {_n} to 8
+	loop all players in radius 32 around {_l}:
+		set {_viewer} to loop-player
+		loop {_n} times:
+			set {_angle} to mod((loop-value-2 * 360 / {_n}) + {_rotation}, 360)
+			set {_v} to spherical vector with radius {_r}, yaw {_angle} and pitch 0
+			draw 1 of dust using dustOption(rgb({_red}, {_green}, {_blue}), 1.58) at {_l} ~ {_v} with extra 0 with force for {_viewer}
+			chance of 12%:
+				set {_vp} to {_l} ~ {_v}
+				add 0.08 to y-coordinate of {_vp}
+				draw 0 of happy_villager at {_vp} with offset vector(0, 1.10, 0) with extra 1 with force for {_viewer}
+
+function campfireOrbit(l: location, age: number):
+	set {_rotation} to mod({_age} * 1.10, 360)
+	loop all players in radius 32 around {_l}:
+		set {_viewer} to loop-player
+		loop 4 times:
+			set {_angle} to mod({_rotation} + ((loop-number-2 - 1) * 90), 360)
+			set {_offset} to spherical vector with radius 4, yaw {_angle} and pitch 0
+			set {_point} to {_l} ~ {_offset}
+			draw 1 of dust using dustOption(rgb(255, 132, 28), 1.68) at {_point} with offset vector(0.02, 0.03, 0.02) with extra 0 with force for {_viewer}
+			set {_happyPoint} to {_point}
+			add 0.08 to y-coordinate of {_happyPoint}
+			draw 1 of happy_villager at {_happyPoint} with offset vector(0.035, 0.035, 0.035) with extra 0 with force for {_viewer}
+
+function campfireCircleExpansion(l: location, r: number):
+	if {_r} <= 0:
+		stop
+	set {_n} to floor((2 * pi * {_r}) / 0.15)
+	if {_n} < 16:
+		set {_n} to 16
+	loop all players in radius 32 around {_l}:
+		set {_viewer} to loop-player
+		loop {_n} times:
+			set {_angle} to (loop-number-2 - 1) * 360 / {_n}
+			set {_v} to spherical vector with radius {_r}, yaw {_angle} and pitch 0
+			set {_point} to {_l} ~ {_v}
+			draw 1 of dust using dustOption(rgb(255, 184, 64), 0.78) at {_point} with extra 0 with force for {_viewer}
+
+on break:
+	if event-block is a soul campfire:
+		loop all players:
+			removeCampfire(loop-player, event-block)
+
+on right click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "fire") is true:
+			if getTier(player's held item) is 2:
+				if gemNotBroken(player's held item) is true:
+					if canUsePower("Campfire::%uuid of player%") is true:
+						set {_tb} to target block of player
+						if {_tb} is set:
+							set {_ground} to {_tb}
+							set {_cb} to block above {_tb}
+							if {_tb} is short grass or tall grass or fern or large fern or dead bush or seagrass:
+								set {_cb} to {_tb}
+								set {_ground} to block below {_tb}
+							if {_ground} is short grass or tall grass or fern or large fern or dead bush or seagrass:
+								set {_cb} to {_ground}
+								set {_ground} to block below {_ground}
+							if {_ground}.getType().isSolid() is true:
+								if {_cb} is air or short grass or tall grass or fern or large fern or dead bush or seagrass:
+									removeCurrentCampfire(player)
+									set block at location of {_cb} to a soul campfire
+									set {_gem} to player's held item
+
+									send "<##FE8120>🔮 <##B8FFFB>You have used &f🥾&eCozy Campfire <##B8FFFB>skill!" to player
+									blissSetcooldown("Campfire::%uuid of player%", toMilliseconds(2, 0), player)
+
+									set {_campRadius} to 4
+
+									setDCooldown("CampfireActive::%uuid of player%", toMilliseconds(10, 0))
+									set {_m} to "CampfireActive::%uuid of player%"
+									set {_message} to getCampfireCooldown({_m})
+
+									spawn armor stand 1.5 blocks below {_cb}
+									set {-CampfireStand::%player's uuid%} to last spawned entity
+									set {-CampfireStand::%player's uuid%}'s display name to "&a%{_message}%"
+									set gravity of {-CampfireStand::%player's uuid%} to off
+									set visibility of {-CampfireStand::%player's uuid%} to false
+									show the custom name of {-CampfireStand::%player's uuid%}
+									make {-CampfireStand::%player's uuid%} invulnerable
+									set {-CampfireLoc::%player's uuid%} to location of {_cb}
+
+									set {_pl} to {_cb}.getLocation().add(0.5, 0.01, 0.5)
+									set {_growTicks} to 40
+									set {_t} to 0
+
+									loop 9000 times:
+										if {-CampfireStand::%player's uuid%} is alive:
+											if {_cb} is a soul campfire:
+												if {-CampfireLoc::%player's uuid%} is location of {_cb}:
+													campfireOrbit({_pl}, {_t})
+													if {_t} < {_growTicks}:
+														set {_frame} to {_t} + 1
+														set {_pulseRadius} to {_campRadius} * ({_frame} / 40)
+														campfireCircleExpansion({_pl}, {_pulseRadius})
+													else:
+														set {_pulseTick} to mod({_t} - {_growTicks}, 40)
+														set {_frame} to {_pulseTick} + 1
+														set {_pulseRadius} to {_campRadius} * ({_frame} / 40)
+														campfireCircleExpansion({_pl}, {_pulseRadius})
+													if mod({_t}, 20) is 0:
+														cosyTimer(player, {_campRadius})
+													add 1 to {_t}
+													wait 1 tick
+												else:
+													removeCampfireStand(player)
+													delete {-CampfireLoc::%player's uuid%}
+													stop
+											else:
+												removeCampfireStand(player)
+												delete {-CampfireLoc::%player's uuid%}
+												stop
+										else:
+											removeCampfireStand(player)
+											stop
+
+on damage:
+	{-fire::shower} is true
+	if isDisabled(attacker) is not true:
+		if {-ChargingFireball::%attacker's uuid%} is not true:
+			if isWieldingGemOrGold(attacker's held item, "fire") is true:
+				if getTier(attacker's held item) is 2:
+					if gemNotBroken(attacker's held item) is true:
+						if IsTrusted(attacker, victim) is not true:
+							if canUsePower("Fireball::%uuid of attacker%") is true:
+								if attacker is not invisible:
+									send "<##FE8120>🔮 %attacker% <##B8FFFB>is raining a <##FE8120>Meteor Shower <##B8FFFB>on you!" to victim
+								else:
+									send "<##FE8120>🔮 &k??? <##B8FFFB>is raining a <##FE8120>Meteor Shower <##B8FFFB>on you!" to victim
+
+								if victim is not invisible:
+									send "<##FE8120>🔮 <##B8FFFB>You have summoned a <##FE8120>Meteor Shower <##B8FFFB>on %victim.getName()%!" to attacker
+								else:
+									send "<##FE8120>🔮 <##B8FFFB>You have summoned a <##FE8120>Meteor Shower <##B8FFFB>on &k???<##B8FFFB>!" to attacker
+
+								set {-MeteorShower::%victim's uuid%} to true
+								set {-MeteorShowerCaster} to attacker
+								set {_meteorEnergy} to getEnergy(attacker's held item)
+								if {_meteorEnergy} > 0:
+									blissSetcooldown("Fireball::%uuid of attacker%", toMilliseconds(5, 30), attacker)
+								if {_meteorEnergy} > 2:
+									blissSetcooldown("Fireball::%uuid of attacker%", toMilliseconds(4, 25), attacker)
+								if {_meteorEnergy} > 5:
+									blissSetcooldown("Fireball::%uuid of attacker%", toMilliseconds(3, 45), attacker)
+								if {_meteorEnergy} > 7:
+									blissSetcooldown("Fireball::%uuid of attacker%", toMilliseconds(2, 30), attacker)
+								if {_meteorEnergy} > 9:
+									blissSetcooldown("Fireball::%uuid of attacker%", toMilliseconds(1, 45), attacker)
+								if isGoldGem(attacker's held item) is true:
+									blissSetcooldown("Fireball::%uuid of attacker%", toMilliseconds(1, 45), attacker)
+								loop 50 times:
+									if victim is alive:
+										set {_rand1} to a random number between 0 and 1.5
+										set {_rand2} to a random number between 0 and 1.5
+										set {_rand3} to a random number between 0 and 1.5
+										set {_rand4} to a random number between 0 and 1.5
+
+										set {-MeteorShowerVictimLoc::%victim's uuid%} to location 12 blocks above and {_rand1} left and {_rand2} right and {_rand3} infront and {_rand4} behind victim
+										set {_world} to world of {-MeteorShowerVictimLoc::%victim's uuid%}
+										set {_vector} to new Vector(0, -1, 0)
+
+										set {_fireball} to {_world}.spawn({-MeteorShowerVictimLoc::%victim's uuid%}, Fireball.class)
+										{_fireball}.setIsIncendiary(false)
+										{_fireball}.setDirection({_vector})
+										{_fireball}.setVelocity({_vector})
+										wait 0.5 seconds
+									else:
+										exit loop
+
+								delete {-MeteorShowerVictimLoc::%victim's uuid%}
+								delete {-MeteorShower::%victim's uuid%}
+								delete {-MeteorShowerCaster}
+
+							else:
+								set {_message} to getActionBarCooldown("Fireball::%uuid of attacker%")
+								send "<##FE8120>🔮 <##FF686F>Your &f🧨<##FE8120>Meteor Shower &cis on cooldown for &e%{_message}%" to attacker
+
+on projectile hit:
+	set {_projectileId} to event-projectile.getUniqueId()
+	set {_meteorTarget} to {-MeteorProjectileVictim::%{_projectileId}%}
+	if {_meteorTarget} is set:
+		set {_meteorCaster} to shooter of event-projectile
+		if meteorShowerEnabled() is true:
+			if {_meteorTarget} is alive:
+				if {_meteorCaster} is not {_meteorTarget}:
+					wait 1 tick
+					set invulnerability time of {_meteorTarget} to 0 seconds
+					damage {_meteorTarget} by 0.5 hearts
+					set invulnerability time of {_meteorTarget} to 0 seconds
+					if {_meteorTarget} is a player:
+						if {_meteorTarget}'s helmet is not air:
+							add 1 to damage value of {_meteorTarget}'s helmet
+						if {_meteorTarget}'s chestplate is not air:
+							add 1 to damage value of {_meteorTarget}'s chestplate
+						if {_meteorTarget}'s leggings is not air:
+							add 1 to damage value of {_meteorTarget}'s leggings
+						if {_meteorTarget}'s boots is not air:
+							add 1 to damage value of {_meteorTarget}'s boots
+					draw 8 of flame at location of event-projectile with offset vector(0.2, 0.2, 0.2) with extra 0 with force
+					draw 4 of smoke at location of event-projectile with offset vector(0.25, 0.25, 0.25) with extra 0 with force
+			else:
+				draw 4 of smoke at location of event-projectile with offset vector(0.25, 0.25, 0.25) with extra 0 with force
+		delete {-MeteorProjectileVictim::%{_projectileId}%}
+		delete {-MeteorShowerProjectile::%{_projectileId}%}
+
+on block break:
+	if meteorShowerEnabled() is true:
+		loop all players:
+			set {_perfLoopUUID} to uuid of loop-player
+			if {-MeteorShowerCenter::%{_perfLoopUUID}%} is set:
+				if event-block is within 13 blocks around {-MeteorShowerCenter::%{_perfLoopUUID}%}:
+					cancel event
+
+on ignite:
+	loop all players:
+		if event-block is within 13 blocks around {-SpeedStormLoc::%player's uuid%}:
+			cancel event
+
+on death:
+	delete {-MeteorShowerCaster::%victim's uuid%}
+	delete {-MeteorShowerCenter::%victim's uuid%}
+	delete {-MeteorShower::%victim's uuid%}
+
+function CrispCircle(r: number, p: location):
+	set {_pl} to location of {_p}
+	set {_circleRadius} to {_r}
+
+	loop all players in radius 96 around {_pl}:
+		set {_particleLevel} to {particlelvl::%loop-player's uuid%}
+		if {_particleLevel} is not set:
+			set {_particleLevel} to "default"
+		if {_particleLevel} is "default":
+
+			set {_spacing} to 0.5
+			set {_circumference} to 2 * pi * {_circleRadius}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+			if {_numParticles} < 8:
+				set {_numParticles} to 8
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_circleRadius}, yaw {_angle} and pitch 0
+				set {_ground} to {_pl} ~ {_v}
+
+				draw 2 of flame at location 0.1 blocks above {_ground} with offset vector(0.17, 0.16, 0.17) with extra 0 for loop-player
+				draw 2 of dust using dustOption(rgb(31, 24, 22), 1.5) at location 0.06 blocks above {_ground} with offset vector(0.24, 0.14, 0.24) with extra 0 with force for loop-player
+
+		else if {_particleLevel} is "less":
+
+			set {_spacing} to 1
+			set {_circumference} to 2 * pi * {_circleRadius}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+			if {_numParticles} < 6:
+				set {_numParticles} to 6
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_circleRadius}, yaw {_angle} and pitch 0
+				set {_ground} to {_pl} ~ {_v}
+
+				draw 2 of flame at location 0.1 blocks above {_ground} with offset vector(0.17, 0.16, 0.17) with extra 0 for loop-player
+				draw 2 of dust using dustOption(rgb(31, 24, 22), 1.5) at location 0.06 blocks above {_ground} with offset vector(0.24, 0.14, 0.24) with extra 0 with force for loop-player
+
+		else if {_particleLevel} is "none":
+
+			set {_spacing} to 1.5
+			set {_circumference} to 2 * pi * {_circleRadius}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+			if {_numParticles} < 4:
+				set {_numParticles} to 4
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_circleRadius}, yaw {_angle} and pitch 0
+
+				set {_ground} to {_pl} ~ {_v}
+				draw 2 of flame at location 0.1 blocks above {_ground} with offset vector(0.17, 0.16, 0.17) with extra 0 for loop-player
+				draw 2 of dust using dustOption(rgb(31, 24, 22), 1.5) at location 0.06 blocks above {_ground} with offset vector(0.24, 0.14, 0.24) with extra 0 with force for loop-player
+
+function CrispCircleExpansion(r: number, p: location):
+	if {_r} is less than or equal to 0:
+		stop
+	set {_center} to {_p}
+	set {_circleRadius} to {_r}
+	loop all players in radius 96 around {_center}:
+		set {_particleLevel} to {particlelvl::%loop-player's uuid%}
+		if {_particleLevel} is not "none":
+			set {_samples} to 75
+			if {_particleLevel} is "less":
+				set {_samples} to 48
+			loop {_samples} times:
+				set {_angle} to loop-value-2 * 360 / {_samples}
+				set {_v} to spherical vector with radius {_circleRadius}, yaw {_angle} and pitch 0
+				make 1 of dust using dustOption(rgb(254, 129, 32), 0.9) at {_center} ~ {_v} with extra 0 with force for loop-player
+
+function VortexCircle(s: number, p: location):
+	set {_pl} to location of {_p}
+
+	loop all players:
+		set {_perfLoopUUID} to uuid of loop-player
+		if {particlelvl::%{_perfLoopUUID}%} is "default":
+
+			set {_spacing} to 0.5
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(254, 4, 180), 1) at {_pl} ~ {_v} for loop-player
+				draw 1 of happy_villager at {_pl} ~ {_v} with extra 0 with force for loop-player
+
+		else if {particlelvl::%{_perfLoopUUID}%} is "less":
+
+			set {_spacing} to 0.6
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(254, 4, 180), 1) at {_pl} ~ {_v} for loop-player
+
+		else if {particlelvl::%{_perfLoopUUID}%} is "none":
+
+			set {_spacing} to 0.7
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(254, 4, 180), 1) at {_pl} ~ {_v} for loop-player
+
+on break:
+	if {Prog1} is true:
+		if event-block is not cobweb:
+			if {-unbreakable::%event-block%} is true:
+				if {-crispActive} is true:
+					cancel event
+				else:
+					set {-unbreakable::%event-block%} to false
+
+			if {-unbreakable2::%event-block%} is true:
+				if {-lifeActive} is true:
+					cancel event
+				else:
+					set {-unbreakable2::%event-block%} to false
+
+			if {-unbreakable3::%event-block%} is true:
+				if {-lifeActive} is true:
+					cancel event
+				else:
+					set {-unbreakable3::%event-block%} to false
+
+every 2 ticks:
+	if {-CrispActivePlayers::*} is not set:
+		stop
+	loop {-CrispActivePlayers::*}:
+		set {_crispOwner} to loop-value
+		if {_crispOwner} is online:
+			if {-CrispActive::%{_crispOwner}'s uuid%} is true:
+				set {_ownerUuid} to {_crispOwner}'s uuid
+				set {_crispLoc} to {-CrispLoc::%{_ownerUuid}%}
+				if {_crispLoc} is set:
+					loop all living entities within 5 blocks of {_crispLoc}:
+						set {_crispVictim} to loop-entity
+						set {_crispAllowed} to true
+						if {_crispVictim} is an armor stand:
+							set {_crispAllowed} to false
+						if {_crispVictim} is {_crispOwner}:
+							set {_crispAllowed} to false
+						if {_crispVictim} is a player:
+							if IsTrusted({_crispOwner}, {_crispVictim}) is true:
+								set {_crispAllowed} to false
+						if {_crispAllowed} is true:
+							set {-Crisped::%{_crispVictim}'s uuid%} to true
+							if {_crispVictim} is a player:
+								if {-CrispedPlayers::*} does not contain {_crispVictim}:
+									add {_crispVictim} to {-CrispedPlayers::*}
+							ignite {_crispVictim} for 2 seconds
+			else:
+				remove {_crispOwner} from {-CrispActivePlayers::*}
+		else:
+			remove {_crispOwner} from {-CrispActivePlayers::*}
+
+on right click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's offhand item, "fire") is true:
+			if canUsePower("Crisp::%uuid of player%") is true:
+				if gemNotBroken(player's offhand item) is true:
+					if handCheck(player's held item) is true:
+						if difference between {-FireDBC::%player%} and now is less than 0.2 seconds:
+							setDCooldown("Crisp::%uuid of player%", toMilliseconds(0, 50))
+							set {-Crisper} to player
+							send "<##FE8120>🔮<##FF686F> You used &f🥾<##FE8120>Crisp Ability" to player
+							play sound "entity.firework_rocket.blast" with volume 1 and pitch 0.1 at player
+							set {_loc} to location of player
+							set x-coordinate of {_loc} to floor(x-coordinate of {_loc}) + 0.5
+							set z-coordinate of {_loc} to floor(z-coordinate of {_loc}) + 0.5
+							set {-CrispLoc::%player's uuid%} to {_loc}
+							set {-CrispActive::%player's uuid%} to true
+							if {-CrispActivePlayers::*} does not contain player:
+								add player to {-CrispActivePlayers::*}
+							set {_radius} to 5
+							set {_circleRadius} to {_radius}
+							set {-crispActive} to true
+							set {_frames} to 14
+							set {_shellsPerBlock} to 3
+							set {_totalShells} to {_radius} * {_shellsPerBlock}
+							set {_scanRadius} to {_radius} + 1
+							loop blocks in radius {_scanRadius} around {_loc}:
+								set {_blockLoc} to location of loop-block
+								set {_dx} to (floor(x-coordinate of {_blockLoc}) + 0.5) - x-coordinate of {_loc}
+								set {_dy} to (floor(y-coordinate of {_blockLoc}) + 0.5) - y-coordinate of {_loc}
+								set {_dz} to (floor(z-coordinate of {_blockLoc}) + 0.5) - z-coordinate of {_loc}
+								set {_distance} to sqrt(({_dx} * {_dx}) + ({_dy} * {_dy}) + ({_dz} * {_dz}))
+								set {_shell} to ceil({_distance} * {_shellsPerBlock})
+								if {_shell} < 1:
+									set {_shell} to 1
+								if {_shell} <= {_totalShells}:
+									set {-unbreakable::%loop-block%} to true
+									set {_protectedKey::%{_blockLoc}%} to "%loop-block%"
+									add {_blockLoc} to {_allCrispBlocks::*}
+									if loop-block is air:
+										continue
+									set {_c} to ""
+									if loop-block is water:
+										set {_c} to "water"
+									if {_c} is "":
+										if loop-block is short grass or fern or large fern or dead bush or seagrass:
+											set {_c} to "plant"
+									if {_c} is "":
+										if loop-block is tall grass:
+											set {_c} to "tall"
+									if {_c} is "":
+										if loop-block is tagged with minecraft tag "minecraft:leaves":
+											set {_c} to "leaves"
+									if {_c} is "":
+										if any:
+											loop-block is grass block
+											loop-block is stone
+											loop-block is dirt
+											loop-block is mud
+											loop-block is tagged with minecraft tag "minecraft:sand"
+											loop-block is gravel
+											loop-block is deepslate
+										then:
+											set {_c} to "ground"
+									if {_c} is "":
+										if any:
+											loop-block is tagged with minecraft tag "minecraft:logs"
+											loop-block is tagged with minecraft tag "minecraft:planks"
+										then:
+											set {_c} to "wood"
+									if {_c} is not "":
+										set {_cat::%{_blockLoc}%} to {_c}
+										set {_origData::%{_blockLoc}%} to block data of loop-block
+										set {_step} to ceil(({_shell} * {_frames}) / {_totalShells})
+										add {_blockLoc} to {_stepBlocks::%{_step}%::*}
+							set {_loc2} to location 0.2 blocks above {_loc}
+							loop {_frames} times:
+								set {_step} to loop-number
+								loop {_stepBlocks::%{_step}%::*}:
+									set {_blockLoc} to loop-value-2
+									set {_c} to {_cat::%{_blockLoc}%}
+									if {_c} is "water":
+										set block at {_blockLoc} to air
+									else if {_c} is "plant":
+										set block at {_blockLoc} to crimson roots or warped roots
+									else if {_c} is "tall":
+										set block at {_blockLoc} to twisting vines or weeping vines
+									else if {_c} is "leaves":
+										set block at {_blockLoc} to nether wart block or warped wart block
+									else if {_c} is "ground":
+										set {_roll} to random integer between 1 and 100
+										if {_roll} <= 45:
+											set block at {_blockLoc} to netherrack
+										else if {_roll} <= 75:
+											set block at {_blockLoc} to magma block
+										else:
+											set block at {_blockLoc} to basalt
+									else if {_c} is "wood":
+										set block at {_blockLoc} to crimson stem or warped stem
+								set {_prevR} to ({_circleRadius} * ({_step} - 1)) / {_frames}
+								set {_curR} to ({_circleRadius} * {_step}) / {_frames}
+								CrispCircleExpansion({_prevR} + ({_curR} - {_prevR}) / 3, {_loc2})
+								CrispCircleExpansion({_prevR} + (({_curR} - {_prevR}) * 2) / 3, {_loc2})
+								CrispCircleExpansion({_curR}, {_loc2})
+								wait 1 tick
+
+							loop 90 times:
+								set {_ringR} to {_circleRadius}
+								CrispCircle({_ringR}, {_loc2})
+								wait 5 ticks
+
+							delete {-Crisped::*}
+							delete {-CrispedPlayers::*}
+							loop {_allCrispBlocks::*}:
+								set {_blockLoc} to loop-value
+								set {_data} to {_origData::%{_blockLoc}%}
+								if {_data} is set:
+									set {_restoreBlock} to block at {_blockLoc}
+									{_restoreBlock}.setBlockData({_data}, false)
+								set {_protectedName} to {_protectedKey::%{_blockLoc}%}
+								set {-unbreakable::%{_protectedName}%} to false
+
+							delete {-Crisper}
+							delete {-CrispLoc::%player's uuid%}
+							delete {-CrispActive::%player's uuid%}
+							remove player from {-CrispActivePlayers::*}
+							set {-crispActive} to false
+							blissSetcooldown("Crisp::%uuid of player%", toMilliseconds(0, 30), player)
+						else:
+							set {-FireDBC::%player%} to now
+			else:
+				isWieldingGemOrGold(player's offhand item, "fire") is true
+				set {_message} to getCooldownSeconds("Crisp::%uuid of player%")
+				send "<##FE8120>🔮 &f🥾<##FF686F>Crisp is on cooldown for %{_message}%" to player
+
+function cleanupCampfireLocation(l: location):
+	if {-CampfireLoc::*} is set:
+		loop {-CampfireLoc::*}:
+			set {_ownerUUID} to loop-index
+			if loop-value is {_l}:
+				set {_stand} to {-CampfireStand::%{_ownerUUID}%}
+				if {_stand} is set:
+					if {_stand} is alive:
+						kill {_stand}
+				delete {-CampfireLoc::%{_ownerUUID}%}
+				delete {-CampfireStand::%{_ownerUUID}%}
+				delete {-CampfireActive::%{_ownerUUID}%}
+				delete {-CampfireCooldown::%{_ownerUUID}%}
+
+on break:
+	if event-block is a soul campfire:
+		cleanupCampfireLocation(location of event-block)
+
+on explode:
+	loop exploded blocks:
+		if loop-value is a soul campfire:
+			cleanupCampfireLocation(location of loop-value)
+
+on block physics:
+	if event-block is a soul campfire:
+		wait 1 tick
+		if event-block is not a soul campfire:
+			cleanupCampfireLocation(location of event-block)
+
+every 3 ticks:
+	if {-CampfireStand::*} is not set:
+		stop
+	loop {-CampfireStand::*}:
+		set {_uuid} to loop-index
+		set {_stand} to loop-value
+
+		if {_stand} is not alive:
+			delete {-CampfireStand::%{_uuid}%}
+			continue
+
+		if {-CampfireLoc::%{_uuid}%} is not set:
+			kill {_stand}
+			delete {-CampfireStand::%{_uuid}%}
+			continue
+
+		set {_campfire} to {-CampfireLoc::%{_uuid}%}
+
+		if block at {_campfire} is not a soul campfire:
+			kill {_stand}
+			delete {-CampfireStand::%{_uuid}%}
+			delete {-CampfireLoc::%{_uuid}%}

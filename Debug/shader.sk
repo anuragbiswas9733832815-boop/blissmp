@@ -1,0 +1,14 @@
+import:
+    java.time.Duration
+    net.kyori.adventure.title.Title
+
+
+command /customtitle2:
+    permission: op
+    trigger:
+        execute console command "title %player% title {""font"":""overlays:fullscreen_title"",""translate"":""g.vignette"",""color"":""#A01FFF""}"
+
+command /customtitle3:
+    permission: op
+    trigger:
+        execute console command "title %player% title {""text"":""ue001"",""font"":""overlays:fullscreen_title"",""color"":""#A01FFF""}"

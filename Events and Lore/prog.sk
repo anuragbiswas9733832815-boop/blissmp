@@ -1,0 +1,1325 @@
+on load:
+	set {-team-enchanted-obsidian} to team named "eo-yellow"
+	set team color of {-team-enchanted-obsidian} to yellow
+	set {-team-yellow} to team named "yellow-team"
+	set team color of {-team-yellow} to yellow
+	set {-team-aqua} to team named "aqua-team"
+	set team color of {-team-aqua} to aqua
+	set {-team-red} to team named "red-team"
+	set team color of {-team-red} to red
+	set {-team-dark-red} to team named "dark-red-team"
+	set team color of {-team-dark-red} to dark red
+	set {-team-light-purple} to team named "light-purple-team"
+	set team color of {-team-light-purple} to light purple
+	set {-team-gold} to team named "gold-team"
+	set team color of {-team-gold} to gold
+	set {-team-green} to team named "green-team"
+	set team color of {-team-green} to green
+	set {-team-purple} to team named "purple-team"
+	set team color of {-team-purple} to purple
+	set {-team-grey} to team named "grey-team"
+	set team color of {-team-grey} to grey
+	set {-team-lime} to team named "lime-team"
+	set team color of {-team-lime} to lime
+	set {-team-light-blue} to team named "light-blue-team"
+	set team color of {-team-light-blue} to light blue
+
+
+import:
+	java.time.Duration
+	java.lang.System
+	org.bukkit.Particle
+	java.lang.String
+	org.bukkit.event.inventory.InventoryClickEvent
+	org.bukkit.inventory.PlayerInventory
+	org.bukkit.entity.Fireball
+	org.bukkit.util.Vector
+	org.bukkit.Location
+	org.bukkit.potion.PotionEffect
+	org.bukkit.potion.PotionEffectType
+	org.bukkit.Material
+	org.bukkit.block.data.BlockData
+	org.bukkit.block.Block
+	org.bukkit.block.data.Waterlogged
+	org.bukkit.event.world.GenericGameEvent
+	org.bukkit.Bukkit
+	com.hyperdondon.glowingEntitiesLib.GlowingEntitiesLib
+	org.bukkit.ChatColor
+	org.bukkit.inventory.MerchantRecipe
+	org.bukkit.inventory.ItemStack
+	java.util.ArrayList
+	org.bukkit.entity.Villager$Profession
+	org.bukkit.entity.Villager
+
+
+
+on entity pickup of pitcher pod:
+	event-entity is not a player
+	cancel event
+
+every 5 seconds:
+	if {Prog2} is true:
+		{DragonGames} is not true
+		{EnergyGames} is not true
+
+		loop all players:
+
+			set {_found} to false
+			delete {_gem}
+
+			loop all items in loop-player's inventory:
+
+				if IsGem(loop-item) is true:
+
+					if getTier(loop-item) is 2:
+
+						set {_gem} to getGem(loop-item)
+						set {_found} to true
+						stop loop
+				# Remove from teams
+				remove loop-player from {-team-yellow}
+				remove loop-player from {-team-light-blue}
+				remove loop-player from {-team-gold}
+				remove loop-player from {-team-red}
+				remove loop-player from {-team-purple}
+				remove loop-player from {-team-lime}
+				remove loop-player from {-team-grey}
+				remove loop-player from {-team-light-purple}
+
+			if {_found} is true:
+
+				set glowing of loop-player to true
+
+				if {EnchantedObsidianPlayer::%uuid of loop-player%} is true:
+					add loop-player to {-team-enchanted-obsidian}
+				else if {_gem} is "speed":
+
+					add loop-player to {-team-yellow}
+
+
+				else if {_gem} is "flux":
+
+					add loop-player to {-team-light-blue}
+
+
+				else if {_gem} is "fire":
+
+					add loop-player to {-team-gold}
+
+
+				else if {_gem} is "strength":
+
+					add loop-player to {-team-red}
+
+
+				else if {_gem} is "astra":
+
+					add loop-player to {-team-purple}
+
+
+				else if {_gem} is "wealth":
+
+					add loop-player to {-team-lime}
+
+
+				else if {_gem} is "puff":
+
+					add loop-player to {-team-grey}
+
+				else if {_gem} is "life":
+
+					add loop-player to {-team-light-purple}
+
+
+			else:
+
+				if {EnchantedObsidianPlayer::%uuid of loop-player%} is not true:
+					set glowing of loop-player to false
+					remove loop-player from {-team-yellow}
+				remove loop-player from {-team-light-blue}
+				remove loop-player from {-team-gold}
+				remove loop-player from {-team-red}
+				remove loop-player from {-team-purple}
+				remove loop-player from {-team-lime}
+				remove loop-player from {-team-grey}
+				remove loop-player from {-team-light-purple}
+	else:
+		if all:
+			{Prog1} is false
+			{EnergyGames} is false
+			{DragonGames} is false
+		then:
+			loop all players:
+				remove loop-player from {-team-yellow}
+				remove loop-player from {-team-light-blue}
+				remove loop-player from {-team-gold}
+				remove loop-player from {-team-red}
+				remove loop-player from {-team-purple}
+				remove loop-player from {-team-lime}
+				remove loop-player from {-team-grey}
+				remove loop-player from {-team-light-purple}
+
+
+
+
+# villager soul command
+command /villagersoul [<text>]:
+	permission: op
+	trigger:
+		if arg-1 is not set:
+			give player {villager.soul.1}
+			give player {villager.soul.2}
+			give player {villager.soul.3}
+		else:
+			if arg-1 contains "DukeDennis":
+				give player {villager.soul.1}
+			if arg-1 contains "DarrenWatkins":
+				give player {villager.soul.2}
+			if arg-1 contains "KaiCenat":
+				give player {villager.soul.3}
+
+on tab complete for "/villagersoul":
+	set tab completions for position 1 to "DukeDennis" and "DarrenWatkins" and "KaiCenat"
+
+
+#[ <----- OBISIDIAN -----> ]
+
+function isEnchantedObsidian(i: item) :: boolean:
+	if {_i} is not obsidian:
+		return false
+	set {_name} to uncolored name of {_i}
+	if {_name} is not set:
+		return false
+	if {_name} contains "Enchanted Obsidian":
+		return true
+	if {_name} contains "ᴇɴᴄʜᴀɴᴛᴇᴅ ᴏʙꜱɪᴅɪᴀɴ":
+		return true
+	return false
+
+function enchantedObsidianKey(l: location) :: text:
+	return "%world of {_l}%:%floor(x-coordinate of {_l})%:%floor(y-coordinate of {_l})%:%floor(z-coordinate of {_l})%"
+
+function refreshEnchantedObsidianGlow(p: player):
+	if {_p} is not online:
+		stop
+
+	set {_hasObsidian} to false
+	loop all items in {_p}'s inventory:
+		if isEnchantedObsidian(loop-item) is true:
+			set {_hasObsidian} to true
+			stop loop
+
+	if {_hasObsidian} is true:
+		add {_p} to {-team-enchanted-obsidian}
+		set glowing of {_p} to true
+		set {EnchantedObsidianPlayer::%uuid of {_p}%} to true
+	else:
+		remove {_p} from {-team-enchanted-obsidian}
+		set glowing of {_p} to false
+		delete {EnchantedObsidianPlayer::%uuid of {_p}%}
+
+function cleanupEnchantedObsidianBlock(l: location):
+	set {_key} to enchantedObsidianKey({_l})
+	if {EnchantedObsidianBlock::%{_key}%} is true:
+		delete {EnchantedObsidianBlock::%{_key}%}
+		if {EnchantedObsidianGlowEntity::%{_key}%} is set:
+			set {_shulker} to {EnchantedObsidianGlowEntity::%{_key}%}
+			if {_shulker} is alive:
+				kill {_shulker}
+			delete {EnchantedObsidianGlowEntity::%{_key}%}
+
+every 10 ticks:
+	loop all players:
+		refreshEnchantedObsidianGlow(loop-player)
+
+on place of obsidian:
+	if isEnchantedObsidian(player's tool) is true:
+		set {_blockLoc} to location of event-block
+		set {_loc} to {_blockLoc}
+		add 0.5 to x-coordinate of {_loc}
+		add 0.5 to y-coordinate of {_loc}
+		add 0.5 to z-coordinate of {_loc}
+		set {_key} to enchantedObsidianKey({_blockLoc})
+		set {EnchantedObsidianBlock::%{_key}%} to true
+
+		spawn shulker at {_loc}
+		set {_s} to last spawned entity
+		set AI of {_s} to false
+		set visibility of {_s} to false
+		set gravity of {_s} to false
+		make {_s} invulnerable
+		add "enchobi-glow" to scoreboard tags of {_s}
+		set glowing of {_s} to true
+		add {_s} to {-team-enchanted-obsidian}
+		set {EnchantedObsidianGlowEntity::%{_key}%} to {_s}
+
+		refreshEnchantedObsidianGlow(player)
+
+	if {Prog1} is true:
+		if isEnchantedObsidian(player's tool) is not true:
+			cancel event
+
+on death of shulker:
+	if {Prog1} is true:
+		loop the drops:
+			if loop-value is shulker shell:
+				remove loop-value from the drops
+
+command /giveobsidian:
+	aliases: /blissgems:giveobsidian
+	permission: op
+	trigger:
+		give 1 of {-enchobi} to player
+		refreshEnchantedObsidianGlow(player)
+
+on item spawn:
+	if isEnchantedObsidian(event-item) is true:
+		loop all players:
+			GlowingEntitiesLib.setGlowing(event-dropped item, loop-player, ChatColor.YELLOW)
+	if lore of event-item contains "&7DukeDennis":
+		loop all players:
+			GlowingEntitiesLib.setGlowing(event-dropped item, loop-player, ChatColor.GREEN)
+	if lore of event-item contains "&7DarrenWatkins":
+		loop all players:
+			GlowingEntitiesLib.setGlowing(event-dropped item, loop-player, ChatColor.RED)
+	if lore of event-item contains "&7KaiCenat":
+		loop all players:
+			GlowingEntitiesLib.setGlowing(event-dropped item, loop-player, ChatColor.AQUA)
+
+on join:
+	refreshEnchantedObsidianGlow(player)
+
+on inventory click:
+	wait 1 tick
+	refreshEnchantedObsidianGlow(player)
+
+on inventory drag:
+	wait 1 tick
+	refreshEnchantedObsidianGlow(player)
+
+on pick up:
+	if isEnchantedObsidian(event-item) is true:
+		wait 1 tick
+		refreshEnchantedObsidianGlow(player)
+
+on drop:
+	if isEnchantedObsidian(event-item) is true:
+		wait 1 tick
+		refreshEnchantedObsidianGlow(player)
+
+on death of player:
+	remove victim from {-team-enchanted-obsidian}
+	set glowing of victim to false
+	delete {EnchantedObsidianPlayer::%uuid of victim%}
+
+on form of obsidian:
+	if {Prog1} is true:
+		set event-block to stone
+
+on disconnect:
+	loop all items in player's inventory:
+		if IsGem(loop-item) is true:
+			set {-g::%player's uuid%} to getGem(loop-item)
+
+
+on join:
+	if {SmpStarted} is true:
+		{NoGem::%player's uuid%} is not set
+		set {_gem} to false
+		loop all items in player's inventory:
+			if IsGem(loop-item) is true:
+				set {_gem} to true
+
+		if {_gem} is false:
+			set {_Gemrandom} to a random integer between 1 and 8
+			if {_Gemrandom} is 1:
+				set {_gem} to "strength"
+			else if {_Gemrandom} is 2:
+				set {_gem} to "speed"
+			else if {_Gemrandom} is 3:
+				set {_gem} to "fire"
+			else if {_Gemrandom} is 4:
+				set {_gem} to "life"
+			else if {_Gemrandom} is 5:
+				set {_gem} to "puff"
+			else if {_Gemrandom} is 6:
+				set {_gem} to "wealth"
+			else if {_Gemrandom} is 7:
+				set {_gem} to "astra"
+			else if {_Gemrandom} is 8:
+				set {_gem} to "flux"
+
+			give {-gem::%{_gem}%::1::5} to player
+
+
+command /prog <text>:
+	aliases: /bliss:prog
+	permission: op
+	trigger:
+		if arg-1 is "reset":
+			set {Prog1} to false
+			set {Prog2} to false
+			set {Prog3} to false
+			set {Prog4} to false
+			set {Prog5} to false
+			set {SmpStarted} to false
+		if arg-1 is "1":
+			loop all players:
+				set {_hasgem} to false
+				loop all items in loop-player's inventory:
+					if {_hasgem} is false:
+						if IsGem(loop-item) is true:
+							set {_hasgem} to true
+
+				if {_hasgem} is false:
+					set {_Gemrandom} to a random integer between 1 and 8
+
+					if {_Gemrandom} is 1:
+						set {_gem} to "strength"
+					else if {_Gemrandom} is 2:
+						set {_gem} to "speed"
+					else if {_Gemrandom} is 3:
+						set {_gem} to "fire"
+					else if {_Gemrandom} is 4:
+						set {_gem} to "life"
+					else if {_Gemrandom} is 5:
+						set {_gem} to "puff"
+					else if {_Gemrandom} is 6:
+						set {_gem} to "wealth"
+					else if {_Gemrandom} is 7:
+						set {_gem} to "astra"
+					else if {_Gemrandom} is 8:
+						set {_gem} to "flux"
+
+					give {-gem::%{_gem}%::1::5} to loop-player
+					set {joined::%loop-player's uuid%} to true
+					set {grace::%loop-player's uuid%} to 300
+
+			set {Prog1} to true
+			set {Prog2} to false
+			set {Prog3} to false
+			set {Prog4} to false
+			set {Prog5} to false
+			set {SmpStarted} to true
+			play sound "minecraft:ui.toast.challenge_complete" at volume 1 at pitch 1 to all players
+			send title "<##cafca4>&lPhase 1" with subtitle "<##f9f4d3>The Creation of Everything" to all players
+			execute console command "worldborder set 2000 200"
+
+		if arg-1 is "2":
+			loop all players:
+				set {_hasgem} to false
+				loop all items in loop-player's inventory:
+					if {_hasgem} is false:
+						if IsGem(loop-item) is true:
+							set {_hasgem} to true
+
+				if {_hasgem} is false:
+					set {_Gemrandom} to a random integer between 1 and 8
+
+					if {_Gemrandom} is 1:
+						set {_gem} to "strength"
+					else if {_Gemrandom} is 2:
+						set {_gem} to "speed"
+					else if {_Gemrandom} is 3:
+						set {_gem} to "fire"
+					else if {_Gemrandom} is 4:
+						set {_gem} to "life"
+					else if {_Gemrandom} is 5:
+						set {_gem} to "puff"
+					else if {_Gemrandom} is 6:
+						set {_gem} to "wealth"
+					else if {_Gemrandom} is 7:
+						set {_gem} to "astra"
+					else if {_Gemrandom} is 8:
+						set {_gem} to "flux"
+
+					give {-gem::%{_gem}%::1::5} to loop-player
+			set {Prog1} to false
+			set {Prog2} to true
+			set {Prog3} to false
+			set {Prog4} to false
+			set {Prog5} to false
+			set {SmpStarted} to true
+			play sound "minecraft:ui.toast.challenge_complete" at volume 1 at pitch 1 to all players
+			send title "&c&lPhase 2" with subtitle "<##FC8888>Into the Fire" to all players
+			execute console command "worldborder set 5000 500"
+
+		if arg-1 is "3":
+			set {Prog2} to false
+			set {Prog1} to false
+			set {Prog3} to true
+			set {Prog4} to false
+			set {Prog5} to false
+			set {SmpStarted} to true
+			execute console command "recipe upgrader ON"
+			execute console command "recipe trader ON"
+			play sound "minecraft:ui.toast.challenge_complete" at volume 1 at pitch 1 to all players
+			send title "&5&lPhase 3" with subtitle "<##EB2ED8>The Next journey" to all players
+			execute console command "worldborder set 6000 500"
+
+		if arg-1 is "4":
+			set {Prog1} to false
+			set {Prog2} to false
+			set {Prog3} to false
+			set {Prog4} to true
+			set {Prog5} to false
+			set {SmpStarted} to true
+			execute console command "recipe upgrader ON"
+			execute console command "recipe trader ON"
+			play sound "minecraft:ui.toast.challenge_complete" at volume 1 at pitch 1 to all players
+			send title "&a&lPhase 4" with subtitle "<##7cdaa0>Village and Pillage" to all players
+			execute console command "worldborder set 16000 300"
+
+
+
+on tab complete for "/prog":
+	set tab completions for position 1 to "reset" and "1" and "2" and "3" and "4"
+
+
+command /set-wither:
+	permission: op
+	trigger:
+		# Setting the locations
+		set {_Soul1} to player's location
+		set {Jigsaw} to location 1 block above {_Soul1}
+		set {_soul2} to location 1 block north of {Jigsaw}
+		set {Skull} to location 1 block above {Jigsaw}
+		set {_soul3} to location 1 block south of {Jigsaw}
+		# SKULLS
+		set {_Skull_1} to location 1 block above {_soul2}
+		set {_Skull_2} to location 1 block above {_soul3}
+		# blocks
+		wait 5 ticks
+		set block at location at {_Soul1} to soul sand
+		set block at location at {_Soul2} to soul sand
+		set block at location at {_Soul3} to soul sand
+		wait 10 ticks
+		set block at location at {_Skull_1} to wither_skeleton_skull
+		set block at location at {_Skull_2} to wither_skeleton_skull
+		set block at location at {Jigsaw} to jigsaw block[orientation=up_south]
+
+on block break:
+	if event-block is obsidian:
+		set {_loc} to location of event-block
+		set {_key} to enchantedObsidianKey({_loc})
+		if {EnchantedObsidianBlock::%{_key}%} is true:
+			if player's gamemode is creative:
+				cleanupEnchantedObsidianBlock({_loc})
+				stop
+
+			if {EnchantedObsidianBreakStage::%uuid of player%::%{_key}%} is true:
+				delete {EnchantedObsidianBreakStage::%uuid of player%::%{_key}%}
+				cleanupEnchantedObsidianBlock({_loc})
+				cancel event
+				set block at {_loc} to air
+				drop 1 of {-enchobi} at {_loc}
+				refreshEnchantedObsidianGlow(player)
+				stop
+
+			cancel event
+			set {EnchantedObsidianBreakStage::%uuid of player%::%{_key}%} to true
+			stop
+
+on block break:
+	if event-block is soul sand or wither_skeleton_skull:
+		if event-block is within 5 blocks of {Skull}:
+			cancel event
+
+
+on block place:
+	if event-block is wither_skeleton_skull:
+		if event-block is within 2.5 block of {Jigsaw}:
+			execute console command "/wither"
+
+
+function witherVFX(loc: location, maxLightning: number):
+	expandingRod(location 0.2 blocks above {_loc}, 1.1, 12, 0.2)
+	expandingCloud(location 0.2 blocks above {_loc}, 1.1, 4.5, 0.3)
+
+	loop 100 times:
+		if loop-iteration <= 5:
+			lightningLine(location (loop-iteration - 1) * 2 blocks above {_loc}, location loop-iteration * 2 blocks above {_loc}, 1)
+			wait 1 tick
+			continue
+
+		make 8 of dust color transition using dustTransition(rgb(102, 19, 19), rgb(94, 6, 6), 6) at location 10 blocks above {_loc} with offset vector(1.42, 0.57, 1.42) with extra 0 with force
+		make 8 of dust color transition using dustTransition(rgb(99, 51, 51), rgb(138, 84, 35), 7) at location 10 blocks above {_loc} with offset vector(1.42, 0.57, 1.42) with extra 0 with force
+
+		make 15 of electric spark at location 10 blocks above {_loc} with offset vector(1.7, 0.68, 1.7) with extra 0 with force
+
+		make 10 of falling lava at location 10 blocks above {_loc} with offset vector(1.42, 0, 1.42) with force
+
+
+		if mod(loop-iteration - 6, 15) is 0:
+			{_lightning} != {_maxLightning}
+			add 2 to {_lightning}
+			play sound "entity.lightning_bolt.thunder" with volume 3 with pitch 1.3 at location 10 blocks above {_loc}
+			play sound "entity.zombie_villager.cure" with volume 1 with pitch 1.1 at location 10 blocks above {_loc}
+
+			if {_maxLightning} > 1:
+				set {_v} to vector(random number between 1 and 2, random number between 1 and 2, random number between 1 and 2).normalize()
+				{_v}.multiply(random number between 0 and 1.66)
+				set y of {_v} to 10
+				play sound "entity.zombie_villager.cure" with volume 1 with pitch 1.1 at location 10 blocks above {_loc}
+				lightning({_loc}.clone().add({_v}), vector(0, -1, 0), true, 12)
+				lightning(location 10 blocks above {_loc}, vector(0, -1, 0), true, 12)
+			else:
+				lightning(location 10 blocks above {_loc}, vector(0, -1, 0), true, 12)
+				play sound "entity.zombie_villager.cure" with volume 1 with pitch 1.1 at location 10 blocks above {_loc}
+				expandingCloud(location 0.2 blocks above {_loc}, 1.1, 4.5, 0.3)
+				expandingRod(location 0.2 blocks above {_loc}, 1.1, 12, 0.2)
+
+		wait 1 tick
+
+command /wither:
+	permission: op
+	trigger:
+		set {_l} to location at {Jigsaw}
+		witherVFX({_l}, 12)
+		set block at location at {Jigsaw} to air
+		delete {Jigsaw}
+		create an explosion of force 1.4 at {_l}
+		summon a wither at location at {_l}
+		set last spawned entity's max health to 400
+		set last spawned entity's health to 400
+		apply glowing 2 to last spawned entity for 30 minutes
+		broadcast "&4The Wither Appeared"
+		loop 70 times:
+			teleport last spawned entity at location at {_l}
+			wait 2 ticks
+
+
+on death of a wither: # Upgrader Distribution
+	if {Prog1} is true:
+		execute console command "prog 2"
+		loop 3 times:
+			set {_var1} to random number from -5 to 5
+			set {_var2} to random number from -5 to 5
+			set {Prog2offset} to location {_var1} to the left and {_var2} infront of the victim
+			drop 1 of {-upgrader} at {Prog2offset}
+			wait 2 ticks
+		loop 5 times:
+			set {_var1} to random number from -5 to 5
+			set {_var2} to random number from -5 to 5
+			set {Prog2offset} to location {_var1} to the left and {_var2} infront of the victim
+			drop 1 of {-trader} at {Prog2offset}
+			wait 2 ticks
+		loop 2 times:
+			set {_var1} to random number from -5 to 5
+			set {_var2} to random number from -5 to 5
+			set {Prog2offset} to location {_var1} to the left and {_var2} infront of the victim
+			drop 1 of {-Bliss.Revive.2} at {Prog2offset}
+			wait 2 ticks
+		loop 2 times:
+			set {_var1} to random number from -5 to 5
+			set {_var2} to random number from -5 to 5
+			set {Prog2offset} to location {_var1} to the left and {_var2} infront of the victim
+			drop 1 of {-Bliss.Repair.4} at {Prog2offset}
+			wait 2 ticks
+
+
+# PROG 4 :D
+
+
+
+function setupDukeTrades(v: object):
+
+	set {_recipes} to new ArrayList()
+
+	set {_energytoken} to getEnergyToken()
+
+	set {_speed} to new ItemStack(Material.SPLASH_POTION)
+	set {_meta} to {_speed}.getItemMeta()
+	call {_meta}.addCustomEffect(new PotionEffect(PotionEffectType.SPEED, 9600, 0), true)
+	call {_meta}.setDisplayName("§bSplash Speed I §7(8 Minutes)")
+	call {_speed}.setItemMeta({_meta})
+
+	set {_trade1} to new MerchantRecipe({_speed}, 999999)
+	call {_trade1}.addIngredient(new ItemStack(Material.EMERALD, 6))
+
+	set {_strength} to new ItemStack(Material.SPLASH_POTION)
+	set {_meta} to {_strength}.getItemMeta()
+	call {_meta}.addCustomEffect(new PotionEffect(PotionEffectType.STRENGTH, 1800, 1), true)
+	call {_meta}.setDisplayName("§cSplash Strength II §7(1:30)")
+	call {_strength}.setItemMeta({_meta})
+
+	set {_trade2} to new MerchantRecipe({_strength}, 999999)
+	call {_trade2}.addIngredient(new ItemStack(Material.EMERALD, 6))
+
+	set {_gap} to new ItemStack(Material.ENCHANTED_GOLDEN_APPLE)
+
+	set {_trade3} to new MerchantRecipe({_gap}, 999999)
+	call {_trade3}.addIngredient(new ItemStack(Material.NETHERITE_INGOT, 1))
+
+	set {_breeze} to new ItemStack(Material.BREEZE_ROD)
+
+	set {_trade4} to new MerchantRecipe({_breeze}, 999999)
+	call {_trade4}.addIngredient(new ItemStack(Material.EMERALD, 4))
+
+	set {_helmet} to new ItemStack(Material.NETHERITE_HELMET)
+
+	if {duke_helmet_used} is true:
+		set {_trade5} to new MerchantRecipe({_helmet}, 0)
+	else:
+		set {_trade5} to new MerchantRecipe({_helmet}, 1)
+
+	set {_token4} to getEnergyToken()
+	call {_token4}.setAmount(4)
+	call {_trade5}.addIngredient({_token4})
+
+	set {_leggings} to new ItemStack(Material.NETHERITE_LEGGINGS)
+
+	if {duke_leggings_used} is true:
+		set {_trade6} to new MerchantRecipe({_leggings}, 0)
+	else:
+		set {_trade6} to new MerchantRecipe({_leggings}, 1)
+
+	set {_token4} to getEnergyToken()
+	call {_token4}.setAmount(4)
+	call {_trade6}.addIngredient({_token4})
+
+	set {_mace} to new ItemStack(Material.MACE)
+
+	if {duke_mace_used} is true:
+		set {_trade7} to new MerchantRecipe({_mace}, 0)
+	else:
+		set {_trade7} to new MerchantRecipe({_mace}, 1)
+
+	set {_token8} to getEnergyToken()
+	call {_token8}.setAmount(8)
+	call {_trade7}.addIngredient({_token8})
+
+	set {_xp} to new ItemStack(Material.EXPERIENCE_BOTTLE, 64)
+
+	set {_trade8} to new MerchantRecipe({_xp}, 999999)
+	call {_trade8}.addIngredient(new ItemStack(Material.EMERALD, 16))
+
+	set {_web} to new ItemStack(Material.COBWEB, 64)
+
+	set {_trade9} to new MerchantRecipe({_web}, 999999)
+	call {_trade9}.addIngredient(new ItemStack(Material.EMERALD, 12))
+
+	set {_apple} to new ItemStack(Material.GOLDEN_APPLE)
+
+	set {_trade10} to new MerchantRecipe({_apple}, 999999)
+	call {_trade10}.addIngredient(new ItemStack(Material.EMERALD, 3))
+
+	set {_emerald} to new ItemStack(Material.EMERALD)
+
+	set {_trade11} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade11}.addIngredient(new ItemStack(Material.PUMPKIN, 4))
+
+	set {_trade12} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade12}.addIngredient(new ItemStack(Material.POTATO, 16))
+
+	set {_trade13} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade13}.addIngredient(new ItemStack(Material.STICK, 32))
+
+	set {_trade14} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade14}.addIngredient(new ItemStack(Material.CARROT, 16))
+
+	call {_recipes}.add({_trade1})
+	call {_recipes}.add({_trade2})
+	call {_recipes}.add({_trade3})
+	call {_recipes}.add({_trade4})
+	call {_recipes}.add({_trade5})
+	call {_recipes}.add({_trade6})
+	call {_recipes}.add({_trade7})
+	call {_recipes}.add({_trade8})
+	call {_recipes}.add({_trade9})
+	call {_recipes}.add({_trade10})
+	call {_recipes}.add({_trade11})
+	call {_recipes}.add({_trade12})
+	call {_recipes}.add({_trade13})
+	call {_recipes}.add({_trade14})
+
+	call {_v}.setRecipes({_recipes})
+
+function setupKaicenatTrades(v: object):
+
+	set {_recipes} to new ArrayList()
+
+
+	set {_strength} to new ItemStack(Material.SPLASH_POTION)
+	set {_meta} to {_strength}.getItemMeta()
+	call {_meta}.addCustomEffect(new PotionEffect(PotionEffectType.STRENGTH, 1800, 1), true)
+	call {_meta}.setDisplayName("§cSplash Strength II §7(1:30)")
+	call {_strength}.setItemMeta({_meta})
+
+	set {_trade1} to new MerchantRecipe({_strength}, 999999)
+	call {_trade1}.addIngredient(new ItemStack(Material.EMERALD, 6))
+
+
+	set {_speed} to new ItemStack(Material.SPLASH_POTION)
+	set {_meta} to {_speed}.getItemMeta()
+	call {_meta}.addCustomEffect(new PotionEffect(PotionEffectType.SPEED, 9600, 0), true)
+	call {_meta}.setDisplayName("§bSplash Speed I §7(8 Minutes)")
+	call {_speed}.setItemMeta({_meta})
+
+	set {_trade2} to new MerchantRecipe({_speed}, 999999)
+	call {_trade2}.addIngredient(new ItemStack(Material.EMERALD, 6))
+
+
+	set {_gap} to new ItemStack(Material.ENCHANTED_GOLDEN_APPLE)
+
+	set {_trade3} to new MerchantRecipe({_gap}, 999999)
+	call {_trade3}.addIngredient(new ItemStack(Material.NETHERITE_INGOT, 1))
+
+
+	set {_sword} to new ItemStack(Material.NETHERITE_SWORD)
+
+	if {kai_sword_used} is true:
+		set {_trade4} to new MerchantRecipe({_sword}, 0)
+	else:
+		set {_trade4} to new MerchantRecipe({_sword}, 1)
+
+	set {_token4} to getEnergyToken()
+	call {_token4}.setAmount(4)
+	call {_trade4}.addIngredient({_token4})
+
+
+	set {_axe} to new ItemStack(Material.NETHERITE_AXE)
+
+	if {kai_axe_used} is true:
+		set {_trade5} to new MerchantRecipe({_axe}, 0)
+	else:
+		set {_trade5} to new MerchantRecipe({_axe}, 1)
+
+	set {_token4} to getEnergyToken()
+	call {_token4}.setAmount(4)
+	call {_trade5}.addIngredient({_token4})
+
+
+	set {_mace} to new ItemStack(Material.MACE)
+
+	if {kai_mace_used} is true:
+		set {_trade6} to new MerchantRecipe({_mace}, 0)
+	else:
+		set {_trade6} to new MerchantRecipe({_mace}, 1)
+
+	set {_token8} to getEnergyToken()
+	call {_token8}.setAmount(8)
+	call {_trade6}.addIngredient({_token8})
+
+
+	set {_xp} to new ItemStack(Material.EXPERIENCE_BOTTLE, 64)
+
+	set {_trade7} to new MerchantRecipe({_xp}, 999999)
+	call {_trade7}.addIngredient(new ItemStack(Material.EMERALD, 16))
+
+
+	set {_web} to new ItemStack(Material.COBWEB, 64)
+
+	set {_trade8} to new MerchantRecipe({_web}, 999999)
+	call {_trade8}.addIngredient(new ItemStack(Material.EMERALD, 12))
+
+
+	set {_apple} to new ItemStack(Material.GOLDEN_APPLE)
+
+	set {_trade9} to new MerchantRecipe({_apple}, 999999)
+	call {_trade9}.addIngredient(new ItemStack(Material.EMERALD, 3))
+
+
+	set {_emerald} to new ItemStack(Material.EMERALD)
+
+	set {_trade10} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade10}.addIngredient(new ItemStack(Material.PUMPKIN, 4))
+
+
+	set {_trade11} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade11}.addIngredient(new ItemStack(Material.POTATO, 16))
+
+
+	set {_trade12} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade12}.addIngredient(new ItemStack(Material.STICK, 32))
+
+
+	set {_trade13} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade13}.addIngredient(new ItemStack(Material.CARROT, 16))
+
+
+	call {_recipes}.add({_trade1})
+	call {_recipes}.add({_trade2})
+	call {_recipes}.add({_trade3})
+	call {_recipes}.add({_trade4})
+	call {_recipes}.add({_trade5})
+	call {_recipes}.add({_trade6})
+	call {_recipes}.add({_trade7})
+	call {_recipes}.add({_trade8})
+	call {_recipes}.add({_trade9})
+	call {_recipes}.add({_trade10})
+	call {_recipes}.add({_trade11})
+	call {_recipes}.add({_trade12})
+	call {_recipes}.add({_trade13})
+
+
+	call {_v}.setRecipes({_recipes})
+
+function setupDarrenTrades(v: object):
+
+	set {_recipes} to new ArrayList()
+
+	set {_energytoken} to getEnergyToken()
+
+	set {_strength} to new ItemStack(Material.SPLASH_POTION)
+	set {_meta} to {_strength}.getItemMeta()
+	call {_meta}.addCustomEffect(new PotionEffect(PotionEffectType.STRENGTH, 1800, 1), true)
+	call {_meta}.setDisplayName("§cSplash Strength II §7(1:30)")
+	call {_strength}.setItemMeta({_meta})
+
+	set {_trade1} to new MerchantRecipe({_strength}, 999999)
+	call {_trade1}.addIngredient(new ItemStack(Material.EMERALD, 6))
+
+	set {_speed} to new ItemStack(Material.SPLASH_POTION)
+	set {_meta} to {_speed}.getItemMeta()
+	call {_meta}.addCustomEffect(new PotionEffect(PotionEffectType.SPEED, 9600, 0), true)
+	call {_meta}.setDisplayName("§bSplash Speed I §7(8 Minutes)")
+	call {_speed}.setItemMeta({_meta})
+
+	set {_trade2} to new MerchantRecipe({_speed}, 999999)
+	call {_trade2}.addIngredient(new ItemStack(Material.EMERALD, 6))
+
+	set {_breeze} to new ItemStack(Material.BREEZE_ROD)
+
+	set {_trade3} to new MerchantRecipe({_breeze}, 999999)
+	call {_trade3}.addIngredient(new ItemStack(Material.EMERALD, 4))
+
+	set {_egap} to new ItemStack(Material.ENCHANTED_GOLDEN_APPLE)
+
+	set {_trade4} to new MerchantRecipe({_egap}, 999999)
+	call {_trade4}.addIngredient(new ItemStack(Material.NETHERITE_INGOT, 1))
+
+	set {_chest} to new ItemStack(Material.NETHERITE_CHESTPLATE)
+
+	if {darren_chest_used} is true:
+		set {_trade5} to new MerchantRecipe({_chest}, 0)
+	else:
+		set {_trade5} to new MerchantRecipe({_chest}, 1)
+
+	set {_token4} to getEnergyToken()
+	call {_token4}.setAmount(4)
+	call {_trade5}.addIngredient({_token4})
+
+	set {_boots} to new ItemStack(Material.NETHERITE_BOOTS)
+
+	if {darren_boots_used} is true:
+		set {_trade6} to new MerchantRecipe({_boots}, 0)
+	else:
+		set {_trade6} to new MerchantRecipe({_boots}, 1)
+
+	set {_token4} to getEnergyToken()
+	call {_token4}.setAmount(4)
+	call {_trade6}.addIngredient({_token4})
+
+	set {_mace} to new ItemStack(Material.MACE)
+
+	if {darren_mace_used} is true:
+		set {_trade7} to new MerchantRecipe({_mace}, 0)
+	else:
+		set {_trade7} to new MerchantRecipe({_mace}, 1)
+
+	set {_token8} to getEnergyToken()
+	call {_token8}.setAmount(8)
+	call {_trade7}.addIngredient({_token8})
+
+	set {_xp} to new ItemStack(Material.EXPERIENCE_BOTTLE, 64)
+
+	set {_trade8} to new MerchantRecipe({_xp}, 999999)
+	call {_trade8}.addIngredient(new ItemStack(Material.EMERALD, 16))
+
+	set {_web} to new ItemStack(Material.COBWEB, 64)
+
+	set {_trade9} to new MerchantRecipe({_web}, 999999)
+	call {_trade9}.addIngredient(new ItemStack(Material.EMERALD, 12))
+
+	set {_apple} to new ItemStack(Material.GOLDEN_APPLE)
+
+	set {_trade10} to new MerchantRecipe({_apple}, 999999)
+	call {_trade10}.addIngredient(new ItemStack(Material.EMERALD, 3))
+
+	set {_emerald} to new ItemStack(Material.EMERALD)
+
+	set {_trade11} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade11}.addIngredient(new ItemStack(Material.PUMPKIN, 4))
+
+	set {_trade12} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade12}.addIngredient(new ItemStack(Material.POTATO, 16))
+
+	set {_trade13} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade13}.addIngredient(new ItemStack(Material.STICK, 32))
+
+	set {_trade14} to new MerchantRecipe({_emerald}, 999999)
+	call {_trade14}.addIngredient(new ItemStack(Material.CARROT, 16))
+
+	call {_recipes}.add({_trade1})
+	call {_recipes}.add({_trade2})
+	call {_recipes}.add({_trade3})
+	call {_recipes}.add({_trade4})
+	call {_recipes}.add({_trade5})
+	call {_recipes}.add({_trade6})
+	call {_recipes}.add({_trade7})
+	call {_recipes}.add({_trade8})
+	call {_recipes}.add({_trade9})
+	call {_recipes}.add({_trade10})
+	call {_recipes}.add({_trade11})
+	call {_recipes}.add({_trade12})
+	call {_recipes}.add({_trade13})
+	call {_recipes}.add({_trade14})
+
+	call {_v}.setRecipes({_recipes})
+
+function dukeSoul() :: item:
+	set {_soul} to pitcher pod named "&x&F&A&E&D&C&BV&x&F&A&E&B&C&2i&x&F&A&E&8&B&9l&x&F&B&E&6&A&Fl&x&F&B&E&3&A&6a&x&F&B&E&1&9&Dg&x&F&B&D&F&9&4e&x&F&B&D&C&8&Ar &x&F&C&D&7&7&8S&x&F&C&D&5&6&Fo&x&F&C&D&2&6&5u&x&F&C&D&0&5&Cl"
+	set lore of {_soul} to "&x&9&A&8&5&C&9ѕ&x&9&A&8&B&C&7ᴏ&x&9&B&9&0&C&6ᴜ&x&9&B&9&6&C&4ʟ &x&9&C&A&1&C&1ᴏ&x&9&D&A&7&C&0ᴡ&x&9&D&A&D&B&Eɴ&x&9&E&B&2&B&Dᴇ&x&9&E&B&8&B&Bʀ", "&7DukeDennis"
+	enchant {_soul} with mending
+	set item flags of {_soul} to hide enchants
+	return {_soul}
+
+function darrenSoul() :: item:
+	set {_soul} to pitcher pod named "&x&F&A&E&D&C&BV&x&F&A&E&B&C&2i&x&F&A&E&8&B&9l&x&F&B&E&6&A&Fl&x&F&B&E&3&A&6a&x&F&B&E&1&9&Dg&x&F&B&D&F&9&4e&x&F&B&D&C&8&Ar &x&F&C&D&7&7&8S&x&F&C&D&5&6&Fo&x&F&C&D&2&6&5u&x&F&C&D&0&5&Cl"
+	set lore of {_soul} to "&x&9&A&8&5&C&9ѕ&x&9&A&8&B&C&7ᴏ&x&9&B&9&0&C&6ᴜ&x&9&B&9&6&C&4ʟ &x&9&C&A&1&C&1ᴏ&x&9&D&A&7&C&0ᴡ&x&9&D&A&D&B&Eɴ&x&9&E&B&2&B&Dᴇ&x&9&E&B&8&B&Bʀ", "&7DarrenWatkins"
+	enchant {_soul} with mending
+	set item flags of {_soul} to hide enchants
+	return {_soul}
+
+
+function kaicenatSoul() :: item:
+	set {_soul} to pitcher pod named "&x&F&A&E&D&C&BV&x&F&A&E&B&C&2i&x&F&A&E&8&B&9l&x&F&B&E&6&A&Fl&x&F&B&E&3&A&6a&x&F&B&E&1&9&Dg&x&F&B&D&F&9&4e&x&F&B&D&C&8&Ar &x&F&C&D&7&7&8S&x&F&C&D&5&6&Fo&x&F&C&D&2&6&5u&x&F&C&D&0&5&Cl"
+	set lore of {_soul} to "&x&9&A&8&5&C&9ѕ&x&9&A&8&B&C&7ᴏ&x&9&B&9&0&C&6ᴜ&x&9&B&9&6&C&4ʟ &x&9&C&A&1&C&1ᴏ&x&9&D&A&7&C&0ᴡ&x&9&D&A&D&B&Eɴ&x&9&E&B&2&B&Dᴇ&x&9&E&B&8&B&Bʀ", "&7KaiCenat"
+	enchant {_soul} with mending
+	set item flags of {_soul} to hide enchants
+	return {_soul}
+
+on right click:
+	if player's tool is not air:
+
+		if lore of player's tool contains "&7DukeDennis":
+			cancel event
+			set player's tool to air
+
+			spawn a villager at player
+			set {_v} to last spawned entity
+
+			set name of {_v} to "&fDukeDennis"
+			set custom name visibility of {_v} to true
+			set villager profession of {_v} to toolsmith profession
+			call {_v}.setVillagerLevel(5)
+
+			set {_loc} to location of player
+			set {_dir} to {_loc}.getDirection()
+			set {_flat} to new Vector({_dir}.getX(), 0, {_dir}.getZ())
+			call {_flat}.normalize()
+			call {_flat}.multiply(0.4)
+			call {_v}.setVelocity({_flat})
+
+			set {duke_dennis::%uuid of {_v}%} to true
+			set {trading-with::%uuid of player%} to "duke"
+
+			wait 5 ticks
+			setupDukeTrades({_v})
+
+			open {_v}'s inventory to player
+
+
+		else if lore of player's tool contains "&7DarrenWatkins":
+			cancel event
+			set player's tool to air
+
+			spawn a villager at player
+			set {_v} to last spawned entity
+
+			set name of {_v} to "&fDarrenWatkins"
+			set custom name visibility of {_v} to true
+			set villager profession of {_v} to weaponsmith profession
+			call {_v}.setVillagerLevel(5)
+
+			set {_loc} to location of player
+			set {_dir} to {_loc}.getDirection()
+			set {_flat} to new Vector({_dir}.getX(), 0, {_dir}.getZ())
+			call {_flat}.normalize()
+			call {_flat}.multiply(0.4)
+			call {_v}.setVelocity({_flat})
+
+			set {darren_watkins::%uuid of {_v}%} to true
+			set {trading-with::%uuid of player%} to "darren"
+
+			wait 5 ticks
+			setupDarrenTrades({_v})
+
+			open {_v}'s inventory to player
+
+
+on right click:
+	if player's tool is not air:
+
+		if lore of player's tool contains "&7KaiCenat":
+			cancel event
+			set player's tool to air
+
+			spawn a villager at player
+			set {_v} to last spawned entity
+
+			set name of {_v} to "&fKaiCenat"
+			set custom name visibility of {_v} to true
+			set villager profession of {_v} to armorer profession
+			call {_v}.setVillagerLevel(5)
+			set AI of {_v} to true
+			call {_v}.setPersistent(true)
+
+			set {_loc} to location of player
+			set {_dir} to {_loc}.getDirection()
+			set {_flat} to new Vector({_dir}.getX(), 0, {_dir}.getZ())
+			call {_flat}.normalize()
+			call {_flat}.multiply(0.4)
+			call {_v}.setVelocity({_flat})
+
+			set {kaicenat::%uuid of {_v}%} to true
+			set {trading-with::%uuid of player%} to "kai"
+
+			wait 5 ticks
+			setupKaicenatTrades({_v})
+
+			call player.openMerchant({_v}, true)
+
+on inventory click:
+	if type of player's current inventory is merchant inventory:
+		set {_item} to clicked item
+		set {_who} to {trading-with::%uuid of player%}
+		if {_item} is not air:
+
+			if {_who} is "duke":
+				if {_item} is netherite helmet:
+					set {duke_helmet_used} to true
+
+				if {_item} is netherite leggings:
+					set {duke_leggings_used} to true
+
+				if {_item} is mace:
+					set {duke_mace_used} to true
+
+			else if {_who} is "darren":
+				if {_item} is netherite chestplate:
+					set {darren_chest_used} to true
+
+				if {_item} is netherite boots:
+					set {darren_boots_used} to true
+
+				if {_item} is mace:
+					set {darren_mace_used} to true
+
+			else if {_who} is "kai":
+				if {_item} is netherite sword:
+					set {kai_sword_used} to true
+
+				if {_item} is netherite axe:
+					set {kai_axe_used} to true
+
+				if {_item} is mace:
+					set {kai_mace_used} to true
+
+
+
+
+
+on death of villager:
+	if {duke_dennis::%uuid of victim%} is set:
+		clear drops
+		add dukeSoul() to drops
+		delete {duke_dennis::%uuid of victim%}
+
+on death of villager:
+	if {darren_watkins::%uuid of victim%} is set:
+		clear drops
+		add darrenSoul() to drops
+		delete {darren_watkins::%uuid of victim%}
+
+on death of villager:
+	if {kaicenat::%uuid of victim%} is set:
+		clear drops
+		add kaicenatSoul() to drops
+		delete {kaicenat::%uuid of victim%}
+
+command /resetduke:
+	permission: op
+	trigger:
+		delete {duke_helmet_used}
+		delete {duke_leggings_used}
+		delete {duke_mace_used}
+		loop all villagers:
+			if {duke_dennis::%uuid of loop-entity%} is set:
+				kill loop-entity
+				delete {duke_dennis::%uuid of loop-entity%}
+
+		send "&aDukeDennis trades reseted????"
+
+command /resetdarren:
+	permission: op
+	trigger:
+		delete {darren_chest_used}
+		delete {darren_boots_used}
+		delete {darren_mace_used}
+		loop all villagers:
+			if {darren_watkins::%uuid of loop-entity%} is set:
+				kill loop-entity
+				delete {darren_watkins::%uuid of loop-entity%}
+
+		send "&aDarrenWatkins trades reset!"
+
+command /resetkai:
+	permission: op
+	trigger:
+		delete {kai_sword_used}
+		delete {kai_axe_used}
+		delete {kai_mace_used}
+		loop all villagers:
+			if {kaicenat::%uuid of loop-entity%} is set:
+				kill loop-entity
+				delete {kaicenat::%uuid of loop-entity%}
+
+		send "&aKaiCenat trades reset!"
+
+
+
+function hasSoul(p: player) :: boolean:
+	loop items in {_p}'s inventory:
+		if loop-item is pitcher pod:
+			if lore of loop-item contains "&7DukeDennis":
+				return true
+			if lore of loop-item contains "&7DarrenWatkins":
+				return true
+			if lore of loop-item contains "&7KaiCenat":
+				return true
+	return false
+
+every 1 second:
+	loop all players:
+		if {orbiting::%uuid of loop-player%} is not true:
+			if hasSoul(loop-player) is true:
+				set {orbiting::%uuid of loop-player%} to true
+				orbitPlayerBody(loop-player)
+
+	loop all villagers:
+		if {duke_dennis::%uuid of loop-entity%} is set:
+			if {duke_dennis_orbiting::%uuid of loop-entity%} is not true:
+				set {duke_dennis_orbiting::%uuid of loop-entity%} to true
+				orbitDuke(loop-entity)
+		if {darren_watkins::%uuid of loop-entity%} is set:
+			if {darren_watkins_orbiting::%uuid of loop-entity%} is not true:
+				set {darren_watkins_orbiting::%uuid of loop-entity%} to true
+				orbitDaren(loop-entity)
+		if {kaicenat::%uuid of loop-entity%} is set:
+			if {kaicenat_orbiting::%uuid of loop-entity%} is not true:
+				set {kaicenat_orbiting::%uuid of loop-entity%} to true
+				orbitKaicenat(loop-entity)
+
+
+
+function soulsHeld(p: player) :: strings:
+	set {_duke} to false
+	set {_darren} to false
+	set {_kai} to false
+	loop items in {_p}'s inventory:
+		if loop-item is pitcher pod:
+			if lore of loop-item contains "&7DukeDennis":
+				set {_duke} to true
+			if lore of loop-item contains "&7DarrenWatkins":
+				set {_darren} to true
+			if lore of loop-item contains "&7KaiCenat":
+				set {_kai} to true
+	if {_duke} is true:
+		add "duke" to {_out::*}
+	if {_darren} is true:
+		add "darren" to {_out::*}
+	if {_kai} is true:
+		add "kai" to {_out::*}
+	return {_out::*}
+
+function soulDust(id: text, loc: location):
+	if {_id} is "duke":
+		draw 1 of dust_color_transition using dustTransition(rgb(212, 9, 253), rgb(186, 85, 211), 1) at {_loc} with extra 0 with force
+	else if {_id} is "darren":
+		draw 1 of dust_color_transition using dustTransition(rgb(255, 90, 90), rgb(255, 170, 120), 1) at {_loc} with extra 0 with force
+	else:
+		draw 1 of dust_color_transition using dustTransition(rgb(90, 200, 255), rgb(150, 255, 230), 1) at {_loc} with extra 0 with force
+
+function soulParticle(id: text, e: entity, t: number):
+	set {-souls::orbitRadius} to 1.2
+	set {_loc} to location of {_e}
+	set {_ang} to {_t} * 360
+	set {_r} to {-souls::orbitRadius}
+	if {_r} is not set:
+		set {_r} to 0.6
+	set {_d15} to cos({_ang}) * {_r}
+	set {_d16} to 1.05 + (sin({_ang} - 90) * 0.95)
+	set {_d17} to sin({_ang}) * {_r}
+	set {_yaw} to yaw of {_loc}
+	set {_s} to sin({_yaw})
+	set {_c} to cos({_yaw})
+	set {_x} to (x-coordinate of {_loc}) + ((0 - {_c}) * {_d15}) + ((0 - {_s}) * {_d17})
+	set {_z} to (z-coordinate of {_loc}) + ((0 - {_s}) * {_d15}) + ({_c} * {_d17})
+	set {_y} to (y-coordinate of {_loc}) + {_d16}
+	soulDust({_id}, location({_x}, {_y}, {_z}, world of {_loc}))
+
+function orbitPlayerBody(p: player):
+	set {_phase} to 0
+	while {_p} is online:
+		set {_souls::*} to soulsHeld({_p})
+		set {_n} to size of {_souls::*}
+		if {_n} is 0:
+			delete {orbiting::%uuid of {_p}%}
+			stop
+
+		set {_i} to 0
+		loop {_souls::*}:
+			soulParticle(loop-value, {_p}, {_phase} + ({_i} / {_n}))
+			add 1 to {_i}
+
+		add 0.009 to {_phase}
+		if {_phase} >= 1:
+			subtract 1 from {_phase}
+		wait 1 tick
+	delete {orbiting::%uuid of {_p}%}
+
+function orbitDuke(v: entity):
+	set {_phase} to 0
+	while {_v} is alive:
+		if {duke_dennis::%uuid of {_v}%} is not set:
+			delete {duke_dennis_orbiting::%uuid of {_v}%}
+			stop
+		soulParticle("duke", {_v}, {_phase})
+		add 0.009 to {_phase}
+		if {_phase} >= 1:
+			subtract 1 from {_phase}
+		wait 1 tick
+	delete {duke_dennis_orbiting::%uuid of {_v}%}
+
+function orbitDaren(v: entity):
+	set {_phase} to 0
+	while {_v} is alive:
+		if {darren_watkins::%uuid of {_v}%} is not set:
+			delete {darren_watkins_orbiting::%uuid of {_v}%}
+			stop
+		soulParticle("darren", {_v}, {_phase})
+		add 0.009 to {_phase}
+		if {_phase} >= 1:
+			subtract 1 from {_phase}
+		wait 1 tick
+	delete {darren_watkins_orbiting::%uuid of {_v}%}
+
+function orbitKaicenat(v: entity):
+	set {_phase} to 0
+	while {_v} is alive:
+		if {kaicenat::%uuid of {_v}%} is not set:
+			delete {kaicenat_orbiting::%uuid of {_v}%}
+			stop
+		soulParticle("kai", {_v}, {_phase})
+		add 0.009 to {_phase}
+		if {_phase} >= 1:
+			subtract 1 from {_phase}
+		wait 1 tick
+	delete {kaicenat_orbiting::%uuid of {_v}%}
+
+
+
+function getEnergyToken() :: item:
+	return a nautilus shell named "§6§lᴇɴᴇʀɢʏ §6ᴛᴏᴋᴇɴ" with lore "§8[Left Click] energy bottle to obtain" and "§7Can be traded with special villagers." with custom model data 301

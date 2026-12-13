@@ -1,0 +1,189 @@
+on inventory click:
+    if name of player's current inventory is "<##FFD773>&lGems":
+        cancel event
+        if click action is lmb:
+            if event-item's lore contains "<##96FFD9>&lʀᴀɴᴅᴏᴍ &f| <##96FFD9>&lᴏʙᴛᴀɪɴ":
+                RandomGem(player)
+            if event-item's lore contains "<##96FFD9>&lᴜᴘɢʀᴀᴅᴇ &f| <##96FFD9>&lᴏʙᴛᴀɪɴ":
+                SwitchTier(player)
+            if event-item's lore contains "<##96FFD9>&lʀᴇᴘᴀɪʀ &f| <##96FFD9>&lᴏʙᴛᴀɪɴ":
+                SetEnergy(player, 5)
+                play sound "entity.player.levelup" to player
+            if event-item is prismarine shard:
+                set {_gem} to menuGem(event-item)
+                if {_gem} is "VowGem":
+                    if player has permission "op":
+                        give 1 of {-Bliss.Fire.Vow} to player
+                        play sound "entity.player.levelup" to player
+                    else:
+                        send "&cOnly operators can take this gem." to player
+                        play sound "entity.villager.no" to player
+                else:
+                    play sound "entity.player.levelup" to player
+                    give {-gem::%{_gem}%::1::10} to player
+        if click action is rmb:
+            if event-item's lore contains "<##96FFD9>&lʀᴀɴᴅᴏᴍ &f| <##96FFD9>&lᴏʙᴛᴀɪɴ":
+                give 1 of {-trader} to player
+                play sound "entity.player.levelup" to player
+            if event-item's lore contains "<##96FFD9>&lᴜᴘɢʀᴀᴅᴇ &f| <##96FFD9>&lᴏʙᴛᴀɪɴ":
+                give 1 of {-upgrader} to player
+                play sound "entity.player.levelup" to player
+            if event-item's lore contains "<##96FFD9>&lʀᴇᴘᴀɪʀ &f| <##96FFD9>&lᴏʙᴛᴀɪɴ":
+                give 1 of {-Bliss.Repair.4} to player
+                play sound "entity.player.levelup" to player
+            if event-item is prismarine shard:
+                set {_gem} to menuGem(event-item)
+                if {_gem} is "VowGem":
+                    if player has permission "op":
+                        give 1 of {-Bliss.Fire.Vow} to player
+                        play sound "entity.player.levelup" to player
+                    else:
+                        send "&cOnly operators can take this gem." to player
+                        play sound "entity.villager.no" to player
+                else:
+                    play sound "entity.player.levelup" to player
+                    give {-gem::%{_gem}%::2::10} to player
+        if isMythical(event-item) is true:
+            if player has permission "op":
+                if getMythical(event-item) is "heretic":
+                    give 1 of {-Bliss.Heretic.Gem} to player
+                    play sound "entity.player.levelup" to player
+                if getMythical(event-item) is "gold":
+                    openGoldGemGUI(player, 1)
+                if getMythical(event-item) is "auratus":
+                    give 1 of {-Bliss.Auratus.Gem} to player
+                    play sound "entity.player.levelup" to player
+            else:
+                stop
+        if event-item is {-enchobi}:
+            give 1 of {-enchobi} to player
+            play sound "entity.player.levelup" to player
+        if event-item is {villager.soul.1}:
+            if player has permission "op":
+                give 1 of {villager.soul.1} to player
+                play sound "entity.player.levelup" to player
+            else:
+                send "&cOnly operators can take this item." to player
+                play sound "entity.villager.no" to player
+        if event-item is {villager.soul.2}:
+            if player has permission "op":
+                give 1 of {villager.soul.2} to player
+                play sound "entity.player.levelup" to player
+            else:
+                send "&cOnly operators can take this item." to player
+                play sound "entity.villager.no" to player
+        if event-item is {villager.soul.3}:
+            if player has permission "op":
+                give 1 of {villager.soul.3} to player
+                play sound "entity.player.levelup" to player
+            else:
+                send "&cOnly operators can take this item." to player
+                play sound "entity.villager.no" to player
+        if event-item's lore contains "<##96FFD9>&lᴄʟɪᴄᴋ ᴛᴏ ᴏʙᴛᴀɪɴ":
+            play sound "entity.player.levelup" to player
+            if event-item's name contains "&dRestoration &fItem":
+                give 1 of {-Bliss.Revive.3} to player
+            if event-item's name contains "<##96FFD9>&lᴇɴᴇʀɢʏ":
+                give 1 of {-energyitem::none::5} to player
+            if event-item's name contains "<##F878FF>ɢᴇᴍ &r&7ꜰʀᴀɢᴍᴇɴᴛ":
+                give 1 of {-Bliss.Fragment} to player
+
+function SwitchTier(p: player):
+    loop all items in {_p}'s inventory:
+        if IsGem(loop-item) is true:
+            set {_tier} to getTier(loop-item)
+            if {_tier} is 1:
+                setTier({_p}, 2)
+            else if {_tier} is 2:
+                setTier({_p}, 1)
+            play sound "entity.player.levelup" to {_p}
+
+function menuGem(i: item) :: string:
+    if name of {_i} contains "<##FE8120>&lғɪʀᴇ":
+        if lore of {_i} contains "&f&lʏᴏᴜ ꜰᴇᴇʟ ᴛʜᴇ ᴀɪʀ ɢᴇᴛᴛɪɴɢ":
+            return "VowGem"
+        else:
+            return "fire"
+    else if name of {_i} contains "<##5ED7FF>&lғʟᴜx":
+        return "flux"
+    else if name of {_i} contains "<##F10103>&lsᴛʀᴇɴɢᴛʜ":
+        return "strength"
+    else if name of {_i} contains "<##FE04B4>&lʟɪғᴇ":
+        return "life"
+    else if name of {_i} contains "<##FEFD17>&lsᴘᴇᴇᴅ":
+        return "speed"
+    else if name of {_i} contains "<##EFEFEF>&lᴘᴜғғ":
+        return "puff"
+    else if name of {_i} contains "<##0EC912>&lᴡᴇᴀʟᴛʜ":
+        return "wealth"
+    else if name of {_i} contains "<##A01FFF>&lᴀsᴛʀᴀ":
+        return "astra"
+
+function tradeGem1(p: player, t: number, en: integer):
+    set {_uuid} to {_p}'s uuid
+    set {_hasgem} to false
+    loop all items in {_p}'s inventory:
+        if {_hasgem} is false:
+            if IsGem(loop-item) is true:
+                set {_hasgem} to false
+    if {_hasgem} is false:
+        set {_Gemrandom} to a random integer between 1 and 8
+        if {_Gemrandom} is 1:
+            set {_gem} to "strength"
+        else if {_Gemrandom} is 2:
+            set {_gem} to "speed"
+        else if {_Gemrandom} is 3:
+            set {_gem} to "fire"
+        else if {_Gemrandom} is 4:
+            set {_gem} to "life"
+        else if {_Gemrandom} is 5:
+            set {_gem} to "puff"
+        else if {_Gemrandom} is 6:
+            set {_gem} to "wealth"
+        else if {_Gemrandom} is 7:
+            set {_gem} to "astra"
+        else if {_Gemrandom} is 8:
+            set {_gem} to "flux"
+        give {-gem::%{_gem}%::%{_t}%::%{_en}%} to {_p}
+
+function gemGui(p: player):
+    set {_Menu.GUI.Bliss.Gems} to a new chest inventory with 6 rows named "<##FFD773>&lGems"
+    set slot 11 of {_Menu.GUI.Bliss.Gems} to a prismarine shard named "<##5ED7FF>&lғʟᴜx" with custom model data 16 with lore "<##ACFF82>&lᴛɪᴇʀ 1 &f| <##E9C2FF>&lᴛɪᴇʀ 2"
+    set slot 12 of {_Menu.GUI.Bliss.Gems} to a prismarine shard named "<##F10103>&lsᴛʀᴇɴɢᴛʜ" with custom model data 10 with lore "<##ACFF82>&lᴛɪᴇʀ 1 &f| <##E9C2FF>&lᴛɪᴇʀ 2"
+    set slot 13 of {_Menu.GUI.Bliss.Gems} to a prismarine shard named "<##FEFD17>&lsᴘᴇᴇᴅ" with custom model data 8 with lore "<##ACFF82>&lᴛɪᴇʀ 1 &f| <##E9C2FF>&lᴛɪᴇʀ 2"
+    set slot 14 of {_Menu.GUI.Bliss.Gems} to a prismarine shard named "<##EFEFEF>&lᴘᴜғғ" with custom model data 6 with lore "<##ACFF82>&lᴛɪᴇʀ 1 &f| <##E9C2FF>&lᴛɪᴇʀ 2"
+    set slot 15 of {_Menu.GUI.Bliss.Gems} to a prismarine shard named "<##A01FFF>&lᴀsᴛʀᴀ" with custom model data 14 with lore "<##ACFF82>&lᴛɪᴇʀ 1 &f| <##E9C2FF>&lᴛɪᴇʀ 2"
+    set slot 21 of {_Menu.GUI.Bliss.Gems} to a prismarine shard named "<##FE04B4>&lʟɪғᴇ" with custom model data 4 with lore "<##ACFF82>&lᴛɪᴇʀ 1 &f| <##E9C2FF>&lᴛɪᴇʀ 2"
+    set slot 22 of {_Menu.GUI.Bliss.Gems} to a prismarine shard named "<##0EC912>&lᴡᴇᴀʟᴛʜ" with custom model data 12 with lore "<##ACFF82>&lᴛɪᴇʀ 1 &f| <##E9C2FF>&lᴛɪᴇʀ 2"
+    set slot 23 of {_Menu.GUI.Bliss.Gems} to a prismarine shard named "<##FE8120>&lғɪʀᴇ" with custom model data 2 with lore "<##ACFF82>&lᴛɪᴇʀ 1 &f| <##E9C2FF>&lᴛɪᴇʀ 2"
+    set slot 9 of {_Menu.GUI.Bliss.Gems} to {-Bliss.Revive.3} with lore "<##96FFD9>&lᴄʟɪᴄᴋ ᴛᴏ ᴏʙᴛᴀɪɴ"
+    set slot 17 of {_Menu.GUI.Bliss.Gems} to {-trader} with lore "<##96FFD9>&lʀᴀɴᴅᴏᴍ &f| <##96FFD9>&lᴏʙᴛᴀɪɴ"
+    set slot 18 of {_Menu.GUI.Bliss.Gems} to {-Bliss.Repair.4} with lore "<##96FFD9>&lʀᴇᴘᴀɪʀ &f| <##96FFD9>&lᴏʙᴛᴀɪɴ"
+    set slot 26 of {_Menu.GUI.Bliss.Gems} to {-upgrader} with lore "<##96FFD9>&lᴜᴘɢʀᴀᴅᴇ &f| <##96FFD9>&lᴏʙᴛᴀɪɴ"
+    set slot 27 of {_Menu.GUI.Bliss.Gems} to nautilus shell named "<##F878FF>ɢᴇᴍ &r&7ꜰʀᴀɢᴍᴇɴᴛ" with lore "<##96FFD9>&lᴄʟɪᴄᴋ ᴛᴏ ᴏʙᴛᴀɪɴ" with custom model data 240
+    set slot 31 of {_Menu.GUI.Bliss.Gems} to {-enchobi} with lore "<##FFE4AB>&lᴄʟɪᴄᴋ ᴛᴏ ᴏʙᴛᴀɪɴ"
+    set slot 35 of {_Menu.GUI.Bliss.Gems} to a nautilus shell named "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ" with custom model data 300 with lore "<##96FFD9>&lᴄʟɪᴄᴋ ᴛᴏ ᴏʙᴛᴀɪɴ"
+    set slot 38 of {_Menu.GUI.Bliss.Gems} to {villager.soul.1}
+    set slot 40 of {_Menu.GUI.Bliss.Gems} to {villager.soul.2}
+    set slot 42 of {_Menu.GUI.Bliss.Gems} to {villager.soul.3}
+    set slot 46 of {_Menu.GUI.Bliss.Gems} to {-Bliss.Heretic.Gem}
+    set slot 48 of {_Menu.GUI.Bliss.Gems} to {-Bliss.Fire.Vow}
+    set slot 50 of {_Menu.GUI.Bliss.Gems} to {-Bliss.Auratus.Gem}
+    set slot 52 of {_Menu.GUI.Bliss.Gems} to {-Bliss.Gold.Full.Gem}
+    open {_Menu.GUI.Bliss.Gems} to {_p}
+
+command /Gems:
+    permission: bliss.menu
+    trigger:
+        gemGui(player)
+
+command /menu:
+    permission: bliss.menu
+    trigger:
+        gemGui(player)
+
+on inventory click:
+    if event-item is set:
+        if event-item's lore contains "&7quickly get gems":
+            cancel event
+            gemGui(player)

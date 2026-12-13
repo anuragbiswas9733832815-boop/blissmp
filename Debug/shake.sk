@@ -1,0 +1,73 @@
+import:
+    net.minecraft.world.phys.Vec3
+    net.minecraft.world.entity.PositionMoveRotation
+    net.minecraft.world.entity.Relative
+    net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
+
+effect:
+    patterns:
+        (add|apply) (vel[ocit(y|ies)]|movement|momentum) %vector% to %players%
+        (add|apply) (rot[ation][s]|dir[ection][s]) [yaw] %number%[,| and] [pitch] %number% to %players%
+        (add|apply) (vel[ocity]|movement|momentum) %vector%[,| and] (rot[ation][s]|dir[ection][s]) [yaw] %number%[,| and] [pitch] %number% to %players%
+    trigger:
+        if (matched pattern) is 1:
+            set {_vel} to expr-1
+            set {_players::*} to exprs-2
+        else if (matched pattern) is 2:
+            set {_yaw} to expr-1
+            set {_pitch} to expr-2
+            set {_players::*} to exprs-3
+        else if (matched pattern) is 3:
+            set {_vel} to expr-1
+            set {_yaw} to expr-2
+            set {_pitch} to expr-3
+            set {_players::*} to exprs-4
+        
+        loop {_players::*} where [input is a player]:
+            add ({_yaw} ? 0) to (metadata value "queuedPacketYaw" of loop-value)
+            add ({_pitch} ? 0) to (metadata value "queuedPacketPitch" of loop-value)
+            add ({_vel} ? vector(0,0,0)) to (metadata value "queuedPacketVel" of loop-value)
+            (metadata value "lastPositionPacket" of loop-value) isn't now
+            set (metadata value "lastPositionPacket" of loop-value) to now
+
+            set {_yaw} to (metadata value "queuedPacketYaw" of loop-value)
+            set {_pitch} to (metadata value "queuedPacketPitch" of loop-value)
+            set {_vel} to (metadata value "queuedPacketVel" of loop-value)
+            delete (metadata value "queuedPacketYaw" of loop-value)
+            delete (metadata value "queuedPacketPitch" of loop-value)
+            delete (metadata value "queuedPacketVel" of loop-value)
+
+            set {_velVec3} to new Vec3((x of {_vel}),(y of {_vel}),(z of {_vel}))
+            set {_posMoveRot} to new PositionMoveRotation(Vec3.ZERO, {_velVec3}, {_yaw}, 0-{_pitch})
+            set {_flags} to Relative.ALL
+
+            set {_p} to loop-value.getHandle()
+            set {_tpId} to (random integer from -2147483648 to 2147483648)
+            set {_packet} to ClientboundPlayerPositionPacket.of({_tpId}, {_posMoveRot}, {_flags})
+            {_p}.connection.send({_packet})
+
+function screenShake(p:players, amount:number, duration:timespan):
+    set {_ticks} to (ticks of {_duration})
+    set {_yawOffset} to 0
+    set {_pitchOffset} to 0
+    loop {_ticks} times:
+        wait 1 tick
+        if loop-iteration is {_ticks}:
+            set {_yaw} to 0-{_yawOffset}
+            set {_pitch} to 0-{_pitchOffset}
+        else:
+            set {_thisYawOffset} to (1 if ({_yawOffset} < 0) else -1)
+            set {_thisYawOffset} to (0 if ({_yawOffset} is 0) else {_thisYawOffset})
+            set {_thisPitchOffset} to (1 if ({_pitchOffset} < 0) else -1)
+            set {_thisPitchOffset} to (0 if ({_pitchOffset} is 0) else {_thisPitchOffset})
+            set {_yaw} to ((random number from -1 to 1)+{_thisYawOffset})*{_amount}*((1-loop-iteration/{_ticks})^4)
+            set {_pitch} to ((random number from -1 to 1)+{_thisPitchOffset})*{_amount}*((1-loop-iteration/{_ticks})^4)
+        add {_yaw} to {_yawOffset}
+        add {_pitch} to {_pitchOffset}
+        add rot {_yaw} and {_pitch} to {_p::*}
+
+
+command /screenshaketest:
+    permission: op
+    trigger:
+        screenShake(player, 3, 4 seconds)

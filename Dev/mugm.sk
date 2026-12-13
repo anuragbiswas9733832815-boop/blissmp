@@ -1,0 +1,1187 @@
+
+options:
+	prefix: <##FFD773>&lᴍᴜɢᴍ &8» &7
+	bot-name: muggy_
+	display-name: <##FFD773>&lmugm_
+	spawn-command: vexbot spawn %{_x}% %{_y}% %{_z}%
+	# PlayerKits 2 - "/playerkits" is its alias, used so SMPUtils' own /kit doesn't get in the way
+	kit-command: playerkits give newyay %{_bn}%
+	cleanup-command: none
+	skript-pvp: true
+	hit-range: 3.2
+	hit-delay: 550
+	chase-speed: 0.3
+	aggro-range: 30
+	# ---- abilities (every gem + Awakened Gold) ----
+	abilities: true
+	# chance (out of 100) to cast an ability every half second when off global cooldown
+	ability-chance: 50
+	# seconds between any two abilities
+	global-cooldown: 2.5
+	# damage multiplier for every ability (1 = normal, 1.5 = 50% stronger)
+	power: 1
+	# cooldown multiplier (0.5 = abilities come back twice as fast)
+	cd-scale: 1
+
+import:
+	java.lang.System
+	org.bukkit.entity.Fireball
+	org.bukkit.Color as BColor
+
+
+on load:
+	mugmClear()
+
+on unload:
+	mugmClear()
+
+
+command /mugmspawn [<text>]:
+	permission: op
+	permission message: {@prefix}&cYou can't use this.
+	trigger:
+		if arg-1 is "kill" or "remove":
+			if mugmAlive() is false:
+				send "{@prefix}&cMugm isn't spawned." to player
+				stop
+			mugmRemove()
+			send "{@prefix}&fMugm has been &cremoved&f." to player
+		else if arg-1 is "setgem":
+			if player's tool is air:
+				send "{@prefix}&cHold the Awakened Gold Gem first." to player
+				stop
+			set {mugm::gem} to 1 of player's tool
+			send "{@prefix}&fSaved &r%name of player's tool% &fas Mugm's gem." to player
+		else if arg-1 is set:
+			send "{@prefix}&f/mugmspawn &7- spawn Mugm" to player
+			send "{@prefix}&f/mugmspawn kill &7- remove Mugm" to player
+			send "{@prefix}&f/mugmspawn setgem &7- save the gem you're holding" to player
+		else:
+			if mugmAlive() is true:
+				send "{@prefix}&cOnly one Mugm can be out at a time. &7Use &f/mugmspawn kill &7first." to player
+				stop
+			if {-mugm::spawning} is true:
+				send "{@prefix}&cMugm is already being summoned..." to player
+				stop
+			mugmSpawn(location of player, player)
+
+
+# ---------- helpers ----------
+
+function mugmNow() :: number:
+	return System.currentTimeMillis()
+
+function mugmFind() :: player:
+	loop all players:
+		if name of loop-player is "{@bot-name}":
+			return loop-player
+
+function mugmAlive() :: boolean:
+	if {-mugm::bot} is not set:
+		set {_m} to mugmFind()
+		if {_m} is set:
+			set {-mugm::bot} to {_m}
+			set {-mugm::uuid} to "%uuid of {_m}%"
+			return true
+		return false
+	if {-mugm::bot} is not online:
+		mugmClear()
+		return false
+	return true
+
+function mugmGem() :: item:
+	if {mugm::gem} is set:
+		return {mugm::gem}
+	# Fallback look-alike only. Use /mugmspawn setgem with the real gem so the gem plugin recognises it.
+	return prismarine shard named "<##FFD700>&lGOLD &fGEM" with lore "&f&lTHE PINNACLE OF BLISS", "&f(Awakened)", "", "<##FFD700>&lPASSIVES", "&7- <##FFD700>Ichor", "&7- <##FFD700>Midas Touch", "&7- <##FFD700>Prophecy", "", "<##FF9A1F>&lABILITY", "&7- <##FF9A1F>Gilded Wrath", "", "<##FFD700>&lPOWERS", "&7- <##FFD700>Snap", "&7- <##FFD700>Golden Drill", "&7- <##FFD700>Prophet's Ladder", "", "&7- <##FF9A1F>Gilded Blitz", "&7- <##FF9A1F>Rayler", "&7- <##FF9A1F>Gilded Viola", "&7- <##FF9A1F>Mark of the Beast"
+
+function mugmGive(b: player, i: item):
+	if {_b} can hold {_i}:
+		give {_i} to {_b}
+	else:
+		set {_free} to false
+		loop 36 times:
+			if slot (loop-value - 1) of {_b}'s inventory is air:
+				set slot (loop-value - 1) of {_b}'s inventory to {_i}
+				set {_free} to true
+				exit loop
+		if {_free} is false:
+			set slot 8 of {_b}'s inventory to {_i}
+
+function mugmClear():
+	if {-mugm::tag} is set:
+		kill {-mugm::tag}
+	delete {-mugm::*}
+
+function mugmRemove():
+	set {_b} to {-mugm::bot}
+	set {_bn} to name of {_b}
+	if {_b} is alive:
+		kill {_b}
+	mugmClear()
+	if "{@cleanup-command}" is not "none":
+		execute console command "{@cleanup-command}"
+
+
+# ---------- spawning ----------
+
+function mugmSpawn(spot: location, p: player):
+	set {-mugm::spawning} to true
+	set {_x} to x-coordinate of {_spot}
+	set {_y} to y-coordinate of {_spot}
+	set {_z} to z-coordinate of {_spot}
+
+	play sound "block.respawn_anchor.charge" with volume 1 and pitch 0.8 at {_spot}
+	loop 14 times:
+		set {_r} to 1.6 - (loop-value * 0.1)
+		loop 20 times:
+			set {_v} to spherical vector with radius {_r}, yaw (loop-value-2 * 18), and pitch 0
+			draw 1 of dust using dustOption(rgb(255, 215, 115), 1.4) at (location 0.1 meters above {_spot}) ~ {_v} with extra 0 with force
+		wait 1 tick
+
+	set {_before::*} to all players
+	execute console command "{@spawn-command}"
+	loop 20 times:
+		wait 2 ticks
+		set {_bot} to mugmFind()
+		if {_bot} is set:
+			exit loop
+		loop all players:
+			if {_before::*} does not contain loop-player:
+				set {_bot} to loop-player
+				exit 2 loops
+	delete {-mugm::spawning}
+
+	if {_bot} is not set:
+		send "{@prefix}&cMugm didn't show up. Check &fspawn-command &cat the top of mugm.sk." to {_p}
+		stop
+
+	set {_bn} to name of {_bot}
+	set {-mugm::bot} to {_bot}
+	set {-mugm::uuid} to "%uuid of {_bot}%"
+	teleport {_bot} to {_spot}
+	execute console command "{@kit-command}"
+
+	set display name of {_bot} to "{@display-name}"
+	set tab list name of {_bot} to "{@display-name}"
+
+	strike lightning effect at {_spot}
+	play sound "entity.wither.spawn" with volume 0.6 and pitch 1.4 at {_spot}
+	draw 40 of dust using dustOption(rgb(255, 215, 115), 1.8) at location 1 meter above {_spot} with offset vector(0.5, 0.9, 0.5) with extra 0 with force
+	draw 25 of totem_of_undying at location 1 meter above {_spot} with offset vector(0.4, 0.8, 0.4) with extra 0.3 with force
+
+	spawn a text display at location 2.35 meters above {_bot}
+	set {_td} to last spawned entity
+	set billboard of {_td} to center
+	{_td}.setShadowed(true)
+	{_td}.setBackgroundColor(BColor.fromARGB(0, 0, 0, 0))
+	{_td}.setTeleportDuration(2)
+	set text of {_td} to "{@display-name}"
+	set {-mugm::tag} to {_td}
+
+	wait 10 ticks
+	if {_bot} is not alive:
+		stop
+	if {_bot}'s chestplate is air:
+		# try once more in case the bot wasn't fully loaded the first time
+		execute console command "{@kit-command}"
+		wait 10 ticks
+		if {_bot}'s chestplate is air:
+			send "{@prefix}&eKit 'newyay' didn't seem to load. Check &fkit-command&e." to {_p}
+	mugmGive({_bot}, mugmGem())
+	mugmGive({_bot}, 1 of dragon egg)
+	apply potion effect of resistance 1 to {_bot} for 3 seconds
+
+	broadcast "{@prefix}&fMugm has awakened at &e%rounded {_x}%, %rounded {_y}%, %rounded {_z}%&f!"
+
+
+# ---------- fighting (same style as blisswave) ----------
+
+function mugmValid(p: player) :: boolean:
+	if {_p} is not alive:
+		return false
+	if "%uuid of {_p}%" is {-mugm::uuid}:
+		return false
+	if gamemode of {_p} is creative or spectator:
+		return false
+	return true
+
+function mugmTarget(b: player) :: player:
+	set {_best} to {@aggro-range} + 1
+	loop all players in radius {@aggro-range} of {_b}:
+		if mugmValid(loop-player) is true:
+			set {_dd} to distance between {_b} and loop-player
+			if {_dd} < {_best}:
+				set {_best} to {_dd}
+				set {_t} to loop-player
+	return {_t}
+
+function mugmFace(b: player, t: player):
+	set {_lc} to {_b}.getLocation()
+	{_lc}.setDirection(vector from (location of {_b}) to (location of {_t}))
+	{_b}.setRotation({_lc}.getYaw(), {_lc}.getPitch())
+
+function mugmMelee(b: player):
+	set {_t} to {-mugm::target}
+	if {_t} is not set:
+		stop
+	if mugmValid({_t}) is false:
+		stop
+	if world of {_t} is not world of {_b}:
+		stop
+	set {_d} to distance between {_b} and {_t}
+	if {_d} > {@aggro-range}:
+		stop
+	mugmFace({_b}, {_t})
+	if {_d} <= {@hit-range}:
+		if {-mugm::swing} is not set:
+			set {-mugm::swing} to 0
+		if {-mugm::swing} <= mugmNow():
+			set {-mugm::swing} to mugmNow() + {@hit-delay}
+			{_b}.swingMainHand()
+			{_b}.attack({_t})
+	else:
+		set {_v} to vector from (location of {_b}) to (location of {_t})
+		set y component of {_v} to 0
+		if vector length of {_v} > 0.1:
+			set vector length of {_v} to {@chase-speed}
+			set {_old} to {_b}.getVelocity()
+			if {_b} is on ground:
+				set {_ahead} to (location 0.5 meters above {_b}) ~ {_v}
+				if block at {_ahead} is solid:
+					set y component of {_v} to 0.42
+				else:
+					set y component of {_v} to {_old}.getY()
+			else:
+				set y component of {_v} to {_old}.getY()
+			set velocity of {_b} to {_v}
+
+every 2 ticks:
+	if {-mugm::bot} is set:
+		set {_b} to {-mugm::bot}
+		if {_b} is alive:
+			teleport {-mugm::tag} to location 2.35 meters above {_b}
+			if "{@skript-pvp}" is "true":
+				mugmMelee({_b})
+
+every 10 ticks:
+	if {-mugm::bot} is set:
+		set {_b} to {-mugm::bot}
+		if {_b} is alive:
+			set text of {-mugm::tag} to "{@display-name}%nl%&c❤ &f%rounded (health of {_b} * 2)%"
+			set {-mugm::target} to mugmTarget({_b})
+			mgPassives({_b})
+			if "{@abilities}" is "true":
+				mgThink({_b})
+
+
+# ---------- death / leave ----------
+
+on death of player:
+	if "%uuid of victim%" is {-mugm::uuid}:
+		set {_l} to location of victim
+		strike lightning effect at {_l}
+		draw 50 of dust using dustOption(rgb(255, 215, 115), 2) at location 1 meter above {_l} with offset vector(0.4, 0.8, 0.4) with extra 0 with force
+		play sound "entity.wither.death" with volume 0.6 and pitch 1.3 at {_l}
+		if attacker is a player:
+			broadcast "{@prefix}&fMugm was slain by &e%name of attacker%&f!"
+		else:
+			broadcast "{@prefix}&fMugm has fallen!"
+		set {_bn} to name of victim
+		mugmClear()
+		if "{@cleanup-command}" is not "none":
+			wait 1 tick
+			execute console command "{@cleanup-command}"
+
+on quit:
+	if "%uuid of player%" is {-mugm::uuid}:
+		mugmClear()
+
+
+# ============================================================
+#  ABILITIES  -  every Bliss gem + the Awakened Gold Gem
+#  Mugm picks a random ability that is off cooldown and fits
+#  the distance to his target.
+# ============================================================
+
+# ---------- core helpers ----------
+
+function mgReady(a: text) :: boolean:
+	if {-mugm::cd::%{_a}%} is not set:
+		return true
+	if {-mugm::cd::%{_a}%} <= mugmNow():
+		return true
+	return false
+
+function mgUse(a: text, s: number):
+	set {-mugm::cd::%{_a}%} to mugmNow() + ({_s} * 1000 * {@cd-scale})
+	set {-mugm::gcd} to mugmNow() + ({@global-cooldown} * 1000)
+
+function mgHit(b: player, t: living entity, hearts: number):
+	if {_t} is not alive:
+		stop
+	set {_amt} to {_hearts} * 2 * {@power}
+	if {-mugm::mark::%uuid of {_t}%} is set:
+		if {-mugm::mark::%uuid of {_t}%} > mugmNow():
+			set {_amt} to {_amt} * 1.5
+	{_t}.setNoDamageTicks(0)
+	if {_b} is alive:
+		{_t}.damage({_amt}, {_b})
+	else:
+		damage {_t} by ({_amt} / 2) hearts
+
+function mgEnemies(l: location, r: number) :: players:
+	loop all players in radius {_r} of {_l}:
+		if mugmValid(loop-player) is true:
+			add loop-player to {_out::*}
+	return {_out::*}
+
+function mgRing(l: location, r: number, c: color, size: number, count: number):
+	loop {_count} times:
+		set {_a} to loop-value * 360 / {_count}
+		set {_v} to spherical vector with radius {_r}, yaw {_a} and pitch 0
+		draw 1 of dust using dustOption({_c}, {_size}) at {_l} ~ {_v} with extra 0 with force
+
+function mgLine(a: location, b: location, c: color, size: number, step: number):
+	set {_v} to vector from {_a} to {_b}
+	set {_len} to vector length of {_v}
+	if {_len} <= 0.1:
+		stop
+	set vector length of {_v} to {_step}
+	set {_p} to {_a}
+	loop floor({_len} / {_step}) times:
+		draw 1 of dust using dustOption({_c}, {_size}) at {_p} with extra 0 with force
+		set {_p} to {_p} ~ {_v}
+
+function mgPush(l: location, t: entity, strength: number, up: number):
+	set {_v} to vector from {_l} to location of {_t}
+	set y component of {_v} to 0
+	if vector length of {_v} < 0.1:
+		set {_v} to vector(0.01, 0, 0)
+	set vector length of {_v} to {_strength}
+	set y component of {_v} to {_up}
+	set velocity of {_t} to {_v}
+
+function mgPopup(b: player, txt: text):
+	spawn a text display at location 2.9 meters above {_b}
+	set {_td} to last spawned entity
+	set text of {_td} to {_txt}
+	set billboard of {_td} to center
+	{_td}.setShadowed(true)
+	{_td}.setBackgroundColor(BColor.fromARGB(0, 0, 0, 0))
+	{_td}.setTeleportDuration(1)
+	loop 26 times:
+		if {_b} is alive:
+			teleport {_td} to location (2.9 + (loop-value * 0.03)) meters above {_b}
+		wait 1 tick
+	kill {_td}
+
+function mgTell(t: player, hex: text, txt: text):
+	send "%{_hex}%🔮 <##FFD773>mugm_ <##B8FFFB>%{_txt}%" to {_t}
+
+function mgStrip(t: player):
+	remove strength from {_t}
+	remove speed from {_t}
+	remove regeneration from {_t}
+	remove resistance from {_t}
+	remove absorption from {_t}
+	remove fire resistance from {_t}
+	remove haste from {_t}
+	remove jump boost from {_t}
+
+
+# ---------- passives (gems + Awakened Gold: Ichor / Midas Touch / Prophecy) ----------
+
+function mgPassives(b: player):
+	apply potion effect of speed 1 to {_b} for 2 seconds
+	apply potion effect of fire resistance 1 to {_b} for 2 seconds
+	apply potion effect of jump boost 1 to {_b} for 2 seconds
+	# Ichor - golden blood: regenerates when below half health
+	if health of {_b} < 5:
+		apply potion effect of regeneration 2 to {_b} for 2 seconds
+		draw 3 of dust using dustOption(rgb(255, 215, 0), 1.2) at location 1 meter above {_b} with offset vector(0.3, 0.5, 0.3) with extra 0 with force
+
+on damage:
+	if {-mugm::uuid} is not set:
+		stop
+	# Prophecy - Mugm sees some hits coming and sidesteps them
+	if "%uuid of victim%" is {-mugm::uuid}:
+		if attacker is a player:
+			if chance of 12%:
+				cancel event
+				draw 20 of end_rod at location 1 meter above victim with offset vector(0.3, 0.6, 0.3) with extra 0.05 with force
+				play sound "entity.illusioner.mirror_move" with volume 1 and pitch 1.6 at victim
+				send action bar "<##FFD700>&o✦ mugm_ foresaw your hit &7(Prophecy)" to attacker
+				stop
+		if damage cause is fall:
+			if {-mugm::ladder} is set:
+				cancel event
+				stop
+	if "%uuid of attacker%" is {-mugm::uuid}:
+		# Ichor - lifesteal
+		heal attacker by 0.5
+		# Midas Touch - chance to "gild" the victim and slow them
+		if chance of 20%:
+			apply potion effect of slowness 2 to victim for 2 seconds
+			draw 20 of dust using dustOption(rgb(255, 215, 0), 1.5) at location 1 meter above victim with offset vector(0.3, 0.6, 0.3) with extra 0 with force
+			play sound "block.amethyst_block.chime" with volume 1 and pitch 0.6 at victim
+			if victim is a player:
+				send action bar "<##FFD700>&l✦ ᴍɪᴅᴀs ᴛᴏᴜᴄʜ &7You were gilded" to victim
+		# Mark of the Beast - marked players take more damage from melee too
+		if {-mugm::mark::%uuid of victim%} is set:
+			if {-mugm::mark::%uuid of victim%} > mugmNow():
+				set damage to damage * 1.5
+		# Fire passive
+		if chance of 15%:
+			ignite victim for 3 seconds
+	# Unfortunate - victim's own hits sometimes miss
+	if attacker is a player:
+		if {-mugm::unlucky::%uuid of attacker%} is set:
+			if {-mugm::unlucky::%uuid of attacker%} > mugmNow():
+				if chance of 30%:
+					cancel event
+					send action bar "<##0EC912>&l🍀 ᴍɪss &7Unfortunate made your hit slip" to attacker
+					stop
+		# Item Lock
+		if {-mugm::lockuntil::%uuid of attacker%} is set:
+			if {-mugm::lockuntil::%uuid of attacker%} > mugmNow():
+				if type of attacker's tool is {-mugm::locktype::%uuid of attacker%}:
+					cancel event
+					send action bar "<##0EC912>&l🔒 &7Your item is locked by &aItem Lock" to attacker
+
+on right click:
+	if {-mugm::lockuntil::%uuid of player%} is set:
+		if {-mugm::lockuntil::%uuid of player%} > mugmNow():
+			if type of player's tool is {-mugm::locktype::%uuid of player%}:
+				cancel event
+				send action bar "<##0EC912>&l🔒 &7Your item is locked by &aItem Lock" to player
+
+on consume:
+	if {-mugm::lockuntil::%uuid of player%} is set:
+		if {-mugm::lockuntil::%uuid of player%} > mugmNow():
+			if type of player's tool is {-mugm::locktype::%uuid of player%}:
+				cancel event
+				send action bar "<##0EC912>&l🔒 &7Your item is locked by &aItem Lock" to player
+
+on heal:
+	if {-mugm::heartlock::%uuid of event-entity%} is set:
+		if {-mugm::heartlock::%uuid of event-entity%} > mugmNow():
+			cancel event
+
+on projectile hit:
+	set {_id} to "%uuid of event-projectile%"
+	set {_kind} to {-mugm::proj::%{_id}%}
+	if {_kind} is not set:
+		stop
+	set {_b} to {-mugm::bot}
+	set {_l} to location of event-projectile
+	delete {-mugm::proj::%{_id}%}
+	if {_kind} is "fireball":
+		mgBoom({_b}, {_l}, 3.5, 2.5, true)
+	else:
+		mgBoom({_b}, {_l}, 2, 1, false)
+
+
+# ---------- the brain ----------
+
+function mgThink(b: player):
+	set {_t} to {-mugm::target}
+	if {_t} is not set:
+		stop
+	if mugmValid({_t}) is false:
+		stop
+	if {-mugm::gcd} is set:
+		if {-mugm::gcd} > mugmNow():
+			stop
+	if random number between 0 and 100 > {@ability-chance}:
+		stop
+	set {_d} to distance between {_b} and {_t}
+
+	# ---- build the list of abilities that make sense at this range ----
+	if {_d} <= 4:
+		add "bash" and "blur" to {_c::*}
+	if {_d} <= 5:
+		add "kinetic", "crisp", "frailer" and "nullify" to {_c::*}
+	if {_d} <= 6:
+		add "drain", "heartlock", "lock", "unlucky" and "void" to {_c::*}
+	if {_d} <= 8:
+		add "meteor", "ground", "chad" and "wrath" to {_c::*}
+	if {_d} <= 10:
+		add "snap" and "viola" to {_c::*}
+	if {_d} <= 12:
+		add "drill" to {_c::*}
+	if {_d} <= 15:
+		add "mark" to {_c::*}
+	if {_d} <= 16:
+		add "daggers" to {_c::*}
+	if {_d} <= 20:
+		add "ladder" to {_c::*}
+	if {_d} <= 22:
+		add "beam" to {_c::*}
+	if {_d} <= 25:
+		add "rayler" to {_c::*}
+	if {_d} >= 5:
+		if {_d} <= 20:
+			add "thunder" and "blitz" to {_c::*}
+		if {_d} <= 28:
+			add "fireball" to {_c::*}
+	if {_d} >= 6:
+		if {_d} <= 18:
+			add "dash" to {_c::*}
+	if health of {_b} < 6:
+		add "vortex" to {_c::*}
+
+	loop {_c::*}:
+		if mgReady(loop-value) is true:
+			add loop-value to {_r::*}
+	if size of {_r::*} is 0:
+		stop
+	mgCast({_b}, {_t}, random element out of {_r::*})
+
+function mgCast(b: player, t: player, a: text):
+	# --- Fire gem ---
+	if {_a} is "fireball":
+		mgUse("fireball", 14)
+		mgFireball({_b}, {_t})
+	else if {_a} is "meteor":
+		mgUse("meteor", 40)
+		mgMeteor({_b}, {_t})
+	else if {_a} is "crisp":
+		mgUse("crisp", 35)
+		mgCrisp({_b})
+	# --- Flux gem ---
+	else if {_a} is "beam":
+		mgUse("beam", 18)
+		mgBeam({_b}, {_t})
+	else if {_a} is "kinetic":
+		mgUse("kinetic", 25)
+		mgKinetic({_b})
+	else if {_a} is "ground":
+		mgUse("ground", 30)
+		mgGrounded({_b}, {_t})
+	# --- Life gem ---
+	else if {_a} is "drain":
+		mgUse("drain", 25)
+		mgDrain({_b}, {_t})
+	else if {_a} is "vortex":
+		mgUse("vortex", 45)
+		mgVortex({_b})
+	else if {_a} is "heartlock":
+		mgUse("heartlock", 50)
+		mgHeartLock({_b}, {_t})
+	# --- Puff gem ---
+	else if {_a} is "dash":
+		mgUse("dash", 10)
+		mgDash({_b}, {_t})
+	else if {_a} is "bash":
+		mgUse("bash", 30)
+		mgBash({_b}, {_t})
+	# --- Speed gem ---
+	else if {_a} is "thunder":
+		mgUse("thunder", 20)
+		mgThunder({_b}, {_t})
+	else if {_a} is "blur":
+		mgUse("blur", 28)
+		mgBlur({_b}, {_t})
+	# --- Strength gem ---
+	else if {_a} is "frailer":
+		mgUse("frailer", 30)
+		mgFrailer({_b}, {_t})
+	else if {_a} is "nullify":
+		mgUse("nullify", 45)
+		mgNullify({_b})
+	else if {_a} is "chad":
+		mgUse("chad", 40)
+		mgChad({_b})
+	# --- Wealth gem ---
+	else if {_a} is "lock":
+		if {_t}'s tool is air:
+			stop
+		mgUse("lock", 40)
+		mgItemLock({_b}, {_t})
+	else if {_a} is "unlucky":
+		mgUse("unlucky", 35)
+		mgUnlucky({_b}, {_t})
+	# --- Astra gem ---
+	else if {_a} is "daggers":
+		mgUse("daggers", 20)
+		mgDaggers({_b}, {_t})
+	else if {_a} is "void":
+		mgUse("void", 40)
+		mgVoid({_b})
+	# --- Awakened Gold gem ---
+	else if {_a} is "wrath":
+		mgUse("wrath", 60)
+		mgWrath({_b})
+	else if {_a} is "snap":
+		mgUse("snap", 22)
+		mgSnap({_b}, {_t})
+	else if {_a} is "drill":
+		mgUse("drill", 25)
+		mgDrill({_b}, {_t})
+	else if {_a} is "ladder":
+		mgUse("ladder", 30)
+		mgLadder({_b}, {_t})
+	else if {_a} is "blitz":
+		mgUse("blitz", 30)
+		mgBlitz({_b}, {_t})
+	else if {_a} is "rayler":
+		mgUse("rayler", 24)
+		mgRayler({_b}, {_t})
+	else if {_a} is "viola":
+		mgUse("viola", 28)
+		mgViola({_b}, {_t})
+	else if {_a} is "mark":
+		mgUse("mark", 45)
+		mgMark({_b}, {_t})
+
+
+# ================= FIRE =================
+
+function mgFireball(b: player, t: player):
+	mgPopup({_b}, "<##FE8120>&l🧨 ғɪʀᴇʙᴀʟʟ")
+	mgTell({_t}, "<##FE8120>", "is charging a <##FE8120>Fireball")
+	spawn an item display at location 3 meters above {_b}
+	set {_disp} to last spawned entity
+	set item of {_disp} to fire charge
+	set display scale of {_disp} to vector(1.4, 1.4, 1.4)
+	{_disp}.setTeleportDuration(1)
+	loop 16 times:
+		if {_b} is not alive:
+			kill {_disp}
+			stop
+		teleport {_disp} to location 3 meters above {_b}
+		draw 1 of flame at location 3 meters above {_b} with offset vector(0.3, 0.3, 0.3) with extra 0.02 with force
+		wait 1 tick
+	kill {_disp}
+	if {_b} is not alive:
+		stop
+	if {_t} is not alive:
+		stop
+	set {_from} to location 3 meters above {_b}
+	set {_v} to vector from {_from} to (location 1 meter above {_t})
+	set vector length of {_v} to 1.1
+	set {_fb} to (world of {_from}).spawn({_from}, Fireball.class)
+	{_fb}.setShooter({_b})
+	{_fb}.setYield(0)
+	{_fb}.setIsIncendiary(false)
+	{_fb}.setDirection({_v})
+	{_fb}.setVelocity({_v})
+	set {-mugm::proj::%uuid of {_fb}%} to "fireball"
+	play sound "entity.blaze.shoot" with volume 2 and pitch 0.7 at {_from}
+	loop 80 times:
+		if {_fb} is not alive:
+			stop
+		draw 3 of flame at {_fb} with offset vector(0.2, 0.2, 0.2) with extra 0.01 with force
+		wait 1 tick
+	if {_fb} is alive:
+		delete {-mugm::proj::%uuid of {_fb}%}
+		kill {_fb}
+
+function mgBoom(b: player, l: location, r: number, hearts: number, big: boolean):
+	draw 1 of explosion at {_l} with extra 0 with force
+	draw 35 of flame at {_l} with offset vector(0.8, 0.8, 0.8) with extra 0.08 with force
+	if {_big} is true:
+		play sound "entity.generic.explode" with volume 2 and pitch 0.8 at {_l}
+		mgRing(location 0.2 meters above {_l}, {_r}, rgb(254, 129, 32), 1.8, 36)
+	else:
+		play sound "entity.generic.explode" with volume 1 and pitch 1.5 at {_l}
+	loop mgEnemies({_l}, {_r}):
+		mgHit({_b}, loop-value, {_hearts})
+		ignite loop-value for 3 seconds
+		mgPush({_l}, loop-value, 0.9, 0.45)
+
+function mgMeteor(b: player, t: player):
+	mgPopup({_b}, "<##FE8120>&l☄ ᴍᴇᴛᴇᴏʀ sʜᴏᴡᴇʀ")
+	mgTell({_t}, "<##FE8120>", "is raining a <##FE8120>Meteor Shower <##B8FFFB>on you!")
+	loop 12 times:
+		if mugmValid({_t}) is false:
+			stop
+		set {_l} to location of {_t}
+		add (random number between -1.5 and 1.5) to x-coordinate of {_l}
+		add (random number between -1.5 and 1.5) to z-coordinate of {_l}
+		mgRing(location 0.15 meters above {_l}, 1.2, rgb(195, 75, 58), 1.2, 16)
+		set {_sky} to location 12 meters above {_l}
+		set {_fb} to (world of {_sky}).spawn({_sky}, Fireball.class)
+		{_fb}.setShooter({_b})
+		{_fb}.setYield(0)
+		{_fb}.setIsIncendiary(false)
+		{_fb}.setDirection(vector(0, -0.8, 0))
+		{_fb}.setVelocity(vector(0, -1.2, 0))
+		set {-mugm::proj::%uuid of {_fb}%} to "meteor"
+		wait 7 ticks
+
+function mgCrisp(b: player):
+	mgPopup({_b}, "<##FE8120>&l🥾 ᴄʀɪsᴘ")
+	set {_l} to location 0.2 meters above {_b}
+	play sound "item.firecharge.use" with volume 2 and pitch 0.6 at {_l}
+	loop 30 times:
+		set {_r} to min(5, loop-value * 0.75)
+		mgRing({_l}, {_r}, rgb(30, 30, 35), 2.2, floor(2 * pi * {_r} / 0.7))
+		draw 6 of flame at {_l} with offset vector({_r} / 2, 0.1, {_r} / 2) with extra 0.01 with force
+		if mod(loop-value, 5) is 0:
+			loop mgEnemies({_l}, 5):
+				ignite loop-value-2 for 2 seconds
+				mgHit({_b}, loop-value-2, 0.5)
+		wait 4 ticks
+
+
+# ================= FLUX =================
+
+function mgBeam(b: player, t: player):
+	mgPopup({_b}, "<##5ED7FF>&l⚡ ғʟᴜx ʙᴇᴀᴍ")
+	mgTell({_t}, "<##5ED7FF>", "is charging a <##5ED7FF>Flux Beam")
+	set {-mugm::gcd} to mugmNow() + 3500
+	loop 24 times:
+		if {_b} is not alive:
+			stop
+		set {_c} to location 1.3 meters above {_b}
+		set {_v} to spherical vector with radius 1.8, yaw (random number between 0 and 360) and pitch (random number between -60 and 60)
+		mgLine({_c} ~ {_v}, {_c}, rgb(94, 215, 255), 0.8, 0.45)
+		draw 2 of electric_spark at {_c} with offset vector(0.2, 0.2, 0.2) with extra 0 with force
+		wait 1 tick
+	if {_b} is not alive:
+		stop
+	if mugmValid({_t}) is false:
+		stop
+	set {_from} to location 1.4 meters above {_b}
+	set {_to} to location 1 meter above {_t}
+	play sound "entity.warden.sonic_boom" with volume 1.2 and pitch 1.6 at {_from}
+	mgHit({_b}, {_t}, 3)
+	apply potion effect of slowness 2 to {_t} for 2 seconds
+	loop 6 times:
+		mgLine({_from}, {_to}, rgb(94, 215, 255), 1.6, 0.3)
+		mgLine({_from}, {_to}, rgb(255, 255, 255), 0.6, 0.6)
+		wait 1 tick
+
+function mgKinetic(b: player):
+	mgPopup({_b}, "<##5ED7FF>&l💥 ᴋɪɴᴇᴛɪᴄ ʙᴜʀsᴛ")
+	set {_l} to location 0.2 meters above {_b}
+	play sound "entity.breeze.wind_burst" with volume 1.5 and pitch 0.8 at {_l}
+	loop mgEnemies({_l}, 6):
+		mgHit({_b}, loop-value, 1.5)
+		mgPush({_l}, loop-value, 1.5, 0.6)
+		mgTell(loop-value, "<##5ED7FF>", "blasted you with <##5ED7FF>Kinetic Burst")
+	loop 10 times:
+		mgRing({_l}, loop-value * 0.6, rgb(94, 215, 255), 1.5, 40)
+		wait 1 tick
+
+function mgGrounded(b: player, t: player):
+	mgPopup({_b}, "<##5ED7FF>&l⛓ ɢʀᴏᴜɴᴅ")
+	mgTell({_t}, "<##5ED7FF>", "has <##5ED7FF>Grounded <##B8FFFB>you")
+	apply potion effect of slowness 5 to {_t} for 3 seconds
+	set velocity of {_t} to vector(0, -1.5, 0)
+	play sound "block.chain.place" with volume 1.5 and pitch 0.6 at {_t}
+	loop 30 times:
+		if {_t} is not alive:
+			stop
+		mgRing(location 0.1 meters above {_t}, 0.9, rgb(94, 215, 255), 1, 14)
+		mgRing(location 2.1 meters above {_t}, 0.9, rgb(94, 215, 255), 1, 14)
+		wait 2 ticks
+
+
+# ================= LIFE =================
+
+function mgDrain(b: player, t: player):
+	mgPopup({_b}, "<##FE04B4>&l💘 ʜᴇᴀʀᴛ ᴅʀᴀɪɴᴇʀ")
+	mgTell({_t}, "<##FE04B4>", "is draining your hearts with <##FE04B4>Heart Drainer")
+	mgHit({_b}, {_t}, 2)
+	loop 10 times:
+		if {_b} is not alive:
+			stop
+		mgLine(location 1 meter above {_t}, location 1 meter above {_b}, rgb(254, 4, 180), 1.1, 0.5)
+		draw 1 of heart at location 1 meter above {_t} with offset vector(0.3, 0.3, 0.3) with extra 0 with force
+		wait 1 tick
+	if {_b} is alive:
+		heal {_b} by 3
+		play sound "entity.player.levelup" with volume 0.6 and pitch 1.8 at {_b}
+
+function mgVortex(b: player):
+	mgPopup({_b}, "<##FE04B4>&l💖 ᴠɪᴛᴀʟɪᴛʏ ᴠᴏʀᴛᴇx")
+	play sound "block.beacon.activate" with volume 1 and pitch 1.5 at {_b}
+	apply potion effect of regeneration 3 to {_b} for 5 seconds
+	loop 40 times:
+		if {_b} is not alive:
+			stop
+		set {_h} to mod(loop-value, 20) * 0.11
+		set {_v} to spherical vector with radius 1.1, yaw (loop-value * 24) and pitch 0
+		draw 2 of dust using dustOption(rgb(254, 4, 180), 1.4) at (location {_h} meters above {_b}) ~ {_v} with extra 0 with force
+		wait 1 tick
+
+function mgHeartLock(b: player, t: player):
+	mgPopup({_b}, "<##FE04B4>&l🔒 ʜᴇᴀʀᴛ ʟᴏᴄᴋ")
+	mgTell({_t}, "<##FE04B4>", "locked your hearts for <##FE04B4>8 seconds")
+	set {-mugm::heartlock::%uuid of {_t}%} to mugmNow() + 8000
+	play sound "block.respawn_anchor.deplete" with volume 1 and pitch 1.4 at {_t}
+	loop 16 times:
+		if {_t} is not alive:
+			stop
+		mgRing(location 1.1 meters above {_t}, 0.8, rgb(254, 4, 180), 1.2, 12)
+		wait 2 ticks
+
+
+# ================= PUFF =================
+
+function mgDash(b: player, t: player):
+	mgPopup({_b}, "<##EFEFEF>&l⏫ ᴅᴀsʜ")
+	set {_v} to vector from location of {_b} to location of {_t}
+	set y component of {_v} to 0
+	if vector length of {_v} < 0.1:
+		stop
+	set vector length of {_v} to 1.7
+	set y component of {_v} to 0.38
+	set velocity of {_b} to {_v}
+	play sound "entity.breeze.wind_burst" with volume 1.2 and pitch 1.2 at {_b}
+	loop 10 times:
+		draw 4 of cloud at location 0.8 meters above {_b} with offset vector(0.3, 0.3, 0.3) with extra 0.01 with force
+		wait 1 tick
+
+function mgBash(b: player, t: player):
+	mgPopup({_b}, "<##EFEFEF>&l☁ ʙʀᴇᴇᴢʏ ʙᴀsʜ")
+	mgTell({_t}, "<##EFEFEF>", "hit you with <##EFEFEF>Breezy Bash")
+	set velocity of {_t} to vector(0, 1.6, 0)
+	play sound "entity.breeze.shoot" with volume 1.5 and pitch 0.8 at {_t}
+	wait 14 ticks
+	if {_t} is not alive:
+		stop
+	set velocity of {_t} to vector(0, -2.6, 0)
+	loop 20 times:
+		if {_t} is on ground:
+			exit loop
+		draw 3 of cloud at {_t} with offset vector(0.2, 0.2, 0.2) with extra 0 with force
+		wait 1 tick
+	if {_t} is not alive:
+		stop
+	mgHit({_b}, {_t}, 1.5)
+	play sound "entity.generic.explode" with volume 1 and pitch 1.8 at {_t}
+	loop 6 times:
+		mgRing(location 0.15 meters above {_t}, loop-value * 0.6, rgb(239, 239, 239), 1.6, 30)
+		wait 1 tick
+
+
+# ================= SPEED =================
+
+function mgThunder(b: player, t: player):
+	set {_dir} to {_t}.getLocation().getDirection()
+	set y component of {_dir} to 0
+	if vector length of {_dir} < 0.1:
+		stop
+	set vector length of {_dir} to 1.8
+	set {_dest} to {_t}.getLocation().subtract({_dir})
+	if block at {_dest} is solid:
+		stop
+	if block above {_dest} is solid:
+		stop
+	set {_from} to location of {_b}
+	mgPopup({_b}, "<##FEFD17>&l⚡ ᴛʜᴜɴᴅᴇʀ sᴛᴇᴘ")
+	strike lightning effect at {_from}
+	teleport {_b} to {_dest}
+	play sound "entity.enderman.teleport" with volume 1 and pitch 1.4 at {_dest}
+	mgLine(location 1 meter above {_from}, location 1 meter above {_dest}, rgb(254, 253, 23), 1.5, 0.3)
+	mgTell({_t}, "<##FEFD17>", "used <##FEFD17>Thunder Step <##B8FFFB>behind you!")
+	mgHit({_b}, {_t}, 1)
+
+function mgBlur(b: player, t: player):
+	mgPopup({_b}, "<##FEFD17>&l💨 ʙʟᴜʀ")
+	mgTell({_t}, "<##FEFD17>", "hit you with <##FEFD17>Blur")
+	loop 4 times:
+		if {_t} is not alive:
+			stop
+		set {_v} to spherical vector with radius 1.3, yaw ((loop-value * 90) + random number between -20 and 20) and pitch 0
+		mgLine((location 1 meter above {_t}) ~ {_v}, location 1 meter above {_t}, rgb(254, 253, 23), 1.2, 0.25)
+		draw 1 of sweep_attack at location 1 meter above {_t} with extra 0 with force
+		play sound "entity.player.attack.sweep" with volume 1 and pitch (1.2 + (loop-value * 0.15)) at {_t}
+		mgHit({_b}, {_t}, 0.75)
+		wait 4 ticks
+
+
+# ================= STRENGTH =================
+
+function mgFrailer(b: player, t: player):
+	mgPopup({_b}, "<##F10103>&l🤺 ғʀᴀɪʟᴇʀ")
+	mgTell({_t}, "<##F10103>", "hit you with <##F10103>Frailer")
+	mgStrip({_t})
+	apply potion effect of weakness 1 to {_t} for 8 seconds
+	play sound "block.anvil.land" with volume 0.8 and pitch 0.6 at {_t}
+	set {_c} to location 1.1 meters above {_t}
+	loop 8 times:
+		mgLine({_c} ~ vector(-0.6, 0.6, 0), {_c} ~ vector(0.6, -0.6, 0), rgb(241, 1, 3), 1.3, 0.15)
+		mgLine({_c} ~ vector(0.6, 0.6, 0), {_c} ~ vector(-0.6, -0.6, 0), rgb(241, 1, 3), 1.3, 0.15)
+		wait 2 ticks
+
+function mgNullify(b: player):
+	mgPopup({_b}, "<##F10103>&l🤺 ɴᴜʟʟɪғʏ")
+	set {_l} to location 0.2 meters above {_b}
+	play sound "block.beacon.deactivate" with volume 1.5 and pitch 0.6 at {_l}
+	loop mgEnemies({_l}, 5):
+		mgStrip(loop-value)
+		mgTell(loop-value, "<##F10103>", "stripped your effects with <##F10103>Nullify")
+	loop 10 times:
+		mgRing({_l}, loop-value * 0.5, rgb(241, 1, 3), 1.6, 40)
+		wait 1 tick
+
+function mgChad(b: player):
+	mgPopup({_b}, "<##F10103>&l⚔ ᴄʜᴀᴅ sᴛʀᴇɴɢᴛʜ")
+	apply potion effect of strength 2 to {_b} for 8 seconds
+	play sound "entity.ravager.roar" with volume 1 and pitch 1.3 at {_b}
+	loop 20 times:
+		if {_b} is not alive:
+			stop
+		draw 3 of dust using dustOption(rgb(241, 1, 3), 1.2) at location 1 meter above {_b} with offset vector(0.35, 0.6, 0.35) with extra 0 with force
+		wait 4 ticks
+
+
+# ================= WEALTH =================
+
+function mgUnlucky(b: player, t: player):
+	mgPopup({_b}, "<##0EC912>&l🍀 ᴜɴғᴏʀᴛᴜɴᴀᴛᴇ")
+	mgTell({_t}, "<##0EC912>", "made you <##0EC912>Unfortunate <##B8FFFB>for 10 seconds")
+	set {-mugm::unlucky::%uuid of {_t}%} to mugmNow() + 10000
+	play sound "entity.villager.no" with volume 1 and pitch 0.8 at {_t}
+	mgLine(location 1.2 meters above {_b}, location 1.2 meters above {_t}, rgb(14, 201, 18), 1.2, 0.3)
+
+function mgItemLock(b: player, t: player):
+	set {_type} to type of {_t}'s tool
+	mgPopup({_b}, "<##0EC912>&l🔒 ɪᴛᴇᴍ ʟᴏᴄᴋ")
+	mgTell({_t}, "<##0EC912>", "locked your <##0EC912>%{_type}% <##B8FFFB>for 8 seconds")
+	set {-mugm::locktype::%uuid of {_t}%} to {_type}
+	set {-mugm::lockuntil::%uuid of {_t}%} to mugmNow() + 8000
+	play sound "block.iron_door.close" with volume 1 and pitch 1.4 at {_t}
+	loop 8 times:
+		if {_t} is not alive:
+			stop
+		mgRing(location 1 meter above {_t}, 0.6, rgb(14, 201, 18), 1, 12)
+		wait 2 ticks
+
+
+# ================= ASTRA =================
+
+function mgDaggers(b: player, t: player):
+	mgPopup({_b}, "<##A01FFF>&l🗡 ᴘʜᴀɴᴛᴏᴍ ᴅᴀɢɢᴇʀs")
+	mgTell({_t}, "<##A01FFF>", "is throwing <##A01FFF>Phantom Daggers")
+	set {_yaw} to yaw of {_b}
+	loop 5 times:
+		set {_v} to spherical vector with radius 1.2, yaw ({_yaw} + 90 + ((loop-value - 3) * 30)) and pitch 0
+		spawn an item display at (location 2.2 meters above {_b}) ~ {_v}
+		set {_dg::%loop-value%} to last spawned entity
+		set item of {_dg::%loop-value%} to iron sword
+		set display scale of {_dg::%loop-value%} to vector(0.8, 0.8, 0.8)
+		{_dg::%loop-value%}.setTeleportDuration(1)
+	wait 10 ticks
+	loop {_dg::*}:
+		mgDaggerFly({_b}, {_t}, loop-value)
+		play sound "item.trident.throw" with volume 1 and pitch 1.5 at {_b}
+		wait 2 ticks
+
+function mgDaggerFly(b: player, t: player, dg: entity):
+	loop 30 times:
+		if {_t} is not alive:
+			exit loop
+		set {_pos} to location 1.1 meters above {_t}
+		set {_v} to vector from (location of {_dg}) to {_pos}
+		if vector length of {_v} < 1:
+			mgHit({_b}, {_t}, 0.6)
+			draw 12 of witch at {_pos} with offset vector(0.2, 0.3, 0.2) with extra 0.1 with force
+			exit loop
+		set vector length of {_v} to 0.9
+		teleport {_dg} to (location of {_dg}) ~ {_v}
+		draw 2 of dust using dustOption(rgb(160, 31, 255), 1) at {_dg} with extra 0 with force
+		wait 1 tick
+	kill {_dg}
+
+function mgVoid(b: player):
+	mgPopup({_b}, "<##A01FFF>&l🌌 ᴀsᴛʀᴀʟ ᴠᴏɪᴅ")
+	set {_l} to location 1 meter above {_b}
+	play sound "entity.warden.heartbeat" with volume 1.5 and pitch 0.8 at {_l}
+	loop mgEnemies({_l}, 6):
+		apply potion effect of blindness 1 to loop-value for 2 seconds
+		apply potion effect of darkness 1 to loop-value for 4 seconds
+		mgTell(loop-value, "<##A01FFF>", "dragged you into the <##A01FFF>Astral Void")
+	loop 12 times:
+		set {_r} to 6 - (loop-value * 0.45)
+		loop 24 times:
+			set {_v} to spherical vector with radius {_r}, yaw (random number between 0 and 360) and pitch (random number between -50 and 50)
+			draw 1 of dust using dustOption(rgb(160, 31, 255), 1.5) at {_l} ~ {_v} with extra 0 with force
+		wait 1 tick
+
+
+# ================= AWAKENED GOLD GEM =================
+
+# Ability: Gilded Wrath - golden shockwave + Strength II & Absorption for Mugm
+function mgWrath(b: player):
+	mgPopup({_b}, "<##FF9A1F>&l👑 ɢɪʟᴅᴇᴅ ᴡʀᴀᴛʜ")
+	set {_l} to location 0.2 meters above {_b}
+	strike lightning effect at {_l}
+	play sound "entity.wither.spawn" with volume 0.5 and pitch 1.8 at {_l}
+	play sound "block.bell.use" with volume 2 and pitch 0.6 at {_l}
+	apply potion effect of strength 2 to {_b} for 10 seconds
+	apply potion effect of absorption 3 to {_b} for 10 seconds
+	loop mgEnemies({_l}, 8):
+		mgHit({_b}, loop-value, 2)
+		mgPush({_l}, loop-value, 1.2, 0.8)
+		mgTell(loop-value, "<##FF9A1F>", "unleashed <##FF9A1F>Gilded Wrath")
+	loop 14 times:
+		mgRing({_l}, loop-value * 0.6, rgb(255, 215, 0), 1.8, 44)
+		mgRing(location 0.4 meters above {_l}, loop-value * 0.5, rgb(255, 154, 31), 1.2, 30)
+		wait 1 tick
+
+# Power: Snap - yanks the target to Mugm
+function mgSnap(b: player, t: player):
+	mgPopup({_b}, "<##FFD700>&l🫰 sɴᴀᴘ")
+	mgTell({_t}, "<##FFD700>", "<##FFD700>Snapped <##B8FFFB>you to him!")
+	play sound "entity.player.attack.knockback" with volume 1.5 and pitch 0.6 at {_b}
+	play sound "block.chain.break" with volume 1.5 and pitch 1.2 at {_t}
+	loop 4 times:
+		mgLine(location 1.2 meters above {_b}, location 1.2 meters above {_t}, rgb(255, 215, 0), 1.2, 0.3)
+		wait 1 tick
+	set {_v} to vector from location of {_t} to location of {_b}
+	set {_len} to vector length of {_v}
+	if {_len} > 0.5:
+		set vector length of {_v} to min(2.2, {_len} * 0.28)
+		set y component of {_v} to 0.45
+		set velocity of {_t} to {_v}
+	mgHit({_b}, {_t}, 1.5)
+	apply potion effect of slowness 1 to {_t} for 2 seconds
+
+# Power: Golden Drill - spinning drill that pierces everyone in a line
+function mgDrill(b: player, t: player):
+	mgPopup({_b}, "<##FFD700>&l🌀 ɢᴏʟᴅᴇɴ ᴅʀɪʟʟ")
+	set {_p} to location 1.3 meters above {_b}
+	set {_dir} to vector from {_p} to (location 1 meter above {_t})
+	set vector length of {_dir} to 0.6
+	play sound "item.trident.riptide_3" with volume 1.5 and pitch 1.4 at {_b}
+	loop 24 times:
+		if block at {_p} is solid:
+			exit loop
+		loop 3 times:
+			set {_v} to spherical vector with radius 0.45, yaw ((loop-value-1 * 40) + (loop-value-2 * 120)) and pitch (loop-value-1 * 25)
+			draw 1 of dust using dustOption(rgb(255, 215, 0), 1.3) at {_p} ~ {_v} with extra 0 with force
+		draw 1 of crit at {_p} with extra 0 with force
+		loop mgEnemies({_p}, 1.3):
+			if {_hit::%uuid of loop-value-2%} is not set:
+				set {_hit::%uuid of loop-value-2%} to true
+				mgHit({_b}, loop-value-2, 2.5)
+				play sound "block.anvil.place" with volume 0.8 and pitch 1.8 at loop-value-2
+		set {_p} to {_p} ~ {_dir}
+		wait 1 tick
+
+# Power: Prophet's Ladder - climbs into the sky and crashes down on the target
+function mgLadder(b: player, t: player):
+	mgPopup({_b}, "<##FFD700>&l🪜 ᴘʀᴏᴘʜᴇᴛ's ʟᴀᴅᴅᴇʀ")
+	set {-mugm::ladder} to true
+	play sound "entity.ender_dragon.flap" with volume 1.5 and pitch 1.2 at {_b}
+	set velocity of {_b} to vector(0, 1.5, 0)
+	loop 14 times:
+		if {_b} is not alive:
+			delete {-mugm::ladder}
+			stop
+		mgRing(location of {_b}, 0.6, rgb(255, 215, 0), 1.2, 10)
+		wait 1 tick
+	if mugmValid({_t}) is true:
+		set {_v} to vector from location of {_b} to location of {_t}
+		set vector length of {_v} to 2.2
+		set velocity of {_b} to {_v}
+	loop 40 times:
+		if {_b} is not alive:
+			exit loop
+		if {_b} is on ground:
+			exit loop
+		draw 3 of dust using dustOption(rgb(255, 215, 0), 1.6) at {_b} with offset vector(0.2, 0.3, 0.2) with extra 0 with force
+		wait 1 tick
+	wait 2 ticks
+	delete {-mugm::ladder}
+	if {_b} is not alive:
+		stop
+	set {_l} to location 0.2 meters above {_b}
+	play sound "item.mace.smash_ground_heavy" with volume 2 and pitch 0.8 at {_l}
+	loop mgEnemies({_l}, 4):
+		mgHit({_b}, loop-value, 2)
+		mgPush({_l}, loop-value, 0.8, 0.7)
+	loop 6 times:
+		mgRing({_l}, loop-value * 0.7, rgb(255, 215, 0), 1.7, 36)
+		wait 1 tick
+
+# Power: Gilded Blitz - flashes around the target 3 times, striking each time
+function mgBlitz(b: player, t: player):
+	mgPopup({_b}, "<##FF9A1F>&l⚡ ɢɪʟᴅᴇᴅ ʙʟɪᴛᴢ")
+	mgTell({_t}, "<##FF9A1F>", "is blitzing you with <##FF9A1F>Gilded Blitz")
+	loop 3 times:
+		if mugmValid({_t}) is false:
+			stop
+		if {_b} is not alive:
+			stop
+		set {_v} to spherical vector with radius 1.6, yaw (random number between 0 and 360) and pitch 0
+		set {_dest} to (location of {_t}) ~ {_v}
+		if block at {_dest} is solid:
+			set {_dest} to location of {_t}
+		set {_from} to location of {_b}
+		teleport {_b} to {_dest}
+		mugmFace({_b}, {_t})
+		mgLine(location 1 meter above {_from}, location 1 meter above {_dest}, rgb(255, 154, 31), 1.4, 0.3)
+		play sound "entity.enderman.teleport" with volume 1 and pitch 1.7 at {_dest}
+		{_b}.swingMainHand()
+		mgHit({_b}, {_t}, 1)
+		wait 5 ticks
+
+# Power: Rayler - charges then fires a golden ray, the target glows
+function mgRayler(b: player, t: player):
+	mgPopup({_b}, "<##FF9A1F>&l☀ ʀᴀʏʟᴇʀ")
+	mgTell({_t}, "<##FF9A1F>", "is aiming <##FF9A1F>Rayler <##B8FFFB>at you")
+	loop 15 times:
+		if {_b} is not alive:
+			stop
+		mgRing(location 1.3 meters above {_b}, 1.2 - (loop-value * 0.07), rgb(255, 215, 0), 1.2, 20)
+		if mod(loop-value, 5) is 0:
+			play sound "block.beacon.power_select" with volume 1 and pitch (1 + (loop-value * 0.04)) at {_b}
+		wait 1 tick
+	if {_b} is not alive:
+		stop
+	if mugmValid({_t}) is false:
+		stop
+	set {_from} to location 1.4 meters above {_b}
+	set {_to} to location 1 meter above {_t}
+	play sound "entity.guardian.attack" with volume 1.5 and pitch 1.6 at {_from}
+	play sound "block.beacon.deactivate" with volume 1.5 and pitch 1.8 at {_to}
+	mgHit({_b}, {_t}, 2.5)
+	apply potion effect of glowing 1 to {_t} for 5 seconds
+	loop 6 times:
+		mgLine({_from}, {_to}, rgb(255, 215, 0), 1.7, 0.3)
+		mgLine({_from}, {_to}, rgb(255, 255, 255), 0.6, 0.6)
+		wait 1 tick
+
+# Power: Gilded Viola - a golden sound wave, nausea + slowness
+function mgViola(b: player, t: player):
+	mgPopup({_b}, "<##FF9A1F>&l🎻 ɢɪʟᴅᴇᴅ ᴠɪᴏʟᴀ")
+	set {_p} to location 1.2 meters above {_b}
+	set {_dir} to vector from {_p} to (location 1 meter above {_t})
+	set vector length of {_dir} to 0.8
+	play sound "block.note_block.didgeridoo" with volume 2 and pitch 0.6 at {_b}
+	play sound "block.note_block.bell" with volume 2 and pitch 1.2 at {_b}
+	loop 14 times:
+		mgRing({_p}, 0.4 + (loop-value * 0.1), rgb(255, 154, 31), 1.2, 16)
+		draw 1 of note at {_p} with offset vector(0.4, 0.4, 0.4) with extra 1 with force
+		loop mgEnemies({_p}, 1.6 + (loop-value-1 * 0.1)):
+			if {_hit::%uuid of loop-value-2%} is not set:
+				set {_hit::%uuid of loop-value-2%} to true
+				mgHit({_b}, loop-value-2, 1.5)
+				apply potion effect of nausea 1 to loop-value-2 for 5 seconds
+				apply potion effect of slowness 1 to loop-value-2 for 3 seconds
+				mgTell(loop-value-2, "<##FF9A1F>", "played <##FF9A1F>Gilded Viola <##B8FFFB>at you")
+		set {_p} to {_p} ~ {_dir}
+		wait 1 tick
+
+# Power: Mark of the Beast - target takes 50% more damage from Mugm for 10s
+function mgMark(b: player, t: player):
+	mgPopup({_b}, "<##F10103>&l666 ᴍᴀʀᴋ ᴏғ ᴛʜᴇ ʙᴇᴀsᴛ")
+	mgTell({_t}, "<##F10103>", "branded you with <##F10103>Mark of the Beast &7(+50%% damage taken, 10s)")
+	set {-mugm::mark::%uuid of {_t}%} to mugmNow() + 10000
+	play sound "entity.wither.ambient" with volume 1 and pitch 0.7 at {_t}
+	play sound "block.respawn_anchor.charge" with volume 1 and pitch 0.6 at {_t}
+	loop 50 times:
+		if {_t} is not alive:
+			stop
+		set {_a} to loop-value * 15
+		set {_v} to spherical vector with radius 0.5, yaw {_a} and pitch 0
+		draw 1 of dust using dustOption(rgb(241, 1, 3), 1.1) at (location 2.4 meters above {_t}) ~ {_v} with extra 0 with force
+		draw 1 of dust using dustOption(rgb(255, 215, 0), 0.9) at location 2.4 meters above {_t} with extra 0 with force
+		wait 4 ticks
