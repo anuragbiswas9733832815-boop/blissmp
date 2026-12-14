@@ -300,8 +300,10 @@ public final class NemAstraFeature implements Feature {
         Horse horse = player.getWorld().spawn(player.getLocation(), Horse.class);
         horse.setInvulnerable(true);
         horse.setVisibleByDefault(false);
-        horse.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(0.243);
-        horse.getAttribute(Attribute.MAX_HEALTH).setBaseValue(106.0); // Skript 53 hearts = 106 HP
+        var moveAttr = horse.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (moveAttr != null) moveAttr.setBaseValue(0.243);
+        var hpAttr = horse.getAttribute(Attribute.MAX_HEALTH);
+        if (hpAttr != null) hpAttr.setBaseValue(106.0); // Skript 53 hearts = 106 HP
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
                 "attribute " + horse.getUniqueId()
                         + " horse.jump_strength base set 1.2");
@@ -589,7 +591,7 @@ public final class NemAstraFeature implements Feature {
     private final class NemListener implements Listener {
 
         /** Unbounded activation on melee (NemAstra.sk on damage #1). */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onDamageActivate(EntityDamageEvent raw) {
             if (!(raw instanceof EntityDamageByEntityEvent event)) {
                 return;
@@ -642,7 +644,7 @@ public final class NemAstraFeature implements Feature {
         }
 
         /** Spectators near the victim get pulled out (on damage #2). */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onDamageSpectators(EntityDamageEvent event) {
             if (!(event.getEntity() instanceof Player victim)) {
                 return;
@@ -667,7 +669,7 @@ public final class NemAstraFeature implements Feature {
         }
 
         /** Phasing dodge passive (on damage #3). */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onDamagePhase(EntityDamageEvent raw) {
             if (!(raw instanceof EntityDamageByEntityEvent event)) {
                 return;
@@ -782,10 +784,9 @@ public final class NemAstraFeature implements Feature {
                 }
                 if (attacker.getWorld().equals(mobLoc.getWorld())
                         && attacker.getLocation().distance(mobLoc) <= 1) {
-                    attacker.setHealth(Math.min(
-                            attacker.getHealth() + 4,
-                            attacker.getAttribute(Attribute.MAX_HEALTH)
-                                    .getValue()));
+                    var maxHpAttr = attacker.getAttribute(Attribute.MAX_HEALTH);
+                    double maxHp = maxHpAttr != null ? maxHpAttr.getValue() : 20.0;
+                    attacker.setHealth(Math.min(attacker.getHealth() + 4, maxHp));
                     attacker.setSaturation(attacker.getSaturation() + 4);
 
                     List<Object> locs = list("-mobLocs::*");
@@ -815,10 +816,7 @@ public final class NemAstraFeature implements Feature {
                         List<Object> collected = list("-collectedMobLocs::*");
                         collected.add(mobLoc);
                         Vars.setTemp("-collectedMobLocs::*", collected);
-                        attacker.setHealth(Math.min(
-                                attacker.getHealth() + 4,
-                                attacker.getAttribute(Attribute.MAX_HEALTH)
-                                        .getValue()));
+                        attacker.setHealth(Math.min(attacker.getHealth() + 4, maxHp));
                         attacker.setSaturation(attacker.getSaturation() + 3);
                         task.cancel();
                     } else {

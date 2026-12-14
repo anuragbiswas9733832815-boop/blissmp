@@ -147,10 +147,13 @@ public final class ProgPortalFeature implements Feature {
 
     private static void playAt(Location loc, String key, float volume,
                                float pitch) {
+        if (loc == null || loc.getWorld() == null) {
+            return;
+        }
         Sound sound = Sound.sound(
-                net.kyori.adventure.key.Key.key(key),
+                com.blissmp.utils.Bliss.soundKey(key),
                 Sound.Source.MASTER, volume, pitch);
-        for (Player viewer : Bukkit.getOnlinePlayers()) {
+        for (Player viewer : loc.getWorld().getPlayers()) {
             viewer.playSound(sound, loc.getX(), loc.getY(), loc.getZ());
         }
     }
@@ -176,7 +179,11 @@ public final class ProgPortalFeature implements Feature {
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return false;
         }
-        Component name = item.getItemMeta().displayName();
+        var meta = item.getItemMeta();
+        if (meta == null) {
+            return false;
+        }
+        Component name = meta.displayName();
         if (name == null) {
             return false;
         }
@@ -696,10 +703,11 @@ public final class ProgPortalFeature implements Feature {
             }
             ItemStack held = player.getInventory().getItemInMainHand();
             String heldName = "";
-            if (held.hasItemMeta() && held.getItemMeta().displayName() != null) {
+            var heldMeta = held.hasItemMeta() ? held.getItemMeta() : null;
+            if (heldMeta != null && heldMeta.displayName() != null) {
                 heldName = net.kyori.adventure.text.serializer.legacy
                         .LegacyComponentSerializer.legacyAmpersand()
-                        .serialize(held.getItemMeta().displayName());
+                        .serialize(heldMeta.displayName());
             }
             if (!heldName.contains("Enchanted Obsidian")) {
                 event.setCancelled(true);

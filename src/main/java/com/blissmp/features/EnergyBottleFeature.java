@@ -21,6 +21,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -519,9 +520,12 @@ public final class EnergyBottleFeature implements Feature {
                     event.getPlayer().getName());
         }
 
-        /** on right click → update/cancel with the held energy bottle. */
-        @EventHandler(priority = EventPriority.NORMAL)
+        /** on right click → update/cancel with the held energy bottle (LOW so expiry runs before absorption). */
+        @EventHandler(priority = EventPriority.LOW)
         public void onRightClick(PlayerInteractEvent event) {
+            if (event.getHand() != EquipmentSlot.HAND) {
+                return;
+            }
             if (event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
                     && event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
                 return;

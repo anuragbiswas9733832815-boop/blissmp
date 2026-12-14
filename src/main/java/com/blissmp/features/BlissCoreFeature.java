@@ -24,9 +24,11 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitTask;
@@ -152,7 +154,8 @@ public final class BlissCoreFeature implements Feature {
             return;
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p.getLocation().distanceSquared(pedestal) <= 100 * 100) {
+            if (Bliss.sameWorld(p.getLocation(), pedestal)
+                    && p.getLocation().distanceSquared(pedestal) <= 100 * 100) {
                 Vars.setTemp("-Disabled::" + p.getUniqueId(), 5);
             }
         }
@@ -414,6 +417,9 @@ public final class BlissCoreFeature implements Feature {
 
         @EventHandler(priority = EventPriority.NORMAL)
         public void onInteract(PlayerInteractEvent event) {
+            if (event.getHand() != EquipmentSlot.HAND) {
+                return;
+            }
             Player p = event.getPlayer();
             Action action = event.getAction();
             if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
@@ -421,6 +427,86 @@ public final class BlissCoreFeature implements Feature {
             } else if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
                 onLeftClick(p, event);
             }
+        }
+
+        @EventHandler(priority = EventPriority.NORMAL)
+        public void onInteractEntity(PlayerInteractEntityEvent event) {
+            if (event.getHand() != EquipmentSlot.HAND) {
+                return;
+            }
+            if (event.getRightClicked() instanceof Villager && persistentFalse("Villagers")) {
+                event.setCancelled(true);
+                return;
+            }
+            if (event.getRightClicked() instanceof Player other) {
+                Player p = event.getPlayer();
+                String uuid = p.getUniqueId().toString();
+                if (tempNotSet("-trading::" + uuid)
+                        && heldNameContains(p, "<##E9C2FF>&lᴛʀᴀᴅᴇʀ")
+                        && tempNotSet("-NoTrader::" + uuid)) {
+                    event.setCancelled(true);
+                    sendSwapOffer(p, other);
+                }
+            }
+        }
+
+        private void sendSwapOffer(Player p, Player other) {
+            if (BlissGemOps.blissHasRestrictedMythic(p)) {
+                Text.send(p, "You have a mythic gem, you can't trade it");
+                return;
+            }
+            if (BlissGemOps.blissHasRestrictedMythic(other)) {
+                Text.send(p, "That player has a mythic gem, they can't trade it");
+                return;
+            }
+            String gem1 = null;
+            boolean gem1Tier2 = false;
+            for (ItemStack it : p.getInventory().getContents()) {
+                if (it != null && Bliss.isGem(it)) {
+                    gem1 = BlissGemOps.gemText(p, it);
+                    gem1Tier2 = Bliss.getTier(it) == 2;
+                }
+            }
+            String gem2 = null;
+            boolean gem2Tier2 = false;
+            for (ItemStack it : other.getInventory().getContents()) {
+                if (it != null && Bliss.isGem(it)) {
+                    gem2 = BlissGemOps.gemText(other, it);
+                    gem2Tier2 = Bliss.getTier(it) == 2;
+                }
+            }
+            String offerKey = "-swapOffer::" + other.getUniqueId() + "::" + p.getUniqueId();
+            Vars.setTemp(offerKey, true);
+            Text.send(other, "<##FFE188>🔮 🔒 ᴛʀᴀᴅᴇ ᴏꜰꜰᴇʀ 🔒");
+            Text.send(other, "<##FFE188>🔮 &e" + p.getName()
+                    + " &bwants to trade <##FFE188>gems");
+            Text.send(other, gem1Tier2
+                    ? "<##FFE188>🔮 &bYou receive a " + fmt(gem1)
+                    + " &7Tier &b2 <##FFE188>gem"
+                    : "<##FFE188>🔮 &bYou receive a " + fmt(gem1)
+                    + " &7Tier &b1 <##FFE188>gem");
+            Text.send(other, gem2Tier2
+                    ? "<##FFE188>🔮 &bThey receive your " + fmt(gem2)
+                    + " &7Tier &b2 <##FFE188>gem"
+                    : "<##FFE188>🔮 &bThey receive your " + fmt(gem2)
+                    + " &7Tier &b1 <##FFE188>gem");
+            Text.send(other, "<click:run_command:'/swapgem " + p.getName()
+                    + "'><hover:show_text:'&aClick to accept!'>"
+                    + "<##FFE188>&aAccept</hover></click> &7| <click:run_command:'/swapgem decline "
+                    + p.getName() + "'><hover:show_text:'&cClick to decline'>"
+                    + "<##FFE188>&cDecline</hover></click>");
+            Text.send(p, "<##FFE188>🔮 Sent gem swap request to " + fmt(other.getName()));
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (Boolean.TRUE.equals(Vars.getTemp(offerKey))) {
+                    Vars.deleteTemp(offerKey);
+                    if (p.isOnline()) {
+                        Text.send(p, "<##FFE188>🔮 &cSwap offer has expired");
+                    }
+                    if (other.isOnline()) {
+                        Text.send(other, "<##FFE188>🔮 &cSwap offer has expired");
+                    }
+                }
+            }, 200L);
         }
 
         private void onRightClick(Player p, PlayerInteractEvent event) {
@@ -465,65 +551,19 @@ public final class BlissCoreFeature implements Feature {
             if (target != null
                     && tempNotSet("-trading::" + uuid)
                     && heldNameContains(p, "<##E9C2FF>&lᴛʀᴀᴅᴇʀ")
-                    && target instanceof Player
+                    && target instanceof Player other
                     && tempNotSet("-NoTrader::" + uuid)) {
-                if (BlissGemOps.blissHasRestrictedMythic(p)) {
-                    event.setCancelled(true);
-                    Text.send(p, "You have a mythic gem, you can't trade it");
-                    return;
-                }
-                Player other = (Player) target;
-                if (BlissGemOps.blissHasRestrictedMythic(other)) {
-                    event.setCancelled(true);
-                    Text.send(p, "You have a mythic gem, you can't trade it");
-                    return;
-                }
-                String gem1 = null;
-                boolean gem1Tier2 = false;
-                for (ItemStack it : p.getInventory().getContents()) {
-                    if (it != null && Bliss.isGem(it)) {
-                        gem1 = BlissGemOps.gemText(p, it);
-                        gem1Tier2 = Bliss.getTier(it) == 2;
-                    }
-                }
-                String gem2 = null;
-                boolean gem2Tier2 = false;
-                for (ItemStack it : other.getInventory().getContents()) {
-                    if (it != null && Bliss.isGem(it)) {
-                        gem2 = BlissGemOps.gemText(other, it);
-                        gem2Tier2 = Bliss.getTier(it) == 2;
-                    }
-                }
-                Text.send(other, "<##FFE188>🔮 🔒 ᴛʀᴀᴅᴇ ᴏꜰꜰᴇʀ 🔒");
-                Text.send(other, "<##FFE188>🔮 &e" + p.getName()
-                        + " &bwants to trade <##FFE188>gems");
-                Text.send(other, gem1Tier2
-                        ? "<##FFE188>🔮 &bYou receive a " + fmt(gem1)
-                        + " &7Tier &b2 <##FFE188>gem"
-                        : "<##FFE188>🔮 &bYou receive a " + fmt(gem1)
-                        + " &7Tier &b1 <##FFE188>gem");
-                Text.send(other, gem2Tier2
-                        ? "<##FFE188>🔮 &bThey receive your " + fmt(gem2)
-                        + " &7Tier &b2 <##FFE188>gem"
-                        : "<##FFE188>🔮 &bThey receive your " + fmt(gem2)
-                        + " &7Tier &b1 <##FFE188>gem");
-                Text.send(other, "<click:run_command:'/swapgem " + p.getName()
-                        + "'><hover:show_text:'&aClick to accept!'>"
-                        + "<##FFE188>&aAccept</hover></click> &7| <click:run_command:'/decline'>"
-                        + "<hover:show_text:'&cClick to decline'>"
-                        + "<##FFE188>&cDecline</hover></click>");
-                Text.send(p, "<##FFE188>🔮 Sent gem swap request to " + fmt(other.getName()));
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    Text.send(p, "<##FFE188>🔮 &cSwap offer has expired");
-                    Text.send(other, "<##FFE188>🔮 &cSwap offer has expired");
-                }, 200L);
+                event.setCancelled(true);
+                sendSwapOffer(p, other);
                 return;
             }
 
             // --- upgrader (line 608) ---
             if (tempNotSet("-trading::" + uuid)
-                    && loreContains(p.getInventory().getItemInMainHand(),
-                    "&7ʀɪɢʜᴛ-ᴄʟɪᴄᴋ ᴜᴘɢʀᴀᴅᴇ ʏᴏᴜʀ ɢᴇᴍ")) {
+                    && (loreContains(p.getInventory().getItemInMainHand(),
+                    "&7ʀɪɢʜᴛ-ᴄʟɪᴄᴋ ᴛᴏ ᴜᴘɢʀᴀᴅᴇ ʏᴏᴜʀ ɢᴇᴍ")
+                    || loreContains(p.getInventory().getItemInMainHand(),
+                    "&7ʀɪɢʜᴛ-ᴄʟɪᴄᴋ ᴜᴘɢʀᴀᴅᴇ ʏᴏᴜʀ ɢᴇᴍ"))) {
                 event.setCancelled(true);
                 if (BlissGemOps.blissHasRestrictedMythic(p)) {
                     Text.send(p, "You have a mythic gem, it's not upgradable");
@@ -717,11 +757,15 @@ public final class BlissCoreFeature implements Feature {
 
         private void stepTrader(Player p, List<int[]> actions, int actionIndex, int tier,
                                 boolean useOffhand, ItemStack newGem, int[] cmd, int step) {
+            String uuid = p.getUniqueId().toString();
+            if (!p.isOnline()) {
+                Vars.deleteTemp("-trading::" + uuid);
+                return;
+            }
             if (step >= 6) {
                 runTraderAnimation(p, actions, actionIndex + 1);
                 return;
             }
-            String uuid = p.getUniqueId().toString();
             boolean died = tempFlag("-died::" + uuid);
             if (!died) {
                 removeOne(p, newGem);

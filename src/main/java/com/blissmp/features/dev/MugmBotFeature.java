@@ -337,6 +337,7 @@ public class MugmBotFeature implements Feature {
 
     private static void mugmMelee() {
         if (bot == null || target == null) return;
+        if (!com.blissmp.utils.Bliss.sameWorld(target.getLocation(), bot.getLocation())) return;
         if (target.getLocation().distance(bot.getLocation()) > HIT_RANGE) return;
         target.damage(POWER * CD_SCALE, bot);
     }
@@ -356,9 +357,13 @@ public class MugmBotFeature implements Feature {
     // ------------------------------------------------------------------
     // Timers (mugm.sk: on load: melee 2 ticks, thinking 10 ticks)
     // ------------------------------------------------------------------
+    private static org.bukkit.scheduler.BukkitTask meleeTimer;
+    private static org.bukkit.scheduler.BukkitTask thinkTimer;
+
     public static void startTimers() {
+        stopTimers();
         ensureBot();
-        new BukkitRunnable() {
+        meleeTimer = new BukkitRunnable() {
             @Override public void run() {
                 if (mugmTarget() == null) {
                     target = null;
@@ -373,11 +378,13 @@ public class MugmBotFeature implements Feature {
             }
         }.runTaskTimer(plugin(), 2L, 2L);
 
-        new BukkitRunnable() {
+        thinkTimer = new BukkitRunnable() {
             @Override public void run() {
                 if (!mugmAlive()) { mugmStop(); return; }
-                if (spawnTag(bot) != null) {
-            tag = spawnTag(bot);
+                if (tag == null || !tag.isValid()) {
+                    tag = spawnTag(bot);
+                }
+                if (tag != null && tag.isValid()) {
                     tag.teleport(bot.getLocation().add(0, 0.5, 0));
                     swing = false;
                 }
@@ -396,6 +403,17 @@ public class MugmBotFeature implements Feature {
                 }
             }
         }.runTaskTimer(plugin(), 10L, 10L);
+    }
+
+    private static void stopTimers() {
+        if (meleeTimer != null && !meleeTimer.isCancelled()) {
+            meleeTimer.cancel();
+        }
+        meleeTimer = null;
+        if (thinkTimer != null && !thinkTimer.isCancelled()) {
+            thinkTimer.cancel();
+        }
+        thinkTimer = null;
     }
 
     private static void mugmStop() {
@@ -1149,8 +1167,9 @@ public class MugmBotFeature implements Feature {
     }
 
     private static void sound(World w, Location l, String key, float vol, float pitch) {
+        if (w == null || l == null) return;
         w.playSound(Sound.sound(
-                net.kyori.adventure.key.Key.key("minecraft:" + key),
+                com.blissmp.utils.Bliss.soundKey(key),
                 Sound.Source.MASTER, vol, pitch), l.getX(), l.getY(), l.getZ());
     }
 
@@ -1166,6 +1185,10 @@ public class MugmBotFeature implements Feature {
 
     @Override
     public void disable() {
-        // no persistent state
+        stopTimers();
+        if (tag != null && tag.isValid()) {
+            tag.remove();
+        }
+        tag = null;
     }
 }

@@ -207,7 +207,9 @@ public final class BlissGemOps {
             Integer energy = energyOf(stack);
             // remove {_ggg} from {gemnames::uuid::*}
             String poolKey = "gemnames::" + uuid + "::*";
-            List<Object> pool = new ArrayList<>(Vars.getList(poolKey));
+            List<Object> stored = Vars.getList(poolKey);
+            List<Object> pool = (stored == null || stored.isEmpty())
+                    ? new ArrayList<>(GEM_NAME_POOL) : new ArrayList<>(stored);
             pool.removeIf(v -> String.valueOf(v).equals(ggg));
             Vars.set(poolKey, pool);
             if (pool.isEmpty()) {
@@ -220,13 +222,13 @@ public final class BlissGemOps {
             ItemStack template = (ItemStack) Vars.getTemp(
                     "gem::" + pick + "::" + tier + "::" + energy);
             if (template != null) {
-                inv.setItem(gemSlots.get(g), template);
+                inv.setItem(gemSlots.get(g), template.clone());
             }
         }
         sound(p, "entity.player.levelup", 1f, 1f);
         // Second pass: report the display name of the last gem found.
         String display = null;
-        Integer energyRequired = (Integer) castInt(Vars.getTemp("-energyrequired::" + uuid));
+        int energyRequired = Vars.getTempInt("-energyrequired::" + uuid, 0);
         for (ItemStack it : inv.getContents()) {
             if (it == null) {
                 continue;

@@ -29,6 +29,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -116,6 +117,8 @@ public class FireGemFeature implements Feature {
     static final Map<UUID, Integer> CAMP_TASKS = new ConcurrentHashMap<>();
 
     static final Color FIRE_ORANGE = Color.fromRGB(254, 129, 32);
+    private Listener listener;
+    private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
     @Override
     public String name() {
@@ -145,27 +148,28 @@ public class FireGemFeature implements Feature {
             }
         }
 
-        Bukkit.getPluginManager().registerEvents(new Handler(), plugin);
+        listener = new Handler();
+        Bukkit.getPluginManager().registerEvents(listener, plugin);
 
         // every 3 seconds: drain food of crisped players near their crisp location
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (CRISPED_PLAYERS.isEmpty()) return;
             for (UUID uuid : List.copyOf(CRISPED_PLAYERS)) {
                 Player pl = Bukkit.getPlayer(uuid);
                 if (pl == null || !pl.isOnline()) { CRISPED_PLAYERS.remove(uuid); continue; }
                 if (!CRISPED.contains(uuid)) { CRISPED_PLAYERS.remove(uuid); continue; }
                 Location loc = CRISP_LOC.get(uuid);
-                if (loc == null || loc.getWorld() == null) continue;
+                if (!Bliss.sameWorld(pl.getLocation(), loc)) continue;
                 if (pl.getLocation().distance(loc) <= 4) {
                     int food = pl.getFoodLevel();
-                    int next = (int) Math.floor(food - 0.5);
+                    int next = Math.max(0, (int) Math.floor(food - 0.5));
                     pl.setFoodLevel(next);
                 }
             }
-        }, 60L, 60L);
+        }, 60L, 60L));
 
         // every 8 ticks: smelt dropped items on the ground near active crisp zones
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (CRISP_ACTIVE_PLAYERS.isEmpty()) return;
             for (UUID owner : List.copyOf(CRISP_ACTIVE_PLAYERS)) {
                 Player pl = Bukkit.getPlayer(owner);
@@ -180,10 +184,18 @@ public class FireGemFeature implements Feature {
                     ItemStack stack = drop.getItemStack();
                     ItemStack out = crispSmelt(stack);
                     if (out.getType() == Material.AIR) continue;
-                    int inAmount = stack.getAmount();
-                    int outAmount = out.getAmount();
-                    out.setAmount(inAmount * outAmount);
+                    int total = stack.getAmount() * out.getAmount();
+                    int maxStack = Math.max(1, out.getMaxStackSize());
+                    out.setAmount(Math.min(total, maxStack));
                     drop.setItemStack(out);
+                    int extra = total - out.getAmount();
+                    while (extra > 0) {
+                        int batch = Math.min(extra, maxStack);
+                        ItemStack extraStack = out.clone();
+                        extraStack.setAmount(batch);
+                        drop.getWorld().dropItemNaturally(drop.getLocation(), extraStack);
+                        extra -= batch;
+                    }
                     Location smeltLoc = drop.getLocation().add(0, 0.25, 0);
                     smeltLoc.getWorld().playSound(smeltLoc, "block.fire.extinguish", 1.5f, 1.0f);
                     flameAt(smeltLoc, 0, 0.20, 0);
@@ -191,10 +203,10 @@ public class FireGemFeature implements Feature {
                     flameAt(smeltLoc, -0.04, 0.12, -0.03);
                 }
             }
-        }, 8L, 8L);
+        }, 8L, 8L));
 
         // every 2 ticks: crisp zone burns non-allowed entities
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (CRISP_ACTIVE_PLAYERS.isEmpty()) return;
             for (UUID owner : List.copyOf(CRISP_ACTIVE_PLAYERS)) {
                 Player pl = Bukkit.getPlayer(owner);
@@ -218,10 +230,10 @@ public class FireGemFeature implements Feature {
                     victim.setFireTicks(40); // ignite for 2 seconds
                 }
             }
-        }, 2L, 2L);
+        }, 2L, 2L));
 
         // every 1 tick: fireball charging loop
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (FIREBALL_CHARGING.isEmpty()) return;
             for (UUID uuid : List.copyOf(FIREBALL_CHARGING)) {
                 Player pl = Bukkit.getPlayer(uuid);
@@ -247,10 +259,10 @@ public class FireGemFeature implements Feature {
                     }
                 }
             }
-        }, 1L, 1L);
+        }, 1L, 1L));
 
         // every 3 ticks: campfire stand maintenance
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (CAMP_STAND.isEmpty()) return;
             for (Map.Entry<UUID, ArmorStand> en : List.copyOf(CAMP_STAND.entrySet())) {
                 UUID uuid = en.getKey();
@@ -264,11 +276,19 @@ public class FireGemFeature implements Feature {
                     CAMP_LOC.remove(uuid);
                 }
             }
-        }, 3L, 3L);
+        }, 3L, 3L));
     }
 
     @Override
     public void disable() {
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+        for (org.bukkit.scheduler.BukkitTask t : scheduledTasks) {
+            if (t != null && !t.isCancelled()) t.cancel();
+        }
+        scheduledTasks.clear();
         killAllDisplays();
         for (BossBar b : FIREBALL_BARS.values()) {
             for (Player v : Bukkit.getOnlinePlayers()) b.removeViewer(v);
@@ -724,7 +744,7 @@ public class FireGemFeature implements Feature {
 
             METEOR_VICTIMS.add(victim.getUniqueId());
             meteorCaster = attacker;
-            int energy = Bliss.getEnergy(held);
+            int energy = Bliss.energyOrZero(held);
             long cd;
             if (energy > 9) cd = ms(1, 45);
             else if (energy > 7) cd = ms(2, 30);
@@ -737,7 +757,7 @@ public class FireGemFeature implements Feature {
 
             // 50 meteors, one every 0.5s while the victim lives
             UUID vuuid = victim.getUniqueId();
-            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            new org.bukkit.scheduler.BukkitRunnable() {
                 int i = 0;
 
                 @Override
@@ -770,7 +790,7 @@ public class FireGemFeature implements Feature {
                     fb.setDirection(down);
                     fb.setVelocity(down.clone());
                 }
-            }, 10L, 10L);
+            }.runTaskTimer(plugin, 10L, 10L);
         }
 
         static long ms(int min, int sec) {
@@ -952,7 +972,7 @@ public class FireGemFeature implements Feature {
         }
 
         /* --- left click: fireball charge/launch --- */
-        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGH)
         public void onLeftClick(PlayerInteractEvent e) {
             if (e.getAction() != Action.LEFT_CLICK_AIR && e.getAction() != Action.LEFT_CLICK_BLOCK) return;
             if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
@@ -981,6 +1001,7 @@ public class FireGemFeature implements Feature {
                 Location eye = p.getEyeLocation();
                 Vector dir = eye.getDirection();
                 Fireball fb = eye.getWorld().spawn(eye, Fireball.class);
+                fb.setShooter(p);
                 fb.setSilent(true);
                 fb.setDirection(dir);
                 fb.setVelocity(dir.clone().multiply(4));
@@ -1006,17 +1027,16 @@ public class FireGemFeature implements Feature {
                 ItemDisplay disp = above.getWorld().spawn(above, ItemDisplay.class);
                 disp.setItemStack(new ItemStack(Material.FIRE_CHARGE));
                 disp.setTransformation(new Transformation(
-                        new Vector3f(1, 1, 1), new AxisAngle4f(0, 0, 0, 1),
-                        new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 1)));
+                        new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 1),
+                        new Vector3f(1, 1, 1), new AxisAngle4f(0, 0, 0, 1)));
                 FIRE_DISPLAYS.put(uuid, disp);
             }
         }
 
         /* --- right click: campfire placement, then crisp activation --- */
-        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGH)
         public void onRightClick(PlayerInteractEvent e) {
-            if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-            if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
+            if (!Bliss.isPrimaryRightClick(e)) return;
             Player p = e.getPlayer();
             if (Bliss.isDisabled(p)) return;
             ItemStack held = p.getInventory().getItemInMainHand();
@@ -1155,7 +1175,7 @@ public class FireGemFeature implements Feature {
 
             Location loc2 = loc.clone().add(0, 0.2, 0);
             // 14 conversion frames, 1 tick each
-            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            new org.bukkit.scheduler.BukkitRunnable() {
                 int step = 0;
 
                 @Override
@@ -1195,7 +1215,7 @@ public class FireGemFeature implements Feature {
                     if (step >= frames) {
                         cancel();
                         // 90 ring pulses, one every 5 ticks
-                        Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                        new org.bukkit.scheduler.BukkitRunnable() {
                             int ring = 0;
 
                             @Override
@@ -1224,10 +1244,10 @@ public class FireGemFeature implements Feature {
                                     Bliss.blissSetCooldown("Crisp::" + uuid, 30_000L, player);
                                 }
                             }
-                        }, 5L, 5L);
+                        }.runTaskTimer(plugin, 5L, 5L);
                     }
                 }
-            }, 1L, 1L);
+            }.runTaskTimer(plugin, 1L, 1L);
         }
 
         static String categorize(Block block) {
@@ -1248,7 +1268,7 @@ public class FireGemFeature implements Feature {
             UUID uuid = player.getUniqueId();
             double campRadius = 4;
             int growTicks = 40;
-            int taskId = Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            int taskId = new org.bukkit.scheduler.BukkitRunnable() {
                 int t = 0;
 
                 @Override
@@ -1282,7 +1302,7 @@ public class FireGemFeature implements Feature {
                         CAMP_TASKS.remove(uuid);
                     }
                 }
-            }, 1L, 1L).getTaskId();
+            }.runTaskTimer(plugin, 1L, 1L).getTaskId();
             CAMP_TASKS.put(uuid, taskId);
         }
 

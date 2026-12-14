@@ -1427,21 +1427,21 @@ public final class AstraFeature implements Feature {
          */
         @EventHandler
         public void onInteract(PlayerInteractEvent event) {
-            if (event.getHand() != EquipmentSlot.HAND) {
-                return;
-            }
             Action action = event.getAction();
             Player player = event.getPlayer();
 
             if (action == Action.LEFT_CLICK_AIR
                     || action == Action.LEFT_CLICK_BLOCK) {
+                if (event.getHand() != EquipmentSlot.HAND) {
+                    return;
+                }
                 handleLeftClickDaggers(player);
                 return;
             }
-            if (action == Action.RIGHT_CLICK_AIR
-                    || action == Action.RIGHT_CLICK_BLOCK) {
+            if (Bliss.isPrimaryRightClick(event)) {
                 Block clicked = event.getClickedBlock();
-                if (action == Action.RIGHT_CLICK_AIR && clicked == null) {
+                if (action == Action.RIGHT_CLICK_AIR && clicked == null
+                        && event.getHand() == EquipmentSlot.HAND) {
                     handleRightClickProjection(player);
                 }
                 handleRightClickDrift(player);
@@ -1487,6 +1487,7 @@ public final class AstraFeature implements Feature {
                 Vars.setTemp("-daggersBossBarProgress::" + uuid, 100);
                 player.showBossBar(bar);
                 Vars.setTemp("-daggerAmount::" + uuid, 5);
+                Vars.setTemp("-daggercooldown::" + uuid, false);
                 Vars.setTemp("-Daggering", player);
                 Vars.setTemp("-Daggers::" + uuid, true);
                 addUniqueToTempList("-AstraDaggerPlayers::*", player);
@@ -1494,7 +1495,7 @@ public final class AstraFeature implements Feature {
                     Vars.setTemp("-ShotDagger" + i + "::" + uuid, false);
                     spawnDaggerDisplayStand(player, i);
                 }
-            } else if (Boolean.FALSE.equals(
+            } else if (!Boolean.TRUE.equals(
                     Vars.getTemp("-daggercooldown::" + uuid))) {
                 player.playSound(player.getLocation(),
                         "item.trident.throw", 1f, 1f);
@@ -1844,7 +1845,7 @@ public final class AstraFeature implements Feature {
                 if (e == 4) {
                     Bliss.blissSetCooldown(key, Bliss.toMilliseconds(3, 45), player);
                 }
-                if (e == 5) {
+                if (e >= 5) {
                     Bliss.blissSetCooldown(key, Bliss.toMilliseconds(2, 30), player);
                 }
                 if (Bliss.isGoldGem(held)) {

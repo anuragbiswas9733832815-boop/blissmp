@@ -1,6 +1,7 @@
 package com.blissmp.managers;
 
 import com.blissmp.BlissMP;
+import com.blissmp.storage.VariableDatabase;
 import com.blissmp.utils.Text;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -10,11 +11,11 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Skript-compatible variable API.
@@ -27,7 +28,7 @@ import java.util.UUID;
 public final class Vars {
 
     private static BlissMP plugin;
-    private static final Map<String, Object> temporary = new HashMap<>();
+    private static final Map<String, Object> temporary = new ConcurrentHashMap<>();
 
     private Vars() {
     }
@@ -41,18 +42,30 @@ public final class Vars {
     // ------------------------------------------------------------------
 
     public static Object get(String path) {
+        if (plugin == null || plugin.getVariables() == null) {
+            return null;
+        }
         return plugin.getVariables().get(path);
     }
 
     public static boolean isSet(String path) {
+        if (plugin == null || plugin.getVariables() == null) {
+            return false;
+        }
         return plugin.getVariables().isSet(path);
     }
 
     public static void set(String path, Object value) {
+        if (plugin == null || plugin.getVariables() == null) {
+            return;
+        }
         plugin.getVariables().set(path, value);
     }
 
     public static void delete(String path) {
+        if (plugin == null || plugin.getVariables() == null) {
+            return;
+        }
         plugin.getVariables().delete(path);
     }
 
@@ -99,6 +112,9 @@ public final class Vars {
      * loop-index order (numeric-aware) — the ids behind {@code loop {x::*}}.
      */
     public static List<String> childKeys(String listPath) {
+        if (plugin == null || plugin.getVariables() == null) {
+            return List.of();
+        }
         String prefix = listPath.endsWith("::*")
                 ? listPath.substring(0, listPath.length() - 1)
                 : listPath;
@@ -112,11 +128,11 @@ public final class Vars {
             }
         }
         keys.sort((a, b) -> {
-            boolean numeric = a.chars().allMatch(Character::isDigit)
+            boolean numeric = !a.isEmpty() && !b.isEmpty()
+                    && a.chars().allMatch(Character::isDigit)
                     && b.chars().allMatch(Character::isDigit);
-            if (numeric && !a.isEmpty() && !b.isEmpty()) {
-                return Integer.compare(Integer.parseInt(a),
-                        Integer.parseInt(b));
+            if (numeric) {
+                return VariableDatabase.compareNumericStrings(a, b);
             }
             return a.compareTo(b);
         });
@@ -181,7 +197,10 @@ public final class Vars {
             }
             if (value instanceof List<?> list) {
                 for (int i = 0; i < list.size(); i++) {
-                    temporary.put(prefix + (i + 1), list.get(i));
+                    Object entry = list.get(i);
+                    if (entry != null) {
+                        temporary.put(prefix + (i + 1), entry);
+                    }
                 }
                 return;
             }
@@ -226,16 +245,20 @@ public final class Vars {
         childKeys.sort((a, b) -> {
             String sa = a.substring(prefix.length());
             String sb = b.substring(prefix.length());
-            boolean numeric = sa.chars().allMatch(Character::isDigit)
+            boolean numeric = !sa.isEmpty() && !sb.isEmpty()
+                    && sa.chars().allMatch(Character::isDigit)
                     && sb.chars().allMatch(Character::isDigit);
-            if (numeric && !sa.isEmpty() && !sb.isEmpty()) {
-                return Integer.compare(Integer.parseInt(sa), Integer.parseInt(sb));
+            if (numeric) {
+                return VariableDatabase.compareNumericStrings(sa, sb);
             }
             return sa.compareTo(sb);
         });
         List<Object> values = new ArrayList<>(childKeys.size());
         for (String childKey : childKeys) {
-            values.add(temporary.get(childKey));
+            Object val = temporary.get(childKey);
+            if (val != null) {
+                values.add(val);
+            }
         }
         return values;
     }
@@ -274,11 +297,11 @@ public final class Vars {
             }
         }
         keys.sort((a, b) -> {
-            boolean numeric = a.chars().allMatch(Character::isDigit)
+            boolean numeric = !a.isEmpty() && !b.isEmpty()
+                    && a.chars().allMatch(Character::isDigit)
                     && b.chars().allMatch(Character::isDigit);
-            if (numeric && !a.isEmpty() && !b.isEmpty()) {
-                return Integer.compare(Integer.parseInt(a),
-                        Integer.parseInt(b));
+            if (numeric) {
+                return VariableDatabase.compareNumericStrings(a, b);
             }
             return a.compareTo(b);
         });

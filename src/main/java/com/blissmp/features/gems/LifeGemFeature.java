@@ -22,6 +22,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageEvent;
@@ -75,6 +76,8 @@ public class LifeGemFeature implements Feature {
 
     static final Color LIFE_PINK = Color.fromRGB(254, 4, 180);
     static final Color LIFE_DEEP = Color.fromRGB(255, 20, 147);
+    private Listener listener;
+    private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
     @Override
     public String name() {
@@ -84,10 +87,11 @@ public class LifeGemFeature implements Feature {
     @Override
     public void enable(BlissMP p) {
         plugin = p;
-        Bukkit.getPluginManager().registerEvents(new Handler(), plugin);
+        listener = new Handler();
+        Bukkit.getPluginManager().registerEvents(listener, plugin);
 
         // every 1 tick: Heart Drainer zone application
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (DRAINER_PLAYERS.isEmpty()) return;
             for (UUID owner : List.copyOf(DRAINER_PLAYERS)) {
                 Player drainerOwner = Bukkit.getPlayer(owner);
@@ -125,10 +129,10 @@ public class LifeGemFeature implements Feature {
                     loop.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>Your heart count has been reduced by <##FE04B4>2 hearts <##B8FFFB>for <##FE04B4>20 seconds."));
                 }
             }
-        }, 1L, 1L);
+        }, 1L, 1L));
 
         // every 1 second: drainer affected expiry (20s)
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (DRAINER_AFFECTED.isEmpty()) return;
             for (UUID uuid : List.copyOf(DRAINER_AFFECTED)) {
                 Player affected = Bukkit.getPlayer(uuid);
@@ -149,10 +153,10 @@ public class LifeGemFeature implements Feature {
                     DRAINER_AFFECTED.remove(uuid);
                 }
             }
-        }, 20L, 20L);
+        }, 20L, 20L));
 
         // every 1 tick: Heart Precinct drain expiry (30s)
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (PRECINCT_DRAIN_PLAYERS.isEmpty()) return;
             for (UUID uuid : List.copyOf(PRECINCT_DRAIN_PLAYERS)) {
                 Player affected = Bukkit.getPlayer(uuid);
@@ -172,10 +176,10 @@ public class LifeGemFeature implements Feature {
                     PRECINCT_DRAIN_PLAYERS.remove(uuid);
                 }
             }
-        }, 1L, 1L);
+        }, 1L, 1L));
 
         // every 5 seconds: reset max health for players with no locks/deltas
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player loop : Bukkit.getOnlinePlayers()) {
                 UUID uuid = loop.getUniqueId();
                 if (Boolean.TRUE.equals(Vars.get("HeartLocked::" + uuid))) continue;
@@ -189,10 +193,10 @@ public class LifeGemFeature implements Feature {
                     setMaxHealthHearts(loop, base);
                 }
             }
-        }, 100L, 100L);
+        }, 100L, 100L));
 
         // every 2 ticks: Life Circle candidate assignment/diffing
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             List<UUID> previous = List.copyOf(CIRCLE_AFFECTED);
             CIRCLE_CANDIDATES.clear();
             for (UUID old : previous) {
@@ -230,10 +234,10 @@ public class LifeGemFeature implements Feature {
                 Player vp = Bukkit.getPlayer(v);
                 if (vp != null && vp.isOnline()) CIRCLE_AFFECTED.add(v);
             }
-        }, 2L, 2L);
+        }, 2L, 2L));
 
         // every 1 tick: Heart Lock expiry (20s) + line visual (first 2s)
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (LOCK_PLAYERS.isEmpty()) return;
             for (UUID uuid : List.copyOf(LOCK_PLAYERS)) {
                 Player locked = Bukkit.getPlayer(uuid);
@@ -267,11 +271,19 @@ public class LifeGemFeature implements Feature {
                     }
                 }
             }
-        }, 1L, 1L);
+        }, 1L, 1L));
     }
 
     @Override
     public void disable() {
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+        for (org.bukkit.scheduler.BukkitTask t : scheduledTasks) {
+            if (t != null && !t.isCancelled()) t.cancel();
+        }
+        scheduledTasks.clear();
         DRAINER_PLAYERS.clear();
         DRAINER_AFFECTED.clear();
         LOCK_PLAYERS.clear();
@@ -508,13 +520,16 @@ public class LifeGemFeature implements Feature {
     /** LifeHeartLockLine — dust line between caster and locked player. */
     static void lifeHeartLockLine(Player p, Player v) {
         if (!p.isOnline() || !v.isOnline()) return;
+        if (!p.getWorld().equals(v.getWorld())) return;
         org.bukkit.Location start = p.getEyeLocation().subtract(0, 0.7, 0);
         org.bukkit.Location end = v.getEyeLocation().subtract(0, 0.7, 0);
         double distance = start.distance(end);
         if (distance <= 0.1) return;
-        Vector direction = v.getEyeLocation().toVector().subtract(p.getEyeLocation().toVector());
-        direction.normalize().multiply(0.1);
+        Vector direction = Bliss.safeNormalize(
+                v.getEyeLocation().toVector().subtract(p.getEyeLocation().toVector())).multiply(0.1);
+        if (direction.lengthSquared() <= 1.0e-12) return;
         for (Player viewer : Bukkit.getOnlinePlayers()) {
+            if (!viewer.getWorld().equals(start.getWorld())) continue;
             String lvl = particleLevel(viewer);
             if (lvl.equals("none")) continue;
             org.bukkit.Location step = start.clone();
@@ -537,7 +552,7 @@ public class LifeGemFeature implements Feature {
     static final class Handler implements Listener {
 
         /* --- LMB: Heart Drainer --- */
-        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGH)
         public void onLeftClick(PlayerInteractEvent e) {
             if (e.getAction() != Action.LEFT_CLICK_AIR && e.getAction() != Action.LEFT_CLICK_BLOCK) return;
             if (e.getHand() != EquipmentSlot.HAND) return;
@@ -557,7 +572,7 @@ public class LifeGemFeature implements Feature {
                         + Bliss.getCooldownSeconds(key) + "s"));
                 return;
             }
-            int energy = Bliss.getEnergy(held);
+            int energy = Bliss.energyOrZero(held);
             double num;
             if (Bliss.isGoldGem(held)) { Bliss.blissSetCooldown(key, ms(2, 0), p); num = 3; }
             else if (energy > 4) { Bliss.blissSetCooldown(key, ms(2, 0), p); num = 3; }
@@ -576,7 +591,7 @@ public class LifeGemFeature implements Feature {
             int total = (int) (num + num);
             org.bukkit.Location loc = p.getLocation();
             // (2num - 1) expanding circles, 1 tick apart, then LifeCirclelast
-            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            new org.bukkit.scheduler.BukkitRunnable() {
                 int step = 0;
                 double s = 1;
 
@@ -596,12 +611,12 @@ public class LifeGemFeature implements Feature {
                         });
                     }
                 }
-            }, 1L, 1L);
+            }.runTaskTimer(plugin, 1L, 1L);
         }
 
         /** LifeCirclelast — 7 circles, 0.3s apart. */
         static void lifeCircleLast(double s, org.bukkit.Location loc, Runnable done) {
-            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            new org.bukkit.scheduler.BukkitRunnable() {
                 int i = 0;
 
                 @Override
@@ -611,11 +626,9 @@ public class LifeGemFeature implements Feature {
                     if (i >= 7) {
                         cancel();
                         if (done != null) done.run();
-                    } else {
-                        Bukkit.getScheduler().runTaskLater(plugin, this, 6L);
                     }
                 }
-            }, 6L, 6L);
+            }.runTaskTimer(plugin, 6L, 6L);
         }
 
         static long ms(int min, int sec) {
@@ -749,6 +762,7 @@ public class LifeGemFeature implements Feature {
             }
             if (!Bliss.gemNotBroken(held)) return;
             Entity victim = e.getRightClicked();
+            Vars.setTemp("-LifePrecinctTick::" + p.getUniqueId(), Bukkit.getCurrentTick());
             if (!(victim instanceof Player target)) {
                 p.sendMessage(Text.mm("<##FFD773>\ud83d\udd2e <##FFE4AB>This ability requires a player target!"));
                 return;
@@ -768,7 +782,7 @@ public class LifeGemFeature implements Feature {
                 }
                 return;
             }
-            int energy = Bliss.getEnergy(held);
+            int energy = Bliss.energyOrZero(held);
             long cd = Bliss.isGoldGem(held) || energy > 4 || energy == 4 ? ms(3, 0)
                     : energy == 3 ? ms(3, 10)
                     : energy == 2 ? ms(3, 20) : ms(3, 35);
@@ -784,7 +798,8 @@ public class LifeGemFeature implements Feature {
             for (Player loop : Bukkit.getOnlinePlayers()) {
                 boolean apply = false;
                 if (loop.getUniqueId().equals(puuid)) apply = true;
-                else if (loop.getLocation().distance(target.getLocation()) <= 3
+                else if (loop.getWorld().equals(target.getWorld())
+                        && loop.getLocation().distance(target.getLocation()) <= 3
                         && Bliss.isTrusted(p, loop)) apply = true;
                 if (!apply) continue;
                 UUID luuid = loop.getUniqueId();
@@ -809,7 +824,7 @@ public class LifeGemFeature implements Feature {
 
             // 12 expanding visuals then a final ring
             Entity finalTarget = target;
-            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            new org.bukkit.scheduler.BukkitRunnable() {
                 int frame = 1;
 
                 @Override
@@ -822,31 +837,29 @@ public class LifeGemFeature implements Feature {
                         lifeCircleRealLast(3, finalTarget);
                     }
                 }
-            }, 1L, 1L);
+            }.runTaskTimer(plugin, 1L, 1L);
         }
 
         /* --- RMB: Life Circle (no target), bonemeal, Vitality Vortex double-click --- */
-        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGH)
         public void onRightClick(PlayerInteractEvent e) {
-            if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-            if (e.getHand() != EquipmentSlot.HAND) return;
+            if (!Bliss.isPrimaryRightClick(e)) return;
             Player p = e.getPlayer();
             if (Bliss.isDisabled(p)) return;
             UUID uuid = p.getUniqueId();
 
-            // guard: `clicked entity is set → stop` (raytraced entity)
-            Entity traceEntity = p.getTargetEntity(5, false);
-            if (traceEntity != null) return;
-
             ItemStack held = p.getInventory().getItemInMainHand();
             ItemStack off = p.getInventory().getItemInOffHand();
 
-            // 1) Life Circle (tier 2 held, no entity target)
-            if (Bliss.isWieldingGemOrGold(held, "life") && Bliss.getTier(held) == 2
+            // 1) Life Circle (tier 2 held, not right-clicking an entity via Precinct)
+            Object precinctTick = Vars.getTemp("-LifePrecinctTick::" + uuid);
+            boolean precinctHandled = precinctTick instanceof Integer pt
+                    && pt == Bukkit.getCurrentTick();
+            if (!precinctHandled && Bliss.isWieldingGemOrGold(held, "life") && Bliss.getTier(held) == 2
                     && Bliss.gemNotBroken(held)) {
                 String key = "LifeCircle::" + uuid;
                 if (Bliss.canUsePower(key)) {
-                    int energy = Bliss.getEnergy(held);
+                    int energy = Bliss.energyOrZero(held);
                     long cd = Bliss.isGoldGem(held) || energy > 4 || energy == 4 ? ms(3, 0)
                             : energy == 3 ? ms(3, 10)
                             : energy == 2 ? ms(3, 20) : ms(3, 35);
@@ -882,7 +895,7 @@ public class LifeGemFeature implements Feature {
 
             // 2) Bonemeal: bare conditions chained — clicked block not terrain AND sneaking
             if (Bliss.isWieldingGemOrGold(off, "life")
-                    && (Bliss.isGoldGem(off) || Bliss.getEnergy(off) > 1)
+                    && (Bliss.isGoldGem(off) || Bliss.energyOrZero(off) > 1)
                     && e.getClickedBlock() != null) {
                 Material cm = e.getClickedBlock().getType();
                 boolean notTerrain = cm != Material.GRASS_BLOCK && cm != Material.SAND
@@ -909,7 +922,7 @@ public class LifeGemFeature implements Feature {
         /** 12-iteration Life Circle pulse: armor repair + circles, ~51t each. */
         void startLifeCircleLoop(Player p, double num) {
             UUID uuid = p.getUniqueId();
-            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            new org.bukkit.scheduler.BukkitRunnable() {
                 int tick = 0;
 
                 @Override
@@ -937,7 +950,7 @@ public class LifeGemFeature implements Feature {
                     }
                     tick++;
                 }
-            }, 1L, 1L);
+            }.runTaskTimer(plugin, 1L, 1L);
         }
 
         static void repairArmor(Player p) {
@@ -1047,7 +1060,7 @@ public class LifeGemFeature implements Feature {
             }
 
             org.bukkit.Location loc2 = loc.clone().add(0, 0.3, 0);
-            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            new org.bukkit.scheduler.BukkitRunnable() {
                 int frame = 0;
 
                 @Override
@@ -1060,7 +1073,6 @@ public class LifeGemFeature implements Feature {
                             if (c == null) continue;
                             switch (c) {
                                 case "plant" -> {
-                                    legacySet(block, 2, true);
                                     block.setType(Material.DEAD_TUBE_CORAL_FAN);
                                     BlockData data = block.getBlockData();
                                     if (data instanceof Waterlogged wl) {
@@ -1068,31 +1080,32 @@ public class LifeGemFeature implements Feature {
                                         ((Waterlogged) clone).setWaterlogged(false);
                                         block.setBlockData(clone, false);
                                     }
+                                    legacySet(block, 2, true);
                                     p.addPotionEffect(new PotionEffect(
                                             PotionEffectType.REGENERATION, 20, 1, false, false, true));
                                 }
                                 case "upper" -> block.setType(Material.AIR);
                                 case "leaves" -> {
-                                    legacySet(block, 3, true);
                                     List<Material> opts = List.of(Material.TUFF,
                                             Material.DEAD_TUBE_CORAL_BLOCK, Material.DEAD_BUBBLE_CORAL_BLOCK);
                                     block.setType(opts.get(ThreadLocalRandom.current().nextInt(opts.size())));
+                                    legacySet(block, 3, true);
                                     p.addPotionEffect(new PotionEffect(
                                             PotionEffectType.ABSORPTION, 1800, 1, false, false, true));
                                 }
                                 case "wood" -> {
-                                    legacySet(block, 2, true);
                                     block.setType(Material.ACACIA_LOG);
+                                    legacySet(block, 2, true);
                                     p.addPotionEffect(new PotionEffect(
                                             PotionEffectType.RESISTANCE, 20, 0, false, false, true));
                                 }
                                 case "terrain" -> {
-                                    Vars.setTemp(FireGemFeature.unbreakableKey(block), true);
                                     List<Material> opts = List.of(Material.TUFF,
                                             Material.DEAD_TUBE_CORAL_BLOCK, Material.DEAD_BUBBLE_CORAL_BLOCK,
                                             Material.DEAD_BRAIN_CORAL_BLOCK, Material.DEAD_FIRE_CORAL_BLOCK,
                                             Material.DEAD_HORN_CORAL_BLOCK);
                                     block.setType(opts.get(ThreadLocalRandom.current().nextInt(opts.size())));
+                                    Vars.setTemp(FireGemFeature.unbreakableKey(block), true);
                                 }
                                 case "water" -> block.setType(Material.AIR);
                                 default -> { }
@@ -1109,7 +1122,7 @@ public class LifeGemFeature implements Feature {
                         runAfterFrames(p, uuid, loc2, circleRadius, waterScan, changed, origData);
                     }
                 }
-            }, 1L, 1L);
+            }.runTaskTimer(plugin, 1L, 1L);
         }
 
         static String blockKey(Block b) {
@@ -1146,7 +1159,7 @@ public class LifeGemFeature implements Feature {
                                    List<org.bukkit.Location> changed,
                                    Map<String, BlockData> origData) {
             lifeVortexCompleteCircle(circleRadius, loc2);
-            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            new org.bukkit.scheduler.BukkitRunnable() {
                 int i = 0;
 
                 @Override
@@ -1170,18 +1183,19 @@ public class LifeGemFeature implements Feature {
                         }
                         Vars.setTemp("-lifeActive", false);
                         for (org.bukkit.Location blockLoc : changed) {
-                            BlockData data = origData.get(blockKey(blockLoc.getBlock()));
-                            if (data != null) blockLoc.getBlock().setBlockData(data, false);
-                            Vars.setTemp(FireGemFeature.unbreakableKey(blockLoc.getBlock()), false);
-                            Vars.deleteTemp("-unbreakable2::" + FireGemFeature.blockString(blockLoc.getBlock()));
-                            Vars.deleteTemp("-unbreakable3::" + FireGemFeature.blockString(blockLoc.getBlock()));
+                            Block b = blockLoc.getBlock();
+                            Vars.setTemp(FireGemFeature.unbreakableKey(b), false);
+                            Vars.deleteTemp("-unbreakable2::" + FireGemFeature.blockString(b));
+                            Vars.deleteTemp("-unbreakable3::" + FireGemFeature.blockString(b));
+                            BlockData data = origData.get(blockKey(b));
+                            if (data != null) b.setBlockData(data, false);
                         }
                         Vars.deleteTemp("-lifeActive");
                         Vars.deleteTemp("-LifeVortexCasting::" + uuid);
                         Bliss.blissSetCooldown("Vitality::" + uuid, 31_000L, p);
                     }
                 }
-            }, 2L, 2L);
+            }.runTaskTimer(plugin, 2L, 2L);
         }
 
         /* --- on damage: circle regen when dealing damage --- */
@@ -1208,7 +1222,7 @@ public class LifeGemFeature implements Feature {
             if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + vuuid))) return;
             String key = "HeartLock::" + attacker.getUniqueId();
             if (!Bliss.canUsePower(key)) return;
-            int energy = Bliss.getEnergy(held);
+            int energy = Bliss.energyOrZero(held);
             if (Bliss.isGoldGem(held) || energy > 4) Bliss.blissSetCooldown(key, ms(2, 0), attacker);
             else if (energy == 4) Bliss.blissSetCooldown(key, ms(2, 10), attacker);
             else if (energy == 3) Bliss.blissSetCooldown(key, ms(2, 20), attacker);
@@ -1247,7 +1261,7 @@ public class LifeGemFeature implements Feature {
             ItemStack off = attacker.getInventory().getItemInOffHand();
             if (!Bliss.isWieldingGemOrGold(off, "life")) return;
             if (!isUndead(e.getEntity())) return;
-            int energy = Bliss.getEnergy(off);
+            int energy = Bliss.energyOrZero(off);
             if (energy <= 4) return;
             e.getEntity().getWorld().spawnParticle(Particle.DUST,
                     e.getEntity().getLocation().add(0, 1, 0), 10,
@@ -1275,12 +1289,14 @@ public class LifeGemFeature implements Feature {
             if (Bliss.isDisabled(victim)) return;
             if (e.getCause() != EntityDamageEvent.DamageCause.WITHER) return;
             ItemStack off = victim.getInventory().getItemInOffHand();
-            if (Bliss.isWieldingGemOrGold(off, "life") && Bliss.getEnergy(off) > 3) {
+            if (Bliss.isWieldingGemOrGold(off, "life")
+                    && (Bliss.isGoldGem(off) || Bliss.energyOrZero(off) > 3)) {
                 e.setCancelled(true);
                 return;
             }
             ItemStack held = victim.getInventory().getItemInMainHand();
-            if (Bliss.isWieldingGemOrGold(held, "life") && Bliss.getEnergy(held) > 3) {
+            if (Bliss.isWieldingGemOrGold(held, "life")
+                    && (Bliss.isGoldGem(held) || Bliss.energyOrZero(held) > 3)) {
                 e.setCancelled(true);
             }
         }
@@ -1295,7 +1311,7 @@ public class LifeGemFeature implements Feature {
             boolean enchanted = item == Material.ENCHANTED_GOLDEN_APPLE;
             ItemStack off = p.getInventory().getItemInOffHand();
             boolean gem = Bliss.isWieldingGemOrGold(off, "life")
-                    && (Bliss.isGoldGem(off) || Bliss.getEnergy(off) > 2);
+                    && (Bliss.isGoldGem(off) || Bliss.energyOrZero(off) > 2);
             if (!gem) return;
 
             if (!golden && !enchanted) {

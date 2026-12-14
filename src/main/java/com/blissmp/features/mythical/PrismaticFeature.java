@@ -965,7 +965,7 @@ public final class PrismaticFeature implements Feature {
         }
 
         /** Attacking without enough charge — sweep sound. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onAttackSound(EntityDamageByEntityEvent event) {
             if (!(event.getDamager() instanceof Player attacker)) {
                 return;
@@ -980,7 +980,7 @@ public final class PrismaticFeature implements Feature {
         }
 
         /** Taking a hit while parrying — perfect window or durability. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onDamaged(EntityDamageEvent event) {
             if (!(event.getEntity() instanceof Player victim)) {
                 return;

@@ -86,7 +86,10 @@ public final class VariableDatabase {
                 String raw = rs.getString(2);
                 try {
                     Object value = yaml.load(raw);
-                    cache.put(key, fromPortable(value));
+                    Object rehydrated = fromPortable(value);
+                    if (rehydrated != null) {
+                        cache.put(key, rehydrated);
+                    }
                 } catch (Exception ex) {
                     plugin.getLogger().warning("Corrupted variable '" + key + "' skipped: "
                             + ex.getMessage());
@@ -121,8 +124,11 @@ public final class VariableDatabase {
             }
             if (value instanceof List<?> list) {
                 for (int i = 0; i < list.size(); i++) {
-                    cache.put(prefix + (i + 1), list.get(i));
-                    dirty.add(prefix + (i + 1));
+                    Object entry = list.get(i);
+                    if (entry != null) {
+                        cache.put(prefix + (i + 1), entry);
+                        dirty.add(prefix + (i + 1));
+                    }
                 }
                 return;
             }
@@ -202,13 +208,40 @@ public final class VariableDatabase {
             }
         }
         if (allNumeric) {
-            childKeys.sort((a, b) -> Integer.compare(
-                    Integer.parseInt(a.substring(prefix.length())),
-                    Integer.parseInt(b.substring(prefix.length()))));
+            childKeys.sort((a, b) -> compareNumericStrings(
+                    a.substring(prefix.length()),
+                    b.substring(prefix.length())));
         } else {
             childKeys.sort((a, b) -> a.substring(prefix.length())
                     .compareTo(b.substring(prefix.length())));
         }
+    }
+
+    /** Overflow-safe numeric string comparator (handles arbitrary digit lengths). */
+    public static int compareNumericStrings(String a, String b) {
+        if (a == null && b == null) return 0;
+        if (a == null) return -1;
+        if (b == null) return 1;
+        int ia = 0;
+        while (ia < a.length() - 1 && a.charAt(ia) == '0') {
+            ia++;
+        }
+        int ib = 0;
+        while (ib < b.length() - 1 && b.charAt(ib) == '0') {
+            ib++;
+        }
+        int lenA = a.length() - ia;
+        int lenB = b.length() - ib;
+        if (lenA != lenB) {
+            return Integer.compare(lenA, lenB);
+        }
+        for (int i = 0; i < lenA; i++) {
+            int cmp = Character.compare(a.charAt(ia + i), b.charAt(ib + i));
+            if (cmp != 0) {
+                return cmp;
+            }
+        }
+        return Integer.compare(a.length(), b.length());
     }
 
     private static boolean isDigits(String text) {
@@ -233,7 +266,15 @@ public final class VariableDatabase {
 
     /** Persists all pending changes. Must be called from an async thread (or on shutdown). */
     public synchronized void flush() {
-        if (closed.get() || dirty.isEmpty() || connection == null) {
+        if (closed.get()) {
+            return;
+        }
+        flushInternal();
+    }
+
+    /** Unconditional flush used by both {@link #flush()} and {@link #close()}. */
+    private synchronized void flushInternal() {
+        if (dirty.isEmpty() || connection == null) {
             return;
         }
         List<String> keys = new ArrayList<>(dirty);
@@ -250,8 +291,16 @@ public final class VariableDatabase {
                         del.setString(1, key);
                         del.addBatch();
                     } else {
+                        String dumped;
+                        try {
+                            dumped = yaml.dump(toPortable(value));
+                        } catch (Exception ex) {
+                            plugin.getLogger().warning("Skipping unserializable variable '"
+                                    + key + "': " + ex.getMessage());
+                            continue;
+                        }
                         ins.setString(1, key);
-                        ins.setString(2, yaml.dump(toPortable(value)));
+                        ins.setString(2, dumped);
                         ins.addBatch();
                     }
                 }
@@ -260,7 +309,7 @@ public final class VariableDatabase {
             }
             connection.commit();
             connection.setAutoCommit(true);
-        } catch (SQLException ex) {
+        } catch (Exception ex) {
             try {
                 connection.rollback();
                 connection.setAutoCommit(true);
@@ -287,13 +336,17 @@ public final class VariableDatabase {
         if (!closed.compareAndSet(false, true)) {
             return;
         }
-        flush();
-        if (connection != null) {
-            try {
-                connection.close();
-            } catch (SQLException ex) {
-                plugin.getLogger().severe("Failed to close variable database: "
-                        + ex.getMessage());
+        synchronized (this) {
+            flushInternal();
+            if (connection != null) {
+                try {
+                    connection.close();
+                } catch (SQLException ex) {
+                    plugin.getLogger().severe("Failed to close variable database: "
+                            + ex.getMessage());
+                } finally {
+                    connection = null;
+                }
             }
         }
     }

@@ -309,6 +309,9 @@ public final class AdvancementsFeature implements Feature {
 
         @EventHandler
         public void onRightClick(PlayerInteractEvent event) {
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
             if (event.getAction() != Action.RIGHT_CLICK_AIR
                     && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
                 return;

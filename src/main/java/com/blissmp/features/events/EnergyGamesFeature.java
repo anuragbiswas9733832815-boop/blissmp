@@ -236,17 +236,20 @@ public final class EnergyGamesFeature implements Feature {
 
     /** {@code isTracker(i)} — compass named like {@code getTracker()}. */
     private static boolean isTracker(ItemStack item) {
-        return item != null && item.getType() == Material.COMPASS
-                && item.hasItemMeta()
-                && plain(item.getItemMeta().displayName())
-                        .equals(TRACKER_NAME);
+        if (item == null || item.getType() != Material.COMPASS || !item.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta meta = item.getItemMeta();
+        return meta != null && plain(meta.displayName()).equals(TRACKER_NAME);
     }
 
     /** {@code isRuleRequest(i)} — paper named like {@code getRuleRequest()}. */
     private static boolean isRuleRequest(ItemStack item) {
-        return item != null && item.getType() == Material.PAPER
-                && item.hasItemMeta()
-                && plain(item.getItemMeta().displayName()).equals(RULE_NAME);
+        if (item == null || item.getType() != Material.PAPER || !item.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta meta = item.getItemMeta();
+        return meta != null && plain(meta.displayName()).equals(RULE_NAME);
     }
 
     /**
@@ -759,9 +762,7 @@ public final class EnergyGamesFeature implements Feature {
                     v.setVillagerLevel(5);
                 });
         Vector dir = spawnAt.getDirection();
-        Vector flat = new Vector(dir.getX(), 0, dir.getZ());
-        flat.normalize();
-        flat.multiply(0.4);
+        Vector flat = Bliss.safeNormalize(new Vector(dir.getX(), 0, dir.getZ())).multiply(0.4);
         villager.setVelocity(flat);
         // wait5 ticks → setupTrades → open merchant → wait8s → kill
         Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
@@ -816,12 +817,11 @@ public final class EnergyGamesFeature implements Feature {
             Player attacker = victim.getKiller();
             if (attacker != null && attacker != victim) {
                 ItemStack tool = attacker.getInventory().getItemInMainHand();
-                String weapon = tool.getType().isAir()
-                        || !tool.hasItemMeta()
-                        || tool.getItemMeta().displayName() == null
+                ItemMeta toolMeta = !tool.getType().isAir() && tool.hasItemMeta() ? tool.getItemMeta() : null;
+                String weapon = toolMeta == null || toolMeta.displayName() == null
                         ? tool.getType().name().toLowerCase(Locale.ROOT)
                                 .replace('_', ' ')
-                        : plain(tool.getItemMeta().displayName());
+                        : plain(toolMeta.displayName());
                 event.deathMessage(Text.mm("&f" + victim.getName()
                         + " was slain by " + attacker.getName()
                         + " using [" + weapon + "&f]"));

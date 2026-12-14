@@ -61,6 +61,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -199,7 +200,7 @@ public final class FluxFeature implements Feature {
         if (w == null) {
             return;
         }
-        w.playSound(Sound.sound(Key.key("minecraft:" + key),
+        w.playSound(Sound.sound(Bliss.soundKey(key),
                 Sound.Source.MASTER, vol, pitch), loc.getX(), loc.getY(), loc.getZ());
     }
 
@@ -1571,16 +1572,16 @@ public final class FluxFeature implements Feature {
                 String aId = attacker.getUniqueId().toString();
                 double cnt = Vars.getTempDouble("-KinOvMAINCOUNTER::" + aId, 0.0);
                 double mult = 0.0;
-                if (cnt >= 3.0 && cnt <= 6.0) {
-                    mult = 1.1;
-                } else if (cnt >= 6.0 && cnt <= 9.0) {
-                    mult = 1.2;
-                } else if (cnt >= 9.0 && cnt <= 12.0) {
-                    mult = 1.3;
-                } else if (cnt >= 12.0 && cnt <= 15.0) {
-                    mult = 1.4;
-                } else if (cnt == 15.0) {
+                if (cnt >= 15.0) {
                     mult = 1.5;
+                } else if (cnt >= 12.0) {
+                    mult = 1.4;
+                } else if (cnt >= 9.0) {
+                    mult = 1.3;
+                } else if (cnt >= 6.0) {
+                    mult = 1.2;
+                } else if (cnt >= 3.0) {
+                    mult = 1.1;
                 }
                 if (mult > 0.0) {
                     event.setDamage(event.getDamage() * mult);
@@ -1614,7 +1615,8 @@ public final class FluxFeature implements Feature {
                     vp.setWalkSpeed(0.2f);
                 }
                 ItemStack off = meleeAttacker.getInventory().getItemInOffHand();
-                boolean offFlux = "flux".equals(Bliss.getGem(off)) && energyOf(off) > 1;
+                boolean offFlux = Bliss.isWieldingGemOrGold(off, "flux")
+                        && (Bliss.isGoldGem(off) || energyOf(off) > 1);
                 boolean flowState = Boolean.TRUE.equals(Vars.getTemp("-FluxFlowState::" + aId));
                 if (offFlux || flowState) {
                     Vars.setTemp("-fluxDamagedTimer::" + aId, 3.0);
@@ -1742,14 +1744,14 @@ public final class FluxFeature implements Feature {
 
         @EventHandler
         public void onInteract(PlayerInteractEvent event) {
-            if (event.getHand() != EquipmentSlot.HAND) {
-                return;
-            }
             Player p = event.getPlayer();
             Action action = event.getAction();
 
             // Left-click: Energy Beam
             if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
+                if (event.getHand() != EquipmentSlot.HAND) {
+                    return;
+                }
                 if (!Bliss.isDisabled(p)) {
                     ItemStack main = p.getInventory().getItemInMainHand();
                     if (Bliss.isWieldingGemOrGold(main, "flux")
@@ -1768,7 +1770,7 @@ public final class FluxFeature implements Feature {
                 return;
             }
 
-            if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
+            if (!Bliss.isPrimaryRightClick(event)) {
                 return;
             }
 
@@ -2009,7 +2011,11 @@ public final class FluxFeature implements Feature {
                     case WITHER_SKELETON_SKULL -> charge += amt * 112047.0;
                     case NETHER_STAR -> charge += amt * 336141.0;
                     default -> {
-                        // non-watt items ignored (faithful to Skript)
+                        // Return non-watt items instead of silently deleting them
+                        Map<Integer, ItemStack> left = p.getInventory().addItem(item.clone());
+                        for (ItemStack drop : left.values()) {
+                            p.getWorld().dropItemNaturally(p.getLocation(), drop);
+                        }
                     }
                 }
             }
@@ -2137,6 +2143,7 @@ public final class FluxFeature implements Feature {
 
             Object killer = Vars.getTemp("-fluxKiller");
             if (Boolean.TRUE.equals(Vars.getTemp("-damaged::" + uuid))) {
+                Vars.deleteTemp("-damaged::" + uuid);
                 if (isInvisible(killer)) {
                     event.deathMessage(Text.mm(victim.getName() + " was obliterated by &k???"));
                 } else {
@@ -2145,6 +2152,7 @@ public final class FluxFeature implements Feature {
                 }
             }
             if (Boolean.TRUE.equals(Vars.getTemp("-ground::" + uuid))) {
+                Vars.deleteTemp("-ground::" + uuid);
                 if (isInvisible(killer)) {
                     event.deathMessage(Text.mm(victim.getName()
                             + " experienced high voltage from &k???"));

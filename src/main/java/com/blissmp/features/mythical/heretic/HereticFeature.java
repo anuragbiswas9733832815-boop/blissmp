@@ -23,6 +23,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -104,6 +105,8 @@ public final class HereticFeature implements Feature {
         return "Mythical/heretic.sk";
     }
 
+    private Listener listener;
+
     @Override
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
@@ -113,8 +116,9 @@ public final class HereticFeature implements Feature {
             initPlayerVars(p, false);
         }
 
+        this.listener = new HereticListener();
         plugin.getServer().getPluginManager().registerEvents(
-                new HereticListener(), plugin);
+                this.listener, plugin);
 
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::tick1, 1L, 1L));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::tick2, 2L, 2L));
@@ -124,6 +128,10 @@ public final class HereticFeature implements Feature {
 
     @Override
     public void disable() {
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
         for (BukkitTask t : tasks) {
             t.cancel();
         }
@@ -1497,7 +1505,7 @@ public final class HereticFeature implements Feature {
             }
         }
 
-        @EventHandler(priority = EventPriority.LOW)
+        @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
         public void onDamageModifiers(EntityDamageEvent event) {
             Entity victim = event.getEntity();
 
@@ -1583,14 +1591,16 @@ public final class HereticFeature implements Feature {
                 return;
             }
             double dmg = event.getFinalDamage();
-            if (dmg <= 0) {
+            double cap = 13.0; // 6.5 hearts * 2 HP
+            if (dmg <= cap) {
                 return;
             }
-            double cap = 13.0; // 6.5 hearts * 2 HP
-            double applied = Math.min(dmg, cap);
-            event.setCancelled(true);
-            double next = Math.max(0.0, victim.getHealth() - applied);
-            victim.setHealth(next);
+            // Scale base damage linearly so finalDamage == cap while preserving
+            // knockback, hurt iframes, absorption, Totem of Undying, and killer credit.
+            double base = event.getDamage();
+            if (base > 0.0) {
+                event.setDamage(base * (cap / dmg));
+            }
         }
 
         @EventHandler

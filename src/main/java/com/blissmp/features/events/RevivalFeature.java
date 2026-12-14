@@ -24,6 +24,7 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
@@ -36,6 +37,7 @@ import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
@@ -85,8 +87,7 @@ public class RevivalFeature implements Feature {
     }
 
     private static void soundAll(String key, float vol, float pitch) {
-        Sound snd = Sound.sound(net.kyori.adventure.key.Key.key("minecraft:" + key),
-                Sound.Source.MASTER, vol, pitch);
+        Sound snd = Sound.sound(Bliss.soundKey(key), Sound.Source.MASTER, vol, pitch);
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(snd);
         }
@@ -95,13 +96,12 @@ public class RevivalFeature implements Feature {
     private static void soundAt(Location l, String key, float vol, float pitch) {
         World w = l.getWorld();
         if (w == null) return;
-        w.playSound(Sound.sound(net.kyori.adventure.key.Key.key("minecraft:" + key),
-                Sound.Source.MASTER, vol, pitch), l.getX(), l.getY(), l.getZ());
+        w.playSound(Sound.sound(Bliss.soundKey(key), Sound.Source.MASTER, vol, pitch),
+                l.getX(), l.getY(), l.getZ());
     }
 
     private static void soundPlayer(Player p, String key, float vol, float pitch) {
-        p.playSound(Sound.sound(net.kyori.adventure.key.Key.key("minecraft:" + key),
-                Sound.Source.MASTER, vol, pitch));
+        p.playSound(Sound.sound(Bliss.soundKey(key), Sound.Source.MASTER, vol, pitch));
     }
 
     private static void console(String cmd) {
@@ -871,18 +871,22 @@ public class RevivalFeature implements Feature {
     // ==================================================================
     // Timers (revival.sk:140, 616, 987)
     // ==================================================================
+    private static final List<BukkitTask> TIMER_TASKS = new ArrayList<>();
+    private Listener listener;
+
     private static void startTimers() {
+        stopTimers();
         // every 7 seconds — placeholder glass while the pit is open
-        new BukkitRunnable() {
+        TIMER_TASKS.add(new BukkitRunnable() {
             @Override public void run() {
                 if (!boolVar("Debris") && !boolVar("Beacon")) {
                     setBlock(debrisLoc(), Material.BLACK_STAINED_GLASS);
                 }
             }
-        }.runTaskTimer(plugin(), 140L, 140L);
+        }.runTaskTimer(plugin(), 140L, 140L));
 
         // every 1 second — cooldown counters
-        new BukkitRunnable() {
+        TIMER_TASKS.add(new BukkitRunnable() {
             @Override public void run() {
                 int timer = intVar("PedestalTimer");
                 if (timer > 1) {
@@ -896,16 +900,25 @@ public class RevivalFeature implements Feature {
                     Vars.set("PedestalBreakTimer", breakTimer - 1);
                 }
             }
-        }.runTaskTimer(plugin(), 20L, 20L);
+        }.runTaskTimer(plugin(), 20L, 20L));
 
         // every 5 seconds — ambient strikes while charging
-        new BukkitRunnable() {
+        TIMER_TASKS.add(new BukkitRunnable() {
             @Override public void run() {
                 Location ped = pedestal();
                 if (ped == null || intVar("PedestalCount") <= 0) return;
                 ambientStrikes(ped, 1);
             }
-        }.runTaskTimer(plugin(), 100L, 100L);
+        }.runTaskTimer(plugin(), 100L, 100L));
+    }
+
+    private static void stopTimers() {
+        for (BukkitTask t : TIMER_TASKS) {
+            if (t != null && !t.isCancelled()) {
+                t.cancel();
+            }
+        }
+        TIMER_TASKS.clear();
     }
 
     private static void ambientStrikes(Location ped, int i) {
@@ -1396,7 +1409,8 @@ public class RevivalFeature implements Feature {
 
     @Override
     public void enable(BlissMP p) {
-        Bukkit.getPluginManager().registerEvents(new Handler(), p);
+        listener = new Handler();
+        Bukkit.getPluginManager().registerEvents(listener, p);
         p.getCommands().register(new RestorationItemsCommand(), "restoraionitems");
         p.getCommands().register(new PedestalCommand(), "pedestal");
         startTimers();
@@ -1404,7 +1418,11 @@ public class RevivalFeature implements Feature {
 
     @Override
     public void disable() {
-        // no persistent state
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+        stopTimers();
     }
 
     // ==================================================================

@@ -136,6 +136,9 @@ public final class GoldGemFeature implements Feature {
 
     /** {@code goldGemDisplayName(gem)} */
     static String goldGemDisplayName(String gem) {
+        if (gem == null) {
+            return "";
+        }
         return switch (gem) {
             case "astra" -> "<##A01FFF>&lᴀsᴛʀᴀ";
             case "wealth" -> "<##0EC912>&lᴡᴇᴀʟᴛʜ";
@@ -704,8 +707,14 @@ public final class GoldGemFeature implements Feature {
 
     private void victimAdd(Player p, String targetName) {
         String uuid = p.getUniqueId().toString();
-        org.bukkit.OfflinePlayer target =
-                Bukkit.getOfflinePlayer(targetName);
+        org.bukkit.OfflinePlayer target = Bukkit.getPlayerExact(targetName);
+        if (target == null) {
+            target = Bukkit.getOfflinePlayerIfCached(targetName);
+        }
+        if (target == null) {
+            send(p, "<##F6C500>🔮 &cPlayer &f" + targetName + " &chas never joined this server.");
+            return;
+        }
         if (target.getUniqueId().equals(p.getUniqueId())) {
             send(p, "<##F6C500>🔮 &cYou can't add yourself to your "
                     + "whitelist!");
@@ -715,7 +724,9 @@ public final class GoldGemFeature implements Feature {
                 "-VictimWhitelist::" + uuid + "::*");
         List<Object> copy = list == null ? new ArrayList<>()
                 : new ArrayList<>(list);
-        copy.add(target);
+        if (!containsOffline(copy, target.getUniqueId())) {
+            copy.add(target);
+        }
         Vars.setTemp("-VictimWhitelist::" + uuid + "::*", copy);
         send(p, "<##F6C500>🔮 &aAdded &f" + targetName + " &ato your "
                 + "harvest whitelist.");
@@ -723,19 +734,26 @@ public final class GoldGemFeature implements Feature {
 
     private void victimRemove(Player p, String targetName) {
         String uuid = p.getUniqueId().toString();
-        org.bukkit.OfflinePlayer target =
-                Bukkit.getOfflinePlayer(targetName);
+        org.bukkit.OfflinePlayer target = Bukkit.getPlayerExact(targetName);
+        if (target == null) {
+            target = Bukkit.getOfflinePlayerIfCached(targetName);
+        }
+        if (target == null) {
+            send(p, "<##F6C500>🔮 &c" + targetName
+                    + " &cis not on your whitelist.");
+            return;
+        }
+        final UUID targetId = target.getUniqueId();
         List<Object> list = Vars.getTempList(
                 "-VictimWhitelist::" + uuid + "::*");
         if (list == null
-                || !containsOffline(list, target.getUniqueId())) {
+                || !containsOffline(list, targetId)) {
             send(p, "<##F6C500>🔮 &c" + targetName
                     + " &cis not on your whitelist.");
             return;
         }
         List<Object> copy = new ArrayList<>(list);
-        copy.removeIf(entry -> sameOffline(entry,
-                target.getUniqueId()));
+        copy.removeIf(entry -> sameOffline(entry, targetId));
         Vars.setTemp("-VictimWhitelist::" + uuid + "::*", copy);
         send(p, "<##F6C500>🔮 &aRemoved &f" + targetName
                 + " &afrom your harvest whitelist.");
@@ -971,7 +989,7 @@ public final class GoldGemFeature implements Feature {
     private final class GoldListener implements Listener {
 
         /** Lethal hit → harvest the victim's unharvested gem. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onLethal(EntityDamageByEntityEvent event) {
             if (!(event.getDamager() instanceof Player attacker)) {
                 return;
@@ -1058,7 +1076,7 @@ public final class GoldGemFeature implements Feature {
         }
 
         /** Fire fragment — ignite on melee (15%). */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onFireMelee(EntityDamageByEntityEvent event) {
             if (event.getCause()
                     != EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
@@ -1150,7 +1168,7 @@ public final class GoldGemFeature implements Feature {
         }
 
         /** Life fragment — bonus vs undead (+dust), wither cancel. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onLifeDamage(EntityDamageByEntityEvent event) {
             if (event.getCause()
                     != EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
@@ -1214,7 +1232,7 @@ public final class GoldGemFeature implements Feature {
         }
 
         /** Astra fragment — phase at low chance. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onAstraPhase(EntityDamageByEntityEvent event) {
             if (!(event.getEntity() instanceof Player victim)) {
                 return;
@@ -1288,7 +1306,7 @@ public final class GoldGemFeature implements Feature {
                 return;
             }
             Vars.setTemp("-fluxShot1::" + shooter.getUniqueId(), true);
-            Vars.setTemp("-fluxShot::" + event.getProjectile(), true);
+            Vars.setTemp("-fluxShot::" + event.getProjectile().getUniqueId(), true);
         }
 
         /** Flux fragment — charged creeper cancel. */
@@ -1307,7 +1325,7 @@ public final class GoldGemFeature implements Feature {
         }
 
         /** Flux fragment — conduction stack on repeat hits. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onFluxConduction(EntityDamageByEntityEvent event) {
             if (!(event.getDamager() instanceof Player attacker)) {
                 return;

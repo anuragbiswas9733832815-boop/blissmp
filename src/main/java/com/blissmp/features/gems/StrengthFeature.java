@@ -30,6 +30,8 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -271,12 +273,15 @@ public final class StrengthFeature implements Feature {
         if (!p2.isOnline()) {
             return;
         }
-        Vector v = p2.getEyeLocation().toVector()
-                .subtract(p1.getEyeLocation().toVector());
-        if (v.lengthSquared() == 0) {
+        if (!Bliss.sameWorld(p1.getLocation(), p2.getLocation())) {
             return;
         }
-        v.normalize().multiply(0.4);
+        Vector v = p2.getEyeLocation().toVector()
+                .subtract(p1.getEyeLocation().toVector());
+        if (v.lengthSquared() <= 1.0e-12) {
+            return;
+        }
+        v = Bliss.safeNormalize(v).multiply(0.4);
         Location loc = p1.getEyeLocation().add(0, -0.7, 0);
         int steps = (int) Math.floor(
                 loc.distance(p2.getLocation()) / 0.4);
@@ -289,7 +294,8 @@ public final class StrengthFeature implements Feature {
             if (trusted != null) {
                 for (Object entry : trusted) {
                     if (entry instanceof Player trustedPlayer
-                            && trustedPlayer.isOnline()) {
+                            && trustedPlayer.isOnline()
+                            && trustedPlayer.getWorld().equals(loc.getWorld())) {
                         trustedPlayer.spawnParticle(Particle.DUST, loc, 3,
                                 0, 0, 0, 0,
                                 new Particle.DustOptions(redDust(), 1));
@@ -653,11 +659,11 @@ public final class StrengthFeature implements Feature {
                                     + "::" + vUuid, false);
                         }
                         if (iteration[0] >= 400) {
+                            Vars.deleteTemp("-StrengthFrailerActive::" + vUuid
+                                    + "::" + aUuid);
                             task[0].cancel();
                         }
                     }, 0L, 1L);
-            Vars.deleteTemp("-StrengthFrailerActive::" + vUuid + "::"
-                    + aUuid);
         } else {
             send(attacker, "<##FFD773>🔮 <##FFE4AB>You cannot cast "
                     + "negative skills on allies!");
@@ -885,6 +891,10 @@ public final class StrengthFeature implements Feature {
     }
 
     private void activateChadGroup(Player player) {
+        activateChadGroup(player, player.getTargetEntity(5));
+    }
+
+    private void activateChadGroup(Player player, Entity explicitTarget) {
         String uuid = uuidKey(player);
         ItemStack held = player.getInventory().getItemInMainHand();
         Vars.deleteTemp("-ChadCounter::" + uuid);
@@ -909,7 +919,7 @@ public final class StrengthFeature implements Feature {
             ms = 170_000;
         }
         Bliss.blissSetCooldown("ChadStrength::" + uuid, ms, player);
-        Entity target = player.getTargetEntity(5);
+        Entity target = explicitTarget != null ? explicitTarget : player.getTargetEntity(5);
         if (target == null) {
             return;
         }
@@ -1115,11 +1125,7 @@ public final class StrengthFeature implements Feature {
         /** Right click — open the bounty target picker (debounced). */
         @EventHandler
         public void onRightClick(PlayerInteractEvent event) {
-            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
-                return;
-            }
-            if (event.getAction() != Action.RIGHT_CLICK_AIR
-                    && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+            if (!Bliss.isPrimaryRightClick(event)) {
                 return;
             }
             Player player = event.getPlayer();
@@ -1209,8 +1215,8 @@ public final class StrengthFeature implements Feature {
             }
             Vars.setTemp("-Tplayer::" + uuid, parsed);
             Vars.setTemp("-BountyCounter::" + uuid, 0);
-            Inventory hopper = Bukkit.createInventory(null, 5,
-                    Text.mm(GUI_DEPOSIT));
+            Inventory hopper = Bukkit.createInventory(null,
+                    InventoryType.HOPPER, Text.mm(GUI_DEPOSIT));
             player.openInventory(hopper);
         }
 
@@ -1418,7 +1424,7 @@ public final class StrengthFeature implements Feature {
         }
 
         /** Melee hit — Frailer. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onMelee(EntityDamageByEntityEvent event) {
             if (!(event.getDamager() instanceof Player attacker)) {
                 return;
@@ -1512,9 +1518,6 @@ public final class StrengthFeature implements Feature {
         /** Splash/lingering throw blocked while Nullified. */
         @EventHandler
         public void onPotionThrow(PlayerInteractEvent event) {
-            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
-                return;
-            }
             if (event.getAction() != Action.RIGHT_CLICK_AIR
                     && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
                 return;
@@ -1534,6 +1537,33 @@ public final class StrengthFeature implements Feature {
                     || offhandType == Material.LINGERING_POTION) {
                 event.setCancelled(true);
             }
+        }
+
+        /** Right click on entity — Group Chad Strength. */
+        @EventHandler
+        public void onChadEntityClick(PlayerInteractEntityEvent event) {
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
+            Player player = event.getPlayer();
+            if (Bliss.isDisabled(player)) {
+                return;
+            }
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (!Bliss.isWieldingGemOrGold(held, "strength")) {
+                return;
+            }
+            if (Bliss.getTier(held) != 2) {
+                return;
+            }
+            if (!Bliss.canUsePower(
+                    "ChadStrength::" + uuidKey(player))) {
+                return;
+            }
+            if (!Bliss.gemNotBroken(held)) {
+                return;
+            }
+            activateChadGroup(player, event.getRightClicked());
         }
 
         /** Right click — Chad Strength (solo or group). */
@@ -1564,15 +1594,16 @@ public final class StrengthFeature implements Feature {
             if (!Bliss.gemNotBroken(held)) {
                 return;
             }
-            if (player.getTargetEntity(5) == null) {
+            Entity target = player.getTargetEntity(5);
+            if (target == null) {
                 activateChad(player);
             } else {
-                activateChadGroup(player);
+                activateChadGroup(player, target);
             }
         }
 
         /** Chad crit/amplifier hits. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onChadDamage(EntityDamageByEntityEvent event) {
             if (!(event.getDamager() instanceof Player attacker)) {
                 return;
@@ -1585,10 +1616,10 @@ public final class StrengthFeature implements Feature {
                     && Vars.getTemp("-ChadCounter::" + uuid)
                     instanceof Number counter) {
                 if (counter.intValue() < 3) {
-                    // `hit is critical` — no Bukkit API; Skript source
-                    // effect kept as a no-op
-                    Vars.setTemp("-ChadCounter::" + uuid,
-                            counter.intValue() + 1);
+                    if (event.isCritical()) {
+                        Vars.setTemp("-ChadCounter::" + uuid,
+                                counter.intValue() + 1);
+                    }
                 } else {
                     event.setDamage(event.getDamage()
                             + event.getDamage() / 2);
@@ -1599,8 +1630,10 @@ public final class StrengthFeature implements Feature {
                     && Vars.getTemp("-ChadCounter2::" + uuid)
                     instanceof Number counter2) {
                 if (counter2.intValue() < 8) {
-                    Vars.setTemp("-ChadCounter2::" + uuid,
-                            counter2.intValue() + 1);
+                    if (event.isCritical()) {
+                        Vars.setTemp("-ChadCounter2::" + uuid,
+                                counter2.intValue() + 1);
+                    }
                 } else {
                     event.setDamage(event.getDamage()
                             + event.getDamage() / 2);
@@ -1674,7 +1707,7 @@ public final class StrengthFeature implements Feature {
         }
 
         /** Bloodthorns — bonus damage at low attacker health. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onBloodthorns(EntityDamageEvent event) {
             if (!isTrue(Vars.getTemp("-strength::bloodthorns"))) {
                 return;
