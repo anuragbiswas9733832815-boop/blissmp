@@ -109,10 +109,10 @@ public class LifeGemFeature implements Feature {
                     if (loop.getUniqueId().equals(owner)) continue;
                     if (Bliss.isTrusted(drainerOwner, loop)) continue;
                     UUID luuid = loop.getUniqueId();
-                    if (Boolean.TRUE.equals(Vars.getTemp("HeartPrecinctDrain::" + luuid))) continue;
+                    if (Boolean.TRUE.equals(Vars.get("HeartPrecinctDrain::" + luuid))) continue;
                     if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + luuid))) continue;
                     if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + luuid))) continue;
-                    if (!Vars.isSet("-LifeHealthBaseMax::" + luuid)) {
+                    if (!Vars.isTempSet("-LifeHealthBaseMax::" + luuid)) {
                         Vars.setTemp("-LifeHealthBaseMax::" + luuid, lifeNormalMax(loop));
                     }
                     Vars.setTemp("-LifeHeartDrainer::" + luuid, true);
@@ -157,11 +157,11 @@ public class LifeGemFeature implements Feature {
             for (UUID uuid : List.copyOf(PRECINCT_DRAIN_PLAYERS)) {
                 Player affected = Bukkit.getPlayer(uuid);
                 if (affected == null || !affected.isOnline()) { PRECINCT_DRAIN_PLAYERS.remove(uuid); continue; }
-                if (!Boolean.TRUE.equals(Vars.getTemp("HeartPrecinctDrain::" + uuid))) {
+                if (!Boolean.TRUE.equals(Vars.get("HeartPrecinctDrain::" + uuid))) {
                     PRECINCT_DRAIN_PLAYERS.remove(uuid);
                     continue;
                 }
-                Object appliedAt = Vars.getTemp("HeartPrecinctAppliedAt::" + uuid);
+                Object appliedAt = Vars.get("HeartPrecinctAppliedAt::" + uuid);
                 if (appliedAt instanceof Instant inst
                         && !inst.plusSeconds(30).isAfter(Instant.now())) {
                     Vars.delete("HeartPrecinctDrain::" + uuid);
@@ -180,9 +180,9 @@ public class LifeGemFeature implements Feature {
                 UUID uuid = loop.getUniqueId();
                 if (Boolean.TRUE.equals(Vars.get("HeartLocked::" + uuid))) continue;
                 if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + uuid))) continue;
-                if (Boolean.TRUE.equals(Vars.getTemp("HeartPrecinctDrain::" + uuid))) continue;
+                if (Boolean.TRUE.equals(Vars.get("HeartPrecinctDrain::" + uuid))) continue;
                 if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + uuid))) continue;
-                if (Vars.isSet("-LifeHealthCircleOwner::" + uuid)) continue;
+                if (Vars.isTempSet("-LifeHealthCircleOwner::" + uuid)) continue;
                 double base = lifeNormalMax(loop);
                 Vars.setTemp("-LifeHealthBaseMax::" + uuid, base);
                 if (getMaxHealth(loop) != base) setMaxHealth(loop, base);
@@ -374,8 +374,8 @@ public class LifeGemFeature implements Feature {
                 if (victim.isOnline()) lifeRecalculateHealth(victim);
             }
         } else {
-            boolean hasDelta = Vars.isSet("-LifeHealthCircleDelta::" + vuuid);
-            boolean hasOwner = Vars.isSet("-LifeHealthCircleOwner::" + vuuid);
+            boolean hasDelta = Vars.isTempSet("-LifeHealthCircleDelta::" + vuuid);
+            boolean hasOwner = Vars.isTempSet("-LifeHealthCircleOwner::" + vuuid);
             if (hasDelta || hasOwner) {
                 Vars.deleteTemp("-LifeHealthCircleDelta::" + vuuid);
                 Vars.deleteTemp("-LifeHealthCircleOwner::" + vuuid);
@@ -688,9 +688,9 @@ public class LifeGemFeature implements Feature {
             UUID uuid = p.getUniqueId();
             if (Boolean.TRUE.equals(Vars.get("HeartLocked::" + uuid))) return;
             if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + uuid))) return;
-            if (Boolean.TRUE.equals(Vars.getTemp("HeartPrecinctDrain::" + uuid))) return;
+            if (Boolean.TRUE.equals(Vars.get("HeartPrecinctDrain::" + uuid))) return;
             if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + uuid))) return;
-            if (Vars.isSet("-LifeHealthCircleOwner::" + uuid)) return;
+            if (Vars.isTempSet("-LifeHealthCircleOwner::" + uuid)) return;
             double base = lifeNormalMax(p);
             Vars.setTemp("-LifeHealthBaseMax::" + uuid, base);
             setMaxHealth(p, base);
@@ -703,9 +703,9 @@ public class LifeGemFeature implements Feature {
             UUID uuid = p.getUniqueId();
             if (Boolean.TRUE.equals(Vars.get("HeartLocked::" + uuid))) return;
             if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + uuid))) return;
-            if (Boolean.TRUE.equals(Vars.getTemp("HeartPrecinctDrain::" + uuid))) return;
+            if (Boolean.TRUE.equals(Vars.get("HeartPrecinctDrain::" + uuid))) return;
             if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + uuid))) return;
-            if (Vars.isSet("-LifeHealthCircleOwner::" + uuid)) return;
+            if (Vars.isTempSet("-LifeHealthCircleOwner::" + uuid)) return;
             double base = lifeNormalMax(p);
             Vars.setTemp("-LifeHealthBaseMax::" + uuid, base);
             setMaxHealth(p, base);
@@ -752,7 +752,7 @@ public class LifeGemFeature implements Feature {
             Bliss.blissSetCooldown("LifeCircle::" + p.getUniqueId(), cd, p);
 
             UUID puuid = p.getUniqueId();
-            if (!Vars.isSet("-LifeHealthBaseMax::" + puuid)) {
+            if (!Vars.isTempSet("-LifeHealthBaseMax::" + puuid)) {
                 Vars.setTemp("-LifeHealthBaseMax::" + puuid, lifeNormalMax(p));
             }
             p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You have activated group &f\u2764\u2764<##FE04B4>Life Circle &r&7(Radius 3)"));

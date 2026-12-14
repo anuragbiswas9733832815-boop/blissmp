@@ -255,21 +255,21 @@ public final class RecipesFeature implements Feature {
                 case "upgrader" -> {
                     if (state.equals("ON")) {
                         Vars.set("Upgrader", true);
-                        broadcast("&e(i)&f. <##ACFF82>&lᴜᴘɢʀᴀᴅᴇʀ &erecipe is now &l&aenabled");
+                        broadcast("&e(i)&f. <##ACFF82>&lᴜᴘɢʀᴀᴅᴇʀ &erecipe is now &a&lenabled");
                         registerUpgraderRecipe();
                     } else if (state.equals("OFF")) {
                         removeRecipe("upgrader");
                         Vars.set("Upgrader", false);
-                        broadcast("&e(i)&f. <##ACFF82>&lᴜᴘɢʀᴀᴅᴇʀ &erecipe is now &l&cdisabled");
+                        broadcast("&e(i)&f. <##ACFF82>&lᴜᴘɢʀᴀᴅᴇʀ &erecipe is now &c&ldisabled");
                     }
                 }
                 case "trader" -> {
                     if (state.equals("ON")) {
                         Vars.set("Trader", true);
-                        broadcast("&e(i)&f. <##E9C2FF>&lᴛʀᴀᴅᴇʀ &erecipe is now &l&aenabled");
+                        broadcast("&e(i)&f. <##E9C2FF>&lᴛʀᴀᴅᴇʀ &erecipe is now &a&lenabled");
                         registerTraderRecipe();
                     } else if (state.equals("OFF")) {
-                        broadcast("&e(i)&f. <##E9C2FF>&lᴛʀᴀᴅᴇʀ &erecipe is now &l&cdisabled");
+                        broadcast("&e(i)&f. <##E9C2FF>&lᴛʀᴀᴅᴇʀ &erecipe is now &c&ldisabled");
                         Vars.set("Trader", false);
                         removeRecipe("trader");
                     }
@@ -277,10 +277,10 @@ public final class RecipesFeature implements Feature {
                 case "repair" -> {
                     if (state.equals("ON")) {
                         Vars.set("RepairKit", true);
-                        broadcast("&e(i)&f. &7&lʀᴇᴘᴀɪʀ ᴋɪᴛ &erecipe is now &l&aenabled");
+                        broadcast("&e(i)&f. &7&lʀᴇᴘᴀɪʀ ᴋɪᴛ &erecipe is now &a&lenabled");
                         registerRepairRecipe();
                     } else if (state.equals("OFF")) {
-                        broadcast("&e(i)&f. &7&lʀᴇᴘᴀɪʀ ᴋɪᴛ &erecipe is now &l&cdisabled");
+                        broadcast("&e(i)&f. &7&lʀᴇᴘᴀɪʀ ᴋɪᴛ &erecipe is now &c&ldisabled");
                         Vars.set("RepairKit", false);
                         removeRecipe("repairkit");
                     }

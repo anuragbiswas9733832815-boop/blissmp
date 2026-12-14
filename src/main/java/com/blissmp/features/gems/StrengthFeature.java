@@ -96,10 +96,13 @@ public final class StrengthFeature implements Feature {
         // every tick — Chad Strength smoke/dust patterns
         chadTask = plugin.getServer().getScheduler().runTaskTimer(
                 plugin, this::tickChad, 1L, 1L);
+        com.blissmp.features.BlissCoreFeature.registerBountyHunterThing(
+                StrengthFeature::bountyHunterThing);
     }
 
     @Override
     public void disable() {
+        com.blissmp.features.BlissCoreFeature.registerBountyHunterThing(null);
         if (chadTask != null) {
             chadTask.cancel();
             chadTask = null;
@@ -1673,7 +1676,7 @@ public final class StrengthFeature implements Feature {
         /** Bloodthorns — bonus damage at low attacker health. */
         @EventHandler
         public void onBloodthorns(EntityDamageEvent event) {
-            if (!isTrue(Vars.get("-strength::bloodthorns"))) {
+            if (!isTrue(Vars.getTemp("-strength::bloodthorns"))) {
                 return;
             }
             if (!(event.getEntity() instanceof Player victim)) {

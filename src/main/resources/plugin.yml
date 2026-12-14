@@ -253,6 +253,97 @@ commands:
     usage: /trust <add|remove|list> [player]
     aliases:
       - blissgems:trust
+  openwattgui:
+    description: Open the Flux Watt Deposit GUI.
+    usage: /openwattgui
+  watts:
+    description: Manage Flux watts.
+    usage: /watts [reset|add|remove|set|percent] [amount]
+    permission: op
+  startcharging:
+    description: Start charging the Flux gem.
+    usage: /startcharging
+  maxwatts:
+    description: Set Flux watts to maximum (2,000,000).
+    usage: /maxwatts
+    permission: op
+  resetwatts:
+    description: Reset Flux watts to zero.
+    usage: /resetwatts
+    permission: op
+  stopcharging:
+    description: Stop charging or overcharging the Flux gem.
+    usage: /stopcharging
+  reset-charge:
+    description: Reset Flux kinetic charge for all offline players.
+    usage: /reset-charge
+    permission: op
+  daggercooldown:
+    description: Reset Astra Phantom Dagger shot cooldown.
+    usage: /daggercooldown
+    permission: op
+  bossbot:
+    description: Spawn, remove, configure, or list Bliss boss bots.
+    usage: /bossbot <spawn|kill|setitem|list> [boss|all]
+    permission: op
+  pikaspawn:
+    description: Spawn the Pika boss bot.
+    usage: /pikaspawn
+    permission: op
+  pinityspawn:
+    description: Spawn the Pinity boss bot.
+    usage: /pinityspawn
+    permission: op
+  puppyspawn:
+    description: Spawn the Puppy boss bot.
+    usage: /puppyspawn
+    permission: op
+  wyllspawn:
+    description: Spawn the Wyll boss bot.
+    usage: /wyllspawn
+    permission: op
+  nemvevospawn:
+    description: Spawn the Nemvevo boss bot.
+    usage: /nemvevospawn
+    permission: op
+  blissguide:
+    description: Open the Bliss SMP admin guide dialog.
+    usage: /blissguide
+    aliases: [bguide, adminguide]
+    permission: op
+  blissdev:
+    description: Master Bliss SMP developer & event administration command.
+    usage: /blissdev <subcommand> [args...]
+    permission: op
+  holoss:
+    description: Toggle Honored One title transfer on death.
+    usage: /holoss <on|off>
+    permission: op
+  hofx:
+    description: Preview Honored One wing/halo/crown aura VFX.
+    usage: /hofx [player]
+    permission: op
+  assessment:
+    description: Honored One & Control Room Assessment management.
+    usage: /assessment <subcommand> [args...]
+    aliases: [ho]
+    permission: op
+  sethonored:
+    description: Assign the Honored One title to a player.
+    usage: /sethonored <player>
+    permission: op
+  delhonored:
+    description: Clear the current Honored One title.
+    usage: /delhonored
+    permission: op
+  crspawn:
+    description: Set the Control Room spawn point at your location.
+    usage: /crspawn
+    aliases: [controlroomspawn, setcrspawn]
+    permission: op
+  chain:
+    description: Switch Auratus chain render style between prog4 (links) and prog5 (particle trail).
+    usage: /chain <prog4|prog5>
 
 permissions:
   op:

@@ -1105,7 +1105,7 @@ public class WealthGemFeature implements Feature {
             upgrade(it, Enchantment.RIPTIDE, 3, 4);
             upgrade(it, Enchantment.CHANNELING, 1, 2);
             upgrade(it, Enchantment.PIERCING, 4, 5);
-            Vars.setTemp("wealthAmp::applied::" + ampId, true);
+            Vars.set("wealthAmp::applied::" + ampId, true);
         }
     }
 
@@ -1175,7 +1175,7 @@ public class WealthGemFeature implements Feature {
         pdcDelete(i, KEY_OWNER);
         pdcDelete(i, KEY_CODES);
         Vars.deleteTemp("wealthAmp::expires::" + id);
-        Vars.deleteTemp("wealthAmp::applied::" + id);
+        Vars.delete("wealthAmp::applied::" + id);
         return i;
     }
 

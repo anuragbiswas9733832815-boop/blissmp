@@ -92,7 +92,10 @@ public final class ConfigTuning {
         if (Boolean.TRUE.equals(off) || "true".equalsIgnoreCase(String.valueOf(off))) {
             return true;
         }
-        Object gem = Vars.getTemp("bcfg::gemof::" + abil);
+        Object gem = Vars.getTemp("-bcfg::gemof::" + abil);
+        if (gem == null) {
+            gem = Vars.getTemp("bcfg::gemof::" + abil);
+        }
         if (gem != null) {
             Object gemOff = Vars.get("bliss::cfg::gemoff::" + gem);
             if (Boolean.TRUE.equals(gemOff) || "true".equalsIgnoreCase(String.valueOf(gemOff))) {

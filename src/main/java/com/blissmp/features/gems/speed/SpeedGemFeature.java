@@ -5,7 +5,6 @@ import com.blissmp.Feature;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.sound.Sound;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -1955,17 +1954,17 @@ public class SpeedGemFeature implements Feature {
                     String aName = attacker != null ? attacker.getName() : "&k???";
                     if (!victimInvis) {
                         if (!attackerInvis) {
-                            ((PlayerDeathEvent) e).setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName()
-                                    + " couldn't keep up with " + aName)));
+                            ((PlayerDeathEvent) e).deathMessage(Text.parse(victim.getName()
+                                    + " couldn't keep up with " + aName));
                         } else {
-                            ((PlayerDeathEvent) e).setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName()
-                                    + " couldn't keep up with &k???")));
+                            ((PlayerDeathEvent) e).deathMessage(Text.parse(victim.getName()
+                                    + " couldn't keep up with &k???"));
                         }
                     } else {
                         if (!attackerInvis) {
-                            ((PlayerDeathEvent) e).setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm("&k??? &fcouldn't keep up with " + aName)));
+                            ((PlayerDeathEvent) e).deathMessage(Text.parse("&k??? &fcouldn't keep up with " + aName));
                         } else {
-                            ((PlayerDeathEvent) e).setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm("&k??? &fcouldn't keep up with &k???")));
+                            ((PlayerDeathEvent) e).deathMessage(Text.parse("&k??? &fcouldn't keep up with &k???"));
                         }
                     }
                 }
@@ -1977,7 +1976,7 @@ public class SpeedGemFeature implements Feature {
         public void onJoin(PlayerJoinEvent e) {
             Player p = e.getPlayer();
             String uuid = uk(p.getUniqueId());
-            Vars.set("-eatcooldown::" + uuid, false);
+            Vars.setTemp("-eatcooldown::" + uuid, false);
             tdel("-thunderHeld::" + uuid + "::*");
             tdel("-thunderTap::" + uuid + "::*");
             if (!tisset("-Clouds::" + uuid)) {

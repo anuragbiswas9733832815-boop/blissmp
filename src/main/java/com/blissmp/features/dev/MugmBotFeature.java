@@ -7,7 +7,6 @@ import com.blissmp.utils.Text;
 import io.papermc.paper.event.player.PlayerItemCooldownEvent;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.sound.Sound;
-import net.kyori.adventure.text.serializer.plain.PlainComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Color;
@@ -243,7 +242,7 @@ public class MugmBotFeature implements Feature {
         for (World w : Bukkit.getWorlds()) {
             for (LivingEntity le : w.getLivingEntities()) {
                 String name = le.customName() != null
-                        ? PlainComponentSerializer.plain().serialize(le.customName()) : "";
+                        ? Text.plain(le.customName()) : "";
                 if (name.contains(BOT_NAME)) {
                     b = le;
                     break;
@@ -263,7 +262,7 @@ public class MugmBotFeature implements Feature {
             for (World w : Bukkit.getWorlds()) {
                 for (Player p : w.getPlayers()) {
                     if (p.isOp()) {
-                        p.sendActionBar(PREFIX + "§cI Died. §fRevive me.");
+                        p.sendActionBar(Text.parse(PREFIX + "&cI Died. &fRevive me."));
                         return false;
                     }
                 }
@@ -278,9 +277,8 @@ public class MugmBotFeature implements Feature {
         ItemStack gem = new ItemStack(Material.NETHERITE_SCRAP);
         ItemMeta im = gem.getItemMeta();
         if (im != null) {
-            im.setDisplayName(PlainComponentSerializer.plain().serialize(
-                    Text.mm(PREFIX + "The UnLucky Gem")));
-            im.setLore(List.of("§7Unlucky"));
+            im.displayName(Text.parse(PREFIX + "The UnLucky Gem"));
+            im.lore(List.of(Text.parse("&7Unlucky")));
             gem.setItemMeta(im);
         }
         p.getInventory().addItem(gem);
@@ -346,7 +344,7 @@ public class MugmBotFeature implements Feature {
     private static TextDisplay spawnTag(LivingEntity b) {
         TextDisplay t = (TextDisplay) b.getWorld().spawnEntity(
                 b.getLocation().add(0, 0.5, 0), EntityType.TEXT_DISPLAY);
-        t.setText(DISPLAY_NAME + "Mugm");
+        t.text(Text.parse(DISPLAY_NAME + "Mugm"));
         t.setBillboard(Display.Billboard.CENTER);
         t.setShadowed(true);
         t.setSeeThrough(false);
@@ -383,8 +381,8 @@ public class MugmBotFeature implements Feature {
                     tag.teleport(bot.getLocation().add(0, 0.5, 0));
                     swing = false;
                 }
-                if (bot.getCustomName() != null
-                        && !PlainComponentSerializer.plain().serialize(bot.customName())
+                if (bot.customName() != null
+                        && !Text.plain(bot.customName())
                                 .equals(DISPLAY_NAME + "Mugm")) {
                     bot.customName(Text.mm(DISPLAY_NAME + "Mugm"));
                 }
@@ -425,9 +423,8 @@ public class MugmBotFeature implements Feature {
                         ItemStack gem = new ItemStack(Material.NETHERITE_SCRAP);
                         ItemMeta im = gem.getItemMeta();
                         if (im != null) {
-                            im.setDisplayName(PlainComponentSerializer.plain().serialize(
-                                    Text.mm(PREFIX + "The UnLucky Gem")));
-                            im.setLore(List.of("§7Unlucky"));
+                            im.displayName(Text.parse(PREFIX + "The UnLucky Gem"));
+                            im.lore(List.of(Text.parse("&7Unlucky")));
                             gem.setItemMeta(im);
                         }
                         p.getInventory().addItem(gem);
@@ -506,7 +503,7 @@ public class MugmBotFeature implements Feature {
         // HURT_DISPLAY entity type is unavailable in this API — flash a text marker instead
         TextDisplay hd = (TextDisplay) target.getWorld().spawnEntity(
                 target.getLocation().add(0, 1, 0), EntityType.TEXT_DISPLAY);
-        hd.setText("✖");
+        hd.text(Text.parse("✖"));
         hd.setBillboard(Display.Billboard.CENTER);
         hd.setShadowed(true);
         hd.setTeleportDuration(1);
@@ -731,7 +728,7 @@ public class MugmBotFeature implements Feature {
     private static void mgFireball(Location b, Player t) {
         TextDisplay disp = (TextDisplay) b.getWorld().spawnEntity(
                 b.clone().add(0, 2, 0), EntityType.TEXT_DISPLAY);
-        disp.setText("Fire Ball");
+        disp.text(Text.parse("Fire Ball"));
         disp.setBillboard(Display.Billboard.CENTER);
         disp.setShadowed(true);
         disp.setBackgroundColor(Color.fromARGB(150, 255, 204, 0));
@@ -1053,7 +1050,7 @@ public class MugmBotFeature implements Feature {
         ensureBot();
         if (e.getEntity() == bot) {
             for (Player p : Bukkit.getOnlinePlayers()) {
-                p.sendActionBar(PREFIX + "§cI Died. §fRevive me.");
+                p.sendActionBar(Text.parse(PREFIX + "&cI Died. &fRevive me."));
             }
             mugmClear(target);
         }

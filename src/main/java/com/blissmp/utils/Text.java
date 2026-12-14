@@ -4,6 +4,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import java.util.List;
@@ -13,29 +14,67 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Faithful re-implementation of Skript's {@code TextComponentParser} pipeline so
- * that every name/lore comparison in the original scripts keeps working.
+ * Unified Skript / legacy / MiniMessage text parser and serialiser for Paper 1.21+.
  *
- * <p>Pipeline (identical order to Skript):</p>
+ * <p>Supported colour and formatting syntaxes (freely mixable in the same string):</p>
+ * <ul>
+ *   <li>Skript double-hash hex: {@code <##RRGGBB>}</li>
+ *   <li>MiniMessage / single-hash hex: {@code <#RRGGBB>}</li>
+ *   <li>Java / Spigot shorthand hex: {@code &#RRGGBB} / {@code §#RRGGBB}</li>
+ *   <li>Bukkit legacy hex: {@code &x&R&R&G&G&B&B} / {@code §x§R§R§G§G§B§B}</li>
+ *   <li>Legacy colours &amp; formats: {@code &0}–{@code &f}, {@code &k}–{@code &o},
+ *       {@code &r} (and {@code §} equivalents)</li>
+ *   <li>Skript named two-word colours: {@code <dark red>}, {@code <light purple>}, etc.</li>
+ *   <li>Native MiniMessage tags: {@code <gradient:...>}, {@code <click:...>},
+ *       {@code <hover:...>}, {@code <font:...>}, {@code <rainbow>}, etc.</li>
+ * </ul>
+ *
+ * <p><b>Java/Paper colour semantics fixes:</b></p>
  * <ol>
- *   <li>{@code <##RRGGBB>} → {@code <#RRGGBB>} and {@code <multi word>} →
- *       {@code <multi_word>} colour tags,</li>
- *   <li>legacy {@code &x} / {@code §x} codes (including {@code &x&R&R&G&G&B&B}
- *       hex form) → MiniMessage tags,</li>
- *   <li>MiniMessage deserialisation.</li>
+ *   <li>Every colour code resets active text decorations ({@code bold}, {@code italic},
+ *       {@code underlined}, {@code strikethrough}, {@code obfuscated}) via explicit
+ *       MiniMessage negation tags — matching Minecraft/Skript legacy behaviour so
+ *       {@code &l}, {@code &k}, {@code &o}, etc. never bleed past the next colour code,
+ *       while preserving enclosing {@code <click>}/{@code <hover>}/{@code <font>} tags.</li>
+ *   <li>Parsed components default {@link TextDecoration#ITALIC} to {@code FALSE} when
+ *       unset so item display names and lore never render in Minecraft's unwanted
+ *       default italics (explicit {@code &o} / {@code <italic>} still renders italic).</li>
+ *   <li>Canonical serialisation uses flat legacy {@code §} + {@code §x§R§R§G§G§B§B}
+ *       hex format (identical to Skript's internal string checks), making
+ *       {@link #contains}, {@link #loreContains}, and item-name equality symmetric and
+ *       immune to closing-tag or {@code <!italic>} mismatches.</li>
  * </ol>
- *
- * <p>Comparisons are performed on the canonical MiniMessage serialisation of both
- * sides, which is symmetric with item construction — exactly the semantics the
- * original Skript {@code contains} checks relied on.</p>
  */
 public final class Text {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
 
-    /** {@code <##aabbcc>} double-hashtag hex tags. */
+    /**
+     * Flat legacy § serialiser with full 24-bit RGB hex ({@code §x§R§R§G§G§B§B}).
+     * Produces canonical strings matching Skript's colour/contains semantics.
+     */
+    private static final LegacyComponentSerializer LEGACY_HEX_SER =
+            LegacyComponentSerializer.builder()
+                    .character('§')
+                    .hexColors()
+                    .useUnusualXRepeatedCharacterHexFormat()
+                    .build();
+
+    /**
+     * Negates all 5 formatting decorations without closing enclosing MiniMessage
+     * interactive/font tags ({@code <click>}, {@code <hover>}, {@code <font>}).
+     */
+    private static final String RESET_DECORATIONS = "<!b><!i><!u><!st><!obf>";
+
+    /** {@code <##aabbcc>} Skript double-hashtag hex tags. */
     private static final Pattern DOUBLE_HASHTAG =
-            Pattern.compile("<(##[a-fA-F0-9]{6})>");
+            Pattern.compile("<##([a-fA-F0-9]{6})>");
+    /** {@code <#aabbcc>} single-hashtag hex tags (exact 6 hex digits; leaves gradients untouched). */
+    private static final Pattern SINGLE_HASHTAG =
+            Pattern.compile("<#([a-fA-F0-9]{6})>");
+    /** {@code &#aabbcc} / {@code §#aabbcc} shorthand hex codes. */
+    private static final Pattern AMP_HEX =
+            Pattern.compile("[&§]#([0-9A-Fa-f]{6})");
     /** {@code <two words>} potential colour names. */
     private static final Pattern TWO_WORDS =
             Pattern.compile("<([a-zA-Z]+ [a-zA-Z]+)>");
@@ -45,10 +84,8 @@ public final class Text {
     /** Standard legacy codes. */
     private static final Pattern LEGACY_CODE =
             Pattern.compile("[&§]([0-9A-Fa-fk-oK-OrR])");
-    /** Backslash escapes before tags/codes. */
-    private static final Pattern ESCAPE = Pattern.compile("(\\\\+)([&§<])");
 
-    private static final Map<Character, String> LEGACY_NAMES = Map.ofEntries(
+    private static final Map<Character, String> LEGACY_COLORS = Map.ofEntries(
             Map.entry('0', "black"), Map.entry('1', "dark_blue"),
             Map.entry('2', "dark_green"), Map.entry('3', "dark_aqua"),
             Map.entry('4', "dark_red"), Map.entry('5', "dark_purple"),
@@ -56,7 +93,9 @@ public final class Text {
             Map.entry('8', "dark_gray"), Map.entry('9', "blue"),
             Map.entry('a', "green"), Map.entry('b', "aqua"),
             Map.entry('c', "red"), Map.entry('d', "light_purple"),
-            Map.entry('e', "yellow"), Map.entry('f', "white"),
+            Map.entry('e', "yellow"), Map.entry('f', "white"));
+
+    private static final Map<Character, String> LEGACY_FORMATS = Map.ofEntries(
             Map.entry('k', "obfuscated"), Map.entry('l', "bold"),
             Map.entry('m', "strikethrough"), Map.entry('n', "underlined"),
             Map.entry('o', "italic"), Map.entry('r', "reset"));
@@ -68,18 +107,28 @@ public final class Text {
     // Parsing
     // ------------------------------------------------------------------
 
-    /** Parses Skript-style formatted text (legacy codes + hex tags + MiniMessage). */
+    /**
+     * Parses Skript-style formatted text (legacy codes + hex tags + MiniMessage)
+     * with non-italic default and legacy decoration-reset semantics.
+     */
     public static Component parse(String input) {
         if (input == null || input.isEmpty()) {
             return Component.empty();
         }
         try {
-            return MM.deserialize(reformat(input));
+            return MM.deserialize(reformat(input))
+                    .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
         } catch (RuntimeException ex) {
             // Mirrors Skript's TextComponentParser fallback: unparseable legacy
             // formatting is kept as literal text instead of failing the whole line.
-            return Component.text(input);
+            return Component.text(input)
+                    .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
         }
+    }
+
+    /** Parses formatted text for item display names and lore (alias of {@link #parse}). */
+    public static Component item(String input) {
+        return parse(input);
     }
 
     /** Parses MiniMessage input (alias of {@link #parse} — pipeline is unified). */
@@ -92,35 +141,53 @@ public final class Text {
         return parse(input);
     }
 
-    /** Reformats text exactly like Skript's {@code TextComponentParser.reformatText}. */
+    /**
+     * Reformats Skript/legacy colour codes and hex tags into MiniMessage markup
+     * with proper Minecraft decoration-reset semantics on every colour code.
+     */
     static String reformat(String text) {
         if (text.indexOf('<') != -1) {
-            text = DOUBLE_HASHTAG.matcher(text).replaceAll(result -> {
-                String tag = result.group(1); // ##RRGGBB
-                return "<#" + tag.substring(2) + ">";
-            });
+            // Order matters: convert <##RRGGBB> to <#RRGGBB> first, then add
+            // decoration reset to every standalone <#RRGGBB> tag once.
+            text = DOUBLE_HASHTAG.matcher(text).replaceAll("<#$1>");
+            text = replaceSingleHashtag(text);
             text = TWO_WORDS.matcher(text).replaceAll(result -> {
-                String tag = result.group(1).replace(' ', '_');
+                String tag = result.group(1).replace(' ', '_').toLowerCase(Locale.ROOT);
                 if (isColorTag(tag)) {
-                    return "<" + tag + ">";
+                    return Matcher.quoteReplacement(RESET_DECORATIONS + '<' + tag + '>');
                 }
-                return result.group();
+                return Matcher.quoteReplacement(result.group());
             });
         }
         if (text.indexOf('&') != -1 || text.indexOf('§') != -1) {
             text = replaceLegacyHex(text);
+            text = replaceAmpHex(text);
             text = replaceLegacyCodes(text);
         }
         return text;
     }
 
     private static boolean isColorTag(String tag) {
-        try {
-            NamedTextColor.NAMES.value(tag);
-            return true;
-        } catch (IllegalArgumentException ex) {
-            return tag.startsWith("#") && tag.length() == 7;
+        return NamedTextColor.NAMES.value(tag) != null
+                || (tag.startsWith("#") && tag.length() == 7);
+    }
+
+    private static String replaceSingleHashtag(String text) {
+        Matcher m = SINGLE_HASHTAG.matcher(text);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            int backslashes = countPrecedingBackslashes(text, m.start());
+            if (backslashes % 2 == 1) {
+                // Escaped \<#RRGGBB> → leave intact for MiniMessage escaping
+                m.appendReplacement(out, Matcher.quoteReplacement(m.group()));
+            } else {
+                String hex = m.group(1).toUpperCase(Locale.ROOT);
+                m.appendReplacement(out,
+                        Matcher.quoteReplacement(RESET_DECORATIONS + "<#" + hex + '>'));
+            }
         }
+        m.appendTail(out);
+        return out.toString();
     }
 
     private static String replaceLegacyHex(String text) {
@@ -128,7 +195,7 @@ public final class Text {
         StringBuilder out = new StringBuilder();
         while (m.find()) {
             String raw = m.group();
-            StringBuilder hex = new StringBuilder("<#");
+            StringBuilder hex = new StringBuilder(RESET_DECORATIONS).append("<#");
             for (int i = 3; i <= 13; i += 2) {
                 hex.append(Character.toUpperCase(raw.charAt(i)));
             }
@@ -139,37 +206,91 @@ public final class Text {
         return out.toString();
     }
 
+    private static String replaceAmpHex(String text) {
+        Matcher m = AMP_HEX.matcher(text);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            int backslashes = countPrecedingBackslashes(text, m.start());
+            if (backslashes % 2 == 1) {
+                m.appendReplacement(out, Matcher.quoteReplacement(m.group()));
+            } else {
+                String hex = m.group(1).toUpperCase(Locale.ROOT);
+                m.appendReplacement(out,
+                        Matcher.quoteReplacement(RESET_DECORATIONS + "<#" + hex + '>'));
+            }
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
     private static String replaceLegacyCodes(String text) {
         Matcher m = LEGACY_CODE.matcher(text);
         StringBuilder out = new StringBuilder();
         while (m.find()) {
-            int backslashes = 0;
-            int idx = m.start() - 1;
-            while (idx >= 0 && text.charAt(idx) == '\\') {
-                backslashes++;
-                idx--;
-            }
-            String kept = "\\".repeat(Math.max(backslashes - 1, 0));
-            String replacement;
-            if (backslashes % 2 == 1) {
-                replacement = kept + m.group(); // escaped → literal
+            int backslashes = countPrecedingBackslashes(text, m.start());
+            if (backslashes > 0) {
+                m.appendReplacement(out, "");
+                // Remove the preceding backslashes just appended so we can emit
+                // the unescaped count cleanly (\&a -> &a, \\&a -> \\<!b>... -> \ + <green>).
+                int remove = Math.min(backslashes, out.length());
+                out.setLength(out.length() - remove);
+                if (backslashes % 2 == 1) {
+                    out.append("\\".repeat(backslashes / 2));
+                    out.append(m.group()); // escaped -> literal
+                } else {
+                    // Double for MiniMessage because the emitted tag starts with '<'
+                    out.append("\\".repeat(backslashes));
+                    appendLegacyCode(out, m.group(1).charAt(0));
+                }
             } else {
-                String name = LEGACY_NAMES.get(
-                        Character.toLowerCase(m.group(1).charAt(0)));
-                replacement = kept + '<' + name + '>';
+                StringBuilder rep = new StringBuilder();
+                appendLegacyCode(rep, m.group(1).charAt(0));
+                m.appendReplacement(out, Matcher.quoteReplacement(rep.toString()));
             }
-            m.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }
         m.appendTail(out);
         return out.toString();
+    }
+
+    private static void appendLegacyCode(StringBuilder out, char rawCode) {
+        char code = Character.toLowerCase(rawCode);
+        String color = LEGACY_COLORS.get(code);
+        if (color != null) {
+            out.append(RESET_DECORATIONS).append('<').append(color).append('>');
+        } else {
+            String fmt = LEGACY_FORMATS.get(code);
+            out.append('<').append(fmt).append('>');
+        }
+    }
+
+    private static int countPrecedingBackslashes(String text, int start) {
+        int backslashes = 0;
+        int idx = start - 1;
+        while (idx >= 0 && text.charAt(idx) == '\\') {
+            backslashes++;
+            idx--;
+        }
+        return backslashes;
     }
 
     // ------------------------------------------------------------------
     // Serialisation / comparison (symmetric with parse)
     // ------------------------------------------------------------------
 
-    /** Canonical MiniMessage serialisation of a component. */
+    /**
+     * Canonical flat legacy {@code §} + {@code §x§R§R§G§G§B§B} serialisation.
+     * Symmetric with {@link #parse(String)} and immune to MiniMessage closing-tag
+     * or {@code <!italic>} wrapper discrepancies during substring checks.
+     */
     public static String serialize(Component component) {
+        if (component == null) {
+            return "";
+        }
+        return LEGACY_HEX_SER.serialize(component);
+    }
+
+    /** MiniMessage serialisation of a component (for tools that need tag markup). */
+    public static String miniSerialize(Component component) {
         if (component == null) {
             return "";
         }
@@ -186,7 +307,7 @@ public final class Text {
 
     /**
      * Skript's {@code component contains "needle"}: both sides are pushed through
-     * the same parse → serialise pipeline, then a plain substring test is run.
+     * the same parse → canonical legacy serialise pipeline, then tested via substring.
      */
     public static boolean contains(Component container, String needle) {
         if (container == null || needle == null) {
@@ -251,7 +372,7 @@ public final class Text {
         }
         for (int i = 0; i + 1 < lore.length; i++) {
             String joined = serialize(lore[i]) + " " + serialize(lore[i + 1]);
-            if (joined.contains(target)) {
+            if (joined.contains(target) || serialize(parse(joined)).contains(target)) {
                 return true;
             }
         }
@@ -270,12 +391,15 @@ public final class Text {
         return plain(parse(input));
     }
 
-    /** Translates {@code &} codes to legacy {@code §} form (item-meta legacy APIs). */
+    /**
+     * Translates Skript/MiniMessage/legacy input into full Bukkit legacy {@code §}
+     * form (including {@code §x§R§R§G§G§B§B} hex) for external legacy String APIs.
+     */
     public static String legacySection(String input) {
-        if (input == null) {
+        if (input == null || input.isEmpty()) {
             return "";
         }
-        return input.replace('&', '§');
+        return serialize(parse(input));
     }
 
     /** Replaces {@code %nl%} the way Skript did. */
@@ -318,7 +442,8 @@ public final class Text {
 
     /** Bold white component used in several original messages. */
     public static Component boldWhite(String text) {
-        return Component.text(text, NamedTextColor.WHITE, TextDecoration.BOLD);
+        return Component.text(text, NamedTextColor.WHITE, TextDecoration.BOLD)
+                .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
     }
 
     /** Lowercased key helper (locale-safe). */

@@ -5,6 +5,7 @@ import com.blissmp.Feature;
 import com.blissmp.features.events.AdvancementsFeature;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
+import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -407,14 +408,12 @@ public final class AstraDaggerSystem implements Feature {
                 } else if (!victimHidden) {
                     message = victimName + " was pierced by &k???";
                 } else if (!shooterHidden) {
-                    message = "&k??? was pierced by " + victimName;
+                    message = "&k??? &fwas pierced by " + shooterName;
                 } else {
-                    message = "&k??? was pierced by &k???";
+                    message = "&k??? &fwas pierced by &k???";
                 }
                 if (event instanceof org.bukkit.event.entity.PlayerDeathEvent pd) {
-                    pd.deathMessage(net.kyori.adventure.text.serializer.legacy
-                            .LegacyComponentSerializer.legacySection()
-                            .deserialize(message.replace('&', '§')));
+                    pd.deathMessage(Text.parse(message));
                 }
             }
             Vars.deleteTemp("-AstraDaggerDeathShooter::" + victimUuid);

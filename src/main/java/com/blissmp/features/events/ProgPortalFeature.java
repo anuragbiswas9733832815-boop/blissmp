@@ -131,7 +131,7 @@ public final class ProgPortalFeature implements Feature {
     // helpers
     // ------------------------------------------------------------------
 
-    private static String ppKey(Location l) {
+    public static String ppKey(Location l) {
         World world = l.getWorld();
         return (world != null ? world.getName() : "null") + ":"
                 + (int) Math.floor(l.getX()) + ":"
@@ -443,7 +443,7 @@ public final class ProgPortalFeature implements Feature {
     // ------------------------------------------------------------------
 
     /** {@code ppDress(l, kx, ky, kz)} — reinforce the5 neighbouring faces. */
-    private static void ppDress(Location l, int kx, int ky, int kz) {
+    public static void ppDress(Location l, int kx, int ky, int kz) {
         int[][] dirs = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0},
                 {0, 0, 1}, {0, 0, -1}};
         int fx = (int) Math.floor(l.getX());
@@ -460,7 +460,7 @@ public final class ProgPortalFeature implements Feature {
     }
 
     /** {@code ppLight()} — analyse the opening and fill it with portal. */
-    private static void ppLight() {
+    public static void ppLight() {
         Location c1 = (Location) Vars.getTemp("-progportal::c1");
         Location c2 = (Location) Vars.getTemp("-progportal::c2");
         if (c1 == null || c2 == null) {
@@ -601,7 +601,7 @@ public final class ProgPortalFeature implements Feature {
     }
 
     /** {@code ppUnlight()} — strip the portal and re-arm the sockets. */
-    private static void ppUnlight() {
+    public static void ppUnlight() {
         Vars.deleteTemp("-progportal::lit");
         clearList("-progportal::filled::*");
         for (World w : Bukkit.getWorlds()) {

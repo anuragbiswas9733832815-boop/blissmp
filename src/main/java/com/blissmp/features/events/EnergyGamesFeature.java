@@ -277,17 +277,29 @@ public final class EnergyGamesFeature implements Feature {
         return value == null ? "" : value;
     }
 
+    public static ItemStack getEnergyHelmet() {
+        return tagEnergyPiece(new ItemStack(Material.NETHERITE_HELMET), "helmet");
+    }
+
+    public static ItemStack getEnergyChestplate() {
+        return tagEnergyPiece(new ItemStack(Material.NETHERITE_CHESTPLATE), "chestplate");
+    }
+
+    public static ItemStack getEnergyLeggings() {
+        return tagEnergyPiece(new ItemStack(Material.NETHERITE_LEGGINGS), "leggings");
+    }
+
+    public static ItemStack getEnergyBoots() {
+        return tagEnergyPiece(new ItemStack(Material.NETHERITE_BOOTS), "boots");
+    }
+
     /** {@code giveEnergySet(p)} */
-    private static void giveEnergySet(Player player) {
+    public static void giveEnergySet(Player player) {
         player.getInventory().addItem(
-                tagEnergyPiece(new ItemStack(Material.NETHERITE_HELMET),
-                        "helmet"),
-                tagEnergyPiece(new ItemStack(Material.NETHERITE_CHESTPLATE),
-                        "chestplate"),
-                tagEnergyPiece(new ItemStack(Material.NETHERITE_LEGGINGS),
-                        "leggings"),
-                tagEnergyPiece(new ItemStack(Material.NETHERITE_BOOTS),
-                        "boots"));
+                getEnergyHelmet(),
+                getEnergyChestplate(),
+                getEnergyLeggings(),
+                getEnergyBoots());
     }
 
     /** Every-second Energy Set buff refresh (3-second durations). */

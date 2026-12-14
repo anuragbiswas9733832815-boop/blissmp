@@ -11,6 +11,7 @@ import com.blissmp.features.events.AdvancementsFeature;
 import com.blissmp.features.events.DeathSystemFeature;
 import com.blissmp.features.events.DragonGamesFeature;
 import com.blissmp.features.events.EnergyGamesFeature;
+import com.blissmp.features.particles.BeamsFeature;
 import com.blissmp.features.particles.DomeParticlesFeature;
 import com.blissmp.features.particles.LineParticlesFeature;
 import com.blissmp.features.debug.ShaderDebugFeature;
@@ -22,14 +23,21 @@ import com.blissmp.features.gems.WealthGemFeature;
 import com.blissmp.features.gems.FireGemFeature;
 import com.blissmp.features.gems.LifeGemFeature;
 import com.blissmp.features.dev.MugmBotFeature;
+import com.blissmp.features.dev.BossFeature;
+import com.blissmp.features.dev.BlissConfigFeature;
+import com.blissmp.features.dev.BlissDevFeature;
+import com.blissmp.features.mythical.auratus.AuratusFeature;
+import com.blissmp.features.mythical.heretic.HereticFeature;
 import com.blissmp.features.dev.BlissWaveFeature;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
+import com.blissmp.features.gems.flux.FluxFeature;
 import com.blissmp.features.events.RevivalFeature;
 import com.blissmp.features.events.ProgFeature;
 import com.blissmp.features.gems.PuffFeature;
 import com.blissmp.features.gems.StrengthFeature;
 import com.blissmp.features.gems.TradingFeature;
 import com.blissmp.features.gems.astra.AstraDaggerSystem;
+import com.blissmp.features.gems.astra.AstraFeature;
 import com.blissmp.features.mythical.FireBindingVowFeature;
 import com.blissmp.features.mythical.PrismaticFeature;
 import com.blissmp.Feature;
@@ -58,6 +66,7 @@ public final class FeatureRegistration {
         features.add(new ActionBarsFeature());      // actionbars.sk
         features.add(new BlissCoreFeature());       // bliss.sk
         features.add(new AstraDaggerSystem());      // Gems/astra.sk (dagger subsystem)
+        features.add(new AstraFeature());           // Gems/astra.sk
         features.add(new PrismaticFeature());      // Mythical/prismatic.sk
         features.add(new FireBindingVowFeature());  // Mythical/Fire_BindingVow.sk
         features.add(new StrengthFeature());         // Gems/strength.sk
@@ -67,10 +76,12 @@ public final class FeatureRegistration {
         features.add(new FireGemFeature());          // Gems/fire.sk
         features.add(new LifeGemFeature());          // Gems/life.sk
         features.add(new MugmBotFeature());        // Dev/mugm.sk
+        features.add(new BossFeature());           // Dev/boss.sk
         features.add(new SpeedGemFeature());        // Gems/speed.sk
+        features.add(new FluxFeature());            // Gems/flux.sk
         features.add(new RevivalFeature());         // Events and Lore/revival.sk
-        features.add(new ProgFeature());
-        features.add(new BlissWaveFeature());        // Events and Lore/prog.sk
+        features.add(new ProgFeature());             // Events and Lore/prog.sk
+        features.add(new BlissWaveFeature());        // Dev/blisswave.sk
         features.add(new PuffFeature());             // Gems/puff.sk
         features.add(new NemAstraFeature());         // Gems/NemAstra.sk
         features.add(new TradingFeature());         // Gems/trading.sk
@@ -86,8 +97,12 @@ public final class FeatureRegistration {
         features.add(new ShakeDebugFeature());      // Debug/shake.sk
         features.add(new DomeParticlesFeature());    // Particles/domeparticles.sk
         features.add(new LineParticlesFeature());    // Particles/line_particles.sk
+        features.add(new BeamsFeature());            // Particles/beams.sk
         features.add(new SkyFeature());              // Dev/sky.sk
         features.add(new MenuFeature());             // Dev/menu.sk
-        // (additional features registered as conversion progresses)
+        features.add(new BlissConfigFeature());      // Dev/Blissconfig.sk
+        features.add(new BlissDevFeature());         // Dev/blissdev.sk
+        features.add(new HereticFeature());          // Mythical/heretic.sk
+        features.add(new AuratusFeature());          // Mythical/auratus.sk
     }
 }

@@ -1,6 +1,7 @@
 package com.blissmp.managers;
 
 import com.blissmp.BlissMP;
+import com.blissmp.utils.Text;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -11,6 +12,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -140,23 +142,39 @@ public final class Vars {
     // Temporary variables {-name}
     // ------------------------------------------------------------------
 
-    public static Object getTemp(String path) {
-        if (isListKey(path)) {
-            return tempListChildren(listPrefix(path));
+    /**
+     * Canonical temporary variable key: Skript variable names are case-insensitive
+     * and the {@code -} prefix only marks temporary scope, so {@code "-Disabled::x"},
+     * {@code "-disabled::x"}, and {@code "Disabled::x"} all address the same slot.
+     */
+    private static String normTemp(String path) {
+        if (path == null) {
+            return "";
         }
-        return temporary.get(path);
+        String stripped = path.startsWith("-") ? path.substring(1) : path;
+        return stripped.toLowerCase(Locale.ROOT);
+    }
+
+    public static Object getTemp(String path) {
+        String key = normTemp(path);
+        if (isListKey(key)) {
+            return tempListChildren(listPrefix(key));
+        }
+        return temporary.get(key);
     }
 
     public static boolean isTempSet(String path) {
-        if (isListKey(path)) {
-            return !tempListChildren(listPrefix(path)).isEmpty();
+        String key = normTemp(path);
+        if (isListKey(key)) {
+            return !tempListChildren(listPrefix(key)).isEmpty();
         }
-        return temporary.containsKey(path);
+        return temporary.containsKey(key);
     }
 
     public static void setTemp(String path, Object value) {
-        if (isListKey(path)) {
-            String prefix = listPrefix(path);
+        String key = normTemp(path);
+        if (isListKey(key)) {
+            String prefix = listPrefix(key);
             deleteTempChildren(prefix);
             if (value == null) {
                 return;
@@ -171,18 +189,19 @@ public final class Vars {
             return;
         }
         if (value == null) {
-            temporary.remove(path);
+            temporary.remove(key);
         } else {
-            temporary.put(path, value);
+            temporary.put(key, value);
         }
     }
 
     public static void deleteTemp(String path) {
-        if (isListKey(path)) {
-            deleteTempChildren(listPrefix(path));
+        String key = normTemp(path);
+        if (isListKey(key)) {
+            deleteTempChildren(listPrefix(key));
             return;
         }
-        temporary.remove(path);
+        temporary.remove(key);
     }
 
     /** {@code ns::list::*} style keys select the direct children of a list. */
@@ -236,32 +255,63 @@ public final class Vars {
         }
     }
 
+    /**
+     * Child keys of a temporary list path ({@code -ns::key::*}) in Skript
+     * loop-index order (numeric-aware) — the ids behind {@code loop {-x::*}}.
+     */
+    public static List<String> tempChildKeys(String listPath) {
+        String norm = normTemp(listPath);
+        String prefix = norm.endsWith("::*")
+                ? norm.substring(0, norm.length() - 1)
+                : norm;
+        List<String> keys = new ArrayList<>();
+        for (String key : temporary.keySet()) {
+            if (key.startsWith(prefix)) {
+                String rest = key.substring(prefix.length());
+                if (!rest.isEmpty() && !rest.contains("::")) {
+                    keys.add(rest);
+                }
+            }
+        }
+        keys.sort((a, b) -> {
+            boolean numeric = a.chars().allMatch(Character::isDigit)
+                    && b.chars().allMatch(Character::isDigit);
+            if (numeric && !a.isEmpty() && !b.isEmpty()) {
+                return Integer.compare(Integer.parseInt(a),
+                        Integer.parseInt(b));
+            }
+            return a.compareTo(b);
+        });
+        return keys;
+    }
+
     public static String getTempString(String path, String def) {
-        Object v = temporary.get(path);
+        Object v = temporary.get(normTemp(path));
         return v == null ? def : string(v);
     }
 
     public static boolean getTempBool(String path, boolean def) {
-        Object v = temporary.get(path);
+        Object v = temporary.get(normTemp(path));
         return v instanceof Boolean b ? b : def;
     }
 
     public static double getTempDouble(String path, double def) {
-        Object v = temporary.get(path);
+        Object v = temporary.get(normTemp(path));
         return v instanceof Number n ? n.doubleValue() : def;
     }
 
     public static int getTempInt(String path, int def) {
-        Object v = temporary.get(path);
+        Object v = temporary.get(normTemp(path));
         return v instanceof Number n ? n.intValue() : def;
     }
 
     @SuppressWarnings("unchecked")
     public static List<Object> getTempList(String path) {
-        if (isListKey(path)) {
-            return tempListChildren(listPrefix(path));
+        String key = normTemp(path);
+        if (isListKey(key)) {
+            return tempListChildren(listPrefix(key));
         }
-        Object v = temporary.get(path);
+        Object v = temporary.get(key);
         return v instanceof List<?> list ? (List<Object>) list : null;
     }
 
@@ -371,7 +421,7 @@ public final class Vars {
     /** Unused sender hook kept for API symmetry with future expansions. */
     public static void notify(CommandSender sender, String message) {
         if (sender != null) {
-            sender.sendMessage(message);
+            Text.send(sender, message);
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.blissmp.commands;
 
 import com.blissmp.BlissMP;
+import com.blissmp.utils.Text;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -68,7 +69,7 @@ public final class CommandManager implements CommandExecutor, TabCompleter {
         } catch (Exception ex) {
             plugin.getLogger().severe("Command /" + label + " failed: " + ex.getMessage());
             ex.printStackTrace();
-            sender.sendMessage("§cAn internal error occurred while executing this command.");
+            Text.send(sender, "&cAn internal error occurred while executing this command.");
             return true;
         }
     }

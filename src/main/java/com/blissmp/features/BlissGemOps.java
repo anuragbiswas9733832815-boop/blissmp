@@ -236,7 +236,7 @@ public final class BlissGemOps {
             }
             switch (current) {
                 case "auratus":
-                    display = "<x><x><x><x><x><x><x><x>&lᴀᴜʀᴀᴛᴜꜱ &x&F&F&D&7&7&3ɢᴇᴍ";
+                    display = "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜꜱ &x&F&F&D&7&7&3ɢᴇᴍ";
                     break;
                 case "energy":
                     display = "<##FFE4AB>ᴇɴᴇʀɢʏ";
@@ -531,7 +531,7 @@ public final class BlissGemOps {
                 if (energy > 1) {
                     applyEffect(p, PotionEffectType.SPEED, 20, 0);
                 }
-                if (energy > 3 && Boolean.TRUE.equals(Vars.get("speed::dolphingrace")) && swimming) {
+                if (energy > 3 && Boolean.TRUE.equals(Vars.getTemp("-speed::dolphingrace")) && swimming) {
                     if (boots == null || boots.getType().isAir()) {
                         dolphinGrace(p, 3);
                     } else if (boots.getEnchantmentLevel(ench("depth_strider")) == 0) {
@@ -568,7 +568,7 @@ public final class BlissGemOps {
                     int amp = Boolean.TRUE.equals(Vars.get("Prog4")) ? 1 : 0;
                     applyEffect(p, PotionEffectType.SPEED, 20, amp);
                 }
-                if (energy > 3 && Boolean.TRUE.equals(Vars.get("speed::dolphingrace")) && swimming) {
+                if (energy > 3 && Boolean.TRUE.equals(Vars.getTemp("-speed::dolphingrace")) && swimming) {
                     if (boots == null || boots.getType().isAir()) {
                         dolphinGrace(p, 1);
                     } else if (boots.getEnchantmentLevel(ench("depth_strider")) == 0) {

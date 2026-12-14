@@ -695,7 +695,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         if (energy == null) {
             energy = 5;
         }
-        if (Boolean.FALSE.equals(Vars.get("Options::MultipleGems"))) {
+        if (Boolean.FALSE.equals(Vars.getTemp("-Options::MultipleGems"))) {
             BlissGemOps.clearGems(target);
         }
         if (!"random".equalsIgnoreCase(a3)) {

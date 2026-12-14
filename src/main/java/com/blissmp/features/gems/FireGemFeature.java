@@ -8,7 +8,6 @@ import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Material;
@@ -887,15 +886,15 @@ public class FireGemFeature implements Feature {
             if (crisper != null && CRISPED.contains(victim.getUniqueId()) && attacker == null) {
                 if (!victim.isInvisible()) {
                     if (!crisper.isInvisible()) {
-                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " was set ablaze by " + crisper.getName())));
+                        e.deathMessage(Text.parse(victim.getName() + " was set ablaze by " + crisper.getName()));
                     } else {
-                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " was set ablaze by &k???")));
+                        e.deathMessage(Text.parse(victim.getName() + " was set ablaze by &k???"));
                     }
                 } else {
                     if (!crisper.isInvisible()) {
-                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm("&k??? &fwas set ablaze by " + crisper.getName())));
+                        e.deathMessage(Text.parse("&k??? &fwas set ablaze by " + crisper.getName()));
                     } else {
-                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm("&k??? &fwas set ablaze by &k???")));
+                        e.deathMessage(Text.parse("&k??? &fwas set ablaze by &k???"));
                     }
                 }
             }
@@ -905,15 +904,15 @@ public class FireGemFeature implements Feature {
             if (caster != null && METEOR_VICTIMS.contains(victim.getUniqueId()) && attacker == null) {
                 if (!victim.isInvisible()) {
                     if (!caster.isInvisible()) {
-                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " was caught in " + caster.getName() + "'s meteor shower")));
+                        e.deathMessage(Text.parse(victim.getName() + " was caught in " + caster.getName() + "'s meteor shower"));
                     } else {
-                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " was caught in &k???&f's meteor shower")));
+                        e.deathMessage(Text.parse(victim.getName() + " was caught in &k???&f's meteor shower"));
                     }
                 } else {
                     if (!caster.isInvisible()) {
-                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm("&k??? &fwas caught in " + caster.getName() + "'s meteor shower")));
+                        e.deathMessage(Text.parse("&k??? &fwas caught in " + caster.getName() + "'s meteor shower"));
                     } else {
-                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm("&k??? &fwas caught in &k???&f's meteor shower")));
+                        e.deathMessage(Text.parse("&k??? &fwas caught in &k???&f's meteor shower"));
                     }
                 }
             }
@@ -935,9 +934,9 @@ public class FireGemFeature implements Feature {
                 Player owner = fireballOwner;
                 if (owner != null) {
                     if (!owner.isInvisible()) {
-                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " ate a fireball from " + owner.getName())));
+                        e.deathMessage(Text.parse(victim.getName() + " ate a fireball from " + owner.getName()));
                     } else {
-                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " ate a fireball from &k???")));
+                        e.deathMessage(Text.parse(victim.getName() + " ate a fireball from &k???"));
                     }
                 }
             }

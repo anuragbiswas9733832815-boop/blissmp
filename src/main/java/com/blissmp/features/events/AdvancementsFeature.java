@@ -207,12 +207,16 @@ public final class AdvancementsFeature implements Feature {
                     Uaa.display(icon(Material.AMETHYST_SHARD, 100),
                             "Shattered", "TASK", 1, 5,
                             "<gray>Reach the broken gem status"), root, 1));
+            ItemStack upgraderIcon = Vars.getTemp("upgrader") instanceof ItemStack u
+                    ? u.clone() : new ItemStack(Material.NETHER_STAR);
+            ItemStack traderIcon = Vars.getTemp("trader") instanceof ItemStack t
+                    ? t.clone() : new ItemStack(Material.ENDER_PEARL);
             advs.put("next_level", Uaa.newBase("next_level",
-                    Uaa.display(new ItemStack(Material.NETHER_STAR),
+                    Uaa.display(upgraderIcon,
                             "The next level", "TASK", 2, 6,
                             "<green>Upgrade your gem with a upgrade item"), root, 1));
             advs.put("trader", Uaa.newBase("trader",
-                    Uaa.display(new ItemStack(Material.ENDER_PEARL),
+                    Uaa.display(traderIcon,
                             "Time for a change", "TASK", 1, 6,
                             "<green>Switch your gem with a trader"), root, 1));
             advs.put("restoration", Uaa.newBase("restoration",
@@ -558,16 +562,19 @@ public final class AdvancementsFeature implements Feature {
                             "com.fren_gor.ultimateAdvancementAPI.advancement.display"
                                     + ".AdvancementFrameType"),
                     frame);
+            String legacyTitle = Text.legacySection(title);
+            String legacyDesc = description == null || description.isEmpty()
+                    ? "" : Text.legacySection(description);
             Class<?>[] p = cDisplay.getParameterTypes();
             Class<?> last = p[p.length - 1];
             Object descArg;
             if (last.isArray() && last.getComponentType() == String.class) {
-                descArg = description.isEmpty() ? new String[0] : new String[]{description};
+                descArg = legacyDesc.isEmpty() ? new String[0] : new String[]{legacyDesc};
             } else {
-                descArg = description.isEmpty() ? List.of() : List.of(description);
+                descArg = legacyDesc.isEmpty() ? List.of() : List.of(legacyDesc);
             }
             // (icon, title, frame, true, true, x, y, desc)
-            return cDisplay.newInstance(icon, title, frameObj,
+            return cDisplay.newInstance(icon, legacyTitle, frameObj,
                     true, true, x, y, descArg);
         }
 
