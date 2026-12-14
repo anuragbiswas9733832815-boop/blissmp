@@ -488,7 +488,7 @@ public final class DragonGamesFeature implements Feature {
                                     + target.getUniqueId())) {
                         Vars.set("dragongames::" + target.getUniqueId(), true);
                         target.getAttribute(Attribute.MAX_HEALTH)
-                                .setBaseValue(10);
+                                .setBaseValue(20.0); // Skript max health 10 hearts = 20 HP
                         dragonGamesBorder(target, 1000);
                     }
                 }
@@ -617,7 +617,7 @@ public final class DragonGamesFeature implements Feature {
             Vars.delete("hearts::" + loop.getUniqueId());
             Vars.delete("points::" + loop.getUniqueId());
             Vars.delete("worth::" + loop.getUniqueId());
-            loop.getAttribute(Attribute.MAX_HEALTH).setBaseValue(10);
+            loop.getAttribute(Attribute.MAX_HEALTH).setBaseValue(20.0); // Skript max health 10 hearts = 20 HP
         }
     }
 
@@ -703,7 +703,7 @@ public final class DragonGamesFeature implements Feature {
             org.bukkit.attribute.AttributeInstance maxHealth =
                     player.getAttribute(Attribute.MAX_HEALTH);
             if (maxHealth != null) {
-                maxHealth.setBaseValue(maxHealth.getValue() + 1);
+                maxHealth.setBaseValue(maxHealth.getBaseValue() + 2.0); // +1 heart = +2 HP
             }
             removeSimilar(player, (ItemStack) Vars.getTemp("heart"));
             Vars.set("hearts::" + player.getUniqueId(),

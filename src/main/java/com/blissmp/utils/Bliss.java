@@ -562,8 +562,8 @@ public final class Bliss {
                     v.playSound(net.kyori.adventure.sound.Sound.sound(
                             net.kyori.adventure.key.Key.key("item.shield.break"),
                             net.kyori.adventure.sound.Sound.Source.PLAYER, 1f, 1f));
-                    return;
                 }
+                return;
             }
             t = d;
         }
@@ -584,23 +584,27 @@ public final class Bliss {
             return;
         }
         double absHearts = victim.getAbsorptionAmount() / 2.0;
-        if (t >= victim.getHealth() + absHearts) {
-            ((org.bukkit.entity.Damageable) v).damage(50, a);
+        double hpHearts = victim.getHealth() / 2.0;
+        if (t >= hpHearts + absHearts) {
+            ((org.bukkit.entity.Damageable) v).damage(100.0, a); // Skript 50 hearts = 100 HP
             return;
         }
         victim.playHurtAnimation((float) t);
         v.getWorld().playSound(v.getLocation(), Sound.ENTITY_GENERIC_HURT, 1f, 1f);
         double left = t - absHearts;
         victim.setAbsorptionAmount(
-                (float) Math.max(0, victim.getAbsorptionAmount() - (t * 2)));
-        if (left > 0) {
-            victim.setHealth(Math.max(0, victim.getHealth() - left));
+                (float) Math.max(0.0, victim.getAbsorptionAmount() - (t * 2.0)));
+        if (left > 0.0) {
+            victim.setHealth(Math.max(0.0, victim.getHealth() - (left * 2.0)));
         }
 
-        Vector kbDir = v.getLocation().toVector()
-                .subtract(a.getLocation().toVector()).normalize();
-        Vector velocity = v.getVelocity().add(kbDir.multiply(0.4));
-        v.setVelocity(velocity);
+        Vector kbRaw = v.getLocation().toVector()
+                .subtract(a.getLocation().toVector());
+        if (kbRaw.lengthSquared() > 1e-6) {
+            Vector kbDir = kbRaw.normalize();
+            Vector velocity = v.getVelocity().add(kbDir.multiply(0.4));
+            v.setVelocity(velocity);
+        }
 
         if (v instanceof Player player) {
             player.setSaturation((float) Math.max(0,

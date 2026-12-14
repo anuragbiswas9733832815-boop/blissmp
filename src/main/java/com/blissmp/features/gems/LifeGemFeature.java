@@ -121,7 +121,7 @@ public class LifeGemFeature implements Feature {
                     Vars.setTemp("-LifeHeartDrainerDelta::" + luuid, -2);
                     Vars.set("HeartLocked::" + luuid, true);
                     lifeRecalculateHealth(loop);
-                    Vars.set("HeartLockMax::" + luuid, getMaxHealth(loop));
+                    Vars.set("HeartLockMax::" + luuid, getMaxHealthHearts(loop));
                     loop.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>Your heart count has been reduced by <##FE04B4>2 hearts <##B8FFFB>for <##FE04B4>20 seconds."));
                 }
             }
@@ -185,7 +185,9 @@ public class LifeGemFeature implements Feature {
                 if (Vars.isTempSet("-LifeHealthCircleOwner::" + uuid)) continue;
                 double base = lifeNormalMax(loop);
                 Vars.setTemp("-LifeHealthBaseMax::" + uuid, base);
-                if (getMaxHealth(loop) != base) setMaxHealth(loop, base);
+                if (Math.abs(getBaseMaxHealthHearts(loop) - base) > 1e-6) {
+                    setMaxHealthHearts(loop, base);
+                }
             }
         }, 100L, 100L);
 
@@ -294,14 +296,34 @@ public class LifeGemFeature implements Feature {
         return h;
     }
 
-    static double getMaxHealth(Player p) {
+    /** Effective max health in Skript hearts (1 heart = 2.0 Bukkit HP). */
+    static double getMaxHealthHearts(Player p) {
         AttributeInstance inst = p.getAttribute(Attribute.MAX_HEALTH);
-        return inst != null ? inst.getValue() : 20;
+        return inst != null ? inst.getValue() / 2.0 : 10.0;
     }
 
-    static void setMaxHealth(Player p, double v) {
+    /** Effective max health in Bukkit HP. */
+    static double getMaxHealthHp(Player p) {
         AttributeInstance inst = p.getAttribute(Attribute.MAX_HEALTH);
-        if (inst != null) inst.setBaseValue(v);
+        return inst != null ? inst.getValue() : 20.0;
+    }
+
+    /** Base max health in Skript hearts (without temporary attribute modifiers). */
+    static double getBaseMaxHealthHearts(Player p) {
+        AttributeInstance inst = p.getAttribute(Attribute.MAX_HEALTH);
+        return inst != null ? inst.getBaseValue() / 2.0 : 10.0;
+    }
+
+    /** Sets base max health from Skript hearts (1 heart = 2.0 Bukkit HP). */
+    static void setMaxHealthHearts(Player p, double hearts) {
+        AttributeInstance inst = p.getAttribute(Attribute.MAX_HEALTH);
+        if (inst != null) {
+            inst.setBaseValue(hearts * 2.0);
+            double effectiveMax = inst.getValue();
+            if (!p.isDead() && p.getHealth() > effectiveMax) {
+                p.setHealth(effectiveMax);
+            }
+        }
     }
 
     /** LifeRecalculateHealth */
@@ -310,26 +332,28 @@ public class LifeGemFeature implements Feature {
         if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + uuid))) {
             Object lockedMaxObj = Vars.getTemp("-LifeHeartLockMax::" + uuid);
             if (lockedMaxObj instanceof Number n) {
-                double lockedMax = Math.max(1, n.doubleValue());
-                setMaxHealth(p, lockedMax);
-                if (p.getHealth() > lockedMax) p.setHealth(lockedMax);
+                double lockedMaxHearts = Math.max(1.0, n.doubleValue());
+                setMaxHealthHearts(p, lockedMaxHearts);
+                double capHp = Math.min(getMaxHealthHp(p), lockedMaxHearts * 2.0);
+                if (!p.isDead() && p.getHealth() > capHp) p.setHealth(capHp);
             }
             return;
         }
         if (Boolean.TRUE.equals(Vars.get("HeartLocked::" + uuid))) {
             if (!Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + uuid))) return;
         }
-        double newMax = lifeNormalMax(p);
-        Vars.setTemp("-LifeHealthBaseMax::" + uuid, newMax);
+        double newMaxHearts = lifeNormalMax(p);
+        Vars.setTemp("-LifeHealthBaseMax::" + uuid, newMaxHearts);
         Object precinct = Vars.getTemp("-LifeHealthPrecinctDelta::" + uuid);
-        if (precinct instanceof Number n) newMax += n.doubleValue();
+        if (precinct instanceof Number n) newMaxHearts += n.doubleValue();
         Object circle = Vars.getTemp("-LifeHealthCircleDelta::" + uuid);
-        if (circle instanceof Number n) newMax += n.doubleValue();
+        if (circle instanceof Number n) newMaxHearts += n.doubleValue();
         Object drainer = Vars.getTemp("-LifeHeartDrainerDelta::" + uuid);
-        if (drainer instanceof Number n) newMax += n.doubleValue();
-        if (newMax < 1) newMax = 1;
-        setMaxHealth(p, newMax);
-        if (p.getHealth() > newMax) p.setHealth(newMax);
+        if (drainer instanceof Number n) newMaxHearts += n.doubleValue();
+        if (newMaxHearts < 1.0) newMaxHearts = 1.0;
+        setMaxHealthHearts(p, newMaxHearts);
+        double capHp = Math.min(getMaxHealthHp(p), newMaxHearts * 2.0);
+        if (!p.isDead() && p.getHealth() > capHp) p.setHealth(capHp);
     }
 
     /* ------------------------------------------------------------------ */
@@ -677,7 +701,7 @@ public class LifeGemFeature implements Feature {
                     && !Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + uuid))) {
                 double base = lifeNormalMax(p);
                 Vars.setTemp("-LifeHealthBaseMax::" + uuid, base);
-                setMaxHealth(p, base);
+                setMaxHealthHearts(p, base);
             }
         }
 
@@ -693,7 +717,7 @@ public class LifeGemFeature implements Feature {
             if (Vars.isTempSet("-LifeHealthCircleOwner::" + uuid)) return;
             double base = lifeNormalMax(p);
             Vars.setTemp("-LifeHealthBaseMax::" + uuid, base);
-            setMaxHealth(p, base);
+            setMaxHealthHearts(p, base);
         }
 
         @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -708,7 +732,7 @@ public class LifeGemFeature implements Feature {
             if (Vars.isTempSet("-LifeHealthCircleOwner::" + uuid)) return;
             double base = lifeNormalMax(p);
             Vars.setTemp("-LifeHealthBaseMax::" + uuid, base);
-            setMaxHealth(p, base);
+            setMaxHealthHearts(p, base);
         }
 
         /* --- entity RMB: Heart Precinct on target --- */
@@ -780,7 +804,7 @@ public class LifeGemFeature implements Feature {
                 PRECINCT_DRAIN_PLAYERS.add(luuid);
                 Vars.set("HeartPrecinctAppliedAt::" + luuid, Instant.now());
                 lifeRecalculateHealth(loop);
-                loop.setHealth(getMaxHealth(loop));
+                if (!loop.isDead()) loop.setHealth(getMaxHealthHp(loop));
             }
 
             // 12 expanding visuals then a final ring
@@ -1191,16 +1215,17 @@ public class LifeGemFeature implements Feature {
             else if (energy == 2) Bliss.blissSetCooldown(key, ms(2, 30), attacker);
             else Bliss.blissSetCooldown(key, ms(2, 35), attacker);
 
-            double lockedMax = Math.max(1, victim.getHealth());
-            Vars.setTemp("-LifeHeartLockMax::" + vuuid, lockedMax);
+            double lockedMaxHearts = Math.max(1.0, victim.getHealth() / 2.0);
+            Vars.setTemp("-LifeHeartLockMax::" + vuuid, lockedMaxHearts);
             Vars.setTemp("-LifeHeartLockActive::" + vuuid, true);
             LOCK_PLAYERS.add(vuuid);
             Instant now = Instant.now();
             Vars.setTemp("-LifeHeartLockAppliedAt::" + vuuid, now);
             Vars.setTemp("-LifeHeartLockLineAppliedAt::" + vuuid, now);
             Vars.setTemp("-LifeHeartLockCaster::" + vuuid, attacker.getUniqueId().toString());
-            setMaxHealth(victim, lockedMax);
-            if (victim.getHealth() > lockedMax) victim.setHealth(lockedMax);
+            setMaxHealthHearts(victim, lockedMaxHearts);
+            double capHp = Math.min(getMaxHealthHp(victim), lockedMaxHearts * 2.0);
+            if (!victim.isDead() && victim.getHealth() > capHp) victim.setHealth(capHp);
             if (attacker.isOnline()) {
                 if (!victim.isInvisible()) {
                     attacker.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You used &f\u2665\u2665<##FE04B4>Heart Lock <##B8FFFB>on <##FE04B4>" + victim.getName()));

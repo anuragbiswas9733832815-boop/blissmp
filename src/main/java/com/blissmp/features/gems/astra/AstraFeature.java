@@ -684,7 +684,7 @@ public final class AstraFeature implements Feature {
         }
         AttributeInstance healthAttr = horse.getAttribute(Attribute.MAX_HEALTH);
         if (healthAttr != null) {
-            healthAttr.setBaseValue(53.0);
+            healthAttr.setBaseValue(106.0); // Skript max health 53 hearts = 106 HP
         }
         horse.setTamed(true);
         horse.setOwner(player);
@@ -2043,14 +2043,14 @@ public final class AstraFeature implements Feature {
                     }
                     int tier = Bliss.getTier(item);
                     if (tier == 2) {
-                        boolean lowHp = victimPlayer.getHealth() < 2.0;
+                        boolean lowHp = victimPlayer.getHealth() < 4.0; // < 2 hearts
                         if (ThreadLocalRandom.current().nextInt(100) < 10) {
                             event.setCancelled(true);
                             triggerPhase(victimPlayer, false, lowHp);
                             break;
                         }
                     } else if (tier == 1) {
-                        boolean lowHp = victimPlayer.getHealth() < 2.0;
+                        boolean lowHp = victimPlayer.getHealth() < 4.0; // < 2 hearts
                         if (ThreadLocalRandom.current().nextInt(100) < 5) {
                             event.setCancelled(true);
                             triggerPhase(victimPlayer, true, lowHp);

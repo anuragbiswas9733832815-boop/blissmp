@@ -608,7 +608,7 @@ public final class PrismaticFeature implements Feature {
                 dot = (dx * fx + dz * fz) / dist;
             }
             if (dot >= 0.45 && Math.abs(dy) <= 3) {
-                living.damage(tempDouble("-prism::longdmg"));
+                living.damage(tempDouble("-prism::longdmg") * 2.0); // Skript hearts -> HP
             }
         }
     }
