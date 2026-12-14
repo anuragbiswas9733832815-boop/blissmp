@@ -1,0 +1,1008 @@
+package com.blissmp.features.events;
+
+import com.blissmp.BlissMP;
+import com.blissmp.Feature;
+import com.blissmp.commands.CommandManager;
+import com.blissmp.managers.Vars;
+import com.blissmp.utils.Text;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Zombie;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntitySpawnEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.potion.PotionType;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+/**
+ * Conversion of {@code Events and Lore/dragon_games.sk} — the Dragon Games
+ * event: {@code /DragonGames Start|End|Revive} with per-player world borders
+ * centred on {@code {PedestalLoc}}, the {@code /shop} point shop, the
+ * {@code /points} and {@code /Worth} admin commands, kill rewards and heart
+ * drops, Extra-Heart and Player-Tracker right-click items, the Blood Moon
+ * ({@code /bloodmoonstart|end}, powered zombies, midnight lock) with its
+ * per-player boss bars, and the compass anti-move protections.
+ *
+ * <p>Skript quirks kept: the shop's glass fill skips slot 0 (its index was
+ * unset on the first loop pass — slot 0 is set explicitly afterwards anyway);
+ * {@code /Worth}'s confirmation message reads {@code {points}} instead of
+ * {@code {worth}}; {@code {-tracker}} / {@code {-player-tracker}} are never
+ * set anywhere, so slot 32 stays empty and tracker purchases give nothing;
+ * the tracker picker re-opens the inventory after every player (one per
+ * tick), exactly like the loop with its embedded {@code wait}.</p>
+ */
+public final class DragonGamesFeature implements Feature {
+
+    private static final String[] POINTS_TAB1 =
+            {"Set", "Add", "Check", "Remove"};
+    private static final String[] GAMES_TAB1 =
+            {"Start", "End", "Revive"};
+
+    private Listener listener;
+    private BukkitTask midnightTask;
+
+    @Override
+    public String name() {
+        return "Events and Lore/dragon_games.sk";
+    }
+
+    @Override
+    public void enable(BlissMP plugin) {
+        listener = new GamesListener();
+        plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        CommandManager commands = plugin.getCommands();
+        commands.register(shopHandler(), "shop");
+        commands.register(pointsHandler(), "points");
+        commands.register(gamesHandler(), "dragongames");
+        commands.register(worthHandler(), "worth");
+        commands.register(idkHandler(), "idkdidk");
+
+        // on load — Extra Heart template (dash-less key, template convention)
+        ItemStack heart = new ItemStack(Material.NETHER_STAR);
+        ItemMeta meta = heart.getItemMeta();
+        if (meta != null) {
+            meta.displayName(Text.mm("&cExtra Heart"));
+            meta.lore(List.of(Text.mm("&aRight Click to consume")));
+            meta.setCustomModelData(16);
+            heart.setItemMeta(meta);
+        }
+        Vars.setTemp("heart", heart);
+
+        // every10 seconds — Blood Moon keeps every world at midnight
+        midnightTask = plugin.getServer().getScheduler().runTaskTimer(
+                plugin, () -> {
+                    if (isTrue(Vars.get("DragonGames"))
+                            && isTrue(Vars.get("BloodMoon"))) {
+                        for (World world : Bukkit.getWorlds()) {
+                            world.setTime(0);
+                        }
+                    }
+                }, 10L * 20L, 10L * 20L);
+    }
+
+    @Override
+    public void disable() {
+        if (midnightTask != null) {
+            midnightTask.cancel();
+            midnightTask = null;
+        }
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // shared helpers
+    // ------------------------------------------------------------------
+
+    private static boolean isTrue(Object v) {
+        return Boolean.TRUE.equals(v);
+    }
+
+    private static void send(Player player, String legacy) {
+        player.sendMessage(Text.mm(legacy));
+    }
+
+    private static void broadcast(String legacy) {
+        Component component = Text.mm(legacy);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.sendMessage(component);
+        }
+    }
+
+    /** Skript {@code X parsed as player} — exact, then prefix match. */
+    private static Player parsePlayer(String name) {
+        if (name == null || name.isEmpty()) {
+            return null;
+        }
+        Player exact = Bukkit.getPlayerExact(name);
+        return exact != null ? exact : Bukkit.getPlayer(name);
+    }
+
+    /** Skript {@code X parsed as integer}. */
+    private static Integer parseInt(String text) {
+        try {
+            return Integer.parseInt(text.trim());
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private static int pointsGet(UUID uuid) {
+        Object v = Vars.get("points::" + uuid);
+        return v instanceof Number n ? n.intValue() : 0;
+    }
+
+    private static void pointsAdd(UUID uuid, int delta) {
+        Vars.set("points::" + uuid, pointsGet(uuid) + delta);
+    }
+
+    private static int intVar(String key) {
+        Object v = Vars.get(key);
+        return v instanceof Number n ? n.intValue() : 0;
+    }
+
+    /** Plain text of an item/inventory name (codes stripped). */
+    private static String plain(Component component) {
+        return component == null ? "" : Text.plain(component);
+    }
+
+    /** All lore lines flattened to plain text (codes stripped). */
+    private static String plainLore(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+            return "";
+        }
+        List<Component> lore = item.getItemMeta().lore();
+        if (lore == null) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        for (Component line : lore) {
+            out.append(Text.plain(line)).append('\n');
+        }
+        return out.toString();
+    }
+
+    private static String plainName(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+            return "";
+        }
+        return plain(item.getItemMeta().displayName());
+    }
+
+    /** {@code remove1 of template from inventory} — by similarity. */
+    private static void removeSimilar(Player player, ItemStack template) {
+        if (template == null) {
+            return;
+        }
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack stack = contents[i];
+            if (stack != null && stack.isSimilar(template)) {
+                if (stack.getAmount() > 1) {
+                    stack.setAmount(stack.getAmount() - 1);
+                } else {
+                    player.getInventory().setItem(i, null);
+                }
+                return;
+            }
+        }
+    }
+
+    private static ItemStack named(ItemStack base, String name,
+                                   List<String> lore) {
+        ItemStack item = base.clone();
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(Text.mm(name));
+            if (lore != null) {
+                List<Component> components = new ArrayList<>();
+                for (String line : lore) {
+                    components.add(Text.mm(line));
+                }
+                meta.lore(components);
+            }
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    private static ItemStack hideFlags(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.addItemFlags(org.bukkit.inventory.ItemFlag.values());
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    private static ItemStack splash(PotionType type) {
+        ItemStack item = new ItemStack(Material.SPLASH_POTION);
+        ItemMeta meta = item.getItemMeta();
+        if (meta instanceof PotionMeta potionMeta) {
+            potionMeta.setBasePotionType(type);
+            item.setItemMeta(potionMeta);
+        }
+        return item;
+    }
+
+    // ------------------------------------------------------------------
+    // commands
+    // ------------------------------------------------------------------
+
+    private CommandManager.CommandHandler shopHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender sender,
+                                   String label, String[] args) {
+                if (!(sender instanceof Player player)) {
+                    return true;
+                }
+                openShop(player);
+                return true;
+            }
+        };
+    }
+
+    private void openShop(Player player) {
+        if (!isTrue(Vars.get("DragonGames"))
+                || !isTrue(Vars.get("dragongames::" + player.getUniqueId()))) {
+            return;
+        }
+        Inventory shop = Bukkit.createInventory(null, 54, Text.mm("&7Shop"));
+        // Skript's `{_times}` was unset on the first pass, so slot0 never got
+        // the loop pane — it is overwritten explicitly below either way.
+        ItemStack pane = named(new ItemStack(Material.GRAY_STAINED_GLASS_PANE),
+                "&7 ", null);
+        ItemStack pane0 = named(new ItemStack(Material.GRAY_STAINED_GLASS_PANE),
+                "&7", List.of("", "&8&oDragon Game Only"));
+        for (int slot = 1; slot <= 53; slot++) {
+            shop.setItem(slot, pane.clone());
+        }
+        shop.setItem(0, pane0);
+        shop.setItem(11, named(new ItemStack(Material.TOTEM_OF_UNDYING),
+                "<#fc1100>$75 | Totem Of Undying",
+                List.of("", "&o&8Dragon Games Only")));
+        shop.setItem(12, hideFlags(named(splash(PotionType.TURTLE_MASTER),
+                "&a$50 | Turtle Master", null)));
+        shop.setItem(13, named(new ItemStack(Material.COBWEB),
+                "&a$30 | Cobwebs", null));
+        shop.setItem(14, named(new ItemStack(Material.GOLDEN_APPLE),
+                "<#5DF9CF>15$ |64 Golden Apples", null));
+        shop.setItem(15, hideFlags(named(splash(PotionType.STRENGTH),
+                "&a$25 | Strength", null)));
+        ItemStack templateHeart = (ItemStack) Vars.getTemp("heart");
+        if (templateHeart != null) {
+            shop.setItem(20, named(templateHeart,
+                    "<#fc1100>$75 |2+ Hearts", null));
+        }
+        // `{-trader}` — RecipesFeature stores it under the dash-less key
+        Object trader = Vars.getTemp("trader");
+        if (trader instanceof ItemStack traderItem) {
+            shop.setItem(22, named(traderItem,
+                    "&a$30 |2 Traders", List.of("")));
+        }
+        shop.setItem(23, named(new ItemStack(Material.EXPERIENCE_BOTTLE),
+                "<#5DF9CF>15$ |128 Experience Bottles", null));
+        shop.setItem(24, hideFlags(named(splash(PotionType.SWIFTNESS),
+                "&a$25 | Speed", null)));
+        shop.setItem(29, hideFlags(named(
+                new ItemStack(Material.ENCHANTED_GOLDEN_APPLE),
+                "<#fc1100>$75 | Enchanted Golden Apple", null)));
+        // `{-tracker}` is never set anywhere in the scripts → empty slot
+        Object tracker = Vars.getTemp("tracker");
+        if (tracker instanceof ItemStack trackerItem) {
+            shop.setItem(32, named(trackerItem,
+                    "<#5DF9CF>15$ | Player Tracker", null));
+        }
+        shop.setItem(33, hideFlags(named(
+                splash(PotionType.FIRE_RESISTANCE),
+                "&a$25 | Fire Resistance", null)));
+        shop.setItem(38, named(new ItemStack(Material.SHULKER_BOX),
+                "<#fc1100>$75 | Restock Shulker Box", null));
+        player.openInventory(shop);
+    }
+
+    private CommandManager.CommandHandler pointsHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender sender,
+                                   String label, String[] args) {
+                if (!(sender instanceof Player player)) {
+                    return true;
+                }
+                pointsCommand(player, args);
+                return true;
+            }
+
+            @Override
+            public List<String> tabComplete(
+                    org.bukkit.command.CommandSender sender, String label,
+                    String[] args) {
+                return switch (args.length) {
+                    case 1 -> List.of(POINTS_TAB1);
+                    case 2 -> switch (args[0].toLowerCase(Locale.ROOT)) {
+                        case "set", "add", "remove" -> playerNames();
+                        case "check" -> sender.hasPermission("op")
+                                || sender.isOp()
+                                ? playerNames() : List.of();
+                        default -> List.of();
+                    };
+                    case 3 -> {
+                        String first = args[0].toLowerCase(Locale.ROOT);
+                        yield first.equals("set") || first.equals("add")
+                                || first.equals("remove")
+                                ? List.of("<number>") : List.of();
+                    }
+                    default -> List.of();
+                };
+            }
+        };
+    }
+
+    private void pointsCommand(Player player, String[] args) {
+        if (!isTrue(Vars.get("DragonGames")) || args.length == 0) {
+            return;
+        }
+        String op = args[0].toLowerCase(Locale.ROOT);
+        switch (op) {
+            case "set" -> {
+                if (!player.isOp() && !player.hasPermission("op")) {
+                    return;
+                }
+                if (args.length >= 3) {
+                    Player target = parsePlayer(args[1]);
+                    Integer value = parseInt(args[2]);
+                    if (target != null && value != null) {
+                        Vars.set("points::" + target.getUniqueId(), value);
+                    }
+                }
+            }
+            case "add" -> {
+                if (!player.isOp() && !player.hasPermission("op")) {
+                    return;
+                }
+                if (args.length >= 3) {
+                    Player target = parsePlayer(args[1]);
+                    Integer value = parseInt(args[2]);
+                    if (target != null && value != null) {
+                        pointsAdd(target.getUniqueId(), value);
+                    }
+                }
+            }
+            case "remove" -> {
+                if (!player.isOp() && !player.hasPermission("op")) {
+                    return;
+                }
+                if (args.length >= 3) {
+                    Player target = parsePlayer(args[1]);
+                    Integer value = parseInt(args[2]);
+                    if (target != null && value != null) {
+                        pointsAdd(target.getUniqueId(), -value);
+                    }
+                }
+            }
+            case "check" -> {
+                if (args.length < 2) {
+                    Object balance = Vars.get(
+                            "points::" + player.getUniqueId());
+                    send(player, "&a Your Current Balance is &2"
+                            + (balance instanceof Number n ? n.intValue() : "")
+                            + "$");
+                    return;
+                }
+                if (!player.isOp() && !player.hasPermission("op")) {
+                    return;
+                }
+                Player target = parsePlayer(args[1]);
+                if (target != null) {
+                    Object balance = Vars.get(
+                            "points::" + target.getUniqueId());
+                    send(player, "&a" + args[1]
+                            + "'s Current Balacne is &2"
+                            + (balance instanceof Number n ? n.intValue() : "")
+                            + "$");
+                }
+            }
+            default -> {
+                // no usage message in the Skript source
+            }
+        }
+    }
+
+    private CommandManager.CommandHandler gamesHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender sender,
+                                   String label, String[] args) {
+                if (!(sender instanceof Player player)) {
+                    return true;
+                }
+                gamesCommand(player, args);
+                return true;
+            }
+
+            @Override
+            public List<String> tabComplete(
+                    org.bukkit.command.CommandSender sender, String label,
+                    String[] args) {
+                return args.length <= 1
+                        ? List.of(GAMES_TAB1) : List.of();
+            }
+        };
+    }
+
+    private void gamesCommand(Player player, String[] args) {
+        if (args.length == 0) {
+            send(player, "&f Correct Usage /DragonGames <Start/End>");
+            return;
+        }
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "start" -> {
+                Vars.set("DragonGames", true);
+                for (Player loop : Bukkit.getOnlinePlayers()) {
+                    Vars.set("dragongames::" + loop.getUniqueId(), true);
+                    Vars.set("points::" + loop.getUniqueId(), 0);
+                    Vars.set("hearts::" + loop.getUniqueId(), 0);
+                    dragonGamesBorder(loop, 1000);
+                    dragonGamesUpdateTab(loop);
+                }
+            }
+            case "end" -> dragonGamesEnd();
+            case "revive" -> {
+                if (args.length >= 2) {
+                    Player target = parsePlayer(args[1]);
+                    if (target != null
+                            && !Vars.isSet("dragongames::"
+                                    + target.getUniqueId())) {
+                        Vars.set("dragongames::" + target.getUniqueId(), true);
+                        target.getAttribute(Attribute.MAX_HEALTH)
+                                .setBaseValue(10);
+                        dragonGamesBorder(target, 1000);
+                    }
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private CommandManager.CommandHandler worthHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender sender,
+                                   String label, String[] args) {
+                if (!(sender instanceof Player player)) {
+                    return true;
+                }
+                worthCommand(player, args);
+                return true;
+            }
+
+            @Override
+            public List<String> tabComplete(
+                    org.bukkit.command.CommandSender sender, String label,
+                    String[] args) {
+                if (args.length <= 1) {
+                    return playerNames();
+                }
+                return args.length == 2 ? List.of("<number>") : List.of();
+            }
+        };
+    }
+
+    private void worthCommand(Player player, String[] args) {
+        if (!isTrue(Vars.get("DragonGames")) || args.length == 0) {
+            return;
+        }
+        Player target = parsePlayer(args[0]);
+        if (target == null) {
+            return;
+        }
+        UUID uuid = target.getUniqueId();
+        if (args.length >= 2) {
+            Integer value = parseInt(args[1]);
+            if (value == null) {
+                return;
+            }
+            Vars.set("worth::" + uuid, value);
+            // faithful bug: the message reads {points}, not {worth}
+            Object balance = Vars.get("points::" + uuid);
+            send(player, "&a" + args[0] + "'s Current Worth is &2"
+                    + (balance instanceof Number n ? n.intValue() : "")
+                    + "$");
+        } else {
+            Object balance = Vars.get("points::" + uuid);
+            send(player, "&a" + args[0] + "'s Current Worth is &2"
+                    + (balance instanceof Number n ? n.intValue() : "")
+                    + "$");
+        }
+    }
+
+    private CommandManager.CommandHandler idkHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender sender,
+                                   String label, String[] args) {
+                if (sender instanceof Player player) {
+                    startCooldownBar(player, "Skibidi Cooldown", "skib", 3,
+                            BossBar.Color.PURPLE);
+                }
+                return true;
+            }
+        };
+    }
+
+    private static List<String> playerNames() {
+        List<String> names = new ArrayList<>();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            names.add(player.getName());
+        }
+        return names;
+    }
+
+    // ------------------------------------------------------------------
+    // functions
+    // ------------------------------------------------------------------
+
+    /** {@code DragonGamesBorder(player, radius)}. */
+    public static void dragonGamesBorder(Player player, double radius) {
+        WorldBorderHolder.border(player, radius);
+    }
+
+    /** Small indirection so the PedestalLoc read stays in one place. */
+    private static final class WorldBorderHolder {
+        static void border(Player player, double radius) {
+            org.bukkit.WorldBorder border = Bukkit.createWorldBorder();
+            border.setSize(radius * 2); // Skript radius → Bukkit diameter
+            border.setWarningDistance(5);
+            border.setDamageBuffer(10);
+            Object pedestal = Vars.get("PedestalLoc");
+            if (pedestal instanceof Location loc) {
+                border.setCenter(loc); // Skript: center = {PedestalLoc}
+            }
+            player.setWorldBorder(border);
+        }
+    }
+
+    /** {@code DragonGamesUpdateTab(p)}. */
+    public static void dragonGamesUpdateTab(Player p) {
+        if (isTrue(Vars.get("DragonGames"))) {
+            boolean playing = isTrue(
+                    Vars.get("dragongames::" + p.getUniqueId()));
+            p.playerListName(Text.mm(
+                    (playing ? "&a" : "&c") + p.getName()));
+        }
+    }
+
+    /** {@code DragonGamesEnd()}. */
+    public static void dragonGamesEnd() {
+        Vars.set("DragonGames", false);
+        for (Player loop : Bukkit.getOnlinePlayers()) {
+            loop.setWorldBorder(loop.getWorld().getWorldBorder());
+            loop.playerListName(Text.mm("&f" + loop.getName()));
+            Vars.delete("dragongames::" + loop.getUniqueId());
+            Vars.delete("heart::" + loop.getUniqueId());
+            Vars.delete("hearts::" + loop.getUniqueId());
+            Vars.delete("points::" + loop.getUniqueId());
+            Vars.delete("worth::" + loop.getUniqueId());
+            loop.getAttribute(Attribute.MAX_HEALTH).setBaseValue(10);
+        }
+    }
+
+    /** {@code startCooldownBar(p, t, v, l, c)} — Skript boss bar countdown. */
+    public static void startCooldownBar(Player p, String title, String key,
+                                        int seconds, BossBar.Color color) {
+        String barKey = "cooldown.bar::" + key + "::" + p.getUniqueId();
+        BossBar bar = BossBar.bossBar(Text.mm(title), 1f, color,
+                BossBar.Overlay.PROGRESS);
+        Vars.set(barKey, bar);
+        p.showBossBar(bar);
+        int total = seconds * 20;
+        final int[] iteration = {0};
+        final BukkitTask[] task = new BukkitTask[1];
+        task[0] = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(),
+                () -> {
+                    if (!p.isOnline()) {
+                        p.hideBossBar(bar);
+                        Vars.delete(barKey);
+                        task[0].cancel();
+                        return;
+                    }
+                    double progress =
+                            ((total - iteration[0]) / (double) total) * 100;
+                    bar.progress((float) Math.max(0,
+                            Math.min(100, progress)) / 100f);
+                    if (++iteration[0] >= total) {
+                        task[0].cancel();
+                        p.hideBossBar(bar);
+                        Vars.delete(barKey);
+                    }
+                }, 1L, 1L);
+    }
+
+    /** {@code startBloodMoonBar(p)} — runs while {BloodMoon} is true. */
+    public static void startBloodMoonBar(Player p) {
+        String barKey = "cooldown.bar::bloodmoon::" + p.getUniqueId();
+        BossBar bar = BossBar.bossBar(
+                Text.mm("§x§F§F§0§0§0§0§lʙʟᴏᴏᴅ ᴍᴏᴏɴ"), 1f,
+                BossBar.Color.RED, BossBar.Overlay.PROGRESS);
+        Vars.set(barKey, bar);
+        p.showBossBar(bar);
+        final BukkitTask[] task = new BukkitTask[1];
+        task[0] = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(),
+                () -> {
+                    if (!p.isOnline()
+                            || !isTrue(Vars.get("BloodMoon"))
+                            || !isTrue(Vars.get(
+                                    "dragongames::" + p.getUniqueId()))) {
+                        p.hideBossBar(bar);
+                        Vars.delete(barKey);
+                        task[0].cancel();
+                    }
+                }, 1L, 1L);
+    }
+
+    // ------------------------------------------------------------------
+    // events
+    // ------------------------------------------------------------------
+
+    private final class GamesListener implements Listener {
+
+        /** Right click — consume an Extra Heart. */
+        @EventHandler
+        public void onHeartUse(PlayerInteractEvent event) {
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
+            if (event.getAction() != Action.RIGHT_CLICK_AIR
+                    && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+                return;
+            }
+            Player player = event.getPlayer();
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (!plainLore(held).contains("Right Click to consume")) {
+                return;
+            }
+            if (!isTrue(Vars.get("DragonGames"))
+                    || !isTrue(Vars.get(
+                            "dragongames::" + player.getUniqueId()))) {
+                return;
+            }
+            org.bukkit.attribute.AttributeInstance maxHealth =
+                    player.getAttribute(Attribute.MAX_HEALTH);
+            if (maxHealth != null) {
+                maxHealth.setBaseValue(maxHealth.getValue() + 1);
+            }
+            removeSimilar(player, (ItemStack) Vars.getTemp("heart"));
+            Vars.set("hearts::" + player.getUniqueId(),
+                    intVar("hearts::" + player.getUniqueId()) + 1);
+        }
+
+        /** Right click — open the Player Tracker target picker. */
+        @EventHandler
+        public void onTrackerUse(PlayerInteractEvent event) {
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
+            if (event.getAction() != Action.RIGHT_CLICK_AIR
+                    && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+                return;
+            }
+            Player player = event.getPlayer();
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (!plainLore(held).contains("Lasts for1 hours")) {
+                return;
+            }
+            if (!isTrue(Vars.get(
+                    "dragongames::" + player.getUniqueId()))) {
+                return;
+            }
+            if (player.getCooldown(held.getType()) != 0) {
+                return;
+            }
+            Inventory tracking = Bukkit.createInventory(null, 36,
+                    Text.mm("&cSelect Target"));
+            // Skript fills one slot per tick (the `wait` lives inside the
+            // loop) and re-opens after every player — ported as-is.
+            List<Player> others = new ArrayList<>();
+            for (Player loop : Bukkit.getOnlinePlayers()) {
+                if (!loop.equals(player)) {
+                    others.add(loop);
+                }
+            }
+            final int[] index = {0};
+            final BukkitTask[] task = new BukkitTask[1];
+            task[0] = Bukkit.getScheduler().runTaskTimer(
+                    BlissMP.getInstance(), () -> {
+                        if (index[0] >= others.size()) {
+                            task[0].cancel();
+                            return;
+                        }
+                        Player loop = others.get(index[0]++);
+                        ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
+                        ItemMeta meta = skull.getItemMeta();
+                        if (meta instanceof org.bukkit.inventory.meta.SkullMeta
+                                skullMeta) {
+                            skullMeta.setOwnerProfile(Bukkit.createProfile(
+                                    loop.getUniqueId(), loop.getName()));
+                            skullMeta.displayName(Text.mm(loop.getName()));
+                            skull.setItemMeta(skullMeta);
+                        }
+                        tracking.setItem(index[0] - 1, skull);
+                        player.openInventory(tracking);
+                    }, 1L, 1L);
+        }
+
+        /** The shop — every purchase. */
+        @EventHandler
+        public void onShopClick(InventoryClickEvent event) {
+            if (!plain(event.getView().title()).equals("Shop")) {
+                return;
+            }
+            event.setCancelled(true);
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            ItemStack item = event.getCurrentItem();
+            String name = plainName(item);
+            if (item == null || item.getType().isAir()) {
+                return;
+            }
+            int balance = pointsGet(player.getUniqueId());
+            handlePurchase(player, balance, item, name);
+        }
+
+        private void handlePurchase(Player player, int balance, ItemStack item,
+                                    String name) {
+            if (name.contains("$75 | Totem Of Undying") && balance > 74) {
+                player.getInventory().addItem(
+                        new ItemStack(Material.TOTEM_OF_UNDYING));
+                pointsAdd(player.getUniqueId(), -75);
+                send(player, "&a✓ Purchased Totem Of Undying for &e$75!");
+            } else if (name.contains("$50 | Turtle Master") && balance > 49) {
+                give(player, splash(PotionType.TURTLE_MASTER));
+                pointsAdd(player.getUniqueId(), -50);
+                send(player, "&a✓ Purchased Turtle Master for &e$50!");
+            } else if (name.contains("$30 | Cobwebs") && balance > 29) {
+                give(player, new ItemStack(Material.COBWEB, 64));
+                pointsAdd(player.getUniqueId(), -30);
+                send(player, "&a✓ Purchased64 Cobwebs for &e$30!");
+            } else if (name.contains("15$ |64 Golden Apples")
+                    && balance > 14) {
+                give(player, new ItemStack(Material.GOLDEN_APPLE, 64));
+                pointsAdd(player.getUniqueId(), -15);
+                send(player, "&a✓ Purchased64 Golden Apples for &e$15!");
+            } else if (name.contains("$25 | Strength") && balance > 24) {
+                give(player, splash(PotionType.STRENGTH));
+                pointsAdd(player.getUniqueId(), -25);
+                send(player, "&a✓ Purchased Strength for &e$25!");
+            } else if (name.contains("$75 |2+ Hearts") && balance > 74) {
+                Object heartTemplate = Vars.getTemp("heart");
+                if (heartTemplate instanceof ItemStack heart) {
+                    ItemStack two = heart.clone();
+                    two.setAmount(2);
+                    give(player, two);
+                }
+                pointsAdd(player.getUniqueId(), -75);
+                send(player, "&a✓ Purchased2+ Hearts for &e$75!");
+            } else if (name.contains("$30 |2 Traders") && balance > 29) {
+                Object trader = Vars.getTemp("trader");
+                if (trader instanceof ItemStack traderItem) {
+                    for (int i = 0; i < 2; i++) {
+                        player.getInventory().addItem(traderItem.clone());
+                    }
+                }
+                pointsAdd(player.getUniqueId(), -30);
+                send(player, "&a✓ Purchased2 Traders for &e$30!");
+            } else if (name.contains("15$ |128 Experience Bottles")
+                    && balance > 14) {
+                give(player, new ItemStack(Material.EXPERIENCE_BOTTLE, 64));
+                pointsAdd(player.getUniqueId(), -15);
+                send(player, "&a✓ Purchased128 Experience Bottles "
+                        + "for &e$15!");
+            } else if (name.contains("$25 | Speed") && balance > 24) {
+                give(player, splash(PotionType.SWIFTNESS));
+                pointsAdd(player.getUniqueId(), -25);
+                send(player, "&a✓ Purchased Speed for &e$25!");
+            } else if (name.contains("$75 | Enchanted Golden Apple")
+                    && balance > 74) {
+                give(player, new ItemStack(
+                        Material.ENCHANTED_GOLDEN_APPLE));
+                pointsAdd(player.getUniqueId(), -75);
+                send(player, "&a✓ Purchased Enchanted Golden Apple "
+                        + "for &e$75!");
+            } else if (name.contains("15$ | Player Tracker")
+                    && balance > 14) {
+                Object tracker = Vars.getTemp("player-tracker");
+                if (tracker instanceof ItemStack trackerItem) {
+                    give(player, trackerItem.clone());
+                }
+                pointsAdd(player.getUniqueId(), -15);
+                send(player, "&a✓ Purchased Player Tracker for &e$15!");
+            } else if (name.contains("$25 | Fire Resistance")
+                    && balance > 24) {
+                give(player, splash(PotionType.FIRE_RESISTANCE));
+                pointsAdd(player.getUniqueId(), -25);
+                send(player, "&a✓ Purchased Fire Resistance for &e$25!");
+            } else if (name.contains("$75 | Restock Shulker Box")
+                    && balance > 74) {
+                give(player, new ItemStack(Material.SHULKER_BOX));
+                pointsAdd(player.getUniqueId(), -75);
+                send(player, "&a✓ Purchased Restock Shulker Box "
+                        + "for &e$75!");
+            }
+        }
+
+        private void give(Player player, ItemStack item) {
+            player.getInventory().addItem(item);
+        }
+
+        /** Compasses can't be moved around in inventories. */
+        @EventHandler
+        public void onCompassClick(InventoryClickEvent event) {
+            // `player's open inventory = event-inventory`
+            boolean topIsOpen = event.getInventory()
+                    .equals(event.getView().getTopInventory());
+            ClickType click = event.getClick();
+            if (topIsOpen && (click == ClickType.LEFT
+                    || click == ClickType.RIGHT)) {
+                if (event.getCursor() != null
+                        && event.getCursor().getType() == Material.COMPASS) {
+                    event.setCancelled(true);
+                }
+            }
+            if (click == ClickType.SWAP_OFFHAND
+                    && event.getWhoClicked().getInventory()
+                            .getItemInOffHand().getType() == Material.COMPASS) {
+                event.setCancelled(true);
+            }
+            if (click == ClickType.NUMBER_KEY
+                    && event.getHotbarButton() >= 0) {
+                ItemStack hotbar = event.getWhoClicked().getInventory()
+                        .getItem(event.getHotbarButton());
+                if (hotbar != null && hotbar.getType() == Material.COMPASS) {
+                    event.setCancelled(true);
+                }
+            }
+            if (event.getInventory().equals(event.getView().getBottomInventory())
+                    && (click == ClickType.SHIFT_LEFT
+                    || click == ClickType.SHIFT_RIGHT)) {
+                if (event.getCurrentItem() != null
+                        && event.getCurrentItem().getType()
+                                == Material.COMPASS) {
+                    event.setCancelled(true);
+                }
+            }
+        }
+
+        /** Blood Moon zombies. */
+        @EventHandler
+        public void onZombieSpawn(EntitySpawnEvent event) {
+            if (!(event.getEntity() instanceof Zombie zombie)) {
+                return;
+            }
+            if (!isTrue(Vars.get("DragonGames"))
+                    || !isTrue(Vars.get("BloodMoon"))) {
+                return;
+            }
+            zombie.addPotionEffect(new PotionEffect(
+                    PotionEffectType.STRENGTH, 999_999 * 20, 2));
+            zombie.addPotionEffect(new PotionEffect(
+                    PotionEffectType.SPEED, 999_999 * 20, 1));
+            ItemStack axe = new ItemStack(Material.DIAMOND_AXE);
+            axe.addUnsafeEnchantment(Enchantment.SHARPNESS, 5);
+            zombie.getEquipment().setItemInMainHand(axe);
+            ItemStack[] armor = {
+                    new ItemStack(Material.DIAMOND_BOOTS),
+                    new ItemStack(Material.DIAMOND_LEGGINGS),
+                    new ItemStack(Material.DIAMOND_CHESTPLATE),
+                    new ItemStack(Material.DIAMOND_HELMET)};
+            for (ItemStack piece : armor) {
+                piece.addUnsafeEnchantment(Enchantment.PROTECTION, 4);
+            }
+            zombie.getEquipment().setArmorContents(armor);
+        }
+
+        /** Join — restore / apply the event border (first handler). */
+        @EventHandler
+        public void onJoinBorder(PlayerJoinEvent event) {
+            Player player = event.getPlayer();
+            player.setWorldBorder(player.getWorld().getWorldBorder());
+            if (isTrue(Vars.get(
+                    "dragongames::" + player.getUniqueId()))) {
+                dragonGamesBorder(player, 1000);
+            }
+        }
+
+        /** Join — non-participants get flagged false (second handler). */
+        @EventHandler
+        public void onJoinFlags(PlayerJoinEvent event) {
+            Player player = event.getPlayer();
+            if (isTrue(Vars.get("DragonGames"))) {
+                if (!Vars.isSet("dragongames::" + player.getUniqueId())) {
+                    Vars.delete("heart::" + player.getUniqueId());
+                    player.setWorldBorder(player.getWorld().getWorldBorder());
+                }
+            } else {
+                Vars.set("dragongames::" + player.getUniqueId(), false);
+                player.setWorldBorder(player.getWorld().getWorldBorder());
+            }
+        }
+
+        /** Kill rewards / eliminations. */
+        @EventHandler
+        public void onDeath(PlayerDeathEvent event) {
+            if (!isTrue(Vars.get("DragonGames"))) {
+                return;
+            }
+            Player victim = event.getEntity();
+            if (!isTrue(Vars.get(
+                    "dragongames::" + victim.getUniqueId()))) {
+                return;
+            }
+            Player attacker = victim.getKiller();
+            if (attacker != null && attacker != victim
+                    && isTrue(Vars.get(
+                            "dragongames::" + attacker.getUniqueId()))) {
+                int count = intVar("heart::" + victim.getUniqueId());
+                Object heartTemplate = Vars.getTemp("heart");
+                if (count > 0 && heartTemplate instanceof ItemStack template) {
+                    ItemStack drop = new ItemStack(template.getType(), count);
+                    if (template.hasItemMeta()) {
+                        drop.setItemMeta(template.getItemMeta());
+                    }
+                    victim.getWorld().dropItemNaturally(
+                            victim.getLocation(), drop);
+                }
+                Vars.delete("dragongames::" + victim.getUniqueId());
+                Vars.delete("heart::" + victim.getUniqueId());
+                Vars.delete("points::" + victim.getUniqueId());
+                victim.setWorldBorder(victim.getWorld().getWorldBorder());
+                Object worth = Vars.get("worth::" + victim.getUniqueId());
+                if (worth instanceof Number value) {
+                    pointsAdd(attacker.getUniqueId(), value.intValue());
+                    Vars.delete("worth::" + victim.getUniqueId());
+                } else {
+                    pointsAdd(attacker.getUniqueId(), 35);
+                    send(attacker, "&c🗡 You killed " + victim.getName()
+                            + " and gained &e$35!");
+                }
+            } else {
+                Vars.delete("dragongames::" + victim.getUniqueId());
+                Vars.delete("heart::" + victim.getUniqueId());
+                Vars.delete("points::" + victim.getUniqueId());
+                victim.setWorldBorder(victim.getWorld().getWorldBorder());
+                Vars.delete("worth::" + victim.getUniqueId());
+            }
+        }
+    }
+}

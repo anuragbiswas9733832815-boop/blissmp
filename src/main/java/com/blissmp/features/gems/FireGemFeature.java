@@ -1,0 +1,1399 @@
+package com.blissmp.features.gems;
+
+import com.blissmp.BlissMP;
+import com.blissmp.Feature;
+import com.blissmp.features.BlissGemOps;
+import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
+import com.blissmp.utils.Text;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Material;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.Tag;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.Arrow;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Fireball;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.BlockPhysicsEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import org.bukkit.inventory.CookingRecipe;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.Recipe;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Transformation;
+import org.bukkit.util.Vector;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Java port of {@code Gems/fire.sk} — the Fire gem: 15% ignite on hit/shoot,
+ * crisp cooking (recipe-map smelting of ground items and pickups), the Crisp
+ * nether-zone block conversion, the charging Fireball power (boss-bar charge
+ * over fire blocks, charge display, force-scaled explosions), the Meteor
+ * Shower, and the Cozy Campfire with its orbit/expansion display.
+ */
+public class FireGemFeature implements Feature {
+
+    static BlissMP plugin;
+
+    /* Meteor shower option ({@meteor-shower-enabled} is unset in Skript → false) */
+    static final boolean METEOR_SHOWER_ENABLED = false;
+
+    /* ---------------- Crisp cooking ---------------- */
+    static final Map<String, ItemStack> CRISP_RESULT = new ConcurrentHashMap<>();
+    static boolean CRISP_FALLBACK;
+    static final Map<String, ItemStack> SMELT_CACHE = new ConcurrentHashMap<>();
+    static final Set<UUID> CRISPED = ConcurrentHashMap.newKeySet();
+    static final Set<UUID> CRISPED_PLAYERS = ConcurrentHashMap.newKeySet();
+    static final Set<UUID> CRISP_ACTIVE = ConcurrentHashMap.newKeySet();       // uuid → active zone
+    static final Set<UUID> CRISP_ACTIVE_PLAYERS = ConcurrentHashMap.newKeySet();
+    static final Map<UUID, Location> CRISP_LOC = new ConcurrentHashMap<>();
+    static volatile boolean crispActiveGlobal;
+    static Player crisper;
+
+    /* ---------------- Fireball ---------------- */
+    static final Set<UUID> FIREBALL_CHARGING = ConcurrentHashMap.newKeySet();
+    static final Map<UUID, BossBar> FIREBALL_BARS = new ConcurrentHashMap<>();
+    static final Map<UUID, ItemDisplay> FIRE_DISPLAYS = new ConcurrentHashMap<>();
+    static final Map<UUID, Integer> FIRE_CD = new ConcurrentHashMap<>();
+    static final Map<UUID, Long> FIRE_DBC = new ConcurrentHashMap<>();
+    static final Set<UUID> FIRE_HIT_COOLDOWN = ConcurrentHashMap.newKeySet();
+    static volatile Player fireballOwner;
+    static final Set<UUID> METEOR_VICTIMS = ConcurrentHashMap.newKeySet();
+    static volatile Player meteorCaster;
+    static final Map<UUID, Location> METEOR_LOC = new ConcurrentHashMap<>();
+
+    /* ---------------- Campfire ---------------- */
+    static final Map<UUID, ArmorStand> CAMP_STAND = new ConcurrentHashMap<>();
+    static final Map<UUID, Location> CAMP_LOC = new ConcurrentHashMap<>();
+    static final Map<UUID, Integer> CAMP_TASKS = new ConcurrentHashMap<>();
+
+    static final Color FIRE_ORANGE = Color.fromRGB(254, 129, 32);
+
+    @Override
+    public String name() {
+        return "Gems/fire.sk";
+    }
+
+    @Override
+    public void enable(BlissMP p) {
+        plugin = p;
+        Vars.setTemp("-FireGemMeteorShowerEnabled", METEOR_SHOWER_ENABLED);
+
+        // on load: cooking recipe map (Java scans synchronously — no Skript waits needed)
+        Iterator<Recipe> it = Bukkit.recipeIterator();
+        while (it.hasNext()) {
+            Recipe recipe = it.next();
+            if (recipe instanceof CookingRecipe<?> cooking) {
+                org.bukkit.inventory.RecipeChoice choice = cooking.getInputChoice();
+                if (choice == null) {
+                    CRISP_FALLBACK = true;
+                } else if (choice instanceof org.bukkit.inventory.RecipeChoice.MaterialChoice mc) {
+                    for (Material input : mc.getChoices()) {
+                        CRISP_RESULT.putIfAbsent(input.name(), cooking.getResult().clone());
+                    }
+                } else {
+                    CRISP_FALLBACK = true;
+                }
+            }
+        }
+
+        Bukkit.getPluginManager().registerEvents(new Handler(), plugin);
+
+        // every 3 seconds: drain food of crisped players near their crisp location
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (CRISPED_PLAYERS.isEmpty()) return;
+            for (UUID uuid : List.copyOf(CRISPED_PLAYERS)) {
+                Player pl = Bukkit.getPlayer(uuid);
+                if (pl == null || !pl.isOnline()) { CRISPED_PLAYERS.remove(uuid); continue; }
+                if (!CRISPED.contains(uuid)) { CRISPED_PLAYERS.remove(uuid); continue; }
+                Location loc = CRISP_LOC.get(uuid);
+                if (loc == null || loc.getWorld() == null) continue;
+                if (pl.getLocation().distance(loc) <= 4) {
+                    int food = pl.getFoodLevel();
+                    int next = (int) Math.floor(food - 0.5);
+                    pl.setFoodLevel(next);
+                }
+            }
+        }, 60L, 60L);
+
+        // every 8 ticks: smelt dropped items on the ground near active crisp zones
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (CRISP_ACTIVE_PLAYERS.isEmpty()) return;
+            for (UUID owner : List.copyOf(CRISP_ACTIVE_PLAYERS)) {
+                Player pl = Bukkit.getPlayer(owner);
+                if (pl == null || !pl.isOnline()) { CRISP_ACTIVE_PLAYERS.remove(owner); continue; }
+                if (!CRISP_ACTIVE.contains(owner)) { CRISP_ACTIVE_PLAYERS.remove(owner); continue; }
+                Location loc = CRISP_LOC.get(owner);
+                if (loc == null || loc.getWorld() == null) continue;
+                for (Entity e : loc.getWorld().getNearbyEntities(
+                        new BoundingBox(loc.getX() - 5, loc.getY() - 5, loc.getZ() - 5,
+                                loc.getX() + 5, loc.getY() + 5, loc.getZ() + 5))) {
+                    if (!(e instanceof Item drop) || !drop.isOnGround()) continue;
+                    ItemStack stack = drop.getItemStack();
+                    ItemStack out = crispSmelt(stack);
+                    if (out.getType() == Material.AIR) continue;
+                    int inAmount = stack.getAmount();
+                    int outAmount = out.getAmount();
+                    out.setAmount(inAmount * outAmount);
+                    drop.setItemStack(out);
+                    Location smeltLoc = drop.getLocation().add(0, 0.25, 0);
+                    smeltLoc.getWorld().playSound(smeltLoc, "block.fire.extinguish", 1.5f, 1.0f);
+                    flameAt(smeltLoc, 0, 0.20, 0);
+                    flameAt(smeltLoc, 0.05, 0.15, 0.02);
+                    flameAt(smeltLoc, -0.04, 0.12, -0.03);
+                }
+            }
+        }, 8L, 8L);
+
+        // every 2 ticks: crisp zone burns non-allowed entities
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (CRISP_ACTIVE_PLAYERS.isEmpty()) return;
+            for (UUID owner : List.copyOf(CRISP_ACTIVE_PLAYERS)) {
+                Player pl = Bukkit.getPlayer(owner);
+                if (pl == null || !pl.isOnline()) { CRISP_ACTIVE_PLAYERS.remove(owner); continue; }
+                if (!CRISP_ACTIVE.contains(owner)) { CRISP_ACTIVE_PLAYERS.remove(owner); continue; }
+                Location loc = CRISP_LOC.get(owner);
+                if (loc == null || loc.getWorld() == null) continue;
+                for (Entity e : loc.getWorld().getNearbyEntities(
+                        new BoundingBox(loc.getX() - 5, loc.getY() - 5, loc.getZ() - 5,
+                                loc.getX() + 5, loc.getY() + 5, loc.getZ() + 5))) {
+                    if (!(e instanceof LivingEntity victim)) continue;
+                    if (victim instanceof ArmorStand) continue;
+                    if (victim.getUniqueId().equals(owner)) continue;
+                    if (victim instanceof Player vp && Bliss.isTrusted(pl, vp)) continue;
+                    CRISPED.add(victim.getUniqueId());
+                    if (victim instanceof Player vp) {
+                        if (!CRISPED_PLAYERS.contains(vp.getUniqueId())) {
+                            CRISPED_PLAYERS.add(vp.getUniqueId());
+                        }
+                    }
+                    victim.setFireTicks(40); // ignite for 2 seconds
+                }
+            }
+        }, 2L, 2L);
+
+        // every 1 tick: fireball charging loop
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (FIREBALL_CHARGING.isEmpty()) return;
+            for (UUID uuid : List.copyOf(FIREBALL_CHARGING)) {
+                Player pl = Bukkit.getPlayer(uuid);
+                if (pl == null || !pl.isOnline()) { FIREBALL_CHARGING.remove(uuid); continue; }
+                if (!FIREBALL_CHARGING.contains(uuid)) continue;
+                if (!Boolean.TRUE.equals(Vars.getTemp("-ChargingFireball::" + uuid))) {
+                    FIREBALL_CHARGING.remove(uuid);
+                    continue;
+                }
+                if (!isHoldingFireGem(pl)) {
+                    killDisplay(uuid);
+                    Vars.deleteTemp("-ChargingFireball::" + uuid);
+                    FIREBALL_CHARGING.remove(uuid);
+                    BossBar bar = FIREBALL_BARS.get(uuid);
+                    if (bar != null) bar.removeViewer(pl);
+                } else {
+                    fireballCharge(pl);
+                    if (Boolean.TRUE.equals(Vars.getTemp("-ChargingFireball::" + uuid))) {
+                        ItemDisplay disp = FIRE_DISPLAYS.get(uuid);
+                        if (disp != null && disp.isValid()) {
+                            disp.teleport(pl.getLocation().add(0, 3, 0));
+                        }
+                    }
+                }
+            }
+        }, 1L, 1L);
+
+        // every 3 ticks: campfire stand maintenance
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (CAMP_STAND.isEmpty()) return;
+            for (Map.Entry<UUID, ArmorStand> en : List.copyOf(CAMP_STAND.entrySet())) {
+                UUID uuid = en.getKey();
+                ArmorStand stand = en.getValue();
+                if (stand == null || !stand.isValid()) { CAMP_STAND.remove(uuid); continue; }
+                Location camp = CAMP_LOC.get(uuid);
+                if (camp == null || camp.getWorld() == null
+                        || camp.getBlock().getType() != Material.SOUL_CAMPFIRE) {
+                    stand.remove();
+                    CAMP_STAND.remove(uuid);
+                    CAMP_LOC.remove(uuid);
+                }
+            }
+        }, 3L, 3L);
+    }
+
+    @Override
+    public void disable() {
+        killAllDisplays();
+        for (BossBar b : FIREBALL_BARS.values()) {
+            for (Player v : Bukkit.getOnlinePlayers()) b.removeViewer(v);
+        }
+        FIREBALL_BARS.clear();
+        FIREBALL_CHARGING.clear();
+        FIRE_CD.clear();
+        FIRE_DBC.clear();
+        FIRE_HIT_COOLDOWN.clear();
+        CRISPED.clear();
+        CRISPED_PLAYERS.clear();
+        CRISP_ACTIVE.clear();
+        CRISP_ACTIVE_PLAYERS.clear();
+        CRISP_LOC.clear();
+        METEOR_VICTIMS.clear();
+        METEOR_LOC.clear();
+        for (int id : CAMP_TASKS.values()) Bukkit.getScheduler().cancelTask(id);
+        CAMP_TASKS.clear();
+        for (ArmorStand s : CAMP_STAND.values()) if (s.isValid()) s.remove();
+        CAMP_STAND.clear();
+        CAMP_LOC.clear();
+        crisper = null;
+        meteorCaster = null;
+        fireballOwner = null;
+        crispActiveGlobal = false;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Small helpers                                                       */
+    /* ------------------------------------------------------------------ */
+
+    static void flameAt(Location at, double ox, double oy, double oz) {
+        at.getWorld().spawnParticle(Particle.FLAME, at, 0, ox, oy, oz, 1);
+    }
+
+    static double pct(BossBar bar) {
+        return bar.progress() * 100.0;
+    }
+
+    static void setPct(BossBar bar, double v) {
+        bar.progress((float) Math.max(0.0, Math.min(1.0, v / 100.0)));
+    }
+
+    static void addPct(BossBar bar, double delta) {
+        setPct(bar, pct(bar) + delta);
+    }
+
+    /** Skript {@code spherical vector with radius r, yaw a, pitch 0}. */
+    static Vector spherical(double r, double skriptYaw) {
+        double yaw = skriptYaw > 270 ? skriptYaw - 270 : skriptYaw + 90;
+        double phi = Math.toRadians(90);
+        double theta = Math.toRadians(yaw);
+        return new Vector(
+                r * Math.sin(phi) * Math.cos(theta),
+                r * Math.cos(phi),
+                r * Math.sin(phi) * Math.sin(theta));
+    }
+
+    static String particleLevel(Player viewer) {
+        Object o = Vars.get("particlelvl::" + viewer.getUniqueId());
+        String lvl = o instanceof String s ? s : null;
+        return lvl != null ? lvl : "default";
+    }
+
+    static boolean isHoldingFireGem(Player p) {
+        if (Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "fire")) return true;
+        return Bliss.isWieldingGemOrGold(p.getInventory().getItemInMainHand(), "fire");
+    }
+
+    static void killDisplay(UUID uuid) {
+        ItemDisplay d = FIRE_DISPLAYS.remove(uuid);
+        if (d != null && d.isValid()) d.remove();
+    }
+
+    static void killAllDisplays() {
+        for (ItemDisplay d : FIRE_DISPLAYS.values()) if (d.isValid()) d.remove();
+        FIRE_DISPLAYS.clear();
+    }
+
+    /**
+     * Key for Skript's {@code {-unbreakable::<block>}} style flags. The
+     * still-unconverted prog.sk / life.sk writers must use this same helper.
+     */
+    public static String unbreakableKey(Block b) {
+        return "-unbreakable::" + blockString(b);
+    }
+
+    /** Skript {@code %block%} string used in {-unbreakableN::<block>} keys. */
+    public static String blockString(Block b) {
+        return b.getType().name() + " at " + b.getX() + ", " + b.getY() + ", " + b.getZ()
+                + " in " + b.getWorld().getName();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Crisp cooking                                                       */
+    /* ------------------------------------------------------------------ */
+
+    /** crispSmelt */
+    public static ItemStack crispSmelt(ItemStack stack) {
+        if (stack == null || stack.getType() == Material.AIR) return new ItemStack(Material.AIR);
+        String materialKey = stack.getType().name();
+        if (!CRISP_FALLBACK) {
+            ItemStack result = CRISP_RESULT.get(materialKey);
+            return result != null ? result.clone() : new ItemStack(Material.AIR);
+        }
+        ItemMeta meta = stack.getItemMeta();
+        String cacheKey = materialKey + "-" + (meta != null ? meta.hashCode() : 0);
+        ItemStack cached = SMELT_CACHE.get(cacheKey + "::result");
+        if (Boolean.TRUE.equals(SMELT_CACHE.containsKey(cacheKey + "::checked"))) {
+            return cached != null ? cached.clone() : new ItemStack(Material.AIR);
+        }
+        Iterator<Recipe> it = Bukkit.recipeIterator();
+        while (it.hasNext()) {
+            Recipe recipe = it.next();
+            if (recipe instanceof CookingRecipe<?> cooking) {
+                org.bukkit.inventory.RecipeChoice choice = cooking.getInputChoice();
+                if (choice != null && choice.test(stack)) {
+                    ItemStack result = cooking.getResult().clone();
+                    SMELT_CACHE.put(cacheKey + "::result", result);
+                    SMELT_CACHE.put(cacheKey + "::checked", result); // marker
+                    return result.clone();
+                }
+            }
+        }
+        SMELT_CACHE.put(cacheKey + "::checked", new ItemStack(Material.AIR)); // marker
+        SMELT_CACHE.put(cacheKey + "::result", new ItemStack(Material.AIR));
+        return new ItemStack(Material.AIR);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Fireball charge                                                     */
+    /* ------------------------------------------------------------------ */
+
+    static boolean fireBlockBelow(Player p) {
+        Material m = p.getLocation().subtract(0, 1, 0).getBlock().getType();
+        return m == Material.OBSIDIAN || m == Material.FIRE || m == Material.LAVA
+                || m == Material.NETHERRACK || m == Material.MAGMA_BLOCK;
+    }
+
+    /** fireaballCharge (Skript typo preserved in comment) */
+    static void fireballCharge(Player p) {
+        UUID uuid = p.getUniqueId();
+        if (Bliss.isDisabled(p)) return;
+        if (!Boolean.TRUE.equals(Vars.getTemp("-ChargingFireball::" + uuid))) return;
+        BossBar bar = FIREBALL_BARS.get(uuid);
+        if (bar == null) return;
+        Integer fireCd = FIRE_CD.get(uuid);
+        double progress = pct(bar);
+        boolean ground = fireBlockBelow(p);
+
+        if (progress < 99) {
+            if (!Integer.valueOf(8).equals(fireCd)) {
+                addPct(bar, ground ? 0.24 : 0.12);
+                chargeParticles(p);
+            } else {
+                if (ground) {
+                    addPct(bar, 0.12);
+                    chargeParticles(p);
+                    if (fireCd != null && fireCd > 0) FIRE_CD.put(uuid, fireCd - 1);
+                } else {
+                    addPct(bar, -0.85);
+                    FIRE_CD.put(uuid, 8);
+                }
+            }
+        }
+        progress = pct(bar);
+        if (progress > 99) {
+            if (fireCd == null) FIRE_CD.put(uuid, 1);
+            fireCd = FIRE_CD.get(uuid);
+            if (!Integer.valueOf(8).equals(fireCd)) {
+                FIRE_CD.put(uuid, (fireCd == null ? 1 : fireCd) + 1);
+            } else {
+                if (ground) {
+                    addPct(bar, 2.77);
+                    chargeParticlesBig(p);
+                    if (fireCd > 0) FIRE_CD.put(uuid, fireCd - 1);
+                } else {
+                    addPct(bar, -0.85);
+                    FIRE_CD.put(uuid, 8);
+                }
+            }
+        }
+        progress = pct(bar);
+        if (progress < 1) {
+            if (Integer.valueOf(8).equals(FIRE_CD.get(uuid))) {
+                p.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>Your &f🧨<##FE8120>Fireball &cran out!"));
+                FIRE_CD.remove(uuid);
+                killDisplay(uuid);
+                Vars.setTemp("-ChargingFireball::" + uuid, false);
+                bar.removeViewer(p);
+                FIREBALL_CHARGING.remove(uuid);
+                Bliss.blissSetCooldown("Fireball::" + uuid, 60_000L, p);
+            }
+        }
+    }
+
+    static void chargeParticles(Player p) {
+        Location above = p.getLocation().add(0, 1, 0);
+        above.getWorld().spawnParticle(Particle.DUST, above, 2,
+                0.4, 0.4, 0.4, 0, new Particle.DustOptions(FIRE_ORANGE, 1f));
+        above.getWorld().spawnParticle(Particle.SMOKE, above, 1,
+                0.5, 0.5, 0.5, 0);
+    }
+
+    static void chargeParticlesBig(Player p) {
+        Location above = p.getLocation().add(0, 1, 0);
+        above.getWorld().spawnParticle(Particle.DUST, above, 10,
+                0.4, 0.4, 0.4, 0, new Particle.DustOptions(FIRE_ORANGE, 1f));
+        above.getWorld().spawnParticle(Particle.SMOKE, above, 4,
+                0.5, 0.5, 0.5, 0);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Campfire                                                            */
+    /* ------------------------------------------------------------------ */
+
+    static void removeCampfireStand(Player p) {
+        UUID uuid = p.getUniqueId();
+        ArmorStand stand = CAMP_STAND.remove(uuid);
+        if (stand != null && stand.isValid()) stand.remove();
+    }
+
+    static void removeCurrentCampfire(Player p) {
+        UUID uuid = p.getUniqueId();
+        Location old = CAMP_LOC.get(uuid);
+        if (old != null && old.getBlock().getType() == Material.SOUL_CAMPFIRE) {
+            old.getBlock().setType(Material.AIR);
+        }
+        removeCampfireStand(p);
+        CAMP_LOC.remove(uuid);
+    }
+
+    static void removeCampfire(Player p, Block b) {
+        UUID uuid = p.getUniqueId();
+        Location camp = CAMP_LOC.get(uuid);
+        if (camp != null && camp.getBlockX() == b.getX() && camp.getBlockY() == b.getY()
+                && camp.getBlockZ() == b.getZ() && camp.getWorld().equals(b.getWorld())) {
+            removeCampfireStand(p);
+            CAMP_LOC.remove(uuid);
+        }
+    }
+
+    /** cleanupCampfireLocation */
+    static void cleanupCampfireLocation(Location l) {
+        for (Map.Entry<UUID, Location> en : List.copyOf(CAMP_LOC.entrySet())) {
+            Location v = en.getValue();
+            if (v != null && v.getWorld() != null && v.getWorld().equals(l.getWorld())
+                    && v.getBlockX() == l.getBlockX() && v.getBlockY() == l.getBlockY()
+                    && v.getBlockZ() == l.getBlockZ()) {
+                UUID owner = en.getKey();
+                ArmorStand stand = CAMP_STAND.remove(owner);
+                if (stand != null && stand.isValid()) stand.remove();
+                CAMP_LOC.remove(owner);
+            }
+        }
+    }
+
+    /** cosyTimer — heal eligible players around the campfire every 20 ticks. */
+    static void cosyTimer(Player owner, double radius) {
+        UUID uuid = owner.getUniqueId();
+        ArmorStand stand = CAMP_STAND.get(uuid);
+        Location camp = CAMP_LOC.get(uuid);
+        if (stand == null || !stand.isValid() || camp == null) return;
+        String key = "CampfireActive::" + uuid;
+        if (Bliss.canUsePower(key)) {
+            removeCampfireStand(owner);
+            return;
+        }
+        String message = BlissGemOps.getCampfireCooldown(key);
+        stand.customName(Text.mm("&a" + message));
+        stand.setCustomNameVisible(true);
+        for (Player nearby : camp.getWorld().getNearbyPlayers(camp, radius)) {
+            boolean eligible = nearby.getUniqueId().equals(uuid)
+                    || Bliss.isTrusted(owner, nearby);
+            if (!eligible) continue;
+            if (!nearby.isValid()) continue;
+            Location above = nearby.getLocation().add(0, 1, 0);
+            above.getWorld().spawnParticle(Particle.DUST, above, 2,
+                    0.3, 0.4, 0.3, 0, new Particle.DustOptions(FIRE_ORANGE, 1f));
+            above.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, above, 2,
+                    0.3, 0.4, 0.3, 0);
+            nearby.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                    org.bukkit.potion.PotionEffectType.REGENERATION, 60, 2));
+            nearby.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                    org.bukkit.potion.PotionEffectType.SATURATION, 60, 2));
+        }
+    }
+
+    static void campfireOrbit(Location l, double age) {
+        double rotation = ((age * 1.10) % 360 + 360) % 360;
+        for (Player viewer : l.getWorld().getNearbyPlayers(l, 32)) {
+            for (int n = 1; n <= 4; n++) {
+                double angle = ((rotation + (n - 1) * 90) % 360 + 360) % 360;
+                Vector offset = spherical(4, angle);
+                Location point = l.clone().add(offset);
+                viewer.spawnParticle(Particle.DUST, point, 1,
+                        0.02, 0.03, 0.02, 0, new Particle.DustOptions(Color.fromRGB(255, 132, 28), 1.68f));
+                Location happy = point.clone().add(0, 0.08, 0);
+                viewer.spawnParticle(Particle.HAPPY_VILLAGER, happy, 1,
+                        0.035, 0.035, 0.035, 0);
+            }
+        }
+    }
+
+    static void campfireCircleExpansion(Location l, double r) {
+        if (r <= 0) return;
+        int n = (int) Math.floor((2 * Math.PI * r) / 0.15);
+        if (n < 16) n = 16;
+        for (Player viewer : l.getWorld().getNearbyPlayers(l, 32)) {
+            for (int i = 1; i <= n; i++) {
+                double angle = (i - 1) * 360.0 / n;
+                Vector v = spherical(r, angle);
+                Location point = l.clone().add(v);
+                viewer.spawnParticle(Particle.DUST, point, 1,
+                        0, 0, 0, 0, new Particle.DustOptions(Color.fromRGB(255, 184, 64), 0.78f));
+            }
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Crisp circle visuals                                                */
+    /* ------------------------------------------------------------------ */
+
+    static void crispCircle(double r, Location p) {
+        Location pl = p;
+        double circleRadius = r;
+        for (Player viewer : pl.getWorld().getNearbyPlayers(pl, 96)) {
+            String lvl = particleLevel(viewer);
+            double spacing = switch (lvl) {
+                case "less" -> 1.0;
+                case "none" -> 1.5;
+                default -> 0.5;
+            };
+            int min = switch (lvl) {
+                case "less" -> 6;
+                case "none" -> 4;
+                default -> 8;
+            };
+            int num = (int) Math.floor((2 * Math.PI * circleRadius) / spacing);
+            if (num < min) num = min;
+            for (int i = 1; i <= num; i++) {
+                double angle = i * 360.0 / num;
+                Vector v = spherical(circleRadius, angle);
+                Location ground = pl.clone().add(v);
+                viewer.spawnParticle(Particle.FLAME, ground.clone().add(0, 0.1, 0), 2,
+                        0.17, 0.16, 0.17, 0);
+                viewer.spawnParticle(Particle.DUST, ground.clone().add(0, 0.06, 0), 2,
+                        0.24, 0.14, 0.24, 0, new Particle.DustOptions(Color.fromRGB(31, 24, 22), 1.5f));
+            }
+        }
+    }
+
+    static void crispCircleExpansion(double r, Location p) {
+        if (r <= 0) return;
+        double circleRadius = r;
+        for (Player viewer : p.getWorld().getNearbyPlayers(p, 96)) {
+            String lvl = particleLevel(viewer);
+            if (lvl.equals("none")) continue;
+            int samples = lvl.equals("less") ? 48 : 75;
+            for (int i = 1; i <= samples; i++) {
+                double angle = i * 360.0 / samples;
+                Vector v = spherical(circleRadius, angle);
+                viewer.spawnParticle(Particle.DUST, p.clone().add(v), 1,
+                        0, 0, 0, 0, new Particle.DustOptions(FIRE_ORANGE, 0.9f));
+            }
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Events                                                              */
+    /* ------------------------------------------------------------------ */
+
+    static final class Handler implements Listener {
+
+        /* --- 15% ignite on melee hit (offhand fire gem) --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onDamageIgnite(EntityDamageByEntityEvent e) {
+            if (!(e.getDamager() instanceof Player attacker)) return;
+            if (attacker.getUniqueId().equals(e.getEntity().getUniqueId())) return;
+            if (Bliss.isDisabled(attacker)) return;
+            ItemStack off = attacker.getInventory().getItemInOffHand();
+            if (!Bliss.isWieldingGemOrGold(off, "fire") || !Bliss.gemNotBroken(off)) return;
+            if (ThreadLocalRandom.current().nextInt(100) >= 15) return;
+            // Skript defers ignite-by-damage one tick (EffIgnite)
+            Entity victim = e.getEntity();
+            Bukkit.getScheduler().runTaskLater(plugin,
+                    () -> victim.setFireTicks(8 * 20), 1L);
+        }
+
+        /* --- block-explosion fireball damage --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onFireballExplosionDamage(EntityDamageEvent e) {
+            if (e.getCause() != EntityDamageEvent.DamageCause.BLOCK_EXPLOSION) return;
+            Player owner = fireballOwner;
+            if (owner == null) return;
+            e.setCancelled(true);
+            if (!(e.getEntity() instanceof Player victim)) return;
+            if (victim.getUniqueId().equals(owner.getUniqueId())) return;
+            if (Bliss.isTrusted(owner, victim)) return;
+            UUID vuuid = victim.getUniqueId();
+            if (FIRE_HIT_COOLDOWN.contains(vuuid)) return;
+            BossBar bar = FIREBALL_BARS.get(owner.getUniqueId());
+            double barPct = bar != null ? pct(bar) : 0;
+            double dmg;
+            if (barPct < 10) dmg = 0.5;
+            else if (barPct < 20) dmg = 1;
+            else if (barPct < 30) dmg = 1.5;
+            else if (barPct < 40) dmg = 2;
+            else if (barPct < 50) dmg = 2.5;
+            else if (barPct < 60) dmg = 2.75;
+            else if (barPct < 70) dmg = 3;
+            else if (barPct < 80) dmg = 3.25;
+            else if (barPct < 90) dmg = 3.45;
+            else dmg = 3.5;
+            Bliss.tDamage(owner, victim, dmg, "normal", 60);
+            FIRE_HIT_COOLDOWN.add(vuuid);
+            Bukkit.getScheduler().runTaskLater(plugin,
+                    () -> FIRE_HIT_COOLDOWN.remove(vuuid), 40L);
+        }
+
+        /* --- Meteor Shower summon on hit --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onDamageMeteor(EntityDamageByEntityEvent e) {
+            // Skript bare condition {-fire::shower} gates the following statement
+            if (!Boolean.TRUE.equals(Vars.getTemp("-fire::shower"))) return;
+            if (!(e.getDamager() instanceof Player attacker)) return;
+            if (!(e.getEntity() instanceof Player victim)) return;
+            if (Bliss.isDisabled(attacker)) return;
+            UUID auuid = attacker.getUniqueId();
+            if (Boolean.TRUE.equals(Vars.getTemp("-ChargingFireball::" + auuid))) return;
+            ItemStack held = attacker.getInventory().getItemInMainHand();
+            if (!Bliss.isWieldingGemOrGold(held, "fire") || Bliss.getTier(held) != 2) return;
+            if (!Bliss.gemNotBroken(held)) return;
+            if (Bliss.isTrusted(attacker, victim)) return;
+            String key = "Fireball::" + auuid;
+            if (!Bliss.canUsePower(key)) {
+                attacker.sendMessage(Text.mm("<##FE8120>🔮 <##FF686F>Your &f🧨<##FE8120>Meteor Shower &cis on cooldown for &e"
+                        + Bliss.getActionBarCooldown(key)));
+                return;
+            }
+            if (!attacker.isInvisible()) {
+                victim.sendMessage(Text.mm("<##FE8120>🔮 " + attacker.getName()
+                        + " <##B8FFFB>is raining a <##FE8120>Meteor Shower <##B8FFFB>on you!"));
+            } else {
+                victim.sendMessage(Text.mm("<##FE8120>🔮 &k??? <##B8FFFB>is raining a <##FE8120>Meteor Shower <##B8FFFB>on you!"));
+            }
+            if (!victim.isInvisible()) {
+                attacker.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>You have summoned a <##FE8120>Meteor Shower <##B8FFFB>on "
+                        + victim.getName() + "!"));
+            } else {
+                attacker.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>You have summoned a <##FE8120>Meteor Shower <##B8FFFB>on &k???<##B8FFFB>!"));
+            }
+
+            METEOR_VICTIMS.add(victim.getUniqueId());
+            meteorCaster = attacker;
+            int energy = Bliss.getEnergy(held);
+            long cd;
+            if (energy > 9) cd = ms(1, 45);
+            else if (energy > 7) cd = ms(2, 30);
+            else if (energy > 5) cd = ms(3, 45);
+            else if (energy > 2) cd = ms(4, 25);
+            else if (energy > 0) cd = ms(5, 30);
+            else cd = ms(5, 30);
+            if (Bliss.isGoldGem(held)) cd = ms(1, 45);
+            Bliss.blissSetCooldown(key, cd, attacker);
+
+            // 50 meteors, one every 0.5s while the victim lives
+            UUID vuuid = victim.getUniqueId();
+            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                int i = 0;
+
+                @Override
+                public void run() {
+                    i++;
+                    if (!victim.isValid() || i > 50) {
+                        cancel();
+                        METEOR_LOC.remove(vuuid);
+                        METEOR_VICTIMS.remove(vuuid);
+                        meteorCaster = null;
+                        return;
+                    }
+                    double r1 = ThreadLocalRandom.current().nextDouble(0, 1.5);
+                    double r2 = ThreadLocalRandom.current().nextDouble(0, 1.5);
+                    double r3 = ThreadLocalRandom.current().nextDouble(0, 1.5);
+                    double r4 = ThreadLocalRandom.current().nextDouble(0, 1.5);
+                    Vector dir = victim.getLocation().getDirection().setY(0);
+                    if (dir.lengthSquared() < 1e-6) { dir.setX(0); dir.setY(0); dir.setZ(1); }
+                    dir.normalize();
+                    Vector left = new Vector(dir.getZ(), 0, -dir.getX());
+                    Vector right = left.clone().multiply(-1);
+                    Location spawnAt = victim.getLocation().add(0, 12, 0)
+                            .add(left.multiply(r1))
+                            .add(right.multiply(r2))
+                            .add(dir.clone().multiply(r3))
+                            .add(dir.clone().multiply(-r4));
+                    Fireball fb = spawnAt.getWorld().spawn(spawnAt, Fireball.class);
+                    fb.setIsIncendiary(false);
+                    Vector down = new Vector(0, -1, 0);
+                    fb.setDirection(down);
+                    fb.setVelocity(down.clone());
+                }
+            }, 10L, 10L);
+        }
+
+        static long ms(int min, int sec) {
+            return min * 60_000L + sec * 1000L;
+        }
+
+        /* --- arrow ignite on shoot --- */
+        @EventHandler(priority = EventPriority.HIGH)
+        public void onShootIgnite(ProjectileLaunchEvent e) {
+            if (!(e.getEntity().getShooter() instanceof Player shooter)) return;
+            if (Bliss.isDisabled(shooter)) return;
+            if (!(e.getEntity() instanceof Arrow)) return;
+            ItemStack off = shooter.getInventory().getItemInOffHand();
+            if (!Bliss.isWieldingGemOrGold(off, "fire") || !Bliss.gemNotBroken(off)) return;
+            if (ThreadLocalRandom.current().nextInt(100) < 15) {
+                e.getEntity().setFireTicks(8 * 20);
+            }
+        }
+
+        /* --- silent large fireballs --- */
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onShootFireball(ProjectileLaunchEvent e) {
+            if (e.getEntity() instanceof Fireball fb) fb.setSilent(true);
+        }
+
+        /* --- fireball explosion force by charge --- */
+        @EventHandler(priority = EventPriority.HIGH)
+        public void onFireballHit(ProjectileHitEvent e) {
+            if (!(e.getEntity() instanceof Fireball)) return;
+            if (!(e.getEntity().getShooter() instanceof Player shooter)) return;
+            BossBar bar = FIREBALL_BARS.get(shooter.getUniqueId());
+            if (bar == null) return;
+            double p = pct(bar);
+            double force;
+            if (p < 10) force = 3;
+            else if (p < 20) force = 3.5;
+            else if (p < 30) force = 4;
+            else if (p < 40) force = 4.5;
+            else if (p < 50) force = 5;
+            else if (p < 60) force = 5.5;
+            else if (p < 70) force = 6;
+            else if (p < 80) force = 7.5;
+            else force = 8;
+            Location at = e.getEntity().getLocation();
+            at.getWorld().createExplosion(at, (float) force);
+        }
+
+        /* --- meteor shower safe explosion when a shower is running --- */
+        @EventHandler(priority = EventPriority.HIGH)
+        public void onFireballSafeHit(ProjectileHitEvent e) {
+            if (!(e.getEntity() instanceof Fireball)) return;
+            if (meteorCaster == null) return;
+            Location at = e.getEntity().getLocation();
+            at.getWorld().createExplosion(at, 1.21f, false, false);
+        }
+
+        /* --- meteor victim damage on hit --- */
+        @EventHandler(priority = EventPriority.HIGH)
+        public void onMeteorHit(ProjectileHitEvent e) {
+            if (!(e.getEntity() instanceof Fireball)) return;
+            UUID projectileId = e.getEntity().getUniqueId();
+            Object targetObj = Vars.getTemp("-MeteorProjectileVictim::" + projectileId);
+            if (!(targetObj instanceof Entity target)) return;
+            if (Boolean.TRUE.equals(Vars.getTemp("-FireGemMeteorShowerEnabled"))
+                    || METEOR_SHOWER_ENABLED) {
+                if (target.isValid()) {
+                    org.bukkit.projectiles.ProjectileSource src = e.getEntity().getShooter();
+                    Entity shooter = src instanceof Entity se ? se : null;
+                    if (shooter == null || !shooter.getUniqueId().equals(target.getUniqueId())) {
+                        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                            if (target instanceof LivingEntity le) {
+                                le.setNoDamageTicks(0);
+                                le.damage(1.0); // 0.5 hearts
+                                le.setNoDamageTicks(0);
+                            }
+                            if (target instanceof Player vp) {
+                                buffArmor(vp.getInventory().getHelmet());
+                                buffArmor(vp.getInventory().getChestplate());
+                                buffArmor(vp.getInventory().getLeggings());
+                                buffArmor(vp.getInventory().getBoots());
+                            }
+                            Location at = target.getLocation();
+                            at.getWorld().spawnParticle(Particle.FLAME, at, 8,
+                                    0.2, 0.2, 0.2, 0);
+                            at.getWorld().spawnParticle(Particle.SMOKE, at, 4,
+                                    0.25, 0.25, 0.25, 0);
+                        }, 1L);
+                    }
+                } else {
+                    Location at = e.getEntity().getLocation();
+                    at.getWorld().spawnParticle(Particle.SMOKE, at, 4,
+                            0.25, 0.25, 0.25, 0);
+                }
+            }
+            Vars.deleteTemp("-MeteorProjectileVictim::" + projectileId);
+            Vars.deleteTemp("-MeteorShowerProjectile::" + projectileId);
+        }
+
+        /** add 1 to damage value of armor (damage component += 1). */
+        static void buffArmor(ItemStack armor) {
+            if (armor == null || armor.getType() == Material.AIR) return;
+            Integer dmg = armor.getData(DataComponentTypes.DAMAGE);
+            armor.setData(DataComponentTypes.DAMAGE, (dmg == null ? 0 : dmg) + 1);
+        }
+
+        /* --- death handlers (source order) --- */
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onDeath(PlayerDeathEvent e) {
+            if (!(e.getEntity() instanceof Player victim)) return;
+            Player attacker = e.getEntity().getKiller();
+
+            // 1) crisp death message
+            if (crisper != null && CRISPED.contains(victim.getUniqueId()) && attacker == null) {
+                if (!victim.isInvisible()) {
+                    if (!crisper.isInvisible()) {
+                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " was set ablaze by " + crisper.getName())));
+                    } else {
+                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " was set ablaze by &k???")));
+                    }
+                } else {
+                    if (!crisper.isInvisible()) {
+                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm("&k??? &fwas set ablaze by " + crisper.getName())));
+                    } else {
+                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm("&k??? &fwas set ablaze by &k???")));
+                    }
+                }
+            }
+
+            // 2) meteor shower death message
+            Player caster = meteorCaster;
+            if (caster != null && METEOR_VICTIMS.contains(victim.getUniqueId()) && attacker == null) {
+                if (!victim.isInvisible()) {
+                    if (!caster.isInvisible()) {
+                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " was caught in " + caster.getName() + "'s meteor shower")));
+                    } else {
+                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " was caught in &k???&f's meteor shower")));
+                    }
+                } else {
+                    if (!caster.isInvisible()) {
+                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm("&k??? &fwas caught in " + caster.getName() + "'s meteor shower")));
+                    } else {
+                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm("&k??? &fwas caught in &k???&f's meteor shower")));
+                    }
+                }
+            }
+
+            // 3) fireball charge cleanup
+            UUID vuuid = victim.getUniqueId();
+            BossBar bar = FIREBALL_BARS.remove(vuuid);
+            if (bar != null) bar.removeViewer(victim);
+            Vars.setTemp("-ChargingFireball::" + vuuid, false);
+            FIREBALL_CHARGING.remove(vuuid);
+            killDisplay(vuuid);
+
+            // 4) meteor flags cleanup
+            METEOR_VICTIMS.remove(vuuid);
+            METEOR_LOC.remove(vuuid);
+
+            // 5) fireball eater message
+            if (attacker == null) {
+                Player owner = fireballOwner;
+                if (owner != null) {
+                    if (!owner.isInvisible()) {
+                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " ate a fireball from " + owner.getName())));
+                    } else {
+                        e.setDeathMessage(LegacyComponentSerializer.legacySection().serialize(Text.mm(victim.getName() + " ate a fireball from &k???")));
+                    }
+                }
+            }
+        }
+
+        /* --- join: reset crisp state --- */
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onJoin(PlayerJoinEvent e) {
+            UUID uuid = e.getPlayer().getUniqueId();
+            CRISPED.remove(uuid);
+            CRISPED_PLAYERS.remove(uuid);
+            FIRE_CD.remove(uuid);
+        }
+
+        /* --- left click: fireball charge/launch --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onLeftClick(PlayerInteractEvent e) {
+            if (e.getAction() != Action.LEFT_CLICK_AIR && e.getAction() != Action.LEFT_CLICK_BLOCK) return;
+            if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
+            Player p = e.getPlayer();
+            if (Bliss.isDisabled(p)) return;
+            ItemStack held = p.getInventory().getItemInMainHand();
+            if (!Bliss.isWieldingGemOrGold(held, "fire") || Bliss.getTier(held) != 2) return;
+            if (!Bliss.gemNotBroken(held)) return;
+            String key = "Fireball::" + p.getUniqueId();
+            if (!Bliss.canUsePower(key)) {
+                String fb = Bliss.getActionBarCooldown(key);
+                p.sendMessage(Text.mm("<##FE8120>🔮 <##FF686F>Your &f🧨<##FE8120>Fireball &cis on cooldown for &e" + fb));
+                return;
+            }
+            UUID uuid = p.getUniqueId();
+            if (Boolean.TRUE.equals(Vars.getTemp("-ChargingFireball::" + uuid))) {
+                // launch
+                Bliss.blissSetCooldown(key, 60_000L, p);
+                p.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>You have launched a <##FE8120>fireball!"));
+                Vars.setTemp("-ChargingFireball::" + uuid, false);
+                FIREBALL_CHARGING.remove(uuid);
+                BossBar bar = FIREBALL_BARS.get(uuid);
+                if (bar != null) bar.removeViewer(p);
+                p.setInvulnerable(true);
+                // shoot a fireball at speed 4
+                Location eye = p.getEyeLocation();
+                Vector dir = eye.getDirection();
+                Fireball fb = eye.getWorld().spawn(eye, Fireball.class);
+                fb.setSilent(true);
+                fb.setDirection(dir);
+                fb.setVelocity(dir.clone().multiply(4));
+                killDisplay(uuid);
+                fireballOwner = p;
+                Bukkit.getScheduler().runTaskLater(plugin, () -> p.setInvulnerable(false), 2L);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (fireballOwner != null && fireballOwner.getUniqueId().equals(uuid)) {
+                        fireballOwner = null;
+                    }
+                }, 100L);
+            } else {
+                // start charging
+                p.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>Charging &f🧨<##FE8120>fireball"));
+                Vars.setTemp("-ChargingFireball::" + uuid, true);
+                FIREBALL_CHARGING.add(uuid);
+                BossBar bar = BossBar.bossBar(Text.mm("Fireball Power"), 0f,
+                        BossBar.Color.RED, BossBar.Overlay.PROGRESS);
+                FIREBALL_BARS.put(uuid, bar);
+                bar.addViewer(p);
+                FIRE_CD.remove(uuid);
+                Location above = p.getLocation().add(0, 3, 0);
+                ItemDisplay disp = above.getWorld().spawn(above, ItemDisplay.class);
+                disp.setItemStack(new ItemStack(Material.FIRE_CHARGE));
+                disp.setTransformation(new Transformation(
+                        new Vector3f(1, 1, 1), new AxisAngle4f(0, 0, 0, 1),
+                        new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 1)));
+                FIRE_DISPLAYS.put(uuid, disp);
+            }
+        }
+
+        /* --- right click: campfire placement, then crisp activation --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onRightClick(PlayerInteractEvent e) {
+            if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+            if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
+            Player p = e.getPlayer();
+            if (Bliss.isDisabled(p)) return;
+            ItemStack held = p.getInventory().getItemInMainHand();
+            boolean fireHeld = Bliss.isWieldingGemOrGold(held, "fire");
+
+            // 1) Cozy Campfire (tier 2, held)
+            if (fireHeld && Bliss.getTier(held) == 2 && Bliss.gemNotBroken(held)) {
+                String key = "Campfire::" + p.getUniqueId();
+                if (Bliss.canUsePower(key) && e.getClickedBlock() != null) {
+                    RayTraceResult trace = p.rayTraceBlocks(5);
+                    Block tb = trace != null ? trace.getHitBlock() : null;
+                    if (tb != null) {
+                        Block ground = tb;
+                        Block cb = tb.getRelative(BlockFace.UP);
+                        Material tm = tb.getType();
+                        if (isPlant(tm)) {
+                            cb = tb;
+                            ground = tb.getRelative(BlockFace.DOWN);
+                        }
+                        if (isPlant(ground.getType())) {
+                            cb = ground;
+                            ground = ground.getRelative(BlockFace.DOWN);
+                        }
+                        if (ground.getType().isSolid() && isAirOrPlant(cb.getType())) {
+                            removeCurrentCampfire(p);
+                            cb.setType(Material.SOUL_CAMPFIRE);
+                            p.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>You have used &f🥾<##FE8120>Cozy Campfire <##B8FFFB>skill!"));
+                            Bliss.blissSetCooldown(key, 120_000L, p);
+
+                            String activeKey = "CampfireActive::" + p.getUniqueId();
+                            Bliss.setDCooldown(activeKey, 600_000L);
+                            String message = BlissGemOps.getCampfireCooldown(activeKey);
+
+                            Location standLoc = cb.getLocation().add(0, -1.5, 0);
+                            ArmorStand stand = standLoc.getWorld().spawn(standLoc, ArmorStand.class);
+                            CAMP_STAND.put(p.getUniqueId(), stand);
+                            stand.customName(Text.mm("&a" + message));
+                            stand.setGravity(false);
+                            stand.setVisible(false);
+                            stand.setCustomNameVisible(true);
+                            stand.setInvulnerable(true);
+                            CAMP_LOC.put(p.getUniqueId(), cb.getLocation());
+
+                            Location pl = cb.getLocation().add(0.5, 0.01, 0.5);
+                            startCampfireLoop(p, cb, pl);
+                        }
+                    }
+                }
+            }
+
+            // 2) Crisp activation (offhand fire gem, double click)
+            if (Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "fire")) {
+                String crispKey = "Crisp::" + p.getUniqueId();
+                if (Bliss.canUsePower(crispKey)
+                        && Bliss.gemNotBroken(p.getInventory().getItemInOffHand())
+                        && Bliss.handCheck(held)) {
+                    UUID uuid = p.getUniqueId();
+                    Long last = FIRE_DBC.get(uuid);
+                    long now = System.currentTimeMillis();
+                    if (last != null && now - last < 200) {
+                        startCrisp(p);
+                    } else {
+                        FIRE_DBC.put(uuid, now);
+                    }
+                } else if (!Bliss.canUsePower(crispKey)) {
+                    p.sendMessage(Text.mm("<##FE8120>🔮 &f🥾<##FF686F>Crisp is on cooldown for "
+                            + Bliss.getCooldownSeconds(crispKey) + "s"));
+                }
+            }
+        }
+
+        static boolean isPlant(Material m) {
+            return m == Material.SHORT_GRASS || m == Material.TALL_GRASS
+                    || m == Material.FERN || m == Material.LARGE_FERN
+                    || m == Material.DEAD_BUSH || m == Material.SEAGRASS;
+        }
+
+        static boolean isAirOrPlant(Material m) {
+            return m == Material.AIR || isPlant(m);
+        }
+
+        /* --- crisp activation sequence --- */
+        void startCrisp(Player player) {
+            UUID uuid = player.getUniqueId();
+            Bliss.setDCooldown("Crisp::" + uuid, 50_000L);
+            crisper = player;
+            player.sendMessage(Text.mm("<##FE8120>🔮<##FF686F> You used &f🥾<##FE8120>Crisp Ability"));
+            player.playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1f, 0.1f);
+            Location loc = player.getLocation();
+            loc.setX(Math.floor(loc.getX()) + 0.5);
+            loc.setZ(Math.floor(loc.getZ()) + 0.5);
+            CRISP_LOC.put(uuid, loc);
+            CRISP_ACTIVE.add(uuid);
+            if (!CRISP_ACTIVE_PLAYERS.contains(uuid)) CRISP_ACTIVE_PLAYERS.add(uuid);
+            double circleRadius = 5;
+            crispActiveGlobal = true;
+
+            int frames = 14;
+            int shellsPerBlock = 3;
+            int totalShells = (int) (5 * shellsPerBlock);
+            int scanRadius = 6;
+
+            // scan blocks into shells/categories
+            Map<Integer, List<Block>> stepBlocks = new HashMap<>();
+            Map<String, String> cat = new HashMap<>();
+            Map<String, BlockData> origData = new HashMap<>();
+            Map<String, String> protectedName = new HashMap<>();
+            List<Location> allCrispBlocks = new ArrayList<>();
+            World w = loc.getWorld();
+            for (int x = -scanRadius; x <= scanRadius; x++) {
+                for (int y = -scanRadius; y <= scanRadius; y++) {
+                    for (int z = -scanRadius; z <= scanRadius; z++) {
+                        Block block = w.getBlockAt(loc.getBlockX() + x, loc.getBlockY() + y, loc.getBlockZ() + z);
+                        Location blockLoc = block.getLocation();
+                        double dx = (Math.floor(blockLoc.getX()) + 0.5) - loc.getX();
+                        double dy = (Math.floor(blockLoc.getY()) + 0.5) - loc.getY();
+                        double dz = (Math.floor(blockLoc.getZ()) + 0.5) - loc.getZ();
+                        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                        int shell = (int) Math.ceil(distance * shellsPerBlock);
+                        if (shell < 1) shell = 1;
+                        if (shell > totalShells) continue;
+                        Vars.setTemp(unbreakableKey(block), true);
+                        String blockKey = block.getX() + "," + block.getY() + "," + block.getZ();
+                        protectedName.put(blockKey, unbreakableKey(block));
+                        allCrispBlocks.add(blockLoc);
+                        if (block.getType() == Material.AIR) continue;
+                        String c = categorize(block);
+                        if (c.isEmpty()) continue;
+                        cat.put(blockKey, c);
+                        origData.put(blockKey, block.getBlockData());
+                        int step = (int) Math.ceil((shell * (double) frames) / totalShells);
+                        stepBlocks.computeIfAbsent(step, k -> new ArrayList<>()).add(block);
+                    }
+                }
+            }
+
+            Location loc2 = loc.clone().add(0, 0.2, 0);
+            // 14 conversion frames, 1 tick each
+            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                int step = 0;
+
+                @Override
+                public void run() {
+                    step++;
+                    List<Block> blocks = stepBlocks.get(step);
+                    if (blocks != null) {
+                        for (Block block : blocks) {
+                            String blockKey = block.getX() + "," + block.getY() + "," + block.getZ();
+                            String c = cat.get(blockKey);
+                            if (c == null) continue;
+                            switch (c) {
+                                case "water" -> block.setType(Material.AIR);
+                                case "plant" -> block.setType(Math.random() < 0.5
+                                        ? Material.CRIMSON_ROOTS : Material.WARPED_ROOTS);
+                                case "tall" -> block.setType(Math.random() < 0.5
+                                        ? Material.TWISTING_VINES : Material.WEEPING_VINES);
+                                case "leaves" -> block.setType(Math.random() < 0.5
+                                        ? Material.NETHER_WART_BLOCK : Material.WARPED_WART_BLOCK);
+                                case "ground" -> {
+                                    int roll = ThreadLocalRandom.current().nextInt(1, 101);
+                                    if (roll <= 45) block.setType(Material.NETHERRACK);
+                                    else if (roll <= 75) block.setType(Material.MAGMA_BLOCK);
+                                    else block.setType(Material.BASALT);
+                                }
+                                case "wood" -> block.setType(Math.random() < 0.5
+                                        ? Material.CRIMSON_STEM : Material.WARPED_STEM);
+                                default -> { }
+                            }
+                        }
+                    }
+                    double prevR = (circleRadius * (step - 1)) / frames;
+                    double curR = (circleRadius * (double) step) / frames;
+                    crispCircleExpansion(prevR + (curR - prevR) / 3, loc2);
+                    crispCircleExpansion(prevR + ((curR - prevR) * 2) / 3, loc2);
+                    crispCircleExpansion(curR, loc2);
+                    if (step >= frames) {
+                        cancel();
+                        // 90 ring pulses, one every 5 ticks
+                        Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                            int ring = 0;
+
+                            @Override
+                            public void run() {
+                                ring++;
+                                crispCircle(circleRadius, loc2);
+                                if (ring >= 90) {
+                                    cancel();
+                                    // restore blocks
+                                    CRISPED.clear();
+                                    CRISPED_PLAYERS.clear();
+                                    for (Location blockLoc : allCrispBlocks) {
+                                        String blockKey = blockLoc.getBlockX() + "," + blockLoc.getBlockY() + "," + blockLoc.getBlockZ();
+                                        BlockData data = origData.get(blockKey);
+                                        if (data != null) {
+                                            blockLoc.getBlock().setBlockData(data, false);
+                                        }
+                                        String name = protectedName.get(blockKey);
+                                        if (name != null) Vars.setTemp(name, false);
+                                    }
+                                    crisper = null;
+                                    CRISP_LOC.remove(uuid);
+                                    CRISP_ACTIVE.remove(uuid);
+                                    CRISP_ACTIVE_PLAYERS.remove(uuid);
+                                    crispActiveGlobal = false;
+                                    Bliss.blissSetCooldown("Crisp::" + uuid, 30_000L, player);
+                                }
+                            }
+                        }, 5L, 5L);
+                    }
+                }
+            }, 1L, 1L);
+        }
+
+        static String categorize(Block block) {
+            Material m = block.getType();
+            if (m == Material.WATER) return "water";
+            if (isPlant(m)) return "plant";
+            if (m == Material.TALL_GRASS) return "tall";
+            if (Tag.LEAVES.isTagged(block.getType())) return "leaves";
+            if (m == Material.GRASS_BLOCK || m == Material.STONE || m == Material.DIRT
+                    || m == Material.MUD || Tag.SAND.isTagged(block.getType())
+                    || m == Material.GRAVEL || m == Material.DEEPSLATE) return "ground";
+            if (Tag.LOGS.isTagged(block.getType()) || Tag.PLANKS.isTagged(block.getType())) return "wood";
+            return "";
+        }
+
+        /* --- campfire placement loop (9000 ticks) --- */
+        void startCampfireLoop(Player player, Block cb, Location pl) {
+            UUID uuid = player.getUniqueId();
+            double campRadius = 4;
+            int growTicks = 40;
+            int taskId = Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                int t = 0;
+
+                @Override
+                public void run() {
+                    ArmorStand stand = CAMP_STAND.get(uuid);
+                    Location camp = CAMP_LOC.get(uuid);
+                    if (stand == null || !stand.isValid()) { cancel(); CAMP_TASKS.remove(uuid); return; }
+                    if (cb.getType() != Material.SOUL_CAMPFIRE || camp == null) {
+                        stand.remove();
+                        CAMP_STAND.remove(uuid);
+                        CAMP_LOC.remove(uuid);
+                        cancel();
+                        CAMP_TASKS.remove(uuid);
+                        return;
+                    }
+                    campfireOrbit(pl, t);
+                    double pulseRadius;
+                    if (t < growTicks) {
+                        double frame = t + 1;
+                        pulseRadius = campRadius * (frame / 40.0);
+                    } else {
+                        int pulseTick = (t - growTicks) % 40;
+                        double frame = pulseTick + 1;
+                        pulseRadius = campRadius * (frame / 40.0);
+                        if (t % 20 == 0) cosyTimer(player, campRadius);
+                    }
+                    campfireCircleExpansion(pl, pulseRadius);
+                    t++;
+                    if (t >= 9000) {
+                        cancel();
+                        CAMP_TASKS.remove(uuid);
+                    }
+                }
+            }, 1L, 1L).getTaskId();
+            CAMP_TASKS.put(uuid, taskId);
+        }
+
+        /* --- campfire cleanup on break/explode/physics + unbreakable flags --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onBreak(BlockBreakEvent e) {
+            // 1) soul campfire broken → remove matching owner camps
+            if (e.getBlock().getType() == Material.SOUL_CAMPFIRE) {
+                for (Player pl : Bukkit.getOnlinePlayers()) removeCampfire(pl, e.getBlock());
+            }
+            // 2) meteor shower center: no breaking near it
+            if (METEOR_SHOWER_ENABLED) {
+                for (Player pl : Bukkit.getOnlinePlayers()) {
+                    Object center = Vars.getTemp("-MeteorShowerCenter::" + pl.getUniqueId());
+                    if (center instanceof Location c && c.getWorld() != null
+                            && c.getWorld().equals(e.getBlock().getWorld())
+                            && c.distance(e.getBlock().getLocation()) <= 13) {
+                        e.setCancelled(true);
+                        return;
+                    }
+                }
+            }
+            // 3) crisp/life unbreakable flags (Skript block keys)
+            Block block = e.getBlock();
+            if (block.getType() != Material.COBWEB) {
+                if (Boolean.TRUE.equals(Vars.getTemp(unbreakableKey(block)))) {
+                    if (crispActiveGlobal) {
+                        e.setCancelled(true);
+                    } else {
+                        Vars.setTemp(unbreakableKey(block), false);
+                    }
+                }
+                String k2 = legacyKey(block, 2);
+                String k3 = legacyKey(block, 3);
+                if (Boolean.TRUE.equals(Vars.getTemp(k2)) || Boolean.TRUE.equals(Vars.getTemp(k3))) {
+                    // lifeActive flag ({-lifeActive}) — read by name; unset → false clears flag
+                    if (Boolean.TRUE.equals(Vars.getTemp("-lifeActive"))) {
+                        e.setCancelled(true);
+                    } else {
+                        if (Boolean.TRUE.equals(Vars.getTemp(k2))) Vars.setTemp(k2, false);
+                        if (Boolean.TRUE.equals(Vars.getTemp(k3))) Vars.setTemp(k3, false);
+                    }
+                }
+            }
+            // 4) soul campfire broken → cleanup by location
+            if (e.getBlock().getType() == Material.SOUL_CAMPFIRE) {
+                cleanupCampfireLocation(e.getBlock().getLocation());
+            }
+        }
+
+        /** Skript keys {-unbreakable2::%block%} / {-unbreakable3::%block%}. */
+        static String legacyKey(Block b, int n) {
+            return "-unbreakable" + n + "::" + blockString(b);
+        }
+
+        @EventHandler(priority = EventPriority.HIGH)
+        public void onExplode(BlockExplodeEvent e) {
+            for (Block block : e.blockList()) {
+                if (block.getType() == Material.SOUL_CAMPFIRE) {
+                    cleanupCampfireLocation(block.getLocation());
+                }
+            }
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onPhysics(BlockPhysicsEvent e) {
+            if (e.getBlock().getType() != Material.SOUL_CAMPFIRE) return;
+            Block block = e.getBlock();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (block.getType() != Material.SOUL_CAMPFIRE) {
+                    cleanupCampfireLocation(block.getLocation());
+                }
+            }, 1L);
+        }
+
+        /* --- ignite protection near speed storms --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onIgnite(BlockIgniteEvent e) {
+            for (Player pl : Bukkit.getOnlinePlayers()) {
+                Object loc = Vars.getTemp("-SpeedStormLoc::" + pl.getUniqueId());
+                if (loc instanceof Location l && l.getWorld() != null
+                        && l.getWorld().equals(e.getBlock().getWorld())
+                        && l.distance(e.getBlock().getLocation()) <= 13) {
+                    e.setCancelled(true);
+                    return;
+                }
+            }
+        }
+
+        /* --- pickup: smelt with fire gem held/offhand --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onPickup(EntityPickupItemEvent e) {
+            if (!(e.getEntity() instanceof Player p)) return;
+            boolean gem = Bliss.isWieldingGemOrGold(p.getInventory().getItemInMainHand(), "fire")
+                    || Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "fire");
+            if (!gem) return;
+            ItemStack stack = e.getItem().getItemStack();
+            ItemStack out = crispSmelt(stack);
+            if (out.getType() == Material.AIR) return;
+            int amount = stack.getAmount();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                p.getInventory().removeItem(new ItemStack(stack.getType(), amount));
+                out.setAmount(amount);
+                p.getInventory().addItem(out);
+                Location loc = p.getLocation();
+                loc.getWorld().playSound(loc, "block.fire.extinguish", 1.5f, 1.0f);
+                Location above = p.getLocation().add(0, 0.5, 0);
+                above.getWorld().spawnParticle(Particle.FLAME, above, 5,
+                        0.25, 0.4, 0.25, 0);
+            }, 1L);
+        }
+    }
+}

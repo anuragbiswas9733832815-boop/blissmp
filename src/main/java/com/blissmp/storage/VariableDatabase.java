@@ -1,0 +1,491 @@
+package com.blissmp.storage;
+
+import com.blissmp.BlissMP;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.configuration.serialization.ConfigurationSerializable;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
+import org.yaml.snakeyaml.DumperOptions;
+import org.yaml.snakeyaml.Yaml;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * SQLite-backed persistent variable store mirroring Skript's global variables.
+ *
+ * <ul>
+ *   <li>Lock-free main-thread reads from an in-memory cache.</li>
+ *   <li>Writes update the cache immediately and flush asynchronously (batched write-behind)
+ *       so the main thread never blocks on database I/O.</li>
+ *   <li>Values are encoded to a portable YAML form that round-trips Strings, numbers,
+ *       booleans, lists, {@link Location} and {@link ItemStack} — the value types Skript
+ *       variables could contain.</li>
+ *   <li>Temporary {@code {-name}} variables are session-only and never persisted here.</li>
+ * </ul>
+ */
+public final class VariableDatabase {
+
+    private final BlissMP plugin;
+    private final File dbFile;
+    private Connection connection;
+    private final Map<String, Object> cache = new ConcurrentHashMap<>();
+    private final Set<String> dirty = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean closed = new AtomicBoolean(false);
+    private final Yaml yaml;
+    private BukkitTask autoFlushTask;
+
+    public VariableDatabase(BlissMP plugin) {
+        this.plugin = plugin;
+        this.dbFile = new File(plugin.getDataFolder(), "variables.db");
+        DumperOptions options = new DumperOptions();
+        options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
+        options.setPrettyFlow(true);
+        this.yaml = new Yaml(options);
+    }
+
+    /** Opens the database and loads every persistent variable into memory. */
+    public void load() throws SQLException {
+        if (!plugin.getDataFolder().exists() && !plugin.getDataFolder().mkdirs()) {
+            throw new SQLException("Cannot create plugin data folder");
+        }
+        connection = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
+        try (Statement stmt = connection.createStatement()) {
+            stmt.execute("PRAGMA journal_mode=WAL");
+            stmt.execute("PRAGMA synchronous=NORMAL");
+            stmt.execute("""
+                    CREATE TABLE IF NOT EXISTS variables (
+                        key TEXT PRIMARY KEY,
+                        value TEXT NOT NULL
+                    )""");
+        }
+        long start = System.currentTimeMillis();
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT key, value FROM variables")) {
+            while (rs.next()) {
+                String key = rs.getString(1);
+                String raw = rs.getString(2);
+                try {
+                    Object value = yaml.load(raw);
+                    cache.put(key, fromPortable(value));
+                } catch (Exception ex) {
+                    plugin.getLogger().warning("Corrupted variable '" + key + "' skipped: "
+                            + ex.getMessage());
+                }
+            }
+        }
+        plugin.getLogger().info("Loaded " + cache.size() + " variables in "
+                + (System.currentTimeMillis() - start) + "ms");
+    }
+
+    public Object get(String key) {
+        if (isListKey(key)) {
+            return listChildren(listPrefix(key));
+        }
+        return cache.get(key);
+    }
+
+    public boolean isSet(String key) {
+        if (isListKey(key)) {
+            return !listChildren(listPrefix(key)).isEmpty();
+        }
+        return cache.containsKey(key);
+    }
+
+    /** Applies a value to the cache and marks it for asynchronous persistence. */
+    public void set(String key, Object value) {
+        if (isListKey(key)) {
+            String prefix = listPrefix(key);
+            deleteChildren(prefix);
+            if (value == null) {
+                return;
+            }
+            if (value instanceof List<?> list) {
+                for (int i = 0; i < list.size(); i++) {
+                    cache.put(prefix + (i + 1), list.get(i));
+                    dirty.add(prefix + (i + 1));
+                }
+                return;
+            }
+            cache.put(prefix + 1, value);
+            dirty.add(prefix + 1);
+            return;
+        }
+        if (value == null) {
+            delete(key);
+            return;
+        }
+        cache.put(key, value);
+        dirty.add(key);
+    }
+
+    public void delete(String key) {
+        if (isListKey(key)) {
+            deleteChildren(listPrefix(key));
+            return;
+        }
+        if (cache.remove(key) != null || cache.containsKey(key)) {
+            dirty.add(key);
+        }
+    }
+
+    /** {@code ns::list::*} style keys select the direct children of a list. */
+    private static boolean isListKey(String key) {
+        return key.endsWith("::*");
+    }
+
+    /** {@code ns::list::*} → {@code ns::list::} */
+    private static String listPrefix(String listKey) {
+        return listKey.substring(0, listKey.length() - 1); // keep trailing ':'
+    }
+
+    private List<Object> listChildren(String prefix) {
+        List<String> childKeys = new ArrayList<>();
+        for (String key : cache.keySet()) {
+            if (key.startsWith(prefix)) {
+                String rest = key.substring(prefix.length());
+                if (!rest.isEmpty() && !rest.contains("::")) {
+                    childKeys.add(key);
+                }
+            }
+        }
+        sortChildren(childKeys, prefix);
+        List<Object> values = new ArrayList<>(childKeys.size());
+        for (String childKey : childKeys) {
+            values.add(cache.get(childKey));
+        }
+        return values;
+    }
+
+    private void deleteChildren(String prefix) {
+        List<String> toRemove = new ArrayList<>();
+        for (String key : cache.keySet()) {
+            if (key.startsWith(prefix)) {
+                String rest = key.substring(prefix.length());
+                if (rest.isEmpty() || !rest.contains("::")) {
+                    toRemove.add(key);
+                }
+            }
+        }
+        for (String key : toRemove) {
+            cache.remove(key);
+            dirty.add(key);
+        }
+    }
+
+    /** Numeric child keys sort numerically (1, 2, 10), others lexicographically. */
+    private static void sortChildren(List<String> childKeys, String prefix) {
+        boolean allNumeric = true;
+        for (String key : childKeys) {
+            if (!isDigits(key.substring(prefix.length()))) {
+                allNumeric = false;
+                break;
+            }
+        }
+        if (allNumeric) {
+            childKeys.sort((a, b) -> Integer.compare(
+                    Integer.parseInt(a.substring(prefix.length())),
+                    Integer.parseInt(b.substring(prefix.length()))));
+        } else {
+            childKeys.sort((a, b) -> a.substring(prefix.length())
+                    .compareTo(b.substring(prefix.length())));
+        }
+    }
+
+    private static boolean isDigits(String text) {
+        if (text.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            if (!Character.isDigit(text.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public Set<String> keys() {
+        return Set.copyOf(cache.keySet());
+    }
+
+    public Map<String, Object> snapshot() {
+        return new LinkedHashMap<>(cache);
+    }
+
+    /** Persists all pending changes. Must be called from an async thread (or on shutdown). */
+    public synchronized void flush() {
+        if (closed.get() || dirty.isEmpty() || connection == null) {
+            return;
+        }
+        List<String> keys = new ArrayList<>(dirty);
+        dirty.removeAll(keys);
+        try {
+            connection.setAutoCommit(false);
+            try (PreparedStatement del = connection.prepareStatement(
+                    "DELETE FROM variables WHERE key = ?");
+                 PreparedStatement ins = connection.prepareStatement(
+                         "INSERT OR REPLACE INTO variables (key, value) VALUES (?, ?)")) {
+                for (String key : keys) {
+                    Object value = cache.get(key);
+                    if (value == null) {
+                        del.setString(1, key);
+                        del.addBatch();
+                    } else {
+                        ins.setString(1, key);
+                        ins.setString(2, yaml.dump(toPortable(value)));
+                        ins.addBatch();
+                    }
+                }
+                del.executeBatch();
+                ins.executeBatch();
+            }
+            connection.commit();
+            connection.setAutoCommit(true);
+        } catch (SQLException ex) {
+            try {
+                connection.rollback();
+                connection.setAutoCommit(true);
+            } catch (SQLException ignored) {
+                // best effort; the original error is logged below
+            }
+            plugin.getLogger().severe("Failed to flush variables: " + ex.getMessage());
+            dirty.addAll(keys);
+        }
+    }
+
+    /** Starts a repeating asynchronous flush task. */
+    public void startAutoFlush() {
+        autoFlushTask = Bukkit.getScheduler().runTaskTimerAsynchronously(
+                plugin, this::flush, 20L * 30, 20L * 30);
+    }
+
+    /** Flushes remaining changes and closes the connection (plugin shutdown). */
+    public void close() {
+        if (autoFlushTask != null) {
+            autoFlushTask.cancel();
+            autoFlushTask = null;
+        }
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
+        flush();
+        if (connection != null) {
+            try {
+                connection.close();
+            } catch (SQLException ex) {
+                plugin.getLogger().severe("Failed to close variable database: "
+                        + ex.getMessage());
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Value codec
+    // ------------------------------------------------------------------
+
+    private Object toPortable(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+            return value;
+        }
+        if (value instanceof Location loc) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("==", "location");
+            map.put("world", loc.getWorld() != null ? loc.getWorld().getName() : null);
+            map.put("x", loc.getX());
+            map.put("y", loc.getY());
+            map.put("z", loc.getZ());
+            map.put("yaw", loc.getYaw());
+            map.put("pitch", loc.getPitch());
+            return map;
+        }
+        if (value instanceof ItemStack item) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("==", "itemstack");
+            map.putAll(item.serialize());
+            return map;
+        }
+        if (value instanceof List<?> list) {
+            List<Object> out = new ArrayList<>(list.size());
+            for (Object entry : list) {
+                out.add(toPortable(entry));
+            }
+            return out;
+        }
+        if (value instanceof ConfigurationSerializable serializable) {
+            // Generic ConfigurationSerializable (potions, firework, etc.)
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("==", serializable.getClass().getName());
+            map.putAll(serializable.serialize());
+            return map;
+        }
+        // Entities and other non-persistable references are kept in memory only;
+        // persisting their string form would silently corrupt data on restart.
+        return String.valueOf(value);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Object fromPortable(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+            return value;
+        }
+        if (value instanceof List<?> list) {
+            List<Object> out = new ArrayList<>(list.size());
+            for (Object entry : list) {
+                out.add(fromPortable(entry));
+            }
+            return out;
+        }
+        if (value instanceof Map<?, ?> raw) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            raw.forEach((k, v) -> map.put(String.valueOf(k), v));
+            String type = map.get("==") instanceof String s ? s : "";
+            switch (type) {
+                case "location" -> {
+                    World world = map.get("world") instanceof String name
+                            ? Bukkit.getWorld(name) : null;
+                    return new Location(world,
+                            ((Number) map.getOrDefault("x", 0)).doubleValue(),
+                            ((Number) map.getOrDefault("y", 0)).doubleValue(),
+                            ((Number) map.getOrDefault("z", 0)).doubleValue(),
+                            ((Number) map.getOrDefault("yaw", 0)).floatValue(),
+                            ((Number) map.getOrDefault("pitch", 0)).floatValue());
+                }
+                case "itemstack" -> {
+                    Map<String, Object> data = new LinkedHashMap<>(map);
+                    data.remove("==");
+                    try {
+                        return ItemStack.deserialize(data);
+                    } catch (RuntimeException ex) {
+                        plugin.getLogger().warning("Could not rehydrate itemstack variable: "
+                                + ex.getMessage());
+                        return null;
+                    }
+                }
+                default -> {
+                    if (!type.isEmpty()) {
+                        try {
+                            Class<?> cls = Class.forName(type);
+                            if (ConfigurationSerializable.class.isAssignableFrom(cls)) {
+                                Map<String, Object> data = new LinkedHashMap<>(map);
+                                data.remove("==");
+                                return cls.getMethod("deserialize", Map.class)
+                                        .invoke(null, data);
+                            }
+                        } catch (ReflectiveOperationException | RuntimeException ex) {
+                            plugin.getLogger().warning("Could not rehydrate variable of type "
+                                    + type + ": " + ex.getMessage());
+                        }
+                    }
+                    return map;
+                }
+            }
+        }
+        return value;
+    }
+
+    // ------------------------------------------------------------------
+    // Skript variables.csv import
+    // ------------------------------------------------------------------
+
+    /**
+     * Imports a classic Skript {@code variables.csv} export. Existing keys are never
+     * overwritten so a re-import cannot destroy newer data. Returns the number of
+     * newly imported rows.
+     */
+    public int importSkriptCsv(File csv) throws Exception {
+        if (!csv.exists()) {
+            return 0;
+        }
+        int imported = 0;
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(csv), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.isBlank() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] row = parseCsvLine(line);
+                if (row.length < 3) {
+                    continue;
+                }
+                String type = row[0].trim();
+                String name = row[1].trim();
+                String value = row[2].trim();
+                if (name.isEmpty() || cache.containsKey(name)) {
+                    continue;
+                }
+                Object decoded = switch (type) {
+                    case "INTEGER" -> Long.parseLong(value);
+                    case "FLOAT" -> Double.parseDouble(value);
+                    case "BOOLEAN" -> Boolean.parseBoolean(value);
+                    default -> unescape(value);
+                };
+                cache.put(name, decoded);
+                dirty.add(name);
+                imported++;
+            }
+        }
+        flushAsync();
+        return imported;
+    }
+
+    /** Queues an asynchronous flush of dirty variables. */
+    public void flushAsync() {
+        if (dirty.isEmpty() || closed.get()) {
+            return;
+        }
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, this::flush);
+    }
+
+    private static String unescape(String value) {
+        String v = value;
+        if (v.length() >= 2 && v.startsWith("\"") && v.endsWith("\"")) {
+            v = v.substring(1, v.length() - 1);
+        }
+        return v.replace("\\\"", "\"").replace("\\n", "\n").replace("\\\\", "\\");
+    }
+
+    private static String[] parseCsvLine(String line) {
+        List<String> fields = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') {
+                quoted = !quoted;
+            } else if (c == ',' && !quoted) {
+                fields.add(current.toString());
+                current.setLength(0);
+            } else {
+                current.append(c);
+            }
+        }
+        fields.add(current.toString());
+        return fields.toArray(new String[0]);
+    }
+}

@@ -1,0 +1,19 @@
+# BlissMP main configuration
+# Converted from options.sk and per-script settings.
+
+debug: false
+
+# Discord webhook used by the original scripts ({-webhook}).
+# Can also be set in-game through the original admin flows.
+webhook: "Your Discord Webhook Url"
+
+# Variable persistence
+variables:
+  autosave-seconds: 30
+
+# Feature toggles (true = feature active)
+features:
+  motd: true
+  mace-crafting-restriction: true
+  villager-protection: true
+  nodupe: true

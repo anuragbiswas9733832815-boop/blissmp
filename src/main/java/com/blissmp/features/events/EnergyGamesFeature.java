@@ -1,0 +1,992 @@
+package com.blissmp.features.events;
+
+import com.blissmp.BlissMP;
+import com.blissmp.Feature;
+import com.blissmp.commands.CommandManager;
+import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
+import com.blissmp.utils.Text;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
+import org.bukkit.entity.AbstractVillager;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Villager;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.MerchantRecipe;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scoreboard.Team;
+import org.bukkit.util.Vector;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Conversion of {@code Events and Lore/energy_games.sk} — the Energy Games
+ * event: two-team play ({@code {EnergyGames}}, {@code {participant::…}}),
+ * the Energy Set (PDC-tagged netherite pieces with per-second buff refresh),
+ * the {@code /EnergyGames} subcommand tree (trade merchant, tracker, rule
+ * requests with chat capture, glowing / double-energy / silence mini-events),
+ * elimination death messages, the Player-Tracker compass GUI and its
+ * countdown, and the villager trade setup (tracker for3 tokens, rule request
+ * for2).
+ *
+ * <p>Skript quirks kept: rule capture re-reads the held paper after the one
+ * tick wait (the item must still be held); the tracker picker stores its
+ * slot map in temps cleared on inventory close; {@code {eg::rule::next}} is
+ * a persistent counter; the team lists are scoreboard {@link Team} objects
+ * owned by the (not yet converted) {@code prog.sk} — when they are absent
+ * add/remove become no-ops, exactly like Skript's failed effect.</p>
+ */
+public final class EnergyGamesFeature implements Feature {
+
+    /** {@code getTracker()} — the compass. */
+    static final String TRACKER_NAME = "ᴘʟᴀʏᴇʀ ᴛʀᴀᴄᴋᴇʀ";
+    /** {@code getRuleRequest()} — the paper. */
+    static final String RULE_NAME = "ʀᴜʟᴇ ʀᴇǫᴜᴇsᴛ";
+
+    private static final String[] TAB1 = {
+            "Start", "End", "Tracker", "Give", "Rule", "Trade",
+            "Glowing", "Double-Energy", "Silence"};
+    private static final NamespacedKey PIECE_KEY =
+            NamespacedKey.fromString("energygames:set_piece");
+
+    private Listener listener;
+    private BukkitTask setBuffTask;
+    private BukkitTask countdownTask;
+    private BukkitTask trackerTask;
+
+    /** Tracker GUI slot maps — the Skript temps, alive until close. */
+    private final Map<UUID, Inventory> openGuis = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<Integer, Player>> guiSlots =
+            new ConcurrentHashMap<>();
+
+    @Override
+    public String name() {
+        return "Events and Lore/energy_games.sk";
+    }
+
+    @Override
+    public void enable(BlissMP plugin) {
+        listener = new EnergyListener();
+        plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        plugin.getCommands().register(energyGamesHandler(), "energygames");
+
+        // every second — Energy Set buffs refresh for3 seconds
+        setBuffTask = plugin.getServer().getScheduler().runTaskTimer(
+                plugin, this::refreshSetBuffs, 20L, 20L);
+        // every second — glowing / double-energy countdowns + action bars
+        countdownTask = plugin.getServer().getScheduler().runTaskTimer(
+                plugin, this::tickCountdowns, 20L, 20L);
+        // every10 ticks — player tracker updates
+        trackerTask = plugin.getServer().getScheduler().runTaskTimer(
+                plugin, this::tickTracker, 10L, 10L);
+    }
+
+    @Override
+    public void disable() {
+        if (setBuffTask != null) {
+            setBuffTask.cancel();
+            setBuffTask = null;
+        }
+        if (countdownTask != null) {
+            countdownTask.cancel();
+            countdownTask = null;
+        }
+        if (trackerTask != null) {
+            trackerTask.cancel();
+            trackerTask = null;
+        }
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // shared helpers
+    // ------------------------------------------------------------------
+
+    private static boolean isTrue(Object v) {
+        return Boolean.TRUE.equals(v);
+    }
+
+    private static boolean isSet(Object v) {
+        return v != null;
+    }
+
+    private static void send(Player player, String legacy) {
+        player.sendMessage(Text.mm(legacy));
+    }
+
+    private static void broadcast(String legacy) {
+        Component component = Text.mm(legacy);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.sendMessage(component);
+        }
+    }
+
+    private static void actionbar(Player player, String legacy) {
+        player.sendActionBar(Text.mm(legacy));
+    }
+
+    private static void title(Player player, String main, String sub,
+                              long stayMillis) {
+        player.showTitle(Title.title(Text.mm(main), sub == null
+                ? Component.empty() : Text.mm(sub), Title.Times.times(
+                Duration.ofMillis(100), Duration.ofMillis(stayMillis),
+                Duration.ofMillis(500))));
+    }
+
+    private static String plain(Component component) {
+        return component == null ? "" : Text.plain(component);
+    }
+
+    private static long now() {
+        return System.currentTimeMillis();
+    }
+
+    /** {@code egTime(t)} — {@code "Xh Ym Zs"} from a millisecond span. */
+    private static String egTime(long millis) {
+        long seconds = (long) Math.ceil(millis / 1000.0);
+        long hours = seconds / 3600;
+        long minutes = (seconds % 3600) / 60;
+        long rest = seconds % 60;
+        return hours + "h " + minutes + "m " + rest + "s";
+    }
+
+    /** {@code isAnyGem(i)} — Bliss gem predicates. */
+    private static boolean isAnyGem(ItemStack item) {
+        return Bliss.isGem(item) || Bliss.isGoldGem(item)
+                || Bliss.isMythical(item);
+    }
+
+    /** {@code busyHand(p)} — a gem in either hand. */
+    private static boolean busyHand(Player player) {
+        return isAnyGem(player.getInventory().getItemInMainHand())
+                || isAnyGem(player.getInventory().getItemInOffHand());
+    }
+
+    /** {@code getTracker()} */
+    static ItemStack trackerItem() {
+        ItemStack item = new ItemStack(Material.COMPASS);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(Text.mm("<##E30000>ᴘʟᴀʏ<##6B0202>ᴇʀ ᴛʀᴀ"
+                    + "<##360000>ᴄᴋᴇʀ"));
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    /** {@code getRuleRequest()} */
+    static ItemStack ruleRequestItem() {
+        ItemStack item = new ItemStack(Material.PAPER);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(Text.mm(
+                    "<##FFE359>ʀᴜʟ<##E8C517>ᴇ ʀᴇǫᴜᴇsᴛ"));
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    /** {@code getEnergyToken()} — from {@code prog.sk}. */
+    static ItemStack energyTokenItem() {
+        ItemStack item = new ItemStack(Material.NAUTILUS_SHELL);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(Text.mm(
+                    "§6§lᴇɴᴇʀɢʏ §6ᴛᴏᴋᴇɴ"));
+            meta.lore(List.of(
+                    Text.mm("§8[Left Click] energy bottle to obtain"),
+                    Text.mm("§7Can be traded with special villagers.")));
+            meta.setCustomModelData(301);
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    /** {@code isTracker(i)} — compass named like {@code getTracker()}. */
+    private static boolean isTracker(ItemStack item) {
+        return item != null && item.getType() == Material.COMPASS
+                && item.hasItemMeta()
+                && plain(item.getItemMeta().displayName())
+                        .equals(TRACKER_NAME);
+    }
+
+    /** {@code isRuleRequest(i)} — paper named like {@code getRuleRequest()}. */
+    private static boolean isRuleRequest(ItemStack item) {
+        return item != null && item.getType() == Material.PAPER
+                && item.hasItemMeta()
+                && plain(item.getItemMeta().displayName()).equals(RULE_NAME);
+    }
+
+    /**
+     * {@code tagEnergyPiece} / {@code energyPieceType} — the Energy Set PDC
+     * tag ({@code energygames:set_piece}).
+     */
+    private static ItemStack tagEnergyPiece(ItemStack base, String piece) {
+        ItemStack item = base.clone();
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null && PIECE_KEY != null) {
+            meta.getPersistentDataContainer().set(PIECE_KEY,
+                    PersistentDataType.STRING, piece);
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    private static String energyPieceType(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return "";
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || PIECE_KEY == null) {
+            return "";
+        }
+        String value = meta.getPersistentDataContainer().get(PIECE_KEY,
+                PersistentDataType.STRING);
+        return value == null ? "" : value;
+    }
+
+    /** {@code giveEnergySet(p)} */
+    private static void giveEnergySet(Player player) {
+        player.getInventory().addItem(
+                tagEnergyPiece(new ItemStack(Material.NETHERITE_HELMET),
+                        "helmet"),
+                tagEnergyPiece(new ItemStack(Material.NETHERITE_CHESTPLATE),
+                        "chestplate"),
+                tagEnergyPiece(new ItemStack(Material.NETHERITE_LEGGINGS),
+                        "leggings"),
+                tagEnergyPiece(new ItemStack(Material.NETHERITE_BOOTS),
+                        "boots"));
+    }
+
+    /** Every-second Energy Set buff refresh (3-second durations). */
+    private void refreshSetBuffs() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            String helmet = energyPieceType(
+                    player.getInventory().getHelmet());
+            if (helmet.equals("helmet")) {
+                player.addPotionEffect(new PotionEffect(
+                        PotionEffectType.HEALTH_BOOST, 60, 0));
+            }
+            String chest = energyPieceType(
+                    player.getInventory().getChestplate());
+            if (chest.equals("chestplate")) {
+                player.addPotionEffect(new PotionEffect(
+                        PotionEffectType.STRENGTH, 60, 0));
+            }
+            String legs = energyPieceType(
+                    player.getInventory().getLeggings());
+            if (legs.equals("leggings")) {
+                player.addPotionEffect(new PotionEffect(
+                        PotionEffectType.WEAVING, 60, 0));
+            }
+            String boots = energyPieceType(
+                    player.getInventory().getBoots());
+            if (boots.equals("boots")) {
+                player.addPotionEffect(new PotionEffect(
+                        PotionEffectType.SPEED, 60, 0));
+            }
+        }
+    }
+
+    /** Every-second glowing / double-energy countdown + action bars. */
+    private void tickCountdowns() {
+        Object glowEnd = Vars.get("eg::glow::end");
+        if (glowEnd instanceof Number end) {
+            long endAt = end.longValue();
+            if (now() >= endAt) {
+                stopGlow();
+            } else {
+                long left = endAt - now();
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    player.setGlowing(true);
+                    if (!busyHand(player)) {
+                        actionbar(player,
+                                "&eGlowing: &e&l" + egTime(left));
+                    }
+                }
+            }
+        }
+        Object doubleEnd = Vars.get("eg::double::end");
+        if (doubleEnd instanceof Number end) {
+            long endAt = end.longValue();
+            if (now() >= endAt) {
+                stopDouble();
+            } else {
+                long left = endAt - now();
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    if (!busyHand(player)) {
+                        actionbar(player, "<##45F5CC>Double Energy: &e&l"
+                                + egTime(left));
+                    }
+                }
+            }
+        }
+    }
+
+    /** Every-10-tick player tracker tick. */
+    private void tickTracker() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            Object end = Vars.get("eg::track::end::"
+                    + player.getUniqueId());
+            if (!(end instanceof Number endNumber)) {
+                continue;
+            }
+            long endAt = endNumber.longValue();
+            Player target = asPlayer(
+                    Vars.get("eg::track::target::" + player.getUniqueId()));
+            if (now() >= endAt) {
+                send(player, "&cYour tracker has expired.");
+                removeSimilar(player, trackerItem());
+                Vars.delete("eg::track::end::" + player.getUniqueId());
+                Vars.delete("eg::track::target::"
+                        + player.getUniqueId());
+            } else if (target == null || !target.isOnline()) {
+                send(player, "&cYour target went offline.");
+                Vars.delete("eg::track::end::" + player.getUniqueId());
+                Vars.delete("eg::track::target::"
+                        + player.getUniqueId());
+            } else {
+                long left = endAt - now();
+                player.setCompassTarget(target.getLocation());
+                if (!busyHand(player)) {
+                    actionbar(player, "&c&lTracking &4" + target.getName()
+                            + " &c- " + egTime(left));
+                    actionbar(target, "&4&lYou are being tracked - &c"
+                            + egTime(left));
+                }
+            }
+        }
+    }
+
+    private static Player asPlayer(Object stored) {
+        return stored instanceof Player player ? player : null;
+    }
+
+    /** {@code remove1 of getTracker() from inventory}. */
+    private static void removeSimilar(Player player, ItemStack template) {
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack stack = contents[i];
+            if (stack != null && stack.isSimilar(template)) {
+                if (stack.getAmount() > 1) {
+                    stack.setAmount(stack.getAmount() - 1);
+                } else {
+                    player.getInventory().setItem(i, null);
+                }
+                return;
+            }
+        }
+    }
+
+    /** {@code egSetTeam(p)} — scoreboard teams live in unconverted prog.sk. */
+    private static void egSetTeam(Player player) {
+        if (!isTrue(Vars.get("EnergyGames"))) {
+            removeTeamMember(player, Vars.getTemp("team-light-blue"));
+            removeTeamMember(player, Vars.getTemp("team-red"));
+            return;
+        }
+        if (Boolean.FALSE.equals(Vars.get(
+                "participant::" + player.getUniqueId()))) {
+            removeTeamMember(player, Vars.getTemp("team-light-blue"));
+            addTeamMember(player, Vars.getTemp("team-red"));
+        } else {
+            removeTeamMember(player, Vars.getTemp("team-red"));
+            addTeamMember(player, Vars.getTemp("team-light-blue"));
+        }
+    }
+
+    private static void addTeamMember(Player player, Object teamObject) {
+        if (teamObject instanceof Team team) {
+            team.addEntry(player.getName());
+        }
+    }
+
+    private static void removeTeamMember(Player player, Object teamObject) {
+        if (teamObject instanceof Team team) {
+            team.removeEntry(player.getName());
+        }
+    }
+
+    /** {@code egGlowIntro(p)} */
+    private static void egGlowIntro(Player player) {
+        for (Player loop : Bukkit.getOnlinePlayers()) {
+            send(player, "&a- " + loop.getName());
+        }
+        send(player, "&e(!) You are now Glowing.");
+    }
+
+    /** {@code egStopGlow()} */
+    private static void stopGlow() {
+        Vars.delete("eg::glow::end");
+        for (Player loop : Bukkit.getOnlinePlayers()) {
+            loop.setGlowing(false);
+        }
+    }
+
+    /** {@code egStopDouble()} */
+    private static void stopDouble() {
+        Vars.delete("eg::double::end");
+    }
+
+    /** {@code egStopSilence()} */
+    private static void stopSilence() {
+        Vars.delete("eg::silence");
+        for (Player loop : Bukkit.getOnlinePlayers()) {
+            loop.removePotionEffect(PotionEffectType.INVISIBILITY);
+        }
+    }
+
+    /** {@code setupTrades(v)} */
+    private static void setupTrades(AbstractVillager villager) {
+        List<MerchantRecipe> recipes = new ArrayList<>();
+
+        MerchantRecipe trade1 = new MerchantRecipe(trackerItem(), 999999);
+        ItemStack token1 = energyTokenItem();
+        token1.setAmount(3);
+        trade1.addIngredient(token1);
+        recipes.add(trade1);
+
+        MerchantRecipe trade2 = new MerchantRecipe(ruleRequestItem(),
+                999999);
+        ItemStack token2 = energyTokenItem();
+        token2.setAmount(2);
+        trade2.addIngredient(token2);
+        recipes.add(trade2);
+
+        villager.setRecipes(recipes);
+    }
+
+    // ------------------------------------------------------------------
+    // /EnergyGames command
+    // ------------------------------------------------------------------
+
+    private CommandManager.CommandHandler energyGamesHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender sender,
+                                   String label, String[] args) {
+                if (!(sender instanceof Player player)) {
+                    return true;
+                }
+                energyGamesCommand(player, args);
+                return true;
+            }
+
+            @Override
+            public List<String> tabComplete(
+                    org.bukkit.command.CommandSender sender, String label,
+                    String[] args) {
+                if (!sender.isOp()) {
+                    return args.length <= 1 ? List.of("Trade") : List.of();
+                }
+                if (args.length <= 1) {
+                    return List.of(TAB1);
+                }
+                String first = args[0].toLowerCase(Locale.ROOT);
+                if (args.length == 2) {
+                    return switch (first) {
+                        case "glowing", "double-energy", "silence" ->
+                                List.of("Start", "End");
+                        case "give" -> List.of("Set");
+                        case "rule" -> List.of(
+                                "Give", "List", "Approve", "Deny");
+                        default -> List.of();
+                    };
+                }
+                if (args.length == 3 && first.equals("rule")) {
+                    String second = args[1].toLowerCase(Locale.ROOT);
+                    if (second.equals("approve") || second.equals("deny")) {
+                        return Vars.childKeys("eg::rule::pending::*");
+                    }
+                }
+                return List.of();
+            }
+        };
+    }
+
+    private void energyGamesCommand(Player player, String[] args) {
+        if (args.length == 0 || args[0].isEmpty()) {
+            send(player, "&cIncorrect Argument");
+            return;
+        }
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        String sub2 = args.length >= 2
+                ? args[1].toLowerCase(Locale.ROOT) : "";
+
+        if (sub.equals("trade")) {
+            if (!isTrue(Vars.get("EnergyGames"))) {
+                send(player, "&cEnergyGames is not running.");
+                return;
+            }
+            spawnMerchant(player);
+            return;
+        }
+
+        if (!player.isOp()) {
+            send(player, "&cYou don't have permission.");
+            return;
+        }
+
+        switch (sub) {
+            case "start" -> {
+                if (isTrue(Vars.get("DragonGames"))) {
+                    send(player, "&e(i)&f. &eYou cannot start energy games "
+                            + "during &cDragonGames");
+                    return;
+                }
+                Vars.set("EnergyGames", true);
+                for (Player loop : Bukkit.getOnlinePlayers()) {
+                    Vars.set("participant::" + loop.getUniqueId(), true);
+                    egSetTeam(loop);
+                    title(loop,
+                            "<##C8FFF5>ᴇɴᴇʀɢʏ ɢᴀᴍᴇꜱ ʜᴀᴠᴇ ʙᴇɢᴜɴ",
+                            null, 3000);
+                    loop.playSound(loop.getLocation(),
+                            Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.0f);
+                }
+            }
+            case "end" -> {
+                for (Player loop : Bukkit.getOnlinePlayers()) {
+                    Vars.delete("participant::" + loop.getUniqueId());
+                    removeTeamMember(loop, Vars.getTemp("team-light-blue"));
+                    removeTeamMember(loop, Vars.getTemp("team-red"));
+                }
+                Vars.delete("EnergyGames");
+                if (Vars.isSet("eg::glow::end")) {
+                    stopGlow();
+                }
+                if (Vars.isSet("eg::double::end")) {
+                    stopDouble();
+                }
+                if (isTrue(Vars.get("eg::silence"))) {
+                    stopSilence();
+                }
+            }
+            case "tracker" -> player.getInventory().addItem(trackerItem());
+            case "give" -> {
+                if (sub2.equals("set")) {
+                    giveEnergySet(player);
+                    send(player, "&a(!) You received the Energy Set.");
+                } else {
+                    send(player,
+                            "&e(i). &fCorrect Usage /EnergyGames Give Set");
+                }
+            }
+            case "rule" -> ruleCommand(player, args);
+            case "glowing" -> {
+                if (sub2.equals("start")) {
+                    if (Vars.isSet("eg::glow::end")) {
+                        send(player,
+                                "&cGlowing event is already running.");
+                        return;
+                    }
+                    Vars.set("eg::glow::end", now() + 5L * 3600L * 1000L);
+                    for (Player loop : Bukkit.getOnlinePlayers()) {
+                        title(loop, "&c&lʏᴏᴜ'ʀᴇ ɢʟᴏᴡɪɴɢ",
+                                "&x&7&1&7&1&7&1ʏᴏᴜ ᴍᴜꜱᴛ ᴋɪʟʟ ᴀ ᴘʟᴀʏᴇʀ "
+                                        + "ᴡɪᴛʜɪɴ &a5 "
+                                        + "&x&7&1&7&1&7&1ʜᴏᴜʀꜱ", 5000);
+                        egGlowIntro(loop);
+                    }
+                } else if (sub2.equals("end")) {
+                    if (!Vars.isSet("eg::glow::end")) {
+                        send(player, "&cGlowing event is not running.");
+                        return;
+                    }
+                    stopGlow();
+                } else {
+                    send(player, "&e(i). &fCorrect Usage /EnergyGames "
+                            + "Glowing [Start/End]");
+                }
+            }
+            case "double-energy" -> {
+                if (sub2.equals("start")) {
+                    if (Vars.isSet("eg::double::end")) {
+                        send(player,
+                                "&cDouble Energy is already running.");
+                        return;
+                    }
+                    Vars.set("eg::double::end",
+                            now() + 2L * 3600L * 1000L);
+                    broadcast("&e(i). &b&lDouble Energy Event "
+                            + "&a&lhas started.");
+                } else if (sub2.equals("end")) {
+                    if (!Vars.isSet("eg::double::end")) {
+                        send(player, "&cDouble Energy is not running.");
+                        return;
+                    }
+                    stopDouble();
+                } else {
+                    send(player, "&e(i). &fCorrect Usage /EnergyGames "
+                            + "Double-Energy [Start/End]");
+                }
+            }
+            case "silence" -> {
+                if (sub2.equals("start")) {
+                    Vars.set("eg::silence", true);
+                    for (Player loop : Bukkit.getOnlinePlayers()) {
+                        loop.addPotionEffect(new PotionEffect(
+                                PotionEffectType.INVISIBILITY,
+                                99999 * 20, 0));
+                    }
+                    broadcast("&x&F&F&D&F&8&CAll players have been muted "
+                            + "and made invisible");
+                } else if (sub2.equals("end")) {
+                    if (!isTrue(Vars.get("eg::silence"))) {
+                        send(player, "&cSilence is not active.");
+                        return;
+                    }
+                    stopSilence();
+                } else {
+                    send(player, "&e(i). &fCorrect Usage /EnergyGames "
+                            + "Silence [Start/End]");
+                }
+            }
+            default -> send(player, "&cIncorrect Argument");
+        }
+    }
+
+    private void ruleCommand(Player player, String[] args) {
+        String sub2 = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+        String sub3 = args.length >= 3 ? args[2] : "";
+        if (sub2.equals("give")) {
+            player.getInventory().addItem(ruleRequestItem());
+            return;
+        }
+        if (sub2.equals("list")) {
+            int count = 0;
+            for (String index : Vars.childKeys("eg::rule::pending::*")) {
+                count++;
+                Object owner = Vars.get("eg::rule::owner::" + index);
+                send(player, "&e#" + index + " ("
+                        + (owner instanceof Player p ? p.getName() : owner)
+                        + ")&7: &f" + Vars.get("eg::rule::pending::"
+                        + index));
+            }
+            if (count == 0) {
+                send(player, "&7No pending rule requests.");
+            }
+            return;
+        }
+        if (sub2.equals("approve") || sub2.equals("deny")) {
+            if (args.length < 3) {
+                send(player, "&e(i). &fCorrect Usage /EnergyGames Rule "
+                        + args[1] + " <id>");
+                return;
+            }
+            String id = sub3;
+            Object ruleValue = Vars.get("eg::rule::pending::" + id);
+            if (ruleValue == null) {
+                send(player, "&cNo pending rule request with id " + id
+                        + ".");
+                return;
+            }
+            String rule = String.valueOf(ruleValue);
+            Player owner = asPlayer(Vars.get("eg::rule::owner::" + id));
+            Vars.delete("eg::rule::pending::" + id);
+            Vars.delete("eg::rule::owner::" + id);
+            if (sub2.equals("approve")) {
+                broadcast("&e(!) &e" + rule);
+                if (owner != null && owner.isOnline()) {
+                    send(owner, "&aYour rule request #" + id
+                            + " was approved.");
+                }
+            } else {
+                send(player, "&e(i). &fDenied rule request #" + id + ".");
+                if (owner != null && owner.isOnline()) {
+                    send(owner, "&cYour rule request #" + id
+                            + " was denied.");
+                }
+            }
+            return;
+        }
+        send(player, "&e(i). &fCorrect Usage /EnergyGames Rule "
+                + "[Give/List/Approve/Deny] <id>");
+    }
+
+    /** The {@code trade} branch — merchant villager. */
+    private void spawnMerchant(Player player) {
+        Location spawnAt = player.getLocation();
+        Villager villager = player.getWorld().spawn(spawnAt,
+                Villager.class, v -> {
+                    v.customName(Text.mm("&e&lEnergy Merchant"));
+                    v.setCustomNameVisible(true);
+                    v.setProfession(Villager.Profession.TOOLSMITH);
+                    v.setVillagerLevel(5);
+                });
+        Vector dir = spawnAt.getDirection();
+        Vector flat = new Vector(dir.getX(), 0, dir.getZ());
+        flat.normalize();
+        flat.multiply(0.4);
+        villager.setVelocity(flat);
+        // wait5 ticks → setupTrades → open merchant → wait8s → kill
+        Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
+            if (!villager.isValid()) {
+                return;
+            }
+            setupTrades(villager);
+            player.openMerchant(villager, true);
+            Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
+                if (villager.isValid()) {
+                    villager.remove();
+                }
+            }, 8L * 20L);
+        }, 5L);
+    }
+
+    // ------------------------------------------------------------------
+    // events
+    // ------------------------------------------------------------------
+
+    private final class EnergyListener implements Listener {
+
+        @EventHandler
+        public void onJoin(PlayerJoinEvent event) {
+            Player player = event.getPlayer();
+            if (isTrue(Vars.get("EnergyGames"))) {
+                if (!Vars.isSet("participant::" + player.getUniqueId())) {
+                    Vars.set("participant::" + player.getUniqueId(), true);
+                    send(player,
+                            "&b&lYou are now a part of &e&lEnergyGames");
+                }
+            }
+            egSetTeam(player);
+            if (isTrue(Vars.get("eg::silence"))) {
+                player.addPotionEffect(new PotionEffect(
+                        PotionEffectType.INVISIBILITY, 99999 * 20, 0));
+            }
+        }
+
+        /** Elimination death message. */
+        @EventHandler
+        public void onDeath(PlayerDeathEvent event) {
+            if (!isTrue(Vars.get("EnergyGames"))) {
+                return;
+            }
+            Player victim = event.getEntity();
+            if (!Boolean.TRUE.equals(Vars.get(
+                    "participant::" + victim.getUniqueId()))) {
+                return;
+            }
+            Vars.set("participant::" + victim.getUniqueId(), false);
+            Player attacker = victim.getKiller();
+            if (attacker != null && attacker != victim) {
+                ItemStack tool = attacker.getInventory().getItemInMainHand();
+                String weapon = tool.getType().isAir()
+                        || !tool.hasItemMeta()
+                        || tool.getItemMeta().displayName() == null
+                        ? tool.getType().name().toLowerCase(Locale.ROOT)
+                                .replace('_', ' ')
+                        : plain(tool.getItemMeta().displayName());
+                event.deathMessage(Text.mm("&f" + victim.getName()
+                        + " was slain by " + attacker.getName()
+                        + " using [" + weapon + "&f]"));
+                broadcast("&c&lA Player Has Been Eliminated");
+            }
+            egSetTeam(victim);
+        }
+
+        @EventHandler
+        public void onQuit(PlayerQuitEvent event) {
+            openGuis.remove(event.getPlayer().getUniqueId());
+            guiSlots.remove(event.getPlayer().getUniqueId());
+        }
+
+        /** Rule request — type your rule in chat. */
+        @EventHandler
+        public void onRightClickPaper(PlayerInteractEvent event) {
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
+            if (event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
+                    && event.getAction()
+                    != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
+                return;
+            }
+            Player player = event.getPlayer();
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (!isRuleRequest(held)) {
+                return;
+            }
+            event.setCancelled(true);
+            UUID uuid = player.getUniqueId();
+            if (isTrue(Vars.getTemp("-eg::rule::typing::" + uuid))) {
+                return;
+            }
+            Vars.setTemp("-eg::rule::typing::" + uuid, true);
+            send(player, "&e(i). &fType your rule in chat. Type &ecancel "
+                    + "&fto cancel.");
+        }
+
+        /** Player Tracker — pick a target. */
+        @EventHandler
+        public void onRightClickCompass(PlayerInteractEvent event) {
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
+            if (event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
+                    && event.getAction()
+                    != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
+                return;
+            }
+            Player player = event.getPlayer();
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (!isTracker(held)) {
+                return;
+            }
+            event.setCancelled(true);
+            UUID uuid = player.getUniqueId();
+            Inventory gui = Bukkit.createInventory(null, 36,
+                    Text.mm("&bSelect &cTarget"));
+            openGuis.put(uuid, gui);
+            Map<Integer, Player> slots = new ConcurrentHashMap<>();
+            guiSlots.put(uuid, slots);
+            int slot = 0;
+            for (Player loop : Bukkit.getOnlinePlayers()) {
+                if (loop.equals(player)) {
+                    continue;
+                }
+                if (slot >= 54) {
+                    break;
+                }
+                ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
+                ItemMeta meta = skull.getItemMeta();
+                if (meta instanceof org.bukkit.inventory.meta.SkullMeta
+                        skullMeta) {
+                    skullMeta.setOwnerProfile(Bukkit.createProfile(
+                            loop.getUniqueId(), loop.getName()));
+                    skullMeta.displayName(Text.mm("&e" + loop.getName()));
+                    skullMeta.lore(List.of(Text.mm(
+                            "&7Click to track this player")));
+                    skull.setItemMeta(skullMeta);
+                }
+                gui.setItem(slot, skull);
+                slots.put(slot, loop);
+                slot++;
+            }
+            player.openInventory(gui);
+        }
+
+        @EventHandler
+        public void onGuiClick(InventoryClickEvent event) {
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            UUID uuid = player.getUniqueId();
+            Inventory gui = openGuis.get(uuid);
+            if (gui == null) {
+                return;
+            }
+            if (!event.getInventory().equals(gui)) {
+                return;
+            }
+            event.setCancelled(true);
+            Player target = guiSlots.getOrDefault(uuid, Map.of())
+                    .get(event.getRawSlot());
+            if (target == null) {
+                return;
+            }
+            player.closeInventory();
+            if (!target.isOnline()) {
+                send(player, "&cThat player is no longer online.");
+                return;
+            }
+            Vars.set("eg::track::target::" + uuid, target);
+            Vars.set("eg::track::end::" + uuid, now() + 3600L * 1000L);
+            send(player, "&aYour tracker is now pointing to &e"
+                    + target.getName() + "&a for 1 hour.");
+        }
+
+        @EventHandler
+        public void onGuiClose(InventoryCloseEvent event) {
+            if (event.getPlayer() instanceof Player player) {
+                openGuis.remove(player.getUniqueId());
+                guiSlots.remove(player.getUniqueId());
+            }
+        }
+
+        /** Chat: rule capture and silence mute. */
+        @EventHandler
+        public void onChat(AsyncChatEvent event) {
+            Player player = event.getPlayer();
+            UUID uuid = player.getUniqueId();
+            if (isTrue(Vars.getTemp("-eg::rule::typing::" + uuid))) {
+                event.setCancelled(true);
+                String message = plain(event.message());
+                Vars.deleteTemp("-eg::rule::typing::" + uuid);
+                if (message.equals("cancel")) {
+                    send(player, "&cRule request cancelled.");
+                    return;
+                }
+                // Skript's `wait 1 tick` — continue on the main thread
+                Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(),
+                        () -> finishRuleRequest(player, message), 1L);
+                return;
+            }
+            if (isTrue(Vars.get("eg::silence")) && !player.isOp()) {
+                event.setCancelled(true);
+                send(player, "&cYou are muted right now.");
+            }
+        }
+
+        private void finishRuleRequest(Player player, String message) {
+            if (!isRuleRequest(
+                    player.getInventory().getItemInMainHand())) {
+                send(player, "&cYou need to hold your Rule Request. "
+                        + "Request cancelled.");
+                return;
+            }
+            removeSimilar(player, ruleRequestItem());
+            int next = (Vars.get("eg::rule::next") instanceof Number n
+                    ? n.intValue() : 0) + 1;
+            Vars.set("eg::rule::next", next);
+            String id = String.valueOf(next);
+            Vars.set("eg::rule::pending::" + id, message);
+            Vars.set("eg::rule::owner::" + id, player);
+            send(player, "&aYour rule request #" + id
+                    + " was sent to the admins:");
+            send(player, "&e" + message);
+            for (Player loop : Bukkit.getOnlinePlayers()) {
+                if (loop.isOp()) {
+                    send(loop, "&e(i). &f" + player.getName()
+                            + " &7requested a rule &f#" + id
+                            + "&7: &e" + message);
+                    send(loop, "&7Use &f/EnergyGames Rule Approve " + id
+                            + " &7or &f/EnergyGames Rule Deny " + id);
+                }
+            }
+        }
+    }
+}

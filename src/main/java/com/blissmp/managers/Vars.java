@@ -1,0 +1,377 @@
+package com.blissmp.managers;
+
+import com.blissmp.BlissMP;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Skript-compatible variable API.
+ *
+ * <p>Persistent variables ({@code {name}}, {@code {ns::key}}) live in the SQLite-backed
+ * {@link com.blissmp.storage.VariableDatabase}. Temporary variables ({@code {-name}}) are
+ * session-only, exactly as in Skript. Local variables ({@code {_x}}) were converted to
+ * plain Java locals in each handler.</p>
+ */
+public final class Vars {
+
+    private static BlissMP plugin;
+    private static final Map<String, Object> temporary = new HashMap<>();
+
+    private Vars() {
+    }
+
+    public static void init(BlissMP instance) {
+        plugin = instance;
+    }
+
+    // ------------------------------------------------------------------
+    // Persistent variables
+    // ------------------------------------------------------------------
+
+    public static Object get(String path) {
+        return plugin.getVariables().get(path);
+    }
+
+    public static boolean isSet(String path) {
+        return plugin.getVariables().isSet(path);
+    }
+
+    public static void set(String path, Object value) {
+        plugin.getVariables().set(path, value);
+    }
+
+    public static void delete(String path) {
+        plugin.getVariables().delete(path);
+    }
+
+    public static String getString(String path) {
+        return string(get(path));
+    }
+
+    public static String getString(String path, String def) {
+        Object v = get(path);
+        return v == null ? def : string(v);
+    }
+
+    public static double getDouble(String path, double def) {
+        Object v = get(path);
+        return v instanceof Number n ? n.doubleValue() : def;
+    }
+
+    public static int getInt(String path, int def) {
+        Object v = get(path);
+        return v instanceof Number n ? n.intValue() : def;
+    }
+
+    public static long getLong(String path, long def) {
+        Object v = get(path);
+        return v instanceof Number n ? n.longValue() : def;
+    }
+
+    public static boolean getBool(String path, boolean def) {
+        Object v = get(path);
+        return v instanceof Boolean b ? b : def;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static List<Object> getList(String path) {
+        Object v = get(path);
+        if (v instanceof List<?> list) {
+            return (List<Object>) list;
+        }
+        return null;
+    }
+
+    /**
+     * Child keys of a persistent list path ({@code ns::key::*}) in Skript
+     * loop-index order (numeric-aware) — the ids behind {@code loop {x::*}}.
+     */
+    public static List<String> childKeys(String listPath) {
+        String prefix = listPath.endsWith("::*")
+                ? listPath.substring(0, listPath.length() - 1)
+                : listPath;
+        List<String> keys = new ArrayList<>();
+        for (String key : plugin.getVariables().keys()) {
+            if (key.startsWith(prefix)) {
+                String rest = key.substring(prefix.length());
+                if (!rest.isEmpty() && !rest.contains("::")) {
+                    keys.add(rest);
+                }
+            }
+        }
+        keys.sort((a, b) -> {
+            boolean numeric = a.chars().allMatch(Character::isDigit)
+                    && b.chars().allMatch(Character::isDigit);
+            if (numeric && !a.isEmpty() && !b.isEmpty()) {
+                return Integer.compare(Integer.parseInt(a),
+                        Integer.parseInt(b));
+            }
+            return a.compareTo(b);
+        });
+        return keys;
+    }
+
+    public static List<Object> getList(String path, List<Object> def) {
+        List<Object> list = getList(path);
+        return list != null ? list : def;
+    }
+
+    public static Location getLocation(String path) {
+        Object v = get(path);
+        return v instanceof Location loc ? loc : null;
+    }
+
+    public static ItemStack getItem(String path) {
+        Object v = get(path);
+        return v instanceof ItemStack item ? item.clone() : null;
+    }
+
+    // ------------------------------------------------------------------
+    // Temporary variables {-name}
+    // ------------------------------------------------------------------
+
+    public static Object getTemp(String path) {
+        if (isListKey(path)) {
+            return tempListChildren(listPrefix(path));
+        }
+        return temporary.get(path);
+    }
+
+    public static boolean isTempSet(String path) {
+        if (isListKey(path)) {
+            return !tempListChildren(listPrefix(path)).isEmpty();
+        }
+        return temporary.containsKey(path);
+    }
+
+    public static void setTemp(String path, Object value) {
+        if (isListKey(path)) {
+            String prefix = listPrefix(path);
+            deleteTempChildren(prefix);
+            if (value == null) {
+                return;
+            }
+            if (value instanceof List<?> list) {
+                for (int i = 0; i < list.size(); i++) {
+                    temporary.put(prefix + (i + 1), list.get(i));
+                }
+                return;
+            }
+            temporary.put(prefix + 1, value);
+            return;
+        }
+        if (value == null) {
+            temporary.remove(path);
+        } else {
+            temporary.put(path, value);
+        }
+    }
+
+    public static void deleteTemp(String path) {
+        if (isListKey(path)) {
+            deleteTempChildren(listPrefix(path));
+            return;
+        }
+        temporary.remove(path);
+    }
+
+    /** {@code ns::list::*} style keys select the direct children of a list. */
+    private static boolean isListKey(String path) {
+        return path.endsWith("::*");
+    }
+
+    private static String listPrefix(String listKey) {
+        return listKey.substring(0, listKey.length() - 1);
+    }
+
+    private static List<Object> tempListChildren(String prefix) {
+        List<String> childKeys = new ArrayList<>();
+        for (String key : temporary.keySet()) {
+            if (key.startsWith(prefix)) {
+                String rest = key.substring(prefix.length());
+                if (!rest.isEmpty() && !rest.contains("::")) {
+                    childKeys.add(key);
+                }
+            }
+        }
+        childKeys.sort((a, b) -> {
+            String sa = a.substring(prefix.length());
+            String sb = b.substring(prefix.length());
+            boolean numeric = sa.chars().allMatch(Character::isDigit)
+                    && sb.chars().allMatch(Character::isDigit);
+            if (numeric && !sa.isEmpty() && !sb.isEmpty()) {
+                return Integer.compare(Integer.parseInt(sa), Integer.parseInt(sb));
+            }
+            return sa.compareTo(sb);
+        });
+        List<Object> values = new ArrayList<>(childKeys.size());
+        for (String childKey : childKeys) {
+            values.add(temporary.get(childKey));
+        }
+        return values;
+    }
+
+    private static void deleteTempChildren(String prefix) {
+        List<String> toRemove = new ArrayList<>();
+        for (String key : temporary.keySet()) {
+            if (key.startsWith(prefix)) {
+                String rest = key.substring(prefix.length());
+                if (rest.isEmpty() || !rest.contains("::")) {
+                    toRemove.add(key);
+                }
+            }
+        }
+        for (String key : toRemove) {
+            temporary.remove(key);
+        }
+    }
+
+    public static String getTempString(String path, String def) {
+        Object v = temporary.get(path);
+        return v == null ? def : string(v);
+    }
+
+    public static boolean getTempBool(String path, boolean def) {
+        Object v = temporary.get(path);
+        return v instanceof Boolean b ? b : def;
+    }
+
+    public static double getTempDouble(String path, double def) {
+        Object v = temporary.get(path);
+        return v instanceof Number n ? n.doubleValue() : def;
+    }
+
+    public static int getTempInt(String path, int def) {
+        Object v = temporary.get(path);
+        return v instanceof Number n ? n.intValue() : def;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static List<Object> getTempList(String path) {
+        if (isListKey(path)) {
+            return tempListChildren(listPrefix(path));
+        }
+        Object v = temporary.get(path);
+        return v instanceof List<?> list ? (List<Object>) list : null;
+    }
+
+    public static void clearTemporary() {
+        temporary.clear();
+    }
+
+    // ------------------------------------------------------------------
+    // Composite key helpers (Skript "{namespace::key}" style)
+    // ------------------------------------------------------------------
+
+    /** Player-scoped persistent key: {@code uuid::rest}. */
+    public static String playerKey(UUID uuid, String rest) {
+        return uuid + "::" + rest;
+    }
+
+    public static String playerKey(Player player, String rest) {
+        return playerKey(player.getUniqueId(), rest);
+    }
+
+    public static Object getP(UUID uuid, String rest) {
+        return get(playerKey(uuid, rest));
+    }
+
+    public static void setP(UUID uuid, String rest, Object value) {
+        set(playerKey(uuid, rest), value);
+    }
+
+    public static boolean isPSet(UUID uuid, String rest) {
+        return isSet(playerKey(uuid, rest));
+    }
+
+    public static void deleteP(UUID uuid, String rest) {
+        delete(playerKey(uuid, rest));
+    }
+
+    public static String getPString(UUID uuid, String rest, String def) {
+        Object v = getP(uuid, rest);
+        return v == null ? def : string(v);
+    }
+
+    public static double getPDouble(UUID uuid, String rest, double def) {
+        Object v = getP(uuid, rest);
+        return v instanceof Number n ? n.doubleValue() : def;
+    }
+
+    public static int getPInt(UUID uuid, String rest, int def) {
+        Object v = getP(uuid, rest);
+        return v instanceof Number n ? n.intValue() : def;
+    }
+
+    public static boolean getPBool(UUID uuid, String rest, boolean def) {
+        Object v = getP(uuid, rest);
+        return v instanceof Boolean b ? b : def;
+    }
+
+    // ------------------------------------------------------------------
+    // String coercion (mirrors Skript's "%value%")
+    // ------------------------------------------------------------------
+
+    public static String string(Object value) {
+        if (value == null) {
+            return "";
+        }
+        if (value instanceof Player player) {
+            return player.getName();
+        }
+        if (value instanceof Entity entity) {
+            return entity.getUniqueId().toString();
+        }
+        if (value instanceof org.bukkit.OfflinePlayer offline) {
+            return offline.getName() != null ? offline.getName()
+                    : offline.getUniqueId().toString();
+        }
+        if (value instanceof World world) {
+            return world.getName();
+        }
+        if (value instanceof Location loc) {
+            World w = loc.getWorld();
+            String worldName = w != null ? w.getName() : "world";
+            return "(" + worldName + ", " + round(loc.getX()) + ", " + round(loc.getY())
+                    + ", " + round(loc.getZ()) + ")";
+        }
+        if (value instanceof Double d && d == Math.floor(d)
+                && !Double.isInfinite(d)) {
+            return String.valueOf(d.longValue());
+        }
+        return String.valueOf(value);
+    }
+
+    private static long round(double v) {
+        return Math.round(v);
+    }
+
+    /** Builds a new modifiable list (Skript lists were copied on read for loops). */
+    public static List<Object> mutableList(List<?> source) {
+        return source == null ? new ArrayList<>() : new ArrayList<>(source);
+    }
+
+    /** Sends a debug line to the console when debug logging is enabled. */
+    public static void debug(String message) {
+        if (plugin != null && plugin.getConfig().getBoolean("debug", false)) {
+            plugin.getLogger().info("[var] " + message);
+        }
+    }
+
+    /** Unused sender hook kept for API symmetry with future expansions. */
+    public static void notify(CommandSender sender, String message) {
+        if (sender != null) {
+            sender.sendMessage(message);
+        }
+    }
+}
