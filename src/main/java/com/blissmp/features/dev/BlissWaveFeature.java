@@ -1439,7 +1439,7 @@ public class BlissWaveFeature implements Feature {
             }
         }
 
-        @EventHandler(ignoreCancelled = true)
+        @EventHandler
         public void onRightClick(PlayerInteractEvent e) {
             if (e.getAction() != Action.RIGHT_CLICK_AIR
                     && e.getAction() != Action.RIGHT_CLICK_BLOCK) {

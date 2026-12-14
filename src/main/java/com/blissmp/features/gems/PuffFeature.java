@@ -211,17 +211,26 @@ public final class PuffFeature implements Feature {
                             && energyOf(gem) != 0
                             && Bliss.canUsePower("DoubleJump::"
                             + player.getUniqueId())) {
-                        player.setFlying(true);
+                        player.setAllowFlight(true);
                         Vars.setTemp("-dj::" + player.getUniqueId(), true);
                     }
+                } else if (player.isOnGround() && isTrue(Vars.getTemp(
+                        "-dj::" + player.getUniqueId()))) {
+                    Vars.deleteTemp("-dj::" + player.getUniqueId());
+                    player.setFlying(false);
+                    player.setAllowFlight(false);
                 }
-            } else {
+            } else if (isTrue(Vars.getTemp(
+                    "-dj::" + player.getUniqueId()))) {
                 Vars.deleteTemp("-dj::" + player.getUniqueId());
                 player.setFlying(false);
+                player.setAllowFlight(false);
             }
-        } else if (player.getGameMode() == GameMode.SURVIVAL) {
+        } else if (player.getGameMode() == GameMode.SURVIVAL
+                && isTrue(Vars.getTemp("-dj::" + player.getUniqueId()))) {
             Vars.deleteTemp("-dj::" + player.getUniqueId());
             player.setFlying(false);
+            player.setAllowFlight(false);
         }
     }
 
@@ -254,10 +263,12 @@ public final class PuffFeature implements Feature {
             }
             loop.setVelocity(loop.getVelocity().add(
                     new Vector(0, 0.5, 0)));
-            Vector direction = puffholder.getLocation().toVector()
-                    .subtract(loop.getLocation().toVector());
-            loop.setVelocity(loop.getVelocity().add(
-                    direction.normalize().multiply(1)));
+            Vector direction = loop.getLocation().toVector()
+                    .subtract(puffholder.getLocation().toVector());
+            if (direction.lengthSquared() > 1.0e-6) {
+                loop.setVelocity(loop.getVelocity().add(
+                        direction.normalize().multiply(1)));
+            }
             double randomDamage = ThreadLocalRandom.current()
                     .nextInt(2, 3 + 1);
             Bliss.tDamage(puffholder, loop, randomDamage, "bypass", 60);
@@ -938,13 +949,15 @@ public final class PuffFeature implements Feature {
                                     }
                                     loop.setVelocity(loop.getVelocity()
                                             .add(new Vector(0, 1, 0)));
-                                    Vector direction = player.getLocation()
+                                    Vector direction = loop.getLocation()
                                             .toVector()
-                                            .subtract(loop.getLocation()
+                                            .subtract(player.getLocation()
                                                     .toVector());
-                                    loop.setVelocity(loop.getVelocity()
-                                            .add(direction.normalize()
-                                                    .multiply(3)));
+                                    if (direction.lengthSquared() > 1.0e-6) {
+                                        loop.setVelocity(loop.getVelocity()
+                                                .add(direction.normalize()
+                                                        .multiply(3)));
+                                    }
                                 } else {
                                     send(player, "<##FFD773>🔮 &fYou "
                                             + "cannout cast negative "
@@ -963,21 +976,36 @@ public final class PuffFeature implements Feature {
         @EventHandler
         public void onFlight(PlayerToggleFlightEvent event) {
             Player player = event.getPlayer();
+            if (!event.isFlying()) {
+                return;
+            }
             if (!isTrue(Vars.getTemp(
                     "-dj::" + player.getUniqueId()))) {
                 return;
             }
             if (Bliss.isDisabled(player)) {
+                event.setCancelled(true);
+                player.setFlying(false);
+                player.setAllowFlight(false);
+                Vars.deleteTemp("-dj::" + player.getUniqueId());
                 return;
             }
             if (player.getGameMode() != GameMode.SURVIVAL) {
                 return;
             }
             if (!hasPuff(player)) {
+                event.setCancelled(true);
+                player.setFlying(false);
+                player.setAllowFlight(false);
+                Vars.deleteTemp("-dj::" + player.getUniqueId());
                 return;
             }
             if (!Bliss.canUsePower(
                     "DoubleJump::" + player.getUniqueId())) {
+                event.setCancelled(true);
+                player.setFlying(false);
+                player.setAllowFlight(false);
+                Vars.deleteTemp("-dj::" + player.getUniqueId());
                 return;
             }
             ItemStack gem = null;
@@ -988,81 +1016,77 @@ public final class PuffFeature implements Feature {
                     player.getInventory().getItemInOffHand(), "puff")) {
                 gem = player.getInventory().getItemInOffHand();
             }
-            if (gem == null) {
+            if (gem == null || !Bliss.gemNotBroken(gem)
+                    || energyOf(gem) == 0) {
+                event.setCancelled(true);
+                player.setFlying(false);
+                player.setAllowFlight(false);
+                Vars.deleteTemp("-dj::" + player.getUniqueId());
                 return;
             }
-            if (!Bliss.gemNotBroken(gem)) {
-                return;
-            }
-            if (energyOf(gem) == 0) {
-                return;
-            }
-            // wait1 tick
-            final ItemStack gemFinal = gem;
-            Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(),
-                    () -> finishFlight(player, gemFinal), 1L);
+            event.setCancelled(true);
+            player.setFlying(false);
+            player.setAllowFlight(false);
+            finishFlight(player, gem);
         }
 
         private void finishFlight(Player player, ItemStack gem) {
             Double power = setJumpStrength(player, gem);
-            if (player.isFlying()) {
-                player.setFlying(false);
-                if (power == null) {
-                    return;
-                }
-                Vector vector = player.getEyeLocation().getDirection();
-                vector.setY(0);
-                vector.normalize();
-                vector.multiply(power * 1.3);
-                vector.setY(power + 0.3);
-                player.setVelocity(vector);
-                Vars.deleteTemp("-dj::" + player.getUniqueId());
-                drawDust(player.getLocation(), org.bukkit.Color.WHITE,
-                        0.5, 0.5, 0.5, 0, 20, 2, null);
-                drawParticle(Particle.GUST, player.getLocation(), 2,
-                        0, 0, 0, 0);
-                Bliss.blissSetCooldown(
-                        "DoubleJump::" + player.getUniqueId(),
-                        6_000L, player);
-                Vars.setTemp("-DoubleJumping::" + player.getUniqueId(),
-                        true);
-                player.playSound(player.getLocation(),
-                        "minecraft:entity.breeze.jump", 2.0f, 1.0f);
-                send(player, "<#EFEFEF>🔮 <##B8FFFB>You have used "
-                        + "<##EFEFEF>Double Jump&f! <##B8FFFB>Now on "
-                        + "cooldown for <##EFEFEF>5 seconds");
-                long cdEnd = System.currentTimeMillis() + 6_000L;
-                final int[] tick = {0};
-                final BukkitTask[] task = new BukkitTask[1];
-                task[0] = Bukkit.getScheduler().runTaskTimer(
-                        BlissMP.getInstance(), () -> {
-                            if (!player.isOnline()) {
-                                Vars.deleteTemp("-DoubleJumping::"
-                                        + player.getUniqueId());
-                                task[0].cancel();
-                                return;
-                            }
-                            if (System.currentTimeMillis() >= cdEnd) {
-                                Vars.deleteTemp("-DoubleJumping::"
-                                        + player.getUniqueId());
-                                task[0].cancel();
-                                return;
-                            }
-                            if (!player.isOnGround()) {
-                                Location at = player.getLocation().clone()
-                                        .add(0, 0.1, 0);
-                                drawParticle(Particle.CLOUD, at, 2,
-                                        0.35, 0.05, 0.35, 0);
-                            } else {
-                                Vars.deleteTemp("-DoubleJumping::"
-                                        + player.getUniqueId());
-                                task[0].cancel();
-                            }
-                            tick[0]++;
-                        }, 1L, 1L);
-            } else {
-                player.setFlying(false);
+            if (power == null) {
+                return;
             }
+            Vector vector = player.getEyeLocation().getDirection();
+            vector.setY(0);
+            if (vector.lengthSquared() > 1.0e-6) {
+                vector.normalize();
+            }
+            vector.multiply(power * 1.3);
+            vector.setY(power + 0.3);
+            player.setVelocity(vector);
+            Vars.deleteTemp("-dj::" + player.getUniqueId());
+            drawDust(player.getLocation(), org.bukkit.Color.WHITE,
+                    0.5, 0.5, 0.5, 0, 20, 2, null);
+            drawParticle(Particle.GUST, player.getLocation(), 2,
+                    0, 0, 0, 0);
+            Bliss.blissSetCooldown(
+                    "DoubleJump::" + player.getUniqueId(),
+                    6_000L, player);
+            Vars.setTemp("-DoubleJumping::" + player.getUniqueId(),
+                    true);
+            player.playSound(player.getLocation(),
+                    "minecraft:entity.breeze.jump", 2.0f, 1.0f);
+            send(player, "<#EFEFEF>🔮 <##B8FFFB>You have used "
+                    + "<##EFEFEF>Double Jump&f! <##B8FFFB>Now on "
+                    + "cooldown for <##EFEFEF>5 seconds");
+            long cdEnd = System.currentTimeMillis() + 6_000L;
+            final int[] tick = {0};
+            final BukkitTask[] task = new BukkitTask[1];
+            task[0] = Bukkit.getScheduler().runTaskTimer(
+                    BlissMP.getInstance(), () -> {
+                        if (!player.isOnline()) {
+                            Vars.deleteTemp("-DoubleJumping::"
+                                    + player.getUniqueId());
+                            task[0].cancel();
+                            return;
+                        }
+                        if (System.currentTimeMillis() >= cdEnd) {
+                            Vars.deleteTemp("-DoubleJumping::"
+                                    + player.getUniqueId());
+                            task[0].cancel();
+                            return;
+                        }
+                        if (!player.isOnGround()) {
+                            Location at = player.getLocation().clone()
+                                    .add(0, 0.1, 0);
+                            drawParticle(Particle.CLOUD, at, 2,
+                                    0.35, 0.05, 0.35, 0);
+                        } else {
+                            Vars.deleteTemp("-DoubleJumping::"
+                                    + player.getUniqueId());
+                            task[0].cancel();
+                        }
+                        tick[0]++;
+                    }, 1L, 1L);
         }
 
         /** Fall damage cancel + advancement progress (puff in hand). */

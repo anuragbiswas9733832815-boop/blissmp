@@ -12,6 +12,9 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -425,6 +428,30 @@ public final class Bliss {
     public static boolean handCheck(ItemStack item) {
         if (item == null || item.getType().isAir() || isSword(item) || isAxe(item)) {
             return true;
+        }
+        return false;
+    }
+
+    /**
+     * Returns {@code true} for the single primary right-click event fired per
+     * user right-click. In Minecraft 1.21, right-clicking air with an empty
+     * main hand and a non-empty offhand only sends an {@code OFF_HAND} packet
+     * (never {@code HAND}), whereas block clicks and non-empty main-hand clicks
+     * always send {@code HAND}. Accepting {@code OFF_HAND} solely on
+     * {@code RIGHT_CLICK_AIR} with an empty main hand ensures offhand gem
+     * abilities trigger reliably without firing twice.
+     */
+    public static boolean isPrimaryRightClick(PlayerInteractEvent e) {
+        Action action = e.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
+            return false;
+        }
+        if (e.getHand() == EquipmentSlot.HAND) {
+            return true;
+        }
+        if (e.getHand() == EquipmentSlot.OFF_HAND && action == Action.RIGHT_CLICK_AIR) {
+            ItemStack main = e.getPlayer().getInventory().getItemInMainHand();
+            return main == null || main.getType().isAir();
         }
         return false;
     }

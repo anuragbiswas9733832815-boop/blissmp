@@ -737,7 +737,7 @@ public class FireGemFeature implements Feature {
 
             // 50 meteors, one every 0.5s while the victim lives
             UUID vuuid = victim.getUniqueId();
-            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            new org.bukkit.scheduler.BukkitRunnable() {
                 int i = 0;
 
                 @Override
@@ -770,7 +770,7 @@ public class FireGemFeature implements Feature {
                     fb.setDirection(down);
                     fb.setVelocity(down.clone());
                 }
-            }, 10L, 10L);
+            }.runTaskTimer(plugin, 10L, 10L);
         }
 
         static long ms(int min, int sec) {
@@ -952,7 +952,7 @@ public class FireGemFeature implements Feature {
         }
 
         /* --- left click: fireball charge/launch --- */
-        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGH)
         public void onLeftClick(PlayerInteractEvent e) {
             if (e.getAction() != Action.LEFT_CLICK_AIR && e.getAction() != Action.LEFT_CLICK_BLOCK) return;
             if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
@@ -981,6 +981,7 @@ public class FireGemFeature implements Feature {
                 Location eye = p.getEyeLocation();
                 Vector dir = eye.getDirection();
                 Fireball fb = eye.getWorld().spawn(eye, Fireball.class);
+                fb.setShooter(p);
                 fb.setSilent(true);
                 fb.setDirection(dir);
                 fb.setVelocity(dir.clone().multiply(4));
@@ -1006,17 +1007,16 @@ public class FireGemFeature implements Feature {
                 ItemDisplay disp = above.getWorld().spawn(above, ItemDisplay.class);
                 disp.setItemStack(new ItemStack(Material.FIRE_CHARGE));
                 disp.setTransformation(new Transformation(
-                        new Vector3f(1, 1, 1), new AxisAngle4f(0, 0, 0, 1),
-                        new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 1)));
+                        new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 1),
+                        new Vector3f(1, 1, 1), new AxisAngle4f(0, 0, 0, 1)));
                 FIRE_DISPLAYS.put(uuid, disp);
             }
         }
 
         /* --- right click: campfire placement, then crisp activation --- */
-        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGH)
         public void onRightClick(PlayerInteractEvent e) {
-            if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-            if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
+            if (!Bliss.isPrimaryRightClick(e)) return;
             Player p = e.getPlayer();
             if (Bliss.isDisabled(p)) return;
             ItemStack held = p.getInventory().getItemInMainHand();
@@ -1155,7 +1155,7 @@ public class FireGemFeature implements Feature {
 
             Location loc2 = loc.clone().add(0, 0.2, 0);
             // 14 conversion frames, 1 tick each
-            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            new org.bukkit.scheduler.BukkitRunnable() {
                 int step = 0;
 
                 @Override
@@ -1195,7 +1195,7 @@ public class FireGemFeature implements Feature {
                     if (step >= frames) {
                         cancel();
                         // 90 ring pulses, one every 5 ticks
-                        Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                        new org.bukkit.scheduler.BukkitRunnable() {
                             int ring = 0;
 
                             @Override
@@ -1224,10 +1224,10 @@ public class FireGemFeature implements Feature {
                                     Bliss.blissSetCooldown("Crisp::" + uuid, 30_000L, player);
                                 }
                             }
-                        }, 5L, 5L);
+                        }.runTaskTimer(plugin, 5L, 5L);
                     }
                 }
-            }, 1L, 1L);
+            }.runTaskTimer(plugin, 1L, 1L);
         }
 
         static String categorize(Block block) {
@@ -1248,7 +1248,7 @@ public class FireGemFeature implements Feature {
             UUID uuid = player.getUniqueId();
             double campRadius = 4;
             int growTicks = 40;
-            int taskId = Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            int taskId = new org.bukkit.scheduler.BukkitRunnable() {
                 int t = 0;
 
                 @Override
@@ -1282,7 +1282,7 @@ public class FireGemFeature implements Feature {
                         CAMP_TASKS.remove(uuid);
                     }
                 }
-            }, 1L, 1L).getTaskId();
+            }.runTaskTimer(plugin, 1L, 1L).getTaskId();
             CAMP_TASKS.put(uuid, taskId);
         }
 

@@ -1571,16 +1571,16 @@ public final class FluxFeature implements Feature {
                 String aId = attacker.getUniqueId().toString();
                 double cnt = Vars.getTempDouble("-KinOvMAINCOUNTER::" + aId, 0.0);
                 double mult = 0.0;
-                if (cnt >= 3.0 && cnt <= 6.0) {
-                    mult = 1.1;
-                } else if (cnt >= 6.0 && cnt <= 9.0) {
-                    mult = 1.2;
-                } else if (cnt >= 9.0 && cnt <= 12.0) {
-                    mult = 1.3;
-                } else if (cnt >= 12.0 && cnt <= 15.0) {
-                    mult = 1.4;
-                } else if (cnt == 15.0) {
+                if (cnt >= 15.0) {
                     mult = 1.5;
+                } else if (cnt >= 12.0) {
+                    mult = 1.4;
+                } else if (cnt >= 9.0) {
+                    mult = 1.3;
+                } else if (cnt >= 6.0) {
+                    mult = 1.2;
+                } else if (cnt >= 3.0) {
+                    mult = 1.1;
                 }
                 if (mult > 0.0) {
                     event.setDamage(event.getDamage() * mult);
@@ -1742,14 +1742,14 @@ public final class FluxFeature implements Feature {
 
         @EventHandler
         public void onInteract(PlayerInteractEvent event) {
-            if (event.getHand() != EquipmentSlot.HAND) {
-                return;
-            }
             Player p = event.getPlayer();
             Action action = event.getAction();
 
             // Left-click: Energy Beam
             if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
+                if (event.getHand() != EquipmentSlot.HAND) {
+                    return;
+                }
                 if (!Bliss.isDisabled(p)) {
                     ItemStack main = p.getInventory().getItemInMainHand();
                     if (Bliss.isWieldingGemOrGold(main, "flux")
@@ -1768,7 +1768,7 @@ public final class FluxFeature implements Feature {
                 return;
             }
 
-            if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
+            if (!Bliss.isPrimaryRightClick(event)) {
                 return;
             }
 

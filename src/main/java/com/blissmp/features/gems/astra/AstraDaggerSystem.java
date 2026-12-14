@@ -25,7 +25,6 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -119,7 +118,7 @@ public final class AstraDaggerSystem implements Feature {
         }
         projectile.setGravity(false);
         ItemStack daggerItem = daggerItem();
-        applyNmsItem(projectile, daggerItem);
+        projectile.setItem(daggerItem);
         projectile.addScoreboardTag(TAG);
 
         Location eye = p.getEyeLocation();
@@ -159,40 +158,6 @@ public final class AstraDaggerSystem implements Feature {
             item.setItemMeta(meta);
         }
         return item;
-    }
-
-    /**
-     * Skript {@code CraftItemStack.asNMSCopy + getHandle().setItem} — renders
-     * the snowball as the dagger item. Reflective (no NMS compile dep); on
-     * failure the plain snowball is kept and a warning logged once.
-     */
-    private static boolean nmsWarned;
-
-    private static void applyNmsItem(Snowball projectile, ItemStack item) {
-        try {
-            Class<?> craftStack = Class.forName(
-                    "org.bukkit.craftbukkit.inventory.CraftItemStack");
-            Method asNMSCopy = craftStack.getMethod("asNMSCopy",
-                    org.bukkit.inventory.ItemStack.class);
-            Object nmsStack = asNMSCopy.invoke(null, item);
-            Method getHandle = projectile.getClass().getMethod("getHandle");
-            Object handle = getHandle.invoke(projectile);
-            for (Method m : handle.getClass().getMethods()) {
-                if (m.getName().equals("setItem") && m.getParameterCount() == 1
-                        && m.getParameterTypes()[0].isInstance(nmsStack)) {
-                    m.invoke(handle, nmsStack);
-                    return;
-                }
-            }
-            throw new NoSuchMethodException("setItem");
-        } catch (ReflectiveOperationException ex) {
-            if (!nmsWarned) {
-                nmsWarned = true;
-                Bukkit.getLogger().warning("[BlissMP] NMS dagger item bridge "
-                        + "unavailable (" + ex + "); phantom daggers render "
-                        + "as snowballs.");
-            }
-        }
     }
 
     /** Skript {@code astraClearDaggerProjectile(projectile)}. */

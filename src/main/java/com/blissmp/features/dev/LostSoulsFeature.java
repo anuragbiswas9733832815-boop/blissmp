@@ -651,7 +651,7 @@ public class LostSoulsFeature implements Feature {
         }
         beginningActive = true;
         Location center = b.clone().add(0, 1, 0);
-        Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(), new org.bukkit.scheduler.BukkitRunnable() {
+        new org.bukkit.scheduler.BukkitRunnable() {
             int t = 0;
 
             @Override
@@ -694,7 +694,7 @@ public class LostSoulsFeature implements Feature {
                             () -> beginningActive = false, 20L);
                 }
             }
-        }, 1L, 1L);
+        }.runTaskTimer(BlissMP.getInstance(), 1L, 1L);
     }
 
     /* ------------------------------------------------------------------ */

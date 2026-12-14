@@ -256,7 +256,7 @@ public class WealthGemFeature implements Feature {
 
     /** WealthCircleEXP/WealthCircle ×2 + WealthCirclelast (7 × 0.3s). */
     static void wealthCircleRamp(double num0, org.bukkit.Location loc, boolean exp, Runnable done) {
-        Bukkit.getScheduler().runTaskLater(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+        new org.bukkit.scheduler.BukkitRunnable() {
             double num = num0;
             int step = 0;
 
@@ -266,8 +266,8 @@ public class WealthGemFeature implements Feature {
                     wealthCircle(num, loc, exp);
                     num += 0.5;
                     step++;
-                    Bukkit.getScheduler().runTaskLater(plugin, this, 1L);
                 } else {
+                    cancel();
                     double finalNum = num;
                     new org.bukkit.scheduler.BukkitRunnable() {
                         int i = 0;
@@ -279,14 +279,12 @@ public class WealthGemFeature implements Feature {
                             if (i >= 7) {
                                 cancel();
                                 if (done != null) done.run();
-                            } else {
-                                Bukkit.getScheduler().runTaskLater(plugin, this, 6L); // 0.3 seconds
                             }
                         }
-                    }.runTaskLater(plugin, 6L);
+                    }.runTaskTimer(plugin, 6L, 6L); // 0.3 seconds
                 }
             }
-        }, 1L);
+        }.runTaskTimer(plugin, 1L, 1L);
     }
 
     /* ------------------------------------------------------------------ */
@@ -365,8 +363,7 @@ public class WealthGemFeature implements Feature {
             if (Bliss.isDisabled(attacker)) return;
             ItemStack off = attacker.getInventory().getItemInOffHand();
             if (!Bliss.gemNotBroken(off) || !Bliss.isWieldingGemOrGold(off, "wealth")) return;
-            // "hit is critical" has no Bukkit API (no-op); sprinting still triggers
-            if (!attacker.isSprinting()) return;
+            if (!e.isCritical() && !attacker.isSprinting()) return;
             if (!(e.getEntity() instanceof Player victim)) return;
             damageArmor(victim.getInventory().getHelmet());
             damageArmor(victim.getInventory().getChestplate());
@@ -393,7 +390,8 @@ public class WealthGemFeature implements Feature {
             if (!(e.getEntity() instanceof Player victim)) return;
 
             setUnfortunateCooldown(attacker, held);
-            UNFORTUNATE.add(attacker.getUniqueId());
+            UUID victimId = victim.getUniqueId();
+            UNFORTUNATE.add(victimId);
             LineParticlesFeature.wealthLine(attacker, victim);
 
             if (victim.isInvisible()) {
@@ -409,23 +407,23 @@ public class WealthGemFeature implements Feature {
 
             BossBar bar = BossBar.bossBar(Text.mm("&fUnfortunate"), 1f,
                     BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
-            UNFORTUNATE_BARS.put(attacker.getUniqueId(), bar);
+            UNFORTUNATE_BARS.put(victimId, bar);
             bar.addViewer(victim);
-            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+            new org.bukkit.scheduler.BukkitRunnable() {
                 int i = 0;
 
                 @Override
                 public void run() {
                     i++;
-                    bar.progress((160 - i) / 160f);
+                    bar.progress(Math.max(0f, (160 - i) / 160f));
                     if (i >= 160) {
                         cancel();
                         bar.removeViewer(victim);
-                        UNFORTUNATE_BARS.remove(attacker.getUniqueId());
-                        UNFORTUNATE.remove(attacker.getUniqueId());
+                        UNFORTUNATE_BARS.remove(victimId);
+                        UNFORTUNATE.remove(victimId);
                     }
                 }
-            }, 5L, 5L);
+            }.runTaskTimer(plugin, 5L, 5L);
         }
 
         /* --- Rich Rush death drops --- */
@@ -464,7 +462,7 @@ public class WealthGemFeature implements Feature {
             }
         }
 
-        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGH)
         public void onLeftClick(PlayerInteractEvent e) {
             if (e.getAction() != Action.LEFT_CLICK_AIR && e.getAction() != Action.LEFT_CLICK_BLOCK) return;
             Player p = e.getPlayer();
@@ -503,11 +501,10 @@ public class WealthGemFeature implements Feature {
         }
 
         /* --- cooldown gates: right click / consume / tool on damage --- */
-        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGH)
         public void onRightClickCooldown(PlayerInteractEvent e) {
-            if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+            if (!Bliss.isPrimaryRightClick(e)) return;
             Player p = e.getPlayer();
-            if (e.getHand() != EquipmentSlot.HAND) return;
             ItemStack held = p.getInventory().getItemInMainHand();
 
             // 1) Pockets: sneak + offhand wealth + gemNotBroken + handCheck → double click
@@ -529,21 +526,21 @@ public class WealthGemFeature implements Feature {
                 e.setCancelled(true);
                 return;
             }
-            if (Bliss.isDisabled(p)) return;
-            boolean tier2 = Bliss.isWieldingGemOrGold(held, "wealth") && Bliss.getTier(held) == 2;
-            if (!tier2 || !Bliss.gemNotBroken(held)) return;
-
-            // 3) fizzle: marked attacker's right click 33%
+            // 3) fizzle: Unfortunate victim's right click 33%
             if (UNFORTUNATE.contains(p.getUniqueId())
                     && ThreadLocalRandom.current().nextInt(100) < 33) {
                 e.setCancelled(true);
                 p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, 1f, 1f);
                 return;
             }
+            if (Bliss.isDisabled(p)) return;
+            boolean tier2 = Bliss.isWieldingGemOrGold(held, "wealth") && Bliss.getTier(held) == 2;
+            if (!tier2 || !Bliss.gemNotBroken(held)) return;
 
-            // 4) Rich Rush: right click with no target
-            if (p.getTargetEntity(5, false) == null
-                    && Bliss.canUsePower(COOL_RICHRUSH + p.getUniqueId())) {
+            // 4) Rich Rush: right click when Amplification didn't handle an entity click this tick
+            Object ampTick = Vars.getTemp("-WealthAmpTick::" + p.getUniqueId());
+            boolean ampHandled = ampTick instanceof Integer at && at == Bukkit.getCurrentTick();
+            if (!ampHandled && Bliss.canUsePower(COOL_RICHRUSH + p.getUniqueId())) {
                 RICHRUSH.add(p.getUniqueId());
                 p.addPotionEffect(new org.bukkit.potion.PotionEffect(
                         org.bukkit.potion.PotionEffectType.HASTE, 150 * 20, 1));
@@ -580,6 +577,7 @@ public class WealthGemFeature implements Feature {
             ItemStack held = p.getInventory().getItemInMainHand();
             if (!Bliss.isWieldingGemOrGold(held, "wealth") || Bliss.getTier(held) != 2) return;
             if (!Bliss.gemNotBroken(held)) return;
+            Vars.setTemp("-WealthAmpTick::" + p.getUniqueId(), Bukkit.getCurrentTick());
             if (!Bliss.canUsePower(COOL_RICHRUSH + p.getUniqueId())) return;
 
             org.bukkit.entity.Entity target = e.getRightClicked();
@@ -671,19 +669,22 @@ public class WealthGemFeature implements Feature {
             }
         }
 
-        /* --- Pockets close: save 9 slots back --- */
+        /* --- Pockets close: save 9 slots persistently --- */
         @EventHandler(priority = EventPriority.MONITOR)
         public void onClose(InventoryCloseEvent e) {
             Component title = e.getView().title();
             if (title == null || !Text.plain(title).contains("Pockets")) return;
             if (!(e.getPlayer() instanceof Player p)) return;
             String key = "wealthInv::" + p.getUniqueId() + "::";
-            for (int i = 1; i <= 9; i++) Vars.deleteTemp(key + i);
+            for (int i = 1; i <= 9; i++) {
+                Vars.delete(key + i);
+                Vars.deleteTemp(key + i);
+            }
             Inventory inv = e.getInventory();
             for (int i = 0; i < 9 && i < inv.getSize(); i++) {
                 ItemStack it = inv.getItem(i);
                 if (it != null && it.getType() != Material.AIR) {
-                    Vars.setTemp(key + (i + 1), it);
+                    Vars.set(key + (i + 1), it.clone());
                 }
             }
         }
@@ -845,20 +846,20 @@ public class WealthGemFeature implements Feature {
                         BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
                 ITEMLOCK_BARS.put(ouuid, bar);
                 bar.addViewer(other);
-                Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                new org.bukkit.scheduler.BukkitRunnable() {
                     int i = 0;
 
                     @Override
                     public void run() {
                         i++;
-                        bar.progress((120 - i) / 120f);
+                        bar.progress(Math.max(0f, (120 - i) / 120f));
                         if (i >= 120) {
                             cancel();
                             bar.removeViewer(other);
                             ITEMLOCK_BARS.remove(ouuid);
                         }
                     }
-                }, 5L, 5L);
+                }.runTaskTimer(plugin, 5L, 5L);
             }
         });
     }
@@ -867,8 +868,11 @@ public class WealthGemFeature implements Feature {
         Inventory inv = Bukkit.createInventory(null, InventoryType.DROPPER, Text.mm("Pockets"));
         String key = "wealthInv::" + p.getUniqueId() + "::";
         for (int i = 1; i <= 9; i++) {
-            Object slot = Vars.getTemp(key + i);
-            if (slot instanceof ItemStack it) inv.setItem(i - 1, it);
+            Object slot = Vars.get(key + i);
+            if (!(slot instanceof ItemStack)) {
+                slot = Vars.getTemp(key + i);
+            }
+            if (slot instanceof ItemStack it) inv.setItem(i - 1, it.clone());
         }
         p.openInventory(inv);
     }

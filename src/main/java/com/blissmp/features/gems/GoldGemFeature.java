@@ -1288,7 +1288,7 @@ public final class GoldGemFeature implements Feature {
                 return;
             }
             Vars.setTemp("-fluxShot1::" + shooter.getUniqueId(), true);
-            Vars.setTemp("-fluxShot::" + event.getProjectile(), true);
+            Vars.setTemp("-fluxShot::" + event.getProjectile().getUniqueId(), true);
         }
 
         /** Flux fragment — charged creeper cancel. */

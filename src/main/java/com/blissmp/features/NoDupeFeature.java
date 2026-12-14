@@ -166,7 +166,7 @@ public final class NoDupeFeature implements Feature {
         // --------------------------------------------------------------
         // on right click (trading lock) + decorated-pot protection
         // --------------------------------------------------------------
-        @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.NORMAL)
         public void onInteract(PlayerInteractEvent event) {
             Player player = event.getPlayer();
 

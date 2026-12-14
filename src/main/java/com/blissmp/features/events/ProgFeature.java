@@ -1214,7 +1214,7 @@ public class ProgFeature implements Feature {
         }
 
         // ---- right click: summon trading villagers from souls (prog.sk:655) ----
-        @EventHandler(ignoreCancelled = true)
+        @EventHandler
         public void onRightClick(PlayerInteractEvent e) {
             if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
                     && e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
