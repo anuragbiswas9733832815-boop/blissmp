@@ -24,6 +24,7 @@ import com.blissmp.features.gems.LifeGemFeature;
 import com.blissmp.features.dev.MugmBotFeature;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
 import com.blissmp.features.events.RevivalFeature;
+import com.blissmp.features.events.ProgFeature;
 import com.blissmp.features.gems.PuffFeature;
 import com.blissmp.features.gems.StrengthFeature;
 import com.blissmp.features.gems.TradingFeature;
@@ -67,6 +68,7 @@ public final class FeatureRegistration {
         features.add(new MugmBotFeature());        // Dev/mugm.sk
         features.add(new SpeedGemFeature());        // Gems/speed.sk
         features.add(new RevivalFeature());         // Events and Lore/revival.sk
+        features.add(new ProgFeature());        // Events and Lore/prog.sk
         features.add(new PuffFeature());             // Gems/puff.sk
         features.add(new NemAstraFeature());         // Gems/NemAstra.sk
         features.add(new TradingFeature());         // Gems/trading.sk

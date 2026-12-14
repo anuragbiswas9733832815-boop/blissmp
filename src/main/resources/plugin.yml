@@ -85,6 +85,40 @@ commands:
     description: Ancient City portal event control (portal_tutorial.md).
     usage: /progportal <enable|disable|wand|scan|...>
     permission: op
+  prog:
+    description: SMP phase progression (prog.sk).
+    usage: /prog <reset|1|2|3|4>
+    aliases: [bliss:prog]
+    permission: op
+  villagersoul:
+    description: Gives villager soul items (prog.sk).
+    usage: /villagersoul [DukeDennis|DarrenWatkins|KaiCenat]
+    permission: op
+  giveobsidian:
+    description: Gives the Enchanted Obsidian (prog.sk).
+    usage: /giveobsidian
+    aliases: [blissgems:giveobsidian]
+    permission: op
+  set-wither:
+    description: Builds the wither summoning structure (prog.sk).
+    usage: /set-wither
+    permission: op
+  wither:
+    description: Runs the wither VFX and summons the boss (prog.sk).
+    usage: /wither
+    permission: op
+  resetduke:
+    description: Resets DukeDennis trades and villagers (prog.sk).
+    usage: /resetduke
+    permission: op
+  resetdarren:
+    description: Resets DarrenWatkins trades and villagers (prog.sk).
+    usage: /resetdarren
+    permission: op
+  resetkai:
+    description: Resets KaiCenat trades and villagers (prog.sk).
+    usage: /resetkai
+    permission: op
   givemythicstest:
     description: Gives every mythic test item (from items.sk).
     usage: /givemythicstest

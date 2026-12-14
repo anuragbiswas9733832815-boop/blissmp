@@ -239,7 +239,7 @@ public class SpeedGemFeature implements Feature {
     }
 
     /** {@code lightning(loc, direction, split, amount)} — speed.sk:39 */
-    private static void lightning(Location loc, Vector direction, boolean split, double amount) {
+    public static void lightning(Location loc, Vector direction, boolean split, double amount) {
         int[] degrees = {30, 25, 0, -25, -30};
         final long[] delay = {0};
         int total = (int) amount;
@@ -300,7 +300,7 @@ public class SpeedGemFeature implements Feature {
     }
 
     /** {@code lightningLine(start, end, amount)} — speed.sk:1082 */
-    private static void lightningLine(Location startLoc, Location endLoc, int amount) {
+    public static void lightningLine(Location startLoc, Location endLoc, int amount) {
         double distance = startLoc.distance(endLoc);
         if (distance <= 0.01) return;
         Vector direction = endLoc.toVector().subtract(startLoc.toVector()).normalize();
@@ -335,11 +335,11 @@ public class SpeedGemFeature implements Feature {
         }
     }
 
-    private static void expandingCloud(Location loc, double radius, double step) {
+    public static void expandingCloud(Location loc, double radius, double step) {
         expandingRing(Particle.CLOUD, loc, radius, step);
     }
 
-    private static void expandingRod(Location loc, double radius, double step) {
+    public static void expandingRod(Location loc, double radius, double step) {
         expandingRing(Particle.END_ROD, loc, radius, step);
     }
 

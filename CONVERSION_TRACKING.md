@@ -73,7 +73,7 @@ Original `.sk` files are **never modified or deleted** — they remain in the re
 | 25 | `Events and Lore/dragon_games.sk` | ✅ | `features/events/DragonGamesFeature.java` | event start/end/revive, point shop, kill rewards, blood moon bars/zombies — compiled |
 | 26 | `Events and Lore/energy_games.sk` | ✅ | `features/events/EnergyGamesFeature.java` | two-team event, energy set buffs, rule requests, glowing/silence/double — compiled |
 | 27 | `Events and Lore/honoured_one.sk` | ✅ | `features/events/HonouredOneFeature.java` | `/Honoured-One` set/remove/check + 2h trial countdown action bar, tab completion — compiled |
-| 28 | `Events and Lore/prog.sk` | ⬜ | `features/events/ProgFeature.java` | progression, wither |
+| 28 | `Events and Lore/prog.sk` | ✅ | `features/events/ProgFeature.java` | progression, wither |
 | 29 | `Events and Lore/progportal.sk` | ✅ | `features/events/ProgPortalFeature.java` | wand/scan/socket/light/unlight + enchobi template + glowing shulkers (GlowingEntitiesLib reflection) — compiled |
 | 30 | `Events and Lore/revival.sk` | ✅ | `features/events/RevivalFeature.java` | pedestals |
 | 31 | `Mythical/auratus.sk` | ⬜ | `features/mythical/auratus/…` | largest file (6,182 lines) |
