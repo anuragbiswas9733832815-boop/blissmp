@@ -119,6 +119,11 @@ commands:
     description: Resets KaiCenat trades and villagers (prog.sk).
     usage: /resetkai
     permission: op
+  blisswave:
+    description: Start/stop the Bliss Wave event (blisswave.sk).
+    usage: /blisswave <start|stop|skip|status> [bots]
+    aliases: [bwave]
+    permission: op
   givemythicstest:
     description: Gives every mythic test item (from items.sk).
     usage: /givemythicstest

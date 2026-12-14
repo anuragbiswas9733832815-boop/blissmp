@@ -85,7 +85,7 @@ Original `.sk` files are **never modified or deleted** — they remain in the re
 | 37 | `Particles/line_particles.sk` | ✅ | `features/particles/LineParticlesFeature.java` | five gem line effects + particlelvl viewers, death/join flag cleanup — compiled |
 | 38 | `Dev/Blissconfig.sk` | ⬜ | `features/dev/BlissConfigFeature.java` | huge config GUI hub (2,496 lines) |
 | 39 | `Dev/blissdev.sk` | ⬜ | `features/dev/BlissDevFeature.java` | dev commands + HO system |
-| 40 | `Dev/blisswave.sk` | ⬜ | `features/dev/BlissWaveFeature.java` | VexBot integration |
+| 40 | `Dev/blisswave.sk` | ✅ | `features/dev/BlissWaveFeature.java` | VexBot integration |
 | 41 | `Dev/boss.sk` | ⬜ | `features/dev/BossFeature.java` | boss bots |
 | 42 | `Dev/lost_souls.sk` | ✅ | `features/dev/LostSoulsFeature.java` | Story song sequence, soul carrier tracking, particle compass beacon with proximity hints |
 | 43 | `Dev/menu.sk` | ✅ | `features/dev/MenuFeature.java` | `/menu`, `/Gems` gem GUI, LMB/RMB obtain handlers, SwitchTier — compiled |

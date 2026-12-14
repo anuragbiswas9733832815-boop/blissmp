@@ -170,7 +170,7 @@ public class SpeedGemFeature implements Feature {
     }
 
     /** Skript spherical vector: radius, yaw (Skript degrees), pitch (Skript degrees). */
-    static Vector sphericalV(double r, double yawDeg, double pitchDeg) {
+    public static Vector sphericalV(double r, double yawDeg, double pitchDeg) {
         double yaw = yawDeg > 270 ? yawDeg - 270 : yawDeg + 90;
         double phi = Math.toRadians(pitchDeg + 90);
         double theta = Math.toRadians(yaw);
