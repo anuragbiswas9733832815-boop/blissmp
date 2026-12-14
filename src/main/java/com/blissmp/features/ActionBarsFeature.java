@@ -3,6 +3,7 @@ package com.blissmp.features;
 import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.hooks.ActionBars;
+import com.blissmp.hooks.ConfigTuning;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
@@ -428,7 +429,9 @@ public final class ActionBarsFeature implements Feature {
             return;
         }
         String c;
-        if (Bliss.canUsePower("Drift::" + uuid)) {
+        if (ConfigTuning.blocked("Drift::" + uuid)) {
+            c = "<##C7C7C7>Disabled";
+        } else if (Bliss.canUsePower("Drift::" + uuid)) {
             c = "<##8C29DE>Ready!";
         } else {
             int cs = Bliss.getCooldownSeconds("Drift::" + uuid);
@@ -482,6 +485,9 @@ public final class ActionBarsFeature implements Feature {
 
     /** Shared body of Astra/Fire's ready-vs-cooldown text. */
     private static String driftStyleText(String powerKey, int activeThreshold) {
+        if (ConfigTuning.blocked(powerKey)) {
+            return "&cDisabled";
+        }
         String c;
         if (Bliss.canUsePower(powerKey)) {
             c = "&aReady!";
@@ -557,12 +563,21 @@ public final class ActionBarsFeature implements Feature {
     public static void lifeAction(String itext, Player p) {
         UUID pUUID = p.getUniqueId();
         String v;
-        if (Bliss.canUsePower("Vitality::" + pUUID)) {
+        if (ConfigTuning.blocked("Vitality::" + pUUID)) {
+            v = "&cDisabled";
+        } else if (Bliss.canUsePower("Vitality::" + pUUID)) {
             v = "&aReady!";
         } else {
             int vs = Bliss.getCooldownSeconds("Vitality::" + pUUID);
             int vm = Bliss.getCooldownMinutes("Vitality::" + pUUID);
             v = null;
+            if (vm > 0) {
+                if (vs < 1) {
+                    v = "&b" + vm + "m";
+                } else {
+                    v = "&b" + vm + "m " + vs + "s";
+                }
+            }
             if (vm < 1) {
                 if (vs > 0) {
                     if (vs > 30) {
@@ -586,7 +601,9 @@ public final class ActionBarsFeature implements Feature {
             } else {
                 hp = "&b" + hpM + "m " + hpS + "s";
             }
-            if (!Bliss.canUsePower("HeartPrecinct::" + pUUID)) {
+            if (ConfigTuning.blocked("HeartPrecinct::" + pUUID)) {
+                lc = "&cDisabled";
+            } else if (!Bliss.isCooldownReady("HeartPrecinct::" + pUUID)) {
                 lc = hp;
             }
             String hl = Bliss.getActionBarCooldown("HeartLock::" + pUUID);
@@ -638,7 +655,9 @@ public final class ActionBarsFeature implements Feature {
     public static void puffAction(String itext, Player p) {
         UUID pUUID = p.getUniqueId();
         String d;
-        if (Bliss.canUsePower("DoubleJump::" + pUUID)) {
+        if (ConfigTuning.blocked("DoubleJump::" + pUUID)) {
+            d = "&cDisabled";
+        } else if (Bliss.canUsePower("DoubleJump::" + pUUID)) {
             d = "&aReady!";
         } else {
             int ds = Bliss.getCooldownSeconds("DoubleJump::" + pUUID);
@@ -704,7 +723,9 @@ public final class ActionBarsFeature implements Feature {
     public static void speedAction(String itext, Player p) {
         UUID pUUID = p.getUniqueId();
         String v;
-        if (Bliss.canUsePower("Thunder::" + pUUID)) {
+        if (ConfigTuning.blocked("Thunder::" + pUUID)) {
+            v = "&cDisabled";
+        } else if (Bliss.canUsePower("Thunder::" + pUUID)) {
             v = "&aReady!";
         } else {
             int vs = Bliss.getCooldownSeconds("Thunder::" + pUUID);

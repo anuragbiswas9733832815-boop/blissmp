@@ -1,5 +1,6 @@
 package com.blissmp.features;
 
+import com.blissmp.hooks.ConfigTuning;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
@@ -419,6 +420,9 @@ public final class BlissGemOps {
 
     /** Skript: {@code getCampfireCooldown(cooldown) :: text}. */
     public static String getCampfireCooldown(String cooldown) {
+        if (ConfigTuning.blocked(cooldown)) {
+            return "&cDisabled";
+        }
         if (Bliss.canUsePower(cooldown)) {
             return "&aReady!";
         }

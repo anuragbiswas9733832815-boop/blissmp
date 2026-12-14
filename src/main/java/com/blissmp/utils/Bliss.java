@@ -738,36 +738,30 @@ public final class Bliss {
     // Cooldowns
     // ==================================================================
 
-    /** Skript: {@code getCooldown(cooldown)}. */
-    public static int getCooldown(String cooldown) {
+    /** Skript: {@code getCooldown(cooldown)} — 64-bit epoch-ms deadline. */
+    public static long getCooldown(String cooldown) {
         Object v = Vars.getTemp("Cooldown::" + cooldown);
-        return v instanceof Number n ? n.intValue() : 0;
+        return v instanceof Number n ? n.longValue() : 0L;
     }
 
-    /** Remaining whole seconds of a cooldown (0 when expired/unset). */
+    /** Remaining whole seconds component (0..59) of a cooldown (0 when expired/unset). */
     public static int getCooldownSeconds(String cooldown) {
-        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
-        if (!(deadline instanceof Number number)) {
+        long remaining = getCooldown(cooldown) - nowMs();
+        if (remaining <= 0L) {
             return 0;
         }
-        long remaining = (long) number.doubleValue() - (nowSeconds() * 1000L);
-        if (remaining <= 0) {
-            return 0;
-        }
-        return (int) Math.floorMod(Math.floorDiv(remaining, 1000L), 60L);
+        long totalSeconds = (long) Math.ceil(remaining / 1000.0);
+        return (int) (totalSeconds % 60L);
     }
 
     /** Skript: {@code getCooldownMinutes(cooldown)}. */
     public static int getCooldownMinutes(String cooldown) {
-        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
-        if (!(deadline instanceof Number number)) {
+        long remaining = getCooldown(cooldown) - nowMs();
+        if (remaining <= 0L) {
             return 0;
         }
-        long remaining = (long) number.doubleValue() - (nowSeconds() * 1000L);
-        if (remaining <= 0) {
-            return 0;
-        }
-        return (int) Math.floorDiv(remaining, 60_000L);
+        long totalSeconds = (long) Math.ceil(remaining / 1000.0);
+        return (int) (totalSeconds / 60L);
     }
 
     /**
@@ -778,17 +772,19 @@ public final class Bliss {
         if (!raw) {
             scaled = ConfigTuning.scale(cooldown, scaled);
         }
-        if (p.getInventory().contains(Material.DRAGON_EGG)) {
+        if (p != null && p.getInventory().contains(Material.DRAGON_EGG)) {
             Object dragonEgg = Vars.get("bliss::cfg::dragonegg");
             if (!(Boolean.FALSE.equals(dragonEgg))
                     && !"false".equalsIgnoreCase(String.valueOf(dragonEgg))) {
                 scaled = Math.floor(scaled / 2);
             }
         }
-        scaled = ConfigTuning.hotbarCooldownScale(cooldown, p, scaled);
-        long deadline = (nowSeconds() * 1000L) + (long) scaled;
+        if (p != null) {
+            scaled = ConfigTuning.hotbarCooldownScale(cooldown, p, scaled);
+        }
+        long deadline = nowMs() + Math.max(0L, (long) scaled);
         Vars.setTemp("Cooldown::" + cooldown, deadline);
-        if (!Boolean.TRUE.equals(Vars.get("CooldownBatch::" + p.getUniqueId()))) {
+        if (p != null && !Boolean.TRUE.equals(Vars.getTemp("CooldownBatch::" + p.getUniqueId()))) {
             ActionBars.refreshPlayer(p);
         }
     }
@@ -805,11 +801,7 @@ public final class Bliss {
 
     /** Skript: {@code isCooldownReady(cooldown)}. */
     public static boolean isCooldownReady(String cooldown) {
-        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
-        if (!(deadline instanceof Number number)) {
-            return true;
-        }
-        return (number.doubleValue() - (nowSeconds() * 1000.0)) <= 0;
+        return (getCooldown(cooldown) - nowMs()) <= 0L;
     }
 
     /** Skript: {@code setDCooldown(cooldown, value)}. */
@@ -821,27 +813,28 @@ public final class Bliss {
         if (p != null) {
             scaled = ConfigTuning.hotbarCooldownScale(cooldown, p, scaled);
         }
-        long deadline = (nowSeconds() * 1000L) + (long) scaled;
+        long deadline = nowMs() + Math.max(0L, (long) scaled);
         Vars.setTemp("Cooldown::" + cooldown, deadline);
-        if (p != null && !Boolean.TRUE.equals(Vars.get("CooldownBatch::" + p.getUniqueId()))) {
+        if (p != null && !Boolean.TRUE.equals(Vars.getTemp("CooldownBatch::" + p.getUniqueId()))) {
             ActionBars.refreshPlayer(p);
         }
     }
 
     private static final List<String> RESET_COOLDOWNS = List.of(
             "Unfortunate", "RichRush", "Blur", "Thunder", "SpeedStorm",
-            "DoubleJump", "Dash", "BreezyBash", "Puff::Enchanting",
-            "Vitality", "HeartLock", "LifeCircle", "Frailer", "Bounty",
+            "DoubleJump", "Dash", "BreezyBash", "Puff::Enchanting", "Autoenchanting",
+            "Vitality", "HeartLock", "LifeCircle", "HeartPrecinct", "Frailer", "Bounty",
             "ChadStrength", "EnergyBeam", "KineticBurst", "KineticOverdrive",
             "Fireball", "Crisp", "Campfire", "CampfireActive", "Daggers",
-            "Drift", "Astral", "BloodRitual", "BloodLinking");
+            "Drift", "Astral", "Unbounded", "Void", "BloodRitual", "BloodLinking");
 
     /** Skript: {@code resetcooldown(p)}. */
     public static void resetCooldown(Player p) {
         String uuid = p.getUniqueId().toString();
         String pname = p.getName();
-        Vars.set("CooldownBatch::" + uuid, true);
-        Vars.set("Clouds::" + uuid, 3);
+        Vars.setTemp("CooldownBatch::" + uuid, true);
+        Vars.setTemp("-Clouds::" + uuid, 3);
+        Vars.deleteTemp("-CloudRecharge::" + uuid);
         for (String name : RESET_COOLDOWNS) {
             blissSetCooldown(name + "::" + uuid, 0, p);
         }
@@ -873,13 +866,18 @@ public final class Bliss {
             Vars.delete("AuratusExpiry" + s + "." + pname);
             Vars.set("AuratusSec" + s + "." + pname, 0);
             Vars.set("AuratusMin" + s + "." + pname, 0);
+            Vars.set("AuratusMax" + s + "." + pname, -1);
             Vars.set("Auratus.cooldown" + s + "::" + pname, false);
             Vars.delete("HereticExpiry" + s + "." + pname);
             Vars.set("HereticSec" + s + "." + pname, 0);
             Vars.set("HereticMin" + s + "." + pname, 0);
             Vars.set("Heretic.cooldown" + s + "::" + pname, false);
+            Vars.deleteTemp("-ActionBarAuratusExpiry::" + uuid + "::" + s);
+            Vars.deleteTemp("-ActionBarHereticExpiry::" + uuid + "::" + s);
+            Vars.deleteTemp("-ActionBarHereticLastSec::" + uuid + "::" + s);
+            Vars.deleteTemp("-ActionBarHereticMaxSec::" + uuid + "::" + s);
         }
-        Vars.delete("CooldownBatch::" + uuid);
+        Vars.deleteTemp("CooldownBatch::" + uuid);
         ActionBars.refreshPlayer(p);
     }
 
@@ -894,12 +892,15 @@ public final class Bliss {
     /** Skript: {@code ensureBlissCooldowns(p)}. */
     public static void ensureBlissCooldowns(Player p) {
         String uuid = p.getUniqueId().toString();
-        Vars.set("CooldownBatch::" + uuid, true);
+        Vars.setTemp("CooldownBatch::" + uuid, true);
         for (String name : ENSURE_COOLDOWNS) {
             String key = name + "::" + uuid;
             if (!doesCooldownExist(key)) {
                 setDCooldown(key, 0);
             }
+        }
+        if (!Vars.isTempSet("-Disabled::" + uuid)) {
+            Vars.setTemp("-Disabled::" + uuid, 0);
         }
         if (!Vars.isTempSet("HereticMin1::" + uuid)) {
             Vars.setTemp("HereticMin1::" + uuid, 1);
@@ -907,7 +908,7 @@ public final class Bliss {
         if (!Vars.isTempSet("HereticSec1::" + uuid)) {
             Vars.setTemp("HereticSec1::" + uuid, 10);
         }
-        Vars.delete("CooldownBatch::" + uuid);
+        Vars.deleteTemp("CooldownBatch::" + uuid);
         ActionBars.refreshPlayer(p);
     }
 
@@ -916,19 +917,15 @@ public final class Bliss {
         if (ConfigTuning.blocked(cooldown)) {
             return "&cDisabled";
         }
-        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
-        if (!(deadline instanceof Number number)) {
-            return "&aReady!";
-        }
-        long remaining = (long) number.doubleValue() - (nowSeconds() * 1000L);
-        if (remaining <= 0) {
+        long remaining = getCooldown(cooldown) - nowMs();
+        if (remaining <= 0L) {
             return "&aReady!";
         }
         long totalSeconds = (long) Math.ceil(remaining / 1000.0);
-        long minutes = totalSeconds / 60;
-        long seconds = totalSeconds % 60;
-        if (minutes > 0) {
-            if (seconds < 1) {
+        long minutes = totalSeconds / 60L;
+        long seconds = totalSeconds % 60L;
+        if (minutes > 0L) {
+            if (seconds < 1L) {
                 return "&b" + minutes + "m";
             }
             return "&b" + minutes + "m " + seconds + "s";
@@ -941,19 +938,15 @@ public final class Bliss {
         if (ConfigTuning.blocked(cooldown)) {
             return "&cDisabled";
         }
-        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
-        if (!(deadline instanceof Number number)) {
-            return "&cReady!";
-        }
-        long remaining = (long) number.doubleValue() - (nowSeconds() * 1000L);
-        if (remaining <= 0) {
+        long remaining = getCooldown(cooldown) - nowMs();
+        if (remaining <= 0L) {
             return "&cReady!";
         }
         long totalSeconds = (long) Math.ceil(remaining / 1000.0);
-        long minutes = totalSeconds / 60;
-        long seconds = totalSeconds % 60;
-        if (minutes > 0) {
-            if (seconds < 1) {
+        long minutes = totalSeconds / 60L;
+        long seconds = totalSeconds % 60L;
+        if (minutes > 0L) {
+            if (seconds < 1L) {
                 return "&7" + minutes + "m";
             }
             return "&7" + minutes + "m " + seconds + "s";
@@ -963,19 +956,15 @@ public final class Bliss {
 
     /** Skript: {@code cdPlain(cooldown)} — "1m 30s" / "45s", no colour codes. */
     public static String cdPlain(String cooldown) {
-        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
-        if (!(deadline instanceof Number number)) {
-            return "0s";
-        }
-        long remaining = (long) number.doubleValue() - (nowSeconds() * 1000L);
-        if (remaining <= 0) {
+        long remaining = getCooldown(cooldown) - nowMs();
+        if (remaining <= 0L) {
             return "0s";
         }
         long t = (long) Math.ceil(remaining / 1000.0);
-        long m = t / 60;
-        long s = t % 60;
-        if (m > 0) {
-            if (s < 1) {
+        long m = t / 60L;
+        long s = t % 60L;
+        if (m > 0L) {
+            if (s < 1L) {
                 return m + "m";
             }
             return m + "m " + s + "s";
@@ -983,8 +972,8 @@ public final class Bliss {
         return s + "s";
     }
 
-    private static long nowSeconds() {
-        return System.currentTimeMillis() / 1000L;
+    private static long nowMs() {
+        return System.currentTimeMillis();
     }
 
     // ==================================================================
@@ -1287,22 +1276,25 @@ public final class Bliss {
         return String.valueOf(value);
     }
 
-    /** Skript: {@code canUsePower(cooldown)} — deadline already passed. */
+    /** Skript: {@code canUsePower(cooldown)} — deadline already passed and not config-disabled. */
     public static boolean canUsePower(String cooldown) {
-        long remaining = getCooldown(cooldown) - (nowSeconds() * 1000L);
-        return remaining <= 0;
+        if (ConfigTuning.blocked(cooldown)) {
+            return false;
+        }
+        long remaining = getCooldown(cooldown) - nowMs();
+        return remaining <= 0L;
     }
 
-    /** Skript: {@code isDisabled(p)} — {@code {-Disabled::uuid} is not 0}. */
+    /** Skript: {@code isDisabled(p)} — {@code {-Disabled::uuid} > 0}. */
     public static boolean isDisabled(Player p) {
         Object v = Vars.getTemp("-Disabled::" + p.getUniqueId());
-        return !(v instanceof Number n && n.doubleValue() == 0);
+        return v instanceof Number n && n.doubleValue() > 0;
     }
 
     /** Skript: {@code isDisabledTimer(p)}. */
     public static boolean isDisabledTimer(Player p) {
         Object v = Vars.getTemp("-disabledTimer::" + p.getUniqueId());
-        return !(v instanceof Number n && n.doubleValue() == 0);
+        return v instanceof Number n && n.doubleValue() > 0;
     }
 
     /** Skript: {@code isAuratusGem(i)} (from {@code Mythical/auratus.sk}). */
