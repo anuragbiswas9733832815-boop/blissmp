@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -48,3 +48,19 @@ jobs:
           path: build/libs/BlissMP-*.jar
           if-no-files-found: error
           retention-days: 90
+
+      - name: Publish direct JAR download to GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          JAR=$(ls build/libs/BlissMP-*.jar | head -n 1)
+          TAG="v1.0.0"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$JAR" --clobber
+          else
+            gh release create "$TAG" "$JAR" \
+              --target "$GITHUB_SHA" \
+              --title "BlissMP v1.0.0 (Paper 1.21.11)" \
+              --notes "Paper 1.21.11 / Java 21 plugin build produced by GitHub Actions (all 48/48 Skript features converted)."
+          fi
