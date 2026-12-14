@@ -397,7 +397,7 @@ public class ProgFeature implements Feature {
     }
 
     /** {@code refreshEnchantedObsidianGlow(p)} — prog.sk:153. */
-    static void refreshEnchantedObsidianGlow(Player p) {
+    public static void refreshEnchantedObsidianGlow(Player p) {
         if (p == null || !p.isOnline()) {
             return;
         }
@@ -787,7 +787,7 @@ public class ProgFeature implements Feature {
      * waits one tick (Skript {@code wait 1 tick} at the loop bottom); the
      * caller continues via {@code onDone} after iteration 100.
      */
-    static void witherVFX(org.bukkit.Location base, int maxLightning, Runnable onDone) {
+    public static void witherVFX(org.bukkit.Location base, int maxLightning, Runnable onDone) {
         org.bukkit.Location rodLoc = base.clone().add(0, 0.2, 0);
         SpeedGemFeature.expandingRod(rodLoc, 1.1, 12);
         SpeedGemFeature.expandingCloud(rodLoc, 1.1, 4.5);

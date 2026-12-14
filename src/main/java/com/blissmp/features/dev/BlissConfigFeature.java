@@ -2025,7 +2025,7 @@ public final class BlissConfigFeature implements Feature {
         Vars.set("bcfg::prismaticedge::reachEnabled", true);
     }
 
-    private static void bcBladeDialog(Player p) {
+    public static void bcBladeDialog(Player p) {
         boolean carve = !Boolean.FALSE.equals(Vars.get("bcfg::prismaticedge::carve"));
         boolean reach = !Boolean.FALSE.equals(Vars.get("bcfg::prismaticedge::reachEnabled"));
         String b = bcSubName("pblade") + "\n&7ᴛʜᴇ ᴘʀɪꜱᴍᴀᴛɪᴄ ᴇᴅɢᴇ ʙʟᴀᴅᴇ.\n" + LINE + "\n"

@@ -311,6 +311,36 @@ commands:
     usage: /blissguide
     aliases: [bguide, adminguide]
     permission: op
+  blissdev:
+    description: Master Bliss SMP developer & event administration command.
+    usage: /blissdev <subcommand> [args...]
+    permission: op
+  holoss:
+    description: Toggle Honored One title transfer on death.
+    usage: /holoss <on|off>
+    permission: op
+  hofx:
+    description: Preview Honored One wing/halo/crown aura VFX.
+    usage: /hofx [player]
+    permission: op
+  assessment:
+    description: Honored One & Control Room Assessment management.
+    usage: /assessment <subcommand> [args...]
+    aliases: [ho]
+    permission: op
+  sethonored:
+    description: Assign the Honored One title to a player.
+    usage: /sethonored <player>
+    permission: op
+  delhonored:
+    description: Clear the current Honored One title.
+    usage: /delhonored
+    permission: op
+  crspawn:
+    description: Set the Control Room spawn point at your location.
+    usage: /crspawn
+    aliases: [controlroomspawn, setcrspawn]
+    permission: op
 
 permissions:
   op:
