@@ -341,6 +341,9 @@ commands:
     usage: /crspawn
     aliases: [controlroomspawn, setcrspawn]
     permission: op
+  chain:
+    description: Switch Auratus chain render style between prog4 (links) and prog5 (particle trail).
+    usage: /chain <prog4|prog5>
 
 permissions:
   op:

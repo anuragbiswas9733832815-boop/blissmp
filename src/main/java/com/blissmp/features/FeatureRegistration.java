@@ -26,6 +26,7 @@ import com.blissmp.features.dev.MugmBotFeature;
 import com.blissmp.features.dev.BossFeature;
 import com.blissmp.features.dev.BlissConfigFeature;
 import com.blissmp.features.dev.BlissDevFeature;
+import com.blissmp.features.mythical.auratus.AuratusFeature;
 import com.blissmp.features.mythical.heretic.HereticFeature;
 import com.blissmp.features.dev.BlissWaveFeature;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
@@ -102,6 +103,6 @@ public final class FeatureRegistration {
         features.add(new BlissConfigFeature());      // Dev/Blissconfig.sk
         features.add(new BlissDevFeature());         // Dev/blissdev.sk
         features.add(new HereticFeature());          // Mythical/heretic.sk
-        // (additional features registered as conversion progresses)
+        features.add(new AuratusFeature());          // Mythical/auratus.sk
     }
 }

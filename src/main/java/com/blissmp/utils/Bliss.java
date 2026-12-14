@@ -833,6 +833,7 @@ public final class Bliss {
     /** Skript: {@code resetcooldown(p)}. */
     public static void resetCooldown(Player p) {
         String uuid = p.getUniqueId().toString();
+        String pname = p.getName();
         Vars.set("CooldownBatch::" + uuid, true);
         Vars.set("Clouds::" + uuid, 3);
         for (String name : RESET_COOLDOWNS) {
@@ -859,6 +860,19 @@ public final class Bliss {
         Vars.set("HereticSec3." + uuid, 0);
         Vars.set("HereticMin4." + uuid, 0);
         Vars.set("HereticSec4." + uuid, 0);
+        // Also clear name-keyed Auratus/Heretic HUD & ability cooldowns (Skript %{_p}%)
+        Vars.set("AuratusCharges::" + pname, 2);
+        Vars.set("HereticCharges::" + pname, 2);
+        for (int s = 1; s <= 4; s++) {
+            Vars.delete("AuratusExpiry" + s + "." + pname);
+            Vars.set("AuratusSec" + s + "." + pname, 0);
+            Vars.set("AuratusMin" + s + "." + pname, 0);
+            Vars.set("Auratus.cooldown" + s + "::" + pname, false);
+            Vars.delete("HereticExpiry" + s + "." + pname);
+            Vars.set("HereticSec" + s + "." + pname, 0);
+            Vars.set("HereticMin" + s + "." + pname, 0);
+            Vars.set("Heretic.cooldown" + s + "::" + pname, false);
+        }
         Vars.delete("CooldownBatch::" + uuid);
         ActionBars.refreshPlayer(p);
     }

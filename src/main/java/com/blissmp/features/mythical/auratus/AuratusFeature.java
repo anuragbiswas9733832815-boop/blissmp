@@ -1,0 +1,647 @@
+package com.blissmp.features.mythical.auratus;
+
+import com.blissmp.BlissMP;
+import com.blissmp.Feature;
+import com.blissmp.commands.CommandManager;
+import com.blissmp.features.dev.BlissDevFeature;
+import com.blissmp.features.mythical.auratus.AuratusState.ChainMeta;
+import com.blissmp.features.mythical.auratus.AuratusState.PlayerState;
+import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
+import com.blissmp.utils.Text;
+import com.destroystokyo.paper.event.player.PlayerJumpEvent;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.WindCharge;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerToggleSneakEvent;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static com.blissmp.features.mythical.auratus.AuratusState.*;
+
+/**
+ * Complete native Java conversion of {@code Mythical/auratus.sk} —
+ * Auratus Mythical Gem (2-charge Primary &amp; Double Chain, prog4 ItemDisplay
+ * &amp; prog5 {@code Particle.TRAIL} rendering, Multi-Pierce Entity Reel,
+ * Block &amp; Sky Cross Self-Reel, Ground Slam + Leap + Ring/Pillar VFX,
+ * Twin Shield &amp; Parry with Projectile Reflection &amp; Wind Charge Recoil,
+ * Sky Cross Combo, Hang Sequence Combo, Branched Chain, Offhand Sneak Haste/Reach
+ * Boost, Shield-Break Extension, Sneak Reverse-KB, and {@code /chain}).
+ */
+public final class AuratusFeature implements Feature, Listener {
+
+    private BlissMP plugin;
+    private AuratusState state;
+    private AuratusShieldCross shieldCross;
+    private AuratusChainEngine chains;
+    private final List<BukkitTask> tasks = new ArrayList<>();
+
+    @Override
+    public String name() {
+        return "Mythical/auratus.sk";
+    }
+
+    @Override
+    public void enable(BlissMP plugin) {
+        this.plugin = plugin;
+        this.state = new AuratusState(plugin);
+        this.shieldCross = new AuratusShieldCross(state);
+        this.chains = new AuratusChainEngine(state, shieldCross);
+        this.shieldCross.setChains(chains);
+
+        Vars.set("AuratusConfig::doubleChain", OPT_DOUBLE_CHAIN);
+        Vars.set("AuratusConfig::crossImpactCloud", OPT_CROSS_IMPACT_CLOUD);
+
+        // Register /blissdev chaincancel callback
+        BlissDevFeature.setAuratusResetHook(chains::resetState);
+
+        // Register /chain command + tab completion
+        plugin.getCommands().register(new ChainCommand(), "chain");
+
+        // Register events
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+
+        // Initialize any currently online players
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            initPlayerOnJoin(p);
+        }
+
+        // 1-tick scheduler: ground slam pending, charge recharge, hook watchdog, tracked players (cross)
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            chains.tickGroundSlamPending();
+            chains.tickChargeRecharge();
+            chains.tickHookWatch();
+            chains.tickTrackedPlayers();
+        }, 1L, 1L));
+
+        // 10-tick scheduler: active chain heartbeat watchdog
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, chains::tickHeartbeatWatchdog, 10L, 10L));
+
+        // 20-tick scheduler: global orphan chain sweeper
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, chains::sweepOrphanChains, 20L, 20L));
+    }
+
+    @Override
+    public void disable() {
+        for (BukkitTask t : tasks) {
+            t.cancel();
+        }
+        tasks.clear();
+        BlissDevFeature.setAuratusResetHook(null);
+
+        if (state != null) {
+            for (String ownerId : new ArrayList<>(state.crossHitboxBlocks.keySet())) {
+                shieldCross.clearCrossHitbox(ownerId);
+            }
+            for (Entity e : new ArrayList<>(state.globalChains)) {
+                if (alive(e)) {
+                    e.remove();
+                }
+            }
+            for (Entity e : new ArrayList<>(state.detachedDisplays)) {
+                if (alive(e)) {
+                    e.remove();
+                }
+            }
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                state.setSneakBoost(p, false);
+                shieldCross.removeShieldCarrier(p);
+                state.setParryActive(p, false);
+            }
+            state.globalChains.clear();
+            state.detachedDisplays.clear();
+            state.ropes.clear();
+            state.chainMeta.clear();
+            state.hangVictims.clear();
+            state.branchedChainOwner.clear();
+            state.tickPlayers.clear();
+            state.activeChainPlayers.clear();
+            state.hookWatchPlayers.clear();
+            state.groundSlamPendingPlayers.clear();
+            state.chargePlayers.clear();
+        }
+    }
+
+    // ==================================================================
+    // /chain <prog4|prog5>
+    // ==================================================================
+
+    private static final class ChainCommand implements CommandManager.CommandHandler {
+        @Override
+        public boolean execute(CommandSender sender, String label, String[] args) {
+            if (!(sender instanceof Player p)) {
+                Text.send(sender, "&cPlayers only.");
+                return true;
+            }
+            String a1 = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";
+            if ("prog4".equals(a1)) {
+                Vars.set("AuratusChainStyle::" + p.getUniqueId(), "prog4");
+                Text.send(p, "&6Auratus &8» &fChain texture set to &eprog4&f (original).");
+            } else if ("prog5".equals(a1)) {
+                Vars.set("AuratusChainStyle::" + p.getUniqueId(), "prog5");
+                Text.send(p, "&6Auratus &8» &fChain texture set to &eprog5&f (particle trail).");
+            } else {
+                Text.send(p, "&6Auratus &8» &fUsage: &e/chain prog4 &7or &e/chain prog5");
+            }
+            return true;
+        }
+
+        @Override
+        public List<String> tabComplete(CommandSender sender, String label, String[] args) {
+            if (args.length == 1) {
+                String p = args[0].toLowerCase(Locale.ROOT);
+                List<String> out = new ArrayList<>();
+                for (String opt : List.of("prog4", "prog5")) {
+                    if (opt.startsWith(p)) {
+                        out.add(opt);
+                    }
+                }
+                return out;
+            }
+            return List.of();
+        }
+    }
+
+    // ==================================================================
+    // Wind Charge Tracking
+    // ==================================================================
+
+    @EventHandler(ignoreCancelled = true)
+    public void onProjectileLaunch(ProjectileLaunchEvent e) {
+        if (e.getEntity() instanceof WindCharge wc && wc.getShooter() instanceof Player owner) {
+            UUID cid = wc.getUniqueId();
+            UUID oid = owner.getUniqueId();
+            state.windChargeOwner.put(cid, oid);
+            state.windChargesByOwner.computeIfAbsent(oid, k -> ConcurrentHashMap.newKeySet()).add(wc);
+        }
+    }
+
+    @EventHandler
+    public void onProjectileHit(ProjectileHitEvent e) {
+        if (e.getEntity() instanceof WindCharge wc) {
+            UUID cid = wc.getUniqueId();
+            UUID oid = state.windChargeOwner.get(cid);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (oid != null) {
+                    Set<WindCharge> set = state.windChargesByOwner.get(oid);
+                    if (set != null) {
+                        set.removeIf(w -> w.getUniqueId().equals(cid));
+                    }
+                }
+                state.windChargeOwner.remove(cid);
+            }, 10L);
+        }
+    }
+
+    // ==================================================================
+    // Player Lifecycle & Sneak / Inventory Boost Events
+    // ==================================================================
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        initPlayerOnJoin(e.getPlayer());
+    }
+
+    private void initPlayerOnJoin(Player p) {
+        String name = p.getName();
+        int charges = state.getCharges(p);
+        for (int slot = 1; slot <= 4; slot++) {
+            if (Vars.get("Auratus.cooldown" + slot + "::" + name) == null) {
+                Vars.set("Auratus.cooldown" + slot + "::" + name, false);
+            }
+        }
+        PlayerState st = state.state(p);
+        if (charges >= 2) {
+            st.chargeRechargeExpiryMs = 0L;
+            state.chargePlayers.remove(p.getUniqueId());
+            state.setCooldown(p, 1, 0);
+        } else {
+            Object exp = Vars.get("AuratusExpiry1." + name);
+            if (exp instanceof Number n) {
+                st.chargeRechargeExpiryMs = n.longValue();
+                state.chargePlayers.add(p.getUniqueId());
+            } else {
+                state.startChargeRecharge(p);
+            }
+        }
+        state.setActiveChain(p, false);
+        chains.cleanupChainEntities(p);
+        chains.clearGroundSlamWindow(p.getUniqueId());
+        AttributeInstance reach = p.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
+        if (reach != null) {
+            st.baseEntityReach = reach.getBaseValue();
+        }
+        st.reachBonusActive = false;
+        state.updateTickPlayer(p);
+        state.setSneakBoost(p, p.isSneaking());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        Player p = e.getPlayer();
+        UUID uid = p.getUniqueId();
+        clearWindCharges(uid);
+        PlayerState st = state.state(p);
+        st.slamRejecting = true;
+        shieldCross.clearCrossHitbox(uid.toString());
+        chains.clearGroundSlamWindow(uid);
+        shieldCross.removeShieldCarrier(p);
+        state.setSneakBoost(p, false);
+        state.setParryActive(p, false);
+        state.tickPlayers.remove(uid);
+        if (st.activeChain || !st.chainEntities.isEmpty()) {
+            chains.cancelActiveChain(p);
+        }
+        chains.clearGroundSlamWindow(uid);
+        st.slamRejecting = false;
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent e) {
+        Player v = e.getEntity();
+        UUID uid = v.getUniqueId();
+        clearWindCharges(uid);
+        shieldCross.clearCrossHitbox(uid.toString());
+        shieldCross.removeShieldCarrier(v);
+        state.setParryActive(v, false);
+        state.setSneakBoost(v, false);
+        PlayerState st = state.state(v);
+        st.slamPending = false;
+        if (st.activeChain || !st.chainEntities.isEmpty()) {
+            chains.cancelActiveChain(v);
+        }
+    }
+
+    private void clearWindCharges(UUID uid) {
+        Set<WindCharge> set = state.windChargesByOwner.remove(uid);
+        if (set != null) {
+            for (WindCharge wc : set) {
+                state.windChargeOwner.remove(wc.getUniqueId());
+            }
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent e) {
+        Player p = e.getPlayer();
+        PlayerState st = state.state(p);
+        st.doubleChainRunning = false;
+        st.doubleChainGeneration++;
+        if (st.activeChain || !st.chainEntities.isEmpty()) {
+            chains.cancelActiveChain(p);
+        }
+    }
+
+    @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        PlayerState st = state.state(p);
+        st.doubleChainRunning = false;
+        st.doubleChainGeneration++;
+        if (st.activeChain || !st.chainEntities.isEmpty()) {
+            chains.cancelActiveChain(p);
+        }
+    }
+
+    @EventHandler
+    public void onHeldItemChange(PlayerItemHeldEvent e) {
+        Player p = e.getPlayer();
+        state.updateTickPlayer(p);
+        scheduleSneakRefresh(p);
+    }
+
+    @EventHandler
+    public void onSwapHands(PlayerSwapHandItemsEvent e) {
+        Player p = e.getPlayer();
+        state.updateTickPlayer(p);
+        scheduleSneakRefresh(p);
+    }
+
+    @EventHandler
+    public void onInventoryClick(InventoryClickEvent e) {
+        if (e.getWhoClicked() instanceof Player p) {
+            scheduleSneakRefresh(p);
+        }
+    }
+
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent e) {
+        if (e.getWhoClicked() instanceof Player p) {
+            scheduleSneakRefresh(p);
+        }
+    }
+
+    @EventHandler
+    public void onDrop(PlayerDropItemEvent e) {
+        scheduleSneakRefresh(e.getPlayer());
+    }
+
+    private void scheduleSneakRefresh(Player p) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline()) {
+                state.setSneakBoost(p, p.isSneaking());
+            }
+        }, 1L);
+    }
+
+    @EventHandler
+    public void onSneakToggle(PlayerToggleSneakEvent e) {
+        Player p = e.getPlayer();
+        if (e.isSneaking()) {
+            state.setSneakBoost(p, true);
+            PlayerState st = state.state(p);
+            if (st.groundSlamAtMs > 0L && !st.slamSneakHoldCancelled) {
+                st.slamSneakArmed = true;
+                st.slamSneakHoldSinceMs = nowMs();
+                st.slamNotSneakingSinceMs = 0L;
+            }
+        } else {
+            state.setSneakBoost(p, false);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onJump(PlayerJumpEvent e) {
+        UUID uid = e.getPlayer().getUniqueId();
+        if (state.branchedChainOwner.containsKey(uid) || state.hangVictims.contains(uid)) {
+            e.setCancelled(true);
+        }
+    }
+
+    // ==================================================================
+    // Left-Click (Branched / Double / Primary Chain) & Right-Click (Twin Shield)
+    // ==================================================================
+
+    @EventHandler
+    public void onInteract(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+        Player p = e.getPlayer();
+        if (!Bliss.isAuratusGem(p.getInventory().getItemInMainHand())) {
+            return;
+        }
+        Action action = e.getAction();
+        if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
+            shieldCross.castTwinShield(p);
+            return;
+        }
+        if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
+            handleLeftClick(p);
+        }
+    }
+
+    private void handleLeftClick(Player p) {
+        PlayerState st = state.state(p);
+        // 1. Branched Chain window (<= 90ms after right-click shield)
+        if (st.branchWindowAtMs > 0L) {
+            long elapsed = nowMs() - st.branchWindowAtMs;
+            st.branchWindowAtMs = 0L;
+            if (elapsed <= 90L) {
+                if (st.sneakCrossPending || st.branchVictim != null || !st.branchLinks.isEmpty()) {
+                    st.shieldBranchOrigin = null;
+                    return;
+                }
+                int charges = state.getCharges(p);
+                if (charges <= 0) {
+                    st.shieldBranchOrigin = null;
+                    return;
+                }
+                charges--;
+                if (charges <= 0) {
+                    charges = 0;
+                    state.applyChainExhaustionCooldown(p);
+                }
+                state.setCharges(p, charges);
+                if (charges < 2) {
+                    state.startChargeRecharge(p);
+                }
+                Location start = st.shieldBranchOrigin != null ? st.shieldBranchOrigin.clone()
+                        : (st.shieldSpawnLoc != null ? st.shieldSpawnLoc.clone()
+                        : p.getLocation().clone().add(0, 1, 0));
+                st.shieldBranchOrigin = null;
+                shieldCross.fireBranchedChain(p, start);
+                return;
+            }
+            st.shieldBranchOrigin = null;
+        }
+
+        // 2. Double Chain window (<= 270ms after first left-click)
+        if (OPT_DOUBLE_CHAIN && st.doubleChainFirstShotAtMs > 0L
+                && (nowMs() - st.doubleChainFirstShotAtMs) <= 270L && !st.doubleChainUsed) {
+            int charges = state.getCharges(p);
+            if (charges > 0) {
+                st.doubleChainUsed = true;
+                charges--;
+                state.setCharges(p, charges);
+                if (charges < 2) {
+                    state.startChargeRecharge(p);
+                }
+                if (charges <= 0) {
+                    state.setCharges(p, 0);
+                    state.applyChainExhaustionCooldown(p);
+                }
+                playSound(p.getLocation(), "block.chain.place", 0.65f, 1.25f);
+                chains.fireDoubleChain(p);
+                return;
+            }
+        }
+
+        // 3. Primary Chain cast
+        chains.castPrimaryChain(p);
+    }
+
+    // ==================================================================
+    // Damage, Fall Immunity, Shield Parry, Shield-Break Extension & Sneak Pull
+    // ==================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDamage(EntityDamageEvent e) {
+        Entity victim = e.getEntity();
+        UUID vid = victim.getUniqueId();
+
+        // Hook display invulnerability
+        ChainMeta cm = state.chainMeta.get(vid);
+        if (cm != null && cm.isHook) {
+            e.setCancelled(true);
+            return;
+        }
+
+        // Fall damage immunity
+        if (e.getCause() == EntityDamageEvent.DamageCause.FALL) {
+            if (state.hangVictims.contains(vid)) {
+                e.setDamage(0);
+                e.setCancelled(true);
+                return;
+            }
+            if (victim instanceof Player vp) {
+                PlayerState st = state.state(vp);
+                if (st.reelFallProtection || st.reeling || st.activeChain
+                        || st.crossPhase != null || st.slamImmune) {
+                    e.setDamage(0);
+                    e.setCancelled(true);
+                    return;
+                }
+                if (st.reelFallProtectionGraceAtMs > 0L) {
+                    if ((nowMs() - st.reelFallProtectionGraceAtMs) <= 8000L) {
+                        st.reelFallProtectionGraceAtMs = 0L;
+                        e.setDamage(0);
+                        e.setCancelled(true);
+                        return;
+                    }
+                    st.reelFallProtectionGraceAtMs = 0L;
+                }
+            }
+            return;
+        }
+
+        // Slam true damage bypass
+        if (state.slamDamageFlag.remove(vid)) {
+            return;
+        }
+
+        if (!(e instanceof EntityDamageByEntityEvent dbe)) {
+            return;
+        }
+        Entity attacker = dbe.getDamager();
+
+        // Shield-block cooldown extension (12s default, 20s with offhand Auratus)
+        if (attacker instanceof Player ap && victim instanceof Player vp
+                && e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                && vp.isBlocking() && !ap.isSneaking()) {
+            int cdTicks = Bliss.isAuratusGem(ap.getInventory().getItemInOffHand()) ? 400 : 240;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!vp.isOnline()) {
+                    return;
+                }
+                PlayerState vst = state.state(vp);
+                if (vst.perfectParry && vst.perfectParryAtMs > 0L
+                        && (nowMs() - vst.perfectParryAtMs) <= 500L) {
+                    vp.setCooldown(Material.SHIELD, 0);
+                    vst.perfectParry = false;
+                    vst.perfectParryAtMs = 0L;
+                } else {
+                    vp.setCooldown(Material.SHIELD, cdTicks);
+                }
+            }, 1L);
+        }
+
+        // Auratus Parry (Twin Shield active)
+        if (victim instanceof Player vp && state.state(vp).parryActive) {
+            state.setParryActive(vp, false);
+            if (attacker instanceof Projectile proj) {
+                Vector inVel = proj.getVelocity();
+                double inSpeed = inVel.length();
+                Vector reflected = inVel.clone().multiply(-1);
+                if (proj.getShooter() instanceof LivingEntity shooter && shooter != vp) {
+                    Vector dir = shooter.getEyeLocation().toVector().subtract(proj.getLocation().toVector());
+                    if (dir.length() > 0.001) {
+                        reflected = dir.normalize().multiply(inSpeed);
+                    }
+                }
+                proj.setVelocity(reflected);
+                playSound(vp.getLocation(), "block.chain.step", 0.67f, 0.1f);
+                e.setCancelled(true);
+                shieldCross.handleShieldParry(vp);
+                return;
+            }
+
+            e.setCancelled(true);
+            Location vloc = vp.getLocation();
+            playSound(vloc, "item.shield.block", 1.5f, 1.2f);
+            playSound(vloc, "entity.iron_golem.attack", 1.1f, 1.4f);
+            playSound(vloc, "entity.player.attack.crit", 1.3f, 0.6f);
+            playSound(vloc, "block.amethyst_block.resonate", 1.8f, 1.8f);
+            playSound(vloc, "entity.zombie.attack_iron_door", 1.25f, 1.5f);
+
+            whiteFlash(vp.getEyeLocation());
+            PlayerState vst = state.state(vp);
+            whiteFlash(alive(vst.shield1) ? vst.shield1.getLocation() : vp.getEyeLocation());
+
+            if (attacker instanceof LivingEntity ale) {
+                Vector kb = ale.getLocation().toVector().subtract(vloc.toVector());
+                kb = kb.length() > 0.001 ? kb.normalize() : new Vector(0, 0, 1);
+                ale.setVelocity(kb.multiply(1.55).setY(0.48));
+                for (PotionEffect pe : ale.getActivePotionEffects()) {
+                    vp.addPotionEffect(pe);
+                }
+            }
+
+            vp.removePotionEffect(PotionEffectType.SPEED);
+            vp.removePotionEffect(PotionEffectType.WEAVING);
+            vp.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100, 2));
+            vp.addPotionEffect(new PotionEffect(PotionEffectType.WEAVING, 100, 2));
+            AttributeInstance maxHp = vp.getAttribute(Attribute.MAX_HEALTH);
+            double cap = maxHp != null ? maxHp.getValue() : 20.0;
+            vp.setHealth(Math.min(cap, vp.getHealth() + 6.0)); // +3 hearts = +6.0 HP
+
+            if (attacker instanceof Player ap) {
+                EntityEquipment eq = ap.getEquipment();
+                eq.setHelmet(damageArmor(eq.getHelmet(), 30));
+                eq.setChestplate(damageArmor(eq.getChestplate(), 30));
+                eq.setLeggings(damageArmor(eq.getLeggings(), 30));
+                eq.setBoots(damageArmor(eq.getBoots(), 30));
+            }
+            shieldCross.handleShieldParry(vp);
+            return;
+        }
+
+        // Sneak melee reverse-knockback pull (0.65 speed toward attacker)
+        if (attacker instanceof Player ap && ap.isSneaking()
+                && victim instanceof LivingEntity vle
+                && e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
+            boolean victimParrying = victim instanceof Player vp && state.state(vp).parryActive;
+            if (!victimParrying) {
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (ap.isOnline() && alive(vle)
+                            && ap.getWorld().equals(vle.getWorld())
+                            && ap.getLocation().distance(vle.getLocation()) <= 6.0) {
+                        Vector rev = ap.getLocation().toVector().subtract(vle.getLocation().toVector()).setY(0);
+                        if (rev.length() > 0.001) {
+                            rev.normalize().multiply(0.65).setY(vle.getVelocity().getY());
+                            vle.setVelocity(rev);
+                        }
+                    }
+                }, 1L);
+            }
+        }
+    }
+}
