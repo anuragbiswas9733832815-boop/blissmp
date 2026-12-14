@@ -1,0 +1,1324 @@
+package com.blissmp.utils;
+
+import com.blissmp.hooks.ActionBars;
+import com.blissmp.hooks.ConfigTuning;
+import com.blissmp.managers.Vars;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.trim.ArmorTrim;
+import org.bukkit.inventory.meta.trim.TrimMaterial;
+import org.bukkit.inventory.meta.trim.TrimPattern;
+import org.bukkit.util.Vector;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Shared function library converted 1:1 from {@code Main system/functions.sk}.
+ * Every method documents the original Skript function it implements. Skript
+ * {@code options:} became constants ({@link #ARMOR_DURA_MULT},
+ * {@link #IFRAME_TICKS}).
+ */
+public final class Bliss {
+
+    /** Skript option {@code armor_dura_mult: 4}. */
+    public static final int ARMOR_DURA_MULT = 4;
+    /** Skript option {@code iframe_ticks: 0}. */
+    public static final int IFRAME_TICKS = 0;
+
+    private static final Set<Material> AXES = Set.of(
+            Material.DIAMOND_AXE, Material.IRON_AXE, Material.NETHERITE_AXE,
+            Material.GOLDEN_AXE, Material.STONE_AXE, Material.WOODEN_AXE,
+            Material.COPPER_AXE);
+    private static final Set<Material> PICKAXES = Set.of(
+            Material.DIAMOND_PICKAXE, Material.IRON_PICKAXE, Material.NETHERITE_PICKAXE,
+            Material.GOLDEN_PICKAXE, Material.STONE_PICKAXE, Material.WOODEN_PICKAXE,
+            Material.COPPER_PICKAXE);
+    private static final Set<Material> SHOVELS = Set.of(
+            Material.DIAMOND_SHOVEL, Material.IRON_SHOVEL, Material.NETHERITE_SHOVEL,
+            Material.GOLDEN_SHOVEL, Material.STONE_SHOVEL, Material.WOODEN_SHOVEL,
+            Material.COPPER_SHOVEL);
+    private static final Set<Material> HOES = Set.of(
+            Material.DIAMOND_HOE, Material.IRON_HOE, Material.NETHERITE_HOE,
+            Material.GOLDEN_HOE, Material.STONE_HOE, Material.WOODEN_HOE,
+            Material.COPPER_HOE);
+    private static final Set<Material> SWORDS = Set.of(
+            Material.DIAMOND_SWORD, Material.IRON_SWORD, Material.NETHERITE_SWORD,
+            Material.GOLDEN_SWORD, Material.STONE_SWORD, Material.WOODEN_SWORD,
+            Material.COPPER_SWORD);
+    private static final Set<Material> BOOTS = Set.of(
+            Material.DIAMOND_BOOTS, Material.IRON_BOOTS, Material.NETHERITE_BOOTS,
+            Material.GOLDEN_BOOTS, Material.LEATHER_BOOTS, Material.CHAINMAIL_BOOTS,
+            Material.COPPER_BOOTS);
+    private static final Set<Material> CHESTPLATES = Set.of(
+            Material.DIAMOND_CHESTPLATE, Material.IRON_CHESTPLATE,
+            Material.NETHERITE_CHESTPLATE, Material.GOLDEN_CHESTPLATE,
+            Material.LEATHER_CHESTPLATE, Material.CHAINMAIL_CHESTPLATE,
+            Material.COPPER_CHESTPLATE);
+    private static final Set<Material> LEGGINGS = Set.of(
+            Material.DIAMOND_LEGGINGS, Material.IRON_LEGGINGS, Material.NETHERITE_LEGGINGS,
+            Material.GOLDEN_LEGGINGS, Material.LEATHER_LEGGINGS,
+            Material.CHAINMAIL_LEGGINGS, Material.COPPER_LEGGINGS);
+    private static final Set<Material> HELMETS = Set.of(
+            Material.DIAMOND_HELMET, Material.IRON_HELMET, Material.NETHERITE_HELMET,
+            Material.GOLDEN_HELMET, Material.LEATHER_HELMET, Material.CHAINMAIL_HELMET,
+            Material.COPPER_HELMET);
+
+    private Bliss() {
+    }
+
+    // ==================================================================
+    // Gem / mythical detection
+    // ==================================================================
+
+    /** Skript: {@code IsGem(i)}. */
+    public static boolean isGem(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return false;
+        }
+        Component name = itemName(item);
+        if (name == null) {
+            return false;
+        }
+        if (Text.contains(name, "ғɪʀᴇ") && Text.contains(name, "ɢᴇᴍ")) {
+            return true;
+        }
+        if (Text.contains(name, "ғʟᴜx") && Text.contains(name, "ɢᴇᴍ")) {
+            return true;
+        }
+        if (Text.contains(name, "sᴛʀᴇɴɢᴛʜ") && Text.contains(name, "ɢᴇᴍ")) {
+            return true;
+        }
+        if (Text.contains(name, "ʟɪғᴇ") && Text.contains(name, "ɢᴇᴍ")) {
+            return true;
+        }
+        if (Text.contains(name, "sᴘᴇᴇᴅ") && Text.contains(name, "ɢᴇᴍ")) {
+            return true;
+        }
+        if (Text.contains(name, "ᴘᴜғғ") && Text.contains(name, "ɢᴇᴍ")) {
+            return true;
+        }
+        if (Text.contains(name, "ᴡᴇᴀʟᴛʜ") && Text.contains(name, "ɢᴇᴍ")) {
+            return true;
+        }
+        if (Text.contains(name, "ᴀsᴛʀᴀ") && Text.contains(name, "ɢᴇᴍ")) {
+            return true;
+        }
+        if (Text.contains(name, "ɢᴏʟᴅ") && Text.contains(name, "ɢᴇᴍ") && isGoldGem(item)) {
+            return true;
+        }
+        return Text.contains(name, "ғɪʀᴇ") && isBindingGem(item);
+    }
+
+    /** Skript: {@code getGem(i)} — returns "" where Skript returned an unset value. */
+    public static String getGem(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return "";
+        }
+        Component name = itemName(item);
+        if (name == null) {
+            return "";
+        }
+        if (Text.contains(name, "<##FE8120>&lғɪʀᴇ")) {
+            if (loreContains(item, "&f&lʏᴏᴜ ꜰᴇᴇʟ ᴛʜᴇ ᴀɪʀ ɢᴇᴛᴛɪɴɢ")) {
+                return "VowGem";
+            }
+            return "fire";
+        }
+        if (Text.contains(name, "<##5ED7FF>&lғʟᴜx")) {
+            return "flux";
+        }
+        if (Text.contains(name, "<##F10103>&lsᴛʀᴇɴɢᴛʜ")) {
+            return "strength";
+        }
+        if (Text.contains(name, "<##FE04B4>&lʟɪғᴇ")) {
+            return "life";
+        }
+        if (Text.contains(name, "<##FEFD17>&lsᴘᴇᴇᴅ")) {
+            return "speed";
+        }
+        if (Text.contains(name, "<##EFEFEF>&lᴘᴜғғ")) {
+            return "puff";
+        }
+        if (Text.contains(name, "<##0EC912>&lᴡᴇᴀʟᴛʜ")) {
+            return "wealth";
+        }
+        if (Text.contains(name, "<##A01FFF>&lᴀsᴛʀᴀ")) {
+            return "astra";
+        }
+        return "";
+    }
+
+    /** Skript: {@code getGemTier(i)}. */
+    public static int getGemTier(ItemStack item) {
+        if (item != null && item.getType() == Material.AMETHYST_SHARD) {
+            return 1;
+        }
+        return 2;
+    }
+
+    /** Skript: {@code getTier(i)}. */
+    public static int getTier(ItemStack item) {
+        if (item != null && item.getType() == Material.AMETHYST_SHARD) {
+            return 1;
+        }
+        return 2;
+    }
+
+    /**
+     * Skript: {@code getEnergy(i)} — returns the energy 0..10, or {@code null}
+     * where Skript's function fell through without a return (unset), which
+     * matters for {@code gemNotBroken}'s {@code is not 0} test.
+     */
+    public static Integer getEnergy(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return 0;
+        }
+        if (loreContainsAny(item,
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>5&f)",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>5&7) ",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>5&7)",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>5)")) {
+            return 10;
+        }
+        if (loreContainsAny(item,
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>4&f)",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>4&7) ",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>4&7)",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>4)")) {
+            return 9;
+        }
+        if (loreContainsAny(item,
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>3&f)",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>3&7) ",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>3&7)",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>3)")) {
+            return 8;
+        }
+        if (loreContainsAny(item,
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>2&f)",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>2&7) ",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>2&7)",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>2)")) {
+            return 7;
+        }
+        if (loreContainsAny(item,
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>1&f)",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>1&7) ",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>1&7)",
+                "&f(<##57FFC7>Pristine&f + <##96FFD9>1)")) {
+            return 6;
+        }
+        if (loreContainsAny(item,
+                "&f(<##57FFC7>Pristine&f)",
+                "&f(<##57FFC7>Pristine&7) ",
+                "&f(<##57FFC7>Pristine&7)")) {
+            return 5;
+        }
+        if (loreContainsAny(item,
+                "&f(<##57FF8F>Scratched&f)",
+                "&f(<##57FF8F>Scratched&7) ",
+                "&f(<##57FF8F>Scratched&7)")) {
+            return 4;
+        }
+        if (loreContainsAny(item,
+                "&f(<##7958DB>Cracked&f)",
+                "&f(<##7958DB>Cracked&7) ",
+                "&f(<##7958DB>Cracked&7)")) {
+            return 3;
+        }
+        if (loreContainsAny(item,
+                "&f(<##FFC929>Damaged&f)",
+                "&f(<##FFC929>Damaged&7) ",
+                "&f(<##FFC929>Damaged&7)")) {
+            return 2;
+        }
+        if (loreContainsAny(item,
+                "&f(<##FF1111>Ruined&f)",
+                "&f(<##FF1111>Ruined&7) ",
+                "&f(\"<##FF1111>Ruined&f\")",
+                "&f(<##FF1111>Ruined&f) ",
+                "&f(<##FF1111>Ruined&7)")) {
+            return 1;
+        }
+        if (loreContains(item, "&f&lᴜsᴇʟᴇss")) {
+            return 0;
+        }
+        if (isGoldGem(item)) {
+            return 10;
+        }
+        return null;
+    }
+
+    /** Skript: {@code actualGem(i)}. */
+    public static boolean actualGem(ItemStack item) {
+        Integer energy = getEnergy(item);
+        return energy != null && energy >= 1;
+    }
+
+    /** Skript: {@code isMythical(item)}. */
+    public static boolean isMythical(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return false;
+        }
+        Component name = itemName(item);
+        if (name != null
+                && Text.contains(name, "&x&8&7&1&6&1&B&lʜᴇʀᴇᴛɪᴄ &x&F&F&D&7&7&3ɢᴇᴍ")) {
+            return true;
+        }
+        if (name != null
+                && Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ")) {
+            return true;
+        }
+        if (loreContains(item,
+                "&f&lᴡᴀᴛᴄʜ ᴛʜᴇ ʟɪɴᴇs ᴏғ ʀᴇᴀʟɪᴛʏ ғʀᴀʏ ᴀs ᴇɪɢʜᴛ sᴏᴜʟs ʙᴇᴄᴏᴍᴇ ᴏɴᴇ")) {
+            return true;
+        }
+        return loreContainsAny(item,
+                "&f&lᴛʜᴇ ᴘɪɴɴᴀᴄʟᴇ ᴏғ ʙʟɪss",
+                "&f(&x&F&F&D&7&7&3Awakened&f)");
+    }
+
+    /**
+     * Skript: {@code getMythical(item)} — returns {@code null} where Skript
+     * returned unset (no branch matched).
+     */
+    public static String getMythical(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return null;
+        }
+        Component name = itemName(item);
+        if (name != null
+                && Text.contains(name, "&x&8&7&1&6&1&B&lʜᴇʀᴇᴛɪᴄ &x&F&F&D&7&7&3ɢᴇᴍ")) {
+            return "heretic";
+        }
+        if (name != null
+                && Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ")) {
+            return "auratus";
+        }
+        if (loreContains(item,
+                "&f&lᴡᴀᴛᴄʜ ᴛʜᴇ ʟɪɴᴇs ᴏғ ʀᴇᴀʟɪᴛʏ ғʀᴀʏ ᴀs ᴇɪɢʜᴛ sᴏᴜʟs ʙᴇᴄᴏᴍᴇ ᴏɴᴇ")) {
+            return "gold";
+        }
+        if (loreContainsAny(item,
+                "&f&lᴛʜᴇ ᴘɪɴɴᴀᴄʟᴇ ᴏғ ʙʟɪss",
+                "&f(&x&F&F&D&7&7&3Awakened&f)")) {
+            return "gold";
+        }
+        return null;
+    }
+
+    /** Skript: {@code isGoldGem(i)}. */
+    public static boolean isGoldGem(ItemStack item) {
+        return isMythical(item) && "gold".equals(getMythical(item));
+    }
+
+    /** Skript: {@code goldGemOf(p)} — first gold gem in the inventory, or null. */
+    public static ItemStack goldGemOf(Player p) {
+        for (ItemStack item : p.getInventory().getContents()) {
+            if (item != null && isGoldGem(item)) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Skript: {@code goldGemField(i, key)} — extracts {@code key: value} from a
+     * lore line. Formatting (&8/§8 in the original) is stripped, matching the
+     * original's "replace &8 with empty" intent.
+     */
+    public static String goldGemField(ItemStack item, String key) {
+        String needle = key + ":";
+        List<Component> lore = loreOf(item);
+        for (Component line : lore) {
+            if (Text.contains(line, needle)) {
+                String plain = Text.plain(line);
+                return plain.replace(needle, "").trim();
+            }
+        }
+        for (int i = 0; i + 1 < lore.size(); i++) {
+            String joined = Text.plain(lore.get(i)) + " " + Text.plain(lore.get(i + 1));
+            if (joined.contains(needle)) {
+                return joined.replace(needle, "").trim();
+            }
+        }
+        return "";
+    }
+
+    /** Skript: {@code GoldGemHasGem(p, gem)}. */
+    public static boolean goldGemHasGem(Player p, String gem) {
+        ItemStack i = goldGemOf(p);
+        if (i == null) {
+            return false;
+        }
+        String hf = goldGemField(i, "harvested");
+        if (hf != null && !hf.isEmpty()) {
+            for (String part : hf.split(",")) {
+                if (part.equals(gem)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Skript: {@code isGemorGold(i, gem)}. */
+    public static boolean isGemOrGold(ItemStack item, String gem) {
+        if (isGem(item) && getGem(item).equals(gem)) {
+            return true;
+        }
+        if (isGoldGem(item)) {
+            String hf = goldGemField(item, "harvested");
+            if (hf != null && !hf.isEmpty()) {
+                for (String part : hf.split(",")) {
+                    if (part.equals(gem)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Skript: {@code isWieldingGemOrGold(i, gem)}. */
+    public static boolean isWieldingGemOrGold(ItemStack item, String gem) {
+        if (isGem(item) && getGem(item).equals(gem)) {
+            return true;
+        }
+        if (isGoldGem(item)) {
+            return goldGemField(item, "selected").equals(gem);
+        }
+        return false;
+    }
+
+    /** Skript: {@code gemNotBroken(i)}. */
+    public static boolean gemNotBroken(ItemStack item) {
+        if (isGoldGem(item)) {
+            return true;
+        }
+        Integer energy = getEnergy(item);
+        return energy == null || energy != 0;
+    }
+
+    /** Skript: {@code isBindingGem(i)}. */
+    public static boolean isBindingGem(ItemStack item) {
+        return loreContains(item,
+                "&f&lʏᴏᴜ ꜰᴇᴇʟ ᴛʜᴇ ᴀɪʀ ɢᴇᴛᴛɪɴɢ ᴡᴀʀᴍᴇʀ ᴀʀᴏᴜɴᴅ ʏᴏᴜ");
+    }
+
+    /** Skript: {@code handCheck(item)}. */
+    public static boolean handCheck(ItemStack item) {
+        if (item == null || item.getType().isAir() || isSword(item) || isAxe(item)) {
+            return true;
+        }
+        return false;
+    }
+
+    // ==================================================================
+    // Energy mutators
+    // ==================================================================
+
+    /** Skript: {@code AddEnergy(p, n)}. */
+    public static void addEnergy(Player p, double n) {
+        if (n <= 0) {
+            return;
+        }
+        double current = Vars.getDouble("Energy::" + p.getUniqueId(), 0);
+        if (current >= 5) {
+            p.sendMessage(Text.parse(
+                    "&cYou already have the maximum energy of &ePristine +5&c!"));
+            return;
+        }
+        double added = current + n;
+        if (added > 5) {
+            added = 5;
+        }
+        Vars.set("Energy::" + p.getUniqueId(), added);
+        replaceInventoryGems(p, added, -1);
+        ActionBars.refreshPlayer(p);
+    }
+
+    /** Skript: {@code SetEnergy(p, n)}. */
+    public static void setEnergy(Player p, double n) {
+        Vars.set("Energy::" + p.getUniqueId(), n);
+        replaceInventoryGems(p, n, -1);
+        ActionBars.refreshPlayer(p);
+    }
+
+    /** Skript: {@code setTier(p, n)}. */
+    public static void setTier(Player p, int n) {
+        replaceInventoryGems(p, -1, n);
+        ActionBars.refreshPlayer(p);
+    }
+
+    /**
+     * Shared body of AddEnergy/SetEnergy/setTier: swap every gem in the
+     * inventory for its {@code {-gem::name::tier::energy}} template.
+     *
+     * @param energy new energy ({@code -1} keeps each item's own energy)
+     * @param tier   new tier ({@code -1} keeps each item's own tier)
+     */
+    private static void replaceInventoryGems(Player p, double energy, int tier) {
+        var contents = p.getInventory().getContents();
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack item = contents[slot];
+            if (item == null || !isGem(item)) {
+                continue;
+            }
+            String gem = getGem(item);
+            int t = tier >= 0 ? tier : getTier(item);
+            double e = energy >= 0 ? energy : (getEnergy(item) != null ? getEnergy(item) : 0);
+            int eInt = (int) e;
+            ItemStack template = gemTemplate(gem, t, eInt);
+            if (template != null) {
+                contents[slot] = template;
+            }
+        }
+        p.getInventory().setContents(contents);
+    }
+
+    /**
+     * Looks up {@code {-gem::name::tier::energy}} (populated by
+     * {@code Main system/items.sk}). Skript stored the raw template without the
+     * amount, so the amount is normalised to 1 here.
+     */
+    public static ItemStack gemTemplate(String gem, int tier, int energy) {
+        Object value = Vars.getTemp("gem::" + gem + "::" + tier + "::" + energy);
+        if (value instanceof ItemStack item) {
+            ItemStack copy = item.clone();
+            copy.setAmount(1);
+            return copy;
+        }
+        return null;
+    }
+
+    // ==================================================================
+    // Combat
+    // ==================================================================
+
+    /**
+     * Skript: {@code isShielding(victim, attacker, angle = 60)}. Cosine uses
+     * degrees, exactly like Skript's {@code cos()} function.
+     */
+    public static boolean isShielding(Entity victim, Entity attacker, double angle) {
+        if (!(victim instanceof LivingEntity living)) {
+            return false;
+        }
+        ItemStack active = activeItem(living);
+        if (active == null || active.getType() != Material.SHIELD) {
+            return false;
+        }
+        Vector look = victim.getLocation().getDirection().normalize();
+        Vector toAttacker = attacker.getLocation().toVector()
+                .subtract(victim.getLocation().toVector()).normalize();
+        double dot = look.dot(toAttacker);
+        if (dot >= Math.cos(Math.toRadians(angle))) {
+            victim.playSound(net.kyori.adventure.sound.Sound.sound(
+                    net.kyori.adventure.key.Key.key("item.shield.block"),
+                    net.kyori.adventure.sound.Sound.Source.PLAYER, 1.8f, 1.2f));
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Skript: {@code TDamage(a, v, d, shield_mode = "normal", angle = 60)}.
+     */
+    public static void tDamage(Player a, Entity v, double d,
+                               String shieldMode, double angle) {
+        double t;
+        if ("bypass".equals(shieldMode)) {
+            t = d;
+        } else {
+            if (isShielding(v, a, angle)) {
+                LivingEntity living = (LivingEntity) v;
+                ItemStack active = activeItem(living);
+                int unbreaking = active != null
+                        ? active.getEnchantmentLevel(Enchantment.UNBREAKING) : 0;
+                if (ThreadLocalRandom.current().nextDouble()
+                        < 1.0 / (unbreaking + 1)) {
+                    damageItem(active, (int) Math.floor(d) + 1);
+                }
+                if ("disable".equals(shieldMode)) {
+                    if (v instanceof Player player) {
+                        player.setCooldown(Material.SHIELD, 5 * 20);
+                        living.clearActiveItem();
+                    }
+                    v.playSound(net.kyori.adventure.sound.Sound.sound(
+                            net.kyori.adventure.key.Key.key("item.shield.break"),
+                            net.kyori.adventure.sound.Sound.Source.PLAYER, 1f, 1f));
+                    return;
+                }
+            }
+            t = d;
+        }
+
+        String iframeKey = "iframeDmg::" + v.getUniqueId();
+        if (v instanceof LivingEntity living && living.getNoDamageTicks() > 0) {
+            Object prev = Vars.getTemp(iframeKey);
+            if (prev instanceof Number number && t <= number.doubleValue()) {
+                return;
+            }
+        }
+        Vars.setTemp(iframeKey, t);
+        if (v instanceof LivingEntity living) {
+            living.setNoDamageTicks(IFRAME_TICKS);
+        }
+
+        if (!(v instanceof LivingEntity victim)) {
+            return;
+        }
+        double absHearts = victim.getAbsorptionAmount() / 2.0;
+        if (t >= victim.getHealth() + absHearts) {
+            ((org.bukkit.entity.Damageable) v).damage(50, a);
+            return;
+        }
+        victim.playHurtAnimation((float) t);
+        v.getWorld().playSound(v.getLocation(), Sound.ENTITY_GENERIC_HURT, 1f, 1f);
+        double left = t - absHearts;
+        victim.setAbsorptionAmount(
+                (float) Math.max(0, victim.getAbsorptionAmount() - (t * 2)));
+        if (left > 0) {
+            victim.setHealth(Math.max(0, victim.getHealth() - left));
+        }
+
+        Vector kbDir = v.getLocation().toVector()
+                .subtract(a.getLocation().toVector()).normalize();
+        Vector velocity = v.getVelocity().add(kbDir.multiply(0.4));
+        v.setVelocity(velocity);
+
+        if (v instanceof Player player) {
+            player.setSaturation((float) Math.max(0,
+                    player.getSaturation() - (t * 0.75)));
+            player.setFoodLevel((int) Math.max(0,
+                    player.getFoodLevel() - (t * 0.375)));
+        }
+
+        int duraDmg = (int) Math.floor(t * ARMOR_DURA_MULT);
+        if (duraDmg > 0 && v instanceof Player player) {
+            org.bukkit.inventory.PlayerInventory equipment = player.getInventory();
+            for (ItemStack piece : new ItemStack[]{
+                    equipment.getHelmet(), equipment.getChestplate(),
+                    equipment.getLeggings(), equipment.getBoots()}) {
+                if (piece == null || piece.getType().isAir()) {
+                    continue;
+                }
+                int unbreaking = piece.getEnchantmentLevel(Enchantment.UNBREAKING);
+                if (ThreadLocalRandom.current().nextDouble()
+                        < 1.0 / (unbreaking + 1)) {
+                    damageItem(piece, duraDmg);
+                }
+            }
+        }
+    }
+
+    /** Skript: {@code subtract N from durability / damage item by N}. */
+    private static void damageItem(ItemStack item, int amount) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta instanceof Damageable damageable) {
+            damageable.setDamage(damageable.getDamage() + amount);
+            item.setItemMeta(meta);
+        }
+    }
+
+    // ==================================================================
+    // Tool predicates
+    // ==================================================================
+
+    public static boolean isAxe(ItemStack item) {
+        return item != null && AXES.contains(item.getType());
+    }
+
+    public static boolean isPickaxe(ItemStack item) {
+        return item != null && PICKAXES.contains(item.getType());
+    }
+
+    public static boolean isShovel(ItemStack item) {
+        return item != null && SHOVELS.contains(item.getType());
+    }
+
+    public static boolean isHoe(ItemStack item) {
+        return item != null && HOES.contains(item.getType());
+    }
+
+    public static boolean isSword(ItemStack item) {
+        return item != null && SWORDS.contains(item.getType());
+    }
+
+    public static boolean isTool(ItemStack item) {
+        return isAxe(item) || isPickaxe(item) || isShovel(item) || isHoe(item);
+    }
+
+    public static boolean isShield(ItemStack item) {
+        return item != null && item.getType() == Material.SHIELD;
+    }
+
+    public static boolean isElytra(ItemStack item) {
+        return item != null && item.getType() == Material.ELYTRA;
+    }
+
+    public static boolean isBoots(ItemStack item) {
+        return item != null && BOOTS.contains(item.getType());
+    }
+
+    public static boolean isChestplate(ItemStack item) {
+        return item != null && CHESTPLATES.contains(item.getType());
+    }
+
+    public static boolean isLeggings(ItemStack item) {
+        return item != null && LEGGINGS.contains(item.getType());
+    }
+
+    public static boolean isHelmet(ItemStack item) {
+        return item != null && HELMETS.contains(item.getType());
+    }
+
+    public static boolean isArmor(ItemStack item) {
+        return isBoots(item) || isChestplate(item) || isLeggings(item) || isHelmet(item);
+    }
+
+    // ==================================================================
+    // API-change conditions
+    // ==================================================================
+
+    /**
+     * Skript: {@code isAtAPIChange()} — true on 1.21+ because the version list
+     * stops at 1.20.4.
+     */
+    public static boolean isAtApiChange() {
+        String version = Bukkit.getBukkitVersion();
+        String[] oldVersions = {
+                "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.15",
+                "1.16", "1.17", "1.18", "1.19", "1.20.1", "1.20.2", "1.20.3", "1.20.4"};
+        for (String old : oldVersions) {
+            if (version.contains(old)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ==================================================================
+    // Numbers
+    // ==================================================================
+
+    /** Skript: {@code formatDouble(num)}. */
+    public static String formatDouble(double num) {
+        if (num % 1 == 0) {
+            return num + ".0";
+        }
+        return String.valueOf(num);
+    }
+
+    /** Skript: {@code toMilliseconds(minutes, seconds)}. */
+    public static long toMilliseconds(int minutes, int seconds) {
+        return (minutes * 60000L) + (seconds * 1000L);
+    }
+
+    // ==================================================================
+    // Cooldowns
+    // ==================================================================
+
+    /** Skript: {@code getCooldown(cooldown)}. */
+    public static int getCooldown(String cooldown) {
+        Object v = Vars.getTemp("Cooldown::" + cooldown);
+        return v instanceof Number n ? n.intValue() : 0;
+    }
+
+    /** Remaining whole seconds of a cooldown (0 when expired/unset). */
+    public static int getCooldownSeconds(String cooldown) {
+        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
+        if (!(deadline instanceof Number number)) {
+            return 0;
+        }
+        long remaining = (long) number.doubleValue() - (nowSeconds() * 1000L);
+        if (remaining <= 0) {
+            return 0;
+        }
+        return (int) Math.floorMod(Math.floorDiv(remaining, 1000L), 60L);
+    }
+
+    /** Skript: {@code getCooldownMinutes(cooldown)}. */
+    public static int getCooldownMinutes(String cooldown) {
+        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
+        if (!(deadline instanceof Number number)) {
+            return 0;
+        }
+        long remaining = (long) number.doubleValue() - (nowSeconds() * 1000L);
+        if (remaining <= 0) {
+            return 0;
+        }
+        return (int) Math.floorDiv(remaining, 60_000L);
+    }
+
+    /**
+     * Skript: {@code blissSetcooldown(cooldown, value, p, raw = false)}.
+     */
+    public static void blissSetCooldown(String cooldown, long value, Player p, boolean raw) {
+        double scaled = value;
+        if (!raw) {
+            scaled = ConfigTuning.scale(cooldown, scaled);
+        }
+        if (p.getInventory().contains(Material.DRAGON_EGG)) {
+            Object dragonEgg = Vars.get("bliss::cfg::dragonegg");
+            if (!(Boolean.FALSE.equals(dragonEgg))
+                    && !"false".equalsIgnoreCase(String.valueOf(dragonEgg))) {
+                scaled = Math.floor(scaled / 2);
+            }
+        }
+        scaled = ConfigTuning.hotbarCooldownScale(cooldown, p, scaled);
+        long deadline = (nowSeconds() * 1000L) + (long) scaled;
+        Vars.setTemp("Cooldown::" + cooldown, deadline);
+        if (!Boolean.TRUE.equals(Vars.get("CooldownBatch::" + p.getUniqueId()))) {
+            ActionBars.refreshPlayer(p);
+        }
+    }
+
+    /** Overload matching the common Skript call shape (raw = false). */
+    public static void blissSetCooldown(String cooldown, long value, Player p) {
+        blissSetCooldown(cooldown, value, p, false);
+    }
+
+    /** Skript: {@code doesCooldownExist(cooldown)}. */
+    public static boolean doesCooldownExist(String cooldown) {
+        return Vars.isTempSet("Cooldown::" + cooldown);
+    }
+
+    /** Skript: {@code isCooldownReady(cooldown)}. */
+    public static boolean isCooldownReady(String cooldown) {
+        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
+        if (!(deadline instanceof Number number)) {
+            return true;
+        }
+        return (number.doubleValue() - (nowSeconds() * 1000.0)) <= 0;
+    }
+
+    /** Skript: {@code setDCooldown(cooldown, value)}. */
+    public static void setDCooldown(String cooldown, long value) {
+        double scaled = ConfigTuning.scale(cooldown, value);
+        String[] parts = cooldown.split("::");
+        String uuidText = parts[parts.length - 1];
+        Player p = ConfigTuning.resolve(uuidText);
+        if (p != null) {
+            scaled = ConfigTuning.hotbarCooldownScale(cooldown, p, scaled);
+        }
+        long deadline = (nowSeconds() * 1000L) + (long) scaled;
+        Vars.setTemp("Cooldown::" + cooldown, deadline);
+        if (p != null && !Boolean.TRUE.equals(Vars.get("CooldownBatch::" + p.getUniqueId()))) {
+            ActionBars.refreshPlayer(p);
+        }
+    }
+
+    private static final List<String> RESET_COOLDOWNS = List.of(
+            "Unfortunate", "RichRush", "Blur", "Thunder", "SpeedStorm",
+            "DoubleJump", "Dash", "BreezyBash", "Puff::Enchanting",
+            "Vitality", "HeartLock", "LifeCircle", "Frailer", "Bounty",
+            "ChadStrength", "EnergyBeam", "KineticBurst", "KineticOverdrive",
+            "Fireball", "Crisp", "Campfire", "CampfireActive", "Daggers",
+            "Drift", "Astral", "BloodRitual", "BloodLinking");
+
+    /** Skript: {@code resetcooldown(p)}. */
+    public static void resetCooldown(Player p) {
+        String uuid = p.getUniqueId().toString();
+        Vars.set("CooldownBatch::" + uuid, true);
+        Vars.set("Clouds::" + uuid, 3);
+        for (String name : RESET_COOLDOWNS) {
+            blissSetCooldown(name + "::" + uuid, 0, p);
+        }
+        Vars.setTemp("HereticCharges::" + uuid, 2);
+        Vars.set("AuratusCharges::" + uuid, 2);
+        Vars.set("AuratusSec3." + uuid, 0);
+        Vars.set("AuratusMin3." + uuid, 0);
+        Vars.set("AuratusSec1." + uuid, 0);
+        Vars.set("AuratusMin1." + uuid, 0);
+        Vars.delete("AuratusExpiry2." + uuid);
+        Vars.set("AuratusSec2." + uuid, -1);
+        Vars.set("AuratusMin2." + uuid, -1);
+        Vars.set("AuratusMax2." + uuid, -1);
+        Vars.set("Auratus.cooldown2::" + uuid, false);
+        Vars.setTemp("Disabled::" + uuid, 0);
+        Vars.set("HereticCharges::" + uuid, 2);
+        Vars.set("HereticMin1." + uuid, 0);
+        Vars.set("HereticSec1." + uuid, 0);
+        Vars.set("HereticMin2." + uuid, 0);
+        Vars.set("HereticSec2." + uuid, 0);
+        Vars.set("HereticMin3." + uuid, 0);
+        Vars.set("HereticSec3." + uuid, 0);
+        Vars.set("HereticMin4." + uuid, 0);
+        Vars.set("HereticSec4." + uuid, 0);
+        Vars.delete("CooldownBatch::" + uuid);
+        ActionBars.refreshPlayer(p);
+    }
+
+    private static final List<String> ENSURE_COOLDOWNS = List.of(
+            "Unfortunate", "RichRush", "DoubleJump", "Fireball", "Crisp",
+            "Campfire", "CampfireActive", "CampfireActive1", "CampfireActive2",
+            "CampfireActive3", "Blur", "Thunder", "SpeedStorm", "KineticBurst",
+            "EnergyBeam", "KineticOverdrive", "Dash", "BreezyBash",
+            "Autoenchanting", "Daggers", "Drift", "Astral", "Disabled",
+            "BloodLinking", "BloodRitual");
+
+    /** Skript: {@code ensureBlissCooldowns(p)}. */
+    public static void ensureBlissCooldowns(Player p) {
+        String uuid = p.getUniqueId().toString();
+        Vars.set("CooldownBatch::" + uuid, true);
+        for (String name : ENSURE_COOLDOWNS) {
+            String key = name + "::" + uuid;
+            if (!doesCooldownExist(key)) {
+                setDCooldown(key, 0);
+            }
+        }
+        if (!Vars.isTempSet("HereticMin1::" + uuid)) {
+            Vars.setTemp("HereticMin1::" + uuid, 1);
+        }
+        if (!Vars.isTempSet("HereticSec1::" + uuid)) {
+            Vars.setTemp("HereticSec1::" + uuid, 10);
+        }
+        Vars.delete("CooldownBatch::" + uuid);
+        ActionBars.refreshPlayer(p);
+    }
+
+    /** Skript: {@code getActionBarCooldown(cooldow, show_decimal = false)}. */
+    public static String getActionBarCooldown(String cooldown) {
+        if (ConfigTuning.blocked(cooldown)) {
+            return "&cDisabled";
+        }
+        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
+        if (!(deadline instanceof Number number)) {
+            return "&aReady!";
+        }
+        long remaining = (long) number.doubleValue() - (nowSeconds() * 1000L);
+        if (remaining <= 0) {
+            return "&aReady!";
+        }
+        long totalSeconds = (long) Math.ceil(remaining / 1000.0);
+        long minutes = totalSeconds / 60;
+        long seconds = totalSeconds % 60;
+        if (minutes > 0) {
+            if (seconds < 1) {
+                return "&b" + minutes + "m";
+            }
+            return "&b" + minutes + "m " + seconds + "s";
+        }
+        return "&b" + seconds + "s";
+    }
+
+    /** Skript: {@code getActionBarCd(cooldow, show_decimal = false)}. */
+    public static String getActionBarCd(String cooldown) {
+        if (ConfigTuning.blocked(cooldown)) {
+            return "&cDisabled";
+        }
+        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
+        if (!(deadline instanceof Number number)) {
+            return "&cReady!";
+        }
+        long remaining = (long) number.doubleValue() - (nowSeconds() * 1000L);
+        if (remaining <= 0) {
+            return "&cReady!";
+        }
+        long totalSeconds = (long) Math.ceil(remaining / 1000.0);
+        long minutes = totalSeconds / 60;
+        long seconds = totalSeconds % 60;
+        if (minutes > 0) {
+            if (seconds < 1) {
+                return "&7" + minutes + "m";
+            }
+            return "&7" + minutes + "m " + seconds + "s";
+        }
+        return "&7" + seconds + "s";
+    }
+
+    /** Skript: {@code cdPlain(cooldown)} — "1m 30s" / "45s", no colour codes. */
+    public static String cdPlain(String cooldown) {
+        Object deadline = Vars.getTemp("Cooldown::" + cooldown);
+        if (!(deadline instanceof Number number)) {
+            return "0s";
+        }
+        long remaining = (long) number.doubleValue() - (nowSeconds() * 1000L);
+        if (remaining <= 0) {
+            return "0s";
+        }
+        long t = (long) Math.ceil(remaining / 1000.0);
+        long m = t / 60;
+        long s = t % 60;
+        if (m > 0) {
+            if (s < 1) {
+                return m + "m";
+            }
+            return m + "m " + s + "s";
+        }
+        return s + "s";
+    }
+
+    private static long nowSeconds() {
+        return System.currentTimeMillis() / 1000L;
+    }
+
+    // ==================================================================
+    // Trust / restore / trims / unremovable items
+    // ==================================================================
+
+    /** Skript: {@code IsTrusted(attacker, victim)}. */
+    public static boolean isTrusted(Player attacker, Player victim) {
+        List<Object> trusted = Vars.getTempList(
+                "Trusted::" + attacker.getUniqueId() + "::*");
+        if (trusted == null) {
+            return false;
+        }
+        for (Object entry : trusted) {
+            if (String.valueOf(entry).equals(victim.getUniqueId().toString())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Skript: {@code restoreGem(p)} — replaces every gem with a random tier-1
+     * energy-5 template, plays {@code entity.player.levelup} and clears
+     * {@code {-energyrequired}}. (The original's second loop only computed an
+     * unused local, so it is not reproduced — it has no observable effect.)
+     */
+    public static void restoreGem(Player p) {
+        List<String> gemNames = List.of("strength", "fire", "speed", "wealth",
+                "flux", "astra", "puff", "life");
+        if (!Vars.isSet("gemnames::list::*")) {
+            Vars.set("gemnames::list::*", new ArrayList<>(gemNames));
+        }
+        var contents = p.getInventory().getContents();
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack item = contents[slot];
+            if (item == null || !isGem(item)) {
+                continue;
+            }
+            String randomGem = gemNames.get(
+                    ThreadLocalRandom.current().nextInt(gemNames.size()));
+            ItemStack template = gemTemplate(randomGem, 1, 5);
+            if (template != null) {
+                contents[slot] = template;
+            }
+        }
+        p.getInventory().setContents(contents);
+        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
+        Vars.setTemp("energyrequired::" + p.getUniqueId(), 0);
+    }
+
+    /**
+     * Skript: {@code setTrim(p)} — re-trims all four armour pieces with the
+     * material stored in {@code {-TrimItem}} while keeping each piece's
+     * existing pattern. Pieces without an existing trim are skipped (the
+     * original's unset-pattern call was a no-op).
+     */
+    public static void setTrim(Player p) {
+        Object trimItem = Vars.getTemp("TrimItem");
+        if (trimItem == null) {
+            return;
+        }
+        TrimMaterial material = trimMaterial(Vars.string(trimItem));
+        if (material == null) {
+            return;
+        }
+        var inventory = p.getInventory();
+        ItemStack[] pieces = {inventory.getHelmet(), inventory.getChestplate(),
+                inventory.getLeggings(), inventory.getBoots()};
+        ItemStack[] updated = new ItemStack[pieces.length];
+        for (int i = 0; i < pieces.length; i++) {
+            updated[i] = applyTrim(pieces[i], material);
+        }
+        inventory.setHelmet(updated[0]);
+        inventory.setChestplate(updated[1]);
+        inventory.setLeggings(updated[2]);
+        inventory.setBoots(updated[3]);
+    }
+
+    private static ItemStack applyTrim(ItemStack piece, TrimMaterial material) {
+        if (piece == null || piece.getType().isAir()) {
+            return piece;
+        }
+        ArmorTrim existing = trimOf(piece);
+        if (existing == null) {
+            return piece;
+        }
+        ArmorTrim updated = new ArmorTrim(material, existing.getPattern());
+        ItemStack copy = piece.clone();
+        copy.setData(io.papermc.paper.datacomponent.DataComponentTypes.TRIM,
+                io.papermc.paper.datacomponent.item.ItemArmorTrim
+                        .itemArmorTrim(updated).build());
+        return copy;
+    }
+
+    /** Reads the current armour trim of an item, or {@code null}. */
+    public static ArmorTrim trimOf(ItemStack piece) {
+        if (piece == null || piece.getType().isAir()
+                || !piece.hasData(io.papermc.paper.datacomponent.DataComponentTypes.TRIM)) {
+            return null;
+        }
+        Object value = piece.getData(io.papermc.paper.datacomponent.DataComponentTypes.TRIM);
+        if (value instanceof io.papermc.paper.datacomponent.item.ItemArmorTrim trim) {
+            return trim.armorTrim();
+        }
+        return null;
+    }
+
+    /** Resolves a {@code minecraft:xxx} trim-material key through the registry. */
+    private static TrimMaterial trimMaterial(String identifier) {
+        try {
+            var registry = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                    .getRegistry(io.papermc.paper.registry.RegistryKey.TRIM_MATERIAL);
+            return registry.get(net.kyori.adventure.key.Key.key(identifier));
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Unremovable items {-UnremovableItems::*}
+    // ------------------------------------------------------------------
+
+    /** Skript: {@code addUnremovableItem(i, checkName = true, checkLore = true)}. */
+    public static void addUnremovableItem(ItemStack i, boolean checkName, boolean checkLore) {
+        int size;
+        if (Vars.isTempSet("UnremovableItems::*")) {
+            size = tempListSize("UnremovableItems::*") + 1;
+        } else {
+            size = 1;
+        }
+        Vars.setTemp("UnremovableItems::" + size, i);
+        Vars.setTemp("UnremovableItems::checkNames::" + size, checkName);
+        Vars.setTemp("UnremovableItems::checkLore::" + size, checkLore);
+    }
+
+    private static int tempListSize(String path) {
+        int size = 0;
+        while (Vars.isTempSet(path.replace("::*", "::" + (size + 1)))) {
+            size++;
+        }
+        return size;
+    }
+
+    /** Skript: {@code isUnremovable(i)}. */
+    public static boolean isUnremovable(ItemStack i) {
+        int index = 1;
+        while (Vars.isTempSet("UnremovableItems::" + index)) {
+            Object entry = Vars.getTemp("UnremovableItems::" + index);
+            if (entry instanceof ItemStack registered) {
+                if (registered.isSimilar(i)) {
+                    return true;
+                }
+                if (Vars.getTempBool("UnremovableItems::checkNames::" + index, true)
+                        && Text.serialize(itemName(registered))
+                                .equals(Text.serialize(itemName(i)))) {
+                    return true;
+                }
+                if (Vars.getTempBool("UnremovableItems::checkLore::" + index, true)
+                        && sameLore(registered, i)) {
+                    return true;
+                }
+            }
+            index++;
+        }
+        return false;
+    }
+
+    private static boolean sameLore(ItemStack a, ItemStack b) {
+        List<Component> loreA = loreOf(a);
+        List<Component> loreB = loreOf(b);
+        if (loreA.size() != loreB.size()) {
+            return false;
+        }
+        for (int i = 0; i < loreA.size(); i++) {
+            if (!Text.serialize(loreA.get(i)).equals(Text.serialize(loreB.get(i)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ==================================================================
+    // Item helpers
+    // ==================================================================
+
+    /**
+     * The entity's active item ({@code active tool} in Skript —
+     * {@code LivingEntity#getActiveItem()}), or {@code null} when none.
+     */
+    public static ItemStack activeItem(LivingEntity entity) {
+        ItemStack active = entity.getActiveItem();
+        if (active == null || active.getType() == Material.AIR) {
+            return null;
+        }
+        return active;
+    }
+
+    /**
+     * Skript's {@code player can hold X} — simulates adding the item to a copy
+     * of the storage contents without mutating the real inventory (mirrors
+     * {@code CondCanHold}'s {@code ItemType#addTo} on storage contents).
+     */
+    public static boolean canHold(Player player, ItemStack toAdd) {
+        ItemStack[] storage = player.getInventory().getStorageContents();
+        ItemStack[] work = new ItemStack[storage.length];
+        for (int i = 0; i < storage.length; i++) {
+            work[i] = storage[i] == null ? null : storage[i].clone();
+        }
+        int remaining = toAdd.getAmount();
+        int max = toAdd.getType().getMaxStackSize();
+        for (int i = 0; i < work.length && remaining > 0; i++) {
+            ItemStack stack = work[i];
+            if (stack != null && stack.getType() == toAdd.getType()
+                    && stack.getAmount() < max && stack.isSimilar(toAdd)) {
+                int moved = Math.min(max - stack.getAmount(), remaining);
+                stack.setAmount(stack.getAmount() + moved);
+                remaining -= moved;
+            }
+        }
+        for (int i = 0; i < work.length && remaining > 0; i++) {
+            if (work[i] == null || work[i].getType() == Material.AIR) {
+                int moved = Math.min(max, remaining);
+                ItemStack placed = toAdd.clone();
+                placed.setAmount(moved);
+                work[i] = placed;
+                remaining -= moved;
+            }
+        }
+        return remaining <= 0;
+    }
+
+    /** Display name of an item ({@code name of i}), or {@code null}. */
+    public static Component itemName(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return null;
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || !meta.hasDisplayName()) {
+            return null;
+        }
+        return meta.displayName();
+    }
+
+    /** Lore lines of an item ({@code lore of i}). */
+    public static List<Component> loreOf(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return List.of();
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return List.of();
+        }
+        List<Component> lore = meta.lore();
+        return lore != null ? lore : List.of();
+    }
+
+    private static boolean loreContains(ItemStack item, String needle) {
+        List<Component> lore = loreOf(item);
+        return Text.loreContains(lore.toArray(new Component[0]), needle);
+    }
+
+    private static boolean loreContainsAny(ItemStack item, String... needles) {
+        List<Component> lore = loreOf(item);
+        Component[] lines = lore.toArray(new Component[0]);
+        for (String needle : needles) {
+            if (Text.loreContains(lines, needle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Convenience: the hook used by every cooldown/energy mutation. */
+    public static void actionbarRefreshPlayer(Player p) {
+        ActionBars.refreshPlayer(p);
+    }
+
+    /** Location helper used by several particle/teleport conversions. */
+    public static Location above(Entity entity, double meters) {
+        Location loc = entity.getLocation().clone();
+        loc.setY(loc.getY() + meters);
+        return loc;
+    }
+
+    // ------------------------------------------------------------------
+    // Helpers from bliss.sk / Mythical/auratus.sk needed by actionbars.sk
+    // ------------------------------------------------------------------
+
+    /** Skript: {@code Format(num)} — whole numbers get a {@code .0} suffix. */
+    public static String Format(Object num) {
+        if (!(num instanceof Number)) {
+            // Skript: mod(unset, 1) = 0 fails → else-branch interpolates unset → ""
+            return "";
+        }
+        double value = ((Number) num).doubleValue();
+        if (value % 1 == 0) {
+            return ((long) value) + ".0";
+        }
+        return String.valueOf(value);
+    }
+
+    /** Skript: {@code canUsePower(cooldown)} — deadline already passed. */
+    public static boolean canUsePower(String cooldown) {
+        long remaining = getCooldown(cooldown) - (nowSeconds() * 1000L);
+        return remaining <= 0;
+    }
+
+    /** Skript: {@code isDisabled(p)} — {@code {-Disabled::uuid} is not 0}. */
+    public static boolean isDisabled(Player p) {
+        Object v = Vars.getTemp("-Disabled::" + p.getUniqueId());
+        return !(v instanceof Number n && n.doubleValue() == 0);
+    }
+
+    /** Skript: {@code isDisabledTimer(p)}. */
+    public static boolean isDisabledTimer(Player p) {
+        Object v = Vars.getTemp("-disabledTimer::" + p.getUniqueId());
+        return !(v instanceof Number n && n.doubleValue() == 0);
+    }
+
+    /** Skript: {@code isAuratusGem(i)} (from {@code Mythical/auratus.sk}). */
+    public static boolean isAuratusGem(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return false;
+        }
+        Component name = itemName(item);
+        if (name == null) {
+            return false;
+        }
+        if (Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ")) {
+            return true;
+        }
+        if (Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜꜱ &x&F&F&D&7&7&3ɢᴇᴍ")) {
+            return true;
+        }
+        String plain = Text.plain(name);
+        return plain.contains("ᴀᴜʀᴀᴛᴜѕ ɢᴇᴍ") || plain.contains("ᴀᴜʀᴀᴛᴜꜱ ɢᴇᴍ");
+    }
+
+    /** Skript: {@code mythicIsGem(i, gem)} (from {@code Mythical/auratus.sk}). */
+    public static boolean mythicIsGem(ItemStack item, String gem) {
+        if ("auratus".equalsIgnoreCase(gem)) {
+            return isAuratusGem(item);
+        }
+        if (item == null || item.getType().isAir()) {
+            return false;
+        }
+        Component name = itemName(item);
+        if (name == null) {
+            return false;
+        }
+        if ("heretic".equalsIgnoreCase(gem)) {
+            return Text.contains(name, "ʜᴇʀᴇᴛɪᴄ");
+        }
+        return false;
+    }
+}

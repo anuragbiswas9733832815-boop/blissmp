@@ -1,0 +1,197 @@
+package com.blissmp.features;
+
+import com.blissmp.BlissMP;
+import com.blissmp.Feature;
+import com.blissmp.managers.Vars;
+import com.blissmp.utils.Text;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.Material;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Villager;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.CrafterCraftEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.server.ServerListPingEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.Recipe;
+
+/**
+ * Conversion of {@code options.sk}.
+ *
+ * <ul>
+ *   <li>{@code on load} — initialises every global option variable.</li>
+ *   <li>{@code on server list ping} — optional custom MOTD (two gradient lines).</li>
+ *   <li>{@code on craft} / {@code on crafter craft} — mace crafting restriction.</li>
+ *   <li>{@code on damage} — normal-villager protection with named-NPC exemptions,
+ *       plus re-assertion of the merged/energy/vows option defaults exactly as the
+ *       original script did on every damage event.</li>
+ * </ul>
+ */
+public final class OptionsFeature implements Feature {
+
+    private BlissMP plugin;
+    private Listener listener;
+
+    @Override
+    public String name() {
+        return "options.sk";
+    }
+
+    @Override
+    public void enable(BlissMP plugin) {
+        this.plugin = plugin;
+        setLoadOptions();
+        listener = new OptionsListener();
+        plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+    }
+
+    @Override
+    public void disable() {
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+    }
+
+    /** Values from the script's {@code on load} block. */
+    private void setLoadOptions() {
+        Vars.setTemp("-Options::MultipleGems", true);
+        Vars.setTemp("-speed::dolphingrace", true);
+        Vars.setTemp("-strength::bountyhunter::itemtagtrack", true);
+        Vars.setTemp("-strength::bloodthorns", true);
+        Vars.setTemp("-fire::shower", true);
+        Vars.setTemp("-Options::FluxGroundForNonPlayers", true);
+        Vars.setTemp("-Gold::Effects::INV", false);
+        Vars.setTemp("-Options::GoldGem::LockVictimGem", false);
+        Vars.setTemp("-Options::FluxGroundDamage", true);
+        Vars.setTemp("-webhook", plugin.getConfigManager()
+                .getString("webhook", "Your Discord Webhook Url"));
+        Vars.setTemp("-mace::crafting", false);
+        Vars.setTemp("-mace::gui", false);
+        Vars.setTemp("-dragon::egggui", false);
+        Vars.setTemp("-protect::normal::villager", false);
+        Vars.setTemp("-prog::enchant::limits", true);
+        // Plain (persistent) option — the only non-temporary variable in this file.
+        if (!Vars.isSet("BlissMotd")) {
+            Vars.set("BlissMotd", false);
+        }
+    }
+
+    /**
+     * Option defaults that the original script re-asserted inside {@code on damage}.
+     * Kept on every damage event to preserve exact runtime behaviour (including the
+     * config GUI's ability to be overridden until the next damage).
+     */
+    static void setDamageScopeOptions() {
+        Vars.setTemp("-Options::Merged::UsePlayerEnergy", true);
+        Vars.setTemp("-Options::Merged::Energy", 5);
+        Vars.setTemp("-Options::Merged::CanBreak", false);
+        Vars.setTemp("-Options::Merged::Reach", 5);
+        Vars.setTemp("-Options::GoldGem::LockVictimGem", false);
+        Vars.setTemp("-Options::Fireball::Trail", true);
+        Vars.setTemp("-Options::Fireball::ExplosionFX", true);
+        Vars.setTemp("-Options::Fireball::BreakBlocks", true);
+        Vars.setTemp("-Vows::trade::enabled", true);
+        Vars.setTemp("-Vows::trade::range", 10);
+        Vars.setTemp("-Vows::trade::ritual", 4);
+        Vars.setTemp("-Vows::trade::timeout", 30);
+        Vars.setTemp("-Vows::trade::announce", false);
+        Vars.setTemp("-Vows::link::enabled", true);
+        Vars.setTemp("-Vows::link::range", 0);
+        Vars.setTemp("-Vows::link::effects", true);
+        Vars.setTemp("-Vows::link::shareddeath", true);
+        Vars.setTemp("-Vows::hotbar::enabled", true);
+        Vars.setTemp("-Vows::hotbar::range", 0);
+        Vars.setTemp("-Vows::prophet::limit", 1);
+    }
+
+    private final class OptionsListener implements Listener {
+
+        @EventHandler
+        public void onServerListPing(ServerListPingEvent event) {
+            if (!Vars.getBool("BlissMotd", false)) {
+                return;
+            }
+            String line1 = plugin.getMessages().message("motd.line-1",
+                    "<gradient:#E43A96:#FF81C5>ʙʟɪѕѕ ѕᴍ</gradient>"
+                            + "<gradient:#FF81C5:#FFFFFF>ᴘ →</gradient>"
+                            + "<gradient:#FFFFFF:#FF93E2> </gradient>"
+                            + "<gradient:#FF93E2:#FF93E2>ᴄʜᴀᴘᴛᴇʀ 3</gradient>");
+            String line2 = plugin.getMessages().message("motd.line-2",
+                    "<gradient:#64F5E3:#8EC6F3>ʀᴇɴʏᴏᴡʜɪ</gradient>"
+                            + "<gradient:#8EC6F3:#C9E4DE>ʟᴇ ʏᴏᴜ ᴄᴀɴ</gradient>");
+            Component motd = MiniMessage.miniMessage().deserialize(
+                    line1 + " \n" + line2);
+            event.motd(motd);
+        }
+
+        @EventHandler
+        public void onCraft(CraftItemEvent event) {
+            ItemStack result = event.getRecipe().getResult();
+            if (result.getType() != Material.MACE) {
+                return;
+            }
+            if (Vars.getTempBool("-mace::crafting", false)) {
+                return;
+            }
+            event.setCancelled(true);
+            if (event.getWhoClicked() instanceof org.bukkit.entity.Player player) {
+                Text.send(player, plugin.getMessages().message("crafting.mace-blocked",
+                        "<##FF686F>❌ <##C7C7C7>You cannot craft this item!"));
+            }
+        }
+
+        @EventHandler
+        public void onCrafterCraft(CrafterCraftEvent event) {
+            Recipe recipe = event.getRecipe();
+            if (recipe == null || recipe.getResult().getType() != Material.MACE) {
+                return;
+            }
+            if (!Vars.getTempBool("-mace::crafting", false)) {
+                event.setCancelled(true);
+            }
+        }
+
+        @EventHandler
+        public void onDamage(EntityDamageEvent event) {
+            // Option re-assertion (original: ran inside every "on damage" trigger).
+            setDamageScopeOptions();
+
+            if (!(event.getEntity() instanceof Villager villager)) {
+                return;
+            }
+            if (!Vars.getTempBool("-protect::normal::villager", false)) {
+                return;
+            }
+            String name = entityName(villager);
+            if (name.contains("DukeDennis") || name.contains("DarrenWatkins")
+                    || name.contains("KaiCenat")) {
+                return;
+            }
+            event.setCancelled(true);
+        }
+    }
+
+    /** Exposed for other features that read these option flags. */
+    public static boolean maceCraftingAllowed() {
+        return Vars.getTempBool("-mace::crafting", false);
+    }
+
+    public static boolean villagerProtection() {
+        return Vars.getTempBool("-protect::normal::villager", false);
+    }
+
+    /** Entity name helper shared with other converted files. */
+    public static String entityName(Entity entity) {
+        if (entity.customName() != null) {
+            return net.kyori.adventure.text.serializer.legacy
+                    .LegacyComponentSerializer.legacySection()
+                    .serialize(entity.customName());
+        }
+        return entity.getType().name();
+    }
+}

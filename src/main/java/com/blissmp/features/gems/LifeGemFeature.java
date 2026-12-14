@@ -1,0 +1,1300 @@
+package com.blissmp.features.gems;
+
+import com.blissmp.BlissMP;
+import com.blissmp.Feature;
+import com.blissmp.features.BlissGemOps;
+import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
+import com.blissmp.utils.Text;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Tag;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Waterlogged;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Java port of {@code Gems/life.sk} — the Life gem: Heart Drainer, Heart
+ * Precinct / Life Circle group buffs, Heart Lock, the Vitality Vortex block
+ * conversion, and the layered max-health recalculation system
+ * (base + precinct + circle + drainer deltas).
+ * Skript bare-condition lines are chained as guards on the statements that
+ * follow them.
+ */
+public class LifeGemFeature implements Feature {
+
+    static BlissMP plugin;
+
+    /* Player-keyed sets (Skript lists) */
+    static final Set<UUID> DRAINER_PLAYERS = ConcurrentHashMap.newKeySet();
+    static final Set<UUID> DRAINER_AFFECTED = ConcurrentHashMap.newKeySet();
+    static final Set<UUID> LOCK_PLAYERS = ConcurrentHashMap.newKeySet();
+    static final Set<UUID> CIRCLE_OWNERS = ConcurrentHashMap.newKeySet();
+    static final Set<UUID> CIRCLE_AFFECTED = ConcurrentHashMap.newKeySet();
+    static final Set<UUID> CIRCLE_CANDIDATES = ConcurrentHashMap.newKeySet();
+    static final Set<UUID> PRECINCT_DRAIN_PLAYERS = ConcurrentHashMap.newKeySet();
+
+    static final Color LIFE_PINK = Color.fromRGB(254, 4, 180);
+    static final Color LIFE_DEEP = Color.fromRGB(255, 20, 147);
+
+    @Override
+    public String name() {
+        return "Gems/life.sk";
+    }
+
+    @Override
+    public void enable(BlissMP p) {
+        plugin = p;
+        Bukkit.getPluginManager().registerEvents(new Handler(), plugin);
+
+        // every 1 tick: Heart Drainer zone application
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (DRAINER_PLAYERS.isEmpty()) return;
+            for (UUID owner : List.copyOf(DRAINER_PLAYERS)) {
+                Player drainerOwner = Bukkit.getPlayer(owner);
+                if (drainerOwner == null || !drainerOwner.isOnline()) {
+                    DRAINER_PLAYERS.remove(owner);
+                    continue;
+                }
+                if (!Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainerActive::" + owner))) {
+                    DRAINER_PLAYERS.remove(owner);
+                    continue;
+                }
+                Object radiusObj = Vars.getTemp("-LifeHeartDrainerRadius::" + owner);
+                Object centerObj = Vars.getTemp("-LifeHeartDrainerCenter::" + owner);
+                if (!(radiusObj instanceof Number) || !(centerObj instanceof org.bukkit.Location center)) {
+                    continue;
+                }
+                double radius = ((Number) radiusObj).doubleValue();
+                for (Player loop : center.getWorld().getNearbyPlayers(center, radius)) {
+                    if (loop.getUniqueId().equals(owner)) continue;
+                    if (Bliss.isTrusted(drainerOwner, loop)) continue;
+                    UUID luuid = loop.getUniqueId();
+                    if (Boolean.TRUE.equals(Vars.getTemp("HeartPrecinctDrain::" + luuid))) continue;
+                    if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + luuid))) continue;
+                    if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + luuid))) continue;
+                    if (!Vars.isSet("-LifeHealthBaseMax::" + luuid)) {
+                        Vars.setTemp("-LifeHealthBaseMax::" + luuid, lifeNormalMax(loop));
+                    }
+                    Vars.setTemp("-LifeHeartDrainer::" + luuid, true);
+                    DRAINER_AFFECTED.add(luuid);
+                    Vars.setTemp("-LifeHeartDrainerAppliedAt::" + luuid, Instant.now());
+                    Vars.setTemp("-LifeHeartDrainerDelta::" + luuid, -2);
+                    Vars.set("HeartLocked::" + luuid, true);
+                    lifeRecalculateHealth(loop);
+                    Vars.set("HeartLockMax::" + luuid, getMaxHealth(loop));
+                    loop.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>Your heart count has been reduced by <##FE04B4>2 hearts <##B8FFFB>for <##FE04B4>20 seconds."));
+                }
+            }
+        }, 1L, 1L);
+
+        // every 1 second: drainer affected expiry (20s)
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (DRAINER_AFFECTED.isEmpty()) return;
+            for (UUID uuid : List.copyOf(DRAINER_AFFECTED)) {
+                Player affected = Bukkit.getPlayer(uuid);
+                if (affected == null || !affected.isOnline()) { DRAINER_AFFECTED.remove(uuid); continue; }
+                if (!Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + uuid))) {
+                    DRAINER_AFFECTED.remove(uuid);
+                    continue;
+                }
+                Object appliedAt = Vars.getTemp("-LifeHeartDrainerAppliedAt::" + uuid);
+                if (appliedAt instanceof Instant inst
+                        && !inst.plusSeconds(20).isAfter(Instant.now())) {
+                    Vars.deleteTemp("-LifeHeartDrainer::" + uuid);
+                    Vars.deleteTemp("-LifeHeartDrainerAppliedAt::" + uuid);
+                    Vars.deleteTemp("-LifeHeartDrainerDelta::" + uuid);
+                    Vars.delete("HeartLockMax::" + uuid);
+                    Vars.set("HeartLocked::" + uuid, false);
+                    lifeRecalculateHealth(affected);
+                    DRAINER_AFFECTED.remove(uuid);
+                }
+            }
+        }, 20L, 20L);
+
+        // every 1 tick: Heart Precinct drain expiry (30s)
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (PRECINCT_DRAIN_PLAYERS.isEmpty()) return;
+            for (UUID uuid : List.copyOf(PRECINCT_DRAIN_PLAYERS)) {
+                Player affected = Bukkit.getPlayer(uuid);
+                if (affected == null || !affected.isOnline()) { PRECINCT_DRAIN_PLAYERS.remove(uuid); continue; }
+                if (!Boolean.TRUE.equals(Vars.getTemp("HeartPrecinctDrain::" + uuid))) {
+                    PRECINCT_DRAIN_PLAYERS.remove(uuid);
+                    continue;
+                }
+                Object appliedAt = Vars.getTemp("HeartPrecinctAppliedAt::" + uuid);
+                if (appliedAt instanceof Instant inst
+                        && !inst.plusSeconds(30).isAfter(Instant.now())) {
+                    Vars.delete("HeartPrecinctDrain::" + uuid);
+                    Vars.delete("HeartPrecinctAppliedAt::" + uuid);
+                    Vars.delete("HeartPrecinctDelta::" + uuid);
+                    Vars.deleteTemp("-LifeHealthPrecinctDelta::" + uuid);
+                    lifeRecalculateHealth(affected);
+                    PRECINCT_DRAIN_PLAYERS.remove(uuid);
+                }
+            }
+        }, 1L, 1L);
+
+        // every 5 seconds: reset max health for players with no locks/deltas
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (Player loop : Bukkit.getOnlinePlayers()) {
+                UUID uuid = loop.getUniqueId();
+                if (Boolean.TRUE.equals(Vars.get("HeartLocked::" + uuid))) continue;
+                if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + uuid))) continue;
+                if (Boolean.TRUE.equals(Vars.getTemp("HeartPrecinctDrain::" + uuid))) continue;
+                if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + uuid))) continue;
+                if (Vars.isSet("-LifeHealthCircleOwner::" + uuid)) continue;
+                double base = lifeNormalMax(loop);
+                Vars.setTemp("-LifeHealthBaseMax::" + uuid, base);
+                if (getMaxHealth(loop) != base) setMaxHealth(loop, base);
+            }
+        }, 100L, 100L);
+
+        // every 2 ticks: Life Circle candidate assignment/diffing
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            List<UUID> previous = List.copyOf(CIRCLE_AFFECTED);
+            CIRCLE_CANDIDATES.clear();
+            for (UUID old : previous) {
+                Vars.deleteTemp("-LifeCircleCandidateDelta::" + old);
+                Vars.deleteTemp("-LifeCircleCandidateOwner::" + old);
+                Vars.deleteTemp("-LifeCircleCandidateRegen::" + old);
+                Vars.deleteTemp("-LifeCircleCandidateLocked::" + old);
+            }
+            for (UUID owner : List.copyOf(CIRCLE_OWNERS)) {
+                Player circleOwner = Bukkit.getPlayer(owner);
+                if (circleOwner == null || !circleOwner.isOnline()) continue;
+                if (!Boolean.TRUE.equals(Vars.getTemp("-LifeCircleActive::" + owner))) continue;
+                Object radiusObj = Vars.getTemp("-LifeCircleActiveRadius::" + owner);
+                if (!(radiusObj instanceof Number)) continue;
+                double radius = ((Number) radiusObj).doubleValue();
+                for (Player loop : circleOwner.getWorld().getNearbyPlayers(circleOwner.getLocation(), radius)) {
+                    if (circleOwner.getLocation().distance(loop.getLocation()) <= radius) {
+                        lifeCircleAssignCandidate(circleOwner, loop);
+                    }
+                }
+            }
+            List<UUID> current = List.copyOf(CIRCLE_CANDIDATES);
+            for (UUID v : current) {
+                Player vp = Bukkit.getPlayer(v);
+                if (vp != null) lifeCircleApplyCandidate(vp, true);
+            }
+            for (UUID v : previous) {
+                if (!current.contains(v)) {
+                    Player vp = Bukkit.getPlayer(v);
+                    if (vp != null) lifeCircleApplyCandidate(vp, false);
+                }
+            }
+            CIRCLE_AFFECTED.clear();
+            for (UUID v : current) {
+                Player vp = Bukkit.getPlayer(v);
+                if (vp != null && vp.isOnline()) CIRCLE_AFFECTED.add(v);
+            }
+        }, 2L, 2L);
+
+        // every 1 tick: Heart Lock expiry (20s) + line visual (first 2s)
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (LOCK_PLAYERS.isEmpty()) return;
+            for (UUID uuid : List.copyOf(LOCK_PLAYERS)) {
+                Player locked = Bukkit.getPlayer(uuid);
+                if (locked == null || !locked.isOnline()) { LOCK_PLAYERS.remove(uuid); continue; }
+                if (!Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + uuid))) {
+                    LOCK_PLAYERS.remove(uuid);
+                    continue;
+                }
+                Object appliedAt = Vars.getTemp("-LifeHeartLockAppliedAt::" + uuid);
+                if (appliedAt instanceof Instant inst
+                        && !inst.plusSeconds(20).isAfter(Instant.now())) {
+                    Vars.deleteTemp("-LifeHeartLockActive::" + uuid);
+                    Vars.deleteTemp("-LifeHeartLockMax::" + uuid);
+                    Vars.deleteTemp("-LifeHeartLockAppliedAt::" + uuid);
+                    Vars.deleteTemp("-LifeHeartLockLineAppliedAt::" + uuid);
+                    Vars.deleteTemp("-LifeHeartLockCaster::" + uuid);
+                    lifeRecalculateHealth(locked);
+                    locked.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>Your &f\u2665\u2665<##FE04B4>Heart Lock <##B8FFFB>has expired."));
+                    LOCK_PLAYERS.remove(uuid);
+                } else {
+                    Object lineAt = Vars.getTemp("-LifeHeartLockLineAppliedAt::" + uuid);
+                    if (lineAt instanceof Instant lin
+                            && !lin.plusSeconds(2).isBefore(Instant.now())) {
+                        Object casterObj = Vars.getTemp("-LifeHeartLockCaster::" + uuid);
+                        if (casterObj instanceof String cuuid) {
+                            Player caster = Bukkit.getPlayer(UUID.fromString(cuuid));
+                            if (caster != null && caster.isOnline()) {
+                                lifeHeartLockLine(caster, locked);
+                            }
+                        }
+                    }
+                }
+            }
+        }, 1L, 1L);
+    }
+
+    @Override
+    public void disable() {
+        DRAINER_PLAYERS.clear();
+        DRAINER_AFFECTED.clear();
+        LOCK_PLAYERS.clear();
+        CIRCLE_OWNERS.clear();
+        CIRCLE_AFFECTED.clear();
+        CIRCLE_CANDIDATES.clear();
+        PRECINCT_DRAIN_PLAYERS.clear();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Health system                                                       */
+    /* ------------------------------------------------------------------ */
+
+    /** LifeNormalMax: 10, 15 with a dragon egg, + {hearts::uuid} in dragon games. */
+    static double lifeNormalMax(Player p) {
+        double h = 10;
+        if (p.getInventory().contains(Material.DRAGON_EGG, 1)) h = 15;
+        if (Boolean.TRUE.equals(Vars.get("dragongames::" + p.getUniqueId()))) {
+            Object hearts = Vars.get("hearts::" + p.getUniqueId());
+            if (hearts instanceof Number n) h += n.doubleValue();
+        }
+        return h;
+    }
+
+    static double getMaxHealth(Player p) {
+        AttributeInstance inst = p.getAttribute(Attribute.MAX_HEALTH);
+        return inst != null ? inst.getValue() : 20;
+    }
+
+    static void setMaxHealth(Player p, double v) {
+        AttributeInstance inst = p.getAttribute(Attribute.MAX_HEALTH);
+        if (inst != null) inst.setBaseValue(v);
+    }
+
+    /** LifeRecalculateHealth */
+    static void lifeRecalculateHealth(Player p) {
+        UUID uuid = p.getUniqueId();
+        if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + uuid))) {
+            Object lockedMaxObj = Vars.getTemp("-LifeHeartLockMax::" + uuid);
+            if (lockedMaxObj instanceof Number n) {
+                double lockedMax = Math.max(1, n.doubleValue());
+                setMaxHealth(p, lockedMax);
+                if (p.getHealth() > lockedMax) p.setHealth(lockedMax);
+            }
+            return;
+        }
+        if (Boolean.TRUE.equals(Vars.get("HeartLocked::" + uuid))) {
+            if (!Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + uuid))) return;
+        }
+        double newMax = lifeNormalMax(p);
+        Vars.setTemp("-LifeHealthBaseMax::" + uuid, newMax);
+        Object precinct = Vars.getTemp("-LifeHealthPrecinctDelta::" + uuid);
+        if (precinct instanceof Number n) newMax += n.doubleValue();
+        Object circle = Vars.getTemp("-LifeHealthCircleDelta::" + uuid);
+        if (circle instanceof Number n) newMax += n.doubleValue();
+        Object drainer = Vars.getTemp("-LifeHeartDrainerDelta::" + uuid);
+        if (drainer instanceof Number n) newMax += n.doubleValue();
+        if (newMax < 1) newMax = 1;
+        setMaxHealth(p, newMax);
+        if (p.getHealth() > newMax) p.setHealth(newMax);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Circle candidate system                                             */
+    /* ------------------------------------------------------------------ */
+
+    static void lifeCircleAssignCandidate(Player owner, Player victim) {
+        UUID vuuid = victim.getUniqueId();
+        if (Boolean.TRUE.equals(Vars.getTemp("-LifeCircleCandidateLocked::" + vuuid))) return;
+        CIRCLE_CANDIDATES.add(vuuid);
+        String ownerUuid = owner.getUniqueId().toString();
+        Vars.setTemp("-LifeCircleCandidateOwner::" + vuuid, ownerUuid);
+        if (owner.getUniqueId().equals(vuuid) || Bliss.isTrusted(owner, victim)) {
+            Vars.setTemp("-LifeCircleCandidateDelta::" + vuuid, 2);
+            Vars.setTemp("-LifeCircleCandidateRegen::" + vuuid, true);
+        } else {
+            Vars.setTemp("-LifeCircleCandidateDelta::" + vuuid, -4);
+            Vars.setTemp("-LifeCircleCandidateRegen::" + vuuid, false);
+            Vars.setTemp("-LifeCircleCandidateLocked::" + vuuid, true);
+        }
+    }
+
+    static void lifeCircleApplyCandidate(Player victim, boolean hasCandidate) {
+        UUID vuuid = victim.getUniqueId();
+        if (hasCandidate) {
+            Object delta = Vars.getTemp("-LifeCircleCandidateDelta::" + vuuid);
+            Object owner = Vars.getTemp("-LifeCircleCandidateOwner::" + vuuid);
+            boolean regen = Boolean.TRUE.equals(Vars.getTemp("-LifeCircleCandidateRegen::" + vuuid));
+            String desiredOwner = owner instanceof String s ? s : null;
+            if (desiredOwner == null) return;
+            if (regen) Vars.setTemp("-LifeCircleRegen::" + vuuid, true);
+            else Vars.deleteTemp("-LifeCircleRegen::" + vuuid);
+            Object currentDelta = Vars.getTemp("-LifeHealthCircleDelta::" + vuuid);
+            if (!Objects.equals(currentDelta, delta)) {
+                Vars.setTemp("-LifeHealthCircleDelta::" + vuuid, delta);
+                Vars.setTemp("-LifeHealthCircleOwner::" + vuuid, desiredOwner);
+                Vars.setTemp("-LifeCircleInsideOwner::" + vuuid, desiredOwner);
+                if (victim.isOnline()) lifeRecalculateHealth(victim);
+            } else if (!Objects.equals(Vars.getTemp("-LifeHealthCircleOwner::" + vuuid), desiredOwner)) {
+                Vars.setTemp("-LifeHealthCircleOwner::" + vuuid, desiredOwner);
+                Vars.setTemp("-LifeCircleInsideOwner::" + vuuid, desiredOwner);
+                if (victim.isOnline()) lifeRecalculateHealth(victim);
+            }
+        } else {
+            boolean hasDelta = Vars.isSet("-LifeHealthCircleDelta::" + vuuid);
+            boolean hasOwner = Vars.isSet("-LifeHealthCircleOwner::" + vuuid);
+            if (hasDelta || hasOwner) {
+                Vars.deleteTemp("-LifeHealthCircleDelta::" + vuuid);
+                Vars.deleteTemp("-LifeHealthCircleOwner::" + vuuid);
+                Vars.deleteTemp("-LifeCircleInsideOwner::" + vuuid);
+                Vars.deleteTemp("-LifeCircleRegen::" + vuuid);
+                Vars.deleteTemp("-Lifeblessed::" + vuuid);
+                if (victim.isOnline()) lifeRecalculateHealth(victim);
+            }
+        }
+        Vars.deleteTemp("-LifeCircleCandidateDelta::" + vuuid);
+        Vars.deleteTemp("-LifeCircleCandidateOwner::" + vuuid);
+        Vars.deleteTemp("-LifeCircleCandidateRegen::" + vuuid);
+        Vars.deleteTemp("-LifeCircleCandidateLocked::" + vuuid);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Particle helpers                                                    */
+    /* ------------------------------------------------------------------ */
+
+    static Vector spherical(double r, double skriptYaw) {
+        double yaw = skriptYaw > 270 ? skriptYaw - 270 : skriptYaw + 90;
+        double phi = Math.toRadians(90);
+        double theta = Math.toRadians(yaw);
+        return new Vector(
+                r * Math.sin(phi) * Math.cos(theta),
+                r * Math.cos(phi),
+                r * Math.sin(phi) * Math.sin(theta));
+    }
+
+    static String particleLevel(Player viewer) {
+        Object o = Vars.get("particlelvl::" + viewer.getUniqueId());
+        String lvl = o instanceof String s ? s : null;
+        return lvl != null ? lvl : "default";
+    }
+
+    /** LifeCircle / LifeCircle1 (identical in Skript). */
+    static void lifeCircle(double s, org.bukkit.Location pl) {
+        double circumference = 2 * Math.PI * s;
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            String lvl = particleLevel(viewer);
+            double spacing = switch (lvl) {
+                case "less" -> 0.15;
+                case "none" -> 0.5;
+                default -> 0.1;
+            };
+            int num = (int) Math.floor(circumference / spacing);
+            for (int i = 1; i <= num; i++) {
+                double angle = i * 360.0 / num;
+                Vector v = spherical(s, angle);
+                viewer.spawnParticle(Particle.DUST, pl.clone().add(v), 1,
+                        0, 0, 0, 0, new Particle.DustOptions(LIFE_DEEP, 1f));
+            }
+        }
+    }
+
+    static void lifeCircleReal(double s, Entity p) {
+        org.bukkit.Location pl = p.getLocation();
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            String lvl = particleLevel(viewer);
+            if (lvl.equals("none")) continue;
+            float size = lvl.equals("less") ? 0.4f : 0.9f;
+            int count = lvl.equals("none") ? 0 : 1;
+            for (int i = 1; i <= 120; i++) {
+                Vector v = spherical(s, i * 3.0);
+                viewer.spawnParticle(Particle.DUST, pl.clone().add(v), count,
+                        0, 0, 0, 0, new Particle.DustOptions(LIFE_PINK, size));
+            }
+        }
+    }
+
+    static void lifeCircleRealLast(double s, Entity p) {
+        org.bukkit.Location pl = p.getLocation();
+        for (int n = 1; n <= 3; n++) {
+            for (int i = 1; i <= 120; i++) {
+                Vector v = spherical(s, i * 3.0);
+                pl.getWorld().spawnParticle(Particle.DUST, pl.clone().add(v), 1,
+                        0, 0, 0, 0, new Particle.DustOptions(LIFE_PINK, 0.9f));
+            }
+        }
+    }
+
+    static void lifeVortexDustCircle(double s, org.bukkit.Location center) {
+        if (s <= 0) return;
+        for (Player viewer : center.getWorld().getNearbyPlayers(center, 96)) {
+            String lvl = particleLevel(viewer);
+            if (lvl.equals("none")) continue;
+            int samples = lvl.equals("less") ? 48 : 75;
+            for (int i = 1; i <= samples; i++) {
+                double angle = i * 360.0 / samples;
+                Vector v = spherical(s, angle);
+                viewer.spawnParticle(Particle.DUST, center.clone().add(v), 1,
+                        0, 0, 0, 0, new Particle.DustOptions(LIFE_PINK, 0.9f));
+            }
+        }
+    }
+
+    static void lifeVortexCompleteCircle(double s, org.bukkit.Location center) {
+        for (int n = 1; n <= 72; n++) {
+            double angle = n * 360.0 / 72;
+            Vector v = spherical(s, angle);
+            center.getWorld().spawnParticle(Particle.DUST, center.clone().add(v), 1,
+                    0, 0, 0, 0, new Particle.DustOptions(LIFE_PINK, 0.9f));
+        }
+    }
+
+    /** LifeHeartLockLine — dust line between caster and locked player. */
+    static void lifeHeartLockLine(Player p, Player v) {
+        if (!p.isOnline() || !v.isOnline()) return;
+        org.bukkit.Location start = p.getEyeLocation().subtract(0, 0.7, 0);
+        org.bukkit.Location end = v.getEyeLocation().subtract(0, 0.7, 0);
+        double distance = start.distance(end);
+        if (distance <= 0.1) return;
+        Vector direction = v.getEyeLocation().toVector().subtract(p.getEyeLocation().toVector());
+        direction.normalize().multiply(0.1);
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            String lvl = particleLevel(viewer);
+            if (lvl.equals("none")) continue;
+            org.bukkit.Location step = start.clone();
+            int steps = (int) (distance / 0.1);
+            for (int i = 0; i < steps; i++) {
+                viewer.spawnParticle(Particle.DUST, step, 1, 0, 0, 0, 0,
+                        new Particle.DustOptions(LIFE_PINK, 1f));
+                if (lvl.equals("default")) {
+                    viewer.spawnParticle(Particle.SMOKE, step, 1, 0, 0, 0, 0);
+                }
+                step.add(direction);
+            }
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Events                                                              */
+    /* ------------------------------------------------------------------ */
+
+    static final class Handler implements Listener {
+
+        /* --- LMB: Heart Drainer --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onLeftClick(PlayerInteractEvent e) {
+            if (e.getAction() != Action.LEFT_CLICK_AIR && e.getAction() != Action.LEFT_CLICK_BLOCK) return;
+            if (e.getHand() != EquipmentSlot.HAND) return;
+            Player p = e.getPlayer();
+            if (Bliss.isDisabled(p)) return;
+            ItemStack held = p.getInventory().getItemInMainHand();
+            if (!Bliss.isWieldingGemOrGold(held, "life") || Bliss.getTier(held) != 2) {
+                if (Bliss.isWieldingGemOrGold(held, "life") && Bliss.getTier(held) != 2) {
+                    p.sendMessage(Text.mm("&f\u25b2 <##FD8988>You need a Tier 2 gem to cast this skill!"));
+                }
+                return;
+            }
+            if (!Bliss.gemNotBroken(held)) return;
+            String key = "HeartLock::" + p.getUniqueId();
+            if (!Bliss.canUsePower(key)) {
+                p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##FF686F>Your &f\u2665\u2665<##FE04B4>Heart Drainer <##FF686F>ability is on cooldown for <##FE04B4>"
+                        + Bliss.getCooldownSeconds(key) + "s"));
+                return;
+            }
+            int energy = Bliss.getEnergy(held);
+            double num;
+            if (Bliss.isGoldGem(held)) { Bliss.blissSetCooldown(key, ms(2, 0), p); num = 3; }
+            else if (energy > 4) { Bliss.blissSetCooldown(key, ms(2, 0), p); num = 3; }
+            else if (energy == 4) { Bliss.blissSetCooldown(key, ms(2, 10), p); num = 2.5; }
+            else if (energy == 3) { Bliss.blissSetCooldown(key, ms(2, 20), p); num = 2.5; }
+            else if (energy == 2) { Bliss.blissSetCooldown(key, ms(2, 30), p); num = 1.5; }
+            else { Bliss.blissSetCooldown(key, ms(2, 35), p); num = 1.5; }
+
+            UUID uuid = p.getUniqueId();
+            Vars.setTemp("-LifeHeartDrainerActive::" + uuid, true);
+            DRAINER_PLAYERS.add(uuid);
+            Vars.setTemp("-LifeHeartDrainerRadius::" + uuid, num);
+            Vars.setTemp("-LifeHeartDrainerCenter::" + uuid, p.getLocation());
+            p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You used &f\u2665\u2665<##FE04B4>Heart Drainer"));
+
+            int total = (int) (num + num);
+            org.bukkit.Location loc = p.getLocation();
+            // (2num - 1) expanding circles, 1 tick apart, then LifeCirclelast
+            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                int step = 0;
+                double s = 1;
+
+                @Override
+                public void run() {
+                    if (step < total - 1) {
+                        lifeCircle(s, loc);
+                        s += 0.5;
+                        step++;
+                    } else {
+                        cancel();
+                        lifeCircleLast(s, loc, () -> {
+                            Vars.setTemp("-LifeHeartDrainerActive::" + uuid, false);
+                            DRAINER_PLAYERS.remove(uuid);
+                            Vars.deleteTemp("-LifeHeartDrainerRadius::" + uuid);
+                            Vars.deleteTemp("-LifeHeartDrainerCenter::" + uuid);
+                        });
+                    }
+                }
+            }, 1L, 1L);
+        }
+
+        /** LifeCirclelast — 7 circles, 0.3s apart. */
+        static void lifeCircleLast(double s, org.bukkit.Location loc, Runnable done) {
+            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                int i = 0;
+
+                @Override
+                public void run() {
+                    lifeCircle(s, loc);
+                    i++;
+                    if (i >= 7) {
+                        cancel();
+                        if (done != null) done.run();
+                    } else {
+                        Bukkit.getScheduler().runTaskLater(plugin, this, 6L);
+                    }
+                }
+            }, 6L, 6L);
+        }
+
+        static long ms(int min, int sec) {
+            return min * 60_000L + sec * 1000L;
+        }
+
+        /* --- death / quit / join / egg drop-pickup cleanup --- */
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onDeath(org.bukkit.event.entity.PlayerDeathEvent e) {
+            Player victim = e.getEntity();
+            UUID uuid = victim.getUniqueId();
+            Vars.deleteTemp("-LifeVortexCasting::" + uuid);
+            Vars.deleteTemp("-LifeHealthBaseMax::" + uuid);
+            Vars.deleteTemp("-LifeHealthPrecinctDelta::" + uuid);
+            Vars.deleteTemp("-LifeHealthCircleDelta::" + uuid);
+            Vars.deleteTemp("-LifeHealthCircleOwner::" + uuid);
+            Vars.deleteTemp("-LifeCircleInsideOwner::" + uuid);
+            Vars.deleteTemp("-LifeHeartDrainer::" + uuid);
+            Vars.deleteTemp("-LifeHeartDrainerAppliedAt::" + uuid);
+            DRAINER_AFFECTED.remove(uuid);
+            Vars.deleteTemp("-LifeHeartDrainerDelta::" + uuid);
+            Vars.deleteTemp("-LifeHeartDrainerActive::" + uuid);
+            DRAINER_PLAYERS.remove(uuid);
+            Vars.deleteTemp("-LifeHeartDrainerRadius::" + uuid);
+            Vars.deleteTemp("-LifeHeartDrainerCenter::" + uuid);
+            Vars.delete("HeartLocked::" + uuid);
+            Vars.deleteTemp("-LifeHeartLockActive::" + uuid);
+            LOCK_PLAYERS.remove(uuid);
+            Vars.deleteTemp("-LifeHeartLockMax::" + uuid);
+            Vars.deleteTemp("-LifeHeartLockAppliedAt::" + uuid);
+            Vars.deleteTemp("-LifeHeartLockLineAppliedAt::" + uuid);
+            Vars.deleteTemp("-LifeHeartLockCaster::" + uuid);
+            Vars.delete("HeartLockMax::" + uuid);
+            Vars.delete("HeartPrecinctDrain::" + uuid);
+            Vars.delete("HeartPrecinctDelta::" + uuid);
+            Vars.delete("HeartPrecinctAppliedAt::" + uuid);
+            PRECINCT_DRAIN_PLAYERS.remove(uuid);
+            CIRCLE_OWNERS.remove(uuid);
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onQuit(PlayerQuitEvent e) {
+            UUID uuid = e.getPlayer().getUniqueId();
+            Vars.deleteTemp("-LifeVortexCasting::" + uuid);
+            CIRCLE_OWNERS.remove(uuid);
+            DRAINER_PLAYERS.remove(uuid);
+            DRAINER_AFFECTED.remove(uuid);
+            Vars.deleteTemp("-LifeHeartDrainerActive::" + uuid);
+            Vars.deleteTemp("-LifeHeartDrainerRadius::" + uuid);
+            Vars.deleteTemp("-LifeHeartDrainerCenter::" + uuid);
+            PRECINCT_DRAIN_PLAYERS.remove(uuid);
+            Vars.deleteTemp("-LifeCircleActive::" + uuid);
+            Vars.deleteTemp("-LifeCircleActiveRadius::" + uuid);
+            Vars.deleteTemp("-LifeCircleActiveCenter::" + uuid);
+            Vars.deleteTemp("-LifeCircleRegen::" + uuid);
+            Vars.deleteTemp("-LifeCircleRegenRadius::" + uuid);
+            Vars.deleteTemp("-LifeCircleRegenCenter::" + uuid);
+            Vars.deleteTemp("-LifeHealthCircleDelta::" + uuid);
+            Vars.deleteTemp("-LifeHealthCircleOwner::" + uuid);
+            Vars.deleteTemp("-LifeCircleInsideOwner::" + uuid);
+            Vars.deleteTemp("-LifeHealthPrecinctDelta::" + uuid);
+            Vars.delete("HeartPrecinctDelta::" + uuid);
+            Vars.delete("HeartPrecinctDrain::" + uuid);
+            Vars.delete("HeartPrecinctAppliedAt::" + uuid);
+            Vars.deleteTemp("-LifeHeartDrainer::" + uuid);
+            Vars.deleteTemp("-LifeHeartDrainerAppliedAt::" + uuid);
+            Vars.deleteTemp("-LifeHeartDrainerDelta::" + uuid);
+            Vars.delete("HeartLocked::" + uuid);
+            Vars.delete("HeartLockMax::" + uuid);
+            Vars.deleteTemp("-LifeHeartLockActive::" + uuid);
+            LOCK_PLAYERS.remove(uuid);
+            Vars.deleteTemp("-LifeHeartLockMax::" + uuid);
+            Vars.deleteTemp("-LifeHeartLockAppliedAt::" + uuid);
+            Vars.deleteTemp("-LifeHeartLockLineAppliedAt::" + uuid);
+            Vars.deleteTemp("-LifeHeartLockCaster::" + uuid);
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onJoin(PlayerJoinEvent e) {
+            Player p = e.getPlayer();
+            UUID uuid = p.getUniqueId();
+            if (!Boolean.TRUE.equals(Vars.get("HeartLocked::" + uuid))
+                    && !Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + uuid))) {
+                double base = lifeNormalMax(p);
+                Vars.setTemp("-LifeHealthBaseMax::" + uuid, base);
+                setMaxHealth(p, base);
+            }
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onDropEgg(PlayerDropItemEvent e) {
+            if (e.getItemDrop().getItemStack().getType() != Material.DRAGON_EGG) return;
+            Player p = e.getPlayer();
+            UUID uuid = p.getUniqueId();
+            if (Boolean.TRUE.equals(Vars.get("HeartLocked::" + uuid))) return;
+            if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + uuid))) return;
+            if (Boolean.TRUE.equals(Vars.getTemp("HeartPrecinctDrain::" + uuid))) return;
+            if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + uuid))) return;
+            if (Vars.isSet("-LifeHealthCircleOwner::" + uuid)) return;
+            double base = lifeNormalMax(p);
+            Vars.setTemp("-LifeHealthBaseMax::" + uuid, base);
+            setMaxHealth(p, base);
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onPickupEgg(EntityPickupItemEvent e) {
+            if (e.getItem().getItemStack().getType() != Material.DRAGON_EGG) return;
+            if (!(e.getEntity() instanceof Player p)) return;
+            UUID uuid = p.getUniqueId();
+            if (Boolean.TRUE.equals(Vars.get("HeartLocked::" + uuid))) return;
+            if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + uuid))) return;
+            if (Boolean.TRUE.equals(Vars.getTemp("HeartPrecinctDrain::" + uuid))) return;
+            if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + uuid))) return;
+            if (Vars.isSet("-LifeHealthCircleOwner::" + uuid)) return;
+            double base = lifeNormalMax(p);
+            Vars.setTemp("-LifeHealthBaseMax::" + uuid, base);
+            setMaxHealth(p, base);
+        }
+
+        /* --- entity RMB: Heart Precinct on target --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onPrecinct(PlayerInteractEntityEvent e) {
+            if (e.getHand() != EquipmentSlot.HAND) return;
+            Player p = e.getPlayer();
+            if (Bliss.isDisabled(p)) return;
+            ItemStack held = p.getInventory().getItemInMainHand();
+            if (!Bliss.isWieldingGemOrGold(held, "life")) return;
+            if (Bliss.getTier(held) != 2) {
+                p.sendMessage(Text.mm("&f\u25b2 <##FD8988>You need a Tier 2 gem to cast this skill!"));
+                return;
+            }
+            if (!Bliss.gemNotBroken(held)) return;
+            Entity victim = e.getRightClicked();
+            if (!(victim instanceof Player target)) {
+                p.sendMessage(Text.mm("<##FFD773>\ud83d\udd2e <##FFE4AB>This ability requires a player target!"));
+                return;
+            }
+            if (target.getUniqueId().equals(p.getUniqueId())) return;
+
+            String precinctKey = "HeartPrecinct::" + p.getUniqueId();
+            if (!Bliss.canUsePower(precinctKey)) {
+                int m = Bliss.getCooldownMinutes(precinctKey);
+                int s = Bliss.getCooldownSeconds(precinctKey);
+                if (m > 0) {
+                    p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##FF686F>Your &f\u2764\u2764<##FE04B4>Life Circle <##FF686F>ability is on cooldown for <##FE04B4>"
+                            + m + "m " + s + "s"));
+                } else {
+                    p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##FF686F>Your &f\u2764\u2764<##FE04B4>Life Circle <##FF686F>ability is on cooldown for <##FE04B4>"
+                            + s + "s"));
+                }
+                return;
+            }
+            int energy = Bliss.getEnergy(held);
+            long cd = Bliss.isGoldGem(held) || energy > 4 || energy == 4 ? ms(3, 0)
+                    : energy == 3 ? ms(3, 10)
+                    : energy == 2 ? ms(3, 20) : ms(3, 35);
+            Bliss.blissSetCooldown(precinctKey, cd, p);
+            Bliss.blissSetCooldown("LifeCircle::" + p.getUniqueId(), cd, p);
+
+            UUID puuid = p.getUniqueId();
+            if (!Vars.isSet("-LifeHealthBaseMax::" + puuid)) {
+                Vars.setTemp("-LifeHealthBaseMax::" + puuid, lifeNormalMax(p));
+            }
+            p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You have activated group &f\u2764\u2764<##FE04B4>Life Circle &r&7(Radius 3)"));
+
+            for (Player loop : Bukkit.getOnlinePlayers()) {
+                boolean apply = false;
+                if (loop.getUniqueId().equals(puuid)) apply = true;
+                else if (loop.getLocation().distance(target.getLocation()) <= 3
+                        && Bliss.isTrusted(p, loop)) apply = true;
+                if (!apply) continue;
+                UUID luuid = loop.getUniqueId();
+                if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + luuid))) continue;
+                if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartDrainer::" + luuid))) {
+                    Vars.deleteTemp("-LifeHeartDrainer::" + luuid);
+                    Vars.deleteTemp("-LifeHeartDrainerAppliedAt::" + luuid);
+                    Vars.deleteTemp("-LifeHeartDrainerDelta::" + luuid);
+                    Vars.delete("HeartLockMax::" + luuid);
+                    Vars.set("HeartLocked::" + luuid, false);
+                    DRAINER_AFFECTED.remove(luuid);
+                    lifeRecalculateHealth(loop);
+                }
+                Vars.setTemp("-LifeHealthPrecinctDelta::" + luuid, 5);
+                Vars.set("HeartPrecinctDelta::" + luuid, 5);
+                Vars.set("HeartPrecinctDrain::" + luuid, true);
+                PRECINCT_DRAIN_PLAYERS.add(luuid);
+                Vars.set("HeartPrecinctAppliedAt::" + luuid, Instant.now());
+                lifeRecalculateHealth(loop);
+                loop.setHealth(getMaxHealth(loop));
+            }
+
+            // 12 expanding visuals then a final ring
+            Entity finalTarget = target;
+            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                int frame = 1;
+
+                @Override
+                public void run() {
+                    double visualRadius = 3.0 * frame / 12;
+                    lifeCircleReal(visualRadius, finalTarget);
+                    frame++;
+                    if (frame > 12) {
+                        cancel();
+                        lifeCircleRealLast(3, finalTarget);
+                    }
+                }
+            }, 1L, 1L);
+        }
+
+        /* --- RMB: Life Circle (no target), bonemeal, Vitality Vortex double-click --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onRightClick(PlayerInteractEvent e) {
+            if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+            if (e.getHand() != EquipmentSlot.HAND) return;
+            Player p = e.getPlayer();
+            if (Bliss.isDisabled(p)) return;
+            UUID uuid = p.getUniqueId();
+
+            // guard: `clicked entity is set → stop` (raytraced entity)
+            Entity traceEntity = p.getTargetEntity(5, false);
+            if (traceEntity != null) return;
+
+            ItemStack held = p.getInventory().getItemInMainHand();
+            ItemStack off = p.getInventory().getItemInOffHand();
+
+            // 1) Life Circle (tier 2 held, no entity target)
+            if (Bliss.isWieldingGemOrGold(held, "life") && Bliss.getTier(held) == 2
+                    && Bliss.gemNotBroken(held)) {
+                String key = "LifeCircle::" + uuid;
+                if (Bliss.canUsePower(key)) {
+                    int energy = Bliss.getEnergy(held);
+                    long cd = Bliss.isGoldGem(held) || energy > 4 || energy == 4 ? ms(3, 0)
+                            : energy == 3 ? ms(3, 10)
+                            : energy == 2 ? ms(3, 20) : ms(3, 35);
+                    Bliss.blissSetCooldown(key, cd, p);
+                    Bliss.blissSetCooldown("HeartPrecinct::" + uuid, cd, p);
+                    double num = Bliss.isGoldGem(held) || energy > 4 || energy == 4 ? 3.5
+                            : energy == 3 || energy == 2 ? 2.5 : 1.5;
+
+                    p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You used &f\u2764\u2764<##FE04B4>Life Circle"));
+                    Vars.setTemp("-LifeCircleRegen::" + uuid, true);
+                    Vars.setTemp("-LifeCircleRegenRadius::" + uuid, num);
+                    Vars.setTemp("-LifeCircleRegenCenter::" + uuid, p.getLocation());
+                    Vars.setTemp("-LifeCircleActive::" + uuid, true);
+                    CIRCLE_OWNERS.add(uuid);
+                    Vars.setTemp("-LifeCircleActiveRadius::" + uuid, num);
+                    Vars.setTemp("-LifeCircleActiveCenter::" + uuid, p.getLocation());
+                    Vars.setTemp("-Lifeblessed::" + uuid, true);
+
+                    startLifeCircleLoop(p, num);
+                } else {
+                    int m = Bliss.getCooldownMinutes(key);
+                    int s = Bliss.getCooldownSeconds(key);
+                    if (m > 0) {
+                        p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##FF686F>Your &f\u2764\u2764<##FE04B4>Life Circle <##FF686F>ability is on cooldown for <##FE04B4>"
+                                + m + "m " + s + "s"));
+                    } else {
+                        p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##FF686F>Your &f\u2764\u2764<##FE04B4>Life Circle <##FF686F>ability is on cooldown for <##FE04B4>"
+                                + s + "s"));
+                    }
+                }
+                return;
+            }
+
+            // 2) Bonemeal: bare conditions chained — clicked block not terrain AND sneaking
+            if (Bliss.isWieldingGemOrGold(off, "life")
+                    && (Bliss.isGoldGem(off) || Bliss.getEnergy(off) > 1)
+                    && e.getClickedBlock() != null) {
+                Material cm = e.getClickedBlock().getType();
+                boolean notTerrain = cm != Material.GRASS_BLOCK && cm != Material.SAND
+                        && cm != Material.GRAVEL && cm != Material.MOSS_BLOCK;
+                if (notTerrain && p.isSneaking()) {
+                    e.getClickedBlock().applyBoneMeal(BlockFace.UP);
+                }
+            }
+
+            // 3) Vitality Vortex double-click (LifeDBC)
+            if (Bliss.handCheck(held)) {
+                Long last = LIFE_DBC.get(uuid);
+                long now = System.currentTimeMillis();
+                if (last != null && now - last < 200) {
+                    startVortex(p);
+                } else {
+                    LIFE_DBC.put(uuid, now);
+                }
+            }
+        }
+
+        static final Map<UUID, Long> LIFE_DBC = new ConcurrentHashMap<>();
+
+        /** 12-iteration Life Circle pulse: armor repair + circles, ~51t each. */
+        void startLifeCircleLoop(Player p, double num) {
+            UUID uuid = p.getUniqueId();
+            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                int tick = 0;
+
+                @Override
+                public void run() {
+                    if (!Boolean.TRUE.equals(Vars.getTemp("-LifeCircleActive::" + uuid))) {
+                        cancel();
+                        return;
+                    }
+                    int outer = tick / 51;
+                    int sub = tick % 51;
+                    Vars.setTemp("-LifeCircleActiveCenter::" + uuid, p.getLocation());
+                    Vars.setTemp("-LifeCircleRegenCenter::" + uuid, p.getLocation());
+                    if (outer >= 12) {
+                        cancel();
+                        finishLifeCircle(p);
+                        return;
+                    }
+                    if (sub == 0) {
+                        repairArmor(p);
+                        p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,
+                                p.getLocation().add(0, 1, 0), 1, 0.3, 0.4, 0.3, 0);
+                        lifeCircle(num, p.getLocation());
+                    } else if (sub % 5 == 0 && sub / 5 >= 1 && sub / 5 <= 10) {
+                        lifeCircle(num, p.getLocation());
+                    }
+                    tick++;
+                }
+            }, 1L, 1L);
+        }
+
+        static void repairArmor(Player p) {
+            repairOne(p.getInventory().getHelmet());
+            repairOne(p.getInventory().getChestplate());
+            repairOne(p.getInventory().getLeggings());
+            repairOne(p.getInventory().getBoots());
+        }
+
+        static void repairOne(ItemStack armor) {
+            if (armor == null || armor.getType() == Material.AIR) return;
+            Integer dmg = armor.getData(DataComponentTypes.DAMAGE);
+            if (dmg == null || dmg <= 0) return;
+            armor.setData(DataComponentTypes.DAMAGE, dmg - 1);
+        }
+
+        /** Clear previous circle owner's deltas + this owner's state. */
+        void finishLifeCircle(Player p) {
+            UUID puuid = p.getUniqueId();
+            for (Player loop : Bukkit.getOnlinePlayers()) {
+                UUID luuid = loop.getUniqueId();
+                if (Objects.equals(Vars.getTemp("-LifeHealthCircleOwner::" + luuid), puuid.toString())) {
+                    Vars.deleteTemp("-LifeHealthCircleDelta::" + luuid);
+                    Vars.deleteTemp("-LifeHealthCircleOwner::" + luuid);
+                    Vars.deleteTemp("-LifeCircleInsideOwner::" + luuid);
+                    Vars.deleteTemp("-LifeCircleRegen::" + luuid);
+                    Vars.deleteTemp("-Lifeblessed::" + luuid);
+                    lifeRecalculateHealth(loop);
+                }
+            }
+            Vars.deleteTemp("-LifeCircleActive::" + puuid);
+            CIRCLE_OWNERS.remove(puuid);
+            Vars.deleteTemp("-LifeCircleActiveRadius::" + puuid);
+            Vars.deleteTemp("-LifeCircleActiveCenter::" + puuid);
+            Vars.deleteTemp("-LifeCircleRegen::" + puuid);
+            Vars.deleteTemp("-LifeCircleRegenRadius::" + puuid);
+            Vars.deleteTemp("-LifeCircleRegenCenter::" + puuid);
+            Vars.deleteTemp("-Lifeblessed::" + puuid);
+        }
+
+        /* --- Vitality Vortex --- */
+        void startVortex(Player p) {
+            UUID uuid = p.getUniqueId();
+            if (Boolean.TRUE.equals(Vars.getTemp("-LifeVortexCasting::" + uuid))) return;
+            if (!Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "life")) return;
+            if (!Bliss.gemNotBroken(p.getInventory().getItemInOffHand())) return;
+            String key = "Vitality::" + uuid;
+            if (!Bliss.canUsePower(key)) {
+                int m = Bliss.getCooldownMinutes(key);
+                int s = Bliss.getCooldownSeconds(key);
+                if (m > 0) {
+                    p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##FF686F>Your &f\u2764\u2764<##FE04B4>Vitality Vortex <##FF686F>ability is on cooldown for <##FE04B4>"
+                            + m + "m " + s + "s"));
+                } else {
+                    p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##FF686F>Your &f\u2764\u2764<##FE04B4>Vitality Vortex <##FF686F>ability is on cooldown for <##FE04B4>"
+                            + s + "s"));
+                }
+                return;
+            }
+            Vars.setTemp("-LifeVortexCasting::" + uuid, true);
+            Bliss.blissSetCooldown(key, ms(0, 59), p);
+            p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You used &f\u2764\u2764<##FE04B4>Vitality Vortex"));
+            Vars.setTemp("-lifeActive", true);
+            org.bukkit.Location loc = p.getLocation();
+            loc.setX(Math.floor(loc.getX()) + 0.5);
+            loc.setZ(Math.floor(loc.getZ()) + 0.5);
+            double circleRadius = 4;
+            p.setFoodLevel(Math.min(20, p.getFoodLevel() + 6));
+            p.setSaturation(Math.min(20f, p.getSaturation() + 12));
+
+            int frames = 14;
+            int shellsPerBlock = 3;
+            int totalShells = 4 * shellsPerBlock;
+            int scanRadius = 5;
+            org.bukkit.World w = loc.getWorld();
+
+            Map<Integer, List<Block>> stepBlocks = new HashMap<>();
+            Map<String, String> cat = new HashMap<>();
+            Map<String, BlockData> origData = new HashMap<>();
+            List<org.bukkit.Location> waterScan = new ArrayList<>();
+            List<org.bukkit.Location> changed = new ArrayList<>();
+
+            for (int x = -scanRadius; x <= scanRadius; x++) {
+                for (int y = -scanRadius; y <= scanRadius; y++) {
+                    for (int z = -scanRadius; z <= scanRadius; z++) {
+                        Block block = w.getBlockAt(loc.getBlockX() + x, loc.getBlockY() + y, loc.getBlockZ() + z);
+                        org.bukkit.Location candidateLoc = block.getLocation();
+                        double dx = (Math.floor(candidateLoc.getX()) + 0.5) - loc.getX();
+                        double dy = (Math.floor(candidateLoc.getY()) + 0.5) - loc.getY();
+                        double dz = (Math.floor(candidateLoc.getZ()) + 0.5) - loc.getZ();
+                        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                        String blockKey = blockKey(block);
+                        if (distance <= 4) waterScan.add(candidateLoc);
+                        if (block.getType() == Material.AIR) continue;
+                        int shell = (int) Math.ceil(distance * shellsPerBlock);
+                        if (shell < 1) shell = 1;
+                        if (shell > totalShells) continue;
+                        String c = vortexCategorize(block);
+                        if (c.isEmpty()) continue;
+                        cat.put(blockKey, c);
+                        origData.put(blockKey, block.getBlockData());
+                        changed.add(candidateLoc);
+                        int step = (int) Math.ceil((shell * (double) frames) / totalShells);
+                        stepBlocks.computeIfAbsent(step, k -> new ArrayList<>()).add(block);
+                    }
+                }
+            }
+
+            org.bukkit.Location loc2 = loc.clone().add(0, 0.3, 0);
+            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                int frame = 0;
+
+                @Override
+                public void run() {
+                    frame++;
+                    List<Block> blocks = stepBlocks.get(frame);
+                    if (blocks != null) {
+                        for (Block block : blocks) {
+                            String c = cat.get(blockKey(block));
+                            if (c == null) continue;
+                            switch (c) {
+                                case "plant" -> {
+                                    legacySet(block, 2, true);
+                                    block.setType(Material.DEAD_TUBE_CORAL_FAN);
+                                    BlockData data = block.getBlockData();
+                                    if (data instanceof Waterlogged wl) {
+                                        BlockData clone = data.clone();
+                                        ((Waterlogged) clone).setWaterlogged(false);
+                                        block.setBlockData(clone, false);
+                                    }
+                                    p.addPotionEffect(new PotionEffect(
+                                            PotionEffectType.REGENERATION, 20, 1, false, false, true));
+                                }
+                                case "upper" -> block.setType(Material.AIR);
+                                case "leaves" -> {
+                                    legacySet(block, 3, true);
+                                    List<Material> opts = List.of(Material.TUFF,
+                                            Material.DEAD_TUBE_CORAL_BLOCK, Material.DEAD_BUBBLE_CORAL_BLOCK);
+                                    block.setType(opts.get(ThreadLocalRandom.current().nextInt(opts.size())));
+                                    p.addPotionEffect(new PotionEffect(
+                                            PotionEffectType.ABSORPTION, 1800, 1, false, false, true));
+                                }
+                                case "wood" -> {
+                                    legacySet(block, 2, true);
+                                    block.setType(Material.ACACIA_LOG);
+                                    p.addPotionEffect(new PotionEffect(
+                                            PotionEffectType.RESISTANCE, 20, 0, false, false, true));
+                                }
+                                case "terrain" -> {
+                                    Vars.setTemp(FireGemFeature.unbreakableKey(block), true);
+                                    List<Material> opts = List.of(Material.TUFF,
+                                            Material.DEAD_TUBE_CORAL_BLOCK, Material.DEAD_BUBBLE_CORAL_BLOCK,
+                                            Material.DEAD_BRAIN_CORAL_BLOCK, Material.DEAD_FIRE_CORAL_BLOCK,
+                                            Material.DEAD_HORN_CORAL_BLOCK);
+                                    block.setType(opts.get(ThreadLocalRandom.current().nextInt(opts.size())));
+                                }
+                                case "water" -> block.setType(Material.AIR);
+                                default -> { }
+                            }
+                        }
+                    }
+                    double visualRadius = (circleRadius * frame) / frames;
+                    double prevVisual = (circleRadius * (frame - 1.0)) / frames;
+                    lifeVortexDustCircle(prevVisual + (visualRadius - prevVisual) / 3, loc2);
+                    lifeVortexDustCircle(prevVisual + ((visualRadius - prevVisual) * 2) / 3, loc2);
+                    lifeVortexDustCircle(visualRadius, loc2);
+                    if (frame >= frames) {
+                        cancel();
+                        runAfterFrames(p, uuid, loc2, circleRadius, waterScan, changed, origData);
+                    }
+                }
+            }, 1L, 1L);
+        }
+
+        static String blockKey(Block b) {
+            return b.getX() + "," + b.getY() + "," + b.getZ();
+        }
+
+        static void legacySet(Block b, int n, boolean value) {
+            Vars.setTemp("-unbreakable" + n + "::" + FireGemFeature.blockString(b), value);
+        }
+
+        static String vortexCategorize(Block block) {
+            Material m = block.getType();
+            if (m == Material.CORNFLOWER || m == Material.POPPY || m == Material.SUNFLOWER
+                    || m == Material.DANDELION || m == Material.BLUE_ORCHID
+                    || m == Material.SHORT_GRASS || m == Material.TALL_GRASS
+                    || m == Material.FERN || m == Material.LARGE_FERN
+                    || Tag.FLOWERS.isTagged(m)) {
+                String c = "plant";
+                if (block.getBlockData().getAsString().contains("half=upper")) c = "upper";
+                return c;
+            }
+            if (Tag.LEAVES.isTagged(m)) return "leaves";
+            if (Tag.LOGS.isTagged(m) || Tag.PLANKS.isTagged(m)) return "wood";
+            if (m == Material.GRASS_BLOCK || m == Material.STONE || m == Material.DIRT
+                    || m == Material.MUD || Tag.SAND.isTagged(m)
+                    || m == Material.GRAVEL || m == Material.DEEPSLATE) return "terrain";
+            if (m == Material.WATER) return "water";
+            return "";
+        }
+
+        /** Complete circles ×120 (every other), water scan, then restore. */
+        static void runAfterFrames(Player p, UUID uuid, org.bukkit.Location loc2,
+                                   double circleRadius, List<org.bukkit.Location> waterScan,
+                                   List<org.bukkit.Location> changed,
+                                   Map<String, BlockData> origData) {
+            lifeVortexCompleteCircle(circleRadius, loc2);
+            Bukkit.getScheduler().runTaskTimer(plugin, new org.bukkit.scheduler.BukkitRunnable() {
+                int i = 0;
+
+                @Override
+                public void run() {
+                    i++;
+                    if (i % 2 == 0) lifeVortexCompleteCircle(circleRadius, loc2);
+                    if (i >= 120) {
+                        cancel();
+                        // water scan: first water block → air
+                        for (org.bukkit.Location wl : waterScan) {
+                            Block waterBlock = wl.getBlock();
+                            if (waterBlock.getType() == Material.WATER) {
+                                String key = blockKey(waterBlock);
+                                if (!origData.containsKey(key)) {
+                                    origData.put(key, waterBlock.getBlockData());
+                                    changed.add(wl);
+                                }
+                                waterBlock.setType(Material.AIR);
+                                break;
+                            }
+                        }
+                        Vars.setTemp("-lifeActive", false);
+                        for (org.bukkit.Location blockLoc : changed) {
+                            BlockData data = origData.get(blockKey(blockLoc.getBlock()));
+                            if (data != null) blockLoc.getBlock().setBlockData(data, false);
+                            Vars.setTemp(FireGemFeature.unbreakableKey(blockLoc.getBlock()), false);
+                            Vars.deleteTemp("-unbreakable2::" + FireGemFeature.blockString(blockLoc.getBlock()));
+                            Vars.deleteTemp("-unbreakable3::" + FireGemFeature.blockString(blockLoc.getBlock()));
+                        }
+                        Vars.deleteTemp("-lifeActive");
+                        Vars.deleteTemp("-LifeVortexCasting::" + uuid);
+                        Bliss.blissSetCooldown("Vitality::" + uuid, 31_000L, p);
+                    }
+                }
+            }, 2L, 2L);
+        }
+
+        /* --- on damage: circle regen when dealing damage --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onDamageRegen(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+            if (!(e.getDamager() instanceof Player attacker)) return;
+            if (Boolean.TRUE.equals(Vars.getTemp("-LifeCircleRegen::" + attacker.getUniqueId()))) {
+                attacker.addPotionEffect(new PotionEffect(
+                        PotionEffectType.REGENERATION, 40, 1, false, false, true));
+            }
+        }
+
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onDamageHeartLock(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+            if (!(e.getDamager() instanceof Player attacker)) return;
+            if (!(e.getEntity() instanceof Player victim)) return;
+
+            // Heart Lock
+            if (Bliss.isDisabled(attacker)) return;
+            ItemStack held = attacker.getInventory().getItemInMainHand();
+            if (!Bliss.isWieldingGemOrGold(held, "life") || Bliss.getTier(held) != 2) return;
+            if (!Bliss.gemNotBroken(held)) return;
+            UUID vuuid = victim.getUniqueId();
+            if (Boolean.TRUE.equals(Vars.getTemp("-LifeHeartLockActive::" + vuuid))) return;
+            String key = "HeartLock::" + attacker.getUniqueId();
+            if (!Bliss.canUsePower(key)) return;
+            int energy = Bliss.getEnergy(held);
+            if (Bliss.isGoldGem(held) || energy > 4) Bliss.blissSetCooldown(key, ms(2, 0), attacker);
+            else if (energy == 4) Bliss.blissSetCooldown(key, ms(2, 10), attacker);
+            else if (energy == 3) Bliss.blissSetCooldown(key, ms(2, 20), attacker);
+            else if (energy == 2) Bliss.blissSetCooldown(key, ms(2, 30), attacker);
+            else Bliss.blissSetCooldown(key, ms(2, 35), attacker);
+
+            double lockedMax = Math.max(1, victim.getHealth());
+            Vars.setTemp("-LifeHeartLockMax::" + vuuid, lockedMax);
+            Vars.setTemp("-LifeHeartLockActive::" + vuuid, true);
+            LOCK_PLAYERS.add(vuuid);
+            Instant now = Instant.now();
+            Vars.setTemp("-LifeHeartLockAppliedAt::" + vuuid, now);
+            Vars.setTemp("-LifeHeartLockLineAppliedAt::" + vuuid, now);
+            Vars.setTemp("-LifeHeartLockCaster::" + vuuid, attacker.getUniqueId().toString());
+            setMaxHealth(victim, lockedMax);
+            if (victim.getHealth() > lockedMax) victim.setHealth(lockedMax);
+            if (attacker.isOnline()) {
+                if (!victim.isInvisible()) {
+                    attacker.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You used &f\u2665\u2665<##FE04B4>Heart Lock <##B8FFFB>on <##FE04B4>" + victim.getName()));
+                } else {
+                    attacker.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You used &f\u2665\u2665<##FE04B4>Heart Lock <##B8FFFB>on <##FE04B4>&k???"));
+                }
+                if (!attacker.isInvisible()) {
+                    victim.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>Your heart count has been locked for <##FE04B4>20 seconds <##B8FFFB>by <##FE04B4>" + attacker.getName()));
+                } else {
+                    victim.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>Your heart count has been locked for <##FE04B4>20 seconds <##B8FFFB>by <##FE04B4>&k???"));
+                }
+            }
+        }
+
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onDamageUndead(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+            if (!(e.getDamager() instanceof Player attacker)) return;
+            if (Bliss.isDisabled(attacker)) return;
+            ItemStack off = attacker.getInventory().getItemInOffHand();
+            if (!Bliss.isWieldingGemOrGold(off, "life")) return;
+            if (!isUndead(e.getEntity())) return;
+            int energy = Bliss.getEnergy(off);
+            if (energy <= 4) return;
+            e.getEntity().getWorld().spawnParticle(Particle.DUST,
+                    e.getEntity().getLocation().add(0, 1, 0), 10,
+                    0.3, 0.4, 0.3, 0, new Particle.DustOptions(LIFE_PINK, 1f));
+            if (Bliss.getTier(off) == 2) {
+                e.setDamage(e.getDamage() * 2);
+            } else if (Bliss.getGemTier(off) == 1) {
+                e.setDamage(e.getDamage() * 1.5);
+            }
+        }
+
+        static boolean isUndead(Entity entity) {
+            switch (entity.getType()) {
+                case WITHER_SKELETON, WITHER, ZOMBIE, STRAY, HUSK, DROWNED, PHANTOM,
+                     SKELETON, ZOGLIN, ZOMBIE_VILLAGER, ZOMBIFIED_PIGLIN:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onDamageWitherImmunity(EntityDamageEvent e) {
+            if (!(e.getEntity() instanceof Player victim)) return;
+            if (Bliss.isDisabled(victim)) return;
+            if (e.getCause() != EntityDamageEvent.DamageCause.WITHER) return;
+            ItemStack off = victim.getInventory().getItemInOffHand();
+            if (Bliss.isWieldingGemOrGold(off, "life") && Bliss.getEnergy(off) > 3) {
+                e.setCancelled(true);
+                return;
+            }
+            ItemStack held = victim.getInventory().getItemInMainHand();
+            if (Bliss.isWieldingGemOrGold(held, "life") && Bliss.getEnergy(held) > 3) {
+                e.setCancelled(true);
+            }
+        }
+
+        /* --- consume: saturation / golden apple absorption --- */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onConsume(PlayerItemConsumeEvent e) {
+            Player p = e.getPlayer();
+            if (Bliss.isDisabled(p)) return;
+            Material item = e.getItem().getType();
+            boolean golden = item == Material.GOLDEN_APPLE;
+            boolean enchanted = item == Material.ENCHANTED_GOLDEN_APPLE;
+            ItemStack off = p.getInventory().getItemInOffHand();
+            boolean gem = Bliss.isWieldingGemOrGold(off, "life")
+                    && (Bliss.isGoldGem(off) || Bliss.getEnergy(off) > 2);
+            if (!gem) return;
+
+            if (!golden && !enchanted) {
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (Bliss.getGemTier(off) == 1) {
+                        p.setSaturation(p.getSaturation() + p.getSaturation() / 2f);
+                    }
+                    if (Bliss.getTier(off) == 2) {
+                        p.setSaturation(p.getSaturation() + p.getSaturation());
+                    }
+                }, 1L);
+                return;
+            }
+            if (golden) {
+                p.removePotionEffect(PotionEffectType.ABSORPTION);
+                p.addPotionEffect(new PotionEffect(
+                        PotionEffectType.ABSORPTION, 60 * 20, 1, false, false, true));
+                Bukkit.getScheduler().runTaskLater(plugin, () -> p.setSaturation(20f), 1L);
+            } else {
+                p.removePotionEffect(PotionEffectType.ABSORPTION);
+                p.addPotionEffect(new PotionEffect(
+                        PotionEffectType.ABSORPTION, 60 * 20, 4, false, false, true));
+                Bukkit.getScheduler().runTaskLater(plugin, () -> p.setSaturation(20f), 1L);
+            }
+        }
+    }
+}

@@ -1,0 +1,14 @@
+# BlissMP messages — override any string here without touching code.
+prefix: "&8[&dBliss&8] &r"
+
+generic:
+  no-permission: "&cYou don't have permission to do that."
+  players-only: "&cOnly players can use this command."
+  unknown-subcommand: "&cUnknown subcommand."
+
+motd:
+  line-1: "<gradient:#E43A96:#FF81C5>ʙʟɪѕѕ ѕᴍ</gradient><gradient:#FF81C5:#FFFFFF>ᴘ →</gradient><gradient:#FFFFFF:#FF93E2> </gradient><gradient:#FF93E2:#FF93E2>ᴄʜᴀᴘᴛᴇʀ 3</gradient>"
+  line-2: "<gradient:#64F5E3:#8EC6F3>ʀᴇɴʏᴏᴡʜɪ</gradient><gradient:#8EC6F3:#C9E4DE>ʟᴇ ʏᴏᴜ ᴄᴀɴ</gradient>"
+
+crafting:
+  mace-blocked: "<##FF686F>❌ <##C7C7C7>You cannot craft this item!"

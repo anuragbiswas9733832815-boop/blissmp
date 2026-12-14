@@ -1,0 +1,1732 @@
+package com.blissmp.features.gems;
+
+import com.blissmp.BlissMP;
+import com.blissmp.Feature;
+import com.blissmp.commands.CommandManager;
+import com.blissmp.features.ActionBarsFeature;
+import com.blissmp.features.events.AdvancementsFeature;
+import com.blissmp.features.particles.LineParticlesFeature;
+import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
+import com.blissmp.utils.Text;
+import net.kyori.adventure.bossbar.BossBar;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Conversion of {@code Gems/strength.sk} — the Strength gem: the Bounty
+ * Hunter (target picker → hopper deposit of the target's items → timed
+ * trail + proximity alert action bars), Frailer (weakening + draining
+ * boss bar + {@code strengthLine}), Nullify (AOE potion strip with a
+ * per-caster drain bar and potion-use lockout), Chad Strength (solo/group
+ * crit amplifier with smoke patterns), and the Bloodthorns low-health
+ * damage bonus.
+ *
+ * <p>Skript quirks kept: the skull fill opens one player per tick; the
+ * deposit hopper validates heads (owner) and named items on close and on
+ * every click/drag; {@code strength.cooldown4.*} is written although
+ * nothing reads it; the Frailer bar drains0.25%/tick for400 ticks and
+ * snaps the victim's armor base to0 when it expires; the group-Chad
+ * counter is never incremented (always smoke); {@code hit is critical}
+ * has no Bukkit equivalent and is a no-op — the counter arithmetic still
+ * runs.</p>
+ */
+public final class StrengthFeature implements Feature {
+
+    private static final String GUI_TARGET = "&8Select Target";
+    private static final String GUI_DEPOSIT =
+            "&8Place Items Belonging To Target";
+
+    private Listener listener;
+    private BukkitTask chadTask;
+
+    /** GUI states — the Skript temps, alive until close/quit. */
+    private final Map<UUID, Inventory> targetGuis = new ConcurrentHashMap<>();
+
+    @Override
+    public String name() {
+        return "Gems/strength.sk";
+    }
+
+    @Override
+    public void enable(BlissMP plugin) {
+        listener = new StrengthListener();
+        plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        plugin.getCommands().register(testBountyHandler(), "testbounty");
+        plugin.getCommands().register(checkTargetHandler(), "checktarget");
+        plugin.getCommands().register(checkCounterHandler(), "checkcounter");
+
+        // every tick — Chad Strength smoke/dust patterns
+        chadTask = plugin.getServer().getScheduler().runTaskTimer(
+                plugin, this::tickChad, 1L, 1L);
+    }
+
+    @Override
+    public void disable() {
+        if (chadTask != null) {
+            chadTask.cancel();
+            chadTask = null;
+        }
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // helpers
+    // ------------------------------------------------------------------
+
+    private static String uuidKey(Player player) {
+        return player.getUniqueId().toString();
+    }
+
+    private static void send(Player player, String legacy) {
+        player.sendMessage(Text.mm(legacy));
+    }
+
+    private static void actionbar(Player player, String legacy) {
+        player.sendActionBar(Text.mm(legacy));
+    }
+
+    private static boolean isTrue(Object v) {
+        return Boolean.TRUE.equals(v);
+    }
+
+    private static int energyOf(ItemStack item) {
+        Integer value = Bliss.getEnergy(item);
+        return value == null ? 0 : value;
+    }
+
+    private static long nowSeconds() {
+        return System.currentTimeMillis() / 1000L;
+    }
+
+    private static void sound(Player player, String key, float volume,
+                              float pitch) {
+        player.playSound(player.getLocation(), key, volume, pitch);
+    }
+
+    private static Color redDust() {
+        return Color.fromRGB(241, 3, 3);
+    }
+
+    private static void drawDust(Location at, double ox, double oy,
+                                 double oz, int count, Player forWhom) {
+        Particle.DustOptions dust = new Particle.DustOptions(redDust(), 1);
+        if (forWhom != null) {
+            forWhom.spawnParticle(Particle.DUST, at, count, ox, oy, oz, 0,
+                    dust);
+        } else {
+            at.getWorld().spawnParticle(Particle.DUST, at, count,
+                    ox, oy, oz, 0, dust);
+        }
+    }
+
+    private static void drawSmoke(Location at, double ox, double oy,
+                                  double oz, Player forWhom) {
+        if (forWhom != null) {
+            forWhom.spawnParticle(Particle.SMOKE, at, 1, ox, oy, oz, 0);
+        } else {
+            at.getWorld().spawnParticle(Particle.SMOKE, at, 1,
+                    ox, oy, oz, 0);
+        }
+    }
+
+    /** Skript {@code X belongs to player} (non-head items). */
+    private static boolean belongsTo(ItemStack item, Player target) {
+        if (item == null || item.getType().isAir()) {
+            return false;
+        }
+        if (item.hasItemMeta()
+                && item.getItemMeta().displayName() != null) {
+            return Text.plain(item.getItemMeta().displayName())
+                    .contains(target.getName());
+        }
+        return false;
+    }
+
+    /** Skull owner of a player head, or null. */
+    private static String headOwner(ItemStack item) {
+        if (item == null || item.getType() != Material.PLAYER_HEAD
+                || !item.hasItemMeta()) {
+            return null;
+        }
+        if (item.getItemMeta() instanceof SkullMeta skull) {
+            return skull.getOwner();
+        }
+        return null;
+    }
+
+    private static boolean isHead(ItemStack item) {
+        return item != null && item.getType() == Material.PLAYER_HEAD;
+    }
+
+    /** {@code skull of player} for GUI slots / death drops. */
+    private static ItemStack skullOf(Player player) {
+        ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
+        ItemMeta meta = skull.getItemMeta();
+        if (meta instanceof SkullMeta skullMeta) {
+            skullMeta.setOwnerProfile(Bukkit.createProfile(
+                    player.getUniqueId(), player.getName()));
+            skull.setItemMeta(skullMeta);
+        }
+        return skull;
+    }
+
+    /** {@code removePots(v, length)} — strip, wait, restore. */
+    private static void removePots(Player victim, long millis) {
+        List<PotionEffect> effects = new ArrayList<>(
+                victim.getActivePotionEffects());
+        victim.clearActivePotionEffects();
+        Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
+            if (victim.isOnline()) {
+                for (PotionEffect effect : effects) {
+                    victim.addPotionEffect(effect);
+                }
+            }
+        }, millis / 50L);
+    }
+
+    // ------------------------------------------------------------------
+    // bounty system
+    // ------------------------------------------------------------------
+
+    /** Open the target picker (one skull per tick, like Skript). */
+    private void openTargetPicker(Player player) {
+        Inventory gui = Bukkit.createInventory(null, 54,
+                Text.mm(GUI_TARGET));
+        targetGuis.put(player.getUniqueId(), gui);
+        List<Player> others = new ArrayList<>();
+        for (Player loop : Bukkit.getOnlinePlayers()) {
+            if (!loop.equals(player)) {
+                others.add(loop);
+            }
+        }
+        final int[] index = {0};
+        final BukkitTask[] task = new BukkitTask[1];
+        task[0] = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(),
+                () -> {
+                    if (index[0] >= others.size()) {
+                        task[0].cancel();
+                        player.openInventory(gui);
+                        return;
+                    }
+                    Player loop = others.get(index[0]++);
+                    ItemStack skull = skullOf(loop);
+                    ItemMeta meta = skull.getItemMeta();
+                    if (meta != null) {
+                        meta.displayName(Text.mm(loop.getName()));
+                        skull.setItemMeta(meta);
+                    }
+                    gui.setItem(index[0] - 1, skull);
+                }, 1L, 1L);
+    }
+
+    /**
+     * {@code BountyHunter(p1, p2)} — the red trail along the line of
+     * sight (called from bliss.sk's tick driver).
+     */
+    public static void bountyHunter(Player p1, Player p2) {
+        if (!p2.isOnline()) {
+            return;
+        }
+        Vector v = p2.getEyeLocation().toVector()
+                .subtract(p1.getEyeLocation().toVector());
+        if (v.lengthSquared() == 0) {
+            return;
+        }
+        v.normalize().multiply(0.4);
+        Location loc = p1.getEyeLocation().add(0, -0.7, 0);
+        int steps = (int) Math.floor(
+                loc.distance(p2.getLocation()) / 0.4);
+        if (steps > 16) {
+            steps = 16;
+        }
+        List<Object> trusted = Vars.getTempList(
+                "-StrengthBountyTrusted::" + uuidKey(p1) + "::*");
+        for (int i = 0; i < steps; i++) {
+            if (trusted != null) {
+                for (Object entry : trusted) {
+                    if (entry instanceof Player trustedPlayer
+                            && trustedPlayer.isOnline()) {
+                        trustedPlayer.spawnParticle(Particle.DUST, loc, 3,
+                                0, 0, 0, 0,
+                                new Particle.DustOptions(redDust(), 1));
+                    }
+                }
+            }
+            p1.spawnParticle(Particle.DUST, loc, 2, 0, 0, 0, 0,
+                    new Particle.DustOptions(redDust(), 1));
+            loc.add(v);
+        }
+    }
+
+    /** {@code StrengthBountyRefreshVictimAlert(t)} */
+    public static void refreshVictimAlert(Player target) {
+        UUID targetUuid = target.getUniqueId();
+        Vars.deleteTemp("-StrengthBountyWatchedMessage::" + targetUuid);
+        Vars.deleteTemp("-StrengthBountyVictimOf::" + targetUuid);
+        if (!target.isOnline()) {
+            return;
+        }
+        List<Object> hunters = Vars.getTempList(
+                "-StrengthBountyActivePlayers::*");
+        if (hunters != null) {
+            for (Object entry : hunters) {
+                if (!(entry instanceof Player hunter)
+                        || !hunter.isOnline()) {
+                    continue;
+                }
+                UUID hunterUuid = hunter.getUniqueId();
+                if (!isTrue(Vars.getTemp(
+                        "-StrengthBountyActive::" + hunterUuid))) {
+                    continue;
+                }
+                if (!isTrue(Vars.getTemp(
+                        "-StrengthBountyRangeAlert::" + hunterUuid))) {
+                    continue;
+                }
+                Object tplayer = Vars.getTemp(
+                        "-Tplayer::" + hunterUuid);
+                if (!(tplayer instanceof Player tracked)
+                        || !tracked.equals(target)) {
+                    continue;
+                }
+                if (!hunter.getWorld().equals(target.getWorld())) {
+                    continue;
+                }
+                if (hunter.getLocation().distance(
+                        target.getLocation()) <= 100) {
+                    Vars.setTemp("-StrengthBountyWatchedMessage::"
+                            + targetUuid,
+                            "<##F10303>You feel like your being "
+                                    + "watched...");
+                    Vars.setTemp("-StrengthBountyVictimOf::"
+                            + targetUuid, hunter);
+                    break;
+                }
+            }
+        }
+        if (Vars.isTempSet(
+                "-StrengthBountyWatchedMessage::" + targetUuid)) {
+            ActionBarsFeature.refreshPlayer(target);
+        } else {
+            actionbar(target, "");
+            ActionBarsFeature.refreshPlayer(target);
+        }
+    }
+
+    /** {@code StrengthBountyUpdateRange(h, t)} */
+    public static void updateRange(Player hunter, Player target) {
+        UUID hunterUuid = hunter.getUniqueId();
+        boolean inRange = false;
+        if (hunter.getWorld().equals(target.getWorld())
+                && hunter.getLocation().distance(target.getLocation())
+                <= 100) {
+            inRange = true;
+        }
+        if (inRange) {
+            boolean entered = false;
+            if (!isTrue(Vars.getTemp(
+                    "-StrengthBountyRangeAlert::" + hunterUuid))) {
+                Vars.setTemp("-StrengthBountyRangeAlert::" + hunterUuid,
+                        true);
+                entered = true;
+            }
+            if (!Vars.isTempSet(
+                    "-StrengthBountyNearbyMessage::" + hunterUuid)) {
+                Vars.setTemp("-StrengthBountyNearbyMessage::" + hunterUuid,
+                        "<##F10303>You feel your victim is nearby...");
+                entered = true;
+            }
+            if (entered) {
+                ActionBarsFeature.refreshPlayer(hunter);
+                refreshVictimAlert(target);
+            }
+        } else {
+            if (Vars.isTempSet(
+                    "-StrengthBountyRangeAlert::" + hunterUuid)) {
+                Vars.deleteTemp(
+                        "-StrengthBountyRangeAlert::" + hunterUuid);
+                Vars.deleteTemp(
+                        "-StrengthBountyNearbyMessage::" + hunterUuid);
+                actionbar(hunter, "");
+                ActionBarsFeature.refreshPlayer(hunter);
+                refreshVictimAlert(target);
+            }
+        }
+    }
+
+    /** {@code StrengthStopBounty(p)} */
+    public static void stopBounty(Player hunter) {
+        UUID uuid = hunter.getUniqueId();
+        Object targetObj = Vars.getTemp("-Tplayer::" + uuid);
+        if (targetObj instanceof Player target) {
+            Vars.deleteTemp("-played::" + target.getUniqueId());
+        }
+        Vars.deleteTemp("-StrengthBountyActive::" + uuid);
+        Vars.deleteTemp("-StrengthBountyExpire::" + uuid);
+        Vars.deleteTemp("-BountyCounter::" + uuid);
+        Vars.deleteTemp("-StrengthBountyActivePlayers::" + uuid);
+        Vars.deleteTemp("-StrengthBountyTrusted::" + uuid + "::*");
+        Vars.deleteTemp("-StrengthBountyActionbarTick::" + uuid);
+        Vars.deleteTemp("-StrengthBountyRangeAlert::" + uuid);
+        Vars.deleteTemp("-StrengthBountyNearbyMessage::" + uuid);
+        Vars.deleteTemp("-T::" + uuid);
+        Vars.deleteTemp("-Tplayer::" + uuid);
+        if (hunter.isOnline()) {
+            actionbar(hunter, "");
+            ActionBarsFeature.refreshPlayer(hunter);
+        }
+        if (targetObj instanceof Player target) {
+            refreshVictimAlert(target);
+        }
+    }
+
+    /**
+     * {@code BountyHunterThing(p)} — the per-tick bounty driver; bliss.sk
+     * (unconverted) calls this every tick.
+     */
+    public static void bountyHunterThing(Player p) {
+        UUID uuid = p.getUniqueId();
+        if (!Vars.isTempSet(
+                "-StrengthBountyActivePlayers::" + uuid)) {
+            return;
+        }
+        Player hunter = p;
+        Object targetObj = Vars.getTemp("-Tplayer::" + uuid);
+        if (!(targetObj instanceof Player target)) {
+            stopBounty(hunter);
+            return;
+        }
+        if (!hunter.isOnline()) {
+            stopBounty(hunter);
+            return;
+        }
+        if (!target.isOnline()) {
+            stopBounty(hunter);
+            return;
+        }
+        Object expireObj = Vars.getTemp("-StrengthBountyExpire::" + uuid);
+        if (!(expireObj instanceof Number expire)) {
+            stopBounty(hunter);
+            return;
+        }
+        if (expire.longValue() <= nowSeconds()) {
+            stopBounty(hunter);
+            return;
+        }
+        if (hunter.getWorld().equals(target.getWorld())) {
+            if (hunter.getLocation().distance(target.getLocation())
+                    <= 16) {
+                stopBounty(hunter);
+                Bliss.blissSetCooldown("Bounty::" + uuid,
+                        6 * 60_000L + 30_000L, hunter);
+            } else {
+                updateRange(hunter, target);
+                bountyHunter(hunter, target);
+            }
+        } else {
+            updateRange(hunter, target);
+        }
+    }
+
+    /** The deposit hopper close-processing (Skript on inventory close). */
+    private void processDepositClose(Player player, Inventory inventory) {
+        UUID uuid = player.getUniqueId();
+        Object targetObj = Vars.getTemp("-Tplayer::" + uuid);
+        if (!(targetObj instanceof Player target)) {
+            return;
+        }
+        double duration = 0;
+        for (int slot = 0; slot < 5; slot++) {
+            ItemStack stored = inventory.getItem(slot);
+            if (stored == null || stored.getType().isAir()) {
+                continue;
+            }
+            if (isHead(stored)) {
+                if (stored.getAmount() > 1) {
+                    player.getInventory().addItem(stored.clone());
+                    inventory.setItem(slot, null);
+                    actionbar(player, "<##F10303>Player heads must be "
+                            + "placed one at a time. The stack was "
+                            + "returned.");
+                } else {
+                    String owner = headOwner(stored);
+                    if (owner != null && owner.equals(target.getName())) {
+                        duration += 30 * stored.getAmount();
+                    } else {
+                        player.getInventory().addItem(stored.clone());
+                        inventory.setItem(slot, null);
+                        actionbar(player, "<##F10303>That item does not "
+                                + "belong to the selected target. The "
+                                + "item was returned.");
+                    }
+                }
+            } else {
+                if (belongsTo(stored, target)) {
+                    duration += 30 * stored.getAmount();
+                } else {
+                    player.getInventory().addItem(stored.clone());
+                    inventory.setItem(slot, null);
+                    actionbar(player, "<##F10303>That item does not "
+                            + "belong to the selected target. The item "
+                            + "was returned.");
+                }
+            }
+        }
+        Vars.setTemp("-BountyCounter::" + uuid, duration);
+        if (duration <= 0) {
+            actionbar(player,
+                    "<##F10303>🔮 &cInsufficient amount of valid "
+                            + "items.");
+            Vars.deleteTemp("-T::" + uuid);
+            Vars.deleteTemp("-Tplayer::" + uuid);
+            return;
+        }
+        send(player, "<##F10303>🔮 <##B8FFFB>Activated "
+                + "<##F10303>Bounty Hunter");
+        actionbar(player, "<##F10303>🔮 &cActivated "
+                + "<##F10303>Bounty Hunter <##F10303>("
+                + (long) duration + "s)");
+        Bliss.blissSetCooldown("Bounty::" + uuid,
+                6 * 60_000L + 30_000L, player);
+        sound(player, "entity.warden.heartbeat", 4.0f, 1.0f);
+        sound(player, "block.bell.use", 10.0f, 0.8f);
+        sound(player, "block.bell.use", 10.0f, 0.8f);
+        sound(player, "ambient.cave", 8.0f, 0.8f);
+        Vars.set("strength.cooldown4." + player.getName(), true);
+        Vars.set("StrengthMin4." + player.getName(), 3);
+        Vars.set("StrengthSec4." + player.getName(), 0);
+        Vars.setTemp("-StrengthBountyActive::" + uuid, true);
+        Vars.setTemp("-StrengthBountyExpire::" + uuid,
+                nowSeconds() + (long) duration);
+        Vars.setTemp("-StrengthBountyActivePlayers::" + uuid, player);
+        Vars.deleteTemp("-StrengthBountyTrusted::" + uuid + "::*");
+        List<Object> trusted = new ArrayList<>();
+        for (Player loop : Bukkit.getOnlinePlayers()) {
+            if (!loop.equals(player) && Bliss.isTrusted(player, loop)) {
+                trusted.add(loop);
+            }
+        }
+        Vars.setTemp("-StrengthBountyTrusted::" + uuid + "::*", trusted);
+        AdvancementsFeature.addProgress(player, "bliss/track", 1);
+        Vars.deleteTemp("-T::" + uuid);
+    }
+
+    // ------------------------------------------------------------------
+    // Frailer
+    // ------------------------------------------------------------------
+
+    private void applyFrailer(Player attacker, Player victim) {
+        String aUuid = uuidKey(attacker);
+        String vUuid = uuidKey(victim);
+        if (!Bliss.isTrusted(attacker, victim)) {
+            if (!Bliss.canUsePower("Frailer::" + aUuid)) {
+                String fr = Bliss.getActionBarCooldown(
+                        "Frailer::" + aUuid);
+                send(attacker, "<##F10303>🔮 &cYour &f🤺"
+                        + "<##F10303>Frailer &cskill is on cooldown for "
+                        + "<##F10303>" + fr);
+                return;
+            }
+            ItemStack held = attacker.getInventory()
+                    .getItemInMainHand();
+            if (!Bliss.gemNotBroken(held)) {
+                return;
+            }
+            if (!attacker.isInvisible()) {
+                send(victim, "<##F10303>🔮 <##B8FFFB>You have been "
+                        + "affected with &f🤺<##F10303>Frailer "
+                        + "<##B8FFFB>by <##F10303>"
+                        + attacker.getName());
+            } else {
+                send(victim, "<##F10303>🔮 <##B8FFFB>You have been "
+                        + "affected with &f🤺<##F10303>Frailer "
+                        + "<##B8FFFB>by <##F10303>&k???");
+            }
+            if (!victim.isInvisible()) {
+                send(attacker, "<##F10303>🔮 <##B8FFFB>You have "
+                        + "activated &f🤺<##F10303>Frailer "
+                        + "<##B8FFFB>skill on <##F10303>"
+                        + victim.getName());
+            } else {
+                send(attacker, "<##F10303>🔮 <##B8FFFB>You have "
+                        + "activated &f🤺<##F10303>Frailer "
+                        + "<##B8FFFB>skill on <##F10303>&k???");
+            }
+            victim.addPotionEffect(new PotionEffect(
+                    PotionEffectType.WEAKNESS, 20 * 20, 0));
+            int energy = energyOf(held);
+            long ms;
+            if (Bliss.isGoldGem(held) || energy > 4) {
+                ms = 90_000;
+            } else if (energy == 4) {
+                ms = 95_000;
+            } else if (energy == 3) {
+                ms = 100_000;
+            } else if (energy == 2) {
+                ms = 105_000;
+            } else {
+                ms = 110_000;
+            }
+            Bliss.blissSetCooldown("Frailer::" + aUuid, ms, attacker);
+            Vars.setTemp("-StrengthLine::" + aUuid + "::" + vUuid, true);
+            Vars.setTemp("-StrengthFrailerActive::" + vUuid + "::"
+                    + aUuid, attacker);
+            BossBar bar = BossBar.bossBar(Text.mm("Frailer"), 1f,
+                    BossBar.Color.RED, BossBar.Overlay.PROGRESS);
+            Vars.setTemp("-frailerbar::Attacker::" + aUuid + "::Victim::"
+                    + vUuid, bar);
+            victim.showBossBar(bar);
+            bar.progress(1f);
+            LineParticlesFeature.strengthLine(attacker, victim);
+            Vars.setTemp("-strengthLine::" + vUuid, true);
+            org.bukkit.attribute.AttributeInstance armor =
+                    victim.getAttribute(Attribute.ARMOR);
+            if (armor != null) {
+                armor.setBaseValue(armor.getBaseValue() - 3);
+            }
+            //400-tick drain —0.25%/tick; line flag clears at iteration60
+            final int[] iteration = {0};
+            final BukkitTask[] task = new BukkitTask[1];
+            task[0] = Bukkit.getScheduler().runTaskTimer(
+                    BlissMP.getInstance(), () -> {
+                        iteration[0]++;
+                        bar.progress((float) Math.max(0,
+                                (bar.progress() * 100f - 0.25) / 100f));
+                        if (bar.progress() * 100f < 1) {
+                            victim.hideBossBar(bar);
+                            Vars.deleteTemp(
+                                    "-frailerbar::Attacker::" + aUuid
+                                            + "::Victim::" + vUuid);
+                            org.bukkit.attribute.AttributeInstance arm =
+                                    victim.getAttribute(
+                                            Attribute.ARMOR);
+                            if (arm != null) {
+                                arm.setBaseValue(0);
+                            }
+                        }
+                        if (iteration[0] == 60) {
+                            Vars.setTemp("-StrengthLine::" + aUuid
+                                    + "::" + vUuid, false);
+                        }
+                        if (iteration[0] >= 400) {
+                            task[0].cancel();
+                        }
+                    }, 0L, 1L);
+            Vars.deleteTemp("-StrengthFrailerActive::" + vUuid + "::"
+                    + aUuid);
+        } else {
+            send(attacker, "<##FFD773>🔮 <##FFE4AB>You cannot cast "
+                    + "negative skills on allies!");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Nullify
+    // ------------------------------------------------------------------
+
+    private void castNullify(Player player, double num) {
+        Location loc = player.getLocation();
+        double[] rad = {0.5};
+        int rounds = (int) (num + num);
+        final int[] round = {0};
+        final BukkitTask[] circleTask = new BukkitTask[1];
+        circleTask[0] = Bukkit.getScheduler().runTaskTimer(
+                BlissMP.getInstance(), () -> {
+                    if (round[0] >= rounds) {
+                        circleTask[0].cancel();
+                        strengthCircleLast(rad[0], loc);
+                        Bukkit.getScheduler().runTask(
+                                BlissMP.getInstance(),
+                                () -> applyNullify(player, num, loc));
+                        return;
+                    }
+                    round[0]++;
+                    strengthCircle(rad[0], loc);
+                    rad[0] += 0.5;
+                }, 0L, 1L);
+    }
+
+    private void applyNullify(Player player, double num, Location loc) {
+        for (Entity loop : player.getWorld().getNearbyEntities(
+                loc, num, num, num)) {
+            if (loop.equals(player)) {
+                continue;
+            }
+            if (!(loop instanceof Player victim)) {
+                continue;
+            }
+            if (Bliss.isTrusted(player, victim)) {
+                continue;
+            }
+            String perfUuid = uuidKey(victim);
+            if (!player.isInvisible()) {
+                send(victim, "<##F10303>🔮 <##B8FFFB>You have been "
+                        + "affected with &f🤺<##F10303>Nullify "
+                        + "<##B8FFFB>by <##F10303>" + player.getName());
+            } else {
+                send(victim, "<##F10303>🔮 <##B8FFFB>You have been "
+                        + "affected with &f🤺<##F10303>Nullify "
+                        + "<##B8FFFB>by <##F10303>&k???");
+            }
+            removePots(victim, 20_000);
+            Vars.setTemp("-Nulify::" + perfUuid, true);
+            String barKey = "-Nullify::Bar::" + uuidKey(player);
+            BossBar bar = (BossBar) Vars.getTemp(barKey);
+            if (bar == null) {
+                bar = BossBar.bossBar(Text.mm("Nullify"), 1f,
+                        BossBar.Color.RED, BossBar.Overlay.PROGRESS);
+                Vars.setTemp(barKey, bar);
+            }
+            bar.progress(1f);
+            victim.showBossBar(bar);
+            //600-tick drain of the shared bar — one chain per victim
+            final BossBar sharedBar = bar;
+            final Player victimFinal = victim;
+            final String nulifyUuid = perfUuid;
+            final int[] tick = {0};
+            final BukkitTask[] task = new BukkitTask[1];
+            task[0] = Bukkit.getScheduler().runTaskTimer(
+                    BlissMP.getInstance(), () -> {
+                        tick[0]++;
+                        sharedBar.progress((float) Math.max(0,
+                                (sharedBar.progress() * 100f - 0.167)
+                                        / 100f));
+                        if (tick[0] >= 600) {
+                            task[0].cancel();
+                            victimFinal.hideBossBar(sharedBar);
+                            Vars.setTemp("-Nulify::" + nulifyUuid,
+                                    false);
+                        }
+                    }, 1L, 1L);
+        }
+    }
+
+    /** {@code StrengthCircle(s, p)} — per particlelvl ring. */
+    private static void strengthCircle(double s, Location p) {
+        Location pl = p.clone();
+        double circumference = 2 * Math.PI * s;
+        int defaultCount = (int) Math.floor(circumference / 0.1);
+        int lessCount = (int) Math.floor(circumference / 0.15);
+        int fewCount = (int) Math.floor(circumference / 0.5);
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            Object level = Vars.get("particlelvl::"
+                    + viewer.getUniqueId());
+            String lvl = level == null ? "" : String.valueOf(level);
+            int count;
+            boolean withSmoke;
+            switch (lvl) {
+                case "default" -> {
+                    count = defaultCount;
+                    withSmoke = true;
+                }
+                case "less" -> {
+                    count = lessCount;
+                    withSmoke = false;
+                }
+                case "none" -> {
+                    count = fewCount;
+                    withSmoke = false;
+                }
+                default -> {
+                    continue;
+                }
+            }
+            for (int n = 1; n <= count; n++) {
+                double angle = n * 360.0 / count;
+                Vector v = spherical(s, angle, 0);
+                Location at = pl.clone().add(v);
+                viewer.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0,
+                        new Particle.DustOptions(redDust(), 1));
+                if (withSmoke) {
+                    viewer.spawnParticle(Particle.SMOKE, at, 1,
+                            0, 0, 0, 0);
+                }
+            }
+        }
+    }
+
+    private static void strengthCircleLast(double s, Location p) {
+        final int[] round = {0};
+        final BukkitTask[] task = new BukkitTask[1];
+        task[0] = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(),
+                () -> {
+                    if (round[0] >= 7) {
+                        task[0].cancel();
+                        return;
+                    }
+                    round[0]++;
+                    strengthCircle(s, p);
+                }, 0L, 6L);
+    }
+
+    /** {@code StrengthCircleEXP} — the Chad group ring. */
+    private static void strengthCircleExp(double s, Location p) {
+        Location pl = p.clone();
+        double circumference = 2 * Math.PI * s;
+        int numParticles = (int) Math.floor(circumference / 0.1);
+        for (int n = 1; n <= numParticles; n++) {
+            double angle = n * 360.0 / numParticles;
+            Vector v = spherical(s, angle, 0);
+            Location at = pl.clone().add(v);
+            at.getWorld().spawnParticle(Particle.DUST, at, 1,
+                    0, 0, 0, 0, new Particle.DustOptions(redDust(), 1));
+            at.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, at, 1,
+                    0, 0, 0, 0);
+        }
+    }
+
+    private static void strengthCircleLastExp(double s, Location p) {
+        final int[] round = {0};
+        final BukkitTask[] task = new BukkitTask[1];
+        task[0] = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(),
+                () -> {
+                    if (round[0] >= 7) {
+                        task[0].cancel();
+                        return;
+                    }
+                    round[0]++;
+                    strengthCircleExp(s, p);
+                }, 0L, 6L);
+    }
+
+    /** Skript {@code spherical vector with radius, yaw, pitch0}. */
+    private static Vector spherical(double radius, double yawDeg,
+                                    double pitchDeg) {
+        double theta = Math.toRadians(yawDeg > 270
+                ? yawDeg - 270 : yawDeg + 90);
+        double phi = Math.toRadians(pitchDeg + 90);
+        double sinPhi = Math.sin(phi);
+        return new Vector(radius * sinPhi * Math.cos(theta),
+                radius * Math.cos(phi),
+                radius * sinPhi * Math.sin(theta));
+    }
+
+    // ------------------------------------------------------------------
+    // Chad Strength
+    // ------------------------------------------------------------------
+
+    private void activateChad(Player player) {
+        String uuid = uuidKey(player);
+        ItemStack held = player.getInventory().getItemInMainHand();
+        send(player, "<##F10303>🔮 <##B8FFFB>You have activated "
+                + "&f⚔<##F10303>Chad Strength");
+        int energy = energyOf(held);
+        long ms;
+        if (Bliss.isGoldGem(held) || energy > 4) {
+            ms = 150_000;
+        } else if (energy == 4) {
+            ms = 155_000;
+        } else if (energy == 3) {
+            ms = 160_000;
+        } else if (energy == 2) {
+            ms = 165_000;
+        } else {
+            ms = 170_000;
+        }
+        Bliss.blissSetCooldown("ChadStrength::" + uuid, ms, player);
+        Location above = player.getLocation().clone().add(0, 1, 0);
+        above.getWorld().spawnParticle(Particle.DUST, above, 5,
+                0.3, 0.4, 0.3, 0,
+                new Particle.DustOptions(redDust(), 1));
+        above.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, above, 5,
+                0.3, 0.4, 0.3, 0);
+        Vars.setTemp("-ChadCounter::" + uuid, 0);
+        Vars.setTemp("-ChadActive::" + uuid, true);
+        Vars.setTemp("-StrengthChadActivePlayers::" + uuid, player);
+        Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
+            Vars.deleteTemp("-ChadActive::" + uuid);
+            Vars.deleteTemp("-ChadCounter::" + uuid);
+            Vars.deleteTemp("-StrengthChadActivePlayers::" + uuid);
+        }, 60L * 20L);
+    }
+
+    private void activateChadGroup(Player player) {
+        String uuid = uuidKey(player);
+        ItemStack held = player.getInventory().getItemInMainHand();
+        Vars.deleteTemp("-ChadCounter::" + uuid);
+        Vars.setTemp("-ChadActive2::" + uuid, true);
+        Vars.setTemp("-ChadCounter2::" + uuid, 0);
+        Vars.setTemp("-StrengthChadActivePlayers2::" + uuid, player);
+        Vars.setTemp("-StrengthChadGroupPlayers::" + uuid + "::" + uuid,
+                player);
+        send(player, "<##F10303>🔮 <##B8FFFB>You have used group "
+                + "&f⚔<##F10303>Chad Strength &7(radius 2)");
+        int energy = energyOf(held);
+        long ms;
+        if (Bliss.isGoldGem(held) || energy > 4) {
+            ms = 150_000;
+        } else if (energy == 4) {
+            ms = 155_000;
+        } else if (energy == 3) {
+            ms = 160_000;
+        } else if (energy == 2) {
+            ms = 165_000;
+        } else {
+            ms = 170_000;
+        }
+        Bliss.blissSetCooldown("ChadStrength::" + uuid, ms, player);
+        Entity target = player.getTargetEntity(5);
+        if (target == null) {
+            return;
+        }
+        Location loc = target.getLocation();
+        double[] num = {0.5};
+        final int[] round = {0};
+        final BukkitTask[] circleTask = new BukkitTask[1];
+        circleTask[0] = Bukkit.getScheduler().runTaskTimer(
+                BlissMP.getInstance(), () -> {
+                    if (round[0] >= 7) {
+                        circleTask[0].cancel();
+                        strengthCircleLastExp(num[0], loc);
+                        for (Player loop : loc.getWorld().getNearbyPlayers(
+                                loc, 4)) {
+                            if (loop.equals(player)) {
+                                continue;
+                            }
+                            if (Bliss.isTrusted(player, loop)) {
+                                String loopUuid = uuidKey(loop);
+                                Vars.setTemp("-ChadActive2::" + loopUuid,
+                                        true);
+                                Vars.setTemp("-ChadCounter2::" + loopUuid,
+                                        0);
+                                Vars.setTemp(
+                                        "-StrengthChadActivePlayers2::"
+                                                + loopUuid, loop);
+                                Vars.setTemp(
+                                        "-StrengthChadGroupPlayers::"
+                                                + uuid + "::" + loopUuid,
+                                        loop);
+                            }
+                        }
+                        Bukkit.getScheduler().runTaskLater(
+                                BlissMP.getInstance(), () -> {
+                                    List<Object> group = Vars.getTempList(
+                                            "-StrengthChadGroupPlayers::"
+                                                    + uuid + "::*");
+                                    if (group != null) {
+                                        for (Object member : group) {
+                                            if (member instanceof Player mp) {
+                                                String mu = uuidKey(mp);
+                                                Vars.deleteTemp(
+                                                        "-ChadActive2::"
+                                                                + mu);
+                                                Vars.deleteTemp(
+                                                        "-ChadCounter2::"
+                                                                + mu);
+                                                Vars.deleteTemp(
+                                                        "-StrengthChad"
+                                                                + "ActivePlayers2::"
+                                                                + mu);
+                                            }
+                                        }
+                                    }
+                                    Vars.deleteTemp(
+                                            "-StrengthChadGroupPlayers::"
+                                                    + uuid + "::*");
+                                }, 60L * 20L);
+                        return;
+                    }
+                    round[0]++;
+                    strengthCircleExp(num[0], loc);
+                    num[0] += 0.5;
+                }, 0L, 1L);
+    }
+
+    /** Every-tick Chad smoke/dust patterns. */
+    private void tickChad() {
+        List<Object> solo = Vars.getTempList(
+                "-StrengthChadActivePlayers::*");
+        List<Object> group = Vars.getTempList(
+                "-StrengthChadActivePlayers2::*");
+        if ((solo == null || solo.isEmpty())
+                && (group == null || group.isEmpty())) {
+            return;
+        }
+        if (solo != null) {
+            for (Object entry : solo) {
+                if (!(entry instanceof Player chadPlayer)
+                        || !chadPlayer.isOnline()
+                        || Bliss.isDisabled(chadPlayer)) {
+                    continue;
+                }
+                int counter = Vars.getTemp(
+                        "-ChadCounter::" + uuidKey(chadPlayer))
+                        instanceof Number n ? n.intValue() : -1;
+                Location base = chadPlayer.getLocation();
+                // forward offsets along the player's facing
+                double yaw = Math.toRadians(base.getYaw());
+                double fx = -Math.sin(yaw);
+                double fz = Math.cos(yaw);
+                Location front = base.clone().add(fx * 0.6, 1.1, fz * 0.6);
+                Location right = base.clone().add(
+                        fz * 0.4 + fx * 0.4, 1.1,
+                        -fx * 0.4 + fz * 0.4);
+                Location left = base.clone().add(
+                        -fz * 0.4 + fx * 0.4, 1.1,
+                        fx * 0.4 + fz * 0.4);
+                switch (counter) {
+                    case 0 -> {
+                        drawSmoke(front, 0, 0, 0, null);
+                        drawSmoke(right, 0, 0, 0, null);
+                        drawSmoke(left, 0, 0, 0, null);
+                    }
+                    case 1 -> {
+                        drawSmoke(front, 0, 0, 0, null);
+                        drawSmoke(right, 0, 0, 0, null);
+                        drawDust(left, 0, 0, 0, 1, null);
+                    }
+                    case 2 -> {
+                        drawDust(front, 0, 0, 0, 1, null);
+                        drawSmoke(right, 0, 0, 0, null);
+                        drawDust(left, 0, 0, 0, 1, null);
+                    }
+                    case 3 -> {
+                        drawDust(front, 0, 0, 0, 1, null);
+                        drawDust(right, 0, 0, 0, 1, null);
+                        drawDust(left, 0, 0, 0, 1, null);
+                    }
+                    default -> {
+                    }
+                }
+            }
+        }
+        if (group != null) {
+            for (Object entry : group) {
+                if (!(entry instanceof Player chadPlayer)
+                        || !chadPlayer.isOnline()
+                        || Bliss.isDisabled(chadPlayer)) {
+                    continue;
+                }
+                Object counter = Vars.getTemp(
+                        "-ChadCounter2::" + uuidKey(chadPlayer));
+                Location above = chadPlayer.getLocation().clone()
+                        .add(0, 2.5, 0);
+                if (!(counter instanceof Number n && n.intValue() == 8)) {
+                    drawSmoke(above, 0, 0, 0, null);
+                } else {
+                    above.getWorld().spawnParticle(Particle.DUST, above, 1,
+                            0, 0, 0, 0,
+                            new Particle.DustOptions(
+                                    Color.fromRGB(126, 2, 2), 1));
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // commands
+    // ------------------------------------------------------------------
+
+    private CommandManager.CommandHandler testBountyHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender sender,
+                                   String label, String[] args) {
+                if (sender instanceof Player player) {
+                    openTargetPicker(player);
+                }
+                return true;
+            }
+        };
+    }
+
+    private CommandManager.CommandHandler checkTargetHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender sender,
+                                   String label, String[] args) {
+                if (sender instanceof Player player) {
+                    String uuid = uuidKey(player);
+                    player.sendMessage(Text.mm(String.valueOf(
+                            Vars.getTemp("-T::" + uuid))));
+                    player.sendMessage(Text.mm(String.valueOf(
+                            Vars.getTemp("-Tplayer::" + uuid))));
+                }
+                return true;
+            }
+        };
+    }
+
+    private CommandManager.CommandHandler checkCounterHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override
+            public boolean execute(org.bukkit.command.CommandSender sender,
+                                   String label, String[] args) {
+                if (sender instanceof Player player) {
+                    player.sendMessage(Text.mm(String.valueOf(
+                            Vars.getTemp("-BountyCounter::"
+                                    + uuidKey(player)))));
+                }
+                return true;
+            }
+        };
+    }
+
+    // ------------------------------------------------------------------
+    // events
+    // ------------------------------------------------------------------
+
+    private final class StrengthListener implements Listener {
+
+        /** Right click — open the bounty target picker (debounced). */
+        @EventHandler
+        public void onRightClick(PlayerInteractEvent event) {
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
+            if (event.getAction() != Action.RIGHT_CLICK_AIR
+                    && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+                return;
+            }
+            Player player = event.getPlayer();
+            if (Bliss.isDisabled(player)) {
+                return;
+            }
+            ItemStack offhand =
+                    player.getInventory().getItemInOffHand();
+            if (!Bliss.isWieldingGemOrGold(offhand, "strength")) {
+                return;
+            }
+            if (!player.isSneaking()) {
+                return;
+            }
+            if (!Bliss.gemNotBroken(offhand)) {
+                return;
+            }
+            if (!Bliss.handCheck(
+                    player.getInventory().getItemInMainHand())) {
+                return;
+            }
+            if (!Bliss.canUsePower("Bounty::" + uuidKey(player))) {
+                return;
+            }
+            Object dbc = Vars.getTemp(
+                    "-StrengthDBC::" + player.getName());
+            if (dbc instanceof Number last
+                    && Math.abs(System.currentTimeMillis()
+                    - last.longValue()) < 700) {
+                openTargetPicker(player);
+            } else {
+                Vars.setTemp("-StrengthDBC::" + player.getName(),
+                        System.currentTimeMillis());
+            }
+        }
+
+        /** Left click — tier gate message. */
+        @EventHandler
+        public void onLeftClick(PlayerInteractEvent event) {
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
+            if (event.getAction() != Action.LEFT_CLICK_AIR
+                    && event.getAction() != Action.LEFT_CLICK_BLOCK) {
+                return;
+            }
+            Player player = event.getPlayer();
+            if (Bliss.isDisabled(player)) {
+                return;
+            }
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (!Bliss.isWieldingGemOrGold(held, "strength")) {
+                return;
+            }
+            if (!Bliss.gemNotBroken(held)) {
+                return;
+            }
+            if (Bliss.getGemTier(held) == 1) {
+                send(player, "<##F10303>🔺 <##FD8988>You need tier 2 "
+                        + "gem to cast this skill!");
+            }
+        }
+
+        /** Target picker → deposit hopper. */
+        @EventHandler
+        public void onTargetClick(InventoryClickEvent event) {
+            if (!Text.plain(event.getView().title())
+                    .equals(GUI_TARGET)) {
+                return;
+            }
+            event.setCancelled(true);
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            ItemStack item = event.getCurrentItem();
+            if (!isHead(item)) {
+                return;
+            }
+            String uuid = uuidKey(player);
+            ItemMeta meta = item.getItemMeta();
+            String name = meta != null && meta.displayName() != null
+                    ? Text.plain(meta.displayName()) : "";
+            Vars.setTemp("-T::" + uuid, name);
+            Player parsed = Bukkit.getPlayerExact(name);
+            if (parsed == null) {
+                parsed = Bukkit.getPlayer(name);
+            }
+            Vars.setTemp("-Tplayer::" + uuid, parsed);
+            Vars.setTemp("-BountyCounter::" + uuid, 0);
+            Inventory hopper = Bukkit.createInventory(null, 5,
+                    Text.mm(GUI_DEPOSIT));
+            player.openInventory(hopper);
+        }
+
+        /** Deposit hopper close — validate and activate. */
+        @EventHandler
+        public void onDepositClose(InventoryCloseEvent event) {
+            if (!Text.plain(event.getView().title())
+                    .equals(GUI_DEPOSIT)) {
+                return;
+            }
+            if (event.getPlayer() instanceof Player player) {
+                processDepositClose(player, event.getInventory());
+            }
+        }
+
+        /** Deposit hopper click rules. */
+        @EventHandler
+        public void onDepositClick(InventoryClickEvent event) {
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            if (!Text.plain(player.getOpenInventory().title())
+                    .equals(GUI_DEPOSIT)) {
+                return;
+            }
+            Object targetObj = Vars.getTemp(
+                    "-Tplayer::" + uuidKey(player));
+            if (!(targetObj instanceof Player target)) {
+                return;
+            }
+            int rawSlot = event.getRawSlot();
+            if (event.getClick() == org.bukkit.event.inventory
+                    .ClickType.NUMBER_KEY) {
+                event.setCancelled(true);
+                return;
+            }
+            if (rawSlot >= 0 && rawSlot <= 4) {
+                ItemStack cursor = event.getCursor();
+                if (cursor == null || cursor.getType().isAir()) {
+                    return;
+                }
+                if (isHead(cursor)) {
+                    if (cursor.getAmount() > 1) {
+                        event.setCancelled(true);
+                        ItemStack returned = cursor.clone();
+                        event.setCursor(null);
+                        player.getInventory().addItem(returned);
+                        actionbar(player, "<##F10303>Player heads cannot "
+                                + "be stacked in the bounty hopper. The "
+                                + "stack was returned.");
+                    } else if (isHead(event.getCurrentItem())) {
+                        event.setCancelled(true);
+                        ItemStack returned = cursor.clone();
+                        event.setCursor(null);
+                        player.getInventory().addItem(returned);
+                        actionbar(player, "<##F10303>Player heads must "
+                                + "use separate hopper slots. The head "
+                                + "was returned.");
+                    } else {
+                        String owner = headOwner(cursor);
+                        if (owner == null
+                                || !owner.equals(target.getName())) {
+                            event.setCancelled(true);
+                            actionbar(player, "<##F10303>That item does "
+                                    + "not belong to the selected "
+                                    + "target.");
+                        }
+                    }
+                } else {
+                    if (!belongsTo(cursor, target)) {
+                        event.setCancelled(true);
+                        actionbar(player, "<##F10303>That item does not "
+                                + "belong to the selected target.");
+                    }
+                }
+                return;
+            }
+            if (rawSlot > 4) {
+                org.bukkit.event.inventory.ClickType click =
+                        event.getClick();
+                boolean shift = click
+                        == org.bukkit.event.inventory.ClickType.SHIFT_LEFT
+                        || click
+                        == org.bukkit.event.inventory.ClickType.SHIFT_RIGHT;
+                if (shift) {
+                    ItemStack current = event.getCurrentItem();
+                    if (isHead(current)) {
+                        event.setCancelled(true);
+                        if (current.getAmount() > 1) {
+                            actionbar(player, "<##F10303>Player heads "
+                                    + "must be placed one at a time.");
+                        } else {
+                            String owner = headOwner(current);
+                            if (owner == null
+                                    || !owner.equals(target.getName())) {
+                                actionbar(player, "<##F10303>That item "
+                                        + "does not belong to the "
+                                        + "selected target.");
+                            } else {
+                                int emptySlot = -1;
+                                for (int candidate = 0;
+                                     candidate < 5; candidate++) {
+                                    ItemStack inSlot = player
+                                            .getOpenInventory()
+                                            .getTopInventory()
+                                            .getItem(candidate);
+                                    if (inSlot == null
+                                            || inSlot.getType().isAir()) {
+                                        if (emptySlot == -1) {
+                                            emptySlot = candidate;
+                                        }
+                                    }
+                                }
+                                if (emptySlot == -1) {
+                                    actionbar(player,
+                                            "<##F10303>The bounty hopper "
+                                                    + "is full.");
+                                } else {
+                                    player.getOpenInventory()
+                                            .getTopInventory()
+                                            .setItem(emptySlot,
+                                                    current.clone());
+                                    event.setCurrentItem(null);
+                                }
+                            }
+                        }
+                    } else {
+                        if (!belongsTo(current, target)) {
+                            event.setCancelled(true);
+                            actionbar(player, "<##F10303>That item does "
+                                    + "not belong to the selected "
+                                    + "target.");
+                        }
+                    }
+                }
+            }
+        }
+
+        /** Deposit hopper — no drags. */
+        @EventHandler
+        public void onDepositDrag(InventoryDragEvent event) {
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            if (!Text.plain(player.getOpenInventory().title())
+                    .equals(GUI_DEPOSIT)) {
+                return;
+            }
+            event.setCancelled(true);
+            ItemStack cursor = event.getCursor();
+            if (isHead(cursor)) {
+                if (cursor.getAmount() > 1) {
+                    ItemStack returned = cursor.clone();
+                    player.setItemOnCursor(null);
+                    player.getInventory().addItem(returned);
+                    actionbar(player, "<##F10303>Player heads cannot be "
+                            + "dragged as a stack. The stack was "
+                            + "returned.");
+                } else {
+                    actionbar(player, "<##F10303>Place bounty items "
+                            + "using individual clicks.");
+                }
+            } else {
+                actionbar(player, "<##F10303>Place bounty items using "
+                        + "individual clicks.");
+            }
+        }
+
+        @EventHandler
+        public void onJoinCleanup(PlayerJoinEvent event) {
+            Vars.deleteTemp("-played::"
+                    + event.getPlayer().getUniqueId());
+        }
+
+        @EventHandler
+        public void onJoinLogout(PlayerJoinEvent event) {
+            Player player = event.getPlayer();
+            UUID uuid = player.getUniqueId();
+            if (Vars.isSet("logout::" + uuid)) {
+                Vars.delete("logout::" + uuid);
+                Object players = Vars.get("players::*");
+                if (players instanceof List<?> list
+                        && list.contains(player)) {
+                    // Skript: `add player to {players::*}` — no-op when
+                    // already present; kept verbatim
+                    List<Object> copy = new ArrayList<>();
+                    for (Object entry : list) {
+                        copy.add(entry);
+                    }
+                    copy.add(player);
+                    Vars.set("players::*", copy);
+                }
+            }
+        }
+
+        @EventHandler
+        public void onDisconnect(PlayerQuitEvent event) {
+            Player player = event.getPlayer();
+            if (isTrue(Vars.getTemp(
+                    "-StrengthBountyActive::" + uuidKey(player)))) {
+                stopBounty(player);
+            }
+            Vars.set("logout::" + player.getUniqueId(),
+                    player.getLocation());
+        }
+
+        /** Melee hit — Frailer. */
+        @EventHandler
+        public void onMelee(EntityDamageByEntityEvent event) {
+            if (!(event.getDamager() instanceof Player attacker)) {
+                return;
+            }
+            if (!(event.getEntity() instanceof Player victim)) {
+                return;
+            }
+            if (attacker.equals(victim)) {
+                return;
+            }
+            if (Bliss.isDisabled(attacker)) {
+                return;
+            }
+            ItemStack held = attacker.getInventory()
+                    .getItemInMainHand();
+            if (!Bliss.isWieldingGemOrGold(held, "strength")) {
+                return;
+            }
+            if (Bliss.getGemTier(held) != 2) {
+                send(attacker, "<##F10303>🔺 <##FD8988>You need tier 2 "
+                        + "gem to cast this skill!");
+                return;
+            }
+            applyFrailer(attacker, victim);
+        }
+
+        /** Left click — Nullify AOE. */
+        @EventHandler
+        public void onNullifyClick(PlayerInteractEvent event) {
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
+            if (event.getAction() != Action.LEFT_CLICK_AIR
+                    && event.getAction() != Action.LEFT_CLICK_BLOCK) {
+                return;
+            }
+            Player player = event.getPlayer();
+            if (Bliss.isDisabled(player)) {
+                return;
+            }
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (!Bliss.isWieldingGemOrGold(held, "strength")) {
+                return;
+            }
+            if (Bliss.getTier(held) != 2) {
+                return;
+            }
+            if (!Bliss.gemNotBroken(held)) {
+                return;
+            }
+            if (!Bliss.canUsePower(
+                    "Frailer::" + uuidKey(player))) {
+                return;
+            }
+            event.setCancelled(true);
+            send(player, "<##F10303>🔮 <##B8FFFB>You have used "
+                    + "&f🤺<##F10303>Nullify &7(radius 5)");
+            int energy = energyOf(held);
+            double num;
+            long ms;
+            if (Bliss.isGoldGem(held) || energy > 4) {
+                ms = 120_000;
+                num = 5;
+            } else if (energy == 4) {
+                ms = 125_000;
+                num = 4.5;
+            } else if (energy == 3) {
+                ms = 130_000;
+                num = 3.5;
+            } else if (energy == 2) {
+                ms = 135_000;
+                num = 2.5;
+            } else {
+                ms = 140_000;
+                num = 1.5;
+            }
+            Bliss.blissSetCooldown("Frailer::" + uuidKey(player), ms,
+                    player);
+            castNullify(player, num);
+        }
+
+        /** Potion use blocked while Nullified. */
+        @EventHandler
+        public void onConsume(PlayerItemConsumeEvent event) {
+            if (isTrue(Vars.getTemp(
+                    "-Nulify::" + uuidKey(event.getPlayer())))) {
+                event.setCancelled(true);
+            }
+        }
+
+        /** Splash/lingering throw blocked while Nullified. */
+        @EventHandler
+        public void onPotionThrow(PlayerInteractEvent event) {
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
+            if (event.getAction() != Action.RIGHT_CLICK_AIR
+                    && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+                return;
+            }
+            Player player = event.getPlayer();
+            if (!isTrue(Vars.getTemp(
+                    "-Nulify::" + uuidKey(player)))) {
+                return;
+            }
+            Material type = player.getInventory().getItemInMainHand()
+                    .getType();
+            Material offhandType = player.getInventory().getItemInOffHand()
+                    .getType();
+            if (type == Material.SPLASH_POTION
+                    || type == Material.LINGERING_POTION
+                    || offhandType == Material.SPLASH_POTION
+                    || offhandType == Material.LINGERING_POTION) {
+                event.setCancelled(true);
+            }
+        }
+
+        /** Right click — Chad Strength (solo or group). */
+        @EventHandler
+        public void onChadClick(PlayerInteractEvent event) {
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
+            if (event.getAction() != Action.RIGHT_CLICK_AIR
+                    && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+                return;
+            }
+            Player player = event.getPlayer();
+            if (Bliss.isDisabled(player)) {
+                return;
+            }
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (!Bliss.isWieldingGemOrGold(held, "strength")) {
+                return;
+            }
+            if (Bliss.getTier(held) != 2) {
+                return;
+            }
+            if (!Bliss.canUsePower(
+                    "ChadStrength::" + uuidKey(player))) {
+                return;
+            }
+            if (!Bliss.gemNotBroken(held)) {
+                return;
+            }
+            if (player.getTargetEntity(5) == null) {
+                activateChad(player);
+            } else {
+                activateChadGroup(player);
+            }
+        }
+
+        /** Chad crit/amplifier hits. */
+        @EventHandler
+        public void onChadDamage(EntityDamageByEntityEvent event) {
+            if (!(event.getDamager() instanceof Player attacker)) {
+                return;
+            }
+            if (Bliss.isDisabled(attacker)) {
+                return;
+            }
+            String uuid = uuidKey(attacker);
+            if (isTrue(Vars.getTemp("-ChadActive::" + uuid))
+                    && Vars.getTemp("-ChadCounter::" + uuid)
+                    instanceof Number counter) {
+                if (counter.intValue() < 3) {
+                    // `hit is critical` — no Bukkit API; Skript source
+                    // effect kept as a no-op
+                    Vars.setTemp("-ChadCounter::" + uuid,
+                            counter.intValue() + 1);
+                } else {
+                    event.setDamage(event.getDamage()
+                            + event.getDamage() / 2);
+                    Vars.setTemp("-ChadCounter::" + uuid, 0);
+                }
+            }
+            if (isTrue(Vars.getTemp("-ChadActive2::" + uuid))
+                    && Vars.getTemp("-ChadCounter2::" + uuid)
+                    instanceof Number counter2) {
+                if (counter2.intValue() < 8) {
+                    Vars.setTemp("-ChadCounter2::" + uuid,
+                            counter2.intValue() + 1);
+                } else {
+                    event.setDamage(event.getDamage()
+                            + event.getDamage() / 2);
+                    Vars.setTemp("-ChadCounter2::" + uuid, 0);
+                }
+            }
+        }
+
+        /** Death — head drop + bounty kill credit. */
+        @EventHandler
+        public void onDeath(PlayerDeathEvent event) {
+            Player victim = event.getEntity();
+            ItemStack head = skullOf(victim);
+            head.setAmount(1);
+            victim.getWorld().dropItemNaturally(
+                    victim.getLocation(), head);
+            List<Object> hunters = Vars.getTempList(
+                    "-StrengthBountyActivePlayers::*");
+            if (hunters == null) {
+                return;
+            }
+            Player attacker = victim.getKiller();
+            for (Object entry : hunters) {
+                if (!(entry instanceof Player hunter)) {
+                    continue;
+                }
+                Object targetObj = Vars.getTemp(
+                        "-Tplayer::" + uuidKey(hunter));
+                if (targetObj instanceof Player target
+                        && target.equals(victim)
+                        && attacker != null
+                        && attacker.equals(hunter)) {
+                    stopBounty(hunter);
+                    Bliss.blissSetCooldown("Bounty::"
+                                    + uuidKey(hunter),
+                            6 * 60_000L + 30_000L, hunter);
+                }
+            }
+        }
+
+        /** Death — Frailer bar cleanup for the victim's bars. */
+        @EventHandler
+        public void onFrailerDeath(PlayerDeathEvent event) {
+            Player victim = event.getEntity();
+            List<Object> actives = Vars.getTempList(
+                    "-StrengthFrailerActive::" + victim.getUniqueId()
+                            + "::*");
+            if (actives == null) {
+                return;
+            }
+            for (Object entry : actives) {
+                if (!(entry instanceof Player frailerAttacker)) {
+                    continue;
+                }
+                String aUuid = uuidKey(frailerAttacker);
+                String vUuid = uuidKey(victim);
+                Object bar = Vars.getTemp(
+                        "-frailerbar::Attacker::" + aUuid
+                                + "::Victim::" + vUuid);
+                if (bar instanceof BossBar bossBar) {
+                    frailerAttacker.hideBossBar(bossBar);
+                    victim.hideBossBar(bossBar);
+                    Vars.deleteTemp("-frailerbar::Attacker::" + aUuid
+                            + "::Victim::" + vUuid);
+                }
+                Vars.setTemp("-StrengthLine::" + aUuid + "::" + vUuid,
+                        false);
+                Vars.deleteTemp("-StrengthFrailerActive::" + vUuid
+                        + "::" + aUuid);
+            }
+        }
+
+        /** Bloodthorns — bonus damage at low attacker health. */
+        @EventHandler
+        public void onBloodthorns(EntityDamageEvent event) {
+            if (!isTrue(Vars.get("-strength::bloodthorns"))) {
+                return;
+            }
+            if (!(event.getEntity() instanceof Player victim)) {
+                return;
+            }
+            if (!(event instanceof EntityDamageByEntityEvent byEntity)) {
+                return;
+            }
+            if (!(byEntity.getDamager() instanceof Player attacker)) {
+                return;
+            }
+            if (Bliss.isDisabled(attacker)) {
+                return;
+            }
+            if (attacker.equals(victim)) {
+                return;
+            }
+            double attackerHealth = attacker.getHealth();
+            double bloodExtra = 0;
+            if (attackerHealth >= 6 && attackerHealth <= 7) {
+                bloodExtra = 0.5;
+            }
+            if (attackerHealth >= 5 && attackerHealth <= 6) {
+                bloodExtra = 1;
+            }
+            if (attackerHealth >= 4 && attackerHealth <= 5) {
+                bloodExtra = 1.5;
+            }
+            if (attackerHealth >= 3 && attackerHealth <= 4) {
+                bloodExtra = 2;
+            }
+            if (attackerHealth < 3) {
+                bloodExtra = 2.5;
+            }
+            if (bloodExtra <= 0) {
+                return;
+            }
+            ItemStack offhand =
+                    attacker.getInventory().getItemInOffHand();
+            if (Bliss.isWieldingGemOrGold(offhand, "strength")
+                    && Bliss.getTier(offhand) == 2
+                    && (Bliss.isGoldGem(offhand)
+                    || energyOf(offhand) > 3)) {
+                event.setDamage(event.getDamage() + bloodExtra);
+            }
+            ItemStack held = attacker.getInventory()
+                    .getItemInMainHand();
+            if (Bliss.isWieldingGemOrGold(held, "strength")
+                    && Bliss.getTier(held) == 2
+                    && (Bliss.isGoldGem(held)
+                    || energyOf(held) > 3)) {
+                event.setDamage(event.getDamage() + bloodExtra);
+            }
+        }
+    }
+}
