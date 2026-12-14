@@ -25,6 +25,7 @@ import com.blissmp.features.gems.LifeGemFeature;
 import com.blissmp.features.dev.MugmBotFeature;
 import com.blissmp.features.dev.BlissWaveFeature;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
+import com.blissmp.features.gems.flux.FluxFeature;
 import com.blissmp.features.events.RevivalFeature;
 import com.blissmp.features.events.ProgFeature;
 import com.blissmp.features.gems.PuffFeature;
@@ -69,6 +70,7 @@ public final class FeatureRegistration {
         features.add(new LifeGemFeature());          // Gems/life.sk
         features.add(new MugmBotFeature());        // Dev/mugm.sk
         features.add(new SpeedGemFeature());        // Gems/speed.sk
+        features.add(new FluxFeature());            // Gems/flux.sk
         features.add(new RevivalFeature());         // Events and Lore/revival.sk
         features.add(new ProgFeature());
         features.add(new BlissWaveFeature());        // Events and Lore/prog.sk

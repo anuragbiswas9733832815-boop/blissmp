@@ -59,7 +59,7 @@ Original `.sk` files are **never modified or deleted** — they remain in the re
 | 11 | `Gems/astra.sk` | ⬜ | `features/gems/astra/…` | Citizens integration |
 | 12 | `Gems/NemAstra.sk` | ✅ | `features/gems/NemAstraFeature.java` | daggers/drift/unbounded/projection/void/captureplace + phasing — compiled (Citizens via reflection; dagger subsystem shared with astra.sk) |
 | 13 | `Gems/fire.sk` | ✅ | `features/gems/FireGemFeature.java` | Crisp cooking and nether-zone, charging Fireball, Meteor Shower, Cozy Campfire |
-| 14 | `Gems/flux.sk` | ⬜ | `features/gems/flux/…` | watt GUI |
+| 14 | `Gems/flux.sk` | ✅ | `features/gems/flux/FluxFeature.java` | Watt Deposit GUI, charging/overcharging, 12-tier Energy Beam, Kinetic Burst/Overdrive, Ground, flow passives, 7 commands — compiled |
 | 15 | `Gems/geminfo.sk` | ✅ | `features/gems/GemInfoFeature.java` | `/gemtutorial` main menu + 8 guide pages, menuGem dispatch, blanket click cancel — compiled |
 | 16 | `Gems/gold.sk` | ✅ | `features/gems/GoldGemFeature.java` | harvest system, fragment passives/combat, stage GUI — compiled |
 | 17 | `Gems/life.sk` | ✅ | `features/gems/LifeGemFeature.java` | Heart Drainer/Precinct/Lock, Life Circle, Vitality Vortex, layered max-health system |

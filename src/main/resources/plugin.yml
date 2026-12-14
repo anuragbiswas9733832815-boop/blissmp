@@ -253,6 +253,31 @@ commands:
     usage: /trust <add|remove|list> [player]
     aliases:
       - blissgems:trust
+  openwattgui:
+    description: Open the Flux Watt Deposit GUI.
+    usage: /openwattgui
+  watts:
+    description: Manage Flux watts.
+    usage: /watts [reset|add|remove|set|percent] [amount]
+    permission: op
+  startcharging:
+    description: Start charging the Flux gem.
+    usage: /startcharging
+  maxwatts:
+    description: Set Flux watts to maximum (2,000,000).
+    usage: /maxwatts
+    permission: op
+  resetwatts:
+    description: Reset Flux watts to zero.
+    usage: /resetwatts
+    permission: op
+  stopcharging:
+    description: Stop charging or overcharging the Flux gem.
+    usage: /stopcharging
+  reset-charge:
+    description: Reset Flux kinetic charge for all offline players.
+    usage: /reset-charge
+    permission: op
 
 permissions:
   op:
