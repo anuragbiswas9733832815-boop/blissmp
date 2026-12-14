@@ -242,7 +242,7 @@ public final class AstraDaggerSystem implements Feature {
         living.setNoDamageTicks(0);
         if (!target.isDead() && living.getHealth() >= beforeHealth) {
             living.setNoDamageTicks(0);
-            living.damage(2.5);
+            living.damage(5.0); // Skript damage by 2.5 hearts = 5.0 HP
             living.setNoDamageTicks(0);
         }
         if (living.getHealth() > 0) {

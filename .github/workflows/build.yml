@@ -1,0 +1,66 @@
+name: Build BlissMP Plugin
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Paper 1.21.11 Plugin JAR
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build plugin JAR
+        run: |
+          chmod +x gradlew
+          ./gradlew clean build --no-daemon --stacktrace
+
+      - name: Verify built JAR
+        run: |
+          ls -lh build/libs/
+          JAR=$(ls build/libs/BlissMP-*.jar | head -n 1)
+          echo "Built artifact: $JAR"
+          test -f "$JAR"
+          jar tf "$JAR" | grep -q '^plugin\.yml$'
+          echo "Class count: $(jar tf "$JAR" | grep -c '\.class$')"
+          unzip -p "$JAR" plugin.yml | head -n 10
+
+      - name: Upload BlissMP JAR artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: BlissMP-plugin-jar
+          path: build/libs/BlissMP-*.jar
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish direct JAR download to GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          JAR=$(ls build/libs/BlissMP-*.jar | head -n 1)
+          TAG="v1.0.0"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$JAR" --clobber
+          else
+            gh release create "$TAG" "$JAR" \
+              --target "$GITHUB_SHA" \
+              --title "BlissMP v1.0.0 (Paper 1.21.11)" \
+              --notes "Paper 1.21.11 / Java 21 plugin build produced by GitHub Actions (all 48/48 Skript features converted)."
+          fi

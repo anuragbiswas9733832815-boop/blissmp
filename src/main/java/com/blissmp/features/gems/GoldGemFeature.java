@@ -383,7 +383,7 @@ public final class GoldGemFeature implements Feature {
         }
         double maxhp = victim.getAttribute(Attribute.MAX_HEALTH)
                 .getValue();
-        victim.setHealth(Math.min(20, maxhp));
+        victim.setHealth(Math.min(40.0, maxhp)); // Skript min(20 hearts, maxhp) = 40 HP
         double hold = cfg("bcfg::goldgem::goldgem-harvest-hold-ticks");
         double delay = cfg("bcfg::goldgem"
                 + "::goldgem-harvest-final-delay-ticks");
@@ -1232,7 +1232,7 @@ public final class GoldGemFeature implements Feature {
             if (!Bliss.goldGemHasGem(victim, "astra")) {
                 return;
             }
-            if (victim.getHealth() < 2) {
+            if (victim.getHealth() < 4.0) { // Skript < 2 hearts = < 4 HP
                 if (ThreadLocalRandom.current().nextInt(100) >= 10) {
                     return;
                 }
@@ -1348,7 +1348,7 @@ public final class GoldGemFeature implements Feature {
             }
             Vars.setTemp("-GoldFlowTarget::" + uuid, victim);
             Vars.setTemp("-GoldFlowStack::" + uuid, stack);
-            event.setDamage(event.getDamage() + stack);
+            event.setDamage(event.getDamage() + (stack * 2.0)); // Skript hearts -> HP
         }
 
         /** GUI — page arrows and stage give. */

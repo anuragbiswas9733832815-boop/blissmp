@@ -1694,7 +1694,7 @@ public final class StrengthFeature implements Feature {
             if (attacker.equals(victim)) {
                 return;
             }
-            double attackerHealth = attacker.getHealth();
+            double attackerHealth = attacker.getHealth() / 2.0; // Skript hearts
             double bloodExtra = 0;
             if (attackerHealth >= 6 && attackerHealth <= 7) {
                 bloodExtra = 0.5;
@@ -1720,7 +1720,7 @@ public final class StrengthFeature implements Feature {
                     && Bliss.getTier(offhand) == 2
                     && (Bliss.isGoldGem(offhand)
                     || energyOf(offhand) > 3)) {
-                event.setDamage(event.getDamage() + bloodExtra);
+                event.setDamage(event.getDamage() + (bloodExtra * 2.0));
             }
             ItemStack held = attacker.getInventory()
                     .getItemInMainHand();
@@ -1728,7 +1728,7 @@ public final class StrengthFeature implements Feature {
                     && Bliss.getTier(held) == 2
                     && (Bliss.isGoldGem(held)
                     || energyOf(held) > 3)) {
-                event.setDamage(event.getDamage() + bloodExtra);
+                event.setDamage(event.getDamage() + (bloodExtra * 2.0));
             }
         }
     }

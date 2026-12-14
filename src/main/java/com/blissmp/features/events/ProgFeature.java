@@ -874,8 +874,8 @@ public class ProgFeature implements Feature {
             Vars.delete("Jigsaw");
             w.createExplosion(l, 1.4f);
             Wither wither = w.spawn(l, Wither.class);
-            wither.getAttribute(Attribute.MAX_HEALTH).setBaseValue(400);
-            wither.setHealth(400);
+            wither.getAttribute(Attribute.MAX_HEALTH).setBaseValue(800.0); // Skript 400 hearts = 800 HP
+            wither.setHealth(800.0);
             wither.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING,
                     30 * 60 * 20, 0));
             broadcast("&4The Wither Appeared");

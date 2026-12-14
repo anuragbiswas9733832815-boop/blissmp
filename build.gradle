@@ -11,17 +11,12 @@ java {
 }
 
 repositories {
+    mavenCentral()
     // Paper repository (official Paper API for Minecraft 1.21.11)
     maven {
         name = 'papermc'
         url = 'https://repo.papermc.io/repository/maven-public/'
-        content {
-            includeGroup 'io.papermc.paper'
-            includeGroup 'io.papermc'
-            includeGroup 'com.mojang'
-        }
     }
-    mavenCentral()
 }
 
 dependencies {

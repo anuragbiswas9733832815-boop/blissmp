@@ -301,7 +301,7 @@ public final class NemAstraFeature implements Feature {
         horse.setInvulnerable(true);
         horse.setVisibleByDefault(false);
         horse.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(0.243);
-        horse.getAttribute(Attribute.MAX_HEALTH).setBaseValue(53);
+        horse.getAttribute(Attribute.MAX_HEALTH).setBaseValue(106.0); // Skript 53 hearts = 106 HP
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
                 "attribute " + horse.getUniqueId()
                         + " horse.jump_strength base set 1.2");
@@ -695,7 +695,7 @@ public final class NemAstraFeature implements Feature {
             later(10L, () -> {
                 victim.setVisibleByDefault(true);
                 Vars.setTemp("-phasing::" + uuid, false);
-                if (victim.getHealth() < 2) {
+                if (victim.getHealth() < 4.0) { // Skript < 2 hearts = < 4 HP
                     AdvancementsFeature.addProgress(
                             victim, "bliss/phase", 1);
                 }

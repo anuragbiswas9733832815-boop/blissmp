@@ -813,7 +813,7 @@ public class BlissWaveFeature implements Feature {
                                 tget("-BW::gem::" + bot.getUniqueId()));
                         send(player, "  &8▪ " + bwHex(g) + bot.getName() + " &8» "
                                 + bwHex(g) + bwName(g) + " ɢᴇᴍ &8• &c❤ &f"
-                                + Math.round(bot.getHealth() * 2));
+                                + Math.round(bot.getHealth()));
                     }
                 }
                 default -> {
@@ -1293,7 +1293,7 @@ public class BlissWaveFeature implements Feature {
             Object tagObj = resolveEntity(tget("-BW::tag::" + u));
             if (tagObj instanceof TextDisplay td) {
                 td.text(Text.parse(bwHex(g) + "&l" + bwName(g) + " ɢᴇᴍ\n&c❤ &f"
-                        + Math.round(b.getHealth() * 2)));
+                        + Math.round(b.getHealth())));
             }
             if (!b.isDead()) {
                 bwThink(b);
@@ -1916,7 +1916,7 @@ public class BlissWaveFeature implements Feature {
     // Life kit
     // ------------------------------------------------------------------
     private void bwLife(Player b, Player t, double d) {
-        if (b.getHealth() < 6 && bwReady(b, "vortex")) {
+        if (b.getHealth() < 12.0 && bwReady(b, "vortex")) { // Skript < 6 hearts = < 12 HP
             bwUse(b, "vortex", 45);
             bwVortex(b);
             return;
