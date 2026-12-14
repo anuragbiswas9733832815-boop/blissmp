@@ -1,0 +1,50 @@
+name: Build BlissMP Plugin
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Paper 1.21.11 Plugin JAR
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build plugin JAR
+        run: |
+          chmod +x gradlew
+          ./gradlew clean build --no-daemon --stacktrace
+
+      - name: Verify built JAR
+        run: |
+          ls -lh build/libs/
+          JAR=$(ls build/libs/BlissMP-*.jar | head -n 1)
+          echo "Built artifact: $JAR"
+          test -f "$JAR"
+          jar tf "$JAR" | grep -q '^plugin\.yml$'
+          echo "Class count: $(jar tf "$JAR" | grep -c '\.class$')"
+          unzip -p "$JAR" plugin.yml | head -n 10
+
+      - name: Upload BlissMP JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlissMP-plugin-jar
+          path: build/libs/BlissMP-*.jar
+          if-no-files-found: error
+          retention-days: 90
