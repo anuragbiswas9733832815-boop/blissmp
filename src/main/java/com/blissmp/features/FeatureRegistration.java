@@ -11,6 +11,7 @@ import com.blissmp.features.events.AdvancementsFeature;
 import com.blissmp.features.events.DeathSystemFeature;
 import com.blissmp.features.events.DragonGamesFeature;
 import com.blissmp.features.events.EnergyGamesFeature;
+import com.blissmp.features.particles.BeamsFeature;
 import com.blissmp.features.particles.DomeParticlesFeature;
 import com.blissmp.features.particles.LineParticlesFeature;
 import com.blissmp.features.debug.ShaderDebugFeature;
@@ -86,6 +87,7 @@ public final class FeatureRegistration {
         features.add(new ShakeDebugFeature());      // Debug/shake.sk
         features.add(new DomeParticlesFeature());    // Particles/domeparticles.sk
         features.add(new LineParticlesFeature());    // Particles/line_particles.sk
+        features.add(new BeamsFeature());            // Particles/beams.sk
         features.add(new SkyFeature());              // Dev/sky.sk
         features.add(new MenuFeature());             // Dev/menu.sk
         // (additional features registered as conversion progresses)

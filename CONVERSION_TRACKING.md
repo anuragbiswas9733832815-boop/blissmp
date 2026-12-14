@@ -80,7 +80,7 @@ Original `.sk` files are **never modified or deleted** — they remain in the re
 | 32 | `Mythical/heretic.sk` | ⬜ | `features/mythical/heretic/…` | |
 | 33 | `Mythical/prismatic.sk` | ✅ | `features/mythical/PrismaticFeature.java` | mana + display ring, arc/long slash with carving, parry — compiled |
 | 34 | `Mythical/Fire_BindingVow.sk` | ✅ | `features/mythical/FireBindingVowFeature.java` | VowGem fireball charge/launch/impact table + vowpurple show (rings, trails, totem trigger) — compiled |
-| 35 | `Particles/beams.sk` | ⬜ | `features/particles/BeamsFeature.java` | |
+| 35 | `Particles/beams.sk` | ✅ | `features/particles/BeamsFeature.java` | 66 Flux beam/wave/spiral/damage functions + 1-tick EnergyBeam100Wave slash animator — compiled |
 | 36 | `Particles/domeparticles.sk` | ✅ | `features/particles/DomeParticlesFeature.java` | dome/sphere/ring dust helpers with per-player particlelvl — compiled |
 | 37 | `Particles/line_particles.sk` | ✅ | `features/particles/LineParticlesFeature.java` | five gem line effects + particlelvl viewers, death/join flag cleanup — compiled |
 | 38 | `Dev/Blissconfig.sk` | ⬜ | `features/dev/BlissConfigFeature.java` | huge config GUI hub (2,496 lines) |
