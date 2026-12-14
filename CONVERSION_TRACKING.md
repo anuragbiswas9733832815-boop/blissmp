@@ -83,7 +83,7 @@ Original `.sk` files are **never modified or deleted** — they remain in the re
 | 35 | `Particles/beams.sk` | ✅ | `features/particles/BeamsFeature.java` | 66 Flux beam/wave/spiral/damage functions + 1-tick EnergyBeam100Wave slash animator — compiled |
 | 36 | `Particles/domeparticles.sk` | ✅ | `features/particles/DomeParticlesFeature.java` | dome/sphere/ring dust helpers with per-player particlelvl — compiled |
 | 37 | `Particles/line_particles.sk` | ✅ | `features/particles/LineParticlesFeature.java` | five gem line effects + particlelvl viewers, death/join flag cleanup — compiled |
-| 38 | `Dev/Blissconfig.sk` | ⬜ | `features/dev/BlissConfigFeature.java` | huge config GUI hub (2,496 lines) |
+| 38 | `Dev/Blissconfig.sk` | ✅ | `features/dev/BlissConfigFeature.java` | Admin control hub Chest GUIs (`/bmenu` tabs), native Paper 1.21.11 Dialog menus (per-gem/global/options/merged/vow/Prismatic Edge/Bliss Config hierarchy + custom click handlers), `/blissguide` (`/bguide`, `/adminguide`) 14-section Admin Guide — compiled |
 | 39 | `Dev/blissdev.sk` | ⬜ | `features/dev/BlissDevFeature.java` | dev commands + HO system |
 | 40 | `Dev/blisswave.sk` | ✅ | `features/dev/BlissWaveFeature.java` | VexBot integration |
 | 41 | `Dev/boss.sk` | ✅ | `features/dev/BossFeature.java` | 5 VexBot boss bots (Pika/Pinity/Puppy/Wyll/Nemvevo), spawn ceremony, melee chase AI, passives, 36 Heretic/Auratus/gem/Gold abilities, combat/lock/parry/prophecy listeners, `/bossbot` + 5 quick-spawn commands — compiled |

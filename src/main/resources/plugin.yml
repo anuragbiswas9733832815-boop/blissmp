@@ -306,6 +306,11 @@ commands:
     description: Spawn the Nemvevo boss bot.
     usage: /nemvevospawn
     permission: op
+  blissguide:
+    description: Open the Bliss SMP admin guide dialog.
+    usage: /blissguide
+    aliases: [bguide, adminguide]
+    permission: op
 
 permissions:
   op:
