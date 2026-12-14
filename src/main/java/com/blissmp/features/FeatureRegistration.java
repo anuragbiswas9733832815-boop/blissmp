@@ -23,6 +23,7 @@ import com.blissmp.features.gems.WealthGemFeature;
 import com.blissmp.features.gems.FireGemFeature;
 import com.blissmp.features.gems.LifeGemFeature;
 import com.blissmp.features.dev.MugmBotFeature;
+import com.blissmp.features.dev.BossFeature;
 import com.blissmp.features.dev.BlissWaveFeature;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
 import com.blissmp.features.gems.flux.FluxFeature;
@@ -71,6 +72,7 @@ public final class FeatureRegistration {
         features.add(new FireGemFeature());          // Gems/fire.sk
         features.add(new LifeGemFeature());          // Gems/life.sk
         features.add(new MugmBotFeature());        // Dev/mugm.sk
+        features.add(new BossFeature());           // Dev/boss.sk
         features.add(new SpeedGemFeature());        // Gems/speed.sk
         features.add(new FluxFeature());            // Gems/flux.sk
         features.add(new RevivalFeature());         // Events and Lore/revival.sk

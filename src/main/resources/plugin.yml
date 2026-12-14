@@ -282,6 +282,30 @@ commands:
     description: Reset Astra Phantom Dagger shot cooldown.
     usage: /daggercooldown
     permission: op
+  bossbot:
+    description: Spawn, remove, configure, or list Bliss boss bots.
+    usage: /bossbot <spawn|kill|setitem|list> [boss|all]
+    permission: op
+  pikaspawn:
+    description: Spawn the Pika boss bot.
+    usage: /pikaspawn
+    permission: op
+  pinityspawn:
+    description: Spawn the Pinity boss bot.
+    usage: /pinityspawn
+    permission: op
+  puppyspawn:
+    description: Spawn the Puppy boss bot.
+    usage: /puppyspawn
+    permission: op
+  wyllspawn:
+    description: Spawn the Wyll boss bot.
+    usage: /wyllspawn
+    permission: op
+  nemvevospawn:
+    description: Spawn the Nemvevo boss bot.
+    usage: /nemvevospawn
+    permission: op
 
 permissions:
   op:
