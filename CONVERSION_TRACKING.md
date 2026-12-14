@@ -77,7 +77,7 @@ Original `.sk` files are **never modified or deleted** — they remain in the re
 | 29 | `Events and Lore/progportal.sk` | ✅ | `features/events/ProgPortalFeature.java` | wand/scan/socket/light/unlight + enchobi template + glowing shulkers (GlowingEntitiesLib reflection) — compiled |
 | 30 | `Events and Lore/revival.sk` | ✅ | `features/events/RevivalFeature.java` | pedestals |
 | 31 | `Mythical/auratus.sk` | ⬜ | `features/mythical/auratus/…` | largest file (6,182 lines) |
-| 32 | `Mythical/heretic.sk` | ⬜ | `features/mythical/heretic/…` | |
+| 32 | `Mythical/heretic.sk` | ✅ | `features/mythical/heretic/{HereticFeature,HereticBloodLink}.java` | 2-charge Blood Saw (4 bounces, spinning ItemDisplay, aura, 0.28s double-click charged Blood Saw), 300t Blood Fountain (core, 4-strand viewer-facing helix, 6-lobe shockwaves, inward flames, puddle, bleeding zone, arcing blood throws), Blood Crash/Blood Link (launch/glide/recovery, predictive hit sweep, droplet & BlockDisplay ground-crack shards, tether pull, damage/KB reflection, no-fall), offhand Enduring Strength/Bleeding/Ground Crit/Hardening passives — compiled |
 | 33 | `Mythical/prismatic.sk` | ✅ | `features/mythical/PrismaticFeature.java` | mana + display ring, arc/long slash with carving, parry — compiled |
 | 34 | `Mythical/Fire_BindingVow.sk` | ✅ | `features/mythical/FireBindingVowFeature.java` | VowGem fireball charge/launch/impact table + vowpurple show (rings, trails, totem trigger) — compiled |
 | 35 | `Particles/beams.sk` | ✅ | `features/particles/BeamsFeature.java` | 66 Flux beam/wave/spiral/damage functions + 1-tick EnergyBeam100Wave slash animator — compiled |

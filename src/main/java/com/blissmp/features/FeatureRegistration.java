@@ -25,6 +25,7 @@ import com.blissmp.features.gems.LifeGemFeature;
 import com.blissmp.features.dev.MugmBotFeature;
 import com.blissmp.features.dev.BossFeature;
 import com.blissmp.features.dev.BlissConfigFeature;
+import com.blissmp.features.mythical.heretic.HereticFeature;
 import com.blissmp.features.dev.BlissWaveFeature;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
 import com.blissmp.features.gems.flux.FluxFeature;
@@ -98,6 +99,7 @@ public final class FeatureRegistration {
         features.add(new SkyFeature());              // Dev/sky.sk
         features.add(new MenuFeature());             // Dev/menu.sk
         features.add(new BlissConfigFeature());      // Dev/Blissconfig.sk
+        features.add(new HereticFeature());          // Mythical/heretic.sk
         // (additional features registered as conversion progresses)
     }
 }
