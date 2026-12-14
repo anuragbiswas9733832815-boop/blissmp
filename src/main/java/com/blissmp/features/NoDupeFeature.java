@@ -106,7 +106,7 @@ public final class NoDupeFeature implements Feature {
     }
 
     private static boolean isDragonEggGuiOpen() {
-        return Boolean.FALSE.equals(Vars.get("dragon::egggui"));
+        return Boolean.FALSE.equals(Vars.getTemp("-dragon::egggui"));
     }
 
     private static boolean isMaceGuiOpen() {

@@ -80,8 +80,8 @@ public final class FeatureRegistration {
         features.add(new SpeedGemFeature());        // Gems/speed.sk
         features.add(new FluxFeature());            // Gems/flux.sk
         features.add(new RevivalFeature());         // Events and Lore/revival.sk
-        features.add(new ProgFeature());
-        features.add(new BlissWaveFeature());        // Events and Lore/prog.sk
+        features.add(new ProgFeature());             // Events and Lore/prog.sk
+        features.add(new BlissWaveFeature());        // Dev/blisswave.sk
         features.add(new PuffFeature());             // Gems/puff.sk
         features.add(new NemAstraFeature());         // Gems/NemAstra.sk
         features.add(new TradingFeature());         // Gems/trading.sk

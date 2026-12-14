@@ -70,10 +70,13 @@ public final class PuffFeature implements Feature {
     public void enable(BlissMP plugin) {
         listener = new PuffListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        com.blissmp.features.BlissCoreFeature.registerDoubleJumpFix(
+                PuffFeature::doubleJumpFix);
     }
 
     @Override
     public void disable() {
+        com.blissmp.features.BlissCoreFeature.registerDoubleJumpFix(null);
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;

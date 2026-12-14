@@ -1273,7 +1273,7 @@ public final class BlissDevFeature implements Feature {
             }
             int show = durationTicks <= 0 ? len
                     : Math.min(len, (int) Math.ceil((double) len * t / durationTicks));
-            String prefix = (bold ? "&l" : "") + "<##FFD360>";
+            String prefix = "<##FFD360>" + (bold ? "&l" : "");
             String sub = text.substring(0, show);
             var comp = Text.mm(prefix + sub);
             for (Player p : Bukkit.getOnlinePlayers()) {

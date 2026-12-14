@@ -99,10 +99,12 @@ public final class GoldGemFeature implements Feature {
         // every3 seconds — passive buffs from harvested fragments
         passiveTask = plugin.getServer().getScheduler().runTaskTimer(
                 plugin, this::tickPassives, 60L, 60L);
+        com.blissmp.features.dev.MenuFeature.goldGuiHook = GoldGemFeature::openGoldGemGUI;
     }
 
     @Override
     public void disable() {
+        com.blissmp.features.dev.MenuFeature.goldGuiHook = null;
         if (passiveTask != null) {
             passiveTask.cancel();
             passiveTask = null;
@@ -136,7 +138,7 @@ public final class GoldGemFeature implements Feature {
     static String goldGemDisplayName(String gem) {
         return switch (gem) {
             case "astra" -> "<##A01FFF>&lᴀsᴛʀᴀ";
-            case "wealth" -> "<##0EC912>&ʟᴡᴇᴀʟᴛʜ";
+            case "wealth" -> "<##0EC912>&lᴡᴇᴀʟᴛʜ";
             case "puff" -> "<##EFEFEF>&lᴘᴜғғ";
             case "speed" -> "<##FEFD17>&lsᴘᴇᴇᴅ";
             case "life" -> "<##FE04B4>&lʟɪғᴇ";
@@ -240,7 +242,7 @@ public final class GoldGemFeature implements Feature {
             List<net.kyori.adventure.text.Component> lore =
                     new ArrayList<>();
             String[] lines = {
-                    "&f&ʟᴡᴀᴛᴄʜ ᴛʜᴇ ʟɪɴᴇs ᴏғ ʀᴇᴀʟɪᴛʏ ғʀᴀʏ ᴀs ᴇɪɢʜᴛ "
+                    "&f&lᴡᴀᴛᴄʜ ᴛʜᴇ ʟɪɴᴇs ᴏғ ʀᴇᴀʟɪᴛʏ ғʀᴀʏ ᴀs ᴇɪɢʜᴛ "
                             + "sᴏᴜʟs ʙᴇᴄᴏᴍᴇ ᴏɴᴇ",
                     "&8(Dormant)",
                     "&f(&x&8&B&6&5&D&DMythic&f)",
@@ -543,7 +545,7 @@ public final class GoldGemFeature implements Feature {
     }
 
     /** {@code openGoldGemGUI(p, page)} */
-    static void openGoldGemGUI(Player p, int page) {
+    public static void openGoldGemGUI(Player p, int page) {
         int perPage = 45;
         int totalPages = 255 / perPage + 1;
         if (page < 1) {

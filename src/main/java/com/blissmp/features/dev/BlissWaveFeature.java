@@ -165,11 +165,6 @@ public class BlissWaveFeature implements Feature {
         }
     }
 
-    private static String legacyText(String mini) {
-        return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
-                .legacySection().serialize(Text.mm(mini));
-    }
-
     // ------------------------------------------------------------------
     // Temp-var accessors (Skript -BW::* kept verbatim)
     // ------------------------------------------------------------------
@@ -635,8 +630,8 @@ public class BlissWaveFeature implements Feature {
         ItemStack i = new ItemStack(Material.PRISMARINE_SHARD);
         ItemMeta meta = i.getItemMeta();
         meta.setCustomModelData(bwCMD(g));
-        meta.setDisplayName(bwHex(g) + "&l" + bwName(g) + " <##FFD773>ɢᴇᴍ");
-        meta.setLore(List.of("&7Wielded by a <##FE04B4>Bliss Wave &7bot"));
+        meta.displayName(Text.parse(bwHex(g) + "&l" + bwName(g) + " <##FFD773>ɢᴇᴍ"));
+        meta.lore(List.of(Text.parse("&7Wielded by a <##FE04B4>Bliss Wave &7bot")));
         i.setItemMeta(meta);
         return i;
     }
@@ -713,7 +708,7 @@ public class BlissWaveFeature implements Feature {
         World w = b.getWorld();
         Location start = b.getLocation().clone().add(0, 2.9, 0);
         TextDisplay td = w.spawn(start, TextDisplay.class);
-        td.setText(legacyText(txt));
+        td.text(Text.parse(txt));
         td.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
         td.setShadowed(true);
         td.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
@@ -1069,7 +1064,7 @@ public class BlissWaveFeature implements Feature {
         td.setShadowed(true);
         td.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
         td.setTeleportDuration(2);
-        td.setText(legacyText(bwHex(g) + "&l" + bwName(g) + " ɢᴇᴍ"));
+        td.text(Text.parse(bwHex(g) + "&l" + bwName(g) + " ɢᴇᴍ"));
         tset("-BW::tag::" + u, td.getUniqueId().toString());
         later(10, () -> {
             if (bot.isDead()) {
@@ -1297,7 +1292,7 @@ public class BlissWaveFeature implements Feature {
             String g = String.valueOf(tget("-BW::gem::" + u));
             Object tagObj = resolveEntity(tget("-BW::tag::" + u));
             if (tagObj instanceof TextDisplay td) {
-                td.setText(legacyText(bwHex(g) + "&l" + bwName(g) + " ɢᴇᴍ\n&c❤ &f"
+                td.text(Text.parse(bwHex(g) + "&l" + bwName(g) + " ɢᴇᴍ\n&c❤ &f"
                         + Math.round(b.getHealth() * 2)));
             }
             if (!b.isDead()) {

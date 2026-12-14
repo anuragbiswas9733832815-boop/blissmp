@@ -92,10 +92,20 @@ public final class MenuFeature implements Feature {
         }
     }
 
+    /** Resolves an item template from temp vars first, falling back to persistent vars (e.g. {@code Villager.Soul.N}). */
+    private static ItemStack lookupItem(String key) {
+        Object v = Vars.getTemp(key);
+        if (v instanceof ItemStack item) {
+            return item;
+        }
+        v = Vars.get(key);
+        return v instanceof ItemStack item ? item : null;
+    }
+
     /** {@code give 1 of X to player}. */
     private static void giveOne(Player p, String key) {
-        Object v = Vars.getTemp(key);
-        if (v instanceof ItemStack template) {
+        ItemStack template = lookupItem(key);
+        if (template != null) {
             ItemStack one = template.clone();
             one.setAmount(1);
             p.getInventory().addItem(one);
@@ -197,9 +207,9 @@ public final class MenuFeature implements Feature {
         }
         gui.setItem(35, energyBottle);
 
-        setIfPresent(gui, 38, (ItemStack) Vars.getTemp("Villager.Soul.1"));
-        setIfPresent(gui, 40, (ItemStack) Vars.getTemp("Villager.Soul.2"));
-        setIfPresent(gui, 42, (ItemStack) Vars.getTemp("Villager.Soul.3"));
+        setIfPresent(gui, 38, lookupItem("Villager.Soul.1"));
+        setIfPresent(gui, 40, lookupItem("Villager.Soul.2"));
+        setIfPresent(gui, 42, lookupItem("Villager.Soul.3"));
         setIfPresent(gui, 46, (ItemStack) Vars.getTemp("Bliss.Heretic.Gem"));
         setIfPresent(gui, 48, (ItemStack) Vars.getTemp("Bliss.Fire.Vow"));
         setIfPresent(gui, 50, (ItemStack) Vars.getTemp("Bliss.Auratus.Gem"));
@@ -401,11 +411,18 @@ public final class MenuFeature implements Feature {
             }
         }
 
-        /** Skript {@code event-item is {var}} — item type equality. */
+        /** Skript {@code event-item is {var}} — exact item similarity or matching type + name. */
         private boolean itemEqualsVar(ItemStack current, String key) {
-            Object v = Vars.getTemp(key);
-            return v instanceof ItemStack template && current != null
-                    && current.isSimilar(template);
+            ItemStack template = lookupItem(key);
+            if (template == null || current == null) {
+                return false;
+            }
+            if (current.isSimilar(template)) {
+                return true;
+            }
+            return current.getType() == template.getType()
+                    && Text.serialize(Bliss.itemName(current))
+                            .equals(Text.serialize(Bliss.itemName(template)));
         }
 
         @EventHandler

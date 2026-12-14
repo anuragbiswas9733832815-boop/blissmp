@@ -279,7 +279,8 @@ public final class Bliss {
             return true;
         }
         if (name != null
-                && Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ")) {
+                && (Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ")
+                        || Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜꜱ &x&F&F&D&7&7&3ɢᴇᴍ"))) {
             return true;
         }
         if (loreContains(item,
@@ -305,7 +306,8 @@ public final class Bliss {
             return "heretic";
         }
         if (name != null
-                && Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ")) {
+                && (Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ")
+                        || Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜꜱ &x&F&F&D&7&7&3ɢᴇᴍ"))) {
             return "auratus";
         }
         if (loreContains(item,

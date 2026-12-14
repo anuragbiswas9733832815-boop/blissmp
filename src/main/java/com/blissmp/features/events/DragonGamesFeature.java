@@ -105,10 +105,13 @@ public final class DragonGamesFeature implements Feature {
                         }
                     }
                 }, 10L * 20L, 10L * 20L);
+        com.blissmp.features.BlissCoreFeature.registerDragonGamesUpdateTab(
+                DragonGamesFeature::dragonGamesUpdateTab);
     }
 
     @Override
     public void disable() {
+        com.blissmp.features.BlissCoreFeature.registerDragonGamesUpdateTab(null);
         if (midnightTask != null) {
             midnightTask.cancel();
             midnightTask = null;
@@ -290,7 +293,7 @@ public final class DragonGamesFeature implements Feature {
         shop.setItem(0, pane0);
         shop.setItem(11, named(new ItemStack(Material.TOTEM_OF_UNDYING),
                 "<#fc1100>$75 | Totem Of Undying",
-                List.of("", "&o&8Dragon Games Only")));
+                List.of("", "&8&oDragon Games Only")));
         shop.setItem(12, hideFlags(named(splash(PotionType.TURTLE_MASTER),
                 "&a$50 | Turtle Master", null)));
         shop.setItem(13, named(new ItemStack(Material.COBWEB),

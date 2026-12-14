@@ -381,7 +381,7 @@ public class ProgFeature implements Feature {
         if (meta == null || !meta.hasDisplayName()) {
             return false;
         }
-        String name = stripLegacy(meta.getDisplayName());
+        String name = Text.plain(meta.displayName());
         if (name.contains("Enchanted Obsidian")) {
             return true;
         }
@@ -517,12 +517,17 @@ public class ProgFeature implements Feature {
         if (meta == null || !meta.hasLore()) {
             return "";
         }
+        List<net.kyori.adventure.text.Component> lore = meta.lore();
+        if (lore == null || lore.isEmpty()) {
+            return "";
+        }
         StringBuilder sb = new StringBuilder();
-        for (String line : meta.getLore()) {
+        for (net.kyori.adventure.text.Component line : lore) {
             if (sb.length() > 0) {
                 sb.append('\n');
             }
-            sb.append(line);
+            sb.append(net.kyori.adventure.text.serializer.legacy
+                    .LegacyComponentSerializer.legacyAmpersand().serialize(line));
         }
         return sb.toString();
     }
@@ -630,8 +635,8 @@ public class ProgFeature implements Feature {
     private static ItemStack soulItem(String tag) {
         ItemStack soul = new ItemStack(Material.PITCHER_POD);
         ItemMeta meta = soul.getItemMeta();
-        meta.setDisplayName(SOUL_NAME);
-        meta.setLore(List.of(SOUL_LORE, "&7" + tag));
+        meta.displayName(Text.parse(SOUL_NAME));
+        meta.lore(List.of(Text.parse(SOUL_LORE), Text.parse("&7" + tag)));
         meta.addEnchant(org.bukkit.enchantments.Enchantment.MENDING, 1, true);
         meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         soul.setItemMeta(meta);
@@ -657,7 +662,7 @@ public class ProgFeature implements Feature {
         ItemStack item = new ItemStack(Material.SPLASH_POTION);
         PotionMeta meta = (PotionMeta) item.getItemMeta();
         meta.addCustomEffect(new PotionEffect(PotionEffectType.SPEED, 9600, 0), true);
-        meta.setDisplayName("§bSplash Speed I §7(8 Minutes)");
+        meta.displayName(Text.parse("&bSplash Speed I &7(8 Minutes)"));
         item.setItemMeta(meta);
         return item;
     }
@@ -666,7 +671,7 @@ public class ProgFeature implements Feature {
         ItemStack item = new ItemStack(Material.SPLASH_POTION);
         PotionMeta meta = (PotionMeta) item.getItemMeta();
         meta.addCustomEffect(new PotionEffect(PotionEffectType.STRENGTH, 1800, 1), true);
-        meta.setDisplayName("§cSplash Strength II §7(1:30)");
+        meta.displayName(Text.parse("&cSplash Strength II &7(1:30)"));
         item.setItemMeta(meta);
         return item;
     }

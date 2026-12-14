@@ -363,7 +363,7 @@ public final class BlissCoreFeature implements Feature {
             Player killer = victim.getKiller();
             if (killer != null
                     && killer.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY)) {
-                event.setDeathMessage(victim.getName() + " was slain by &k123");
+                event.deathMessage(Text.parse(victim.getName() + " was slain by &k123"));
             }
         }
 
@@ -509,9 +509,9 @@ public final class BlissCoreFeature implements Feature {
                         + " &7Tier &b1 <##FFE188>gem");
                 Text.send(other, "<click:run_command:'/swapgem " + p.getName()
                         + "'><hover:show_text:'&aClick to accept!'>"
-                        + "<##FFE188>&aAccept &7| <click:run_command:'/decline'>"
+                        + "<##FFE188>&aAccept</hover></click> &7| <click:run_command:'/decline'>"
                         + "<hover:show_text:'&cClick to decline'>"
-                        + "<##FFE188>&cDecline");
+                        + "<##FFE188>&cDecline</hover></click>");
                 Text.send(p, "<##FFE188>🔮 Sent gem swap request to " + fmt(other.getName()));
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
                     Text.send(p, "<##FFE188>🔮 &cSwap offer has expired");

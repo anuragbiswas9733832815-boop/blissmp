@@ -490,7 +490,7 @@ public final class HonoredControlRoom {
             return;
         }
         hoSet(killer, "&6✦ &e" + killer.getName()
-                + " &6has claimed the title of &l&eHonored One&6 from &e"
+                + " &6has claimed the title of &e&lHonored One&6 from &e"
                 + victim.getName() + "&6!");
     }
 
@@ -3448,7 +3448,7 @@ public final class HonoredControlRoom {
                     Text.send(p, "&cPlayer not found / offline.");
                     return;
                 }
-                hoSet(t, "&6✦ &e" + t.getName() + " &6is now the &l&eHonored One&6.");
+                hoSet(t, "&6✦ &e" + t.getName() + " &6is now the &e&lHonored One&6.");
                 Text.send(p, "&aSet " + t.getName() + " as the Honored One.");
             } else if ("clear".equalsIgnoreCase(a2)) {
                 hoClear();
@@ -3554,7 +3554,7 @@ public final class HonoredControlRoom {
         Player t = args.length > 0 ? Bukkit.getPlayer(args[0])
                 : (sender instanceof Player p ? p : null);
         if (t != null) {
-            hoSet(t, "&6✦ &e" + t.getName() + " &6is now the &l&eHonored One&6.");
+            hoSet(t, "&6✦ &e" + t.getName() + " &6is now the &e&lHonored One&6.");
         }
         return true;
     }

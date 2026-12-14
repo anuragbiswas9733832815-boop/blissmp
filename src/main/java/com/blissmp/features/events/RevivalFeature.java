@@ -774,7 +774,7 @@ public class RevivalFeature implements Feature {
         } catch (Exception ex) {
             uuid = null;
         }
-        int attempts = uuid != null ? Vars.getInt("-attempts." + uuid, 0) : 0;
+        int attempts = uuid != null ? Vars.getTempInt("-attempts." + uuid, 0) : 0;
         if (attempts == 3) {
             dropItem(ped, template("Bliss.Revive.2"), 1);
         } else if (attempts == 2) {

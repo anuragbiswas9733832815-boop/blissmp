@@ -1,5 +1,6 @@
 package com.blissmp.gui;
 
+import com.blissmp.utils.Text;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -29,7 +30,7 @@ public abstract class BlissGui implements InventoryHolder {
     private boolean populated;
 
     protected BlissGui(String title, int size) {
-        this.title = Component.text(title == null ? "" : title.replace('&', '§'));
+        this.title = title == null ? Component.empty() : Text.parse(title);
         this.size = normalizeSize(size);
     }
 
