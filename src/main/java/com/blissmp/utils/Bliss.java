@@ -25,6 +25,8 @@ import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -1359,5 +1361,103 @@ public final class Bliss {
             return Text.contains(name, "ʜᴇʀᴇᴛɪᴄ");
         }
         return false;
+    }
+
+    // ------------------------------------------------------------------
+    // Shared defensive helpers (world, vector, sound keys, energy, cooldowns)
+    // ------------------------------------------------------------------
+
+    /** Parses a sound key safely whether or not it already includes a namespace. */
+    public static net.kyori.adventure.key.Key soundKey(String key) {
+        if (key == null || key.isBlank()) {
+            return net.kyori.adventure.key.Key.key("minecraft", "block.note_block.pling");
+        }
+        String clean = key.trim().toLowerCase(Locale.ROOT);
+        if (clean.indexOf(':') >= 0) {
+            return net.kyori.adventure.key.Key.key(clean);
+        }
+        return net.kyori.adventure.key.Key.key("minecraft", clean);
+    }
+
+    /** Null-safe same-world check required before {@link Location#distance(Location)}. */
+    public static boolean sameWorld(Location a, Location b) {
+        return a != null && b != null && a.getWorld() != null && a.getWorld().equals(b.getWorld());
+    }
+
+    /** Normalizes {@code v} in place, returning a zero vector instead of {@code NaN} if degenerate. */
+    public static Vector safeNormalize(Vector v) {
+        if (v == null) {
+            return new Vector(0, 0, 0);
+        }
+        double lenSq = v.lengthSquared();
+        if (lenSq <= 1.0e-12 || !Double.isFinite(lenSq)) {
+            return v.zero();
+        }
+        return v.normalize();
+    }
+
+    /** Returns a unit vector from {@code from} toward {@code to}, or zero vector if coincident. */
+    public static Vector safeUnit(Location from, Location to) {
+        if (!sameWorld(from, to)) {
+            return new Vector(0, 0, 0);
+        }
+        return safeNormalize(to.toVector().subtract(from.toVector()));
+    }
+
+    /** Returns a normalized copy of {@code v}, or a normalized copy of {@code fallback} if degenerate. */
+    public static Vector safeUnit(Vector v, Vector fallback) {
+        if (v != null) {
+            double lenSq = v.lengthSquared();
+            if (lenSq > 1.0e-12 && Double.isFinite(lenSq)) {
+                return v.clone().normalize();
+            }
+        }
+        if (fallback != null && fallback.lengthSquared() > 1.0e-12) {
+            return fallback.clone().normalize();
+        }
+        return new Vector(0, 0, 1);
+    }
+
+    /** Null-safe primitive energy getter (returns {@code 0} when unset/non-gem). */
+    public static int energyOrZero(ItemStack item) {
+        Integer energy = getEnergy(item);
+        return energy != null ? energy : 0;
+    }
+
+    /** Paper 1.21-safe item cooldown check (never passes AIR or non-item materials). */
+    public static boolean hasItemCooldown(Player player, Material material) {
+        if (player == null || material == null || material.isAir() || !material.isItem()) {
+            return false;
+        }
+        return player.getCooldown(material) > 0;
+    }
+
+    /** Paper 1.21-safe item cooldown setter (never passes AIR or non-item materials). */
+    public static void setItemCooldown(Player player, Material material, int ticks) {
+        if (player == null || material == null || material.isAir() || !material.isItem()) {
+            return;
+        }
+        player.setCooldown(material, Math.max(0, ticks));
+    }
+
+    /** Gives an item stack of arbitrary total count split cleanly into max-stack-sized stacks. */
+    public static void giveStacks(Player player, ItemStack template, int totalAmount) {
+        if (player == null || template == null || template.getType().isAir() || totalAmount <= 0) {
+            return;
+        }
+        int maxStack = Math.max(1, template.getMaxStackSize());
+        int remaining = totalAmount;
+        while (remaining > 0) {
+            int batch = Math.min(remaining, maxStack);
+            ItemStack part = template.clone();
+            part.setAmount(batch);
+            Map<Integer, ItemStack> overflow = player.getInventory().addItem(part);
+            if (!overflow.isEmpty() && player.getWorld() != null) {
+                for (ItemStack drop : overflow.values()) {
+                    player.getWorld().dropItemNaturally(player.getLocation(), drop);
+                }
+            }
+            remaining -= batch;
+        }
     }
 }

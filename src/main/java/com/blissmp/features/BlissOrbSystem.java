@@ -1,6 +1,7 @@
 package com.blissmp.features;
 
 import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -94,14 +95,15 @@ public final class BlissOrbSystem {
     }
 
     private static void soundAt(Location loc, String key, float volume, float pitch) {
+        if (loc == null || loc.getWorld() == null) {
+            return;
+        }
         var sound = net.kyori.adventure.sound.Sound.sound(
-                net.kyori.adventure.key.Key.key(key),
+                Bliss.soundKey(key),
                 net.kyori.adventure.sound.Sound.Source.MASTER, volume, pitch);
         World world = loc.getWorld();
-        if (world != null) {
-            for (Player p : world.getPlayers()) {
-                p.playSound(sound, loc.getX(), loc.getY(), loc.getZ());
-            }
+        for (Player p : world.getPlayers()) {
+            p.playSound(sound, loc.getX(), loc.getY(), loc.getZ());
         }
     }
 
@@ -370,18 +372,21 @@ public final class BlissOrbSystem {
 
     /** Skript: {@code generateLightning(start, end)} — recursive end-rod bolt. */
     public static void generateLightning(Location start, Location end) {
-        double distance = start.distance(end);
-        World world = start.getWorld();
-        if (world == null) {
+        generateLightning(start, end, 0);
+    }
+
+    private static void generateLightning(Location start, Location end, int depth) {
+        if (!Bliss.sameWorld(start, end)) {
             return;
         }
-        if (distance <= 2) {
-            Vector v = end.toVector().subtract(start.toVector());
-            if (v.lengthSquared() == 0) {
+        double distance = start.distance(end);
+        World world = start.getWorld();
+        if (distance <= 2 || depth >= 64) {
+            Vector v = Bliss.safeNormalize(end.toVector().subtract(start.toVector())).multiply(0.25);
+            if (v.lengthSquared() <= 1.0e-12) {
                 return;
             }
-            v.normalize().multiply(0.25);
-            int steps = (int) Math.floor(distance / 0.25);
+            int steps = Math.min((int) Math.floor(distance / 0.25), 256);
             Location cur = start.clone();
             for (int i = 0; i < steps; i++) {
                 cur.add(v);
@@ -389,31 +394,28 @@ public final class BlissOrbSystem {
                 world.spawnParticle(Particle.END_ROD, cur, 1, 0.1, 0, 0.1, 0, null, true);
             }
         } else {
-            Vector toEnd = end.toVector().subtract(start.toVector());
-            Vector unit = toEnd.clone();
-            if (unit.lengthSquared() == 0) {
+            Vector unit = Bliss.safeNormalize(end.toVector().subtract(start.toVector()));
+            if (unit.lengthSquared() <= 1.0e-12) {
                 return;
             }
-            unit.normalize();
             Location mid = start.clone().add(unit);
             ThreadLocalRandom rnd = ThreadLocalRandom.current();
             Vector jitter = new Vector(rnd.nextDouble(-1, 2), rnd.nextDouble(-2, 2),
                     rnd.nextDouble(-1, 2));
             mid.add(jitter);
-            Vector v2 = mid.toVector().subtract(start.toVector());
-            if (v2.lengthSquared() == 0) {
-                generateLightning(mid, end);
+            Vector v2 = Bliss.safeNormalize(mid.toVector().subtract(start.toVector())).multiply(0.25);
+            if (v2.lengthSquared() <= 1.0e-12) {
+                generateLightning(mid, end, depth + 1);
                 return;
             }
-            v2.normalize().multiply(0.25);
-            int steps = (int) Math.floor(start.distance(mid) / 0.25);
+            int steps = Math.min((int) Math.floor(start.distance(mid) / 0.25), 64);
             Location cur = start.clone();
             for (int i = 0; i < steps; i++) {
                 cur.add(v2);
                 world.spawnParticle(Particle.END_ROD, cur, 1, 0, 0, 0, 0, null, true);
                 world.spawnParticle(Particle.END_ROD, cur, 1, 0.1, 0, 0.1, 0, null, true);
             }
-            generateLightning(mid, end);
+            generateLightning(mid, end, depth + 1);
         }
     }
 

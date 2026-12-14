@@ -24,6 +24,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Snowball;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -134,12 +135,13 @@ public class SpeedGemFeature implements Feature {
     }
 
     private static void soundAt(Player p, String key, float vol, float pitch) {
-        p.playSound(Sound.sound(net.kyori.adventure.key.Key.key("minecraft:" + key),
+        p.playSound(Sound.sound(Bliss.soundKey(key),
                 Sound.Source.MASTER, vol, pitch));
     }
 
     private static void soundAt(World w, Location l, String key, float vol, float pitch) {
-        w.playSound(Sound.sound(net.kyori.adventure.key.Key.key("minecraft:" + key),
+        if (w == null || l == null) return;
+        w.playSound(Sound.sound(Bliss.soundKey(key),
                 Sound.Source.MASTER, vol, pitch), l.getX(), l.getY(), l.getZ());
     }
 
@@ -196,10 +198,15 @@ public class SpeedGemFeature implements Feature {
     private static void particleLine(Particle particle, Location a, Location b,
                                      double resolution, int amount, Vector spread,
                                      double speed, Object data, boolean force) {
+        if (!Bliss.sameWorld(a, b) || resolution <= 0) return;
         double distance = a.distance(b);
+        if (distance <= 1.0e-6) {
+            draw(particle, a, amount, spread, speed);
+            return;
+        }
         int loopAmount = (int) ((distance / resolution) + 2);
-        Vector v = b.toVector().subtract(a.toVector())
-                .normalize().multiply(distance / loopAmount);
+        Vector v = Bliss.safeNormalize(b.toVector().subtract(a.toVector()))
+                .multiply(distance / loopAmount);
         Location loc = a.clone();
         for (int i = 0; i < loopAmount; i++) {
             draw(particle, loc, amount, spread, speed);
@@ -209,10 +216,12 @@ public class SpeedGemFeature implements Feature {
 
     private static void dustLine(Location a, Location b, double resolution, int amount,
                                  Vector spread, double speed, boolean force) {
+        if (!Bliss.sameWorld(a, b) || resolution <= 0) return;
         double distance = a.distance(b);
+        if (distance <= 1.0e-6) return;
         int loopAmount = (int) ((distance / resolution) + 2);
-        Vector v = b.toVector().subtract(a.toVector())
-                .normalize().multiply(distance / loopAmount);
+        Vector v = Bliss.safeNormalize(b.toVector().subtract(a.toVector()))
+                .multiply(distance / loopAmount);
         Location loc = a.clone();
         for (int i = 0; i < loopAmount; i++) {
             // Skript dust() draws a color transition with the given spread/speed
@@ -267,9 +276,10 @@ public class SpeedGemFeature implements Feature {
 
     /** {@code blurLightningVisual(l1, l2)} — speed.sk:479 */
     private static void blurLightningVisual(Location l1, Location l2) {
+        if (!Bliss.sameWorld(l1, l2)) return;
         double distance = l1.distance(l2);
         if (distance <= 0.05) return;
-        Vector unit = l2.toVector().subtract(l1.toVector()).normalize();
+        Vector unit = Bliss.safeNormalize(l2.toVector().subtract(l1.toVector()));
         Vector right = new Vector(-unit.getZ(), 0, unit.getX());
         if (right.lengthSquared() <= 0.001 * 0.001) {
             right = new Vector(1, 0, 0);
@@ -302,9 +312,10 @@ public class SpeedGemFeature implements Feature {
 
     /** {@code lightningLine(start, end, amount)} — speed.sk:1082 */
     public static void lightningLine(Location startLoc, Location endLoc, int amount) {
+        if (!Bliss.sameWorld(startLoc, endLoc)) return;
         double distance = startLoc.distance(endLoc);
         if (distance <= 0.01) return;
-        Vector direction = endLoc.toVector().subtract(startLoc.toVector()).normalize();
+        Vector direction = Bliss.safeNormalize(endLoc.toVector().subtract(startLoc.toVector()));
         Vector right = new Vector(-direction.getZ(), 0, direction.getX());
         if (right.lengthSquared() <= 0.001 * 0.001) {
             right = new Vector(1, 0, 0);
@@ -510,7 +521,8 @@ public class SpeedGemFeature implements Feature {
         }
         double dx = (fx * fwd) + ((-fz) * side);
         double dz = (fz * fwd) + (fx * side);
-        Vector dir = new Vector(dx, 0, dz).normalize();
+        Vector dir = Bliss.safeNormalize(new Vector(dx, 0, dz));
+        if (dir.lengthSquared() <= 1.0e-12) return;
         Location dest = thunderDestinationDir(p, 6.5, dir);
         if (loc1.distance(dest) < 1) {
             msg(p, PREFIX + "<##FF686F>Thunder Step has no room to teleport!");
@@ -1632,10 +1644,12 @@ public class SpeedGemFeature implements Feature {
     // Timers
     // ==================================================================
     private static int dolphinTick;
+    private Listener listener;
+    private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
-    private static void startTimers() {
+    private void startTimers() {
         // every 1 tick — dolphin race pulse + blur particles
-        new BukkitRunnable() {
+        scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 dolphinTick++;
                 if (ttrue("-speed::dolphingrace") && dolphinTick % 2 == 0) {
@@ -1702,10 +1716,10 @@ public class SpeedGemFeature implements Feature {
                     }
                 }
             }
-        }.runTaskTimer(plugin(), 1L, 1L);
+        }.runTaskTimer(plugin(), 1L, 1L));
 
         // every 5 seconds — skin refresh
-        new BukkitRunnable() {
+        scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 List<Object> refresh = tlist("-BlurSkinRefreshPlayers");
                 if (refresh.isEmpty()) return;
@@ -1719,10 +1733,10 @@ public class SpeedGemFeature implements Feature {
                     }
                 }
             }
-        }.runTaskTimer(plugin(), 100L, 100L);
+        }.runTaskTimer(plugin(), 100L, 100L));
 
         // every 1 second — cloud recharge
-        new BukkitRunnable() {
+        scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 List<Object> recharge = tlist("-SpeedCloudRechargePlayers");
                 if (recharge.isEmpty()) return;
@@ -1760,7 +1774,7 @@ public class SpeedGemFeature implements Feature {
                     }
                 }
             }
-        }.runTaskTimer(plugin(), 20L, 20L);
+        }.runTaskTimer(plugin(), 20L, 20L));
     }
 
     /** on load — speed.sk:502 */
@@ -1841,17 +1855,25 @@ public class SpeedGemFeature implements Feature {
 
     @Override
     public void enable(BlissMP p) {
-        Bukkit.getPluginManager().registerEvents(new Handler(), p);
+        listener = new Handler();
+        Bukkit.getPluginManager().registerEvents(listener, p);
         p.getCommands().register(new ThunderRightClickCommand(), "thundersteprightclick");
         p.getCommands().register(new ThunderKeysCommand(), "thunderstepkeys");
         Npc.available();
         startTimers();
-        Bukkit.getScheduler().runTask(p, SpeedGemFeature::onLoadInit);
+        scheduledTasks.add(Bukkit.getScheduler().runTask(p, SpeedGemFeature::onLoadInit));
     }
 
     @Override
     public void disable() {
-        // no persistent state
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+        for (org.bukkit.scheduler.BukkitTask t : scheduledTasks) {
+            if (t != null && !t.isCancelled()) t.cancel();
+        }
+        scheduledTasks.clear();
     }
 
     // ==================================================================

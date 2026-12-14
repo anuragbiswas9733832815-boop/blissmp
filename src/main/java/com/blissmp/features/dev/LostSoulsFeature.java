@@ -20,6 +20,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDeathEvent;
@@ -143,13 +144,14 @@ public class LostSoulsFeature implements Feature {
         cacheLostSoulRing(6, 9, 9, -25);
         cacheLostSoulCherry();
 
-        Bukkit.getPluginManager().registerEvents(new Handler(), plugin);
+        listener = new Handler();
+        Bukkit.getPluginManager().registerEvents(listener, plugin);
 
         plugin.getCommands().register(new LostSoulsCommand(), "lostsouls", "blissgems:lostsouls");
         plugin.getCommands().register(new LostSoulsDashCommand(), "lost-souls");
 
         // every 1 tick: marker square trail (Skript velocity trails → static, per-tick)
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!compassActive || core == null) return;
             Location m = beacon();
             if (m == null) return;
@@ -161,10 +163,10 @@ public class LostSoulsFeature implements Feature {
             trail(b, c);
             trail(c, d);
             trail(d, a);
-        }, 1L, 1L);
+        }, 1L, 1L));
 
         // every 1 tick: rings, cherry outline, core, needles
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!compassActive || core == null) return;
             Location loc = core;
 
@@ -194,10 +196,10 @@ public class LostSoulsFeature implements Feature {
                     drawSoulNeedle(loc, target.getLocation(), SOUL_COLOR[i], target);
                 }
             }
-        }, 1L, 1L);
+        }, 1L, 1L));
 
         // every 5 ticks: rescan missing souls nearby
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!compassActive) return;
             Location b = beacon();
             if (b == null) return;
@@ -214,10 +216,10 @@ public class LostSoulsFeature implements Feature {
                     if (e instanceof Villager v) registerLostSoulVillager(v);
                 }
             }
-        }, 5L, 5L);
+        }, 5L, 5L));
 
         // every 40 ticks: rescan missing souls very far
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!compassActive) return;
             Location b = beacon();
             if (b == null) return;
@@ -234,11 +236,22 @@ public class LostSoulsFeature implements Feature {
                     if (e instanceof Villager v) registerLostSoulVillager(v);
                 }
             }
-        }, 40L, 40L);
+        }, 40L, 40L));
     }
+
+    private Listener listener;
+    private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
     @Override
     public void disable() {
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+        for (org.bukkit.scheduler.BukkitTask t : scheduledTasks) {
+            if (t != null && !t.isCancelled()) t.cancel();
+        }
+        scheduledTasks.clear();
         if (songTask != -1) {
             Bukkit.getScheduler().cancelTask(songTask);
             songTask = -1;

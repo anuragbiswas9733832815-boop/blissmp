@@ -167,6 +167,9 @@ public final class GemInfoFeature implements Feature {
     }
 
     private static void openPage(Player p, String gem) {
+        if (gem == null) {
+            return;
+        }
         switch (gem) {
             case "fire" -> openFireGuide(p);
             case "flux" -> openFluxGuide(p);

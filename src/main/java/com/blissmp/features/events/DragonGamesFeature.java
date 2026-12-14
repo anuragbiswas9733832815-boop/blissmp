@@ -4,6 +4,7 @@ import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -183,7 +184,11 @@ public final class DragonGamesFeature implements Feature {
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return "";
         }
-        List<Component> lore = item.getItemMeta().lore();
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return "";
+        }
+        List<Component> lore = meta.lore();
         if (lore == null) {
             return "";
         }
@@ -198,7 +203,8 @@ public final class DragonGamesFeature implements Feature {
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return "";
         }
-        return plain(item.getItemMeta().displayName());
+        ItemMeta meta = item.getItemMeta();
+        return meta == null ? "" : plain(meta.displayName());
     }
 
     /** {@code remove1 of template from inventory} — by similarity. */
@@ -487,8 +493,10 @@ public final class DragonGamesFeature implements Feature {
                             && !Vars.isSet("dragongames::"
                                     + target.getUniqueId())) {
                         Vars.set("dragongames::" + target.getUniqueId(), true);
-                        target.getAttribute(Attribute.MAX_HEALTH)
-                                .setBaseValue(20.0); // Skript max health 10 hearts = 20 HP
+                        var maxHpAttr = target.getAttribute(Attribute.MAX_HEALTH);
+                        if (maxHpAttr != null) {
+                            maxHpAttr.setBaseValue(20.0); // Skript max health 10 hearts = 20 HP
+                        }
                         dragonGamesBorder(target, 1000);
                     }
                 }
@@ -617,7 +625,10 @@ public final class DragonGamesFeature implements Feature {
             Vars.delete("hearts::" + loop.getUniqueId());
             Vars.delete("points::" + loop.getUniqueId());
             Vars.delete("worth::" + loop.getUniqueId());
-            loop.getAttribute(Attribute.MAX_HEALTH).setBaseValue(20.0); // Skript max health 10 hearts = 20 HP
+            var maxHpAttr = loop.getAttribute(Attribute.MAX_HEALTH);
+            if (maxHpAttr != null) {
+                maxHpAttr.setBaseValue(20.0); // Skript max health 10 hearts = 20 HP
+            }
         }
     }
 
@@ -722,14 +733,15 @@ public final class DragonGamesFeature implements Feature {
             }
             Player player = event.getPlayer();
             ItemStack held = player.getInventory().getItemInMainHand();
-            if (!plainLore(held).contains("Lasts for1 hours")) {
+            String lore = plainLore(held);
+            if (!lore.contains("Lasts for 1 hours") && !lore.contains("Lasts for1 hours")) {
                 return;
             }
             if (!isTrue(Vars.get(
                     "dragongames::" + player.getUniqueId()))) {
                 return;
             }
-            if (player.getCooldown(held.getType()) != 0) {
+            if (Bliss.hasItemCooldown(player, held.getType())) {
                 return;
             }
             Inventory tracking = Bukkit.createInventory(null, 36,
@@ -738,7 +750,7 @@ public final class DragonGamesFeature implements Feature {
             // loop) and re-opens after every player — ported as-is.
             List<Player> others = new ArrayList<>();
             for (Player loop : Bukkit.getOnlinePlayers()) {
-                if (!loop.equals(player)) {
+                if (!loop.equals(player) && others.size() < 36) {
                     others.add(loop);
                 }
             }
@@ -746,7 +758,7 @@ public final class DragonGamesFeature implements Feature {
             final BukkitTask[] task = new BukkitTask[1];
             task[0] = Bukkit.getScheduler().runTaskTimer(
                     BlissMP.getInstance(), () -> {
-                        if (index[0] >= others.size()) {
+                        if (!player.isOnline() || index[0] >= others.size()) {
                             task[0].cancel();
                             return;
                         }

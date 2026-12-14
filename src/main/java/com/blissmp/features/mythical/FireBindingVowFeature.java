@@ -506,10 +506,13 @@ public final class FireBindingVowFeature implements Feature {
 
     private static void playAt(Location loc, String key, float volume,
                                float pitch) {
+        if (loc == null || loc.getWorld() == null) {
+            return;
+        }
         Sound sound = Sound.sound(
-                net.kyori.adventure.key.Key.key(key),
+                Bliss.soundKey(key),
                 Sound.Source.MASTER, volume, pitch);
-        for (Player viewer : Bukkit.getOnlinePlayers()) {
+        for (Player viewer : loc.getWorld().getPlayers()) {
             viewer.playSound(sound, loc.getX(), loc.getY(), loc.getZ());
         }
     }
@@ -917,7 +920,7 @@ public final class FireBindingVowFeature implements Feature {
                 if (!(entry instanceof Location purpleLoc)) {
                     continue;
                 }
-                if (!purpleLoc.getWorld().equals(player.getWorld())) {
+                if (!Bliss.sameWorld(purpleLoc, player.getLocation())) {
                     continue;
                 }
                 if (purpleLoc.distance(player.getLocation()) <= 8) {

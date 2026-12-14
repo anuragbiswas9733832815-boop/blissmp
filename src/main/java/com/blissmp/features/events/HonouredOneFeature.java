@@ -33,6 +33,7 @@ import java.util.Locale;
 public final class HonouredOneFeature implements Feature {
 
     private BlissMP plugin;
+    private org.bukkit.scheduler.BukkitTask countdownTask;
 
     @Override
     public String name() {
@@ -47,7 +48,10 @@ public final class HonouredOneFeature implements Feature {
 
     @Override
     public void disable() {
-        // commands only — tab completion comes from the command handler
+        if (countdownTask != null && !countdownTask.isCancelled()) {
+            countdownTask.cancel();
+            countdownTask = null;
+        }
     }
 
     // ------------------------------------------------------------------
@@ -145,15 +149,24 @@ public final class HonouredOneFeature implements Feature {
 
         /** The Skript {@code while {honoured.timer} is true} loop, one tick per pass. */
         private void startCountdown(org.bukkit.command.CommandSender executor) {
-            Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+            if (countdownTask != null && !countdownTask.isCancelled()) {
+                countdownTask.cancel();
+            }
+            countdownTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
                 if (!Boolean.TRUE.equals(Vars.get("honoured.timer"))) {
-                    task.cancel();
+                    if (countdownTask != null) {
+                        countdownTask.cancel();
+                        countdownTask = null;
+                    }
                     return;
                 }
                 double remaining = remaining();
                 if (remaining <= 0.0) {
                     Vars.set("honoured.timer", Boolean.FALSE);
-                    task.cancel();
+                    if (countdownTask != null) {
+                        countdownTask.cancel();
+                        countdownTask = null;
+                    }
                     return;
                 }
                 long secondsLeft = (long) Math.ceil(remaining); // rounded up (x / 1 second)

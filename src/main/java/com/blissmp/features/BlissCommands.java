@@ -453,9 +453,11 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 } catch (NumberFormatException ex) {
                     return true;
                 }
-                if (amount <= 0) {
+                if (!Double.isFinite(amount) || amount < 1.0 || amount > 10000.0) {
+                    send(sender, "&cAmount must be a positive whole number.");
                     return true;
                 }
+                int wholeAmount = (int) amount;
                 for (ItemStack it : player.getInventory().getContents()) {
                     if (it == null || !Bliss.isGem(it)) {
                         continue;
@@ -464,20 +466,19 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                     if (energy == null) {
                         continue;
                     }
-                    double num = energy - amount;
+                    int num = energy - wholeAmount;
                     if (num < 1) {
                         send(player, "&cYou Are Not &b&lOverflowing");
                     } else {
                         ItemStack template = (ItemStack) Vars.getTemp(
                                 "energyitem::" + player.getUniqueId() + "::60");
                         if (template != null) {
-                            ItemStack give = template.clone();
-                            give.setAmount((int) amount);
-                            player.getInventory().addItem(give);
+                            Bliss.giveStacks(player, template, wholeAmount);
                         }
-                        Bliss.setEnergy(player, (int) num);
-                        send(player, "<##FFD773>🔮 Bottled &f&l" + a2
+                        Bliss.setEnergy(player, num);
+                        send(player, "<##FFD773>🔮 Bottled &f&l" + wholeAmount
                                 + " <##96FFD9>ᴇɴᴇʀɢʏ");
+                        return true;
                     }
                 }
                 return true;
@@ -1017,87 +1018,125 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     // ------------------------------------------------------------------
 
     private boolean swapgem(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player self)) {
+            return true;
+        }
         String a1 = arg(args, 0);
         if (a1 == null) {
             return true;
         }
-        Player other = Bukkit.getPlayerExact(a1);
-        if (sender instanceof Player self) {
-            if (BlissGemOps.blissHasRestrictedMythic(self)) {
-                send(self, "You have a mythic gem, you can't trade it");
-                return true;
+        if ("decline".equalsIgnoreCase(a1)) {
+            String requesterName = arg(args, 1);
+            Player requester = requesterName != null ? Bukkit.getPlayerExact(requesterName) : null;
+            if (requester != null) {
+                String offerKey = "-swapOffer::" + self.getUniqueId() + "::" + requester.getUniqueId();
+                if (Boolean.TRUE.equals(Vars.getTemp(offerKey))) {
+                    Vars.deleteTemp(offerKey);
+                    send(self, "<##FFE188>🔮 &cYou declined the gem swap offer from &e" + requester.getName());
+                    send(requester, "<##FFE188>🔮 &e" + self.getName() + " &cdeclined your gem swap offer");
+                    return true;
+                }
             }
+            send(self, "<##FFE188>🔮 &cNo active gem swap offer to decline.");
+            return true;
         }
-        if (other == null) {
+        Player other = Bukkit.getPlayerExact(a1);
+        if (BlissGemOps.blissHasRestrictedMythic(self)) {
+            send(self, "You have a mythic gem, you can't trade it");
+            return true;
+        }
+        if (other == null || !other.isOnline() || other.equals(self)) {
+            send(self, "<##FFE188>🔮 &cThat player is no longer online.");
             return true;
         }
         if (BlissGemOps.blissHasRestrictedMythic(other)) {
-            send(sender, "That player has a mythic gem, they can't trade it");
+            send(self, "That player has a mythic gem, they can't trade it");
             return true;
         }
-        // Skript quirk: only the offhand branches ever populate the locals, and
-        // the final template lookups reference unset variables — the command
-        // performs no swap. Reproduced as-is.
-        boolean offhand1 = false;
-        boolean offhand2 = false;
-        if (Bliss.isGem(other.getInventory().getItemInOffHand())) {
-            offhand1 = true;
+        String offerKey = "-swapOffer::" + self.getUniqueId() + "::" + other.getUniqueId();
+        if (!Boolean.TRUE.equals(Vars.getTemp(offerKey))) {
+            send(self, "<##FFE188>🔮 &cNo active gem swap offer from &e" + other.getName());
+            return true;
         }
-        if (sender instanceof Player self
-                && Bliss.isGem(self.getInventory().getItemInOffHand())) {
-            offhand2 = true;
-        }
-        String getGem1 = null;
-        Integer getEnergy1 = null;
-        int getTier1 = 0;
-        if (offhand1) {
-            ItemStack i1 = other.getInventory().getItemInOffHand();
-            getGem1 = Bliss.getGem(i1);
-            getEnergy1 = Bliss.getEnergy(i1);
-            getTier1 = Bliss.getTier(i1);
-        }
-        String getGem2 = null;
-        Integer getEnergy2 = null;
-        int getTier2 = 0;
-        if (offhand2 && sender instanceof Player self) {
-            ItemStack i2 = self.getInventory().getItemInOffHand();
-            getGem2 = Bliss.getGem(i2);
-            getEnergy2 = Bliss.getEnergy(i2);
-            getTier2 = Bliss.getTier(i2);
-        }
-        if (!offhand1) {
-            for (ItemStack it : other.getInventory().getContents()) {
-                if (it != null && Bliss.isGem(it)) {
-                    getGem1 = Bliss.getGem(it);
-                    getEnergy1 = Bliss.getEnergy(it);
-                    getTier1 = Bliss.getTier(it);
-                    break;
-                }
-            }
-        }
-        if (!offhand2 && sender instanceof Player self) {
-            for (ItemStack it : self.getInventory().getContents()) {
-                if (it != null && Bliss.isGem(it)) {
-                    getGem2 = Bliss.getGem(it);
-                    getEnergy2 = Bliss.getEnergy(it);
-                    getTier2 = Bliss.getTier(it);
-                    break;
-                }
-            }
-        }
-        // Dead assignments from the original ({_gem1}/{_tier1}/{_energy1} never set).
-        @SuppressWarnings("unused")
-        Object deadI2 = getTempGem(getGem1, null, null);
-        @SuppressWarnings("unused")
-        Object deadI1 = getTempGem(getGem2, null, null);
-        return true;
-    }
+        Vars.deleteTemp(offerKey);
 
-    private static Object getTempGem(String gem, Integer tier, Integer energy) {
-        if (gem == null || tier == null || energy == null) {
-            return null;
+        int slot1 = -1;
+        ItemStack gemStack1 = null;
+        if (Bliss.isGem(other.getInventory().getItemInOffHand())) {
+            gemStack1 = other.getInventory().getItemInOffHand();
+            slot1 = 40;
+        } else {
+            for (int i = 0; i < other.getInventory().getSize(); i++) {
+                ItemStack it = other.getInventory().getItem(i);
+                if (it != null && Bliss.isGem(it)) {
+                    gemStack1 = it;
+                    slot1 = i;
+                    break;
+                }
+            }
         }
-        return Vars.getTemp("gem::" + gem + "::" + tier + "::" + energy);
+        int slot2 = -1;
+        ItemStack gemStack2 = null;
+        if (Bliss.isGem(self.getInventory().getItemInOffHand())) {
+            gemStack2 = self.getInventory().getItemInOffHand();
+            slot2 = 40;
+        } else {
+            for (int i = 0; i < self.getInventory().getSize(); i++) {
+                ItemStack it = self.getInventory().getItem(i);
+                if (it != null && Bliss.isGem(it)) {
+                    gemStack2 = it;
+                    slot2 = i;
+                    break;
+                }
+            }
+        }
+        if (gemStack1 == null || gemStack2 == null) {
+            send(self, "<##FFE188>🔮 &cBoth players must have a gem to complete the swap.");
+            send(other, "<##FFE188>🔮 &cBoth players must have a gem to complete the swap.");
+            return true;
+        }
+        // Consume one Trader item from the requester (other)
+        int traderSlot = -1;
+        String traderPlain = Text.plain(Text.mm("<##E9C2FF>&lᴛʀᴀᴅᴇʀ"));
+        for (int i = 0; i < other.getInventory().getSize(); i++) {
+            ItemStack it = other.getInventory().getItem(i);
+            if (it != null && !it.getType().isAir()
+                    && Text.plain(Bliss.itemName(it)).contains(traderPlain)) {
+                traderSlot = i;
+                break;
+            }
+        }
+        if (traderSlot < 0) {
+            send(self, "<##FFE188>🔮 &c" + other.getName() + " no longer has a Trader item.");
+            send(other, "<##FFE188>🔮 &cYou need a Trader item to complete the swap.");
+            return true;
+        }
+        ItemStack traderStack = other.getInventory().getItem(traderSlot);
+        if (traderStack != null) {
+            if (traderStack.getAmount() <= 1) {
+                other.getInventory().setItem(traderSlot, new ItemStack(Material.AIR));
+            } else {
+                traderStack.setAmount(traderStack.getAmount() - 1);
+                other.getInventory().setItem(traderSlot, traderStack);
+            }
+        }
+        ItemStack giveToSelf = gemStack1.clone();
+        ItemStack giveToOther = gemStack2.clone();
+        if (slot1 == 40) {
+            other.getInventory().setItemInOffHand(giveToOther);
+        } else {
+            other.getInventory().setItem(slot1, giveToOther);
+        }
+        if (slot2 == 40) {
+            self.getInventory().setItemInOffHand(giveToSelf);
+        } else {
+            self.getInventory().setItem(slot2, giveToSelf);
+        }
+        Bliss.resetCooldown(self);
+        Bliss.resetCooldown(other);
+        send(self, "<##FFE188>🔮 &aGem swap completed with &e" + other.getName() + "&a!");
+        send(other, "<##FFE188>🔮 &aGem swap completed with &e" + self.getName() + "&a!");
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -1191,9 +1230,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 ItemStack template = (ItemStack) Vars.getTemp(
                         "energyitem::" + player.getUniqueId() + "::60");
                 if (template != null) {
-                    ItemStack give = template.clone();
-                    give.setAmount(amount);
-                    player.getInventory().addItem(give);
+                    Bliss.giveStacks(player, template, amount);
                 }
                 send(player, "<##FFD773>🔮 Bottled &f&l" + a1 + " <##96FFD9>ᴇɴᴇʀɢʏ");
                 return true;

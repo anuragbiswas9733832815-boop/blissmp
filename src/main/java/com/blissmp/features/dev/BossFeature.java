@@ -27,6 +27,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -89,13 +90,16 @@ public final class BossFeature implements Feature {
         return "Dev/boss.sk";
     }
 
+    private Listener listener;
+
     @Override
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
         onLoadSetup();
 
+        this.listener = new BossListener();
         plugin.getServer().getPluginManager().registerEvents(
-                new BossListener(), plugin);
+                this.listener, plugin);
 
         plugin.getCommands().register(new BossBotCommand(), "bossbot");
         plugin.getCommands().register(
@@ -119,6 +123,10 @@ public final class BossFeature implements Feature {
 
     @Override
     public void disable() {
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
         for (BukkitTask task : tasks) {
             task.cancel();
         }

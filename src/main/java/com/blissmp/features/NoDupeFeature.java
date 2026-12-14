@@ -21,6 +21,7 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -470,6 +471,14 @@ public final class NoDupeFeature implements Feature {
                         }
                     }, 0L, 20L * 15);
             gemLoops.put(uuid, task);
+        }
+
+        @EventHandler(priority = EventPriority.NORMAL)
+        public void onQuit(PlayerQuitEvent event) {
+            BukkitTask task = gemLoops.remove(event.getPlayer().getUniqueId());
+            if (task != null) {
+                task.cancel();
+            }
         }
     }
 }

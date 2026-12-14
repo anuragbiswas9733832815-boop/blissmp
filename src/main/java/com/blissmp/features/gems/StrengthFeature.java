@@ -273,12 +273,15 @@ public final class StrengthFeature implements Feature {
         if (!p2.isOnline()) {
             return;
         }
-        Vector v = p2.getEyeLocation().toVector()
-                .subtract(p1.getEyeLocation().toVector());
-        if (v.lengthSquared() == 0) {
+        if (!Bliss.sameWorld(p1.getLocation(), p2.getLocation())) {
             return;
         }
-        v.normalize().multiply(0.4);
+        Vector v = p2.getEyeLocation().toVector()
+                .subtract(p1.getEyeLocation().toVector());
+        if (v.lengthSquared() <= 1.0e-12) {
+            return;
+        }
+        v = Bliss.safeNormalize(v).multiply(0.4);
         Location loc = p1.getEyeLocation().add(0, -0.7, 0);
         int steps = (int) Math.floor(
                 loc.distance(p2.getLocation()) / 0.4);
@@ -291,7 +294,8 @@ public final class StrengthFeature implements Feature {
             if (trusted != null) {
                 for (Object entry : trusted) {
                     if (entry instanceof Player trustedPlayer
-                            && trustedPlayer.isOnline()) {
+                            && trustedPlayer.isOnline()
+                            && trustedPlayer.getWorld().equals(loc.getWorld())) {
                         trustedPlayer.spawnParticle(Particle.DUST, loc, 3,
                                 0, 0, 0, 0,
                                 new Particle.DustOptions(redDust(), 1));
@@ -1420,7 +1424,7 @@ public final class StrengthFeature implements Feature {
         }
 
         /** Melee hit — Frailer. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onMelee(EntityDamageByEntityEvent event) {
             if (!(event.getDamager() instanceof Player attacker)) {
                 return;
@@ -1599,7 +1603,7 @@ public final class StrengthFeature implements Feature {
         }
 
         /** Chad crit/amplifier hits. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onChadDamage(EntityDamageByEntityEvent event) {
             if (!(event.getDamager() instanceof Player attacker)) {
                 return;
@@ -1703,7 +1707,7 @@ public final class StrengthFeature implements Feature {
         }
 
         /** Bloodthorns — bonus damage at low attacker health. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onBloodthorns(EntityDamageEvent event) {
             if (!isTrue(Vars.getTemp("-strength::bloodthorns"))) {
                 return;

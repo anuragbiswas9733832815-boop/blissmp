@@ -22,6 +22,7 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -121,16 +122,15 @@ public class BlissWaveFeature implements Feature {
     }
 
     private static void soundAt(Location l, String key, float vol, float pitch) {
-        World w = l.getWorld();
-        if (w == null) {
+        if (l == null || l.getWorld() == null) {
             return;
         }
-        w.playSound(Sound.sound(Key.key("minecraft:" + key), Sound.Source.MASTER,
+        l.getWorld().playSound(Sound.sound(com.blissmp.utils.Bliss.soundKey(key), Sound.Source.MASTER,
                 vol, pitch), l.getX(), l.getY(), l.getZ());
     }
 
     private static void soundTo(Player p, String key, float vol, float pitch) {
-        p.playSound(Sound.sound(Key.key("minecraft:" + key), Sound.Source.MASTER,
+        p.playSound(Sound.sound(com.blissmp.utils.Bliss.soundKey(key), Sound.Source.MASTER,
                 vol, pitch), p.getLocation().getX(), p.getLocation().getY(),
                 p.getLocation().getZ());
     }
@@ -271,7 +271,8 @@ public class BlissWaveFeature implements Feature {
         tset("-BWcfg::target-command", TARGET_COMMAND);
         bwHardReset();
 
-        Bukkit.getPluginManager().registerEvents(new Handler(), p);
+        listener = new Handler();
+        Bukkit.getPluginManager().registerEvents(listener, p);
         p.getCommands().register(new BlissWaveCommand(), "blisswave");
 
         // every 2 ticks: tag follow + bot melee
@@ -302,8 +303,14 @@ public class BlissWaveFeature implements Feature {
         emptyTask.runTaskTimer(p, 40L, 40L);
     }
 
+    private Listener listener;
+
     @Override
     public void disable() {
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
         bwHardReset(); // on unload
         if (meleeTask != null) {
             meleeTask.cancel();
@@ -1961,8 +1968,8 @@ public class BlissWaveFeature implements Feature {
             if (i[0] <= 10) {
                 later(1, step[0]);
             } else if (!b.isDead()) {
-                double max = b.getAttribute(
-                        org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
+                var maxAttr = b.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+                double max = maxAttr != null ? maxAttr.getValue() : 20.0;
                 b.setHealth(Math.min(max, b.getHealth() + 6));
                 draw(Particle.HEART, b.getLocation().clone().add(0, 2, 0), 8,
                         new Vector(0.4, 0.3, 0.4), 0);

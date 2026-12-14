@@ -21,6 +21,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
@@ -175,6 +176,9 @@ public final class TradingFeature implements Feature {
 
         @EventHandler(priority = EventPriority.NORMAL)
         public void onLeftClick(PlayerInteractEvent event) {
+            if (event.getHand() != EquipmentSlot.HAND) {
+                return;
+            }
             if (event.getAction() != Action.LEFT_CLICK_AIR
                     && event.getAction() != Action.LEFT_CLICK_BLOCK) {
                 return;
@@ -183,6 +187,10 @@ public final class TradingFeature implements Feature {
             String uuid = p.getUniqueId().toString();
             if (!loreContains(p.getInventory().getItemInMainHand(),
                     "&7ʟᴇғᴛ ᴄʟɪᴄᴋ ғᴏʀ ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ")) {
+                return;
+            }
+            if (BlissGemOps.blissHasRestrictedMythic(p)) {
+                Text.send(p, "You have a mythic gem, you can't trade it");
                 return;
             }
             if (tempSet("-trading::" + uuid)) {
@@ -297,28 +305,36 @@ public final class TradingFeature implements Feature {
             }
             event.setCancelled(true);
             String uuid = p.getUniqueId().toString();
+            if (tempTrue("-tradeExecuting::" + uuid)) {
+                return;
+            }
             Integer atEnergy = (Vars.getTemp("-atenergy::" + uuid) instanceof Number n)
                     ? n.intValue() : null;
             boolean enough = atEnergy != null && atEnergy > 2;
             if (enough) {
+                Vars.setTemp("-tradeExecuting::" + uuid, true);
                 Vars.setTemp("-trading::" + uuid, true);
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    p.closeInventory();
-                    ItemStack traderHead = null;
-                    for (ItemStack it : p.getInventory().getContents()) {
-                        if (it != null && Text.plain(Bliss.itemName(it))
-                                .contains(Text.plain(Text.mm("<##E9C2FF>&lᴛʀᴀᴅᴇʀ")))) {
-                            traderHead = it;
-                            break;
+                    try {
+                        p.closeInventory();
+                        ItemStack traderHead = null;
+                        for (ItemStack it : p.getInventory().getContents()) {
+                            if (it != null && Text.plain(Bliss.itemName(it))
+                                    .contains(Text.plain(Text.mm("<##E9C2FF>&lᴛʀᴀᴅᴇʀ")))) {
+                                traderHead = it;
+                                break;
+                            }
                         }
+                        if (traderHead != null) {
+                            removeOne(p, traderHead);
+                        }
+                        BlissGemOps.tradingGem(p);
+                        sound(p, "entity.player.levelup", 1f, 1f);
+                        Vars.deleteTemp("-trading::" + uuid);
+                        Bliss.resetCooldown(p);
+                    } finally {
+                        Vars.deleteTemp("-tradeExecuting::" + uuid);
                     }
-                    if (traderHead != null) {
-                        removeOne(p, traderHead);
-                    }
-                    BlissGemOps.tradingGem(p);
-                    sound(p, "entity.player.levelup", 1f, 1f);
-                    Vars.deleteTemp("-trading::" + uuid);
-                    Bliss.resetCooldown(p);
                 }, 1L);
             } else {
                 p.closeInventory();
@@ -363,6 +379,22 @@ public final class TradingFeature implements Feature {
                 return;
             }
             event.setCancelled(true);
+            String gem = GEM_SLOTS.get(event.getSlot());
+            if (gem == null) {
+                return;
+            }
+            List<Object> currentPool = gemNames(p.getUniqueId());
+            boolean inPool = false;
+            for (Object entry : currentPool) {
+                if (gem.equals(String.valueOf(entry))) {
+                    inPool = true;
+                    break;
+                }
+            }
+            // Ignore clicks on already-excluded slots, the player's own gem, or when only 1 gem remains
+            if (!inPool || currentPool.size() <= 1) {
+                return;
+            }
             int energyRequired = (Vars.getTemp("-energyrequired::" + uuid) instanceof Number n)
                     ? n.intValue() : 0;
             energyRequired += 1;
@@ -381,14 +413,10 @@ public final class TradingFeature implements Feature {
                 top.setItem(13, new ItemStack(Material.AIR));
             } else {
                 ItemStack stack = trade.clone();
-                stack.setAmount(energyRequired);
+                stack.setAmount(Math.min(energyRequired, stack.getMaxStackSize()));
                 top.setItem(13, stack);
             }
 
-            String gem = GEM_SLOTS.get(event.getSlot());
-            if (gem == null) {
-                return;
-            }
             ItemStack brokenVariant = temp("tradegui::" + gem + "2::0");
             if (brokenVariant != null) {
                 top.setItem(event.getSlot(), brokenVariant.clone());
@@ -452,6 +480,9 @@ public final class TradingFeature implements Feature {
 
         @EventHandler(priority = EventPriority.NORMAL)
         public void onRightClickTraderHead(PlayerInteractEvent event) {
+            if (event.getHand() != EquipmentSlot.HAND) {
+                return;
+            }
             if (event.getAction() != Action.RIGHT_CLICK_AIR
                     && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
                 return;

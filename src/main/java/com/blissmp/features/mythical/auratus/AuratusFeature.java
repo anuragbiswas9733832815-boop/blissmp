@@ -23,6 +23,7 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.entity.WindCharge;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -121,6 +122,7 @@ public final class AuratusFeature implements Feature, Listener {
 
     @Override
     public void disable() {
+        HandlerList.unregisterAll(this);
         for (BukkitTask t : tasks) {
             t.cancel();
         }

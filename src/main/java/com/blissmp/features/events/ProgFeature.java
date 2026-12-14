@@ -29,6 +29,7 @@ import org.bukkit.entity.Shulker;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.Wither;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockFormEvent;
@@ -113,16 +114,15 @@ public class ProgFeature implements Feature {
     }
 
     private static void soundAll(String key, float vol, float pitch) {
-        Sound snd = Sound.sound(Key.key("minecraft:" + key), Sound.Source.MASTER, vol, pitch);
+        Sound snd = Sound.sound(Bliss.soundKey(key), Sound.Source.MASTER, vol, pitch);
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(snd);
         }
     }
 
     private static void soundAt(Location l, String key, float vol, float pitch) {
-        World w = l.getWorld();
-        if (w == null) return;
-        w.playSound(Sound.sound(Key.key("minecraft:" + key), Sound.Source.MASTER, vol, pitch),
+        if (l == null || l.getWorld() == null) return;
+        l.getWorld().playSound(Sound.sound(Bliss.soundKey(key), Sound.Source.MASTER, vol, pitch),
                 l.getX(), l.getY(), l.getZ());
     }
 
@@ -218,11 +218,14 @@ public class ProgFeature implements Feature {
         return "prog";
     }
 
+    private Listener listener;
+
     @Override
     public void enable(BlissMP p) {
         instance = this;
         initTeams();
-        Bukkit.getPluginManager().registerEvents(new Handler(), p);
+        listener = new Handler();
+        Bukkit.getPluginManager().registerEvents(listener, p);
 
         p.getCommands().register(new ProgCommand(), "prog");
         p.getCommands().register(new VillagerSoulCommand(), "villagersoul");
@@ -265,6 +268,10 @@ public class ProgFeature implements Feature {
 
     @Override
     public void disable() {
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
         if (instance == this) {
             instance = null;
         }
@@ -874,8 +881,11 @@ public class ProgFeature implements Feature {
             Vars.delete("Jigsaw");
             w.createExplosion(l, 1.4f);
             Wither wither = w.spawn(l, Wither.class);
-            wither.getAttribute(Attribute.MAX_HEALTH).setBaseValue(800.0); // Skript 400 hearts = 800 HP
-            wither.setHealth(800.0);
+            var witherHp = wither.getAttribute(Attribute.MAX_HEALTH);
+            if (witherHp != null) {
+                witherHp.setBaseValue(800.0); // Skript 400 hearts = 800 HP
+                wither.setHealth(800.0);
+            }
             wither.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING,
                     30 * 60 * 20, 0));
             broadcast("&4The Wither Appeared");
@@ -1121,7 +1131,8 @@ public class ProgFeature implements Feature {
             }
             if (placed.getType() == Material.WITHER_SKELETON_SKULL) {
                 org.bukkit.Location jigsaw = Vars.getLocation("Jigsaw");
-                if (jigsaw != null && placed.getLocation().distance(jigsaw) <= 2.5) {
+                if (Bliss.sameWorld(placed.getLocation(), jigsaw)
+                        && placed.getLocation().distance(jigsaw) <= 2.5) {
                     runWither();
                 }
             }
@@ -1162,7 +1173,8 @@ public class ProgFeature implements Feature {
             if (block.getType() == Material.SOUL_SAND
                     || block.getType() == Material.WITHER_SKELETON_SKULL) {
                 org.bukkit.Location skull = Vars.getLocation("Skull");
-                if (skull != null && block.getLocation().distance(skull) <= 5) {
+                if (Bliss.sameWorld(block.getLocation(), skull)
+                        && block.getLocation().distance(skull) <= 5) {
                     e.setCancelled(true);
                 }
             }
@@ -1216,6 +1228,9 @@ public class ProgFeature implements Feature {
         // ---- right click: summon trading villagers from souls (prog.sk:655) ----
         @EventHandler
         public void onRightClick(PlayerInteractEvent e) {
+            if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
+                return;
+            }
             if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
                     && e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
                 return;
@@ -1238,7 +1253,11 @@ public class ProgFeature implements Feature {
                 return;
             }
             e.setCancelled(true);
-            p.getInventory().setItemInMainHand(new ItemStack(Material.AIR));
+            if (tool.getAmount() > 1) {
+                tool.setAmount(tool.getAmount() - 1);
+            } else {
+                p.getInventory().setItemInMainHand(new ItemStack(Material.AIR));
+            }
 
             Villager.Profession profession = switch (who) {
                 case "duke" -> Villager.Profession.TOOLSMITH;

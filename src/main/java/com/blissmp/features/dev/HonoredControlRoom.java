@@ -198,6 +198,8 @@ public final class HonoredControlRoom {
         this.plugin = plugin;
     }
 
+    private org.bukkit.event.Listener listener;
+
     void enable() {
         nameplateClear();
         Vars.setTemp("-ho::worldName", WORLD_NAME);
@@ -253,8 +255,9 @@ public final class HonoredControlRoom {
         loadWorld();
         rebuildAll();
 
+        this.listener = new ControlRoomListener();
         plugin.getServer().getPluginManager().registerEvents(
-                new ControlRoomListener(), plugin);
+                this.listener, plugin);
 
         plugin.getCommands().register(new HolossCommand(), "holoss");
         plugin.getCommands().register(new HofxCommand(), "hofx");
@@ -286,6 +289,10 @@ public final class HonoredControlRoom {
     }
 
     void disable() {
+        if (listener != null) {
+            org.bukkit.event.HandlerList.unregisterAll(listener);
+            listener = null;
+        }
         for (BukkitTask t : tasks) {
             t.cancel();
         }
@@ -526,7 +533,8 @@ public final class HonoredControlRoom {
                 || COMPASS_PDC_KEY == null) {
             return false;
         }
-        return it.getItemMeta().getPersistentDataContainer().has(COMPASS_PDC_KEY);
+        var meta = it.getItemMeta();
+        return meta != null && meta.getPersistentDataContainer().has(COMPASS_PDC_KEY);
     }
 
     private static void aimCompasses() {

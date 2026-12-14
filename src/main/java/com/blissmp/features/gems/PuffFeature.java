@@ -659,15 +659,21 @@ public final class PuffFeature implements Feature {
          */
         private void startDash(Player player, Vector vector) {
             Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
-                Vector dir = vector.clone().normalize();
+                Vector dir = Bliss.safeNormalize(vector);
+                if (dir.lengthSquared() <= 1.0e-12) {
+                    dir = Bliss.safeUnit(player.getLocation().getDirection(), new Vector(0, 0, 1));
+                }
                 Vector side;
                 if (Math.abs(dir.getY()) > 0.95) {
                     side = new Vector(1, 0, 0);
                 } else {
-                    side = dir.clone().getCrossProduct(
-                            new Vector(0, 1, 0)).normalize();
+                    side = Bliss.safeUnit(
+                            dir.clone().getCrossProduct(new Vector(0, 1, 0)),
+                            new Vector(1, 0, 0));
                 }
-                Vector upv = side.clone().getCrossProduct(dir).normalize();
+                Vector upv = Bliss.safeUnit(
+                        side.clone().getCrossProduct(dir),
+                        new Vector(0, 1, 0));
                 DashContext ctx = new DashContext(player, side, upv);
                 stepDash(ctx, 1, 1L);
             }, 1L);
@@ -785,7 +791,7 @@ public final class PuffFeature implements Feature {
         }
 
         /** Melee hit — Breezy Bash lift. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onDamage(EntityDamageByEntityEvent event) {
             if (!(event.getDamager() instanceof Player attacker)) {
                 return;

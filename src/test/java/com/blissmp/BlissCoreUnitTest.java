@@ -1,0 +1,176 @@
+package com.blissmp;
+
+import com.blissmp.managers.Vars;
+import com.blissmp.storage.VariableDatabase;
+import com.blissmp.utils.Bliss;
+import com.blissmp.utils.Text;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Location;
+import org.bukkit.util.Vector;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Pure unit tests covering defensive helpers, variable storage/sorting, and text
+ * formatting fixes across BlissMP. Runs without requiring a live Paper server.
+ */
+class BlissCoreUnitTest {
+
+    @AfterEach
+    void cleanupVars() {
+        Vars.clearTemporary();
+    }
+
+    // ------------------------------------------------------------------
+    // Bliss.soundKey
+    // ------------------------------------------------------------------
+
+    @Test
+    void soundKeyNormalizesBareAndNamespacedKeys() {
+        assertEquals(Key.key("minecraft", "entity.player.levelup"),
+                Bliss.soundKey("entity.player.levelup"));
+        assertEquals(Key.key("minecraft", "block.anvil.land"),
+                Bliss.soundKey("minecraft:block.anvil.land"));
+        assertEquals(Key.key("ritualvfx", "beam_shoot"),
+                Bliss.soundKey("ritualvfx:beam_shoot"));
+        assertEquals(Key.key("minecraft", "block.fire.extinguish"),
+                Bliss.soundKey("  BLOCK.FIRE.EXTINGUISH "));
+        assertEquals(Key.key("minecraft", "block.note_block.pling"),
+                Bliss.soundKey(null));
+        assertEquals(Key.key("minecraft", "block.note_block.pling"),
+                Bliss.soundKey("   "));
+    }
+
+    // ------------------------------------------------------------------
+    // Bliss.sameWorld / safeNormalize / safeUnit / energyOrZero
+    // ------------------------------------------------------------------
+
+    @Test
+    void sameWorldHandlesNullsAndNullWorlds() {
+        assertFalse(Bliss.sameWorld(null, null));
+        Location noWorldA = new Location(null, 0, 64, 0);
+        Location noWorldB = new Location(null, 1, 64, 1);
+        assertFalse(Bliss.sameWorld(noWorldA, null));
+        assertFalse(Bliss.sameWorld(null, noWorldB));
+        assertFalse(Bliss.sameWorld(noWorldA, noWorldB));
+    }
+
+    @Test
+    void safeNormalizeNeverProducesNaN() {
+        Vector zero = Bliss.safeNormalize(new Vector(0, 0, 0));
+        assertEquals(0.0, zero.getX(), 1e-9);
+        assertEquals(0.0, zero.getY(), 1e-9);
+        assertEquals(0.0, zero.getZ(), 1e-9);
+        assertTrue(Double.isFinite(zero.lengthSquared()));
+
+        Vector fromNull = Bliss.safeNormalize(null);
+        assertEquals(0.0, fromNull.lengthSquared(), 1e-9);
+
+        Vector tiny = Bliss.safeNormalize(new Vector(1e-9, 0, 0));
+        assertEquals(0.0, tiny.lengthSquared(), 1e-9);
+
+        Vector nanVec = Bliss.safeNormalize(new Vector(Double.NaN, 1.0, 0.0));
+        assertEquals(0.0, nanVec.lengthSquared(), 1e-9);
+
+        Vector unit = Bliss.safeNormalize(new Vector(3, 4, 0));
+        assertEquals(0.6, unit.getX(), 1e-9);
+        assertEquals(0.8, unit.getY(), 1e-9);
+        assertEquals(0.0, unit.getZ(), 1e-9);
+    }
+
+    @Test
+    void safeUnitFallsBackCleanlyOnZeroVectors() {
+        Vector fallback = Bliss.safeUnit(new Vector(0, 0, 0), new Vector(0, 0, 5));
+        assertEquals(0.0, fallback.getX(), 1e-9);
+        assertEquals(0.0, fallback.getY(), 1e-9);
+        assertEquals(1.0, fallback.getZ(), 1e-9);
+
+        Vector valid = Bliss.safeUnit(new Vector(0, 10, 0), new Vector(1, 0, 0));
+        assertEquals(0.0, valid.getX(), 1e-9);
+        assertEquals(1.0, valid.getY(), 1e-9);
+        assertEquals(0.0, valid.getZ(), 1e-9);
+
+        Vector defaultFallback = Bliss.safeUnit((Vector) null, null);
+        assertEquals(1.0, defaultFallback.length(), 1e-9);
+
+        Location nullWorldA = new Location(null, 0, 0, 0);
+        Location nullWorldB = new Location(null, 5, 0, 0);
+        assertEquals(0.0, Bliss.safeUnit(nullWorldA, nullWorldB).lengthSquared(), 1e-9);
+    }
+
+    @Test
+    void energyOrZeroAndCooldownHelpersHandleNullSafely() {
+        assertEquals(0, Bliss.energyOrZero(null));
+        assertFalse(Bliss.hasItemCooldown(null, null));
+        assertDoesNotThrow(() -> Bliss.setItemCooldown(null, null, 20));
+        assertDoesNotThrow(() -> Bliss.giveStacks(null, null, 10));
+    }
+
+    // ------------------------------------------------------------------
+    // VariableDatabase.compareNumericStrings
+    // ------------------------------------------------------------------
+
+    @Test
+    void compareNumericStringsSortsArbitraryLengthDigitsWithoutOverflow() {
+        assertTrue(VariableDatabase.compareNumericStrings("2", "10") < 0);
+        assertTrue(VariableDatabase.compareNumericStrings("10", "2") > 0);
+        assertEquals(0, VariableDatabase.compareNumericStrings("42", "42"));
+        assertTrue(VariableDatabase.compareNumericStrings(
+                "99999999999999999999999999999",
+                "100000000000000000000000000000") < 0);
+        assertTrue(VariableDatabase.compareNumericStrings("007", "8") < 0);
+        assertEquals(0, VariableDatabase.compareNumericStrings(null, null));
+        assertTrue(VariableDatabase.compareNumericStrings(null, "1") < 0);
+        assertTrue(VariableDatabase.compareNumericStrings("1", null) > 0);
+    }
+
+    // ------------------------------------------------------------------
+    // Vars temporary store
+    // ------------------------------------------------------------------
+
+    @Test
+    void varsTempNormalizesKeysAndSortsNumericLists() {
+        Vars.setTemp("-UnitTest::Value", 42);
+        assertTrue(Vars.isTempSet("unittest::value"));
+        assertEquals(42, Vars.getTempInt("-UNITTEST::VALUE", 0));
+
+        Vars.setTemp("-unittest::list::10", "ten");
+        Vars.setTemp("-unittest::list::2", "two");
+        Vars.setTemp("-unittest::list::1", "one");
+        List<Object> sorted = Vars.getTempList("-unittest::list::*");
+        assertEquals(List.of("one", "two", "ten"), sorted);
+
+        // Setting a list with a null element skips null safely instead of throwing NPE
+        Vars.setTemp("-unittest::nullsafe::*", Arrays.asList("alpha", null, "gamma"));
+        assertEquals(List.of("alpha", "gamma"), Vars.getTempList("-unittest::nullsafe::*"));
+
+        Vars.deleteTemp("-unittest::value");
+        assertFalse(Vars.isTempSet("unittest::value"));
+    }
+
+    // ------------------------------------------------------------------
+    // Text formatting & hex tag regression checks
+    // ------------------------------------------------------------------
+
+    @Test
+    void textParsesSkriptHexLegacyAndMiniMessageCleanly() {
+        Component fixedUpgrader = Text.mm("<##FFE4AB>ᴛᴏ ᴜᴘɢʀᴀᴅᴇ ᴛʜᴇ ᴛɪᴇʀ ᴏꜰ ʏᴏᴜʀ ɢᴇᴍ");
+        assertEquals("ᴛᴏ ᴜᴘɢʀᴀᴅᴇ ᴛʜᴇ ᴛɪᴇʀ ᴏꜰ ʏᴏᴜʀ ɢᴇᴍ", Text.plain(fixedUpgrader));
+
+        Component fixedFlux = Text.mm("<##82F3FF>&lᴀʙɪʟɪᴛʏ ᴛɪᴍᴇ");
+        assertEquals("ᴀʙɪʟɪᴛʏ ᴛɪᴍᴇ", Text.plain(fixedFlux));
+
+        Component swapButtons = Text.mm(
+                "<click:run_command:'/swapgem Steve'><hover:show_text:'&aClick to accept!'>"
+                        + "<##FFE188>&aAccept</hover></click> &7| "
+                        + "<click:run_command:'/swapgem decline Steve'><hover:show_text:'&cClick to decline'>"
+                        + "<##FFE188>&cDecline</hover></click>");
+        assertEquals("Accept | Decline", Text.plain(swapButtons));
+    }
+}

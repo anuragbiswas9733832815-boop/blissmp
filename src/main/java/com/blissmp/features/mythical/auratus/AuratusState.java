@@ -597,6 +597,9 @@ public final class AuratusState {
         double hp = hearts * 2.0;
         target.setNoDamageTicks(0);
         target.damage(0.0001);
+        if (target.isDead() || !target.isValid()) {
+            return;
+        }
         target.setNoDamageTicks(0);
         double remaining = target.getHealth() - hp;
         if (remaining <= 0.0) {
@@ -613,13 +616,32 @@ public final class AuratusState {
                     eq.setChestplate(null);
                     eq.setLeggings(null);
                     eq.setBoots(null);
-                    p.setNoDamageTicks(0);
-                    p.damage(hp);
-                    if (!p.isDead() && p.isValid()) {
-                        eq.setHelmet(h);
-                        eq.setChestplate(c);
-                        eq.setLeggings(l);
-                        eq.setBoots(b);
+                    try {
+                        p.setNoDamageTicks(0);
+                        p.damage(hp);
+                    } finally {
+                        if (p.isValid() && !p.isDead()) {
+                            eq.setHelmet(h);
+                            eq.setChestplate(c);
+                            eq.setLeggings(l);
+                            eq.setBoots(b);
+                        } else if (p.getWorld() != null) {
+                            // Never silently delete armor if death occurred despite holding a totem
+                            boolean keep = Boolean.TRUE.equals(
+                                    p.getWorld().getGameRuleValue(org.bukkit.GameRule.KEEP_INVENTORY));
+                            if (keep) {
+                                eq.setHelmet(h);
+                                eq.setChestplate(c);
+                                eq.setLeggings(l);
+                                eq.setBoots(b);
+                            } else {
+                                for (ItemStack piece : new ItemStack[]{h, c, l, b}) {
+                                    if (piece != null && !piece.getType().isAir()) {
+                                        p.getWorld().dropItemNaturally(p.getLocation(), piece);
+                                    }
+                                }
+                            }
+                        }
                     }
                     p.setNoDamageTicks(0);
                     return;

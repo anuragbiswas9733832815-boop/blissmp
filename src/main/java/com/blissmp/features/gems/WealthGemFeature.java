@@ -21,6 +21,7 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -88,6 +89,8 @@ public class WealthGemFeature implements Feature {
     static final Map<UUID, BossBar> UNFORTUNATE_BARS = new ConcurrentHashMap<>();
 
     static BlissMP plugin;
+    private Listener listener;
+    private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
     @Override
     public String name() {
@@ -103,34 +106,44 @@ public class WealthGemFeature implements Feature {
         AMP_WATCH_PLAYERS.clear();
         AMP_WATCH_DROPS.clear();
 
-        Bukkit.getPluginManager().registerEvents(new Handler(), plugin);
+        listener = new Handler();
+        Bukkit.getPluginManager().registerEvents(listener, plugin);
 
         // ActionBarsFeature hook (WealthAction("held"/"offhand", player))
         ActionBarsFeature.registerWealthAction((player, itext) -> wealthAction(itext, player));
 
-        // on load: restore every player (staggered 1 tick) then sweep drops (32/tick)
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+        // on load: restore every player (staggered 1 tick) then sweep drops (32/tick without blocking main thread)
+        scheduledTasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> {
             for (Player pl : Bukkit.getOnlinePlayers()) {
                 wealthAmpRestore(pl, true);
             }
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                int count = 0;
-                for (Item drop : allItemEntities()) {
-                    ItemStack stack = drop.getItemStack();
-                    if (!wealthAmpTagId(stack).isEmpty()) {
-                        drop.setItemStack(wealthAmpRestoreItem(stack, true));
+            List<Item> drops = allItemEntities();
+            if (!drops.isEmpty()) {
+                new org.bukkit.scheduler.BukkitRunnable() {
+                    int idx = 0;
+
+                    @Override
+                    public void run() {
+                        int end = Math.min(idx + 32, drops.size());
+                        for (; idx < end; idx++) {
+                            Item drop = drops.get(idx);
+                            if (drop != null && drop.isValid()) {
+                                ItemStack stack = drop.getItemStack();
+                                if (!wealthAmpTagId(stack).isEmpty()) {
+                                    drop.setItemStack(wealthAmpRestoreItem(stack, true));
+                                }
+                            }
+                        }
+                        if (idx >= drops.size()) {
+                            cancel();
+                        }
                     }
-                    count++;
-                    if (count % 32 == 0) {
-                        // yields one tick every 32 items (Skript wait 1 tick)
-                        try { Thread.sleep(50); } catch (InterruptedException ignored) { }
-                    }
-                }
-            }, 1L);
-        }, 1L);
+                }.runTaskTimer(plugin, 1L, 1L);
+            }
+        }, 1L));
 
         // every 1 second: expire active amp players
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (AMP_ACTIVE.isEmpty()) return;
             for (UUID uuid : List.copyOf(AMP_ACTIVE)) {
                 Player pl = Bukkit.getPlayer(uuid);
@@ -141,10 +154,10 @@ public class WealthGemFeature implements Feature {
                     wealthAmpRestore(pl, false);
                 }
             }
-        }, 20L, 20L);
+        }, 20L, 20L));
 
         // every 5 seconds: sweep watch players and watched drops
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (UUID uuid : List.copyOf(AMP_WATCH_PLAYERS)) {
                 Player pl = Bukkit.getPlayer(uuid);
                 if (pl == null || !pl.isOnline() || !wealthAmpSweepPlayer(pl)) {
@@ -162,11 +175,21 @@ public class WealthGemFeature implements Feature {
                 drop.setItemStack(restored);
                 if (wealthAmpTagId(restored).isEmpty()) AMP_WATCH_DROPS.remove(id);
             }
-        }, 100L, 100L);
+        }, 100L, 100L));
     }
 
     @Override
     public void disable() {
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+        for (org.bukkit.scheduler.BukkitTask t : scheduledTasks) {
+            if (t != null && !t.isCancelled()) {
+                t.cancel();
+            }
+        }
+        scheduledTasks.clear();
         UNFORTUNATE.clear();
         RICHRUSH.clear();
         DOUBLE_CLICK.clear();
@@ -312,8 +335,10 @@ public class WealthGemFeature implements Feature {
 
             // cooldown gate (registered before powers in source order)
             if (ore || m == Material.ANCIENT_DEBRIS) {
-                int cd = p.getCooldown(p.getInventory().getItemInMainHand().getType());
-                if (cd > 0) { e.setCancelled(true); return; }
+                if (Bliss.hasItemCooldown(p, p.getInventory().getItemInMainHand().getType())) {
+                    e.setCancelled(true);
+                    return;
+                }
             }
 
             if (Bliss.isDisabled(p)) return;
@@ -375,7 +400,7 @@ public class WealthGemFeature implements Feature {
         public void onDamageToolCooldown(EntityDamageByEntityEvent e) {
             if (!(e.getDamager() instanceof Player attacker)) return;
             ItemStack tool = attacker.getInventory().getItemInMainHand();
-            if (attacker.getCooldown(tool.getType()) > 0) e.setCancelled(true);
+            if (Bliss.hasItemCooldown(attacker, tool.getType())) e.setCancelled(true);
         }
 
         /* --- Unfortunate power on hit --- */
@@ -477,7 +502,7 @@ public class WealthGemFeature implements Feature {
                 itemLock(p, held);
             }
             // 2) cooldown gate
-            if (p.getCooldown(held.getType()) > 0) {
+            if (Bliss.hasItemCooldown(p, held.getType())) {
                 e.setCancelled(true);
                 return;
             }
@@ -522,7 +547,7 @@ public class WealthGemFeature implements Feature {
                 // fall through — source runs the cooldown gate after Pockets
             }
             // 2) cooldown gate
-            if (p.getCooldown(held.getType()) > 0) {
+            if (Bliss.hasItemCooldown(p, held.getType())) {
                 e.setCancelled(true);
                 return;
             }
@@ -559,11 +584,11 @@ public class WealthGemFeature implements Feature {
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
         public void onConsume(PlayerItemConsumeEvent e) {
             Player p = e.getPlayer();
-            if (p.getCooldown(p.getInventory().getItemInMainHand().getType()) > 0) {
+            if (Bliss.hasItemCooldown(p, p.getInventory().getItemInMainHand().getType())) {
                 e.setCancelled(true);
                 return;
             }
-            if (p.getCooldown(p.getInventory().getItemInOffHand().getType()) > 0) {
+            if (Bliss.hasItemCooldown(p, p.getInventory().getItemInOffHand().getType())) {
                 e.setCancelled(true);
             }
         }
@@ -787,17 +812,21 @@ public class WealthGemFeature implements Feature {
         };
     }
 
-    /** durability -= 2 (damage component += 2). */
+    /** durability -= 2 (damage component += 2) on damageable armor pieces. */
     static void damageArmor(ItemStack armor) {
-        if (armor == null || armor.getType() == Material.AIR) return;
+        if (armor == null || armor.getType().isAir()) return;
+        int maxDura = armor.getType().getMaxDurability();
+        if (maxDura <= 0) return;
+        ItemMeta meta = armor.getItemMeta();
+        if (meta == null || meta.isUnbreakable()) return;
         int dmg = armor.getData(DataComponentTypes.DAMAGE) != null
                 ? armor.getData(DataComponentTypes.DAMAGE) : 0;
-        armor.setData(DataComponentTypes.DAMAGE, dmg + 2);
+        armor.setData(DataComponentTypes.DAMAGE, Math.min(maxDura, dmg + 2));
     }
 
     static void setUnfortunateCooldown(Player p, ItemStack held) {
         String key = COOL_UNFORTUNATE + p.getUniqueId();
-        int energy = Bliss.getEnergy(held);
+        int energy = Bliss.energyOrZero(held);
         long v;
         if (energy == 1) v = ms(1, 30);
         else if (energy == 2) v = ms(1, 25);
@@ -811,7 +840,7 @@ public class WealthGemFeature implements Feature {
 
     static void setRichRushCooldown(Player p, ItemStack held) {
         String key = COOL_RICHRUSH + p.getUniqueId();
-        int energy = Bliss.getEnergy(held);
+        int energy = Bliss.energyOrZero(held);
         long v;
         if (energy == 1) v = ms(10, 40);
         else if (energy == 2) v = ms(10, 30);
@@ -834,8 +863,9 @@ public class WealthGemFeature implements Feature {
                 if (other.getUniqueId().equals(p.getUniqueId())) continue;
                 ItemStack otherHeld = other.getInventory().getItemInMainHand();
                 Material om = otherHeld.getType();
-                if (om == Material.PRISMARINE_SHARD || om == Material.AMETHYST_SHARD) continue;
-                other.setCooldown(om, 30 * 20);
+                if (om.isAir() || !om.isItem()
+                        || om == Material.PRISMARINE_SHARD || om == Material.AMETHYST_SHARD) continue;
+                Bliss.setItemCooldown(other, om, 30 * 20);
                 if (!p.isInvisible()) {
                     other.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>Your held item has been locked for <##0EC912>30 seconds <##B8FFFB>by <##0EC912>" + p.getName()));
                 } else {
@@ -913,7 +943,9 @@ public class WealthGemFeature implements Feature {
 
     static String pdcGet(ItemStack item, NamespacedKey key) {
         if (item == null || !item.hasItemMeta()) return null;
-        return item.getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING);
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return null;
+        return meta.getPersistentDataContainer().get(key, PersistentDataType.STRING);
     }
 
     static void pdcSet(ItemStack item, NamespacedKey key, String value) {
@@ -926,6 +958,7 @@ public class WealthGemFeature implements Feature {
     static void pdcDelete(ItemStack item, NamespacedKey key) {
         if (item == null || !item.hasItemMeta()) return;
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return;
         meta.getPersistentDataContainer().remove(key);
         item.setItemMeta(meta);
     }

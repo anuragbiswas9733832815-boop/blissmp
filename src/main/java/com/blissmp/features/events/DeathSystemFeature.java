@@ -14,11 +14,16 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Conversion of {@code Events and Lore/death_system.sk} — the three death
@@ -40,6 +45,7 @@ public final class DeathSystemFeature implements Feature {
 
     private BlissMP plugin;
     private Listener listener;
+    private final Map<UUID, List<ItemStack>> pendingRespawnGems = new ConcurrentHashMap<>();
 
     @Override
     public String name() {
@@ -59,6 +65,7 @@ public final class DeathSystemFeature implements Feature {
             HandlerList.unregisterAll(listener);
             listener = null;
         }
+        pendingRespawnGems.clear();
     }
 
     // ------------------------------------------------------------------
@@ -66,6 +73,9 @@ public final class DeathSystemFeature implements Feature {
     // ------------------------------------------------------------------
 
     private static String gemLabel(String gem) {
+        if (gem == null) {
+            return null;
+        }
         return switch (gem) {
             case "astra" -> "<##A01FFF>&lᴀsᴛʀᴀ";
             case "wealth" -> "<##0EC912>&lᴡᴇᴀʟᴛʜ";
@@ -244,29 +254,77 @@ public final class DeathSystemFeature implements Feature {
                 }
             }
 
-            // give-back loop: one gem per tick
+            // give-back loop: build returned gems, deliver on respawn if dead (Paper wipes dead inv on respawn)
             final Integer giveEnergy = energyBox[0];
             final boolean isVow = vow;
-            for (int i = 0; i < gems.size(); i++) {
-                ItemStack gemItem = gems.get(i);
-                final int delay = i + 1;
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (!isVow) {
-                        String gem = Bliss.getGem(gemItem);
-                        String energyPart = giveEnergy == null ? ""
-                                : String.valueOf(giveEnergy);
-                        Object template = Vars.getTemp(
-                                "gem::" + gem + "::1::" + energyPart);
-                        if (template instanceof ItemStack t) {
-                            victim.getInventory().addItem(t.clone());
-                        }
+            List<ItemStack> toReturn = new ArrayList<>();
+            for (ItemStack gemItem : gems) {
+                if (!isVow) {
+                    String gem = Bliss.getGem(gemItem);
+                    String energyPart = giveEnergy == null ? ""
+                            : String.valueOf(giveEnergy);
+                    Object template = gem != null
+                            ? Vars.getTemp("gem::" + gem + "::1::" + energyPart) : null;
+                    if (template instanceof ItemStack t) {
+                        toReturn.add(t.clone());
+                    } else if (Bliss.isMythical(gemItem) || Bliss.isGem(gemItem)) {
+                        // Preserve mythical/gold gems that have no gem::<name>::1::<energy> template
+                        toReturn.add(gemItem.clone());
+                    }
+                } else {
+                    Object vowItem = Vars.getTemp("Bliss.Fire.Vow");
+                    if (vowItem instanceof ItemStack t) {
+                        toReturn.add(t.clone());
                     } else {
-                        Object vowItem = Vars.getTemp("Bliss.Fire.Vow");
-                        if (vowItem instanceof ItemStack t) {
-                            victim.getInventory().addItem(t.clone());
+                        toReturn.add(gemItem.clone());
+                    }
+                }
+            }
+            if (!toReturn.isEmpty() && !event.getKeepInventory()) {
+                pendingRespawnGems.put(victim.getUniqueId(), toReturn);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (victim.isOnline() && !victim.isDead()) {
+                        deliverPendingGems(victim);
+                    }
+                }, 1L);
+            }
+        }
+
+        private void deliverPendingGems(Player player) {
+            List<ItemStack> items = pendingRespawnGems.remove(player.getUniqueId());
+            if (items == null || items.isEmpty()) {
+                return;
+            }
+            for (int i = 0; i < items.size(); i++) {
+                ItemStack stack = items.get(i);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (player.isOnline() && !player.isDead()) {
+                        Map<Integer, ItemStack> overflow = player.getInventory().addItem(stack.clone());
+                        for (ItemStack rem : overflow.values()) {
+                            player.getWorld().dropItemNaturally(player.getLocation(), rem);
                         }
                     }
-                }, delay);
+                }, i + 1L);
+            }
+        }
+
+        @EventHandler
+        public void onRespawn(PlayerRespawnEvent event) {
+            Player player = event.getPlayer();
+            if (pendingRespawnGems.containsKey(player.getUniqueId())) {
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (player.isOnline() && !player.isDead()) {
+                        deliverPendingGems(player);
+                    }
+                }, 1L);
+            }
+        }
+
+        @EventHandler
+        public void onJoin(PlayerJoinEvent event) {
+            Player player = event.getPlayer();
+            if (pendingRespawnGems.containsKey(player.getUniqueId()) && !player.isDead()) {
+                deliverPendingGems(player);
             }
         }
 

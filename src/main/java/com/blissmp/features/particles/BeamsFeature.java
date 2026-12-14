@@ -534,6 +534,9 @@ public final class BeamsFeature implements Feature {
         }
         living.setNoDamageTicks(0);
         living.damage(0.002);
+        if (living.isDead()) {
+            return;
+        }
         double hpHearts = living.getHealth() / 2.0;
         if (hpHearts <= h) {
             EntityEquipment eq = living.getEquipment();
@@ -929,10 +932,12 @@ public final class BeamsFeature implements Feature {
                                 continue;
                             }
                             if (dontDmgAgain.add(target.getUniqueId())) {
-                                fluxBeamDamage(p, target);
                                 if (!isTrusted(p, target)) {
-                                    Vars.set("damaged." + target.getUniqueId(), true);
+                                    String dmgKey = "-damaged::" + target.getUniqueId();
+                                    Vars.setTemp(dmgKey, true);
+                                    later(20L, sid, () -> Vars.deleteTemp(dmgKey));
                                 }
+                                fluxBeamDamage(p, target);
                             }
                         }
                     }

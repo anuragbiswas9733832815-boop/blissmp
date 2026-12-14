@@ -11,6 +11,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.ShapedRecipe;
@@ -166,10 +167,12 @@ public final class RecipesFeature implements Feature {
                 new String[]{"MEM", "AIA", "MEM"},
                 Map.of('M', Material.DIAMOND, 'E', Material.EMERALD,
                         'A', Material.AMETHYST_CLUSTER, 'I', Material.IRON_BLOCK));
-        registerShaped("Core", restorationCore,
+        registerShapedChoices("core", restorationCore,
                 new String[]{"NHN", "RCR", "NHN"},
-                Map.of('N', Material.NAUTILUS_SHELL, 'H', Material.DRAGON_HEAD,
-                        'R', Material.NAUTILUS_SHELL, 'C', Material.RECOVERY_COMPASS));
+                Map.of('N', new RecipeChoice.ExactChoice(fragment),
+                        'H', new RecipeChoice.MaterialChoice(Material.DRAGON_HEAD),
+                        'R', new RecipeChoice.ExactChoice(repairKit),
+                        'C', new RecipeChoice.MaterialChoice(Material.RECOVERY_COMPASS)));
 
         if (Vars.getBool("Trader", false)) {
             registerTraderRecipe();
@@ -187,46 +190,64 @@ public final class RecipesFeature implements Feature {
 
     private void registerTraderRecipe() {
         registerShaped("trader", trader,
-                new String[]{"DBD", "BSC", "DBD"},
+                new String[]{"DBD", "BSB", "DBD"},
                 Map.of('D', Material.DIAMOND_BLOCK, 'B', Material.DRAGON_BREATH,
                         'S', Material.SCULK_CATALYST));
     }
 
     private void registerUpgraderRecipe() {
-        registerShaped("upgrader", upgrader,
+        registerShapedChoices("upgrader", upgrader,
                 new String[]{"BNB", "NWN", "BNB"},
-                Map.of('B', Material.DRAGON_BREATH, 'N', Material.NAUTILUS_SHELL,
-                        'W', Material.WITHER_SKELETON_SKULL));
+                Map.of('B', new RecipeChoice.MaterialChoice(Material.DRAGON_BREATH),
+                        'N', new RecipeChoice.ExactChoice(fragment),
+                        'W', new RecipeChoice.MaterialChoice(Material.WITHER_SKELETON_SKULL)));
     }
 
     private void registerRepairRecipe() {
-        registerShaped("repairkit", repairKit,
+        registerShapedChoices("repairkit", repairKit,
                 new String[]{"NAN", "ITI", "NAN"},
-                Map.of('N', Material.NAUTILUS_SHELL, 'A', Material.ANVIL,
-                        'I', Material.NETHERITE_INGOT,
-                        'T', Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
+                Map.of('N', new RecipeChoice.ExactChoice(fragment),
+                        'A', new RecipeChoice.MaterialChoice(Material.ANVIL),
+                        'I', new RecipeChoice.MaterialChoice(Material.NETHERITE_INGOT),
+                        'T', new RecipeChoice.MaterialChoice(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE)));
     }
 
     private void registerRestorationRecipe() {
-        registerShaped("restorationitem", revive[3],
-                new String[]{"RLB", "PCP", "YWO"},
-                Map.of('R', Material.RED_CANDLE, 'L', Material.LIME_CANDLE,
-                        'B', Material.LIGHT_BLUE_CANDLE, 'P', Material.PINK_CANDLE,
-                        'C', Material.NETHER_STAR, 'U', Material.PURPLE_CANDLE,
-                        'Y', Material.YELLOW_CANDLE, 'W', Material.WHITE_CANDLE,
-                        'O', Material.ORANGE_CANDLE));
+        registerShapedChoices("restorationitem", revive[3],
+                new String[]{"RLB", "PCU", "YWO"},
+                Map.of('R', new RecipeChoice.MaterialChoice(Material.RED_CANDLE),
+                        'L', new RecipeChoice.MaterialChoice(Material.LIME_CANDLE),
+                        'B', new RecipeChoice.MaterialChoice(Material.LIGHT_BLUE_CANDLE),
+                        'P', new RecipeChoice.MaterialChoice(Material.PINK_CANDLE),
+                        'C', new RecipeChoice.ExactChoice(restorationCore),
+                        'U', new RecipeChoice.MaterialChoice(Material.PURPLE_CANDLE),
+                        'Y', new RecipeChoice.MaterialChoice(Material.YELLOW_CANDLE),
+                        'W', new RecipeChoice.MaterialChoice(Material.WHITE_CANDLE),
+                        'O', new RecipeChoice.MaterialChoice(Material.ORANGE_CANDLE)));
     }
 
     private void registerShaped(String id, ItemStack result,
                                 String[] shape, Map<Character, Material> ingredients) {
-        ShapedRecipe recipe = new ShapedRecipe(new NamespacedKey(plugin, id), result);
+        NamespacedKey key = new NamespacedKey(plugin, id.toLowerCase(Locale.ROOT));
+        Bukkit.removeRecipe(key);
+        ShapedRecipe recipe = new ShapedRecipe(key, result.clone());
+        recipe.shape(shape);
+        ingredients.forEach(recipe::setIngredient);
+        Bukkit.addRecipe(recipe);
+    }
+
+    private void registerShapedChoices(String id, ItemStack result,
+                                       String[] shape, Map<Character, RecipeChoice> ingredients) {
+        NamespacedKey key = new NamespacedKey(plugin, id.toLowerCase(Locale.ROOT));
+        Bukkit.removeRecipe(key);
+        ShapedRecipe recipe = new ShapedRecipe(key, result.clone());
         recipe.shape(shape);
         ingredients.forEach(recipe::setIngredient);
         Bukkit.addRecipe(recipe);
     }
 
     private void removeRecipe(String id) {
-        Bukkit.removeRecipe(new NamespacedKey(plugin, id));
+        Bukkit.removeRecipe(new NamespacedKey(plugin, id.toLowerCase(Locale.ROOT)));
     }
 
     // ------------------------------------------------------------------
@@ -288,10 +309,10 @@ public final class RecipesFeature implements Feature {
                 case "restoration" -> {
                     if (state.equals("ON")) {
                         Vars.set("Restoration", true);
-                        broadcast("&e(i)&f. &dRestoration &fItem recipe is not &aenabled");
+                        broadcast("&e(i)&f. &dRestoration &fItem recipe is now &aenabled");
                         registerRestorationRecipe();
                     } else if (state.equals("OFF")) {
-                        broadcast("&e(i)&f. &dRestoration &fItem recipe is not &cdisabled");
+                        broadcast("&e(i)&f. &dRestoration &fItem recipe is now &cdisabled");
                         Vars.set("Restoration", false);
                         removeRecipe("restorationitem");
                     }

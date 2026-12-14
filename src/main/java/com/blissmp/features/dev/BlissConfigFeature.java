@@ -32,6 +32,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -116,15 +117,21 @@ public final class BlissConfigFeature implements Feature {
             bcfgApplyOptions();
         }, 1L);
 
+        this.listener = new ConfigListener();
         plugin.getServer().getPluginManager().registerEvents(
-                new ConfigListener(), plugin);
+                this.listener, plugin);
         plugin.getCommands().register(this::guideCommand,
                 "blissguide", "bguide", "adminguide");
     }
 
+    private Listener listener;
+
     @Override
     public void disable() {
-        // nothing persistent to tear down
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
     }
 
     // ==================================================================

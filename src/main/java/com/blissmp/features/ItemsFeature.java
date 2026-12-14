@@ -679,7 +679,7 @@ public final class ItemsFeature implements Feature {
         .customModelData(72)
         .hideAllFlags().build());
         Vars.setTemp("gem::astra::2::2",         ItemBuilder.of(Material.PRISMARINE_SHARD).name("<##A01FFF>&lᴀsᴛʀᴀ <##FFD773>ɢᴇᴍ")
-        .lore("&f&lᴍᴀɴᴀɢᴇ ᴛʜᴇ ᴛɪᴅᴇs ᴏғ ᴛʜᴇ ᴄᴏsᴍᴏs ", "&f(<##FFC929>Damaged&f)", "<##A01FFF>🔮 <##FFE4AB>ᴘᴀssɪᴠᴇs", "&7- Soul Healing", "&7- Soul Capture", "<##A01FFF>", "&7", "<##A01FFF>🔮 <##82F3FF&lᴀʙɪʟɪᴛʏ", "&7- <##A01FFF>Dimensional Drift", "&f", "<##A01FFF>🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- &f🔪 <##BFB8B8>ᴅᴀɢɢᴇʀs &4🧑🏻", "&7- &f🔪 &7ᴜɴʙᴏᴜɴᴅᴇᴅ &4🤼", "&f", "&7- &f👻 <##AABBBF>ᴀsᴛʀᴀʟ ᴘʀᴏᴊᴇᴄᴛɪᴏɴ &a🧑🏻", "&7- &f👻 <##AABBBF>ᴀsᴛʀᴀʟ ᴠᴏɪᴅ &a🤼")
+        .lore("&f&lᴍᴀɴᴀɢᴇ ᴛʜᴇ ᴛɪᴅᴇs ᴏғ ᴛʜᴇ ᴄᴏsᴍᴏs ", "&f(<##FFC929>Damaged&f)", "<##A01FFF>🔮 <##FFE4AB>ᴘᴀssɪᴠᴇs", "&7- Soul Healing", "&7- Soul Capture", "<##A01FFF>", "&7", "<##A01FFF>🔮 <##82F3FF>&lᴀʙɪʟɪᴛʏ", "&7- <##A01FFF>Dimensional Drift", "&f", "<##A01FFF>🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- &f🔪 <##BFB8B8>ᴅᴀɢɢᴇʀs &4🧑🏻", "&7- &f🔪 &7ᴜɴʙᴏᴜɴᴅᴇᴅ &4🤼", "&f", "&7- &f👻 <##AABBBF>ᴀsᴛʀᴀʟ ᴘʀᴏᴊᴇᴄᴛɪᴏɴ &a🧑🏻", "&7- &f👻 <##AABBBF>ᴀsᴛʀᴀʟ ᴠᴏɪᴅ &a🤼")
         .customModelData(74)
         .hideAllFlags().build());
         Vars.setTemp("gem::fire::1::2",         ItemBuilder.of(Material.AMETHYST_SHARD).name("<##FE8120>&lғɪʀᴇ <##C7c7c7>ɢᴇᴍ")
@@ -743,7 +743,7 @@ public final class ItemsFeature implements Feature {
         .customModelData(92)
         .hideAllFlags().build());
         Vars.setTemp("gem::astra::2::1",         ItemBuilder.of(Material.PRISMARINE_SHARD).name("<##A01FFF>&lᴀsᴛʀᴀ <##FFD773>ɢᴇᴍ")
-        .lore("&f&lᴍᴀɴᴀɢᴇ ᴛʜᴇ ᴛɪᴅᴇs ᴏғ ᴛʜᴇ ᴄᴏsᴍᴏs ", "&f(<##FF1111>Ruined&f)", "<##A01FFF>🔮 <##FFE4AB>ᴘᴀssɪᴠᴇs", "&7No passives", "<##A01FFF>", "&7", "<##A01FFF>🔮 <##82F3FF&lᴀʙɪʟɪᴛʏ", "&7- <##A01FFF>Dimensional Drift", "&f", "<##A01FFF>🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- &f🔪 <##BFB8B8>ᴅᴀɢɢᴇʀs &4🧑🏻", "&7- &f🔪 &7ᴜɴʙᴏᴜɴᴅᴇᴅ &4🤼", "&f", "&7- &f👻 <##AABBBF>ᴀsᴛʀᴀʟ ᴘʀᴏᴊᴇᴄᴛɪᴏɴ &a🧑🏻", "&7- &f👻 <##AABBBF>ᴀsᴛʀᴀʟ ᴠᴏɪᴅ &a🤼")
+        .lore("&f&lᴍᴀɴᴀɢᴇ ᴛʜᴇ ᴛɪᴅᴇs ᴏғ ᴛʜᴇ ᴄᴏsᴍᴏs ", "&f(<##FF1111>Ruined&f)", "<##A01FFF>🔮 <##FFE4AB>ᴘᴀssɪᴠᴇs", "&7No passives", "<##A01FFF>", "&7", "<##A01FFF>🔮 <##82F3FF>&lᴀʙɪʟɪᴛʏ", "&7- <##A01FFF>Dimensional Drift", "&f", "<##A01FFF>🔮 <##B8FFFB>&lᴘᴏᴡᴇʀs", "&7- &f🔪 <##BFB8B8>ᴅᴀɢɢᴇʀs &4🧑🏻", "&7- &f🔪 &7ᴜɴʙᴏᴜɴᴅᴇᴅ &4🤼", "&f", "&7- &f👻 <##AABBBF>ᴀsᴛʀᴀʟ ᴘʀᴏᴊᴇᴄᴛɪᴏɴ &a🧑🏻", "&7- &f👻 <##AABBBF>ᴀsᴛʀᴀʟ ᴠᴏɪᴅ &a🤼")
         .customModelData(94)
         .hideAllFlags().build());
         Vars.setTemp("gem::fire::1::1",         ItemBuilder.of(Material.AMETHYST_SHARD).name("<##FE8120>&lғɪʀᴇ <##C7c7c7>ɢᴇᴍ")
@@ -860,7 +860,7 @@ public final class ItemsFeature implements Feature {
         for (int idx = 0; idx <= 60; idx++) {
             Vars.setTemp("energyitem::none::" + idx, ItemBuilder.of(Material.NAUTILUS_SHELL)
                     .customModelData(300)
-                    .name("<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4_AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ")
+                    .name("<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ")
                     .lore("<##96FFD9>&lFrom: <##FFE4AB>None",
                             "&7Expires in: &f&l" + idx + " <##FFE4AB>minutes")
                     .build());

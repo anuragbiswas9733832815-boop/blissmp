@@ -150,22 +150,21 @@ public final class LineParticlesFeature implements Feature {
                                  Color color, float size) {
         Location head = p.getEyeLocation();          // {_p}'s head
         Location target = e.getLocation();
+        if (!com.blissmp.utils.Bliss.sameWorld(head, target)
+                || !viewer.getWorld().equals(head.getWorld())) {
+            return;
+        }
         Location eHead = e instanceof org.bukkit.entity.LivingEntity living
                 ? living.getEyeLocation()
                 : e.getLocation().add(0, e.getHeight(), 0);
-        Vector v = eHead.toVector().subtract(head.toVector());
-        if (v.lengthSquared() == 0) {
-            v = new Vector(0, 0, 0);
+        Vector v = com.blissmp.utils.Bliss.safeNormalize(
+                eHead.toVector().subtract(head.toVector())).multiply(level.step);
+        if (v.lengthSquared() <= 1.0e-12) {
+            return;
         }
-        v.normalize().multiply(level.step);          // set vector length of {_v}
-        Location loc = head.clone().subtract(0, 0.7, 0); //0.7 m under the head
-        double distance;
-        try {
-            distance = loc.distance(target);
-        } catch (IllegalArgumentException ex) {
-            return; // different worlds
-        }
-        long points = Math.round(distance / 0.1);
+        Location loc = head.clone().subtract(0, 0.7, 0); // 0.7 m under the head
+        double distance = loc.distance(target);
+        long points = Math.min(Math.round(distance / Math.max(0.1, level.step)), 500L);
         Particle.DustOptions dust = new Particle.DustOptions(color, size);
         for (long i = 0; i < points; i++) {
             viewer.spawnParticle(Particle.DUST, loc, 1, dust);

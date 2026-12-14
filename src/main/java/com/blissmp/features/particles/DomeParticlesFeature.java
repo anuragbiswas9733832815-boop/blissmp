@@ -100,6 +100,9 @@ public final class DomeParticlesFeature implements Feature {
 
     public static void sphereparticles(Location origin, double radius,
                                        int r, int g, int b) {
+        if (origin == null || origin.getWorld() == null) {
+            return;
+        }
         double view = radius + 48;
         Color c = color(r, g, b);
         for (Player p : origin.getWorld().getPlayers()) {
