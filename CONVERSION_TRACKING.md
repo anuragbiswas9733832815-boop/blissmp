@@ -56,7 +56,7 @@ Original `.sk` files are **never modified or deleted** — they remain in the re
 | 8 | `Main system/energy-bottle.sk` | ✅ | `features/EnergyBottleFeature.java` | PDC expiry, scan queue, minute timer — compiled |
 | 9 | `Main system/nodupe.sk` | ✅ | `features/NoDupeFeature.java` | click/drop/pickup guards + noextraGems — compiled |
 | 10 | `Main system/syntax.sk` | ✅ | `utils/GemSyntax.java` | custom condition/effect mapping — compiled |
-| 11 | `Gems/astra.sk` | ⬜ | `features/gems/astra/…` | Citizens integration |
+| 11 | `Gems/astra.sk` | ✅ | `features/gems/astra/{AstraFeature,AstraDaggerSystem}.java` | Citizens + SkinsRestorer NPC cache, reflective NMS per-viewer purple glow + 20s astral tagging, Phantom Daggers, Spook, Astral Void, Astral Projection, Dimensional Drift, Unbounded, Phasing, Soul Orb harvest/summon, `-Disabled` timer, `/daggercooldown` — compiled |
 | 12 | `Gems/NemAstra.sk` | ✅ | `features/gems/NemAstraFeature.java` | daggers/drift/unbounded/projection/void/captureplace + phasing — compiled (Citizens via reflection; dagger subsystem shared with astra.sk) |
 | 13 | `Gems/fire.sk` | ✅ | `features/gems/FireGemFeature.java` | Crisp cooking and nether-zone, charging Fireball, Meteor Shower, Cozy Campfire |
 | 14 | `Gems/flux.sk` | ✅ | `features/gems/flux/FluxFeature.java` | Watt Deposit GUI, charging/overcharging, 12-tier Energy Beam, Kinetic Burst/Overdrive, Ground, flow passives, 7 commands — compiled |

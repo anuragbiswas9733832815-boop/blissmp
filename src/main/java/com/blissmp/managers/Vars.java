@@ -236,6 +236,35 @@ public final class Vars {
         }
     }
 
+    /**
+     * Child keys of a temporary list path ({@code -ns::key::*}) in Skript
+     * loop-index order (numeric-aware) — the ids behind {@code loop {-x::*}}.
+     */
+    public static List<String> tempChildKeys(String listPath) {
+        String prefix = listPath.endsWith("::*")
+                ? listPath.substring(0, listPath.length() - 1)
+                : listPath;
+        List<String> keys = new ArrayList<>();
+        for (String key : temporary.keySet()) {
+            if (key.startsWith(prefix)) {
+                String rest = key.substring(prefix.length());
+                if (!rest.isEmpty() && !rest.contains("::")) {
+                    keys.add(rest);
+                }
+            }
+        }
+        keys.sort((a, b) -> {
+            boolean numeric = a.chars().allMatch(Character::isDigit)
+                    && b.chars().allMatch(Character::isDigit);
+            if (numeric && !a.isEmpty() && !b.isEmpty()) {
+                return Integer.compare(Integer.parseInt(a),
+                        Integer.parseInt(b));
+            }
+            return a.compareTo(b);
+        });
+        return keys;
+    }
+
     public static String getTempString(String path, String def) {
         Object v = temporary.get(path);
         return v == null ? def : string(v);

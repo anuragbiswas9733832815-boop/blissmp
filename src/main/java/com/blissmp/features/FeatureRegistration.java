@@ -32,6 +32,7 @@ import com.blissmp.features.gems.PuffFeature;
 import com.blissmp.features.gems.StrengthFeature;
 import com.blissmp.features.gems.TradingFeature;
 import com.blissmp.features.gems.astra.AstraDaggerSystem;
+import com.blissmp.features.gems.astra.AstraFeature;
 import com.blissmp.features.mythical.FireBindingVowFeature;
 import com.blissmp.features.mythical.PrismaticFeature;
 import com.blissmp.Feature;
@@ -60,6 +61,7 @@ public final class FeatureRegistration {
         features.add(new ActionBarsFeature());      // actionbars.sk
         features.add(new BlissCoreFeature());       // bliss.sk
         features.add(new AstraDaggerSystem());      // Gems/astra.sk (dagger subsystem)
+        features.add(new AstraFeature());           // Gems/astra.sk
         features.add(new PrismaticFeature());      // Mythical/prismatic.sk
         features.add(new FireBindingVowFeature());  // Mythical/Fire_BindingVow.sk
         features.add(new StrengthFeature());         // Gems/strength.sk

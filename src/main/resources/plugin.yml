@@ -278,6 +278,10 @@ commands:
     description: Reset Flux kinetic charge for all offline players.
     usage: /reset-charge
     permission: op
+  daggercooldown:
+    description: Reset Astra Phantom Dagger shot cooldown.
+    usage: /daggercooldown
+    permission: op
 
 permissions:
   op:
