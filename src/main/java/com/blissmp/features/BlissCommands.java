@@ -51,13 +51,23 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     // routing
     // ------------------------------------------------------------------
 
+    public static String normalizeLabel(String label) {
+        if (label == null) {
+            return "";
+        }
+        String lower = label.toLowerCase(Locale.ROOT);
+        int colon = lower.indexOf(':');
+        if (colon >= 0) {
+            lower = lower.substring(colon + 1);
+        }
+        return lower;
+    }
+
     @Override
     public boolean execute(CommandSender sender, String label, String[] args) {
-        switch (label.toLowerCase(Locale.ROOT)) {
+        switch (normalizeLabel(label)) {
             case "bliss":
             case "blissgems":
-            case "blissgems:bliss":
-            case "blissgems:blissgems":
                 return bliss(sender, args);
             case "swapgem":
                 return swapgem(sender, args);
@@ -70,6 +80,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             case "set-energy":
                 return setEnergyCommand(sender, args);
             case "cooldown":
+            case "cd":
                 return cooldownCommand(sender, args);
             case "trust":
                 return trustCommand(sender, args);
@@ -80,7 +91,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
 
     @Override
     public List<String> tabComplete(CommandSender sender, String label, String[] args) {
-        String lower = label.toLowerCase(Locale.ROOT);
+        String lower = normalizeLabel(label);
         int pos = args.length; // 1-based position being completed
         String arg1 = args.length > 0 ? args[0] : "";
         switch (lower) {
@@ -112,6 +123,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 }
                 return List.of();
             case "cooldown":
+            case "cd":
                 return pos == 1 ? playerNames() : List.of();
             case "trust":
                 if (pos == 1) {
@@ -120,8 +132,6 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 return pos == 2 ? playerNames() : List.of();
             case "bliss":
             case "blissgems":
-            case "blissgems:bliss":
-            case "blissgems:blissgems":
                 return blissTab(sender, arg1, pos);
             default:
                 return List.of();

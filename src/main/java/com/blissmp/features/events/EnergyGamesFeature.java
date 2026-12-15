@@ -97,7 +97,8 @@ public final class EnergyGamesFeature implements Feature {
     public void enable(BlissMP plugin) {
         listener = new EnergyListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
-        plugin.getCommands().register(energyGamesHandler(), "energygames");
+        plugin.getCommands().register(energyGamesHandler(),
+                "energygames", "blissgems:energygames");
 
         // every second — Energy Set buffs refresh for3 seconds
         setBuffTask = plugin.getServer().getScheduler().runTaskTimer(

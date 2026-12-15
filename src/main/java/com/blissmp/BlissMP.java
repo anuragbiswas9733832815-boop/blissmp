@@ -92,6 +92,9 @@ public final class BlissMP extends JavaPlugin {
             }
         }
         features.clear();
+        if (commandManager != null) {
+            commandManager.unregisterDynamic();
+        }
         Vars.clearTemporary();
         if (variables != null) {
             variables.close();

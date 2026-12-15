@@ -79,10 +79,10 @@ public final class DragonGamesFeature implements Feature {
         listener = new GamesListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         CommandManager commands = plugin.getCommands();
-        commands.register(shopHandler(), "shop");
-        commands.register(pointsHandler(), "points");
-        commands.register(gamesHandler(), "dragongames");
-        commands.register(worthHandler(), "worth");
+        commands.register(shopHandler(), "shop", "blissgems:shop");
+        commands.register(pointsHandler(), "points", "blissgems:points");
+        commands.register(gamesHandler(), "dragongames", "blissgems:dragongames");
+        commands.register(worthHandler(), "worth", "blissgems:worth");
         commands.register(idkHandler(), "idkdidk");
 
         // on load — Extra Heart template (dash-less key, template convention)

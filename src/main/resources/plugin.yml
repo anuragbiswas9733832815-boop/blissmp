@@ -8,29 +8,33 @@ softdepend: [Citizens, VexBot, PlayerKits, UltimateAdvancementAPI]
 load: POSTWORLD
 
 commands:
-  "astra:dagger":
-    aliases: [astra-dagger, dagger]
-  "astra:drift":
-    aliases: [astra-drift, drift]
-  "astra:unbounded": {}
-  "astra:projectandvoid": {}
-  "astra:captureplace": {}
+  astra-dagger:
+    aliases: [dagger]
+    description: NemAstra Phantom Daggers ability.
+  astra-drift:
+    aliases: [drift]
+    description: NemAstra Dimensional Drift ability.
+  astra-unbounded:
+    aliases: [unbounded]
+    description: NemAstra Unbounded ability.
+  astra-projectandvoid:
+    aliases: [projectandvoid]
+    description: NemAstra Astral Projection ability.
+  astra-captureplace:
+    aliases: [captureplace]
+    description: NemAstra Capture Place ability.
   shop:
-    aliases: [blissgems:shop]
     description: Dragon Games point shop.
     usage: /shop
   points:
-    aliases: [blissgems:points]
     description: Dragon Games point balance admin.
     usage: /points <Set|Add|Remove|Check> [player] [amount]
     permission: op
   dragongames:
-    aliases: [blissgems:DragonGames]
     description: Dragon Games event control.
     usage: /DragonGames <Start|End|Revive>
     permission: op
   worth:
-    aliases: [blissgems:worth]
     description: Set a player's kill-worth payout.
     usage: /Worth <player> [amount]
     permission: op
@@ -38,7 +42,6 @@ commands:
     description: Cooldown bar test command.
     permission: op
   energygames:
-    aliases: [blissgems:EnergyGames]
     description: Energy Games event control.
     usage: /EnergyGames <subcommand>
   prismaticblade:
@@ -59,11 +62,10 @@ commands:
     description: Show the current bounty counter.
     permission: op
   victim:
-    aliases: [blissgems:victim]
     description: Gold Gem harvest whitelist.
     usage: /victim <add|remove|list> [player]
   changeselected:
-    aliases: [changegemselected, goldengem:changeselected]
+    aliases: [changegemselected]
     description: Switch the Gold Gem's active fragment.
     usage: /changeselected <gem>
   mugmswitch:
@@ -76,7 +78,6 @@ commands:
     permission: op
   lostsouls:
     description: Lost Souls event story and compass control
-    aliases: [blissgems:lostsouls]
     permission: op
   lost-souls:
     description: Lost Souls beginning and session control
@@ -88,7 +89,6 @@ commands:
   prog:
     description: SMP phase progression (prog.sk).
     usage: /prog <reset|1|2|3|4>
-    aliases: [bliss:prog]
     permission: op
   villagersoul:
     description: Gives villager soul items (prog.sk).
@@ -97,7 +97,6 @@ commands:
   giveobsidian:
     description: Gives the Enchanted Obsidian (prog.sk).
     usage: /giveobsidian
-    aliases: [blissgems:giveobsidian]
     permission: op
   set-wither:
     description: Builds the wither summoning structure (prog.sk).
@@ -209,15 +208,11 @@ commands:
     description: Toggle Bliss crafting recipes on or off.
     usage: /recipe <upgrader|trader|repair|restoration> <ON|OFF>
     permission: op
-    aliases:
-      - blissgems:recipe
   bliss:
     description: Main Bliss administration command.
     usage: /bliss <subcommand>
     aliases:
       - blissgems
-      - blissgems:bliss
-      - blissgems:blissgems
   swapgem:
     description: Accept a gem swap offer.
     usage: /swapgem <player>
@@ -232,27 +227,19 @@ commands:
   withdraw:
     description: Withdraw gem energy into bottles.
     usage: /withdraw <amount>
-    aliases:
-      - blissgems:withdraw
   set-energy:
     description: Set a player's gem energy.
     usage: /set-energy <player> <amount>
     permission: op
-    aliases:
-      - blissgems:set-energy
   cooldown:
     description: Reset cooldowns.
     usage: /cooldown [player]
     permission: op
     aliases:
-      - blissgems:cooldown
-      - blissgems:cd
       - cd
   trust:
     description: Manage trusted players.
     usage: /trust <add|remove|list> [player]
-    aliases:
-      - blissgems:trust
   openwattgui:
     description: Open the Flux Watt Deposit GUI.
     usage: /openwattgui

@@ -4,6 +4,7 @@ import com.blissmp.BlissMP;
 import com.blissmp.utils.Text;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandMap;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabCompleter;
@@ -11,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -19,6 +21,11 @@ import java.util.Map;
  * Central command dispatcher. Every command declared in {@code plugin.yml} is bound
  * to this manager, which routes to the {@link CommandHandler} registered for the
  * (alias-aware) command name.
+ *
+ * <p>Legacy namespaced aliases (such as {@code astra:dagger}, {@code blissgems:bliss},
+ * {@code goldengem:changeselected}, or {@code bliss:prog}) are registered directly
+ * into Paper's {@link CommandMap} using their namespace as {@code fallbackPrefix}
+ * because Paper 1.21 rejects colons inside {@code plugin.yml} command/alias names.</p>
  */
 public final class CommandManager implements CommandExecutor, TabCompleter {
 
@@ -33,28 +40,88 @@ public final class CommandManager implements CommandExecutor, TabCompleter {
 
     private final BlissMP plugin;
     private final Map<String, CommandHandler> handlers = new HashMap<>();
+    private final List<NamespacedAliasCommand> dynamicCommands = new ArrayList<>();
 
     public CommandManager(BlissMP plugin) {
         this.plugin = plugin;
     }
 
-    /** Registers a handler for a command and all of its aliases. */
+    /**
+     * Registers a handler for a command and any of its aliases (including legacy
+     * {@code namespace:command} aliases registered dynamically via Paper's {@link CommandMap}).
+     */
     public void register(CommandHandler handler, String... names) {
+        PluginCommand primaryCommand = null;
+        List<String> namespacedAliases = null;
+
         for (String name : names) {
+            if (name == null || name.isBlank()) {
+                continue;
+            }
             String key = name.toLowerCase(Locale.ROOT);
             handlers.put(key, handler);
+            if (key.indexOf(':') >= 0) {
+                if (namespacedAliases == null) {
+                    namespacedAliases = new ArrayList<>();
+                }
+                namespacedAliases.add(key);
+                continue;
+            }
             PluginCommand command = plugin.getCommand(key);
             if (command != null) {
                 command.setExecutor(this);
                 command.setTabCompleter(this);
+                if (primaryCommand == null) {
+                    primaryCommand = command;
+                }
             } else {
                 plugin.getLogger().warning("Command '" + name + "' is not declared in plugin.yml");
             }
         }
+
+        if (namespacedAliases != null) {
+            CommandMap commandMap = plugin.getServer().getCommandMap();
+            for (String full : namespacedAliases) {
+                int colon = full.indexOf(':');
+                String namespace = full.substring(0, colon);
+                String subName = full.substring(colon + 1);
+                if (namespace.isEmpty() || subName.isEmpty()) {
+                    continue;
+                }
+                PluginCommand metaSource = plugin.getCommand(subName);
+                if (metaSource == null) {
+                    metaSource = primaryCommand;
+                }
+                String canonicalName = metaSource != null ? metaSource.getName() : subName;
+                NamespacedAliasCommand aliasCmd = new NamespacedAliasCommand(
+                        plugin, subName, canonicalName, handler, metaSource);
+                commandMap.register(namespace, aliasCmd);
+                dynamicCommands.add(aliasCmd);
+            }
+        }
+    }
+
+    /** Unregisters dynamically registered namespaced commands on plugin disable. */
+    public void unregisterDynamic() {
+        if (dynamicCommands.isEmpty()) {
+            return;
+        }
+        CommandMap commandMap = plugin.getServer().getCommandMap();
+        Map<String, Command> known = commandMap.getKnownCommands();
+        for (NamespacedAliasCommand cmd : dynamicCommands) {
+            cmd.unregister(commandMap);
+            Iterator<Map.Entry<String, Command>> it = known.entrySet().iterator();
+            while (it.hasNext()) {
+                if (it.next().getValue() == cmd) {
+                    it.remove();
+                }
+            }
+        }
+        dynamicCommands.clear();
     }
 
     public boolean isRegistered(String name) {
-        return handlers.containsKey(name.toLowerCase(Locale.ROOT));
+        return name != null && handlers.containsKey(name.toLowerCase(Locale.ROOT));
     }
 
     @Override
@@ -101,5 +168,69 @@ public final class CommandManager implements CommandExecutor, TabCompleter {
             }
         }
         return out;
+    }
+
+    /**
+     * Lightweight {@link Command} proxy registered under a legacy Skript namespace
+     * (e.g. {@code astra}, {@code blissgems}, {@code goldengem}, {@code bliss}).
+     */
+    private static final class NamespacedAliasCommand extends Command {
+        private final BlissMP plugin;
+        private final CommandHandler handler;
+        private final String canonicalName;
+
+        NamespacedAliasCommand(BlissMP plugin, String subName, String canonicalName,
+                               CommandHandler handler, PluginCommand metaSource) {
+            super(subName);
+            this.plugin = plugin;
+            this.handler = handler;
+            this.canonicalName = canonicalName;
+            if (metaSource != null) {
+                if (metaSource.getDescription() != null) {
+                    setDescription(metaSource.getDescription());
+                }
+                if (metaSource.getUsage() != null) {
+                    setUsage(metaSource.getUsage());
+                }
+                if (metaSource.getPermission() != null) {
+                    setPermission(metaSource.getPermission());
+                }
+            }
+        }
+
+        @Override
+        public boolean execute(@NotNull CommandSender sender, @NotNull String label,
+                               String[] args) {
+            if (!plugin.isEnabled()) {
+                return false;
+            }
+            if (!testPermission(sender)) {
+                return true;
+            }
+            try {
+                return handler.execute(sender, canonicalName, args);
+            } catch (Exception ex) {
+                plugin.getLogger().severe("Command /" + label + " failed: " + ex.getMessage());
+                ex.printStackTrace();
+                Text.send(sender, "&cAn internal error occurred while executing this command.");
+                return true;
+            }
+        }
+
+        @Override
+        public @NotNull List<String> tabComplete(@NotNull CommandSender sender,
+                                                 @NotNull String alias, String[] args) {
+            if (!plugin.isEnabled() || !testPermissionSilent(sender)) {
+                return List.of();
+            }
+            try {
+                List<String> result = handler.tabComplete(sender, canonicalName, args);
+                return result == null ? List.of() : new ArrayList<>(result);
+            } catch (Exception ex) {
+                plugin.getLogger().warning("Tab completion for /" + alias + " failed: "
+                        + ex.getMessage());
+                return List.of();
+            }
+        }
     }
 }
