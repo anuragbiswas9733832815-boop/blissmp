@@ -4,6 +4,7 @@ import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.features.BlissPedestalData;
 import com.blissmp.features.EmbedFeature;
+import com.blissmp.features.gems.astra.AstraFeature;
 import com.blissmp.integrations.DiscordWebhook;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
@@ -546,6 +547,7 @@ public class RevivalFeature implements Feature {
             if (Boolean.TRUE.equals(Vars.get("RevivalLocked." + pl.getName()))) {
                 pl.setGravity(true);
                 Vars.set("RevivalLocked." + pl.getName(), false);
+                AstraFeature.clearDisabled(pl.getUniqueId());
             }
             if (!pl.hasGravity()) {
                 pl.setGravity(true);
@@ -1467,7 +1469,7 @@ public class RevivalFeature implements Feature {
         Vars.set("Rolling", false);
         p.setGravity(false);
         p.teleport(ped1);
-        Vars.setTemp("-Disabled::" + p.getUniqueId(), 25);
+        AstraFeature.astraSetDisabled(p, 25);
         Bliss.setTier(p, 1);
 
         spawnShards(p);
@@ -1569,7 +1571,7 @@ public class RevivalFeature implements Feature {
             return;
         }
         glowUpdateRevival(p);
-        Vars.setTemp("-Disabled::" + p.getUniqueId(), 5);
+        AstraFeature.astraSetDisabled(p, 5);
         Vars.setTemp("-armorStands." + p.getUniqueId(), true);
         p.teleport(p.getLocation().add(0, 0.04202, 0));
 
@@ -1728,6 +1730,7 @@ public class RevivalFeature implements Feature {
                 soundPlayer(p, "block.respawn_anchor.deplete", 2f, 1f);
                 p.setGravity(true);
             }
+            AstraFeature.clearDisabled(p.getUniqueId());
             clearPedestalWeather(ped);
             Vars.set("RevivalLocked." + p.getName(), false);
             Vars.deleteTemp("-rt");
@@ -1739,6 +1742,7 @@ public class RevivalFeature implements Feature {
         removePlayerShards(p);
         clearPedestalWeather(ped);
         p.setGravity(true);
+        AstraFeature.clearDisabled(p.getUniqueId());
         if (ped != null) p.teleport(ped.clone().add(0, 2, 0));
         Vars.set("RevivalLocked." + p.getName(), false);
         Vars.deleteTemp("-rt");
@@ -1749,6 +1753,7 @@ public class RevivalFeature implements Feature {
         if (p != null) {
             removePlayerShards(p);
             p.setGravity(true);
+            AstraFeature.clearDisabled(p.getUniqueId());
             Vars.set("RevivalLocked." + p.getName(), false);
             Vars.setTemp("-armorStands." + p.getUniqueId(), false);
         }
@@ -1955,6 +1960,7 @@ public class RevivalFeature implements Feature {
                 activatePedestal(null, false);
             } else if (Boolean.TRUE.equals(Vars.get("RevivalLocked." + p.getName()))) {
                 p.setGravity(true);
+                AstraFeature.clearDisabled(p.getUniqueId());
                 Vars.set("RevivalLocked." + p.getName(), false);
             }
         }
@@ -1964,6 +1970,7 @@ public class RevivalFeature implements Feature {
             Player p = e.getPlayer();
             if (!boolVar("PedestalBusy") && Boolean.TRUE.equals(Vars.get("RevivalLocked." + p.getName()))) {
                 p.setGravity(true);
+                AstraFeature.clearDisabled(p.getUniqueId());
                 Vars.set("RevivalLocked." + p.getName(), false);
             }
         }

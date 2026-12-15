@@ -417,7 +417,7 @@ public final class NemAstraFeature implements Feature {
                 for (Player other : Bukkit.getOnlinePlayers()) {
                     if (!other.equals(player)
                             && !Bliss.isTrusted(player, other)) {
-                        Vars.setTemp("-Disabled::" + other.getUniqueId(), 2);
+                        com.blissmp.features.gems.astra.AstraFeature.astraSetDisabled(other, 2);
                     }
                 }
                 DomeParticlesFeature.domeparticles(loc, 7, 1);

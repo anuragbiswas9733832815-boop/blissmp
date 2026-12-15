@@ -156,7 +156,7 @@ public final class BlissCoreFeature implements Feature {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (Bliss.sameWorld(p.getLocation(), pedestal)
                     && p.getLocation().distanceSquared(pedestal) <= 100 * 100) {
-                Vars.setTemp("-Disabled::" + p.getUniqueId(), 5);
+                com.blissmp.features.gems.astra.AstraFeature.astraSetDisabled(p, 5);
             }
         }
     }
