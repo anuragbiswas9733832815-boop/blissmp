@@ -1,5 +1,6 @@
 package com.blissmp;
 
+import com.blissmp.features.BlissCommands;
 import com.blissmp.managers.Vars;
 import com.blissmp.storage.VariableDatabase;
 import com.blissmp.utils.Bliss;
@@ -7,12 +8,21 @@ import com.blissmp.utils.Text;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -172,5 +182,58 @@ class BlissCoreUnitTest {
                         + "<click:run_command:'/swapgem decline Steve'><hover:show_text:'&cClick to decline'>"
                         + "<##FFE188>&cDecline</hover></click>");
         assertEquals("Accept | Decline", Text.plain(swapButtons));
+    }
+
+    // ------------------------------------------------------------------
+    // Paper 1.21 plugin.yml command/alias legality & label normalization
+    // ------------------------------------------------------------------
+
+    @Test
+    void pluginYmlHasNoIllegalCommandOrAliasCharactersOrDuplicates() {
+        InputStream in = BlissCoreUnitTest.class.getResourceAsStream("/plugin.yml");
+        assertNotNull(in, "plugin.yml must be on the test classpath");
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(
+                new InputStreamReader(in, StandardCharsets.UTF_8));
+        ConfigurationSection commands = yaml.getConfigurationSection("commands");
+        assertNotNull(commands, "plugin.yml must declare commands");
+
+        Pattern legal = Pattern.compile("^[a-z0-9_-]+$");
+        Set<String> seen = new HashSet<>();
+        for (String name : commands.getKeys(false)) {
+            assertTrue(legal.matcher(name).matches(),
+                    "Illegal command name in plugin.yml: " + name);
+            assertTrue(seen.add(name.toLowerCase(Locale.ROOT)),
+                    "Duplicate command name in plugin.yml: " + name);
+            ConfigurationSection meta = commands.getConfigurationSection(name);
+            if (meta != null && meta.contains("aliases")) {
+                List<String> aliases = meta.isList("aliases")
+                        ? meta.getStringList("aliases")
+                        : List.of(meta.getString("aliases", ""));
+                for (String alias : aliases) {
+                    assertTrue(legal.matcher(alias).matches(),
+                            "Illegal alias in plugin.yml for /" + name + ": " + alias);
+                    assertTrue(seen.add(alias.toLowerCase(Locale.ROOT)),
+                            "Duplicate alias in plugin.yml for /" + name + ": " + alias);
+                }
+            }
+        }
+        assertTrue(seen.contains("astra-dagger"));
+        assertTrue(seen.contains("dagger"));
+        assertTrue(seen.contains("astra-drift"));
+        assertTrue(seen.contains("drift"));
+        assertTrue(seen.contains("astra-unbounded"));
+        assertTrue(seen.contains("astra-projectandvoid"));
+        assertTrue(seen.contains("astra-captureplace"));
+    }
+
+    @Test
+    void blissCommandsNormalizesNamespacedAndBareLabels() {
+        assertEquals("bliss", BlissCommands.normalizeLabel("bliss"));
+        assertEquals("bliss", BlissCommands.normalizeLabel("blissgems:bliss"));
+        assertEquals("blissgems", BlissCommands.normalizeLabel("blissgems:blissgems"));
+        assertEquals("cd", BlissCommands.normalizeLabel("blissgems:cd"));
+        assertEquals("cd", BlissCommands.normalizeLabel("blissmp:CD"));
+        assertEquals("set-energy", BlissCommands.normalizeLabel("BLISSGEMS:SET-ENERGY"));
+        assertEquals("", BlissCommands.normalizeLabel(null));
     }
 }

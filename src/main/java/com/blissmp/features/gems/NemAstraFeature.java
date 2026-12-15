@@ -76,14 +76,16 @@ public final class NemAstraFeature implements Feature {
         listener = new NemListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         CommandManager commands = plugin.getCommands();
-        commands.register(this::daggerCommand, "astra:dagger",
-                "astra-dagger", "dagger");
-        commands.register(this::driftCommand, "astra:drift",
-                "astra-drift", "drift");
-        commands.register(this::unboundedCommand, "astra:unbounded");
-        commands.register(this::projectAndVoidCommand,
-                "astra:projectandvoid");
-        commands.register(this::capturePlaceCommand, "astra:captureplace");
+        commands.register(this::daggerCommand, "astra-dagger", "dagger",
+                "astra:dagger");
+        commands.register(this::driftCommand, "astra-drift", "drift",
+                "astra:drift");
+        commands.register(this::unboundedCommand, "astra-unbounded",
+                "unbounded", "astra:unbounded");
+        commands.register(this::projectAndVoidCommand, "astra-projectandvoid",
+                "projectandvoid", "astra:projectandvoid");
+        commands.register(this::capturePlaceCommand, "astra-captureplace",
+                "captureplace", "astra:captureplace");
     }
 
     @Override

@@ -56,7 +56,8 @@ public final class RecipesFeature implements Feature {
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
         buildItems();
-        plugin.getCommands().register(new RecipeCommand(), "recipe");
+        plugin.getCommands().register(new RecipeCommand(),
+                "recipe", "blissgems:recipe");
 
         // on load: wait 5 seconds, then register the recipes
         Bukkit.getScheduler().runTaskLater(plugin, this::registerInitialRecipes, 100L);

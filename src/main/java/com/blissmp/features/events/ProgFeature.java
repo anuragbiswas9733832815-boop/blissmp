@@ -227,9 +227,10 @@ public class ProgFeature implements Feature {
         listener = new Handler();
         Bukkit.getPluginManager().registerEvents(listener, p);
 
-        p.getCommands().register(new ProgCommand(), "prog");
+        p.getCommands().register(new ProgCommand(), "prog", "bliss:prog");
         p.getCommands().register(new VillagerSoulCommand(), "villagersoul");
-        p.getCommands().register(new GiveObsidianCommand(), "giveobsidian");
+        p.getCommands().register(new GiveObsidianCommand(), "giveobsidian",
+                "blissgems:giveobsidian");
         p.getCommands().register(new SetWitherCommand(), "set-wither");
         p.getCommands().register(new WitherCommand(), "wither");
         p.getCommands().register(new ResetTradesCommand("duke"), "resetduke");

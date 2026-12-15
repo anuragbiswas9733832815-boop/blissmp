@@ -90,8 +90,9 @@ public final class GoldGemFeature implements Feature {
         listener = new GoldListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         CommandManager commands = plugin.getCommands();
-        commands.register(victimHandler(), "victim");
-        commands.register(changeSelectedHandler(), "changeselected");
+        commands.register(victimHandler(), "victim", "blissgems:victim");
+        commands.register(changeSelectedHandler(), "changeselected",
+                "changegemselected", "goldengem:changeselected");
         commands.register(mugmSwitchHandler(), "mugmswitch");
         commands.register(goldGuiHandler(), "goldgemgui");
         commands.register(testSkyHandler(), "testsky");
