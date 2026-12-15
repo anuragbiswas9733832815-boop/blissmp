@@ -1915,25 +1915,184 @@ public final class HonoredControlRoom {
         }
     }
 
-    void buildRoom() {
+    /**
+     * Pure geometry predicate for the built-in Control Room sanctuary floor
+     * (centered at {@code (0, 72, 0)}). Guarantees solid flooring beneath the
+     * arrival pad, all five station pads, cardinal bridges, NE bridge, and
+     * outer ring walkway.
+     */
+    public static boolean isControlRoomFloor(int x, int z) {
+        double distSq = (double) x * x + (double) z * z;
+        // Central sanctum platform (radius 11.5)
+        if (distSq <= 11.5 * 11.5) {
+            return true;
+        }
+        // Outer celestial ring walkway connecting all stations (radius 19..23)
+        if (distSq >= 19.0 * 19.0 && distSq <= 23.0 * 23.0) {
+            return true;
+        }
+        // 4 cardinal grand bridges (5 blocks wide)
+        if (Math.abs(x) <= 2 && Math.abs(z) <= 26) {
+            return true;
+        }
+        if (Math.abs(z) <= 2 && Math.abs(x) <= 26) {
+            return true;
+        }
+        // 4 cardinal station circular pads (radius 6.5)
+        if (distSqTo(x, z, 0, -21) <= 6.5 * 6.5
+                || distSqTo(x, z, 0, 21) <= 6.5 * 6.5
+                || distSqTo(x, z, 21, 0) <= 6.5 * 6.5
+                || distSqTo(x, z, -21, 0) <= 6.5 * 6.5) {
+            return true;
+        }
+        // Northeast Gem Abilities station pad (radius 5.5) + diagonal bridge
+        if (distSqTo(x, z, 15, -15) <= 5.5 * 5.5) {
+            return true;
+        }
+        return x >= 0 && z <= 0 && Math.abs(x + z) <= 2 && distSq <= 21.5 * 21.5;
+    }
+
+    private static double distSqTo(int x, int z, int cx, int cz) {
+        double dx = x - cx;
+        double dz = z - cz;
+        return dx * dx + dz * dz;
+    }
+
+    /** Builds the built-in celestial Control Room sanctuary natively (no external NBT/datapack needed). */
+    private void buildDefaultControlRoom(World w) {
+        final int floorY = 72;
+        for (int cx = -2; cx <= 2; cx++) {
+            for (int cz = -2; cz <= 2; cz++) {
+                w.getChunkAt(cx, cz).load();
+            }
+        }
+        // Clear previous blocks in the sanctuary volume
+        for (int x = -30; x <= 30; x++) {
+            for (int z = -30; z <= 30; z++) {
+                for (int y = floorY - 3; y <= floorY + 15; y++) {
+                    Block b = w.getBlockAt(x, y, z);
+                    if (b.getType() != Material.AIR) {
+                        b.setType(Material.AIR, false);
+                    }
+                }
+            }
+        }
+        // Floor + solid 2-block under-hull + perimeter curb
+        int[][] stations = {{0, -21}, {0, 21}, {21, 0}, {-21, 0}, {15, -15}};
+        for (int x = -28; x <= 28; x++) {
+            for (int z = -28; z <= 28; z++) {
+                if (!isControlRoomFloor(x, z)) {
+                    continue;
+                }
+                boolean edge = !isControlRoomFloor(x + 1, z)
+                        || !isControlRoomFloor(x - 1, z)
+                        || !isControlRoomFloor(x, z + 1)
+                        || !isControlRoomFloor(x, z - 1);
+                double dist = Math.hypot(x, z);
+
+                // Under-hull for visual depth
+                w.getBlockAt(x, floorY - 1, z).setType(Material.POLISHED_DEEPSLATE, false);
+                if (!edge) {
+                    w.getBlockAt(x, floorY - 2, z).setType(Material.DEEPSLATE_BRICKS, false);
+                }
+
+                // Choose surface tile
+                Material surface;
+                boolean nearStationCenter = false;
+                boolean onStationRing = false;
+                for (int[] st : stations) {
+                    double sd = Math.hypot(x - st[0], z - st[1]);
+                    if (sd <= 1.5) {
+                        nearStationCenter = true;
+                    } else if (sd >= 2.5 && sd <= 3.5) {
+                        onStationRing = true;
+                    }
+                }
+
+                if (x == 0 && z == 0) {
+                    surface = Material.GOLD_BLOCK;
+                } else if (dist <= 2.5) {
+                    surface = Material.GILDED_BLACKSTONE;
+                } else if ((Math.abs(x) == 3 && z == 0) || (x == 0 && Math.abs(z) == 3)) {
+                    surface = Material.SEA_LANTERN;
+                } else if (dist <= 4.5) {
+                    surface = Material.QUARTZ_BRICKS;
+                } else if (nearStationCenter) {
+                    surface = Material.GILDED_BLACKSTONE;
+                } else if (onStationRing) {
+                    surface = ((x + z) & 1) == 0 ? Material.QUARTZ_BRICKS : Material.SEA_LANTERN;
+                } else if (edge) {
+                    surface = Material.POLISHED_BLACKSTONE_BRICKS;
+                } else if (x == 0 || z == 0 || (x > 0 && z < 0 && x == -z)) {
+                    surface = ((Math.abs(x) + Math.abs(z)) % 4 == 0)
+                            ? Material.SEA_LANTERN : Material.QUARTZ_BRICKS;
+                } else {
+                    surface = ((x + z) & 1) == 0
+                            ? Material.POLISHED_BLACKSTONE : Material.DEEPSLATE_TILES;
+                }
+                w.getBlockAt(x, floorY, z).setType(surface, false);
+
+                if (edge && dist > 12.0) {
+                    w.getBlockAt(x, floorY + 1, z).setType(Material.POLISHED_BLACKSTONE_SLAB, false);
+                }
+            }
+        }
+        // 8 grand celestial pillars framing the sanctuary
+        int[][] pillars = {
+                {9, -20}, {-9, -20}, {9, 20}, {-9, 20},
+                {20, -9}, {20, 9}, {-20, -9}, {-20, 9}
+        };
+        for (int[] p : pillars) {
+            int px = p[0], pz = p[1];
+            w.getBlockAt(px, floorY, pz).setType(Material.GILDED_BLACKSTONE, false);
+            w.getBlockAt(px, floorY + 1, pz).setType(Material.GILDED_BLACKSTONE, false);
+            for (int y = floorY + 2; y <= floorY + 9; y++) {
+                w.getBlockAt(px, y, pz).setType(Material.QUARTZ_PILLAR, false);
+            }
+            w.getBlockAt(px, floorY + 10, pz).setType(Material.SEA_LANTERN, false);
+            w.getBlockAt(px, floorY + 11, pz).setType(Material.GOLD_BLOCK, false);
+            w.getBlockAt(px, floorY + 12, pz).setType(Material.END_ROD, false);
+        }
+    }
+
+    String buildRoom() {
         loadWorld();
         World w = hoWorld();
         if (w == null) {
-            return;
+            return "failed (world could not be loaded)";
         }
-        File f = new File("plugins/Skript/controlroom.nbt");
-        if (f.exists()) {
+        String source = null;
+        File pluginNbt = new File(plugin.getDataFolder(), "controlroom.nbt");
+        File legacyNbt = new File("plugins/Skript/controlroom.nbt");
+        File nbtFile = pluginNbt.exists() ? pluginNbt : (legacyNbt.exists() ? legacyNbt : null);
+
+        if (nbtFile != null) {
             try {
-                Structure s = Bukkit.getStructureManager().loadStructure(f);
+                Structure s = Bukkit.getStructureManager().loadStructure(nbtFile);
                 s.place(new Location(w, -60, 40, -57), false,
                         StructureRotation.NONE, Mirror.NONE, 0, 1.0f, new Random());
+                source = nbtFile.getPath();
             } catch (IOException ex) {
-                plugin.getLogger().warning("Failed to load controlroom.nbt: " + ex.getMessage());
+                plugin.getLogger().warning("Failed to load " + nbtFile.getPath() + ": " + ex.getMessage());
             }
-        } else {
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                    "execute in minecraft:" + WORLD_NAME + " run place template bliss:controlroom -60 40 -57");
         }
+        if (source == null) {
+            try {
+                Structure dp = Bukkit.getStructureManager()
+                        .loadStructure(new NamespacedKey("bliss", "controlroom"));
+                if (dp != null) {
+                    dp.place(new Location(w, -60, 40, -57), false,
+                            StructureRotation.NONE, Mirror.NONE, 0, 1.0f, new Random());
+                    source = "datapack bliss:controlroom";
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (source == null) {
+            buildDefaultControlRoom(w);
+            source = "built-in Control Room sanctuary";
+        }
+
         if (Vars.getLocation("ho::cr::arrival") == null) {
             Vars.set("ho::cr::arrival", new Location(w, 0.5, 73, 0.5, 0f, 0f));
         }
@@ -1949,7 +2108,11 @@ public final class HonoredControlRoom {
         if (Vars.getLocation("ho::cr::armor") == null) {
             Vars.set("ho::cr::armor", new Location(w, -20.5, 73, 0.5, -90f, 0f));
         }
-        Bukkit.getScheduler().runTaskLater(plugin, this::rebuildAll, 40L);
+        if (Vars.getLocation("ho::cr::abilities") == null) {
+            Vars.set("ho::cr::abilities", new Location(w, 15.5, 73, -15.5, 45f, 0f));
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, this::rebuildAll, 20L);
+        return source;
     }
 
     // ==================================================================
@@ -2605,9 +2768,14 @@ public final class HonoredControlRoom {
             }
             case "dimension", "world" -> {
                 loadWorld();
+                World w = hoWorld();
                 Location to = Vars.getLocation("ho::cr::arrival");
                 if (to == null) {
-                    to = new Location(hoWorld(), 0.5, 73, 0.5);
+                    to = new Location(w, 0.5, 73, 0.5);
+                }
+                if (w != null && to.clone().subtract(0, 1, 0).getBlock().getType().isAir()) {
+                    String src = buildRoom();
+                    Text.send(p, "&aBuilt Control Room (&f" + src + "&a) before teleporting.");
                 }
                 p.teleport(to);
                 Text.send(p, "&aTeleported into the &f" + WORLD_NAME + " &adimension.");
@@ -2622,12 +2790,13 @@ public final class HonoredControlRoom {
                 Vars.set("ho::cr::potions", new Location(w, cx, cy, cz + 21, 180f, 0f));
                 Vars.set("ho::cr::border", new Location(w, cx + 21, cy, cz, 90f, 0f));
                 Vars.set("ho::cr::armor", new Location(w, cx - 21, cy, cz, -90f, 0f));
+                Vars.set("ho::cr::abilities", new Location(w, cx + 15, cy, cz - 15, 45f, 0f));
                 rebuildAll();
-                Text.send(p, "&aStations anchored: arrival here, enchants 21 north, potions 21 south, border 21 east, armor 21 west.");
+                Text.send(p, "&aStations anchored: arrival here, enchants 21N, potions 21S, border 21E, armor 21W, abilities 15NE.");
             }
             case "build" -> {
-                buildRoom();
-                Text.send(p, "&aPlacing the Control Room build in &f" + WORLD_NAME + "&a.");
+                String src = buildRoom();
+                Text.send(p, "&aControl Room built in &f" + WORLD_NAME + " &7(&f" + src + "&7).");
             }
             case "sky" -> {
                 if ("clear".equals(a3) || "off".equals(a3) || "kill".equals(a3)) {

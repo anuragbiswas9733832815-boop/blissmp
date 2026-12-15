@@ -4,6 +4,7 @@ import com.blissmp.commands.CommandManager;
 import com.blissmp.features.BlissCommands;
 import com.blissmp.features.BlissPedestalData;
 import com.blissmp.features.FunctionsFeature;
+import com.blissmp.features.dev.HonoredControlRoom;
 import com.blissmp.features.events.RevivalFeature;
 import com.blissmp.features.gems.StrengthFeature;
 import com.blissmp.features.gems.astra.AstraFeature;
@@ -465,5 +466,24 @@ class BlissCoreUnitTest {
         assertFalse(code.contains("(Jigsaw) jigsawBlock.getBlockData()"),
                 "SetWitherCommand must set Material.JIGSAW and use instanceof Jigsaw");
         assertTrue(code.contains("jigsawBlock.setType(Material.JIGSAW, false);"));
+    }
+
+    @Test
+    void builtInControlRoomFloorCoversArrivalAndAllFiveStations() throws Exception {
+        // Arrival + all 5 stations (enchants, potions, border, armor, abilities) sit on solid floor
+        assertTrue(HonoredControlRoom.isControlRoomFloor(0, 0));
+        assertTrue(HonoredControlRoom.isControlRoomFloor(0, -21));
+        assertTrue(HonoredControlRoom.isControlRoomFloor(0, 21));
+        assertTrue(HonoredControlRoom.isControlRoomFloor(21, 0));
+        assertTrue(HonoredControlRoom.isControlRoomFloor(-21, 0));
+        assertTrue(HonoredControlRoom.isControlRoomFloor(15, -15));
+        // Outside footprint remains void
+        assertFalse(HonoredControlRoom.isControlRoomFloor(28, 28));
+        // Never dispatches the missing datapack console command
+        java.nio.file.Path src = java.nio.file.Path.of(
+                "src/main/java/com/blissmp/features/dev/HonoredControlRoom.java");
+        String code = java.nio.file.Files.readString(src, StandardCharsets.UTF_8);
+        assertFalse(code.contains("run place template bliss:controlroom"),
+                "Control Room build must not fail via missing console place template command");
     }
 }
