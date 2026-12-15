@@ -92,14 +92,19 @@ public final class BlissMP extends JavaPlugin {
             }
         }
         features.clear();
-        if (commandManager != null) {
-            commandManager.unregisterDynamic();
+        try {
+            if (commandManager != null) {
+                commandManager.unregisterDynamic();
+            }
+        } catch (Exception ex) {
+            getLogger().severe("Failed to unregister dynamic commands: " + ex.getMessage());
+        } finally {
+            Vars.clearTemporary();
+            if (variables != null) {
+                variables.close();
+            }
+            instance = null;
         }
-        Vars.clearTemporary();
-        if (variables != null) {
-            variables.close();
-        }
-        instance = null;
         getLogger().info("BlissMP disabled.");
     }
 

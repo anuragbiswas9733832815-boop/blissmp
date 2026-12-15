@@ -1,5 +1,6 @@
 package com.blissmp;
 
+import com.blissmp.commands.CommandManager;
 import com.blissmp.features.BlissCommands;
 import com.blissmp.managers.Vars;
 import com.blissmp.storage.VariableDatabase;
@@ -8,19 +9,28 @@ import com.blissmp.utils.Text;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.util.Vector;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.AbstractMap;
+import java.util.AbstractSet;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -235,5 +245,71 @@ class BlissCoreUnitTest {
         assertEquals("cd", BlissCommands.normalizeLabel("blissmp:CD"));
         assertEquals("set-energy", BlissCommands.normalizeLabel("BLISSGEMS:SET-ENERGY"));
         assertEquals("", BlissCommands.normalizeLabel(null));
+    }
+
+    @Test
+    void removeOwnedCommandsWorksWithoutIteratorRemoveAndToleratesUnmodifiableMap() {
+        Command owned = new Command("dagger") {
+            @Override
+            public boolean execute(@NotNull CommandSender sender, @NotNull String label,
+                                   @NotNull String[] args) {
+                return true;
+            }
+        };
+        Command other = new Command("other") {
+            @Override
+            public boolean execute(@NotNull CommandSender sender, @NotNull String label,
+                                   @NotNull String[] args) {
+                return true;
+            }
+        };
+
+        // Simulate Paper 1.21's KnownCommandMap whose entrySet iterator does not support remove()
+        Map<String, Command> backing = new HashMap<>();
+        backing.put("astra:dagger", owned);
+        backing.put("dagger", owned);
+        backing.put("minecraft:other", other);
+        Map<String, Command> paperLikeMap = new AbstractMap<>() {
+            @Override
+            public @NotNull Set<Entry<String, Command>> entrySet() {
+                return new AbstractSet<>() {
+                    @Override
+                    public @NotNull Iterator<Entry<String, Command>> iterator() {
+                        Iterator<Entry<String, Command>> delegate = backing.entrySet().iterator();
+                        return new Iterator<>() {
+                            @Override
+                            public boolean hasNext() {
+                                return delegate.hasNext();
+                            }
+
+                            @Override
+                            public Entry<String, Command> next() {
+                                return delegate.next();
+                            }
+                            // Intentionally omit remove() so default throws UnsupportedOperationException
+                        };
+                    }
+
+                    @Override
+                    public int size() {
+                        return backing.size();
+                    }
+                };
+            }
+
+            @Override
+            public Command remove(Object key) {
+                return backing.remove(key);
+            }
+        };
+
+        assertDoesNotThrow(() -> CommandManager.removeOwnedCommands(paperLikeMap, List.of(owned)));
+        assertFalse(backing.containsKey("astra:dagger"));
+        assertFalse(backing.containsKey("dagger"));
+        assertSame(other, backing.get("minecraft:other"));
+
+        // Also tolerate a completely unmodifiable map without throwing
+        Map<String, Command> unmodifiable = Collections.unmodifiableMap(Map.of("astra:dagger", owned));
+        assertDoesNotThrow(() -> CommandManager.removeOwnedCommands(unmodifiable, List.of(owned)));
     }
 }
