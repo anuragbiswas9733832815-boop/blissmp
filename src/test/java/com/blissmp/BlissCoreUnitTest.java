@@ -2,6 +2,7 @@ package com.blissmp;
 
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.BlissCommands;
+import com.blissmp.features.mythical.PrismaticFeature;
 import com.blissmp.integrations.DiscordWebhook;
 import com.blissmp.managers.Vars;
 import com.blissmp.storage.VariableDatabase;
@@ -339,5 +340,19 @@ class BlissCoreUnitTest {
         assertDoesNotThrow(() -> DiscordWebhook.sendAsync(
                 "Your Discord Webhook Url", "@everyone", "Bot", null,
                 DiscordWebhook.embed().title("Test").color("#d6008f").build()));
+    }
+
+    @Test
+    void prismaticRemovePendingIdRemovesByNumericValueNotListIndex() {
+        List<Object> pending = List.of(1, 2, 3, 6, 7, 11);
+        List<Object> after = PrismaticFeature.removePendingId(pending, 11);
+        assertEquals(List.of(1, 2, 3, 6, 7), after);
+
+        // Removing an ID larger than list size (or absent) must never throw IndexOutOfBoundsException
+        assertEquals(List.of(1, 2, 3, 6, 7),
+                PrismaticFeature.removePendingId(after, 99));
+        // Also handles Long/Double numeric values stored in Vars
+        assertEquals(List.of(1, 3),
+                PrismaticFeature.removePendingId(List.of(1, 6L, 3), 6));
     }
 }

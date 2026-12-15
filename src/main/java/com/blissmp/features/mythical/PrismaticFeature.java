@@ -542,7 +542,8 @@ public final class PrismaticFeature implements Feature {
         if (locs != null && data != null) {
             for (int i = 0; i < locs.size() && i < data.size(); i++) {
                 if (locs.get(i) instanceof Location loc
-                        && data.get(i) instanceof BlockData blockData) {
+                        && data.get(i) instanceof BlockData blockData
+                        && loc.getWorld() != null) {
                     loc.getBlock().setBlockData(blockData);
                 }
             }
@@ -550,10 +551,15 @@ public final class PrismaticFeature implements Feature {
         Vars.deleteTemp("-prism::rs::" + sid + "::*");
         List<Object> pending = Vars.getTempList("-prism::pending::*");
         if (pending != null) {
-            List<Object> copy = new ArrayList<>(pending);
-            copy.remove(sid);
-            Vars.setTemp("-prism::pending::*", copy);
+            Vars.setTemp("-prism::pending::*", removePendingId(pending, sid));
         }
+    }
+
+    /** Removes a numeric slash ID by value (not list index) from the pending list. */
+    public static List<Object> removePendingId(List<Object> pending, int sid) {
+        List<Object> copy = new ArrayList<>(pending);
+        copy.removeIf(v -> v instanceof Number n && n.intValue() == sid);
+        return copy;
     }
 
     private static void restoreAll() {
@@ -717,11 +723,14 @@ public final class PrismaticFeature implements Feature {
                     player.spawnParticle(Particle.END_ROD, l, 3,
                             0.1, 0.1, 0.1, 0.02);
                     if (k[0] >= 112) {
-                        task[0].cancel();
+                        if (task[0] != null) {
+                            task[0].cancel();
+                        }
                         int regen = tempInt("-prism::regen");
-                        if (regen > 0) {
+                        BlissMP plugin = BlissMP.getInstance();
+                        if (regen > 0 && plugin != null && plugin.isEnabled()) {
                             Bukkit.getScheduler().runTaskLater(
-                                    BlissMP.getInstance(),
+                                    plugin,
                                     () -> restore(sid), regen);
                         }
                     }
