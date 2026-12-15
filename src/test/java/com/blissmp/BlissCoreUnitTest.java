@@ -456,4 +456,14 @@ class BlissCoreUnitTest {
         Vars.setTemp("-strength::bountyhunter::itemtagtrack", true);
         assertTrue(StrengthFeature.isItemTagTrackEnabled());
     }
+
+    @Test
+    void setWitherSetsJigsawBlockTypeBeforeReadingJigsawBlockData() throws Exception {
+        java.nio.file.Path src = java.nio.file.Path.of(
+                "src/main/java/com/blissmp/features/events/ProgFeature.java");
+        String code = java.nio.file.Files.readString(src, StandardCharsets.UTF_8);
+        assertFalse(code.contains("(Jigsaw) jigsawBlock.getBlockData()"),
+                "SetWitherCommand must set Material.JIGSAW and use instanceof Jigsaw");
+        assertTrue(code.contains("jigsawBlock.setType(Material.JIGSAW, false);"));
+    }
 }

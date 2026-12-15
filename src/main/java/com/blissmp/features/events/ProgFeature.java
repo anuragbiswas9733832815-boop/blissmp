@@ -868,8 +868,15 @@ public class ProgFeature implements Feature {
 
     /** {@code /wither} — prog.sk:383 (VFX runs to completion first, as Skript). */
     static void runWither() {
+        runWither(null);
+    }
+
+    static void runWither(CommandSender sender) {
         org.bukkit.Location jigsaw = Vars.getLocation("Jigsaw");
         if (jigsaw == null || jigsaw.getWorld() == null) {
+            if (sender != null) {
+                Text.send(sender, "&cWither location is not set! Run &e/set-wither &cfirst.");
+            }
             return;
         }
         org.bukkit.Location l = jigsaw.clone();
@@ -1542,7 +1549,7 @@ public class ProgFeature implements Feature {
             if (!(sender instanceof Player p)) {
                 return true;
             }
-            org.bukkit.Location soul1 = p.getLocation();
+            org.bukkit.Location soul1 = p.getLocation().clone();
             org.bukkit.Location jigsaw = soul1.clone().add(0, 1, 0);
             org.bukkit.Location soul2 = jigsaw.clone().add(0, 0, -1); // north
             org.bukkit.Location skull = jigsaw.clone().add(0, 1, 0);
@@ -1550,6 +1557,8 @@ public class ProgFeature implements Feature {
             org.bukkit.Location skull1 = soul2.clone().add(0, 1, 0);
             org.bukkit.Location skull2 = soul3.clone().add(0, 1, 0);
 
+            Vars.set("Jigsaw", jigsaw);
+            Vars.set("Skull", skull);
             later(5, () -> {
                 soul1.getBlock().setType(Material.SOUL_SAND);
                 soul2.getBlock().setType(Material.SOUL_SAND);
@@ -1558,11 +1567,12 @@ public class ProgFeature implements Feature {
                     skull1.getBlock().setType(Material.WITHER_SKELETON_SKULL);
                     skull2.getBlock().setType(Material.WITHER_SKELETON_SKULL);
                     Block jigsawBlock = jigsaw.getBlock();
-                    Jigsaw jigsawData = (Jigsaw) jigsawBlock.getBlockData();
-                    jigsawData.setOrientation(Orientation.UP_SOUTH);
-                    jigsawBlock.setBlockData(jigsawData);
-                    Vars.set("Jigsaw", jigsaw);
-                    Vars.set("Skull", skull);
+                    jigsawBlock.setType(Material.JIGSAW, false);
+                    if (jigsawBlock.getBlockData() instanceof Jigsaw jigsawData) {
+                        jigsawData.setOrientation(Orientation.UP_SOUTH);
+                        jigsawBlock.setBlockData(jigsawData, false);
+                    }
+                    Text.send(p, "&aWither shrine set! Place a Wither Skeleton Skull on top or run &e/wither&a.");
                 });
             });
             return true;
@@ -1574,7 +1584,7 @@ public class ProgFeature implements Feature {
 
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            runWither();
+            runWither(sender);
             return true;
         }
     }
