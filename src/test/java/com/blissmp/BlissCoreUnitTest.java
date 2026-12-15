@@ -486,4 +486,22 @@ class BlissCoreUnitTest {
         assertFalse(code.contains("run place template bliss:controlroom"),
                 "Control Room build must not fail via missing console place template command");
     }
+
+    @Test
+    void lazyLocationPreservesUnloadedWorldNameAcrossCloneAndHeadlessAccess() {
+        VariableDatabase.LazyLocation loc = new VariableDatabase.LazyLocation(
+                "bliss_controlroom", 0.5, 73.0, 0.5, 90f, 0f);
+        assertEquals("bliss_controlroom", loc.getWorldName());
+        assertNull(loc.getWorld()); // headless test has no Bukkit server
+
+        Location cloned = loc.clone();
+        assertTrue(cloned instanceof VariableDatabase.LazyLocation);
+        assertEquals("bliss_controlroom", ((VariableDatabase.LazyLocation) cloned).getWorldName());
+        assertEquals(0.5, cloned.getX(), 1e-9);
+        assertEquals(73.0, cloned.getY(), 1e-9);
+        assertEquals(0.5, cloned.getZ(), 1e-9);
+
+        assertNull(HonoredControlRoom.bindWorldIfMissing(null, null));
+        assertSame(loc, HonoredControlRoom.bindWorldIfMissing(loc, null));
+    }
 }

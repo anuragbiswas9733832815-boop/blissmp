@@ -355,6 +355,49 @@ public final class VariableDatabase {
     // Value codec
     // ------------------------------------------------------------------
 
+    /**
+     * A {@link Location} whose target world was not yet loaded when the
+     * variable database booted (e.g. {@code bliss_controlroom} or custom
+     * plugin worlds). Resolves the {@link World} lazily on first access once
+     * the world is loaded and preserves the world name across serialization
+     * so restarts never wipe saved locations to {@code world: null}.
+     */
+    public static final class LazyLocation extends Location {
+        private final String worldName;
+
+        public LazyLocation(String worldName, double x, double y, double z,
+                            float yaw, float pitch) {
+            super(null, x, y, z, yaw, pitch);
+            this.worldName = worldName;
+        }
+
+        public String getWorldName() {
+            World w = super.getWorld();
+            return w != null ? w.getName() : worldName;
+        }
+
+        @Override
+        public World getWorld() {
+            World w = super.getWorld();
+            if (w == null && worldName != null && Bukkit.getServer() != null) {
+                w = Bukkit.getWorld(worldName);
+                if (w != null) {
+                    super.setWorld(w);
+                }
+            }
+            return w;
+        }
+
+        @Override
+        public Location clone() {
+            World w = getWorld();
+            if (w != null) {
+                return new Location(w, getX(), getY(), getZ(), getYaw(), getPitch());
+            }
+            return new LazyLocation(worldName, getX(), getY(), getZ(), getYaw(), getPitch());
+        }
+    }
+
     private Object toPortable(Object value) {
         if (value == null) {
             return null;
@@ -365,7 +408,11 @@ public final class VariableDatabase {
         if (value instanceof Location loc) {
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("==", "location");
-            map.put("world", loc.getWorld() != null ? loc.getWorld().getName() : null);
+            World world = loc.getWorld();
+            String worldName = world != null
+                    ? world.getName()
+                    : (loc instanceof LazyLocation lazy ? lazy.getWorldName() : null);
+            map.put("world", worldName);
             map.put("x", loc.getX());
             map.put("y", loc.getY());
             map.put("z", loc.getZ());
@@ -419,14 +466,21 @@ public final class VariableDatabase {
             String type = map.get("==") instanceof String s ? s : "";
             switch (type) {
                 case "location" -> {
-                    World world = map.get("world") instanceof String name
+                    String name = map.get("world") instanceof String s && !s.isEmpty()
+                            ? s : null;
+                    World world = (name != null && Bukkit.getServer() != null)
                             ? Bukkit.getWorld(name) : null;
-                    return new Location(world,
-                            ((Number) map.getOrDefault("x", 0)).doubleValue(),
-                            ((Number) map.getOrDefault("y", 0)).doubleValue(),
-                            ((Number) map.getOrDefault("z", 0)).doubleValue(),
-                            ((Number) map.getOrDefault("yaw", 0)).floatValue(),
-                            ((Number) map.getOrDefault("pitch", 0)).floatValue());
+                    double x = ((Number) map.getOrDefault("x", 0)).doubleValue();
+                    double y = ((Number) map.getOrDefault("y", 0)).doubleValue();
+                    double z = ((Number) map.getOrDefault("z", 0)).doubleValue();
+                    float yaw = ((Number) map.getOrDefault("yaw", 0)).floatValue();
+                    float pitch = ((Number) map.getOrDefault("pitch", 0)).floatValue();
+                    if (world != null) {
+                        return new Location(world, x, y, z, yaw, pitch);
+                    }
+                    return name != null
+                            ? new LazyLocation(name, x, y, z, yaw, pitch)
+                            : new Location(null, x, y, z, yaw, pitch);
                 }
                 case "itemstack" -> {
                     Map<String, Object> data = new LinkedHashMap<>(map);
