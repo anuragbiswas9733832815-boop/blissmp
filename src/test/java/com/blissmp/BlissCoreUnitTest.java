@@ -5,6 +5,7 @@ import com.blissmp.features.BlissCommands;
 import com.blissmp.features.BlissPedestalData;
 import com.blissmp.features.FunctionsFeature;
 import com.blissmp.features.events.RevivalFeature;
+import com.blissmp.features.gems.StrengthFeature;
 import com.blissmp.features.gems.astra.AstraFeature;
 import com.blissmp.features.mythical.PrismaticFeature;
 import com.blissmp.integrations.DiscordWebhook;
@@ -435,5 +436,24 @@ class BlissCoreUnitTest {
         assertFalse(code.contains("new ItemStack(event.getBlock().getType())"),
                 "FunctionsFeature must inspect event.getItemInHand() instead of new ItemStack(block.getType())");
         assertTrue(code.contains("event.getItemInHand()"));
+    }
+
+    @Test
+    void strengthBountyGuiTitlesMatchRenderedPlainAdventureText() {
+        String renderedTarget = Text.plain(Text.mm(StrengthFeature.GUI_TARGET));
+        String renderedDeposit = Text.plain(Text.mm(StrengthFeature.GUI_DEPOSIT));
+        assertTrue(StrengthFeature.matchesTargetGuiTitle(renderedTarget),
+                "Rendered target GUI title '" + renderedTarget + "' must match");
+        assertTrue(StrengthFeature.matchesDepositGuiTitle(renderedDeposit),
+                "Rendered deposit GUI title '" + renderedDeposit + "' must match");
+        assertFalse(StrengthFeature.matchesTargetGuiTitle(StrengthFeature.GUI_TARGET));
+        assertFalse(StrengthFeature.matchesDepositGuiTitle(StrengthFeature.GUI_DEPOSIT));
+
+        // item-tag bounty tracking defaults to enabled and respects toggles
+        assertTrue(StrengthFeature.isItemTagTrackEnabled());
+        Vars.setTemp("-strength::bountyhunter::itemtagtrack", false);
+        assertFalse(StrengthFeature.isItemTagTrackEnabled());
+        Vars.setTemp("-strength::bountyhunter::itemtagtrack", true);
+        assertTrue(StrengthFeature.isItemTagTrackEnabled());
     }
 }
