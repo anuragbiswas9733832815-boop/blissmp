@@ -3,8 +3,8 @@ package com.blissmp.features;
 import java.util.Map;
 
 /**
- * Pedestal command layouts parsed mechanically from {@code Main system/bliss.sk}.
- * Regenerate rather than hand-edit if the original changes.
+ * Pedestal command layouts parsed from {@code Main system/bliss.sk} and
+ * {@code Events and Lore/revival.sk}.
  */
 public final class BlissPedestalData {
     private BlissPedestalData() {}
@@ -121,7 +121,7 @@ public final class BlissPedestalData {
         Map.entry("stripped9", new int[]{2, 0, -2})
     );
 
-    /** Block data per key for `arg-2 activate`. */
+    /** Block data per key for {@code pedestal activate}. */
     public static final java.util.Map<String, String> ACTIVATE = java.util.Map.ofEntries(
         Map.entry("Cherry1", "cherry_log[axis=x]"),
         Map.entry("Cherry2", "cherry_log[axis=x]"),
@@ -143,6 +143,34 @@ public final class BlissPedestalData {
         Map.entry("PedestalRawGold6", "raw_gold_block"),
         Map.entry("PedestalRawGold7", "raw_gold_block"),
         Map.entry("PedestalRawGold8", "raw_gold_block"),
+        Map.entry("PedestalSlabs::1", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::2", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::3", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::4", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::5", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::6", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::7", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::8", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::9", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::10", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::11", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::12", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::13", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::14", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::15", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::16", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::17", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::18", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::19", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::20", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::21", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::22", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::23", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::24", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::25", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::26", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::27", "smooth_quartz_slab"),
+        Map.entry("PedestalSlabs::28", "smooth_quartz_slab"),
         Map.entry("Plank1", "cherry_planks"),
         Map.entry("Plank10", "cherry_planks"),
         Map.entry("Plank11", "cherry_planks"),
@@ -205,7 +233,7 @@ public final class BlissPedestalData {
         Map.entry("stripped9", "stripped_cherry_log[axis=x]")
     );
 
-    /** Block data per key for `arg-2 deactivate`. */
+    /** Block data per key for {@code pedestal deactivate}. */
     public static final java.util.Map<String, String> DEACTIVATE = java.util.Map.ofEntries(
         Map.entry("Cherry1", "polished_basalt[axis=x]"),
         Map.entry("Cherry2", "polished_basalt[axis=x]"),
@@ -227,6 +255,34 @@ public final class BlissPedestalData {
         Map.entry("PedestalRawGold6", "basalt[axis=z]"),
         Map.entry("PedestalRawGold7", "basalt[axis=x]"),
         Map.entry("PedestalRawGold8", "basalt[axis=x]"),
+        Map.entry("PedestalSlabs::1", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::2", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::3", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::4", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::5", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::6", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::7", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::8", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::9", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::10", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::11", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::12", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::13", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::14", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::15", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::16", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::17", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::18", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::19", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::20", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::21", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::22", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::23", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::24", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::25", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::26", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::27", "polished_blackstone_slab"),
+        Map.entry("PedestalSlabs::28", "polished_blackstone_slab"),
         Map.entry("Plank1", "polished_deepslate"),
         Map.entry("Plank10", "polished_deepslate"),
         Map.entry("Plank11", "polished_deepslate"),
@@ -263,6 +319,18 @@ public final class BlissPedestalData {
         Map.entry("brick7", "polished_blackstone_bricks"),
         Map.entry("brick8", "polished_blackstone_bricks"),
         Map.entry("brick9", "polished_blackstone_bricks"),
+        Map.entry("stairs.east1", "blackstone_stairs[facing=west]"),
+        Map.entry("stairs.east2", "blackstone_stairs[facing=west]"),
+        Map.entry("stairs.east3", "blackstone_stairs[facing=west]"),
+        Map.entry("stairs.north1", "blackstone_stairs[facing=south]"),
+        Map.entry("stairs.north2", "blackstone_stairs[facing=south]"),
+        Map.entry("stairs.north3", "blackstone_stairs[facing=south]"),
+        Map.entry("stairs.south1", "blackstone_stairs[facing=north]"),
+        Map.entry("stairs.south2", "blackstone_stairs[facing=north]"),
+        Map.entry("stairs.south3", "blackstone_stairs[facing=north]"),
+        Map.entry("stairs.west1", "blackstone_stairs[facing=east]"),
+        Map.entry("stairs.west2", "blackstone_stairs[facing=east]"),
+        Map.entry("stairs.west3", "blackstone_stairs[facing=east]"),
         Map.entry("stripped1", "deepslate_tiles"),
         Map.entry("stripped10", "deepslate_tiles"),
         Map.entry("stripped11", "deepslate_tiles"),

@@ -2,6 +2,8 @@ package com.blissmp.features.events;
 
 import com.blissmp.BlissMP;
 import com.blissmp.Feature;
+import com.blissmp.features.BlissPedestalData;
+import com.blissmp.features.EmbedFeature;
 import com.blissmp.integrations.DiscordWebhook;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
@@ -11,12 +13,14 @@ import net.kyori.adventure.sound.Sound;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Color;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
@@ -26,14 +30,19 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -42,38 +51,67 @@ import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Conversion of {@code Events and Lore/revival.sk} — restoration/repair pedestal
- * rituals: tomb drops, energy deposits, break-durability protection, and the
- * full revival cutscene (orbiting gem displays, energy timeline, glow updates).
+ * Complete native Java implementation of the Bliss Pedestal system
+ * ({@code Events and Lore/revival.sk} + pedestal layout commands from
+ * {@code Main system/bliss.sk}).
  *
- * <p>The {@code /pedestal set|activate|deactivate} layout itself already lives in
- * {@code BlissCommands} (shared with bliss.sk); this feature registers the
- * direct {@code /pedestal} and {@code /Restoraionitems} commands from
- * revival.sk and owns every ritual event. Shared Vars keys ({@code PedestalLoc},
- * {@code Beacon}, {@code Debris}, {@code {-Reviving}}, {@code {-attempts::*}},
- * {@code RevivalLocked.<name>}) keep their Skript names exactly.</p>
+ * <p>Supports {@code /bliss pedestal} and {@code /pedestal}
+ * ({@code set|activate|deactivate|status}), Ancient Debris + Beacon
+ * activation with native Paper {@link EnderCrystal} sky beams, Repair Rituals,
+ * Restoration Rituals with 5-energy deposits and parallel 8-gem orbital
+ * cutscene, break-durability interruption with item refunds, and full
+ * disconnect/disable cleanup.</p>
  */
 public class RevivalFeature implements Feature {
+
+    private static final String CRYSTAL_TAG = "bliss_pedestal_crystal";
+    private static final String SHARD_TAG = "bliss_pedestal_shard";
+
+    private static final List<BukkitTask> TIMER_TASKS = new ArrayList<>();
+    private static final List<BukkitTask> RITUAL_TASKS = new ArrayList<>();
+    private static boolean energyDepositPending = false;
+
+    private Listener listener;
+
     // ------------------------------------------------------------------
     // Small helpers
     // ------------------------------------------------------------------
+
     private static BlissMP plugin() {
-        return BlissMP.getPlugin(BlissMP.class);
+        return BlissMP.getInstance();
     }
 
-    private static void later(long ticks, Runnable r) {
+    private static BukkitTask later(long ticks, Runnable r) {
+        BlissMP p = plugin();
+        if (p == null || !p.isEnabled()) {
+            return null;
+        }
         if (ticks <= 0) {
             r.run();
-            return;
+            return null;
         }
-        Bukkit.getScheduler().runTaskLater(plugin(), r, ticks);
+        BukkitTask t = Bukkit.getScheduler().runTaskLater(p, r, ticks);
+        RITUAL_TASKS.add(t);
+        return t;
+    }
+
+    private static void cancelRitualTasks() {
+        for (BukkitTask t : RITUAL_TASKS) {
+            if (t != null && !t.isCancelled()) {
+                t.cancel();
+            }
+        }
+        RITUAL_TASKS.clear();
+        energyDepositPending = false;
     }
 
     private static void broadcast(String s) {
@@ -82,8 +120,10 @@ public class RevivalFeature implements Feature {
         }
     }
 
-    private static void msg(Player p, String s) {
-        p.sendMessage(Text.mm(s));
+    private static void msg(CommandSender s, String text) {
+        if (s != null) {
+            Text.send(s, text);
+        }
     }
 
     private static void soundAll(String key, float vol, float pitch) {
@@ -94,9 +134,8 @@ public class RevivalFeature implements Feature {
     }
 
     private static void soundAt(Location l, String key, float vol, float pitch) {
-        World w = l.getWorld();
-        if (w == null) return;
-        w.playSound(Sound.sound(Bliss.soundKey(key), Sound.Source.MASTER, vol, pitch),
+        if (l == null || l.getWorld() == null) return;
+        l.getWorld().playSound(Sound.sound(Bliss.soundKey(key), Sound.Source.MASTER, vol, pitch),
                 l.getX(), l.getY(), l.getZ());
     }
 
@@ -104,22 +143,33 @@ public class RevivalFeature implements Feature {
         p.playSound(Sound.sound(Bliss.soundKey(key), Sound.Source.MASTER, vol, pitch));
     }
 
-    private static void console(String cmd) {
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
-    }
-
     private static Location pedestal() {
         return Vars.getLocation("PedestalLoc");
+    }
+
+    private static Location debrisLoc() {
+        Location d = Vars.getLocation("DebrisLoc");
+        if (d != null) return d;
+        Location p = pedestal();
+        return p == null ? null : p.clone().subtract(0, 1, 0);
+    }
+
+    private static Location pedestalAbove() {
+        Location p1 = Vars.getLocation("PedestalLoc1");
+        if (p1 != null) return p1;
+        Location p = pedestal();
+        return p == null ? null : p.clone().add(0, 1, 0);
+    }
+
+    private static Location gemsLoc() {
+        Location p = pedestal();
+        return p == null ? null : p.clone().subtract(0, 4, 0);
     }
 
     private static org.bukkit.util.BoundingBox pedestalBox(Location c, double r) {
         return new org.bukkit.util.BoundingBox(
                 c.getX() - r, c.getY() - r, c.getZ() - r,
                 c.getX() + r, c.getY() + r, c.getZ() + r);
-    }
-
-    private static Location debrisLoc() {
-        return Vars.getLocation("DebrisLoc");
     }
 
     private static boolean boolVar(String key) {
@@ -130,29 +180,78 @@ public class RevivalFeature implements Feature {
         return Vars.getInt(key, 0);
     }
 
-    /** {@code player is within n blocks around loc}. */
+    /** True when a player name is currently stored in {@code -Reviving}. */
+    public static boolean isRevivingActive() {
+        Object reviving = Vars.getTemp("-Reviving");
+        return reviving instanceof String s && !s.isBlank();
+    }
+
+    private static String revivingPlayerName() {
+        Object reviving = Vars.getTemp("-Reviving");
+        return reviving instanceof String s ? s : "";
+    }
+
+    /** Exact block-coordinate match — immune to fractional player positions. */
+    public static boolean sameBlock(Location a, Location b) {
+        if (a == null || b == null) return false;
+        if (!Objects.equals(a.getWorld(), b.getWorld())) return false;
+        return a.getBlockX() == b.getBlockX()
+                && a.getBlockY() == b.getBlockY()
+                && a.getBlockZ() == b.getBlockZ();
+    }
+
+    private static boolean sameBlock(Block b, Location l) {
+        return b != null && sameBlock(b.getLocation(), l);
+    }
+
     private static boolean within(Player p, Location l, double r) {
-        if (l == null || !p.getWorld().equals(l.getWorld())) return false;
+        if (l == null || l.getWorld() == null || !p.getWorld().equals(l.getWorld())) return false;
         return p.getLocation().distance(l) <= r;
     }
 
     private static boolean blockWithin(Block b, Location l, double r) {
-        if (l == null || !b.getWorld().equals(l.getWorld())) return false;
+        if (l == null || l.getWorld() == null || !b.getWorld().equals(l.getWorld())) return false;
         return b.getLocation().add(0.5, 0.5, 0.5).distance(l) <= r;
     }
 
     private static void strikeEffect(Location l) {
-        World w = l.getWorld();
-        if (w != null) w.strikeLightningEffect(l);
+        if (l != null && l.getWorld() != null) {
+            l.getWorld().strikeLightningEffect(l);
+        }
+    }
+
+    private static void setPedestalThunder(Location ped, int seconds) {
+        if (ped == null || ped.getWorld() == null) return;
+        World w = ped.getWorld();
+        int ticks = Math.max(20, seconds * 20);
+        w.setStorm(true);
+        w.setThundering(true);
+        w.setWeatherDuration(ticks);
+        w.setThunderDuration(ticks);
+    }
+
+    private static void clearPedestalWeather(Location ped) {
+        World w = ped != null ? ped.getWorld() : null;
+        if (w != null) {
+            w.setStorm(false);
+            w.setThundering(false);
+            w.setThunderDuration(0);
+        } else {
+            for (World world : Bukkit.getWorlds()) {
+                world.setStorm(false);
+                world.setThundering(false);
+                world.setThunderDuration(0);
+            }
+        }
     }
 
     private static void setBlock(Location l, Material m) {
-        if (l == null) return;
+        if (l == null || l.getWorld() == null) return;
         l.getBlock().setType(m);
     }
 
     private static void setBlockData(Location l, String data) {
-        if (l == null) return;
+        if (l == null || l.getWorld() == null || data == null) return;
         try {
             l.getBlock().setBlockData(Bukkit.createBlockData(data));
         } catch (IllegalArgumentException ignored) {
@@ -160,10 +259,22 @@ public class RevivalFeature implements Feature {
     }
 
     private static void dropItem(Location l, ItemStack it, int count) {
-        if (l == null || l.getWorld() == null || it == null) return;
+        if (l == null || l.getWorld() == null || it == null || count <= 0) return;
         ItemStack c = it.clone();
         c.setAmount(count);
         l.getWorld().dropItemNaturally(l, c);
+    }
+
+    /** Consumes 1 item from a dropped {@link Item} entity without deleting the rest of a stack. */
+    private static void consumeOneDropped(Item dropped) {
+        if (dropped == null || !dropped.isValid()) return;
+        ItemStack stack = dropped.getItemStack();
+        if (stack.getAmount() > 1) {
+            stack.setAmount(stack.getAmount() - 1);
+            dropped.setItemStack(stack);
+        } else {
+            dropped.remove();
+        }
     }
 
     private static ItemStack template(String key) {
@@ -171,7 +282,6 @@ public class RevivalFeature implements Feature {
         return v instanceof ItemStack it ? it.clone() : null;
     }
 
-    /** First gem in the player's inventory, or null. */
     private static ItemStack findGem(Player p) {
         for (ItemStack it : p.getInventory().getContents()) {
             if (it != null && Bliss.isGem(it)) return it;
@@ -184,6 +294,7 @@ public class RevivalFeature implements Feature {
     }
 
     private static int gemCmd(ItemStack it) {
+        if (it == null) return -1;
         ItemMeta im = it.getItemMeta();
         if (im == null || !im.hasCustomModelData()) return -1;
         return im.getCustomModelData();
@@ -197,16 +308,255 @@ public class RevivalFeature implements Feature {
         it.setItemMeta(im);
     }
 
-    /** Skript {@code {Gems}} — 4 blocks below the pedestal (only revival.sk uses it). */
-    private static Location gemsLoc() {
-        Location p = pedestal();
-        return p == null ? null : p.clone().subtract(0, 4, 0);
+    /** Display label for a gem's energy level (1..5+). */
+    public static String energyStateName(int energy) {
+        return switch (Math.min(5, Math.max(0, energy))) {
+            case 5 -> "<##57FFC7>Pristine";
+            case 4 -> "<##57FF8F>Scratched";
+            case 3 -> "<##7958DB>Cracked";
+            case 2 -> "<##FFC929>Damaged";
+            case 1 -> "<##FF1111>Ruined";
+            default -> "&7Broken";
+        };
+    }
+
+    /**
+     * Detects Restoration Tomb attempts tier ({@code 0..3}) or {@code -1} if not a tomb.
+     * Matches both exact template similarity and fallback {@code NAUTILUS_SHELL} CMD 210.
+     */
+    private static int detectTombAttempts(ItemStack it) {
+        if (it == null || it.getType() != Material.NAUTILUS_SHELL) return -1;
+        for (int tier = 3; tier >= 0; tier--) {
+            ItemStack t = template("Bliss.Revive." + tier);
+            if (t != null && it.isSimilar(t)) {
+                return tier;
+            }
+        }
+        ItemMeta meta = it.getItemMeta();
+        if (meta != null && meta.hasCustomModelData() && meta.getCustomModelData() == 210) {
+            List<net.kyori.adventure.text.Component> lore = meta.lore();
+            if (lore != null) {
+                for (var line : lore) {
+                    String plain = Text.plain(line).toLowerCase(Locale.ROOT);
+                    if (plain.contains("attempts: 3")) return 3;
+                    if (plain.contains("attempts: 2")) return 2;
+                    if (plain.contains("attempts: 1")) return 1;
+                    if (plain.contains("attempts: 0")) return 0;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static boolean isRepairKit(ItemStack it) {
+        if (it == null || it.getType() != Material.NAUTILUS_SHELL) return false;
+        ItemStack t = template("Bliss.Repair.4");
+        if (t != null && it.isSimilar(t)) return true;
+        ItemMeta meta = it.getItemMeta();
+        return meta != null && meta.hasCustomModelData() && meta.getCustomModelData() == 200;
+    }
+
+    private static boolean isEnergyBottle(ItemStack it) {
+        if (it == null || it.getType() != Material.NAUTILUS_SHELL) return false;
+        ItemMeta meta = it.getItemMeta();
+        return meta != null && meta.hasCustomModelData() && meta.getCustomModelData() == 300;
     }
 
     // ------------------------------------------------------------------
-    // Webhook pings (revival.sk: revivalPing / repairlPing — footer, author
-    // and fields are unset locals in the source, so they are omitted)
+    // Unified Pedestal Admin API (shared by /bliss pedestal & /pedestal)
     // ------------------------------------------------------------------
+
+    /** Sets the pedestal center to the block directly beneath {@code player}'s feet. */
+    public static void setPedestal(Player player) {
+        Location pLoc = player.getLocation();
+        Location center = new Location(
+                pLoc.getWorld(),
+                pLoc.getBlockX() + 0.5,
+                pLoc.getBlockY() - 1 + 0.5,
+                pLoc.getBlockZ() + 0.5);
+
+        Vars.set("PedestalLoc", center);
+        Vars.set("ParticleLoc", center.clone().add(0, 1, 0));
+        Vars.set("PedestalLoc1", center.clone().add(0, 1, 0));
+        Vars.set("DebrisLoc", center.clone().subtract(0, 1, 0));
+        Vars.set("Gems", center.clone().subtract(0, 4, 0));
+        for (var entry : BlissPedestalData.OFFSETS.entrySet()) {
+            int[] off = entry.getValue();
+            Vars.set(entry.getKey(), center.clone().add(off[0], off[1], off[2]));
+        }
+
+        cancelRitualTasks();
+        Vars.deleteTemp("-rt");
+        Vars.set("Beacon", false);
+        Vars.set("Debris", false);
+        Vars.set("PedestalRepair", false);
+        Vars.set("PedestalCount", 0);
+        Vars.set("PedestalTimer", 0);
+        Vars.set("PedestalBreakTimer", 0);
+        Vars.set("PedestalDura", 0);
+        Vars.set("PedestalRevive", false);
+        Vars.set("PedestalBusy", false);
+        Vars.set("RevivalProgress", false);
+        Vars.setTemp("-Reviving", false);
+
+        msg(player, "<##5ED7FF>Pedestal center set at &f"
+                + center.getBlockX() + ", " + center.getBlockY() + ", " + center.getBlockZ()
+                + " &7(world: &f" + center.getWorld().getName()
+                + "&7). Run &e/bliss pedestal activate &7to open it!");
+    }
+
+    /**
+     * Builds/resets the activated 11×11 pedestal layout and clears all ritual state.
+     * Safe to invoke from players, console, or internal ritual resets.
+     */
+    public static void activatePedestal(CommandSender sender, boolean announce) {
+        Location loc = pedestal();
+        if (loc == null || loc.getWorld() == null) {
+            msg(sender, "&cPedestal location is not set yet! Stand on the center block and run &e/bliss pedestal set");
+            return;
+        }
+
+        cancelRitualTasks();
+        releaseLockedPlayers();
+        killPedestalCrystals(loc);
+        killPedestalShards(loc);
+
+        // Normalize PedestalLoc / DebrisLoc / PedestalLoc1 if stored before block-center fix
+        Location center = new Location(loc.getWorld(),
+                loc.getBlockX() + 0.5, loc.getBlockY() + 0.5, loc.getBlockZ() + 0.5);
+        Vars.set("PedestalLoc", center);
+        Vars.set("DebrisLoc", center.clone().subtract(0, 1, 0));
+        Vars.set("PedestalLoc1", center.clone().add(0, 1, 0));
+        Vars.set("ParticleLoc", center.clone().add(0, 1, 0));
+
+        setBlockData(center, BlissPedestalData.ACTIVATE_PEDESTAL);
+        Location debris = center.clone().subtract(0, 1, 0);
+        setBlockData(debris, BlissPedestalData.ACTIVATE_DEBRIS);
+        setBlockData(debris.clone().subtract(0, 1, 0), BlissPedestalData.ACTIVATE_DEBRIS_BELOW);
+
+        for (var entry : BlissPedestalData.ACTIVATE.entrySet()) {
+            int[] off = BlissPedestalData.OFFSETS.get(entry.getKey());
+            if (off != null) {
+                setBlockData(center.clone().add(off[0], off[1], off[2]), entry.getValue());
+            }
+        }
+
+        Vars.deleteTemp("-rt");
+        Vars.set("PedestalActive", true);
+        Vars.set("PedestalBusy", false);
+        Vars.set("PedestalRepair", false);
+        Vars.set("PedestalRevive", false);
+        Vars.set("RevivalProgress", false);
+        Vars.set("PedestalCount", 0);
+        Vars.set("PedestalTimer", 0);
+        Vars.set("PedestalBreakTimer", 0);
+        Vars.set("PedestalDura", 0);
+        Vars.set("Beacon", false);
+        Vars.set("Debris", false);
+        Vars.set("Repair", "");
+        Vars.setTemp("-Reviving", false);
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            Vars.set("RevivalLocked." + pl.getName(), false);
+            Vars.setTemp("-attempts." + pl.getUniqueId(), 0);
+            Vars.setTemp("-armorStands." + pl.getUniqueId(), false);
+        }
+
+        soundAt(center, "block.beacon.ambient", 40f, 1.6f);
+        if (announce) {
+            EmbedFeature.pedestalActiveEmbed();
+            broadcast("<##FE8120>Pedestal has &2Opened");
+        }
+    }
+
+    /** Closes the pedestal, swaps it to dark blackstone/netherite blocks, and resets state. */
+    public static void deactivatePedestal(CommandSender sender) {
+        Location loc = pedestal();
+        if (loc == null || loc.getWorld() == null) {
+            msg(sender, "&cPedestal location is not set yet!");
+            return;
+        }
+
+        cancelRitualTasks();
+        releaseLockedPlayers();
+        killPedestalCrystals(loc);
+        killPedestalShards(loc);
+        clearPedestalWeather(loc);
+
+        Location center = new Location(loc.getWorld(),
+                loc.getBlockX() + 0.5, loc.getBlockY() + 0.5, loc.getBlockZ() + 0.5);
+        setBlockData(center, BlissPedestalData.DEACTIVATE_PEDESTAL);
+        setBlockData(center.clone().subtract(0, 1, 0), BlissPedestalData.DEACTIVATE_DEBRIS);
+
+        for (var entry : BlissPedestalData.DEACTIVATE.entrySet()) {
+            int[] off = BlissPedestalData.OFFSETS.get(entry.getKey());
+            if (off != null) {
+                setBlockData(center.clone().add(off[0], off[1], off[2]), entry.getValue());
+            }
+        }
+
+        Vars.deleteTemp("-rt");
+        Vars.set("PedestalActive", false);
+        Vars.set("PedestalBusy", false);
+        Vars.set("PedestalRepair", false);
+        Vars.set("PedestalRevive", false);
+        Vars.set("RevivalProgress", false);
+        Vars.set("PedestalCount", 0);
+        Vars.set("PedestalTimer", 0);
+        Vars.set("PedestalBreakTimer", 0);
+        Vars.set("PedestalDura", 0);
+        Vars.set("Beacon", false);
+        Vars.set("Debris", false);
+        Vars.set("Repair", "");
+        Vars.setTemp("-Reviving", false);
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            Vars.set("RevivalLocked." + pl.getName(), false);
+            Vars.setTemp("-attempts." + pl.getUniqueId(), 0);
+            Vars.setTemp("-armorStands." + pl.getUniqueId(), false);
+        }
+
+        EmbedFeature.pedestalDeactiveEmbed();
+        broadcast("<##FE8120>Pedestal has &cClosed");
+    }
+
+    /** Prints current pedestal diagnostics for admins. */
+    public static void sendPedestalStatus(CommandSender sender) {
+        Location ped = pedestal();
+        if (ped == null || ped.getWorld() == null) {
+            msg(sender, "&cPedestal location is not set. Run &e/bliss pedestal set");
+            return;
+        }
+        String ritual = boolVar("PedestalRepair")
+                ? "&eRepair (" + Vars.getString("Repair", "?") + ")"
+                : (isRevivingActive()
+                ? "&dRestoration (" + revivingPlayerName() + ")"
+                : "&7None");
+        msg(sender, "<##FFD773>=== Pedestal Status ===");
+        msg(sender, "&7Location: &f" + ped.getWorld().getName() + " ("
+                + ped.getBlockX() + ", " + ped.getBlockY() + ", " + ped.getBlockZ() + ")");
+        msg(sender, "&7State: " + (boolVar("PedestalActive") ? "&aOpen" : "&cClosed")
+                + " &8| &7Ancient Debris: " + (boolVar("Debris") ? "&aPlaced" : "&cMissing")
+                + " &8| &7Beacon: " + (boolVar("Beacon") ? "&aPlaced" : "&cMissing"));
+        msg(sender, "&7Ritual: " + ritual
+                + " &8| &7Energy: &b" + intVar("PedestalCount") + "/5"
+                + " &8| &7Durability: &f" + intVar("PedestalDura"));
+    }
+
+    private static void releaseLockedPlayers() {
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (Boolean.TRUE.equals(Vars.get("RevivalLocked." + pl.getName()))) {
+                pl.setGravity(true);
+                Vars.set("RevivalLocked." + pl.getName(), false);
+            }
+            if (!pl.hasGravity()) {
+                pl.setGravity(true);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Webhook pings
+    // ------------------------------------------------------------------
+
     private static void revivalPing(Player p) {
         DiscordWebhook.Embed embed = DiscordWebhook.embed()
                 .title(p.getName() + "'s has started a restoration Ritual")
@@ -238,9 +588,10 @@ public class RevivalFeature implements Feature {
     }
 
     // ------------------------------------------------------------------
-    // Commands
+    // Commands: /restoraionitems & /pedestal
     // ------------------------------------------------------------------
-    /** {@code /Restoraionitems <text>} — revival.sk:3. */
+
+    /** {@code /Restoraionitems <item>} — revival.sk. */
     public static class RestorationItemsCommand
             implements com.blissmp.commands.CommandManager.CommandHandler {
         @Override public boolean execute(CommandSender s, String label, String[] args) {
@@ -269,279 +620,298 @@ public class RevivalFeature implements Feature {
         }
     }
 
-    /**
-     * {@code /pedestal <set|activate|deactivate>} — revival.sk:44. The layout
-     * logic lives in {@code BlissCommands} (shared with bliss.sk); this adds the
-     * state resets revival.sk performs beyond that shared implementation.
-     */
+    /** {@code /pedestal <set|activate|deactivate|status>} — unified with {@code /bliss pedestal}. */
     public static class PedestalCommand
             implements com.blissmp.commands.CommandManager.CommandHandler {
         @Override public boolean execute(CommandSender s, String label, String[] args) {
-            if (!(s instanceof Player p)) return true;
             if (args.length == 0) {
-                msg(p, "&cUse activate/deactivate/set");
+                msg(s, "&cUse activate/deactivate/set/status");
                 return true;
             }
-            String a = args[0].toLowerCase(Locale.ROOT);
-            switch (a) {
-                case "set" -> console("bliss pedestal set");
-                case "activate" -> {
-                    console("bliss pedestal activate");
-                    Vars.set("PedestalBusy", false);
-                    Vars.setTemp("-Reviving", false);
-                    for (Player pl : Bukkit.getOnlinePlayers()) {
-                        Vars.set("RevivalLocked." + pl.getName(), false);
-                        Vars.setTemp("-attempts." + pl.getUniqueId(), 0);
+            switch (args[0].toLowerCase(Locale.ROOT)) {
+                case "set" -> {
+                    if (!(s instanceof Player p)) {
+                        msg(s, "&cOnly players can set the pedestal location.");
+                        return true;
                     }
+                    setPedestal(p);
                 }
-                case "deactivate" -> {
-                    console("bliss pedestal deactivate");
-                    Vars.setTemp("-Reviving", false);
-                    console("weather clear");
-                    for (Player pl : Bukkit.getOnlinePlayers()) {
-                        Vars.setTemp("-attempts." + pl.getUniqueId(), 0);
-                    }
-                }
-                default -> msg(p, "&cUse activate/deactivate/set");
+                case "activate" -> activatePedestal(s, true);
+                case "deactivate" -> deactivatePedestal(s);
+                case "status" -> sendPedestalStatus(s);
+                default -> msg(s, "&cUse activate/deactivate/set/status");
             }
             return true;
         }
 
         @Override public List<String> tabComplete(CommandSender s, String label, String[] args) {
-            if (args.length == 1) return List.of("set", "activate", "deactivate");
+            if (args.length == 1) return List.of("set", "activate", "deactivate", "status");
             return List.of();
         }
     }
 
     // ==================================================================
-    // Ritual: tomb / repair-kit drops (revival.sk:155)
+    // Ritual: tomb / repair-kit drops
     // ==================================================================
+
     private static void handleRitualDrop(PlayerDropItemEvent e) {
         Player p = e.getPlayer();
         ItemStack it = e.getItemDrop().getItemStack();
         Location ped = pedestal();
-        if (ped == null || !within(p, ped, 3)) return;
+        if (ped == null || !within(p, ped, 5.5)) return;
 
-        int attempts = -1;
-        for (int tier = 3; tier >= 1; tier--) {
-            ItemStack t = template("Bliss.Revive." + tier);
-            if (t != null && it.isSimilar(t)) {
-                attempts = tier;
-                break;
-            }
-        }
-        ItemStack repairKit = template("Bliss.Repair.4");
-        boolean isRepair = repairKit != null && it.isSimilar(repairKit);
+        int attempts = detectTombAttempts(it);
+        boolean isRepair = isRepairKit(it);
         if (attempts < 0 && !isRepair) return;
 
-        if (!boolVar("Beacon")) {
-            msg(p, "&4You Must Place Beacon First");
+        if (!boolVar("PedestalActive")) {
+            msg(p, "&cThe Pedestal is currently closed!");
             return;
         }
         if (!boolVar("Debris")) {
             msg(p, "&4You Must Place Ancient Debris First");
             return;
         }
+        if (!boolVar("Beacon")) {
+            msg(p, "&4You Must Place Beacon First");
+            return;
+        }
 
         if (!isRepair) {
-            // ---- Restoration tomb (tiers 3/2/1 — tier 0 has no drop branch)
-            Vars.setTemp("-attempts." + p.getUniqueId(), attempts);
-            if (!boolVar("PedestalActive")) return;
-            ItemStack gem = null;
+            // ---- Restoration Tomb
+            if (attempts == 0) {
+                msg(p, "&cThis Restoration Item has 0 attempts left and cannot be used!");
+                return;
+            }
+            if (boolVar("PedestalRepair") || boolVar("PedestalRevive") || boolVar("PedestalBusy")
+                    || isRevivingActive()) {
+                msg(p, "&cA ritual is already active on the pedestal!");
+                return;
+            }
+            ItemStack brokenGem = null;
             for (ItemStack g : p.getInventory().getContents()) {
                 Integer en = itemEnergy(g);
                 if (g != null && Bliss.isGem(g) && en != null && en == 0) {
-                    gem = g;
-                    break; // Skript would repeat per gem; first match is the ritual
+                    brokenGem = g;
+                    break;
                 }
             }
-            if (gem == null || boolVar("PedestalRepair")) return;
+            if (brokenGem == null) {
+                msg(p, "&cYou need a &7Broken (0 energy) &cgem in your inventory to start a Restoration Ritual!");
+                return;
+            }
+
+            Vars.setTemp("-attempts." + p.getUniqueId(), attempts);
             Vars.set("PedestalActive", true);
             Vars.setTemp("-Reviving", p.getName());
             Vars.set("PedestalRevive", true);
             Vars.set("PedestalRepair", false);
+            Vars.set("PedestalCount", 0);
+            Vars.set("PedestalTimer", 0);
             final Item dropped = e.getItemDrop();
             later(20L, () -> {
+                if (!boolVar("PedestalRevive")) return;
                 Vars.set("PedestalDura", 3);
-                if (dropped.isValid()) dropped.remove();
+                consumeOneDropped(dropped);
                 soundAll("block.beacon.activate", 30f, 1f);
                 broadcast("&d" + p.getName() + " has started a restoration ritual!");
+                msg(p, "<##96FFD9>Drop &f5 Energy Bottles &7(one at a time) &9near the pedestal to charge it!");
                 revivalPing(p);
             });
             return;
         }
 
-        // ---- Repair kit
-        if (!Boolean.FALSE.equals(Vars.getTemp("-Reviving"))) return;
-        if (!boolVar("PedestalActive")) return;
-        Vars.set("PedestalRepair", true);
-        ItemStack gem = null;
+        // ---- Repair Kit
+        if (isRevivingActive() || boolVar("PedestalRevive") || boolVar("PedestalBusy")) {
+            msg(p, "&cA Restoration Ritual is already in progress!");
+            return;
+        }
+        if (boolVar("PedestalRepair")) {
+            msg(p, "&cA Repair Ritual is already in progress!");
+            return;
+        }
+        ItemStack repairable = null;
         for (ItemStack g : p.getInventory().getContents()) {
             Integer en = itemEnergy(g);
-            if (g != null && Bliss.isGem(g) && en != null && en != 0) {
-                gem = g;
+            if (g != null && Bliss.isGem(g) && en != null && en > 0 && en < 5) {
+                repairable = g;
                 break;
             }
         }
-        if (gem == null) return;
+        if (repairable == null) {
+            msg(p, "&cYou need a damaged (1–4 energy, non-broken) gem in your inventory to start a Repair Ritual!");
+            return;
+        }
+
+        Vars.set("PedestalRepair", true);
+        Vars.set("Repair", p.getName());
         Vars.setTemp("-Reviving", false);
         final Item dropped = e.getItemDrop();
+        final Set<UUID> replenishedPlayers = new HashSet<>();
         later(20L, () -> {
+            if (!boolVar("PedestalRepair")) return;
             Vars.set("PedestalDura", 5);
             soundAll("block.beacon.activate", 30f, 1f);
             broadcast("&d" + p.getName() + " has started a repair ritual!");
             repairPing(p);
-            repairLoop(p, dropped, 1, new int[]{0});
+            repairLoop(dropped, 1, replenishedPlayers);
         });
     }
 
     /**
-     * {@code loop 10 times: wait 10 seconds; heal gems within 7 blocks} —
-     * each iteration is one 10-second scheduler step; {@code {_en}} accumulates
-     * across iterations exactly as the Skript local did.
+     * Heals every non-broken gem below Pristine (energy 1..4) on players within 7 blocks
+     * by +1 energy every 10 seconds, up to 10 pulses, then cleanly resets the pedestal.
      */
-    private static void repairLoop(Player starter, Item dropped, int iteration, int[] en) {
-        if (iteration > 10) {
-            console("pedestal activate");
-            if (dropped != null && dropped.isValid()) dropped.remove();
+    private static void repairLoop(Item dropped, int iteration, Set<UUID> replenishedPlayers) {
+        if (!boolVar("PedestalRepair")) {
             return;
         }
-        if (!boolVar("PedestalRepair")) return; // Skript: stop
+        if (iteration > 10) {
+            consumeOneDropped(dropped);
+            broadcast("<##FFD773>The Repair Ritual has concluded!");
+            activatePedestal(null, false);
+            return;
+        }
         later(200L, () -> {
             if (!boolVar("PedestalRepair")) return;
             Location ped = pedestal();
-            if (ped != null) {
-                for (Player pl : ped.getWorld().getNearbyPlayers(ped, 7)) {
+            boolean anyHealed = false;
+            if (ped != null && ped.getWorld() != null) {
+                for (Player pl : ped.getWorld().getNearbyPlayers(ped, 7.0)) {
+                    boolean playerNeedsHeal = false;
+                    int preEnergy = -1;
                     for (ItemStack g : pl.getInventory().getContents()) {
-                        Integer e = itemEnergy(g);
-                        if (e == null || e <= 0) continue;
-                        if (e >= 5) {
-                            return; // Skript: stop — aborts the whole repair
+                        if (g == null || !Bliss.isGem(g)) continue;
+                        Integer en = itemEnergy(g);
+                        if (en != null && en > 0 && en < 5) {
+                            playerNeedsHeal = true;
+                            preEnergy = en;
+                            break;
                         }
-                        en[0]++;
-                        Bliss.addEnergy(pl, en[0]);
-                        // Skript reads the loop item after AddEnergy; the pre-add
-                        // energy is what the (now replaced) stack reported.
-                        int energy = e;
-                        String energyMsg = switch (energy) {
-                            case 5 -> "<##57FFC7>Pristine";
-                            case 4 -> "<##57FF8F>Scratched";
-                            case 3 -> "<##7958DB>Cracked";
-                            case 2 -> "<##FFC929>Damaged";
-                            case 1 -> "<##FF1111>Ruined";
-                            default -> "";
-                        };
-                        if (energy != 5) {
-                            broadcast("<##FFD773>Healed " + pl.getName()
-                                    + "'s gem. They are not at " + energyMsg);
-                            soundAll("minecraft:ui.toast.challenge_complete", 1f, 1f);
-                        } else {
-                            // Unreachable while energy < 5; kept for fidelity.
-                            if (!replenished(en)) {
-                                AdvancementsFeature.addProgress(pl, "bliss/repair", 1);
-                                broadcast("<##FFD773>Replenished " + pl.getName()
-                                        + "'s gem. They are not at " + energyMsg);
-                                setReplenished(en);
-                                soundAll("minecraft:ui.toast.challenge_complete", 1f, 1f);
-                            }
-                        }
+                    }
+                    if (!playerNeedsHeal) continue;
+
+                    Bliss.addEnergy(pl, 1);
+                    anyHealed = true;
+                    int newEnergy = Math.min(5, preEnergy + 1);
+                    String stateMsg = energyStateName(newEnergy);
+                    if (newEnergy < 5) {
+                        broadcast("<##FFD773>Healed " + pl.getName()
+                                + "'s gem. They are now at " + stateMsg);
+                        soundAll("minecraft:ui.toast.challenge_complete", 1f, 1f);
+                    } else if (replenishedPlayers.add(pl.getUniqueId())) {
+                        AdvancementsFeature.addProgress(pl, "bliss/repair", 1);
+                        broadcast("<##FFD773>Replenished " + pl.getName()
+                                + "'s gem. They are now at " + stateMsg);
+                        soundAll("minecraft:ui.toast.challenge_complete", 1f, 1f);
                     }
                 }
             }
-            repairLoop(starter, dropped, iteration + 1, en);
+            if (!anyHealed && iteration >= 2 && !replenishedPlayers.isEmpty()) {
+                // Everyone nearby has reached Pristine — finish cleanly
+                consumeOneDropped(dropped);
+                broadcast("<##FFD773>All nearby gems are fully repaired!");
+                activatePedestal(null, false);
+                return;
+            }
+            repairLoop(dropped, iteration + 1, replenishedPlayers);
         });
     }
 
-    // replenished flag piggybacks on en[1]
-    private static boolean replenished(int[] en) {
-        return en.length > 1 && en[1] == 1;
-    }
-
-    private static void setReplenished(int[] en) {
-        if (en.length > 1) en[1] = 1;
-    }
-
     // ==================================================================
-    // Nautilus energy deposit (revival.sk:627)
+    // Energy Bottle deposit (NAUTILUS_SHELL CMD 300)
     // ==================================================================
+
     private static void handleEnergyDrop(PlayerDropItemEvent e) {
         Player p = e.getPlayer();
         ItemStack it = e.getItemDrop().getItemStack();
-        if (it.getType() != Material.NAUTILUS_SHELL) return;
-        ItemMeta im = it.getItemMeta();
-        if (im == null || !im.hasCustomModelData() || im.getCustomModelData() != 300) return;
-        if (!boolVar("Beacon") || !boolVar("Debris") || boolVar("PedestalRepair")) return;
+        if (!isEnergyBottle(it)) return;
         Location ped = pedestal();
-        if (ped == null || !within(p, ped, 3)) return;
-        if (intVar("PedestalTimer") != 0) return;
+        if (ped == null || !within(p, ped, 5.5)) return;
+        if (!boolVar("PedestalActive") || !boolVar("Beacon") || !boolVar("Debris")) return;
+        if (boolVar("PedestalRepair")) return;
 
-        console("weather thunder 200s");
-        soundAt(ped, "block.beacon.ambient", 40f, 1.6f);
+        if (!boolVar("PedestalRevive") || !isRevivingActive()) {
+            msg(p, "&cDrop a &dRestoration Item &cfirst to begin a Restoration Ritual!");
+            return;
+        }
         int count = intVar("PedestalCount");
+        if (count >= 5) {
+            msg(p, "<##96FFD9>Energy deposit is already full (5/5) — stand on the pedestal center!");
+            return;
+        }
+        int timer = intVar("PedestalTimer");
+        if (timer > 0 || energyDepositPending) {
+            msg(p, "&cPlease wait for the pedestal cooldown (" + Math.max(1, timer) + "s)...");
+            return;
+        }
+
+        energyDepositPending = true;
+        setPedestalThunder(ped, 200);
+        soundAt(ped, "block.beacon.ambient", 40f, 1.6f);
         final Item dropped = e.getItemDrop();
+
         if (count == 4) {
-            Object reviving = Vars.getTemp("-Reviving");
-            if (Boolean.FALSE.equals(reviving)) return;
-            console("weather set thunder 200s");
             later(20L, () -> {
-                if (dropped.isValid()) dropped.remove();
+                energyDepositPending = false;
+                if (!boolVar("PedestalRevive")) return;
+                consumeOneDropped(dropped);
                 soundAt(ped, "item.axe.scrape", 10f, 0.5f);
                 soundAt(ped, "block.amethyst_block.break", 20f, 1.2f);
-                console("weather set thunder 100");
-                // loop 3 times: strike, wait 1 tick
+                setPedestalThunder(ped, 100);
                 strikeLoop(ped, 1, 3, () -> {
                     Vars.set("PedestalCount", 5);
-                    for (Player pl : ped.getWorld().getNearbyPlayers(ped, 8)) {
-                        msg(pl, "<##FFD773>Energy deposit requirement has been fulfilled!");
-                        msg(pl, "<##96FFD9>Please stand on the pedestal center!");
+                    if (ped.getWorld() != null) {
+                        for (Player pl : ped.getWorld().getNearbyPlayers(ped, 10.0)) {
+                            msg(pl, "<##FFD773>Energy deposit requirement has been fulfilled!");
+                            msg(pl, "<##96FFD9>Please stand on the pedestal center!");
+                        }
                     }
                 });
             });
             return;
         }
-        if (count < 0 || count > 3) return;
-        // counts 3, 2, 1, 0 share one shape
+
         later(20L, () -> {
-            if (dropped.isValid()) dropped.remove();
+            energyDepositPending = false;
+            if (!boolVar("PedestalRevive")) return;
+            consumeOneDropped(dropped);
             soundAt(ped, "item.axe.scrape", 10f, 0.5f);
             soundAt(ped, "block.amethyst_block.break", 20f, 1.2f);
             later(1L, () -> {
-                Vars.set("PedestalCount", count + 1);
+                int next = count + 1;
+                Vars.set("PedestalCount", next);
                 Vars.set("PedestalTimer", 5);
-                for (Player pl : ped.getWorld().getNearbyPlayers(ped, 8)) {
-                    // loop 3 times: strikes then messages, per player
-                    strikeLoop(ped, 1, 3, () -> {
-                        msg(pl, "<##96FFD9>" + (count + 1) + "/5 energy deposited!");
-                        msg(pl, "&cPlease wait for pedestal cooldown...");
-                        if (count == 0) {
-                            console("weather set thunder 20s");
+                strikeLoop(ped, 1, 3, () -> {
+                    if (ped.getWorld() != null) {
+                        for (Player pl : ped.getWorld().getNearbyPlayers(ped, 10.0)) {
+                            msg(pl, "<##96FFD9>" + next + "/5 energy deposited!");
+                            msg(pl, "&cPlease wait for pedestal cooldown...");
                         }
-                    });
-                }
+                    }
+                });
             });
         });
     }
 
     private static void strikeLoop(Location ped, int i, int total, Runnable done) {
-        Location loc = randomStrikeLoc(ped);
-        strikeEffect(loc);
+        strikeEffect(randomStrikeLoc(ped));
         if (i >= total) {
             done.run();
             return;
         }
-        later(1L, () -> strikeLoop(ped, i + 1, total, done));
+        later(2L, () -> strikeLoop(ped, i + 1, total, done));
     }
 
-    /** Skript's four random offsets (left/right/infront/behind) — one is picked. */
     private static Location randomStrikeLoc(Location ped) {
         int r1 = ThreadLocalRandom.current().nextInt(7, 16);
         int r2 = ThreadLocalRandom.current().nextInt(7, 16);
         int r3 = ThreadLocalRandom.current().nextInt(7, 16);
         int r4 = ThreadLocalRandom.current().nextInt(7, 16);
-        Location loc1 = offsetLoc(ped, r2, r4, true);   // left + infront
-        Location loc2 = offsetLoc(ped, r1, r3, false);  // right + behind
-        Location loc3 = offsetLoc(ped, r1, r4, false);  // right + infront
-        Location loc4 = offsetLoc(ped, r2, r3, true);   // left + behind
+        Location loc1 = offsetLoc(ped, r2, r4, true);
+        Location loc2 = offsetLoc(ped, r1, r3, false);
+        Location loc3 = offsetLoc(ped, r1, r4, false);
+        Location loc4 = offsetLoc(ped, r2, r3, true);
         return switch (ThreadLocalRandom.current().nextInt(4)) {
             case 0 -> loc1;
             case 1 -> loc2;
@@ -550,11 +920,9 @@ public class RevivalFeature implements Feature {
         };
     }
 
-    /** Skript's left/right/infront/behind are relative to the location's facing. */
     private static Location offsetLoc(Location ped, int side, int ahead, boolean left) {
         Location l = ped.clone();
         double yaw = Math.toRadians(l.getYaw());
-        // forward = (−sin yaw, cos yaw) in MC; right = (cos yaw, sin yaw)
         double fx = -Math.sin(yaw);
         double fz = Math.cos(yaw);
         double rx = Math.cos(yaw);
@@ -565,18 +933,20 @@ public class RevivalFeature implements Feature {
     }
 
     // ==================================================================
-    // Break protection (revival.sk:444, 545)
+    // Break protection & ritual interruption
     // ==================================================================
+
     private static final Set<Material> PROTECTED = Set.of(
             Material.GOLD_BLOCK, Material.GILDED_BLACKSTONE, Material.RAW_GOLD_BLOCK,
             Material.CHERRY_STAIRS, Material.CHERRY_LOG, Material.CHERRY_PLANKS,
             Material.STRIPPED_CHERRY_LOG, Material.QUARTZ_BRICKS,
-            Material.SMOOTH_QUARTZ_STAIRS, Material.BLACKSTONE,
-            Material.NETHERITE_BLOCK, Material.BASALT, Material.POLISHED_BASALT,
-            Material.POLISHED_DEEPSLATE, Material.DEEPSLATE_TILES,
-            Material.POLISHED_BLACKSTONE_BRICKS, Material.BLACKSTONE_STAIRS,
-            Material.REINFORCED_DEEPSLATE, Material.DEEPSLATE_BRICKS,
-            Material.DEEPSLATE_TILE_SLAB, Material.DEEPSLATE_TILE_STAIRS);
+            Material.SMOOTH_QUARTZ_STAIRS, Material.SMOOTH_QUARTZ_SLAB,
+            Material.BLACKSTONE, Material.NETHERITE_BLOCK, Material.BASALT,
+            Material.POLISHED_BASALT, Material.POLISHED_DEEPSLATE, Material.DEEPSLATE_TILES,
+            Material.POLISHED_BLACKSTONE_BRICKS, Material.POLISHED_BLACKSTONE_SLAB,
+            Material.BLACKSTONE_STAIRS, Material.REINFORCED_DEEPSLATE,
+            Material.DEEPSLATE_BRICKS, Material.DEEPSLATE_TILE_SLAB,
+            Material.DEEPSLATE_TILE_STAIRS);
 
     private static void handlePedestalBreak(BlockBreakEvent e) {
         Player p = e.getPlayer();
@@ -584,195 +954,172 @@ public class RevivalFeature implements Feature {
         Location ped = pedestal();
         Location deb = debrisLoc();
 
-        if (blockWithin(b, ped, 0.8)) {
-            if (!boolVar("PedestalRepair") && b.getType() == Material.BEACON) {
-                if (boolVar("PedestalActive") && p.getGameMode() != org.bukkit.GameMode.CREATIVE) {
-                    int dura = intVar("PedestalDura");
-                    if (dura > 1) {
-                        if (intVar("PedestalBreakTimer") == 0) {
-                            e.setCancelled(true);
-                            Vars.set("PedestalBreakTimer", 1);
-                            Vars.set("PedestalDura", dura - 1);
-                            broadcast("&cPedestal break attempt, durability is " + (dura - 1));
-                        } else {
-                            msg(p, "&cPedestal break cooldown! " + intVar("PedestalBreakTimer")
-                                    + " &a Seconds");
-                            e.setCancelled(true);
-                        }
-                    } else {
-                        breakInterruption(p, false);
-                    }
-                } else {
-                    e.setCancelled(true);
-                }
-            } else if (boolVar("PedestalRepair") && b.getType() == Material.BEACON) {
-                if (boolVar("PedestalActive") && p.getGameMode() != org.bukkit.GameMode.CREATIVE) {
-                    int dura = intVar("PedestalDura");
-                    if (dura > 1) {
-                        if (intVar("PedestalBreakTimer") == 0) {
-                            e.setCancelled(true);
-                            Vars.set("PedestalBreakTimer", 1);
-                            Vars.set("PedestalDura", dura - 1);
-                            broadcast("&cPedestal break attempt, durability is " + (dura - 1));
-                        } else {
-                            msg(p, "&cPedestal break cooldown! " + intVar("PedestalBreakTimer")
-                                    + " &a Seconds");
-                            e.setCancelled(true);
-                        }
-                    } else {
-                        breakInterruption(p, true);
-                    }
-                } else {
-                    e.setCancelled(true);
-                }
+        if (sameBlock(b, ped) && b.getType() == Material.BEACON) {
+            if (!boolVar("PedestalActive") || p.getGameMode() == GameMode.CREATIVE) {
+                e.setCancelled(true);
+                return;
             }
-        }
-
-        if (blockWithin(b, deb, 0.8) && b.getType() == Material.ANCIENT_DEBRIS) {
-            if (boolVar("Debris") && boolVar("PedestalActive")
-                    && p.getGameMode() != org.bukkit.GameMode.CREATIVE) {
-                int dura = intVar("PedestalDura");
-                if (dura > 1) {
-                    if (intVar("PedestalBreakTimer") == 0) {
-                        e.setCancelled(true);
-                        Vars.set("PedestalBreakTimer", 1);
-                        Vars.set("PedestalDura", dura - 1);
-                        broadcast("&cPedestal break attempt, durability is " + (dura - 1));
-                    } else {
-                        msg(p, "&cPedestal break cooldown! " + intVar("PedestalBreakTimer")
-                                + " &a Seconds");
-                        e.setCancelled(true);
-                    }
+            boolean repairPath = boolVar("PedestalRepair");
+            int dura = intVar("PedestalDura");
+            if (dura > 1) {
+                if (intVar("PedestalBreakTimer") == 0) {
+                    e.setCancelled(true);
+                    Vars.set("PedestalBreakTimer", 1);
+                    Vars.set("PedestalDura", dura - 1);
+                    broadcast("&cPedestal break attempt, durability is " + (dura - 1));
                 } else {
-                    debrisInterruption(p);
+                    msg(p, "&cPedestal break cooldown! " + intVar("PedestalBreakTimer")
+                            + " &aSeconds");
+                    e.setCancelled(true);
                 }
             } else {
+                breakInterruption(repairPath);
+            }
+            return;
+        }
+
+        if (sameBlock(b, deb) && b.getType() == Material.ANCIENT_DEBRIS) {
+            if (!boolVar("Debris") || !boolVar("PedestalActive")
+                    || p.getGameMode() == GameMode.CREATIVE) {
                 e.setCancelled(true);
+                return;
+            }
+            int dura = intVar("PedestalDura");
+            if (dura > 1) {
+                if (intVar("PedestalBreakTimer") == 0) {
+                    e.setCancelled(true);
+                    Vars.set("PedestalBreakTimer", 1);
+                    Vars.set("PedestalDura", dura - 1);
+                    broadcast("&cPedestal break attempt, durability is " + (dura - 1));
+                } else {
+                    msg(p, "&cPedestal break cooldown! " + intVar("PedestalBreakTimer")
+                            + " &aSeconds");
+                    e.setCancelled(true);
+                }
+            } else {
+                debrisInterruption();
             }
         }
     }
 
-    /** Beacon break with durability exhausted. */
-    private static void breakInterruption(Player p, boolean repairPath) {
+    private static void breakInterruption(boolean repairPath) {
         Location ped = pedestal();
+        boolean hadReviving = isRevivingActive();
+        String revivingName = revivingPlayerName();
+        String repairName = Vars.getString("Repair", "");
+        int deposited = intVar("PedestalCount");
+
+        cancelRitualTasks();
+        releaseLockedPlayers();
         Vars.set("Beacon", false);
-        Object reviving = Vars.getTemp("-Reviving");
-        boolean revivingSet = reviving != null && !Boolean.FALSE.equals(reviving);
-        String revivingName = reviving instanceof String s ? s : "";
-        if (repairPath ? boolVar("PedestalRepair") : revivingSet) {
-            if (repairPath) {
-                Object repair = Vars.get("Repair");
-                broadcast("&cPedestal was broken! " + (repair instanceof String r ? r : repair)
-                        + "'s Restoraion Ritual was interrupted");
-            } else {
-                broadcast("&cPedestal was broken! " + revivingName
-                        + "'s Restoraion Ritual was interrupted");
-            }
+
+        if (repairPath || hadReviving) {
+            String owner = repairPath ? repairName : revivingName;
+            String label = repairPath ? "Repair" : "Restoration";
+            broadcast("&cPedestal was broken! " + owner + "'s " + label + " Ritual was interrupted");
             soundAll("block.beacon.deactivate", 2f, 0.5f);
-            Vars.set("PedestalActive", true);
             Vars.set("PedestalRevive", false);
+            Vars.set("PedestalRepair", false);
             Vars.set("PedestalTimer", 0);
             Vars.set("PedestalBreakTimer", 0);
             Vars.set("PedestalDura", 0);
             later(10L, () -> {
-                dropEnergyItems(ped, revivingName);
-                killEndCrystals(ped);
+                dropEnergyItems(ped, revivingName, deposited);
+                killPedestalCrystals(ped);
+                killPedestalShards(ped);
                 later(20L, () -> {
                     if (!repairPath) {
                         dropNextTomb(ped, revivingName);
                     }
-                    console("weather clear");
-                    Vars.set("PedestalCount", 0);
-                    Vars.setTemp("-Reviving", false);
-                    if (repairPath) Vars.set("PedestalRepair", false);
-                    console("pedestal activate");
+                    clearPedestalWeather(ped);
+                    activatePedestal(null, false);
                 });
             });
         } else {
             broadcast("&cPedestal was broken!");
             soundAll("block.beacon.deactivate", 2f, 0.5f);
-            Vars.set("PedestalActive", true);
-            Vars.set("PedestalRevive", false);
-            Vars.set("PedestalCount", 0);
-            Vars.set("PedestalTimer", 0);
-            Vars.set("PedestalBreakTimer", 0);
-            Vars.set("PedestalDura", 0);
-            Vars.setTemp("-Reviving", false);
-            for (Player pl : Bukkit.getOnlinePlayers()) {
-                Vars.setTemp("-attempts." + pl.getUniqueId(), 0);
-            }
-            console("pedestal activate");
+            clearPedestalWeather(ped);
             dropItem(ped, new ItemStack(Material.BEACON), 1);
-            killEndCrystals(ped);
+            activatePedestal(null, false);
         }
     }
 
-    /** Ancient-debris break with durability exhausted. */
-    private static void debrisInterruption(Player p) {
+    private static void debrisInterruption() {
         Location ped = pedestal();
+        boolean hadBeacon = boolVar("Beacon");
+        boolean repairPath = boolVar("PedestalRepair");
+        boolean hadReviving = isRevivingActive();
+        String revivingName = revivingPlayerName();
+        String repairName = Vars.getString("Repair", "");
+        int deposited = intVar("PedestalCount");
+
+        cancelRitualTasks();
+        releaseLockedPlayers();
         Vars.set("Debris", false);
-        if (boolVar("PedestalRepair")) {
-            Object repair = Vars.get("Repair");
-            broadcast("&cPedestal was broken! " + (repair instanceof String r ? r : repair)
-                    + "'s Restoraion Ritual was interrupted");
+
+        if (repairPath || hadReviving) {
+            String owner = repairPath ? repairName : revivingName;
+            String label = repairPath ? "Repair" : "Restoration";
+            broadcast("&cPedestal was broken! " + owner + "'s " + label + " Ritual was interrupted");
             soundAll("block.beacon.deactivate", 2f, 0.5f);
-            Vars.set("PedestalActive", true);
             Vars.set("PedestalRevive", false);
+            Vars.set("PedestalRepair", false);
             Vars.set("PedestalTimer", 0);
             Vars.set("PedestalBreakTimer", 0);
             Vars.set("PedestalDura", 0);
             later(10L, () -> {
-                dropEnergyItems(ped, "");
-                killEndCrystals(ped);
+                dropEnergyItems(ped, revivingName, deposited);
+                killPedestalCrystals(ped);
+                killPedestalShards(ped);
                 later(20L, () -> {
-                    console("weather clear");
-                    Vars.set("PedestalCount", 0);
-                    Vars.setTemp("-Reviving", false);
-                    Vars.set("PedestalRepair", false);
-                    console("pedestal activate");
+                    if (!repairPath) {
+                        dropNextTomb(ped, revivingName);
+                    }
+                    if (hadBeacon) {
+                        dropItem(ped, new ItemStack(Material.BEACON), 1);
+                    }
+                    clearPedestalWeather(ped);
+                    activatePedestal(null, false);
                 });
             });
         } else {
             broadcast("&cPedestal was broken!");
             soundAll("block.beacon.deactivate", 2f, 0.5f);
-            Vars.set("PedestalActive", true);
-            Vars.set("PedestalRevive", false);
-            Vars.set("PedestalCount", 0);
-            Vars.set("PedestalTimer", 0);
-            Vars.set("PedestalBreakTimer", 0);
-            Vars.set("PedestalDura", 0);
-            Vars.setTemp("-Reviving", false);
-            if (boolVar("Beacon")) {
+            if (hadBeacon) {
                 dropItem(ped, new ItemStack(Material.BEACON), 1);
             }
             later(20L, () -> {
-                console("pedestal activate");
-                killEndCrystals(ped);
+                clearPedestalWeather(ped);
+                activatePedestal(null, false);
             });
         }
     }
 
-    private static void dropEnergyItems(Location ped, String revivingName) {
-        int count = intVar("PedestalCount");
+    private static void dropEnergyItems(Location ped, String revivingName, int count) {
         if (count <= 0 || ped == null) return;
-        ItemStack energy = template("-energyitem::" + revivingName + "::60");
-        if (energy != null) dropItem(ped, energy, count);
+        ItemStack energy = null;
+        if (revivingName != null && !revivingName.isEmpty()) {
+            Player pl = Bukkit.getPlayerExact(revivingName);
+            if (pl != null) {
+                energy = template("energyitem::" + pl.getUniqueId() + "::60");
+            }
+        }
+        if (energy == null) {
+            energy = template("energyitem::none::60");
+        }
+        if (energy != null) {
+            dropItem(ped, energy, count);
+        }
     }
 
     private static void dropNextTomb(Location ped, String revivingName) {
         if (ped == null) return;
-        UUID uuid;
-        try {
-            // attempts are keyed by the reviving player's uuid — resolve by name
-            uuid = null;
-            for (Player pl : Bukkit.getOnlinePlayers()) {
-                if (pl.getName().equals(revivingName)) {
-                    uuid = pl.getUniqueId();
-                    break;
-                }
+        UUID uuid = null;
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (pl.getName().equals(revivingName)) {
+                uuid = pl.getUniqueId();
+                break;
             }
-        } catch (Exception ex) {
-            uuid = null;
         }
         int attempts = uuid != null ? Vars.getTempInt("-attempts." + uuid, 0) : 0;
         if (attempts == 3) {
@@ -782,27 +1129,123 @@ public class RevivalFeature implements Feature {
         } else if (attempts == 1) {
             dropItem(ped, template("Bliss.Revive.0"), 1);
         }
-        if (uuid != null) Vars.deleteTemp("-attempts." + uuid);
+        if (uuid != null) {
+            Vars.deleteTemp("-attempts." + uuid);
+        }
     }
 
-    private static void killEndCrystals(Location ped) {
+    private static void killPedestalCrystals(Location ped) {
         if (ped == null || ped.getWorld() == null) return;
-        for (Entity ent : ped.getWorld().getNearbyEntities(pedestalBox(ped, 500))) {
-            if (ent.getType() == EntityType.END_CRYSTAL) ent.remove();
+        World w = ped.getWorld();
+        for (Entity ent : w.getEntitiesByClass(EnderCrystal.class)) {
+            boolean ours = ent.getScoreboardTags().contains(CRYSTAL_TAG);
+            if (!ours) {
+                for (String tag : ent.getScoreboardTags()) {
+                    if (tag.startsWith("RestorationTag")) {
+                        ours = true;
+                        break;
+                    }
+                }
+            }
+            if (ours) {
+                ent.remove();
+            }
+        }
+    }
+
+    private static void killPedestalShards(Location ped) {
+        if (ped == null || ped.getWorld() == null) return;
+        for (Entity ent : ped.getWorld().getEntitiesByClass(ItemDisplay.class)) {
+            if (ent.getScoreboardTags().contains(SHARD_TAG)) {
+                ent.remove();
+            }
         }
     }
 
     // ==================================================================
-    // Beacon / debris placement (revival.sk:575)
+    // Ancient Debris & Beacon placement
     // ==================================================================
+
+    /**
+     * Allows right-clicking the black-glass pit (or bedrock below) with Ancient Debris
+     * so players don't get stuck trying to break the regenerating glass first.
+     */
+    private static void handleDebrisInteract(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        ItemStack hand = e.getItem();
+        if (hand == null || hand.getType() != Material.ANCIENT_DEBRIS) return;
+        if (!boolVar("PedestalActive") || boolVar("Debris")) return;
+
+        Block clicked = e.getClickedBlock();
+        Location deb = debrisLoc();
+        Location ped = pedestal();
+        if (clicked == null || deb == null || ped == null) return;
+
+        Location debBelow = deb.clone().subtract(0, 1, 0);
+        boolean clickedPit = sameBlock(clicked, deb)
+                || sameBlock(clicked, debBelow)
+                || (sameBlock(clicked, ped) && deb.getBlock().getType() == Material.BLACK_STAINED_GLASS);
+        if (!clickedPit) return;
+
+        // Only intercept if the pit has BLACK_STAINED_GLASS (or air clicked on bedrock below)
+        Material current = deb.getBlock().getType();
+        if (current != Material.BLACK_STAINED_GLASS && current != Material.AIR) return;
+
+        e.setCancelled(true);
+        Player p = e.getPlayer();
+        if (p.getGameMode() != GameMode.CREATIVE) {
+            hand.setAmount(hand.getAmount() - 1);
+        }
+        deb.getBlock().setType(Material.ANCIENT_DEBRIS);
+        activateDebrisSlot(p, deb);
+    }
+
+    private static void handleDebrisPlace(BlockPlaceEvent e) {
+        Player p = e.getPlayer();
+        Block b = e.getBlock();
+        Location deb = debrisLoc();
+        if (deb == null || !sameBlock(b, deb)) return;
+
+        if (b.getType() == Material.ANCIENT_DEBRIS) {
+            if (boolVar("Debris") || !boolVar("PedestalActive")) {
+                e.setCancelled(true);
+                return;
+            }
+            activateDebrisSlot(p, deb);
+        } else if (boolVar("PedestalActive") && !boolVar("Debris")) {
+            e.setCancelled(true);
+            msg(p, "&cYou Need A &7Ancient Debris &fDummy!");
+        }
+    }
+
+    private static void activateDebrisSlot(Player p, Location deb) {
+        soundAll("block.beacon.power_select", 5f, 2f);
+        Vars.set("PedestalDura", 0);
+        Location blockCenter = new Location(deb.getWorld(),
+                deb.getBlockX() + 0.5, deb.getBlockY() + 0.5, deb.getBlockZ() + 0.5);
+        later(10L, () -> {
+            if (!boolVar("PedestalActive")) return;
+            Vars.set("Debris", true);
+            summonCrystalAt(blockCenter, p.getUniqueId(), blockCenter);
+            msg(p, "<##96FFD9>Ancient Debris placed! &7Now place a &eBeacon &7directly on top of it.");
+        });
+    }
+
     private static void handleBeaconPlace(BlockPlaceEvent e) {
         Player p = e.getPlayer();
         Block b = e.getBlock();
         Location ped = pedestal();
-        if (ped == null || !blockWithin(b, ped, 0.8)) return;
+        if (ped == null || !sameBlock(b, ped)) return;
         ItemStack hand = e.getItemInHand();
         if (hand != null && hand.getType() == Material.ANCIENT_DEBRIS) return;
         if (b.getType() != Material.BEACON) return;
+
+        if (!boolVar("PedestalActive")) {
+            e.setCancelled(true);
+            msg(p, "&cThe Pedestal is currently closed!");
+            return;
+        }
         if (!boolVar("Debris")) {
             e.setCancelled(true);
             msg(p, "&4Place Ancient Debris First");
@@ -812,80 +1255,58 @@ public class RevivalFeature implements Feature {
             e.setCancelled(true);
             return;
         }
-        if (!boolVar("PedestalActive")) {
-            e.setCancelled(true);
-            return;
-        }
-        soundAt(ped, "block.beacon.power_select", 5f, 2f);
+        soundAll("block.beacon.power_select", 5f, 2f);
         Vars.set("PedestalDura", 0);
+        Location pedCenter = new Location(ped.getWorld(),
+                ped.getBlockX() + 0.5, ped.getBlockY() + 0.5, ped.getBlockZ() + 0.5);
         later(10L, () -> {
+            if (!boolVar("PedestalActive")) return;
             Vars.set("Beacon", true);
-            summonCrystal(ped.getX(), ped, p.getUniqueId());
+            summonCrystalAt(pedCenter, p.getUniqueId(), pedCenter);
+            msg(p, "<##96FFD9>Beacon activated! &7Drop a &dRestoration Item &7or &fRepair Kit &7near the pedestal to start a ritual.");
         });
     }
 
-    private static void handleDebrisPlace(BlockPlaceEvent e) {
-        Player p = e.getPlayer();
-        Block b = e.getBlock();
-        Location deb = debrisLoc();
-        if (deb == null || !blockWithin(b, deb, 0.8)) return;
-        if (b.getType() == Material.ANCIENT_DEBRIS) {
-            if (boolVar("Debris")) {
-                e.setCancelled(true);
-                return;
-            }
-            if (!boolVar("PedestalActive")) {
-                e.setCancelled(true);
-                return;
-            }
-            soundAt(deb, "block.beacon.power_select", 5f, 2f);
-            Vars.set("PedestalDura", 0);
-            Location blockLoc = b.getLocation().add(0.5, 0, 0.5);
-            later(10L, () -> {
-                Vars.set("Debris", true);
-                summonCrystalAt(blockLoc, p.getUniqueId());
-            });
-        } else {
-            msg(p, "&cYou Need A &7 Ancient debris &fDummy!");
-        }
-    }
-
-    private static void summonCrystal(double x, Location beamTo, UUID tag) {
-        summonCrystalAt(new Location(beamTo.getWorld(), x, 0, beamTo.getZ()), tag, beamTo);
-    }
-
-    private static void summonCrystalAt(Location at, UUID tag) {
-        summonCrystalAt(at, tag, at);
-    }
-
+    /** Spawns a high-altitude invulnerable {@link EnderCrystal} beaming down onto {@code beam}. */
     private static void summonCrystalAt(Location at, UUID tag, Location beam) {
-        String cmd = String.format(Locale.ROOT,
-                "summon minecraft:end_crystal %.0f 319 %.0f "
-                        + "{BeamTarget:{X:%d, Y:%d, Z:%d}, Tags:\"RestorationTag%s\"}",
-                at.getX(), at.getZ(),
-                (int) Math.floor(beam.getX()), (int) Math.floor(beam.getY()),
-                (int) Math.floor(beam.getZ()), tag);
-        console(cmd);
+        if (at == null || at.getWorld() == null || beam == null) return;
+        World w = at.getWorld();
+        double skyY = Math.min(w.getMaxHeight() - 2, 319);
+        Location spawnLoc = new Location(w, at.getBlockX() + 0.5, skyY, at.getBlockZ() + 0.5);
+        Location target = new Location(w, beam.getBlockX(), beam.getBlockY(), beam.getBlockZ());
+        w.spawn(spawnLoc, EnderCrystal.class, crystal -> {
+            crystal.setShowingBottom(false);
+            crystal.setInvulnerable(true);
+            crystal.setBeamTarget(target);
+            crystal.addScoreboardTag(CRYSTAL_TAG);
+            crystal.addScoreboardTag("RestorationTag" + tag);
+        });
     }
 
     // ==================================================================
-    // Timers (revival.sk:140, 616, 987)
+    // Timers
     // ==================================================================
-    private static final List<BukkitTask> TIMER_TASKS = new ArrayList<>();
-    private Listener listener;
 
     private static void startTimers() {
         stopTimers();
-        // every 7 seconds — placeholder glass while the pit is open
+        BlissMP p = plugin();
+        if (p == null) return;
+
+        // every 7 seconds — decorative black glass in the open pit while empty
         TIMER_TASKS.add(new BukkitRunnable() {
             @Override public void run() {
-                if (!boolVar("Debris") && !boolVar("Beacon")) {
-                    setBlock(debrisLoc(), Material.BLACK_STAINED_GLASS);
+                if (!boolVar("PedestalActive") || boolVar("Debris") || boolVar("Beacon")) {
+                    return;
+                }
+                Location deb = debrisLoc();
+                if (deb != null && deb.getWorld() != null
+                        && deb.getBlock().getType() == Material.AIR) {
+                    deb.getBlock().setType(Material.BLACK_STAINED_GLASS);
                 }
             }
-        }.runTaskTimer(plugin(), 140L, 140L));
+        }.runTaskTimer(p, 140L, 140L));
 
-        // every 1 second — cooldown counters
+        // every 1 second — deposit & break cooldown counters
         TIMER_TASKS.add(new BukkitRunnable() {
             @Override public void run() {
                 int timer = intVar("PedestalTimer");
@@ -900,16 +1321,18 @@ public class RevivalFeature implements Feature {
                     Vars.set("PedestalBreakTimer", breakTimer - 1);
                 }
             }
-        }.runTaskTimer(plugin(), 20L, 20L));
+        }.runTaskTimer(p, 20L, 20L));
 
-        // every 5 seconds — ambient strikes while charging
+        // every 5 seconds — ambient lightning & smoke while energy is charging
         TIMER_TASKS.add(new BukkitRunnable() {
             @Override public void run() {
                 Location ped = pedestal();
-                if (ped == null || intVar("PedestalCount") <= 0) return;
+                if (ped == null || !boolVar("PedestalActive") || intVar("PedestalCount") <= 0) {
+                    return;
+                }
                 ambientStrikes(ped, 1);
             }
-        }.runTaskTimer(plugin(), 100L, 100L));
+        }.runTaskTimer(p, 100L, 100L));
     }
 
     private static void stopTimers() {
@@ -928,19 +1351,15 @@ public class RevivalFeature implements Feature {
             ambientCluster(ped, 1);
             return;
         }
-        later(1L, () -> ambientStrikes(ped, i + 1));
+        later(2L, () -> ambientStrikes(ped, i + 1));
     }
 
     private static void drawDustSmoke(Location at) {
-        if (at.getWorld() == null) return;
+        if (at == null || at.getWorld() == null) return;
         at.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, at, 3,
                 0.8, 0.5, 0.6, 0);
     }
 
-    /**
-     * {@code loop 5 times} cluster puffs — the source computes random cluster
-     * offsets but always draws 2 blocks above the pedestal (Skript quirk kept).
-     */
     private static void ambientCluster(Location ped, int cluster) {
         if (cluster > 5) return;
         ambientPuff(ped, 1, () -> ambientCluster(ped, cluster + 1));
@@ -956,12 +1375,12 @@ public class RevivalFeature implements Feature {
     }
 
     // ==================================================================
-    // Glow update (revival.sk: GlowUpdateRevival)
+    // Glow update & stun
     // ==================================================================
+
     private static void glowUpdateRevival(Player p) {
         Object rt = Vars.getTemp("-rt");
-        Object reviving = Vars.getTemp("-Reviving");
-        if (rt != null && p.getName().equals(reviving)) {
+        if (rt != null && p.getName().equals(revivingPlayerName())) {
             ChatColor color = null;
             for (ItemStack it : p.getInventory().getContents()) {
                 if (it == null || !Bliss.isGem(it)) continue;
@@ -992,14 +1411,13 @@ public class RevivalFeature implements Feature {
         }
     }
 
-    // ==================================================================
-    // Stun (ported from Gems/flux.sk — that file's own port comes later)
-    // ==================================================================
     private static void stun(Entity entity, double seconds) {
+        BlissMP p = plugin();
+        if (p == null || !p.isEnabled()) return;
         Location loc = entity.getLocation().clone();
         long total = (long) (seconds * 20);
         final long[] i = {0};
-        new BukkitRunnable() {
+        BukkitTask task = new BukkitRunnable() {
             @Override public void run() {
                 if (!entity.isValid() || i[0] >= total) {
                     cancel();
@@ -1015,51 +1433,59 @@ public class RevivalFeature implements Feature {
                 }
                 i[0]++;
             }
-        }.runTaskTimer(plugin(), 1L, 1L);
+        }.runTaskTimer(p, 1L, 1L);
+        RITUAL_TASKS.add(task);
     }
 
     // ==================================================================
-    // The revival cutscene (revival.sk: on player move)
+    // Restoration cutscene (all 8 gem shards orbit in parallel + 238-tick timeline)
     // ==================================================================
+
+    private static final List<String> GEMS = List.of(
+            "life", "puff", "speed", "strength", "flux", "astra", "wealth", "fire");
+
     private static void handleMove(PlayerMoveEvent e) {
         Player p = e.getPlayer();
         if (e.getTo() == null) return;
-        Object reviving = Vars.getTemp("-Reviving");
-        if (!p.getName().equals(reviving)) return;
-        Vars.setTemp("-rt", true);
+        if (!boolVar("PedestalRevive") || !p.getName().equals(revivingPlayerName())) return;
         if (intVar("PedestalCount") != 5) return;
         if (boolVar("PedestalBusy")) return;
-        Location ped1 = Vars.getLocation("PedestalLoc1");
-        if (!within(p, ped1, 1.5)) return;
+        Location ped1 = pedestalAbove();
+        if (ped1 == null || !within(p, ped1, 1.8)) return;
         startCutscene(p);
     }
 
     private static void startCutscene(Player p) {
         Location ped = pedestal();
-        Location ped1 = Vars.getLocation("PedestalLoc1");
+        Location ped1 = pedestalAbove();
         Location gems = gemsLoc();
         if (ped == null || ped1 == null || gems == null) return;
+
+        Vars.setTemp("-rt", true);
         Vars.set("PedestalBusy", true);
         Vars.set("RevivalLocked." + p.getName(), true);
         Vars.set("Rolling", false);
         p.setGravity(false);
-        Vars.setTemp("-Disabled::" + p.getUniqueId(), 15);
+        p.teleport(ped1);
+        Vars.setTemp("-Disabled::" + p.getUniqueId(), 25);
         Bliss.setTier(p, 1);
 
-        // ---- spawn the eight orbiting gem displays
         spawnShards(p);
-
         later(20L, () -> risePhase(p, ped, 1));
     }
 
     private static void risePhase(Player p, Location ped, int i) {
+        if (!p.isOnline() || !boolVar("PedestalBusy")) {
+            cleanupAbortedCutscene(p);
+            return;
+        }
         if (i > 60) {
             holdPhase(p, ped, 1);
             return;
         }
         for (String gem : GEMS) {
             Entity shard = resolveShard(p, gem);
-            if (shard != null) {
+            if (shard != null && shard.isValid()) {
                 shard.teleport(shard.getLocation().add(0, 0.08, 0));
             }
         }
@@ -1068,81 +1494,57 @@ public class RevivalFeature implements Feature {
     }
 
     private static void holdPhase(Player p, Location ped, int i) {
-        if (i > 10) {
+        if (!p.isOnline() || !boolVar("PedestalBusy")) {
+            cleanupAbortedCutscene(p);
+            return;
+        }
+        if (i > 5) {
             ItemStack gem = findGem(p);
             if (gem == null) {
                 finishWithoutGem(p, ped);
                 return;
             }
-            outerPhase(p, gem, 1);
+            // Start all 8 orbiting gem shards spiraling inward IN PARALLEL
+            startParallelSpiral(p);
+            // After 3.5s (70 ticks), run the 238-tick energy & restoration timeline ONCE
+            later(70L, () -> timelinePhase(p, gem, 1, () -> completionPhase(p)));
             return;
         }
         p.teleport(ped.clone().add(0, 1, 0));
         later(10L, () -> holdPhase(p, ped, i + 1));
     }
 
-    private static final List<String> GEMS = List.of(
-            "life", "puff", "speed", "strength", "flux", "astra", "wealth", "fire");
-
-    private static final double[] SPACING = {0, 3, 5, 7, 9, 11, -3, -5};
-    private static final double[] DECAY = {0.00677, 0.00667, 0.00667, 0.00667,
-            0.00667, 0.00667, 0.00667, 0.00667};
-
-    /** {@code loop 25 times: 8 gem circles + wait 3.5s + 238-step timeline}. */
-    private static void outerPhase(Player p, ItemStack gem, int outer) {
-        if (outer > 25) {
-            completionPhase(p, gem);
-            return;
-        }
-        circleChain(p, 0, outer, () -> {
-            later(70L, () -> timelinePhase(p, gem, 1, () -> outerPhase(p, gem, outer + 1)));
-        });
-    }
-
-    /** Runs the eight gem circles sequentially (each 1500 steps, 4 per tick). */
-    private static void circleChain(Player p, int idx, int outer, Runnable done) {
-        if (idx >= GEMS.size()) {
-            done.run();
-            return;
-        }
-        gemsCircle(p, GEMS.get(idx), 7, SPACING[idx], DECAY[idx], outer,
-                () -> circleChain(p, idx + 1, outer, done));
-    }
-
     /**
-     * {@code function <gem>gemsCircle(s, p)} — 1500 iterations, waiting one tick
-     * every 4th step. {@code loop-value-2} is the caller's 25-loop value (the
-     * angle advances once per outer iteration).
+     * Orbits all 8 gem shard displays simultaneously around {@code p}, spiraling
+     * inward from radius 7.0 down to 0.0 over ~262 ticks (~13s) until tick 192
+     * of the timeline converges and removes them.
      */
-    private static void gemsCircle(Player p, String gem, double s, double spacing,
-                                   double decay, int outerVal, Runnable done) {
-        double circumference = 2 * Math.PI * s;
-        double numarm = spacing == 0 ? 0 : Math.floor(circumference / spacing);
-        final double[] radius = {s};
-        final int[] iter = {0};
-        new BukkitRunnable() {
+    private static void startParallelSpiral(Player p) {
+        BlissMP pl = plugin();
+        if (pl == null || !pl.isEnabled()) return;
+        final double[] radius = {7.0};
+        final double[] baseAngle = {0.0};
+        final int[] tick = {0};
+        BukkitTask task = new BukkitRunnable() {
             @Override public void run() {
-                for (int k = 0; k < 4 && iter[0] < 1500; k++) {
-                    iter[0]++;
-                    double angle = numarm == 0 ? 0 : outerVal * 360.0 / numarm;
-                    org.bukkit.util.Vector v = sphericalV(radius[0], angle, -1.5);
-                    Location pl = p.getLocation().clone().subtract(0, 0.2, 0);
-                    if (radius[0] > 0.1) {
-                        radius[0] -= decay;
-                    } else {
-                        radius[0] = 0;
-                    }
-                    Entity shard = resolveShard(p, gem);
-                    if (shard != null) {
-                        shard.teleport(pl.add(v));
-                    }
-                }
-                if (iter[0] >= 1500) {
+                if (!p.isOnline() || !boolVar("PedestalBusy") || tick[0] >= 265) {
                     cancel();
-                    done.run();
+                    return;
+                }
+                tick[0]++;
+                baseAngle[0] += 8.0; // smooth full rotation every ~2.25s
+                radius[0] = Math.max(0.0, radius[0] - (7.0 / 260.0));
+                Location center = p.getLocation().clone().add(0, 0.6, 0);
+                for (int idx = 0; idx < GEMS.size(); idx++) {
+                    Entity shard = resolveShard(p, GEMS.get(idx));
+                    if (shard == null || !shard.isValid()) continue;
+                    double angle = baseAngle[0] + idx * (360.0 / GEMS.size());
+                    org.bukkit.util.Vector offset = sphericalV(radius[0], angle, -1.5);
+                    shard.teleport(center.clone().add(offset));
                 }
             }
-        }.runTaskTimer(plugin(), 1L, 1L);
+        }.runTaskTimer(pl, 1L, 1L);
+        RITUAL_TASKS.add(task);
     }
 
     /** Skript spherical vector (radius, Skript yaw, Skript pitch). */
@@ -1156,25 +1558,26 @@ public class RevivalFeature implements Feature {
                 r * Math.sin(phi) * Math.sin(theta));
     }
 
-    /** The 238-step energy timeline (1 tick per step, 2 on sound steps). */
+    /** The 238-step energy & model-cycle timeline (1 tick per step, 2 on chime steps). */
     private static void timelinePhase(Player p, ItemStack gem, int i, Runnable done) {
+        if (!p.isOnline() || !boolVar("PedestalBusy")) {
+            cleanupAbortedCutscene(p);
+            return;
+        }
         if (i > 238) {
             done.run();
             return;
         }
         glowUpdateRevival(p);
         Vars.setTemp("-Disabled::" + p.getUniqueId(), 5);
-        Vars.setTemp("-Disabled::" + p.getUniqueId(), 1);
         Vars.setTemp("-armorStands." + p.getUniqueId(), true);
         p.teleport(p.getLocation().add(0, 0.04202, 0));
 
         ItemStack live = findGem(p) != null ? findGem(p) : gem;
         long delay = 1;
         switch (i) {
-            case 100 -> Bliss.setEnergy(p, 1);
-            case 118 -> Bliss.setEnergy(p, 1);
-            case 134 -> Bliss.setEnergy(p, 2);
-            case 148 -> Bliss.setEnergy(p, 2);
+            case 100, 118 -> Bliss.setEnergy(p, 1);
+            case 134, 148 -> Bliss.setEnergy(p, 2);
             case 160 -> {
                 Bliss.setEnergy(p, 3);
                 setGemCmd(live, 1);
@@ -1192,12 +1595,7 @@ public class RevivalFeature implements Feature {
                 Bliss.setEnergy(p, 5);
                 setGemCmd(live, 7);
             }
-            case 192 -> {
-                for (String g : GEMS) {
-                    Entity shard = resolveShard(p, g);
-                    if (shard != null) shard.remove();
-                }
-            }
+            case 192 -> removePlayerShards(p);
             case 193 -> {
                 setGemCmd(live, 1);
                 timelineSounds(p);
@@ -1245,10 +1643,11 @@ public class RevivalFeature implements Feature {
         soundPlayer(p, "entity.player.levelup", 1f, 1f);
     }
 
-    /** Final gem-coloured burst + ritual completion (inside the inventory loop). */
-    private static void completionPhase(Player p, ItemStack gem) {
+    /** Final gem-coloured burst + ritual completion using the freshly restored gem. */
+    private static void completionPhase(Player p) {
         Location ped = pedestal();
-        String gemName = Bliss.getGem(gem);
+        ItemStack restored = findGem(p);
+        String gemName = restored != null ? Bliss.getGem(restored) : null;
         if (gemName != null) {
             ChatColor glow = switch (gemName) {
                 case "strength" -> ChatColor.RED;
@@ -1277,9 +1676,9 @@ public class RevivalFeature implements Feature {
                     GlowingLib.setGlowing(p, viewer, glow);
                 }
             }
-            if (dust != null && ped != null && ped.getWorld() != null) {
-                ped.getWorld().spawnParticle(Particle.DUST, ped.clone().add(0, 1, 0), 350,
-                        1.5, 1.5, 1.5, 0, new Particle.DustOptions(dust, 4f));
+            if (dust != null && p.getWorld() != null) {
+                p.getWorld().spawnParticle(Particle.DUST, p.getLocation().clone().add(0, 1, 0),
+                        350, 1.5, 1.5, 1.5, 0, new Particle.DustOptions(dust, 4f), true);
             }
         }
 
@@ -1291,11 +1690,11 @@ public class RevivalFeature implements Feature {
         Vars.setTemp("-Reviving", false);
         Vars.set("PedestalBusy", false);
         Vars.setTemp("-armorStands." + p.getUniqueId(), false);
+
         if (ped != null && ped.getWorld() != null) {
-            Location center = Vars.getLocation("PedestalLoc1") != null
-                    ? Vars.getLocation("PedestalLoc1") : ped;
+            Location center = pedestalAbove() != null ? pedestalAbove() : ped;
             for (Entity ent : ped.getWorld().getNearbyEntities(pedestalBox(center, 10))) {
-                if (ent instanceof Player other) {
+                if (ent instanceof Player other && !other.equals(p)) {
                     org.bukkit.util.Vector v = other.getLocation().toVector()
                             .subtract(ped.toVector());
                     other.setVelocity(other.getVelocity().clone()
@@ -1309,9 +1708,8 @@ public class RevivalFeature implements Feature {
             p.teleport(ped.clone().add(0, 10, 0));
             stun(p, 4);
         }
-        for (Player pl : Bukkit.getOnlinePlayers()) {
-            msg(pl, "&a" + p.getName() + " has succesfully completed their Restoration ritual!");
-        }
+
+        broadcast("&a" + p.getName() + " has successfully completed their Restoration ritual!");
         AdvancementsFeature.addProgress(p, "bliss/restoration", 1);
         soundPlayer(p, "entity.warden.sonic_boom", 2f, 1f);
         soundPlayer(p, "entity.ender_dragon.growl", 2f, 1f);
@@ -1322,36 +1720,49 @@ public class RevivalFeature implements Feature {
         soundPlayer(p, "entity.experience_orb.pickup", 1f, 0.5f);
         setBlock(ped, Material.AIR);
         Vars.set("Beacon", false);
-        Vars.set("PedestalRevive", false);
+
         later(20L, () -> {
-            msg(p, "&r&7The Prophet whispers to you: " + p.getName()
-                    + "... yes... the fracture mended.");
-            soundPlayer(p, "block.respawn_anchor.deplete", 2f, 1f);
-            console("pedestal activate");
-            if (ped != null) p.teleport(ped.clone().add(0, 10, 0));
-            p.setGravity(true);
-            console("/weather clear");
+            if (p.isOnline()) {
+                msg(p, "&r&7The Prophet whispers to you: " + p.getName()
+                        + "... yes... the fracture mended.");
+                soundPlayer(p, "block.respawn_anchor.deplete", 2f, 1f);
+                p.setGravity(true);
+            }
+            clearPedestalWeather(ped);
             Vars.set("RevivalLocked." + p.getName(), false);
             Vars.deleteTemp("-rt");
+            activatePedestal(null, false);
         });
     }
 
     private static void finishWithoutGem(Player p, Location ped) {
-        // No gem found — the Skript script would simply fall through the loop.
-        console("pedestal activate");
-        if (ped != null) p.teleport(ped.clone().add(0, 10, 0));
+        removePlayerShards(p);
+        clearPedestalWeather(ped);
         p.setGravity(true);
-        console("/weather clear");
+        if (ped != null) p.teleport(ped.clone().add(0, 2, 0));
         Vars.set("RevivalLocked." + p.getName(), false);
         Vars.deleteTemp("-rt");
+        activatePedestal(null, false);
+    }
+
+    private static void cleanupAbortedCutscene(Player p) {
+        if (p != null) {
+            removePlayerShards(p);
+            p.setGravity(true);
+            Vars.set("RevivalLocked." + p.getName(), false);
+            Vars.setTemp("-armorStands." + p.getUniqueId(), false);
+        }
+        Vars.deleteTemp("-rt");
+        Vars.set("PedestalBusy", false);
     }
 
     // ------------------------------------------------------------------
-    // Shard display bookkeeping — {-<gem>Armor.%uuid%}
+    // Shard display bookkeeping
     // ------------------------------------------------------------------
+
     private static void spawnShards(Player p) {
         Location gems = gemsLoc();
-        if (gems == null) return;
+        if (gems == null || gems.getWorld() == null) return;
         String uuid = p.getUniqueId().toString();
         record Shard(String gem, Location loc, int cmd, String team) { }
         List<Shard> plan = List.of(
@@ -1375,6 +1786,7 @@ public class RevivalFeature implements Feature {
             disp.setItemStack(it);
             disp.setGravity(false);
             disp.setGlowing(true);
+            disp.addScoreboardTag(SHARD_TAG);
             disp.setTransformation(new org.bukkit.util.Transformation(
                     new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 1),
                     new Vector3f(1, 1, 1), new AxisAngle4f(0, 0, 0, 1)));
@@ -1387,6 +1799,17 @@ public class RevivalFeature implements Feature {
                 }
                 Vars.setTemp(s.team() + "::*", next);
             }
+        }
+    }
+
+    private static void removePlayerShards(Player p) {
+        if (p == null) return;
+        for (String g : GEMS) {
+            Entity shard = resolveShard(p, g);
+            if (shard != null && shard.isValid()) {
+                shard.remove();
+            }
+            Vars.deleteTemp("-" + g + "Armor::" + p.getUniqueId());
         }
     }
 
@@ -1404,6 +1827,7 @@ public class RevivalFeature implements Feature {
     // ==================================================================
     // Feature wiring
     // ==================================================================
+
     @Override
     public String name() { return "revival"; }
 
@@ -1418,6 +1842,10 @@ public class RevivalFeature implements Feature {
 
     @Override
     public void disable() {
+        cancelRitualTasks();
+        releaseLockedPlayers();
+        Location ped = pedestal();
+        killPedestalShards(ped);
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -1428,6 +1856,7 @@ public class RevivalFeature implements Feature {
     // ==================================================================
     // Event handler
     // ==================================================================
+
     static final class Handler implements Listener {
 
         @EventHandler
@@ -1440,10 +1869,14 @@ public class RevivalFeature implements Feature {
         public void onPickup(EntityPickupItemEvent e) {
             if (!(e.getEntity() instanceof Player)) return;
             ItemStack it = e.getItem().getItemStack();
-            ItemStack kit = template("Bliss.Repair.4");
-            if (kit != null && it.isSimilar(kit) && boolVar("PedestalRepair")) {
+            if (isRepairKit(it) && boolVar("PedestalRepair")) {
                 e.setCancelled(true);
             }
+        }
+
+        @EventHandler
+        public void onInteract(PlayerInteractEvent e) {
+            handleDebrisInteract(e);
         }
 
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -1480,7 +1913,7 @@ public class RevivalFeature implements Feature {
         @EventHandler(ignoreCancelled = true)
         public void onExplode(EntityExplodeEvent e) {
             Location ped = pedestal();
-            if (ped == null) return;
+            if (ped == null || ped.getWorld() == null) return;
             Location loc = e.getLocation();
             if (loc.getWorld().equals(ped.getWorld()) && loc.distance(ped) <= 30) {
                 e.setCancelled(true);
@@ -1511,6 +1944,28 @@ public class RevivalFeature implements Feature {
                 return;
             }
             handleMove(e);
+        }
+
+        @EventHandler
+        public void onQuit(PlayerQuitEvent e) {
+            Player p = e.getPlayer();
+            if (p.getName().equals(revivingPlayerName()) && boolVar("PedestalBusy")) {
+                cleanupAbortedCutscene(p);
+                clearPedestalWeather(pedestal());
+                activatePedestal(null, false);
+            } else if (Boolean.TRUE.equals(Vars.get("RevivalLocked." + p.getName()))) {
+                p.setGravity(true);
+                Vars.set("RevivalLocked." + p.getName(), false);
+            }
+        }
+
+        @EventHandler
+        public void onJoin(PlayerJoinEvent e) {
+            Player p = e.getPlayer();
+            if (!boolVar("PedestalBusy") && Boolean.TRUE.equals(Vars.get("RevivalLocked." + p.getName()))) {
+                p.setGravity(true);
+                Vars.set("RevivalLocked." + p.getName(), false);
+            }
         }
     }
 }
