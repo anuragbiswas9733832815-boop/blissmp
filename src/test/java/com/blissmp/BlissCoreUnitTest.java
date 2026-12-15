@@ -3,6 +3,7 @@ package com.blissmp;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.BlissCommands;
 import com.blissmp.features.BlissPedestalData;
+import com.blissmp.features.FunctionsFeature;
 import com.blissmp.features.events.RevivalFeature;
 import com.blissmp.features.gems.astra.AstraFeature;
 import com.blissmp.features.mythical.PrismaticFeature;
@@ -421,5 +422,18 @@ class BlissCoreUnitTest {
         Vars.setTemp("-Disabled::" + id, 5);
         AstraFeature.clearDisabled(id);
         assertEquals(0, Vars.getTempInt("-Disabled::" + id, -1));
+    }
+
+    @Test
+    void mythicalBlockPlaceGuardHandlesNullSafelyWithoutConstructingBlockItemStacks() throws Exception {
+        assertFalse(FunctionsFeature.shouldCancelMythicalPlace(null));
+        // Ensure onBlockPlace no longer constructs new ItemStack(event.getBlock().getType()),
+        // which threw IllegalArgumentException on Paper 1.21.11 for non-item blocks like PLAYER_WALL_HEAD.
+        java.nio.file.Path src = java.nio.file.Path.of(
+                "src/main/java/com/blissmp/features/FunctionsFeature.java");
+        String code = java.nio.file.Files.readString(src, StandardCharsets.UTF_8);
+        assertFalse(code.contains("new ItemStack(event.getBlock().getType())"),
+                "FunctionsFeature must inspect event.getItemInHand() instead of new ItemStack(block.getType())");
+        assertTrue(code.contains("event.getItemInHand()"));
     }
 }

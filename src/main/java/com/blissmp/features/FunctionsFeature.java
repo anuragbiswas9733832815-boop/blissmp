@@ -75,6 +75,19 @@ public final class FunctionsFeature implements Feature {
         org.bukkit.Bukkit.getConsoleSender().sendMessage(Text.parse(message));
     }
 
+    /**
+     * Returns {@code true} when {@code placedItem} is a mythical item that
+     * must not be placed as a block. Uses the placed {@link ItemStack} directly
+     * rather than {@code new ItemStack(block.getType())}, which both dropped
+     * item metadata and threw {@link IllegalArgumentException} on Paper 1.21.11
+     * for non-item block materials such as {@code PLAYER_WALL_HEAD} or
+     * {@code WALL_TORCH}.
+     */
+    public static boolean shouldCancelMythicalPlace(ItemStack placedItem) {
+        return placedItem != null && !placedItem.getType().isAir()
+                && Bliss.isMythical(placedItem);
+    }
+
     private final class FunctionsListener implements Listener {
 
         // --------------------------------------------------------------
@@ -87,13 +100,12 @@ public final class FunctionsFeature implements Feature {
         }
 
         // --------------------------------------------------------------
-        // on block place → cancel when the placed block's item form is mythical
+        // on block place → cancel when the placed item is mythical
         // --------------------------------------------------------------
 
         @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
         public void onBlockPlace(BlockPlaceEvent event) {
-            ItemStack item = new ItemStack(event.getBlock().getType());
-            if (Bliss.isMythical(item)) {
+            if (shouldCancelMythicalPlace(event.getItemInHand())) {
                 event.setCancelled(true);
             }
         }
