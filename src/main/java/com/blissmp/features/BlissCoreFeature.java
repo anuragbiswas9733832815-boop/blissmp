@@ -112,6 +112,11 @@ public final class BlissCoreFeature implements Feature {
                 this::spawnDisableTick, 60L, 60L);
         heartLockTick = Bukkit.getScheduler().runTaskTimer(plugin,
                 this::heartLockTick, 20L, 20L);
+        if (listener instanceof CoreListener coreListener) {
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                coreListener.startLoops(online);
+            }
+        }
     }
 
     @Override

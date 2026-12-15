@@ -14,6 +14,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
@@ -21,25 +23,31 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
@@ -72,15 +80,23 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class StrengthFeature implements Feature {
 
-    private static final String GUI_TARGET = "&8Select Target";
-    private static final String GUI_DEPOSIT =
+    public static final String GUI_TARGET = "&8Select Target";
+    public static final String GUI_DEPOSIT =
             "&8Place Items Belonging To Target";
+    static final String GUI_TARGET_PLAIN = "Select Target";
+    static final String GUI_DEPOSIT_PLAIN = "Place Items Belonging To Target";
+
+    private static final NamespacedKey BOUNTY_OWNER_UUID =
+            new NamespacedKey("blissmp", "bounty_owner_uuid");
+    private static final NamespacedKey BOUNTY_OWNER_NAME =
+            new NamespacedKey("blissmp", "bounty_owner_name");
 
     private Listener listener;
     private BukkitTask chadTask;
 
-    /** GUI states — the Skript temps, alive until close/quit. */
+    /** GUI states — tracked explicitly alongside plain title matching. */
     private final Map<UUID, Inventory> targetGuis = new ConcurrentHashMap<>();
+    private final Map<UUID, Inventory> depositGuis = new ConcurrentHashMap<>();
 
     @Override
     public String name() {
@@ -175,29 +191,153 @@ public final class StrengthFeature implements Feature {
         }
     }
 
-    /** Skript {@code X belongs to player} (non-head items). */
-    private static boolean belongsTo(ItemStack item, Player target) {
-        if (item == null || item.getType().isAir()) {
+    /** True when {@code plainTitle} matches the Bounty Hunter target picker. */
+    public static boolean matchesTargetGuiTitle(String plainTitle) {
+        return GUI_TARGET_PLAIN.equals(plainTitle);
+    }
+
+    /** True when {@code plainTitle} matches the Bounty Hunter deposit hopper. */
+    public static boolean matchesDepositGuiTitle(String plainTitle) {
+        return GUI_DEPOSIT_PLAIN.equals(plainTitle);
+    }
+
+    private boolean isTargetPickerGui(UUID playerId, InventoryView view) {
+        if (view == null) {
             return false;
         }
-        if (item.hasItemMeta()
-                && item.getItemMeta().displayName() != null) {
-            return Text.plain(item.getItemMeta().displayName())
-                    .contains(target.getName());
+        Inventory tracked = targetGuis.get(playerId);
+        if (tracked != null && tracked.equals(view.getTopInventory())) {
+            return true;
+        }
+        return matchesTargetGuiTitle(Text.plain(view.title()));
+    }
+
+    private boolean isDepositGui(UUID playerId, InventoryView view) {
+        if (view == null) {
+            return false;
+        }
+        Inventory tracked = depositGuis.get(playerId);
+        if (tracked != null && tracked.equals(view.getTopInventory())) {
+            return true;
+        }
+        return matchesDepositGuiTitle(Text.plain(view.title()));
+    }
+
+    /** True when item-tag bounty tracking is enabled (defaults to {@code true}). */
+    public static boolean isItemTagTrackEnabled() {
+        Object flag = Vars.getTemp("-strength::bountyhunter::itemtagtrack");
+        return flag == null || Boolean.TRUE.equals(flag);
+    }
+
+    /**
+     * Stamps invisible PDC owner metadata on {@code item} if it is a normal
+     * item without an existing owner tag (never touches Bliss gems, mythics,
+     * player heads, or ritual items).
+     */
+    private static void tagOwnerIfUntagged(ItemStack item, Player owner) {
+        if (!isItemTagTrackEnabled() || owner == null || item == null
+                || item.getType().isAir()) {
+            return;
+        }
+        Material type = item.getType();
+        if (type == Material.PLAYER_HEAD || type == Material.NAUTILUS_SHELL
+                || Bliss.isGem(item) || Bliss.isMythical(item)) {
+            return;
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return;
+        }
+        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        if (pdc.has(BOUNTY_OWNER_UUID, PersistentDataType.STRING)) {
+            return;
+        }
+        pdc.set(BOUNTY_OWNER_UUID, PersistentDataType.STRING,
+                owner.getUniqueId().toString());
+        pdc.set(BOUNTY_OWNER_NAME, PersistentDataType.STRING,
+                owner.getName());
+        item.setItemMeta(meta);
+    }
+
+    /** Skript {@code X belongs to player} (non-head items). */
+    private static boolean belongsTo(ItemStack item, Player target) {
+        if (!isItemTagTrackEnabled() || item == null || item.getType().isAir()
+                || target == null) {
+            return false;
+        }
+        if (!item.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return false;
+        }
+        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        String taggedUuid = pdc.get(BOUNTY_OWNER_UUID,
+                PersistentDataType.STRING);
+        if (taggedUuid != null) {
+            return taggedUuid.equalsIgnoreCase(
+                    target.getUniqueId().toString());
+        }
+        String taggedName = pdc.get(BOUNTY_OWNER_NAME,
+                PersistentDataType.STRING);
+        if (taggedName != null) {
+            return taggedName.equalsIgnoreCase(target.getName());
+        }
+        if (meta.displayName() != null) {
+            String plain = Text.plain(meta.displayName())
+                    .toLowerCase(Locale.ROOT);
+            return plain.contains(target.getName().toLowerCase(Locale.ROOT));
         }
         return false;
     }
 
-    /** Skull owner of a player head, or null. */
-    private static String headOwner(ItemStack item) {
-        if (item == null || item.getType() != Material.PLAYER_HEAD
-                || !item.hasItemMeta()) {
-            return null;
+    /** Matches a player head against {@code target} by UUID or name (Paper 1.21.11). */
+    @SuppressWarnings("deprecation")
+    private static boolean isTargetHead(ItemStack item, Player target) {
+        if (target == null || !isHead(item) || !item.hasItemMeta()) {
+            return false;
         }
-        if (item.getItemMeta() instanceof SkullMeta skull) {
-            return skull.getOwner();
+        if (!(item.getItemMeta() instanceof SkullMeta skull)) {
+            return false;
         }
-        return null;
+        UUID targetId = target.getUniqueId();
+        String targetName = target.getName();
+
+        com.destroystokyo.paper.profile.PlayerProfile paperProfile =
+                skull.getPlayerProfile();
+        if (paperProfile != null) {
+            if (targetId.equals(paperProfile.getId())) {
+                return true;
+            }
+            if (paperProfile.getName() != null
+                    && paperProfile.getName().equalsIgnoreCase(targetName)) {
+                return true;
+            }
+        }
+        org.bukkit.profile.PlayerProfile bukkitProfile =
+                skull.getOwnerProfile();
+        if (bukkitProfile != null) {
+            if (targetId.equals(bukkitProfile.getUniqueId())) {
+                return true;
+            }
+            if (bukkitProfile.getName() != null
+                    && bukkitProfile.getName().equalsIgnoreCase(targetName)) {
+                return true;
+            }
+        }
+        OfflinePlayer owning = skull.getOwningPlayer();
+        if (owning != null) {
+            if (targetId.equals(owning.getUniqueId())) {
+                return true;
+            }
+            if (owning.getName() != null
+                    && owning.getName().equalsIgnoreCase(targetName)) {
+                return true;
+            }
+        }
+        String legacyOwner = skull.getOwner();
+        return legacyOwner != null && legacyOwner.equalsIgnoreCase(targetName);
     }
 
     private static boolean isHead(ItemStack item) {
@@ -234,21 +374,30 @@ public final class StrengthFeature implements Feature {
     // bounty system
     // ------------------------------------------------------------------
 
-    /** Open the target picker (one skull per tick, like Skript). */
+    /** Open the target picker (one skull per tick, capped at 54 slots). */
     private void openTargetPicker(Player player) {
         Inventory gui = Bukkit.createInventory(null, 54,
                 Text.mm(GUI_TARGET));
         targetGuis.put(player.getUniqueId(), gui);
         List<Player> others = new ArrayList<>();
         for (Player loop : Bukkit.getOnlinePlayers()) {
-            if (!loop.equals(player)) {
+            if (!loop.equals(player) && others.size() < 54) {
                 others.add(loop);
             }
+        }
+        if (others.isEmpty()) {
+            send(player, "<##F10303>🔮 &cNo other players are online to track!");
+            return;
         }
         final int[] index = {0};
         final BukkitTask[] task = new BukkitTask[1];
         task[0] = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(),
                 () -> {
+                    if (!player.isOnline()) {
+                        task[0].cancel();
+                        targetGuis.remove(player.getUniqueId());
+                        return;
+                    }
                     if (index[0] >= others.size()) {
                         task[0].cancel();
                         player.openInventory(gui);
@@ -451,6 +600,7 @@ public final class StrengthFeature implements Feature {
             return;
         }
         if (!target.isOnline()) {
+            send(hunter, "<##F10303>🔮 &7Your bounty target went offline.");
             stopBounty(hunter);
             return;
         }
@@ -460,12 +610,16 @@ public final class StrengthFeature implements Feature {
             return;
         }
         if (expire.longValue() <= nowSeconds()) {
+            send(hunter, "<##F10303>🔮 &7Your Bounty Hunter trail has expired.");
             stopBounty(hunter);
             return;
         }
         if (hunter.getWorld().equals(target.getWorld())) {
             if (hunter.getLocation().distance(target.getLocation())
                     <= 16) {
+                send(hunter, "<##F10303>🔮 <##B8FFFB>You have reached your "
+                        + "bounty target <##F10303>" + target.getName()
+                        + "<##B8FFFB>!");
                 stopBounty(hunter);
                 Bliss.blissSetCooldown("Bounty::" + uuid,
                         6 * 60_000L + 30_000L, hunter);
@@ -481,6 +635,7 @@ public final class StrengthFeature implements Feature {
     /** The deposit hopper close-processing (Skript on inventory close). */
     private void processDepositClose(Player player, Inventory inventory) {
         UUID uuid = player.getUniqueId();
+        depositGuis.remove(uuid);
         Object targetObj = Vars.getTemp("-Tplayer::" + uuid);
         if (!(targetObj instanceof Player target)) {
             return;
@@ -498,21 +653,20 @@ public final class StrengthFeature implements Feature {
                     actionbar(player, "<##F10303>Player heads must be "
                             + "placed one at a time. The stack was "
                             + "returned.");
+                } else if (isTargetHead(stored, target)) {
+                    duration += 30 * stored.getAmount();
+                    inventory.setItem(slot, null);
                 } else {
-                    String owner = headOwner(stored);
-                    if (owner != null && owner.equals(target.getName())) {
-                        duration += 30 * stored.getAmount();
-                    } else {
-                        player.getInventory().addItem(stored.clone());
-                        inventory.setItem(slot, null);
-                        actionbar(player, "<##F10303>That item does not "
-                                + "belong to the selected target. The "
-                                + "item was returned.");
-                    }
+                    player.getInventory().addItem(stored.clone());
+                    inventory.setItem(slot, null);
+                    actionbar(player, "<##F10303>That item does not "
+                            + "belong to the selected target. The "
+                            + "item was returned.");
                 }
             } else {
                 if (belongsTo(stored, target)) {
                     duration += 30 * stored.getAmount();
+                    inventory.setItem(slot, null);
                 } else {
                     player.getInventory().addItem(stored.clone());
                     inventory.setItem(slot, null);
@@ -532,7 +686,8 @@ public final class StrengthFeature implements Feature {
             return;
         }
         send(player, "<##F10303>🔮 <##B8FFFB>Activated "
-                + "<##F10303>Bounty Hunter");
+                + "<##F10303>Bounty Hunter &7(" + target.getName()
+                + " • " + (long) duration + "s)");
         actionbar(player, "<##F10303>🔮 &cActivated "
                 + "<##F10303>Bounty Hunter <##F10303>("
                 + (long) duration + "s)");
@@ -559,6 +714,8 @@ public final class StrengthFeature implements Feature {
         Vars.setTemp("-StrengthBountyTrusted::" + uuid + "::*", trusted);
         AdvancementsFeature.addProgress(player, "bliss/track", 1);
         Vars.deleteTemp("-T::" + uuid);
+        updateRange(player, target);
+        ActionBarsFeature.refreshPlayer(player);
     }
 
     // ------------------------------------------------------------------
@@ -1148,6 +1305,10 @@ public final class StrengthFeature implements Feature {
                 return;
             }
             if (!Bliss.canUsePower("Bounty::" + uuidKey(player))) {
+                String rem = Bliss.getActionBarCooldown(
+                        "Bounty::" + uuidKey(player));
+                send(player, "<##F10303>🔮 &cYour <##F10303>Bounty Hunter "
+                        + "&cability is on cooldown for <##F10303>" + rem);
                 return;
             }
             Object dbc = Vars.getTemp(
@@ -1155,6 +1316,7 @@ public final class StrengthFeature implements Feature {
             if (dbc instanceof Number last
                     && Math.abs(System.currentTimeMillis()
                     - last.longValue()) < 700) {
+                Vars.deleteTemp("-StrengthDBC::" + player.getName());
                 openTargetPicker(player);
             } else {
                 Vars.setTemp("-StrengthDBC::" + player.getName(),
@@ -1192,12 +1354,15 @@ public final class StrengthFeature implements Feature {
         /** Target picker → deposit hopper. */
         @EventHandler
         public void onTargetClick(InventoryClickEvent event) {
-            if (!Text.plain(event.getView().title())
-                    .equals(GUI_TARGET)) {
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            if (!isTargetPickerGui(player.getUniqueId(), event.getView())) {
                 return;
             }
             event.setCancelled(true);
-            if (!(event.getWhoClicked() instanceof Player player)) {
+            if (event.getRawSlot() < 0
+                    || event.getRawSlot() >= event.getView().getTopInventory().getSize()) {
                 return;
             }
             ItemStack item = event.getCurrentItem();
@@ -1208,28 +1373,45 @@ public final class StrengthFeature implements Feature {
             ItemMeta meta = item.getItemMeta();
             String name = meta != null && meta.displayName() != null
                     ? Text.plain(meta.displayName()) : "";
-            Vars.setTemp("-T::" + uuid, name);
             Player parsed = Bukkit.getPlayerExact(name);
             if (parsed == null) {
                 parsed = Bukkit.getPlayer(name);
             }
-            Vars.setTemp("-Tplayer::" + uuid, parsed);
-            Vars.setTemp("-BountyCounter::" + uuid, 0);
-            Inventory hopper = Bukkit.createInventory(null,
-                    InventoryType.HOPPER, Text.mm(GUI_DEPOSIT));
-            player.openInventory(hopper);
-        }
-
-        /** Deposit hopper close — validate and activate. */
-        @EventHandler
-        public void onDepositClose(InventoryCloseEvent event) {
-            if (!Text.plain(event.getView().title())
-                    .equals(GUI_DEPOSIT)) {
+            if (parsed == null || !parsed.isOnline()) {
+                send(player, "<##F10303>🔮 &cThat player is no longer online!");
+                player.closeInventory();
                 return;
             }
-            if (event.getPlayer() instanceof Player player) {
-                processDepositClose(player, event.getInventory());
+            Vars.setTemp("-T::" + uuid, parsed.getName());
+            Vars.setTemp("-Tplayer::" + uuid, parsed);
+            Vars.setTemp("-BountyCounter::" + uuid, 0);
+            targetGuis.remove(player.getUniqueId());
+            Inventory hopper = Bukkit.createInventory(null,
+                    InventoryType.HOPPER, Text.mm(GUI_DEPOSIT));
+            depositGuis.put(player.getUniqueId(), hopper);
+            Bukkit.getScheduler().runTask(BlissMP.getInstance(), () -> {
+                if (player.isOnline()) {
+                    player.openInventory(hopper);
+                } else {
+                    depositGuis.remove(player.getUniqueId());
+                }
+            });
+        }
+
+        /** Target picker / deposit hopper close cleanup & activation. */
+        @EventHandler
+        public void onDepositClose(InventoryCloseEvent event) {
+            if (!(event.getPlayer() instanceof Player player)) {
+                return;
             }
+            if (isTargetPickerGui(player.getUniqueId(), event.getView())) {
+                targetGuis.remove(player.getUniqueId());
+                return;
+            }
+            if (!isDepositGui(player.getUniqueId(), event.getView())) {
+                return;
+            }
+            processDepositClose(player, event.getInventory());
         }
 
         /** Deposit hopper click rules. */
@@ -1238,8 +1420,7 @@ public final class StrengthFeature implements Feature {
             if (!(event.getWhoClicked() instanceof Player player)) {
                 return;
             }
-            if (!Text.plain(player.getOpenInventory().title())
-                    .equals(GUI_DEPOSIT)) {
+            if (!isDepositGui(player.getUniqueId(), event.getView())) {
                 return;
             }
             Object targetObj = Vars.getTemp(
@@ -1248,8 +1429,9 @@ public final class StrengthFeature implements Feature {
                 return;
             }
             int rawSlot = event.getRawSlot();
-            if (event.getClick() == org.bukkit.event.inventory
-                    .ClickType.NUMBER_KEY) {
+            org.bukkit.event.inventory.ClickType click = event.getClick();
+            if (click == org.bukkit.event.inventory.ClickType.NUMBER_KEY
+                    || click == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND) {
                 event.setCancelled(true);
                 return;
             }
@@ -1275,15 +1457,11 @@ public final class StrengthFeature implements Feature {
                         actionbar(player, "<##F10303>Player heads must "
                                 + "use separate hopper slots. The head "
                                 + "was returned.");
-                    } else {
-                        String owner = headOwner(cursor);
-                        if (owner == null
-                                || !owner.equals(target.getName())) {
-                            event.setCancelled(true);
-                            actionbar(player, "<##F10303>That item does "
-                                    + "not belong to the selected "
-                                    + "target.");
-                        }
+                    } else if (!isTargetHead(cursor, target)) {
+                        event.setCancelled(true);
+                        actionbar(player, "<##F10303>That item does "
+                                + "not belong to the selected "
+                                + "target.");
                     }
                 } else {
                     if (!belongsTo(cursor, target)) {
@@ -1295,8 +1473,6 @@ public final class StrengthFeature implements Feature {
                 return;
             }
             if (rawSlot > 4) {
-                org.bukkit.event.inventory.ClickType click =
-                        event.getClick();
                 boolean shift = click
                         == org.bukkit.event.inventory.ClickType.SHIFT_LEFT
                         || click
@@ -1308,39 +1484,35 @@ public final class StrengthFeature implements Feature {
                         if (current.getAmount() > 1) {
                             actionbar(player, "<##F10303>Player heads "
                                     + "must be placed one at a time.");
+                        } else if (!isTargetHead(current, target)) {
+                            actionbar(player, "<##F10303>That item "
+                                    + "does not belong to the "
+                                    + "selected target.");
                         } else {
-                            String owner = headOwner(current);
-                            if (owner == null
-                                    || !owner.equals(target.getName())) {
-                                actionbar(player, "<##F10303>That item "
-                                        + "does not belong to the "
-                                        + "selected target.");
-                            } else {
-                                int emptySlot = -1;
-                                for (int candidate = 0;
-                                     candidate < 5; candidate++) {
-                                    ItemStack inSlot = player
-                                            .getOpenInventory()
-                                            .getTopInventory()
-                                            .getItem(candidate);
-                                    if (inSlot == null
-                                            || inSlot.getType().isAir()) {
-                                        if (emptySlot == -1) {
-                                            emptySlot = candidate;
-                                        }
+                            int emptySlot = -1;
+                            for (int candidate = 0;
+                                 candidate < 5; candidate++) {
+                                ItemStack inSlot = player
+                                        .getOpenInventory()
+                                        .getTopInventory()
+                                        .getItem(candidate);
+                                if (inSlot == null
+                                        || inSlot.getType().isAir()) {
+                                    if (emptySlot == -1) {
+                                        emptySlot = candidate;
                                     }
                                 }
-                                if (emptySlot == -1) {
-                                    actionbar(player,
-                                            "<##F10303>The bounty hopper "
-                                                    + "is full.");
-                                } else {
-                                    player.getOpenInventory()
-                                            .getTopInventory()
-                                            .setItem(emptySlot,
-                                                    current.clone());
-                                    event.setCurrentItem(null);
-                                }
+                            }
+                            if (emptySlot == -1) {
+                                actionbar(player,
+                                        "<##F10303>The bounty hopper "
+                                                + "is full.");
+                            } else {
+                                player.getOpenInventory()
+                                        .getTopInventory()
+                                        .setItem(emptySlot,
+                                                current.clone());
+                                event.setCurrentItem(null);
                             }
                         }
                     } else {
@@ -1361,8 +1533,7 @@ public final class StrengthFeature implements Feature {
             if (!(event.getWhoClicked() instanceof Player player)) {
                 return;
             }
-            if (!Text.plain(player.getOpenInventory().title())
-                    .equals(GUI_DEPOSIT)) {
+            if (!isDepositGui(player.getUniqueId(), event.getView())) {
                 return;
             }
             event.setCancelled(true);
@@ -1382,6 +1553,53 @@ public final class StrengthFeature implements Feature {
             } else {
                 actionbar(player, "<##F10303>Place bounty items using "
                         + "individual clicks.");
+            }
+        }
+
+        /** Tag items a player drops so Bounty Hunter can track them. */
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onItemDropTag(PlayerDropItemEvent event) {
+            ItemStack dropped = event.getItemDrop().getItemStack();
+            tagOwnerIfUntagged(dropped, event.getPlayer());
+            event.getItemDrop().setItemStack(dropped);
+        }
+
+        /** Tag crafted unstackable gear (weapons/tools/armor) with crafter. */
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onCraftTag(CraftItemEvent event) {
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            ItemStack current = event.getCurrentItem();
+            if (current != null && current.getMaxStackSize() == 1) {
+                tagOwnerIfUntagged(current, player);
+            }
+        }
+
+        /** Tag untagged items when stored into chests/containers (not bounty GUI). */
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onContainerStoreTag(InventoryClickEvent event) {
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            Inventory top = event.getView().getTopInventory();
+            if (top.getType() == InventoryType.CRAFTING
+                    || top.getType() == InventoryType.PLAYER
+                    || isTargetPickerGui(player.getUniqueId(), event.getView())
+                    || isDepositGui(player.getUniqueId(), event.getView())) {
+                return;
+            }
+            int topSize = top.getSize();
+            if (event.getRawSlot() >= 0 && event.getRawSlot() < topSize) {
+                ItemStack cursor = event.getCursor();
+                if (cursor != null && !cursor.getType().isAir()) {
+                    tagOwnerIfUntagged(cursor, player);
+                }
+            } else if (event.isShiftClick()) {
+                ItemStack current = event.getCurrentItem();
+                if (current != null && !current.getType().isAir()) {
+                    tagOwnerIfUntagged(current, player);
+                }
             }
         }
 
@@ -1415,6 +1633,8 @@ public final class StrengthFeature implements Feature {
         @EventHandler
         public void onDisconnect(PlayerQuitEvent event) {
             Player player = event.getPlayer();
+            targetGuis.remove(player.getUniqueId());
+            depositGuis.remove(player.getUniqueId());
             if (isTrue(Vars.getTemp(
                     "-StrengthBountyActive::" + uuidKey(player)))) {
                 stopBounty(player);
@@ -1642,10 +1862,13 @@ public final class StrengthFeature implements Feature {
             }
         }
 
-        /** Death — head drop + bounty kill credit. */
+        /** Death — head drop, loot owner tagging, and bounty kill credit. */
         @EventHandler
         public void onDeath(PlayerDeathEvent event) {
             Player victim = event.getEntity();
+            for (ItemStack drop : event.getDrops()) {
+                tagOwnerIfUntagged(drop, victim);
+            }
             ItemStack head = skullOf(victim);
             head.setAmount(1);
             victim.getWorld().dropItemNaturally(
