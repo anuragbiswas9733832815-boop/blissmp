@@ -17,7 +17,6 @@ import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -1009,106 +1008,20 @@ public final class BlissDevFeature implements Feature {
     }
 
     private void handlePedestal(CommandSender sender, Player player, String a1) {
-        if ("set".equalsIgnoreCase(a1) && player != null) {
-            Location ped = player.getLocation().clone().subtract(0, 1, 0);
-            Vars.set("PedestalLoc", ped);
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                Location above = ped.clone().add(0, 1, 0);
-                Vars.set("ParticleLoc", above);
-                Vars.set("PedestalLoc1", above);
-                Vars.set("Gems", ped.clone().subtract(0, 4, 0));
-                Vars.set("DebrisLoc", ped.clone().subtract(0, 1, 0));
-                Vars.deleteTemp("-rt");
-                pedestalReset();
-            }, 10L);
+        if ("set".equalsIgnoreCase(a1)) {
+            if (player == null) {
+                Text.send(sender, "&cOnly players can set the pedestal location.");
+                return;
+            }
+            com.blissmp.features.events.RevivalFeature.setPedestal(player);
         } else if ("activate".equalsIgnoreCase(a1)) {
-            Vars.deleteTemp("-rt");
-            Vars.set("PedestalBreakTimer", 0);
-            Vars.set("PedestalDura", 0);
-            Vars.set("PedestalActive", true);
-            Location ped = Vars.getLocation("PedestalLoc");
-            Location deb = Vars.getLocation("DebrisLoc");
-            if (ped != null && ped.getWorld() != null) {
-                ped.getWorld().playSound(ped, "block.beacon.ambient", 40f, 1.6f);
-                ped.getBlock().setType(Material.AIR);
-            }
-            if (deb != null && deb.getWorld() != null) {
-                deb.getBlock().setType(Material.AIR);
-                deb.clone().subtract(0, 1, 0).getBlock().setType(Material.BEDROCK);
-            }
-            pedestalBuild(true);
-            pedestalReset();
-            Vars.set("RevivalProgress", false);
-            Vars.set("PedestalBusy", false);
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                Vars.set("RevivalLocked." + p.getName(), false);
-                Vars.setTemp("-attempts." + p.getUniqueId(), 0);
-            }
-            HonoredControlRoom.broadcast("&x&5&E&D&7&F&F&lPedestal has Opened");
+            com.blissmp.features.events.RevivalFeature.activatePedestal(sender, true);
         } else if ("deactivate".equalsIgnoreCase(a1)) {
-            Vars.deleteTemp("-rt");
-            Vars.set("PedestalActive", false);
-            Location ped = Vars.getLocation("PedestalLoc");
-            Location deb = Vars.getLocation("DebrisLoc");
-            if (ped != null && ped.getWorld() != null) {
-                ped.getBlock().setType(Material.BEDROCK);
-            }
-            if (deb != null && deb.getWorld() != null) {
-                deb.getBlock().setType(Material.AIR);
-            }
-            pedestalBuild(false);
-            pedestalReset();
-            HonoredControlRoom.broadcast("&x&6&1&6&0&5&F&lPedestal has Closed");
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "weather clear");
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                Vars.setTemp("-attempts." + p.getUniqueId(), 0);
-            }
+            com.blissmp.features.events.RevivalFeature.deactivatePedestal(sender);
+        } else if ("status".equalsIgnoreCase(a1)) {
+            com.blissmp.features.events.RevivalFeature.sendPedestalStatus(sender);
         } else {
-            Text.send(sender, "&cUsage: &7/blissdev pedestal <set|activate|deactivate>");
-        }
-    }
-
-    private static void pedestalReset() {
-        Vars.set("Beacon", false);
-        Vars.set("Debris", false);
-        Vars.set("PedestalRepair", false);
-        Vars.set("PedestalCount", 0);
-        Vars.set("PedestalTimer", 0);
-        Vars.set("PedestalRevive", false);
-        Vars.setTemp("-Reviving", false);
-        Vars.set("RevivalProgress", false);
-    }
-
-    private static void pedestalBuild(boolean on) {
-        Location ped = Vars.getLocation("PedestalLoc");
-        if (ped == null || ped.getWorld() == null) {
-            return;
-        }
-        String[] rows = {
-                "0,-1 0,1 1,0 -1,0|gilded_blackstone|blackstone",
-                "1,-1 1,1 -1,-1 -1,1|gold_block|netherite_block",
-                "-1,-2 1,-2 -2,1 -2,-1 2,-1 2,1|raw_gold_block|basalt[axis=x]",
-                "1,2 -1,2|raw_gold_block|basalt[axis=z]",
-                "2,0 -2,0|cherry_log[axis=x]|polished_basalt[axis=x]",
-                "0,-2 0,2|cherry_log[axis=z]|polished_basalt[axis=z]",
-                "3,0 -3,0 0,-3 0,3 3,-2 3,2 -3,-2 -3,2 2,-3 -2,-3 2,3 -2,3|cherry_planks|polished_deepslate",
-                "3,-1 3,1 -3,-1 -3,1 2,-2 2,2 -2,-2 -2,2|stripped_cherry_log[axis=x]|deepslate_tiles",
-                "1,-3 -1,-3 1,3 -1,3|stripped_cherry_log[axis=z]|deepslate_tiles",
-                "4,0 -4,0 0,-4 0,4 4,-1 4,-2 4,1 4,2 -4,-1 -4,-2 -4,1 -4,2 1,-4 2,-4 -1,-4 -2,-4 1,4 2,4 -1,4 -2,4 3,-3 3,3 -3,-3 -3,3|quartz_bricks|polished_blackstone_bricks",
-                "5,0 5,-1 5,1|smooth_quartz_stairs[facing=west]|blackstone_stairs[facing=west]",
-                "-5,0 -5,-1 -5,1|smooth_quartz_stairs[facing=east]|blackstone_stairs[facing=east]",
-                "0,-5 1,-5 -1,-5|smooth_quartz_stairs[facing=south]|blackstone_stairs[facing=south]",
-                "0,5 1,5 -1,5|smooth_quartz_stairs[facing=north]|blackstone_stairs[facing=north]"
-        };
-        for (String row : rows) {
-            String[] parts = row.split("\\|");
-            BlockData bd = Bukkit.createBlockData("minecraft:" + (on ? parts[1] : parts[2]));
-            for (String coord : parts[0].split(" ")) {
-                String[] xz = coord.split(",");
-                int dx = Integer.parseInt(xz[0]);
-                int dz = Integer.parseInt(xz[1]);
-                ped.clone().add(dx, 0, dz).getBlock().setBlockData(bd);
-            }
+            Text.send(sender, "&cUsage: &7/blissdev pedestal <set|activate|deactivate|status>");
         }
     }
 

@@ -245,7 +245,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             }
             case "pedestal" -> {
                 if (pos == 2) {
-                    out.addAll(List.of("set", "activate", "deactivate"));
+                    out.addAll(List.of("set", "activate", "deactivate", "status"));
                 }
             }
             case "set-curse" -> {
@@ -767,8 +767,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             String templateKey = switch (a2) {
                 case "trader" -> "trader";
                 case "upgrader" -> "upgrader";
-                // Source keys the bottle by the EXECUTOR's name (join stores UUIDs).
-                case "energy" -> "energyitem::" + player.getName() + "::60";
+                case "energy" -> "energyitem::" + target.getUniqueId() + "::60";
                 case "repairkit" -> "Bliss.Repair.4";
                 case "RestoraionTomb0" -> "Bliss.Revive.0";
                 case "RestoraionTomb1" -> "Bliss.Revive.1";
@@ -783,6 +782,9 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 continue;
             }
             ItemStack template = (ItemStack) Vars.getTemp(templateKey);
+            if (template == null && "energy".equals(a2)) {
+                template = (ItemStack) Vars.getTemp("energyitem::none::60");
+            }
             if (template != null) {
                 target.getInventory().addItem(template.clone());
             }
@@ -895,7 +897,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
 
     private boolean pedestal(CommandSender sender, Player player, String a2) {
         if (a2 == null) {
-            send(sender, "&cUse activate/deactivate/set");
+            send(sender, "&cUse activate/deactivate/set/status");
             return true;
         }
         switch (a2.toLowerCase(Locale.ROOT)) {
@@ -904,127 +906,17 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                     send(sender, "&cOnly players can set the pedestal location.");
                     return true;
                 }
-                Location below = player.getLocation().clone().subtract(0, 1, 0);
-                Vars.set("PedestalLoc", below);
-                // Skript: wait 10 ticks, then derive the layout.
-                Bukkit.getScheduler().runTaskLater(Bukkit.getPluginManager()
-                        .getPlugin("BlissMP"), () -> setPedestalLayout(below), 10L);
+                com.blissmp.features.events.RevivalFeature.setPedestal(player);
             }
-            case "activate" -> {
-                EmbedFeature.pedestalActiveEmbed();
-                Vars.set("PedestalBreakTimer", 0);
-                Vars.set("PedestalDura", 0);
-                Vars.set("PedestalActive", true);
-                Location loc = Vars.getLocation("PedestalLoc");
-                if (loc != null) {
-                    playAt(loc, "block.beacon.ambient", 80f, 1.6f);
-                    place(loc, BlissPedestalData.ACTIVATE_PEDESTAL);
-                    Location debris = Vars.getLocation("DebrisLoc");
-                    if (debris != null) {
-                        place(debris, BlissPedestalData.ACTIVATE_DEBRIS);
-                        place(debris.clone().subtract(0, 1, 0),
-                                BlissPedestalData.ACTIVATE_DEBRIS_BELOW);
-                    }
-                    for (var entry : BlissPedestalData.ACTIVATE.entrySet()) {
-                        int[] off = BlissPedestalData.OFFSETS.get(entry.getKey());
-                        if (off == null) {
-                            continue;
-                        }
-                        place(loc.clone().add(off[0], off[1], off[2]), entry.getValue());
-                    }
-                }
-                Vars.set("PedestalRepair", false);
-                Vars.set("PedestalCount", 0);
-                Vars.set("PedestalTimer", 0);
-                Vars.set("PedestalRevive", false);
-                Vars.set("RevivalProgress", false);
-                Vars.setTemp("-Reviving", false);
-                for (Player p : Bukkit.getOnlinePlayers()) {
-                    Text.send(p, "<##FE8120>Pedestal has &2 Opened");
-                }
-            }
-            case "deactivate" -> {
-                EmbedFeature.pedestalDeactiveEmbed();
-                Vars.set("PedestalActive", false);
-                Location loc = Vars.getLocation("PedestalLoc");
-                if (loc != null) {
-                    place(loc, BlissPedestalData.DEACTIVATE_PEDESTAL);
-                    Location debris = Vars.getLocation("DebrisLoc");
-                    if (debris != null) {
-                        place(debris, BlissPedestalData.DEACTIVATE_DEBRIS);
-                    }
-                    for (var entry : BlissPedestalData.DEACTIVATE.entrySet()) {
-                        int[] off = BlissPedestalData.OFFSETS.get(entry.getKey());
-                        if (off == null) {
-                            continue;
-                        }
-                        place(loc.clone().add(off[0], off[1], off[2]), entry.getValue());
-                    }
-                }
-                Vars.set("PedestalRepair", false);
-                Vars.set("PedestalCount", 0);
-                Vars.set("PedestalTimer", 0);
-                Vars.set("PedestalRevive", false);
-                Vars.setTemp("-Reviving", false);
-                for (Player p : Bukkit.getOnlinePlayers()) {
-                    Text.send(p, "<##FE8120>Pedestal has &cClosed");
-                }
-                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "weather clear");
-                Vars.set("Beacon", false);
-                Vars.set("Debris", false);
-                for (Player p : Bukkit.getOnlinePlayers()) {
-                    Vars.setTemp("-attempts." + p.getUniqueId(), 0);
-                }
-            }
-            default -> {
-            }
+            case "activate" -> com.blissmp.features.events.RevivalFeature
+                    .activatePedestal(sender, true);
+            case "deactivate" -> com.blissmp.features.events.RevivalFeature
+                    .deactivatePedestal(sender);
+            case "status" -> com.blissmp.features.events.RevivalFeature
+                    .sendPedestalStatus(sender);
+            default -> send(sender, "&cUse activate/deactivate/set/status");
         }
         return true;
-    }
-
-    /** Skript: the {@code pedestal set} layout (after the 10-tick wait). */
-    private void setPedestalLayout(Location pedestalLoc) {
-        Vars.set("ParticleLoc", pedestalLoc.clone().add(0, 1, 0));
-        // Original: "2 blocks below player"; the player stood at PedestalLoc + 1.
-        Vars.set("DebrisLoc", pedestalLoc.clone().subtract(0, 1, 0));
-        Vars.set("PedestalLoc1", pedestalLoc.clone().add(0, 1, 0));
-        for (var entry : BlissPedestalData.OFFSETS.entrySet()) {
-            int[] off = entry.getValue();
-            Vars.set(entry.getKey(), pedestalLoc.clone().add(off[0], off[1], off[2]));
-        }
-        Vars.set("Beacon", false);
-        Vars.set("Debris", false);
-        Vars.set("PedestalRepair", false);
-        Vars.set("PedestalCount", 0);
-        Vars.set("PedestalTimer", 0);
-        Vars.set("PedestalRevive", false);
-        Vars.set("RevivalProgress", false);
-        Vars.setTemp("-Reviving", false);
-    }
-
-    private static void place(Location loc, String blockData) {
-        World world = loc.getWorld();
-        if (world == null || blockData == null) {
-            return;
-        }
-        Block block = loc.getBlock();
-        try {
-            block.setBlockData(Bukkit.createBlockData(blockData));
-        } catch (IllegalArgumentException ex) {
-            // Unknown block state string — skip (logged by caller if needed)
-        }
-    }
-
-    private static void playAt(Location loc, String key, float volume, float pitch) {
-        var sound = net.kyori.adventure.sound.Sound.sound(
-                net.kyori.adventure.key.Key.key(key),
-                net.kyori.adventure.sound.Sound.Source.MASTER, volume, pitch);
-        World world = loc.getWorld();
-        if (world != null) {
-            for (Player p : world.getPlayers()) {
-                p.playSound(sound, loc.getX(), loc.getY(), loc.getZ());
-            }
-        }
     }
 
     // ------------------------------------------------------------------

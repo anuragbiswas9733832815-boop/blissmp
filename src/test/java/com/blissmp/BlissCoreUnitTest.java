@@ -2,6 +2,8 @@ package com.blissmp;
 
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.BlissCommands;
+import com.blissmp.features.BlissPedestalData;
+import com.blissmp.features.events.RevivalFeature;
 import com.blissmp.features.mythical.PrismaticFeature;
 import com.blissmp.integrations.DiscordWebhook;
 import com.blissmp.managers.Vars;
@@ -354,5 +356,49 @@ class BlissCoreUnitTest {
         // Also handles Long/Double numeric values stored in Vars
         assertEquals(List.of(1, 3),
                 PrismaticFeature.removePendingId(List.of(1, 6L, 3), 6));
+    }
+
+    // ------------------------------------------------------------------
+    // Pedestal layout & ritual helper regression checks
+    // ------------------------------------------------------------------
+
+    @Test
+    void pedestalLayoutCoversEverySlabStairAndOffsetCleanly() {
+        assertEquals(BlissPedestalData.OFFSETS.size(), BlissPedestalData.ACTIVATE.size(),
+                "Every pedestal offset must have an ACTIVATE block state");
+        assertEquals(BlissPedestalData.OFFSETS.size(), BlissPedestalData.DEACTIVATE.size(),
+                "Every pedestal offset must have a DEACTIVATE block state");
+        for (String key : BlissPedestalData.OFFSETS.keySet()) {
+            assertTrue(BlissPedestalData.ACTIVATE.containsKey(key),
+                    "Missing ACTIVATE block for " + key);
+            assertTrue(BlissPedestalData.DEACTIVATE.containsKey(key),
+                    "Missing DEACTIVATE block for " + key);
+        }
+        assertEquals("smooth_quartz_slab", BlissPedestalData.ACTIVATE.get("PedestalSlabs::1"));
+        assertEquals("polished_blackstone_slab", BlissPedestalData.DEACTIVATE.get("PedestalSlabs::28"));
+        assertEquals("blackstone_stairs[facing=west]", BlissPedestalData.DEACTIVATE.get("stairs.east1"));
+    }
+
+    @Test
+    void pedestalHelpersHandleBlockMatchingRevivingFlagAndEnergyLabels() {
+        Location fractional = new Location(null, 100.99, 64.0, -50.01);
+        Location centered = new Location(null, 100.5, 64.5, -50.5);
+        Location adjacent = new Location(null, 101.5, 64.5, -50.5);
+        assertTrue(RevivalFeature.sameBlock(fractional, centered));
+        assertFalse(RevivalFeature.sameBlock(fractional, adjacent));
+        assertFalse(RevivalFeature.sameBlock(fractional, null));
+
+        // -Reviving null or Boolean.FALSE must report inactive; player name reports active
+        assertFalse(RevivalFeature.isRevivingActive());
+        Vars.setTemp("-Reviving", false);
+        assertFalse(RevivalFeature.isRevivingActive());
+        Vars.setTemp("-Reviving", "");
+        assertFalse(RevivalFeature.isRevivingActive());
+        Vars.setTemp("-Reviving", "ShadowGamerIND_");
+        assertTrue(RevivalFeature.isRevivingActive());
+
+        assertTrue(RevivalFeature.energyStateName(5).contains("Pristine"));
+        assertTrue(RevivalFeature.energyStateName(1).contains("Ruined"));
+        assertTrue(RevivalFeature.energyStateName(0).contains("Broken"));
     }
 }
