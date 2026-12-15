@@ -425,10 +425,15 @@ class BlissCoreUnitTest {
     }
 
     @Test
-    void mythicalBlockPlaceGuardHandlesNullAndNonItemWallMaterialsSafely() {
+    void mythicalBlockPlaceGuardHandlesNullSafelyWithoutConstructingBlockItemStacks() throws Exception {
         assertFalse(FunctionsFeature.shouldCancelMythicalPlace(null));
-        // Confirm why new ItemStack(event.getBlock().getType()) crashed on Paper 1.21.11
-        assertFalse(org.bukkit.Material.PLAYER_WALL_HEAD.isItem());
-        assertFalse(org.bukkit.Material.WALL_TORCH.isItem());
+        // Ensure onBlockPlace no longer constructs new ItemStack(event.getBlock().getType()),
+        // which threw IllegalArgumentException on Paper 1.21.11 for non-item blocks like PLAYER_WALL_HEAD.
+        java.nio.file.Path src = java.nio.file.Path.of(
+                "src/main/java/com/blissmp/features/FunctionsFeature.java");
+        String code = java.nio.file.Files.readString(src, StandardCharsets.UTF_8);
+        assertFalse(code.contains("new ItemStack(event.getBlock().getType())"),
+                "FunctionsFeature must inspect event.getItemInHand() instead of new ItemStack(block.getType())");
+        assertTrue(code.contains("event.getItemInHand()"));
     }
 }
