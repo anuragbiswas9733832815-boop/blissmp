@@ -253,6 +253,7 @@ public final class HonoredControlRoom {
         }
 
         loadWorld();
+        repairControlRoomLocations(hoWorld());
         rebuildAll();
 
         this.listener = new ControlRoomListener();
@@ -2055,12 +2056,40 @@ public final class HonoredControlRoom {
         }
     }
 
+    /** Rebinds {@code loc} to {@code fallbackWorld} when its world is null. */
+    public static Location bindWorldIfMissing(Location loc, World fallbackWorld) {
+        if (loc == null) {
+            return null;
+        }
+        if (loc.getWorld() != null || fallbackWorld == null) {
+            return loc;
+        }
+        return new Location(fallbackWorld, loc.getX(), loc.getY(), loc.getZ(),
+                loc.getYaw(), loc.getPitch());
+    }
+
+    /** Repairs any previously-persisted Control Room locations whose world was null. */
+    private void repairControlRoomLocations(World w) {
+        if (w == null) {
+            return;
+        }
+        for (String key : List.of("ho::cr::arrival", "ho::cr::enchants",
+                "ho::cr::potions", "ho::cr::border", "ho::cr::armor",
+                "ho::cr::abilities", "ho::cr::shrine::loc")) {
+            Location loc = Vars.getLocation(key);
+            if (loc != null && loc.getWorld() == null) {
+                Vars.set(key, bindWorldIfMissing(loc, w));
+            }
+        }
+    }
+
     String buildRoom() {
         loadWorld();
         World w = hoWorld();
         if (w == null) {
             return "failed (world could not be loaded)";
         }
+        repairControlRoomLocations(w);
         String source = null;
         File pluginNbt = new File(plugin.getDataFolder(), "controlroom.nbt");
         File legacyNbt = new File("plugins/Skript/controlroom.nbt");
@@ -2758,8 +2787,11 @@ public final class HonoredControlRoom {
                 Text.send(p, "&eControl Room location cleared.");
             }
             case "tp", "teleport" -> {
-                Location l = Vars.getLocation("ho::cr::arrival");
-                if (l == null) {
+                loadWorld();
+                World w = hoWorld();
+                repairControlRoomLocations(w);
+                Location l = bindWorldIfMissing(Vars.getLocation("ho::cr::arrival"), w);
+                if (l == null || l.getWorld() == null) {
                     Text.send(p, "&cThe Control Room location is not set &7(&f/blissdev assessment controlroom set&7).");
                     return;
                 }
@@ -2769,11 +2801,17 @@ public final class HonoredControlRoom {
             case "dimension", "world" -> {
                 loadWorld();
                 World w = hoWorld();
-                Location to = Vars.getLocation("ho::cr::arrival");
-                if (to == null) {
-                    to = new Location(w, 0.5, 73, 0.5);
+                if (w == null) {
+                    Text.send(p, "&cCould not load the &f" + WORLD_NAME + " &cdimension.");
+                    return;
                 }
-                if (w != null && to.clone().subtract(0, 1, 0).getBlock().getType().isAir()) {
+                repairControlRoomLocations(w);
+                Location to = bindWorldIfMissing(Vars.getLocation("ho::cr::arrival"), w);
+                if (to == null || to.getWorld() == null) {
+                    to = new Location(w, 0.5, 73, 0.5);
+                    Vars.set("ho::cr::arrival", to);
+                }
+                if (to.clone().subtract(0, 1, 0).getBlock().getType().isAir()) {
                     String src = buildRoom();
                     Text.send(p, "&aBuilt Control Room (&f" + src + "&a) before teleporting.");
                 }
