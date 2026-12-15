@@ -11,11 +11,14 @@ import org.bukkit.command.TabCompleter;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.Iterator;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Central command dispatcher. Every command declared in {@code plugin.yml} is bound
@@ -107,17 +110,39 @@ public final class CommandManager implements CommandExecutor, TabCompleter {
             return;
         }
         CommandMap commandMap = plugin.getServer().getCommandMap();
-        Map<String, Command> known = commandMap.getKnownCommands();
         for (NamespacedAliasCommand cmd : dynamicCommands) {
             cmd.unregister(commandMap);
-            Iterator<Map.Entry<String, Command>> it = known.entrySet().iterator();
-            while (it.hasNext()) {
-                if (it.next().getValue() == cmd) {
-                    it.remove();
-                }
+        }
+        removeOwnedCommands(commandMap.getKnownCommands(), dynamicCommands);
+        dynamicCommands.clear();
+    }
+
+    /**
+     * Removes any entries in {@code known} whose value is one of {@code owned}.
+     * Collects matching keys first and calls {@link Map#remove(Object)} instead of
+     * {@link java.util.Iterator#remove()}, because Paper 1.21's Brigadier-backed
+     * {@code KnownCommandMap} iterator does not support {@code remove()}.
+     */
+    public static void removeOwnedCommands(Map<String, Command> known,
+                                           Collection<? extends Command> owned) {
+        if (known == null || owned == null || owned.isEmpty()) {
+            return;
+        }
+        Set<Command> ownedSet = Collections.newSetFromMap(new IdentityHashMap<>());
+        ownedSet.addAll(owned);
+        List<String> keysToRemove = new ArrayList<>();
+        for (Map.Entry<String, Command> entry : known.entrySet()) {
+            if (ownedSet.contains(entry.getValue())) {
+                keysToRemove.add(entry.getKey());
             }
         }
-        dynamicCommands.clear();
+        for (String key : keysToRemove) {
+            try {
+                known.remove(key);
+            } catch (UnsupportedOperationException ex) {
+                break;
+            }
+        }
     }
 
     public boolean isRegistered(String name) {
