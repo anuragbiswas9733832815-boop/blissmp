@@ -54,7 +54,10 @@ public final class DiscordWebhook {
         /** Accepts {@code "#rrggbb"} like the original scripts. */
         public Embed color(String hex) {
             if (hex != null && hex.startsWith("#") && hex.length() == 7) {
-                this.color = (int) Long.parseLong(hex.substring(1), 16);
+                try {
+                    this.color = (int) Long.parseLong(hex.substring(1), 16);
+                } catch (NumberFormatException ignored) {
+                }
             }
             return this;
         }
@@ -143,6 +146,35 @@ public final class DiscordWebhook {
     }
 
     /**
+     * Parses and validates an HTTP(S) webhook URL, returning {@code null} for
+     * unset, placeholder (e.g. {@code "Your Discord Webhook Url"}), or malformed
+     * values so gameplay commands never fail when Discord webhooks are unconfigured.
+     */
+    public static URI parseWebhookUri(String webhookUrl) {
+        if (webhookUrl == null) {
+            return null;
+        }
+        String trimmed = webhookUrl.trim();
+        if (trimmed.isEmpty() || trimmed.contains("%{-webhook}%")) {
+            return null;
+        }
+        try {
+            URI uri = URI.create(trimmed);
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (scheme == null || host == null || host.isBlank()) {
+                return null;
+            }
+            if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) {
+                return null;
+            }
+            return uri;
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    /**
      * Posts a webhook message ({@code create a new webhook message:}).
      *
      * @param content    {@code message:} value (may be {@code null})
@@ -152,9 +184,9 @@ public final class DiscordWebhook {
      */
     public static void sendAsync(String webhookUrl, String content, String username,
                                  String avatarUrl, Embed embed) {
-        if (webhookUrl == null || webhookUrl.isBlank()
-                || webhookUrl.contains("%{-webhook}%")) {
-            // Unset webhook variable — the original addon silently failed too.
+        URI uri = parseWebhookUri(webhookUrl);
+        if (uri == null) {
+            // Unset, placeholder, or invalid webhook URL — skip silently like the original addon.
             return;
         }
         StringBuilder json = new StringBuilder("{");
@@ -168,17 +200,21 @@ public final class DiscordWebhook {
         }
         json.append('}');
 
-        HttpRequest request = HttpRequest.newBuilder(URI.create(webhookUrl))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(
-                        json.toString(), StandardCharsets.UTF_8))
-                .build();
-        CompletableFuture<HttpResponse<String>> future = CLIENT.sendAsync(request,
-                HttpResponse.BodyHandlers.ofString());
-        future.exceptionally(ex -> {
-            System.err.println("[BlissMP] Discord webhook failed: " + ex.getMessage());
-            return null;
-        });
+        try {
+            HttpRequest request = HttpRequest.newBuilder(uri)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(
+                            json.toString(), StandardCharsets.UTF_8))
+                    .build();
+            CompletableFuture<HttpResponse<String>> future = CLIENT.sendAsync(request,
+                    HttpResponse.BodyHandlers.ofString());
+            future.exceptionally(ex -> {
+                System.err.println("[BlissMP] Discord webhook failed: " + ex.getMessage());
+                return null;
+            });
+        } catch (Exception ex) {
+            System.err.println("[BlissMP] Discord webhook skipped: " + ex.getMessage());
+        }
     }
 
     /** Builds an embed with no fields — convenience for simple payloads. */

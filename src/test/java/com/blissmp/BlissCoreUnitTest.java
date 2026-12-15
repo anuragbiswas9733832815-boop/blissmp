@@ -2,6 +2,7 @@ package com.blissmp;
 
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.BlissCommands;
+import com.blissmp.integrations.DiscordWebhook;
 import com.blissmp.managers.Vars;
 import com.blissmp.storage.VariableDatabase;
 import com.blissmp.utils.Bliss;
@@ -321,5 +322,22 @@ class BlissCoreUnitTest {
         assertEquals(Color.class, Particle.FLASH.getDataType());
         assertEquals(Void.class, Particle.FLAME.getDataType());
         assertEquals(Void.class, Particle.END_ROD.getDataType());
+    }
+
+    @Test
+    void discordWebhookSkipsPlaceholderAndInvalidUrlsSafely() {
+        assertNull(DiscordWebhook.parseWebhookUri(null));
+        assertNull(DiscordWebhook.parseWebhookUri(""));
+        assertNull(DiscordWebhook.parseWebhookUri("   "));
+        assertNull(DiscordWebhook.parseWebhookUri("Your Discord Webhook Url"));
+        assertNull(DiscordWebhook.parseWebhookUri("%{-webhook}%"));
+        assertNull(DiscordWebhook.parseWebhookUri("ftp://discord.com/api/webhooks/1/2"));
+        assertNull(DiscordWebhook.parseWebhookUri("https:///missing-host"));
+
+        assertNotNull(DiscordWebhook.parseWebhookUri(
+                "https://discord.com/api/webhooks/123456789/abcdef"));
+        assertDoesNotThrow(() -> DiscordWebhook.sendAsync(
+                "Your Discord Webhook Url", "@everyone", "Bot", null,
+                DiscordWebhook.embed().title("Test").color("#d6008f").build()));
     }
 }
