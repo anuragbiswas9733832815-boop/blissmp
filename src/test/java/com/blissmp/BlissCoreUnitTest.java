@@ -3,6 +3,7 @@ package com.blissmp;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.BlissCommands;
 import com.blissmp.features.BlissPedestalData;
+import com.blissmp.features.FunctionsFeature;
 import com.blissmp.features.events.RevivalFeature;
 import com.blissmp.features.gems.astra.AstraFeature;
 import com.blissmp.features.mythical.PrismaticFeature;
@@ -421,5 +422,13 @@ class BlissCoreUnitTest {
         Vars.setTemp("-Disabled::" + id, 5);
         AstraFeature.clearDisabled(id);
         assertEquals(0, Vars.getTempInt("-Disabled::" + id, -1));
+    }
+
+    @Test
+    void mythicalBlockPlaceGuardHandlesNullAndNonItemWallMaterialsSafely() {
+        assertFalse(FunctionsFeature.shouldCancelMythicalPlace(null));
+        // Confirm why new ItemStack(event.getBlock().getType()) crashed on Paper 1.21.11
+        assertFalse(org.bukkit.Material.PLAYER_WALL_HEAD.isItem());
+        assertFalse(org.bukkit.Material.WALL_TORCH.isItem());
     }
 }
