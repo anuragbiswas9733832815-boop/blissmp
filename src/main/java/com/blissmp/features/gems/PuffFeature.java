@@ -341,7 +341,7 @@ public final class PuffFeature implements Feature {
                     if (stepIndex[0] >= steps) {
                         task[0].cancel();
                         for (BlockDisplay display : ents) {
-                            if (display.isValid()) {
+                            if (display != null && display.isValid()) {
                                 display.remove();
                             }
                         }
@@ -349,16 +349,9 @@ public final class PuffFeature implements Feature {
                     }
                     stepIndex[0]++;
                     t[0] += waveSpeed;
-                    // Skript: loop-value-2 = inner index (1-based), so the
-                    // first pass resolves ents::(-1) and is skipped.
-                    for (int v = 1; v <= i[0]; v++) {
-                        int inner = v;
-                        int idx = inner - 2;
-                        if (idx < 0 || idx >= ents.size()) {
-                            continue;
-                        }
+                    for (int idx = 0; idx < ents.size(); idx++) {
                         BlockDisplay be = ents.get(idx);
-                        if (be == null) {
+                        if (be == null || !be.isValid()) {
                             continue;
                         }
                         double d = dst.get(idx);

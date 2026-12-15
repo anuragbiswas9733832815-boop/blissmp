@@ -8,7 +8,9 @@ import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Particle;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
@@ -311,5 +313,13 @@ class BlissCoreUnitTest {
         // Also tolerate a completely unmodifiable map without throwing
         Map<String, Command> unmodifiable = Collections.unmodifiableMap(Map.of("astra:dagger", owned));
         assertDoesNotThrow(() -> CommandManager.removeOwnedCommands(unmodifiable, List.of(owned)));
+    }
+
+    @Test
+    void paper12111ParticlesRequireExpectedDataTypes() {
+        assertEquals(Float.class, Particle.DRAGON_BREATH.getDataType());
+        assertEquals(Color.class, Particle.FLASH.getDataType());
+        assertEquals(Void.class, Particle.FLAME.getDataType());
+        assertEquals(Void.class, Particle.END_ROD.getDataType());
     }
 }

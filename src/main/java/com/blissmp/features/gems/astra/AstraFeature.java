@@ -1217,13 +1217,12 @@ public final class AstraFeature implements Feature {
                     as.setInvulnerable(true);
                     as.addScoreboardTag(player.getName() + "dag" + index);
                     as.addScoreboardTag("astra_phantom_dagger_display");
+                    as.addDisabledSlots(EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                            EquipmentSlot.LEGS, EquipmentSlot.FEET,
+                            EquipmentSlot.HAND, EquipmentSlot.OFF_HAND);
                     EntityEquipment eq = as.getEquipment();
                     if (eq != null) {
                         eq.setHelmet(helmet);
-                        eq.setHelmetDropChance(0f);
-                        eq.setChestplateDropChance(0f);
-                        eq.setLeggingsDropChance(0f);
-                        eq.setBootsDropChance(0f);
                     }
                 });
         Vars.setTemp("-Dagger" + index + "::" + player.getUniqueId(), stand);

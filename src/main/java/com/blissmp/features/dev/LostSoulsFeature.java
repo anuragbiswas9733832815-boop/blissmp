@@ -854,7 +854,7 @@ public class LostSoulsFeature implements Feature {
         else w = soulLoc.getWorld();
         switch (w.getEnvironment()) {
             case NETHER -> w.spawnParticle(Particle.FLAME, tip, 1, 0, 0, 0, 0);
-            case THE_END -> w.spawnParticle(Particle.DRAGON_BREATH, tip, 1, 0, 0, 0, 0);
+            case THE_END -> w.spawnParticle(Particle.DRAGON_BREATH, tip, 1, 0, 0, 0, 0, 1.0f);
             default -> w.spawnParticle(Particle.END_ROD, tip, 1, 0, 0, 0, 0);
         }
     }
