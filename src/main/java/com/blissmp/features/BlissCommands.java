@@ -900,6 +900,10 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         }
         switch (a2.toLowerCase(Locale.ROOT)) {
             case "set" -> {
+                if (player == null) {
+                    send(sender, "&cOnly players can set the pedestal location.");
+                    return true;
+                }
                 Location below = player.getLocation().clone().subtract(0, 1, 0);
                 Vars.set("PedestalLoc", below);
                 // Skript: wait 10 ticks, then derive the layout.
