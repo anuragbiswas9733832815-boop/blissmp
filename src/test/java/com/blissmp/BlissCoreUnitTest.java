@@ -4,6 +4,7 @@ import com.blissmp.commands.CommandManager;
 import com.blissmp.features.BlissCommands;
 import com.blissmp.features.BlissPedestalData;
 import com.blissmp.features.events.RevivalFeature;
+import com.blissmp.features.gems.astra.AstraFeature;
 import com.blissmp.features.mythical.PrismaticFeature;
 import com.blissmp.integrations.DiscordWebhook;
 import com.blissmp.managers.Vars;
@@ -37,6 +38,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -400,5 +402,24 @@ class BlissCoreUnitTest {
         assertTrue(RevivalFeature.energyStateName(5).contains("Pristine"));
         assertTrue(RevivalFeature.energyStateName(1).contains("Ruined"));
         assertTrue(RevivalFeature.energyStateName(0).contains("Broken"));
+    }
+
+    @Test
+    void disabledCountdownClearsStuckPedestalTimers() {
+        UUID id = UUID.randomUUID();
+        // Simulate a feature setting -Disabled::<uuid> directly without -AstraDisabledPlayers
+        Vars.setTemp("-Disabled::" + id, 5);
+        assertEquals(4, AstraFeature.decrementDisabled(id));
+        assertEquals(3, AstraFeature.decrementDisabled(id));
+        assertEquals(2, AstraFeature.decrementDisabled(id));
+        assertEquals(1, AstraFeature.decrementDisabled(id));
+        assertEquals(0, AstraFeature.decrementDisabled(id));
+        assertEquals(0, AstraFeature.decrementDisabled(id));
+        assertEquals(0, Vars.getTempInt("-Disabled::" + id, -1));
+
+        // Immediate clear on cutscene completion
+        Vars.setTemp("-Disabled::" + id, 5);
+        AstraFeature.clearDisabled(id);
+        assertEquals(0, Vars.getTempInt("-Disabled::" + id, -1));
     }
 }

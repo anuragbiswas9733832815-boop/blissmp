@@ -320,52 +320,59 @@ public final class AstraFeature implements Feature {
     // Disabled timer
     // ------------------------------------------------------------------
 
+    /** Clears any active {@code -Disabled::*} timer for {@code uuid}. */
+    public static void clearDisabled(UUID uuid) {
+        if (uuid == null) {
+            return;
+        }
+        Vars.setTemp("-Disabled::" + uuid, 0);
+    }
+
+    /**
+     * Decrements {@code -Disabled::<uuid>} by 1 second (clamped at 0) and
+     * returns the remaining seconds.
+     */
+    public static int decrementDisabled(UUID uuid) {
+        if (uuid == null) {
+            return 0;
+        }
+        Object raw = Vars.getTemp("-Disabled::" + uuid);
+        if (raw instanceof Number n) {
+            int next = Math.max(0, (int) Math.floor(n.doubleValue()) - 1);
+            Vars.setTemp("-Disabled::" + uuid, next);
+            return next;
+        }
+        Vars.setTemp("-Disabled::" + uuid, 0);
+        return 0;
+    }
+
     /** Skript {@code astraSetDisabled(target, duration)}. */
     public static void astraSetDisabled(Entity target, int duration) {
         if (target == null) {
             return;
         }
         UUID targetUuid = target.getUniqueId();
-        Vars.setTemp("-Disabled::" + targetUuid, duration);
-        if (target instanceof Player player && player.isOnline()) {
+        Vars.setTemp("-Disabled::" + targetUuid, Math.max(0, duration));
+        if (duration > 0 && target instanceof Player player && player.isOnline()) {
             addUniqueToTempList("-AstraDisabledPlayers::*", player);
         }
     }
 
     private void disabledTick() {
-        List<Object> list = Vars.getTempList("-AstraDisabledPlayers::*");
-        if (list == null || list.isEmpty()) {
-            return;
-        }
-        boolean modified = false;
-        List<Object> remaining = new ArrayList<>(list.size());
-        for (Object obj : list) {
-            if (!(obj instanceof Player p) || !p.isOnline()) {
-                modified = true;
-                continue;
-            }
+        // Scan every online player so any feature setting -Disabled::<uuid>
+        // (Astra, Revival pedestal, Spawn-Disable, NemAstra) always counts down
+        // cleanly to 0 instead of freezing on the action bar.
+        List<Object> stillDisabled = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
             UUID uuid = p.getUniqueId();
             Object raw = Vars.getTemp("-Disabled::" + uuid);
-            if (raw instanceof Number n) {
-                double val = n.doubleValue();
-                if (val > 0) {
-                    val -= 1;
-                    Vars.setTemp("-Disabled::" + uuid, (int) Math.max(0, val));
+            if (raw instanceof Number n && n.doubleValue() > 0) {
+                if (decrementDisabled(uuid) > 0) {
+                    stillDisabled.add(p);
                 }
-                if (val <= 0) {
-                    Vars.setTemp("-Disabled::" + uuid, 0);
-                    modified = true;
-                } else {
-                    remaining.add(p);
-                }
-            } else {
-                Vars.setTemp("-Disabled::" + uuid, 0);
-                modified = true;
             }
         }
-        if (modified) {
-            Vars.setTemp("-AstraDisabledPlayers::*", remaining);
-        }
+        Vars.setTemp("-AstraDisabledPlayers::*", stillDisabled);
     }
 
     // ------------------------------------------------------------------
