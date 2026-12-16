@@ -1444,8 +1444,10 @@ public class ProgFeature implements Feature {
                     Vars.set("Prog4", false);
                     Vars.set("Prog5", false);
                     Vars.set("SmpStarted", true);
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "recipe upgrader ON");
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "recipe trader ON");
+                    com.blissmp.features.RecipesFeature.executeCommand(
+                            Bukkit.getConsoleSender(), "upgrader", "ON");
+                    com.blissmp.features.RecipesFeature.executeCommand(
+                            Bukkit.getConsoleSender(), "trader", "ON");
                     ceremony("&5&lPhase 3", "<##EB2ED8>The Next journey",
                             "worldborder set 6000 500");
                 }
@@ -1456,8 +1458,10 @@ public class ProgFeature implements Feature {
                     Vars.set("Prog4", true);
                     Vars.set("Prog5", false);
                     Vars.set("SmpStarted", true);
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "recipe upgrader ON");
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "recipe trader ON");
+                    com.blissmp.features.RecipesFeature.executeCommand(
+                            Bukkit.getConsoleSender(), "upgrader", "ON");
+                    com.blissmp.features.RecipesFeature.executeCommand(
+                            Bukkit.getConsoleSender(), "trader", "ON");
                     ceremony("&a&lPhase 4", "<##7cdaa0>Village and Pillage",
                             "worldborder set 16000 300");
                 }

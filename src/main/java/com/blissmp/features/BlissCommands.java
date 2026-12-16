@@ -857,8 +857,8 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 Vars.set("Villagers", false);
                 Vars.set("Pearls", false);
                 Vars.set("SmpStarted", true);
-                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "recipe upgrader ON");
-                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "recipe trader ON");
+                RecipesFeature.executeCommand(Bukkit.getConsoleSender(), "upgrader", "ON");
+                RecipesFeature.executeCommand(Bukkit.getConsoleSender(), "trader", "ON");
                 phaseCeremony("&5&lPhase 3", "<##EB2ED8>The Next Level",
                         "worldborder set 12000 300");
             }
@@ -872,8 +872,8 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 Vars.set("Gaps", true);
                 Vars.set("Villagers", true);
                 Vars.set("Pearls", false);
-                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "recipe upgrader ON");
-                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "recipe trader ON");
+                RecipesFeature.executeCommand(Bukkit.getConsoleSender(), "upgrader", "ON");
+                RecipesFeature.executeCommand(Bukkit.getConsoleSender(), "trader", "ON");
                 phaseCeremony("&a&lPhase 4", "<##7cdaa0>Village and Pillage",
                         "worldborder set 16000 300");
             }

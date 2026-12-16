@@ -1026,12 +1026,15 @@ public final class BlissDevFeature implements Feature {
     }
 
     private static void handleRecipe(CommandSender sender, String a1, String a2) {
-        if (a1 == null || a2 == null || (!"ON".equalsIgnoreCase(a2) && !"OFF".equalsIgnoreCase(a2))) {
-            Text.send(sender, "&cUsage: &7/blissdev recipe <upgrader|trader|repair|restoration> <ON|OFF>");
+        if (a1 == null || "status".equalsIgnoreCase(a1) || "list".equalsIgnoreCase(a1)) {
+            com.blissmp.features.RecipesFeature.executeCommand(sender);
             return;
         }
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                "recipe " + a1.toLowerCase(Locale.ROOT) + " " + a2.toUpperCase(Locale.ROOT));
+        if (a2 == null) {
+            Text.send(sender, "&cUsage: &7/blissdev recipe <upgrader|trader|repair|restoration|all|status> <ON|OFF>");
+            return;
+        }
+        com.blissmp.features.RecipesFeature.executeCommand(sender, a1, a2);
     }
 
     private static void handleSetTier(Player player, String a1, String a2) {

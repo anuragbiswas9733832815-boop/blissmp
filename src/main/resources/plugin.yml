@@ -206,8 +206,11 @@ commands:
       - menu
   recipe:
     description: Toggle Bliss crafting recipes on or off.
-    usage: /recipe <upgrader|trader|repair|restoration> <ON|OFF>
+    usage: /recipe <upgrader|trader|repair|restoration|all|status> [ON|OFF]
     permission: op
+    aliases:
+      - blissrecipe
+      - brecipe
   bliss:
     description: Main Bliss administration command.
     usage: /bliss <subcommand>

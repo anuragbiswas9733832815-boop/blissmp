@@ -565,4 +565,27 @@ class BlissCoreUnitTest {
         assertFalse(Vars.hasTempChildren("-bcfg::abils::astra::"));
         assertEquals("stay", Vars.getTemp("-other::keep"));
     }
+
+    @Test
+    void recipeCommandParsesTargetsTogglesAndVanillaSubcommands() {
+        assertEquals("upgrader", com.blissmp.features.RecipesFeature.parseTarget("upgrader"));
+        assertEquals("trader", com.blissmp.features.RecipesFeature.parseTarget("TRADER"));
+        assertEquals("repair", com.blissmp.features.RecipesFeature.parseTarget("repair"));
+        assertEquals("repair", com.blissmp.features.RecipesFeature.parseTarget("repairkit"));
+        assertEquals("restoration", com.blissmp.features.RecipesFeature.parseTarget("restoration"));
+        assertEquals("restoration", com.blissmp.features.RecipesFeature.parseTarget("revive"));
+        assertEquals("all", com.blissmp.features.RecipesFeature.parseTarget("all"));
+        assertEquals("status", com.blissmp.features.RecipesFeature.parseTarget("status"));
+        assertNull(com.blissmp.features.RecipesFeature.parseTarget("unknown"));
+
+        assertEquals(Boolean.TRUE, com.blissmp.features.RecipesFeature.parseToggle("ON"));
+        assertEquals(Boolean.TRUE, com.blissmp.features.RecipesFeature.parseToggle("enable"));
+        assertEquals(Boolean.FALSE, com.blissmp.features.RecipesFeature.parseToggle("off"));
+        assertEquals(Boolean.FALSE, com.blissmp.features.RecipesFeature.parseToggle("false"));
+        assertNull(com.blissmp.features.RecipesFeature.parseToggle("maybe"));
+
+        assertTrue(com.blissmp.features.RecipesFeature.isVanillaRecipeSubcommand("give"));
+        assertTrue(com.blissmp.features.RecipesFeature.isVanillaRecipeSubcommand("TAKE"));
+        assertFalse(com.blissmp.features.RecipesFeature.isVanillaRecipeSubcommand("upgrader"));
+    }
 }
