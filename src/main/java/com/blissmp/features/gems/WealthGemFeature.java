@@ -1064,7 +1064,7 @@ public class WealthGemFeature implements Feature {
         wealthAmpTrack(p);
         for (int slot = 0; slot < p.getInventory().getSize(); slot++) {
             ItemStack loopItem = p.getInventory().getItem(slot);
-            if (loopItem == null) loopItem = new ItemStack(Material.AIR);
+            if (loopItem == null || loopItem.getType().isAir()) continue;
             String tagId = wealthAmpTagId(loopItem);
             if (!tagId.isEmpty()) {
                 if (!wealthAmpOwnerId(loopItem).equals(pUUID.toString())) {
@@ -1073,11 +1073,8 @@ public class WealthGemFeature implements Feature {
                     loopItem = wealthAmpRestoreItem(loopItem, false);
                 }
                 p.getInventory().setItem(slot, loopItem);
-            } else {
-                loopItem = wealthAmpRestoreItem(loopItem, false);
-                p.getInventory().setItem(slot, loopItem);
             }
-            if (loopItem.getType() == Material.AIR || loopItem.getEnchantments().isEmpty()) continue;
+            if (loopItem.getType().isAir() || loopItem.getEnchantments().isEmpty()) continue;
             String id = wealthAmpTagId(loopItem);
             if (!id.isEmpty()) {
                 Vars.setTemp("wealthAmp::expires::" + id, exp);
@@ -1144,13 +1141,15 @@ public class WealthGemFeature implements Feature {
             upgrade(it, Enchantment.RIPTIDE, 3, 4);
             upgrade(it, Enchantment.CHANNELING, 1, 2);
             upgrade(it, Enchantment.PIERCING, 4, 5);
+            p.getInventory().setItem(slot, it);
             Vars.set("wealthAmp::applied::" + ampId, true);
         }
     }
 
     static void upgrade(ItemStack it, Enchantment e, int from, int to) {
+        if (it == null || e == null || to <= 0) return;
         if (it.containsEnchantment(e) && it.getEnchantmentLevel(e) == from) {
-            it.addEnchantment(e, to);
+            it.addUnsafeEnchantment(e, to);
         }
     }
 
@@ -1263,7 +1262,8 @@ public class WealthGemFeature implements Feature {
 
     /** Skript: `if i is enchanted with X: enchant i with X N` (any-level gate). */
     static void setIfPresent(ItemStack i, Enchantment e, int lvl) {
-        if (i.containsEnchantment(e)) i.addEnchantment(e, lvl);
+        if (i == null || e == null || lvl <= 0) return;
+        if (i.containsEnchantment(e)) i.addUnsafeEnchantment(e, lvl);
     }
 
     /** WealthAmpSweepPlayer */
