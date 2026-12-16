@@ -211,26 +211,28 @@ public final class PuffFeature implements Feature {
                             && energyOf(gem) != 0
                             && Bliss.canUsePower("DoubleJump::"
                             + player.getUniqueId())) {
-                        player.setAllowFlight(true);
+                        if (!player.getAllowFlight()) {
+                            player.setAllowFlight(true);
+                        }
                         Vars.setTemp("-dj::" + player.getUniqueId(), true);
                     }
                 } else if (player.isOnGround() && isTrue(Vars.getTemp(
                         "-dj::" + player.getUniqueId()))) {
                     Vars.deleteTemp("-dj::" + player.getUniqueId());
-                    player.setFlying(false);
-                    player.setAllowFlight(false);
+                    if (player.isFlying()) player.setFlying(false);
+                    if (player.getAllowFlight()) player.setAllowFlight(false);
                 }
             } else if (isTrue(Vars.getTemp(
                     "-dj::" + player.getUniqueId()))) {
                 Vars.deleteTemp("-dj::" + player.getUniqueId());
-                player.setFlying(false);
-                player.setAllowFlight(false);
+                if (player.isFlying()) player.setFlying(false);
+                if (player.getAllowFlight()) player.setAllowFlight(false);
             }
         } else if (player.getGameMode() == GameMode.SURVIVAL
                 && isTrue(Vars.getTemp("-dj::" + player.getUniqueId()))) {
             Vars.deleteTemp("-dj::" + player.getUniqueId());
-            player.setFlying(false);
-            player.setAllowFlight(false);
+            if (player.isFlying()) player.setFlying(false);
+            if (player.getAllowFlight()) player.setAllowFlight(false);
         }
     }
 
