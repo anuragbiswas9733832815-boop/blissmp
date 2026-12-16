@@ -249,11 +249,15 @@ public final class SkyFeature implements Feature {
                 Text.send(sender, PREFIX + " &conly 1-9");
                 return true;
             }
-            if (args.length >= 3 && !args[2].matches("-?\\d+")) {
-                Text.send(sender, "usage: /sky <1-9|off> [player|all] [0-9]");
-                return true;
+            int v = 0;
+            if (args.length >= 3) {
+                try {
+                    v = Integer.parseInt(args[2]);
+                } catch (NumberFormatException ex) {
+                    Text.send(sender, PREFIX + " &cvariant goes from 0 to 9");
+                    return true;
+                }
             }
-            int v = args.length >= 3 ? Integer.parseInt(args[2]) : 0;
             if (v < 0 || v > 9) {
                 Text.send(sender, PREFIX + " &cvariant goes from 0 to 9");
                 return true;

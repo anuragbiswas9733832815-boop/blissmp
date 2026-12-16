@@ -539,10 +539,20 @@ public final class Bliss {
         if (active == null || active.getType() != Material.SHIELD) {
             return false;
         }
-        Vector look = victim.getLocation().getDirection().normalize();
-        Vector toAttacker = attacker.getLocation().toVector()
-                .subtract(victim.getLocation().toVector()).normalize();
-        double dot = look.dot(toAttacker);
+        Location victimLoc = victim.getLocation();
+        Location attackerLoc = attacker.getLocation();
+        if (victimLoc.getWorld() == null
+                || !victimLoc.getWorld().equals(attackerLoc.getWorld())) {
+            return false;
+        }
+        Vector look = victimLoc.getDirection();
+        if (look.lengthSquared() < 1e-9) {
+            return false;
+        }
+        Vector diff = attackerLoc.toVector().subtract(victimLoc.toVector());
+        double dot = diff.lengthSquared() < 1e-9
+                ? 1.0
+                : look.normalize().dot(diff.normalize());
         if (dot >= Math.cos(Math.toRadians(angle))) {
             victim.playSound(net.kyori.adventure.sound.Sound.sound(
                     net.kyori.adventure.key.Key.key("item.shield.block"),

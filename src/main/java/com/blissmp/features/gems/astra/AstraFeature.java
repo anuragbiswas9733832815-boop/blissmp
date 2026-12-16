@@ -97,6 +97,7 @@ public final class AstraFeature implements Feature {
             new Particle.DustOptions(Color.fromRGB(160, 31, 255), 1f);
 
     private BlissMP plugin;
+    private Listener listener;
     private final List<BukkitTask> tasks = new ArrayList<>();
 
     @Override
@@ -109,9 +110,10 @@ public final class AstraFeature implements Feature {
         this.plugin = plugin;
         onLoadSetup();
 
-        AstraListener listener = new AstraListener();
-        plugin.getServer().getPluginManager().registerEvents(listener, plugin);
-        registerCitizensLeftClickListener(plugin, listener);
+        AstraListener astraListener = new AstraListener();
+        this.listener = astraListener;
+        plugin.getServer().getPluginManager().registerEvents(astraListener, plugin);
+        registerCitizensLeftClickListener(plugin, astraListener);
 
         plugin.getCommands().register(this::daggerCooldownCommand,
                 "daggercooldown");
@@ -138,6 +140,10 @@ public final class AstraFeature implements Feature {
 
     @Override
     public void disable() {
+        if (listener != null) {
+            org.bukkit.event.HandlerList.unregisterAll(listener);
+            listener = null;
+        }
         for (BukkitTask task : tasks) {
             task.cancel();
         }

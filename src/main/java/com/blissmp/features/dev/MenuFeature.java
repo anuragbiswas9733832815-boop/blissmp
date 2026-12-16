@@ -220,7 +220,7 @@ public final class MenuFeature implements Feature {
 
     private static void setIfPresent(Inventory gui, int slot, ItemStack item) {
         if (item != null) {
-            gui.setItem(slot, item);
+            gui.setItem(slot, item.clone());
         }
     }
 

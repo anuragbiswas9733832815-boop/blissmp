@@ -111,6 +111,9 @@ public final class DeathSystemFeature implements Feature {
     private static void dropEnergyBottle(Player victim) {
         Object bottle = Vars.getTemp(
                 "energyitem::" + victim.getUniqueId() + "::60");
+        if (!(bottle instanceof ItemStack)) {
+            bottle = Vars.getTemp("energyitem::none::60");
+        }
         if (bottle instanceof ItemStack item) {
             victim.getWorld().dropItemNaturally(victim.getLocation(), item.clone());
         }

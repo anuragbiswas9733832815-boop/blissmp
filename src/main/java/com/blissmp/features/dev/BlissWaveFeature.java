@@ -541,7 +541,8 @@ public class BlissWaveFeature implements Feature {
             return out;
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p.getLocation().distance(center) <= ARENA_RADIUS && !bwIsBot(p)) {
+            if (p.getWorld().equals(center.getWorld())
+                    && p.getLocation().distance(center) <= ARENA_RADIUS && !bwIsBot(p)) {
                 out.add(p);
             }
         }
@@ -1312,13 +1313,14 @@ public class BlissWaveFeature implements Feature {
         if (total > 0) {
             barProgress((alive / (double) total) * 100);
         }
-        int wave = ((Number) tget("-BW::wave")).intValue();
+        int wave = (tget("-BW::wave") instanceof Number wn) ? wn.intValue() : 1;
         barTitle(TITLE + " &8» &fWave &d" + wave + "&7/&d" + MAX_WAVES + " &8• &c☠ &f"
                 + alive + "&7/&f" + total + " &7bots left");
         Object centerObj = tget("-BW::center");
-        if (centerObj instanceof Location center) {
+        if (centerObj instanceof Location center && center.getWorld() != null) {
             for (Player p : Bukkit.getOnlinePlayers()) {
-                if (p.getLocation().distance(center) <= ARENA_RADIUS && !bwIsBot(p)) {
+                if (p.getWorld().equals(center.getWorld())
+                        && p.getLocation().distance(center) <= ARENA_RADIUS && !bwIsBot(p)) {
                     barShow(p);
                 } else {
                     barHide(p);

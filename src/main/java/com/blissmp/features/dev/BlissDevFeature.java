@@ -991,8 +991,8 @@ public final class BlissDevFeature implements Feature {
             var attr = w.getAttribute(Attribute.MAX_HEALTH);
             if (attr != null) {
                 attr.setBaseValue(800.0); // Skript max health 400 hearts = 800 HP
+                w.setHealth(800.0);
             }
-            w.setHealth(800.0);
             w.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 30 * 60 * 20, 1));
             HonoredControlRoom.broadcast("&4The Wither Appeared");
             int[] step = {0};

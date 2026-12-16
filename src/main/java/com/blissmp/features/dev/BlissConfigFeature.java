@@ -193,7 +193,7 @@ public final class BlissConfigFeature implements Feature {
     }
 
     public static void bcfgSetup() {
-        Vars.deleteTemp("-bcfg::*");
+        Vars.deleteTempPrefix("-bcfg::");
         bcfgFontSetup();
         Vars.setTemp("-bcfg::prefix", PREFIX);
         Vars.setTemp("-bcfg::line", LINE);
@@ -2375,7 +2375,8 @@ public final class BlissConfigFeature implements Feature {
             }
             String u = player.getUniqueId().toString();
             Object guiObj = Vars.getTemp("-bhub::gui::" + u);
-            if (!(guiObj instanceof Inventory gui)) {
+            if (!(guiObj instanceof Inventory gui)
+                    || !gui.equals(event.getView().getTopInventory())) {
                 return;
             }
             event.setCancelled(true);
@@ -2401,6 +2402,18 @@ public final class BlissConfigFeature implements Feature {
             }
             player.playSound(player.getLocation(), "ui.button.click", 0.35f, 1.2f);
             bhubDo(player, act);
+        }
+
+        @EventHandler
+        public void onInventoryDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            Object guiObj = Vars.getTemp("-bhub::gui::" + player.getUniqueId());
+            if (guiObj instanceof Inventory gui
+                    && gui.equals(event.getView().getTopInventory())) {
+                event.setCancelled(true);
+            }
         }
 
         @EventHandler

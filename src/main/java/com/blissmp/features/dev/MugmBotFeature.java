@@ -465,6 +465,7 @@ public class MugmBotFeature implements Feature {
         if (target == null || !mugmValid(target)) { target = mugmTarget(); }
         Player t = target;
         if (t == null || !mugmValid(t)) return;
+        if (!t.getWorld().equals(bot.getWorld())) return;
         mugmFace(bot, t);
         Location b = bot.getLocation();
         double d = t.getLocation().distance(b);
@@ -513,11 +514,7 @@ public class MugmBotFeature implements Feature {
     private static void mgHit(Player p, double amt) {
         if (target == null) return;
         Location loc = target.getLocation().clone();
-        for (Player pl : Bukkit.getOnlinePlayers()) {
-            pl.getWorld().playSound(Sound.sound(
-                    net.kyori.adventure.key.Key.key("minecraft:entity.allay.hurt"),
-                    Sound.Source.MASTER, 1, 1), loc.getX(), loc.getY(), loc.getZ());
-        }
+        sound(loc.getWorld(), loc, "entity.allay.hurt", 1, 1);
         // HURT_DISPLAY entity type is unavailable in this API — flash a text marker instead
         TextDisplay hd = (TextDisplay) target.getWorld().spawnEntity(
                 target.getLocation().add(0, 1, 0), EntityType.TEXT_DISPLAY);
@@ -555,17 +552,26 @@ public class MugmBotFeature implements Feature {
         }
     }
 
+    private static Vector safeDir(Location from, Location to) {
+        Vector diff = to.toVector().subtract(from.toVector());
+        return diff.lengthSquared() > 1e-9 ? diff.normalize() : new Vector(0, 0, 1);
+    }
+
     private static void mgLine(Location b, Location t, String type) {
+        if (b == null || t == null || b.getWorld() == null || !b.getWorld().equals(t.getWorld())) {
+            return;
+        }
         double dist = b.distance(t);
+        if (dist <= 1e-6) return;
+        Vector step = safeDir(b, t);
         for (int i = 0; i < dist; i++) {
-            Location at = b.clone().add(t.toVector().subtract(b.toVector())
-                    .normalize().multiply(i));
+            Location at = b.clone().add(step.clone().multiply(i));
             at.getWorld().spawnParticle(Particle.SNOWFLAKE, at, 3, 0.05, 0.05, 0.05, 0);
         }
     }
 
     private static void mgPush(Location b, Location t) {
-        Vector dir = t.toVector().subtract(b.toVector()).normalize();
+        Vector dir = safeDir(b, t);
         Vector v = dir.multiply(1.5).add(new Vector(0, 0.25, 0));
         if (target != null) {
             target.setVelocity(v);
@@ -614,13 +620,9 @@ public class MugmBotFeature implements Feature {
 
     private static void mgDaggerFly(Location b, Player t, ItemDisplay dg) {
         if (t == null || dg == null || !dg.isValid()) return;
-        dg.setVelocity(t.getLocation().toVector().subtract(dg.getLocation().toVector())
-                .normalize().multiply(2).add(new Vector(0, 0.15, 0)));
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.getWorld().playSound(Sound.sound(
-                    net.kyori.adventure.key.Key.key("minecraft:item.trident.riptide_2"),
-                    Sound.Source.MASTER, 1, 1.5f), dg.getLocation().getX(), dg.getLocation().getY(), dg.getLocation().getZ());
-        }
+        dg.setVelocity(safeDir(dg.getLocation(), t.getLocation())
+                .multiply(2).add(new Vector(0, 0.15, 0)));
+        sound(dg.getWorld(), dg.getLocation(), "item.trident.riptide_2", 1f, 1.5f);
         new BukkitRunnable() {
             @Override public void run() {
                 if (dg.isValid()) dg.remove();
@@ -650,11 +652,7 @@ public class MugmBotFeature implements Feature {
                 if (f.isValid() && t != null) {
                     f.teleport(t.getLocation().add(0, 0.5, 0));
                     if (f.isOnGround()) {
-                        for (Player p : Bukkit.getOnlinePlayers()) {
-                            p.getWorld().playSound(Sound.sound(
-                                    net.kyori.adventure.key.Key.key("minecraft:block.stone.step"),
-                                    Sound.Source.MASTER, 1, 1), f.getLocation().getX(), f.getLocation().getY(), f.getLocation().getZ());
-                        }
+                        sound(f.getWorld(), f.getLocation(), "block.stone.step", 1f, 1f);
                         f.remove();
                     }
                 }
@@ -707,20 +705,15 @@ public class MugmBotFeature implements Feature {
     private static void mgBurst(Location b, Player t) {
         repeat(5, 1, i -> {
             later(5L * i, () -> {
-                if (target == null) return;
+                if (target == null || bot == null || !bot.isValid()) return;
                 Location bL = bot.getLocation();
                 bL.add(ThreadLocalRandom.current().nextDouble(-3, 3), 0,
                         ThreadLocalRandom.current().nextDouble(-3, 3));
                 sound(bL.getWorld(), bL, "entity.wither.shoot", 1, 1);
                 if (target != null) {
-                    Vector v = target.getLocation().toVector()
-                            .subtract(bL.toVector()).normalize().multiply(2);
+                    Vector v = safeDir(bL, target.getLocation()).multiply(2);
                     target.setVelocity(v);
-                    for (Player p : Bukkit.getOnlinePlayers()) {
-                        p.getWorld().playSound(Sound.sound(
-                                net.kyori.adventure.key.Key.key("minecraft:entity.evoker.cast_spell"),
-                                Sound.Source.MASTER, 1, 1), target.getLocation().getX(), target.getLocation().getY(), target.getLocation().getZ());
-                    }
+                    sound(target.getWorld(), target.getLocation(), "entity.evoker.cast_spell", 1f, 1f);
                 }
             });
         });
@@ -766,11 +759,7 @@ public class MugmBotFeature implements Feature {
         });
         mgCast(loc -> mgRing(loc, "red", 1, 5), 5000, "mgfireball");
         mgPopup("Fireball!");
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.getWorld().playSound(Sound.sound(
-                    net.kyori.adventure.key.Key.key("minecraft:entity.blaze.shoot"),
-                    Sound.Source.MASTER, 1, 1), b.getX(), b.getY(), b.getZ());
-        }
+        sound(b.getWorld(), b, "entity.blaze.shoot", 1f, 1f);
     }
 
     /** mg_dash — mugm.sk:510 */
@@ -822,7 +811,7 @@ public class MugmBotFeature implements Feature {
     private static void mgDrill(Location b, Player t) {
         mgCast(loc -> mgRing(loc, "smoke", 1, 10), 5000, "mgdrill");
         mgPopup("Drill!");
-        Vector dir = t.getLocation().toVector().subtract(b.toVector()).normalize();
+        Vector dir = safeDir(b, t.getLocation());
         Vector p = b.toVector().add(dir.clone().multiply(1.5));
         repeat(16, 1, i -> {
             Block block = p.toLocation(b.getWorld()).getBlock();
@@ -885,11 +874,7 @@ public class MugmBotFeature implements Feature {
                 if (w.isValid()) w.remove();
             }
         }.runTaskLater(plugin(), 30L);
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.getWorld().playSound(Sound.sound(
-                    net.kyori.adventure.key.Key.key("minecraft:entity.wither.spawn"),
-                    Sound.Source.MASTER, 1, 1), w.getLocation().getX(), w.getLocation().getY(), w.getLocation().getZ());
-        }
+        sound(w.getWorld(), w.getLocation(), "entity.wither.spawn", 1f, 1f);
     }
 
     /** mg_meteor — mugm.sk:643 */
@@ -900,15 +885,10 @@ public class MugmBotFeature implements Feature {
         Location loc = tnt.getLocation().add(
                 ThreadLocalRandom.current().nextDouble(-5, 5), 0,
                 ThreadLocalRandom.current().nextDouble(-5, 5));
-        tnt.setVelocity(loc.toVector().subtract(tnt.getLocation().toVector())
-                .normalize().multiply(0.6));
+        tnt.setVelocity(safeDir(tnt.getLocation(), loc).multiply(0.6));
         tnt.setFuseTicks(50);
         tnt.addScoreboardTag("mgmeteor");
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.getWorld().playSound(Sound.sound(
-                    net.kyori.adventure.key.Key.key("minecraft:entity.tnt.primed"),
-                    Sound.Source.MASTER, 1, 1), b.getX(), b.getY(), b.getZ());
-        }
+        sound(b.getWorld(), b, "entity.tnt.primed", 1f, 1f);
         new BukkitRunnable() {
             @Override public void run() {
                 if (tnt.isValid()) tnt.remove();
@@ -926,11 +906,7 @@ public class MugmBotFeature implements Feature {
     /** mg_rage — mugm.sk:680 */
     private static void mgRage(Location b, Player t) {
         mgPopup("Rage!");
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.getWorld().playSound(Sound.sound(
-                    net.kyori.adventure.key.Key.key("minecraft:entity.ravager.roar"),
-                    Sound.Source.MASTER, 1, 1), b.getX(), b.getY(), b.getZ());
-        }
+        sound(b.getWorld(), b, "entity.ravager.roar", 1f, 1f);
         mgCast(loc -> mgRing(loc, "smoke", 1, 10), 5000, "mgrage");
         repeat(5, 1, i -> {
             later(i * 5L, () -> {
@@ -947,41 +923,40 @@ public class MugmBotFeature implements Feature {
     private static void mgShadow() {
         mgPopup("Shadow!");
         // only visible to the marked player
-        if (target != null) {
+        final Player hidden = target;
+        if (hidden != null) {
             for (Player p : Bukkit.getOnlinePlayers()) {
-                if (!p.equals(target)) {
-                    p.hidePlayer(plugin(), target);
+                if (!p.equals(hidden)) {
+                    p.hidePlayer(plugin(), hidden);
                 }
             }
+            later(200L, () -> {
+                if (!hidden.isOnline()) return;
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    p.showPlayer(plugin(), hidden);
+                }
+            });
         }
-        later(200L, () -> {
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                p.showPlayer(plugin(), target);
-            }
-        });
     }
 
     /** mg_sword — mugm.sk:711 */
     private static void mgSword(Location b, Player t) {
         mgCast(l -> mgRing(l, "smoke", 1, 5), 5000, "mgsword");
         mgPopup("Sword!");
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.getWorld().playSound(Sound.sound(
-                    net.kyori.adventure.key.Key.key("minecraft:entity.player.attack.sweep"),
-                    Sound.Source.MASTER, 1, 1), b.getX(), b.getY(), b.getZ());
-        }
+        sound(b.getWorld(), b, "entity.player.attack.sweep", 1f, 1f);
         Location tl = t.getLocation();
         tl.getWorld().spawnParticle(Particle.SWEEP_ATTACK, tl, 1, 0.2, 0.2, 0.2, 0);
         repeat(5, 1, i -> {
             later(5L * i, () -> {
-                if (target == null) return;
+                if (target == null || bot == null || !bot.isValid()) return;
                 bot.teleport(target.getLocation().add(
                         ThreadLocalRandom.current().nextDouble(-3, 3), 1,
                         ThreadLocalRandom.current().nextDouble(-3, 3)));
             });
         });
         later(25L, () -> {
-            if (target == null) return;
+            if (target == null || bot == null || !bot.isValid()) return;
+            if (!target.getWorld().equals(bot.getWorld())) return;
             double d = target.getLocation().distance(bot.getLocation());
             if (d <= HIT_RANGE) {
                 target.damage(10 * CD_SCALE, bot);
@@ -994,18 +969,14 @@ public class MugmBotFeature implements Feature {
         mgCast(l -> mgRing(l, "smoke", 1, 5), 5000, "mgslash");
         mgPopup("Slash!");
         if (target == null) return;
-        Vector v = target.getLocation().toVector().subtract(b.toVector()).normalize();
+        Vector v = safeDir(b, target.getLocation());
         Vector vel = v.multiply(0.5).add(new Vector(0, 0.35, 0));
         target.setVelocity(vel);
         for (int i = 0; i < 4; i++) {
             Location at = b.clone().add(0, 1 + i, 0);
             at.getWorld().spawnParticle(Particle.SWEEP_ATTACK, at, 1, 0.1, 0.1, 0.1, 0);
         }
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.getWorld().playSound(Sound.sound(
-                    net.kyori.adventure.key.Key.key("minecraft:entity.player.attack.sweep"),
-                    Sound.Source.MASTER, 1, 1), b.getX(), b.getY(), b.getZ());
-        }
+        sound(b.getWorld(), b, "entity.player.attack.sweep", 1f, 1f);
     }
 
     /** mg_pillar — mugm.sk:775 */
@@ -1114,27 +1085,14 @@ public class MugmBotFeature implements Feature {
 
     public static void onProjectileLaunch(ProjectileLaunchEvent e) {
         Entity proj = e.getEntity();
-        if (proj instanceof ShulkerBullet) {
-            if (bot != null && target != null) {
-                for (Player p : Bukkit.getOnlinePlayers()) {
-                    p.getWorld().playSound(Sound.sound(
-                            net.kyori.adventure.key.Key.key("minecraft:entity.shulker.shoot"),
-                            Sound.Source.MASTER, 1, 1), proj.getX(), proj.getY(), proj.getZ());
-                }
-                proj.setVelocity(target.getLocation().toVector()
-                        .subtract(proj.getLocation().toVector()).normalize().multiply(1.25));
-                later(5L, () -> {
-                    if (proj.isValid()) proj.remove();
-                });
-            } else if (bot != null) {
-                if (target != null) {
-                    proj.setVelocity(target.getLocation().toVector()
-                            .subtract(proj.getLocation().toVector()).normalize().multiply(1.25));
-                }
-                later(5L, () -> {
-                    if (proj.isValid()) proj.remove();
-                });
+        if (proj instanceof ShulkerBullet && bot != null) {
+            if (target != null && target.getWorld().equals(proj.getWorld())) {
+                sound(proj.getWorld(), proj.getLocation(), "entity.shulker.shoot", 1f, 1f);
+                proj.setVelocity(safeDir(proj.getLocation(), target.getLocation()).multiply(1.25));
             }
+            later(5L, () -> {
+                if (proj.isValid()) proj.remove();
+            });
         }
     }
 

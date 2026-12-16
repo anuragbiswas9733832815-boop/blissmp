@@ -316,6 +316,10 @@ public final class TradingFeature implements Feature {
                 Vars.setTemp("-trading::" + uuid, true);
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
                     try {
+                        if (!p.isOnline()) {
+                            Vars.deleteTemp("-trading::" + uuid);
+                            return;
+                        }
                         p.closeInventory();
                         ItemStack traderHead = null;
                         for (ItemStack it : p.getInventory().getContents()) {
@@ -325,9 +329,12 @@ public final class TradingFeature implements Feature {
                                 break;
                             }
                         }
-                        if (traderHead != null) {
-                            removeOne(p, traderHead);
+                        if (traderHead == null) {
+                            Vars.deleteTemp("-trading::" + uuid);
+                            Text.send(p, "&cYou need a Trader item to complete this trade!");
+                            return;
                         }
+                        removeOne(p, traderHead);
                         BlissGemOps.tradingGem(p);
                         sound(p, "entity.player.levelup", 1f, 1f);
                         Vars.deleteTemp("-trading::" + uuid);

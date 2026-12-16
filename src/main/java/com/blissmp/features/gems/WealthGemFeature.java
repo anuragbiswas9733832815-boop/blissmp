@@ -643,8 +643,10 @@ public class WealthGemFeature implements Feature {
         /* --- inventory click: furnace scrap dupe / pockets cancel / amp sweep --- */
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
         public void onInventoryClick(InventoryClickEvent e) {
-            // 1) furnace scrap dupe
-            if (e.getInventory().getType() == InventoryType.FURNACE
+            // 1) furnace scrap bonus: only when taking smelted scrap from the furnace output slot
+            if (e.getClickedInventory() != null
+                    && e.getClickedInventory().getType() == InventoryType.FURNACE
+                    && e.getSlotType() == InventoryType.SlotType.RESULT
                     && e.getWhoClicked() instanceof Player p) {
                 if (Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "wealth")) {
                     ItemStack current = e.getCurrentItem();

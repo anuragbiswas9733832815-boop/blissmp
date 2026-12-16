@@ -889,9 +889,12 @@ public final class DragonGamesFeature implements Feature {
         /** Compasses can't be moved around in inventories. */
         @EventHandler
         public void onCompassClick(InventoryClickEvent event) {
+            Inventory clicked = event.getClickedInventory();
+            if (clicked == null) {
+                return;
+            }
             // `player's open inventory = event-inventory`
-            boolean topIsOpen = event.getInventory()
-                    .equals(event.getView().getTopInventory());
+            boolean topIsOpen = clicked.equals(event.getView().getTopInventory());
             ClickType click = event.getClick();
             if (topIsOpen && (click == ClickType.LEFT
                     || click == ClickType.RIGHT)) {
@@ -900,12 +903,12 @@ public final class DragonGamesFeature implements Feature {
                     event.setCancelled(true);
                 }
             }
-            if (click == ClickType.SWAP_OFFHAND
+            if (topIsOpen && click == ClickType.SWAP_OFFHAND
                     && event.getWhoClicked().getInventory()
                             .getItemInOffHand().getType() == Material.COMPASS) {
                 event.setCancelled(true);
             }
-            if (click == ClickType.NUMBER_KEY
+            if (topIsOpen && click == ClickType.NUMBER_KEY
                     && event.getHotbarButton() >= 0) {
                 ItemStack hotbar = event.getWhoClicked().getInventory()
                         .getItem(event.getHotbarButton());
@@ -913,7 +916,7 @@ public final class DragonGamesFeature implements Feature {
                     event.setCancelled(true);
                 }
             }
-            if (event.getInventory().equals(event.getView().getBottomInventory())
+            if (clicked.equals(event.getView().getBottomInventory())
                     && (click == ClickType.SHIFT_LEFT
                     || click == ClickType.SHIFT_RIGHT)) {
                 if (event.getCurrentItem() != null

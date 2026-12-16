@@ -315,7 +315,7 @@ public final class BlissGemOps {
             ItemStack template = (ItemStack) Vars.getTemp(
                     "gem::" + pick + "::" + tier + "::" + energy);
             if (template != null) {
-                inv.setItem(i, template);
+                inv.setItem(i, template.clone());
             }
         }
         sound(p, "entity.player.levelup", 1f, 1f);

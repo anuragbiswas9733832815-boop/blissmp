@@ -306,6 +306,7 @@ public final class BlissCoreFeature implements Feature {
                 }
             }
             BlissOrbSystem.onQuit(p);
+            Vars.deleteTemp("energyitem::" + p.getUniqueId() + "::*");
             // Trusted mirror written back to persistence.
             String tempKey = "-Trusted::" + p.getUniqueId() + "::*";
             if (Vars.isTempSet(tempKey)) {
