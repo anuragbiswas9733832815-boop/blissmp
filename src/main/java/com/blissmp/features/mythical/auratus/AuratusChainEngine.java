@@ -1001,10 +1001,10 @@ public final class AuratusChainEngine {
             return;
         }
         if (st.slamHookVisualHidden && st.selfReel) {
-            rope.hook.setItemStack(new ItemStack(Material.AIR));
+            rope.hook.setItemStack(null);
             for (ItemDisplay seg : rope.links) {
                 if (alive(seg)) {
-                    seg.setItemStack(new ItemStack(Material.AIR));
+                    seg.setItemStack(null);
                 }
             }
             return;

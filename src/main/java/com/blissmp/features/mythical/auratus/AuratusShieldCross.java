@@ -59,14 +59,14 @@ public final class AuratusShieldCross {
         PlayerState st = s.state(p);
         if (st.shield1 != null) {
             if (alive(st.shield1)) {
-                st.shield1.setItemStack(new ItemStack(Material.AIR));
+                st.shield1.setItemStack(null);
                 st.shield1.remove();
             }
             st.shield1 = null;
         }
         if (st.shield2 != null) {
             if (alive(st.shield2)) {
-                st.shield2.setItemStack(new ItemStack(Material.AIR));
+                st.shield2.setItemStack(null);
                 st.shield2.remove();
             }
             st.shield2 = null;
@@ -319,7 +319,7 @@ public final class AuratusShieldCross {
             } else if (age[0] >= 20) {
                 playSound(player.getLocation(), "block.amethyst_cluster.break", 1.35f, 1.5f);
                 if (alive(st.shield1)) {
-                    st.shield1.setItemStack(new ItemStack(Material.AIR));
+                    st.shield1.setItemStack(null);
                     st.shield1.remove();
                 }
                 st.shield1 = null;

@@ -47,8 +47,10 @@ import org.bukkit.util.Vector;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -250,26 +252,42 @@ public class SpeedGemFeature implements Feature {
 
     /** {@code lightning(loc, direction, split, amount)} — speed.sk:39 */
     public static void lightning(Location loc, Vector direction, boolean split, double amount) {
+        Map<Long, List<Location[]>> byDelay = new LinkedHashMap<>();
+        collectLightningSegments(loc, direction, split, amount, byDelay);
+        Vector zero = new Vector(0, 0, 0);
+        for (Map.Entry<Long, List<Location[]>> entry : byDelay.entrySet()) {
+            List<Location[]> segments = entry.getValue();
+            later(entry.getKey(), () -> {
+                for (Location[] seg : segments) {
+                    sparkLine(seg[0], seg[1], 0.15, 1, zero, 0, true);
+                }
+            });
+        }
+    }
+
+    private static void collectLightningSegments(Location loc, Vector direction, boolean split,
+                                                 double amount,
+                                                 Map<Long, List<Location[]>> byDelay) {
         int[] degrees = {30, 25, 0, -25, -30};
-        final long[] delay = {0};
+        long delay = 0L;
         int total = (int) amount;
+        Vector baseDir = Bliss.safeNormalize(direction.clone());
         for (int i = 0; i < total; i++) {
             double length = 0.2 + ThreadLocalRandom.current().nextDouble() * 1.0; // 0.2..1.2
-            Vector offset = direction.clone().normalize().multiply(length);
+            Vector offset = baseDir.clone().multiply(length);
             rotateAround(offset, "x", degrees[ThreadLocalRandom.current().nextInt(5)]);
             rotateAround(offset, "y", degrees[ThreadLocalRandom.current().nextInt(5)]);
             rotateAround(offset, "z", degrees[ThreadLocalRandom.current().nextInt(5)]);
             Location loc2 = loc.clone().add(offset);
-            final Location from = loc.clone();
-            final Location to = loc2.clone();
-            final long d = delay[0];
-            later(d, () -> delayedLine(from, to, 1, true));
+            byDelay.computeIfAbsent(delay + 1L, k -> new ArrayList<>())
+                    .add(new Location[]{loc.clone(), loc2.clone()});
             loc = loc2;
             if (split && ThreadLocalRandom.current().nextInt(100) < 50) {
-                lightning(loc2, direction, false, 8.0 + ThreadLocalRandom.current().nextDouble() * 6.0);
+                collectLightningSegments(loc2, baseDir, false,
+                        8.0 + ThreadLocalRandom.current().nextDouble() * 6.0, byDelay);
             }
             if (ThreadLocalRandom.current().nextInt(100) < 15) {
-                delay[0]++;
+                delay++;
             }
         }
     }
@@ -1362,17 +1380,21 @@ public class SpeedGemFeature implements Feature {
             msg(p, "<#FF8A8A>You dont have any clouds left!");
             return;
         }
+        int nowTick = Bukkit.getCurrentTick();
+        Object lastCast = tget("-SpeedStormCastTick::" + uuid);
+        if (lastCast instanceof Integer lt && nowTick - lt < 4) {
+            return;
+        }
+        tset("-SpeedStormCastTick::" + uuid, nowTick);
         int stormStage = Math.max(1, Math.min(3, clouds));
         tset("-Clouds::" + uuid, clouds - 1);
         tlistAdd("-SpeedCloudRechargePlayers", uuid);
 
         Snowball ball = p.launchProjectile(Snowball.class);
         ball.setVelocity(p.getLocation().getDirection().multiply(1.5));
-        try {
-            ball.setItem(new ItemStack(Material.AIR));
-        } catch (IllegalArgumentException ignored) {
-            // Paper 1.21 rejects empty item stacks on throwable projectiles
-        }
+        // Hide the projectile cleanly instead of setting Material.AIR (Paper 1.21.11's
+        // NbtPredicate logs a serialization error every tick for '0 minecraft:air').
+        ball.setVisibleByDefault(false);
         soundAt(p, "block.vault.open_shutter", 3f, 1.3f);
         soundAt(p, "block.respawn_anchor.deplete", 1f, 1.1f);
 
