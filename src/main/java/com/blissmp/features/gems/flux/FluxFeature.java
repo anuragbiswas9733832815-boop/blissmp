@@ -413,12 +413,17 @@ public final class FluxFeature implements Feature {
         int tier = (int) Math.floor(moved / 100.0);
         if (tier >= 20) {
             Vars.setTemp("-fluxMoved::" + uuid, 0.0);
-            p.setWalkSpeed(0.2f);
+            if (Math.abs(p.getWalkSpeed() - 0.2f) > 1e-4f) {
+                p.setWalkSpeed(0.2f);
+            }
             for (int i = 1; i <= 20; i++) {
                 Vars.deleteTemp("-fluxSpeed" + i + "::" + uuid);
             }
         } else {
-            p.setWalkSpeed((float) Math.min(1.0, Math.max(-1.0, 0.2 + (tier * 0.02))));
+            float targetSpeed = (float) Math.min(1.0, Math.max(-1.0, 0.2 + (tier * 0.02)));
+            if (Math.abs(p.getWalkSpeed() - targetSpeed) > 1e-4f) {
+                p.setWalkSpeed(targetSpeed);
+            }
             if (tier > 0) {
                 String flagKey = "-fluxSpeed" + tier + "::" + uuid;
                 if (!Boolean.TRUE.equals(Vars.getTemp(flagKey))) {
@@ -455,15 +460,15 @@ public final class FluxFeature implements Feature {
         int sprint = p.getStatistic(Statistic.SPRINT_ONE_CM);
         int walk = p.getStatistic(Statistic.WALK_ONE_CM);
         int cm = sprint + walk;
-        String key = "oldsprintstats::" + uuid;
-        if (!Vars.isSet(key)) {
-            Vars.set(key, cm);
-        } else if (Vars.getInt(key, -1) != cm) {
+        String key = "-oldsprintstats::" + uuid;
+        if (!Vars.isTempSet(key)) {
+            Vars.setTemp(key, cm);
+        } else if (Vars.getTempInt(key, -1) != cm) {
             Vars.setTemp("-fluxMovedTimer::" + uuid, 6.0);
             Vars.setTemp("-fluxMoved::" + uuid,
                     Vars.getTempDouble("-fluxMoved::" + uuid, 0.0) + 2.0);
             updateFluxSpeed(p);
-            Vars.set(key, cm);
+            Vars.setTemp(key, cm);
         }
     }
 
@@ -531,8 +536,13 @@ public final class FluxFeature implements Feature {
                 if (level > 10) {
                     level = 10;
                 }
+                int amp = level - 1;
+                PotionEffect existing = p.getPotionEffect(PotionEffectType.HASTE);
+                if (existing != null && existing.getAmplifier() == amp && existing.getDuration() > 15) {
+                    return;
+                }
                 PotionEffect effect = new PotionEffect(
-                        PotionEffectType.HASTE, 40, level - 1, true, false, true);
+                        PotionEffectType.HASTE, 40, amp, true, false, true);
                 p.addPotionEffect(effect, true);
             }
         }
@@ -558,40 +568,56 @@ public final class FluxFeature implements Feature {
 
     /** Skript: {@code Groupflowstatefix(p: player)} (flux.sk:1138-1161). */
     public static void groupFlowStateFix(Player p) {
+        if (p == null) {
+            return;
+        }
+        String uuid = p.getUniqueId().toString();
+        if (!p.isOnline()) {
+            tempListRemove("-FluxFlowPlayers::*", p);
+            return;
+        }
+        if (Boolean.TRUE.equals(Vars.getTemp("-FluxFlowState::" + uuid))) {
+            double rem = Vars.getTempDouble("-FluxFlowStateTime::" + uuid, 0.0);
+            if (rem > 0.0) {
+                rem -= 1.0;
+                Vars.setTemp("-FluxFlowStateTime::" + uuid, rem);
+            }
+            if (rem <= 0.0) {
+                Vars.setTemp("-FluxFlowState::" + uuid, false);
+                if (!Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "flux")) {
+                    if (Math.abs(p.getWalkSpeed() - 0.2f) > 1e-4f) {
+                        p.setWalkSpeed(0.2f);
+                    }
+                    Vars.setTemp("-fluxMoved::" + uuid, 0.0);
+                    Vars.setTemp("-fluxDamaged::" + uuid, 0.0);
+                    Vars.setTemp("-fluxBroken::" + uuid, 0.0);
+                    Vars.setTemp("-fluxMovedTimer::" + uuid, 0.0);
+                    Vars.setTemp("-fluxDamagedTimer::" + uuid, 0.0);
+                    Vars.setTemp("-fluxBrokenTimer::" + uuid, 0.0);
+                    Vars.deleteTemp("-FluxFlowStateTime::" + uuid);
+                    Vars.deleteTemp("-FluxFlowStateSource::" + uuid);
+                }
+                tempListRemove("-FluxFlowPlayers::*", p);
+            }
+        } else {
+            tempListRemove("-FluxFlowPlayers::*", p);
+        }
+    }
+
+    /** Advances Flow State once per tick only for players actually in Flow State (O(K), not O(N*K)). */
+    private static void tickFlowStates() {
+        if (!Vars.hasTempChildren("-FluxFlowPlayers::")) {
+            return;
+        }
         List<Object> players = Vars.getTempList("-FluxFlowPlayers::*");
         if (players == null || players.isEmpty()) {
             return;
         }
-        int count = players.size();
-        String uuid = p.getUniqueId().toString();
-        for (int i = 0; i < count; i++) {
-            if (!p.isOnline()) {
-                tempListRemove("-FluxFlowPlayers::*", p);
-                continue;
-            }
-            if (Boolean.TRUE.equals(Vars.getTemp("-FluxFlowState::" + uuid))) {
-                double rem = Vars.getTempDouble("-FluxFlowStateTime::" + uuid, 0.0);
-                if (rem > 0.0) {
-                    rem -= 1.0;
-                    Vars.setTemp("-FluxFlowStateTime::" + uuid, rem);
-                }
-                if (rem == 0.0) {
-                    Vars.setTemp("-FluxFlowState::" + uuid, false);
-                    if (!Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "flux")) {
-                        p.setWalkSpeed(0.2f);
-                        Vars.setTemp("-fluxMoved::" + uuid, 0.0);
-                        Vars.setTemp("-fluxDamaged::" + uuid, 0.0);
-                        Vars.setTemp("-fluxBroken::" + uuid, 0.0);
-                        Vars.setTemp("-fluxMovedTimer::" + uuid, 0.0);
-                        Vars.setTemp("-fluxDamagedTimer::" + uuid, 0.0);
-                        Vars.setTemp("-fluxBrokenTimer::" + uuid, 0.0);
-                        Vars.deleteTemp("-FluxFlowStateTime::" + uuid);
-                        Vars.deleteTemp("-FluxFlowStateSource::" + uuid);
-                    }
-                    tempListRemove("-FluxFlowPlayers::*", p);
-                }
+        for (Object obj : new ArrayList<>(players)) {
+            if (obj instanceof Player fp) {
+                groupFlowStateFix(fp);
             } else {
-                tempListRemove("-FluxFlowPlayers::*", p);
+                tempListRemove("-FluxFlowPlayers::*", obj);
             }
         }
     }
@@ -861,8 +887,8 @@ public final class FluxFeature implements Feature {
 
     /** Replaces {@code on join} 1-tick loop (flux.sk:788-804). */
     private static void tickEvery1Tick() {
+        tickFlowStates();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            groupFlowStateFix(p);
             ItemStack off = p.getInventory().getItemInOffHand();
             if (Bliss.isWieldingGemOrGold(off, "flux")) {
                 if (!Bliss.isDisabled(p) && energyOf(off) > 1) {
@@ -1908,7 +1934,7 @@ public final class FluxFeature implements Feature {
                             lp.setWalkSpeed(0.2f);
                             int curStats = lp.getStatistic(Statistic.SPRINT_ONE_CM)
                                     + lp.getStatistic(Statistic.WALK_ONE_CM);
-                            Vars.set("oldsprintstats::" + lpId, curStats);
+                            Vars.setTemp("-oldsprintstats::" + lpId, curStats);
                             Text.send(lp, "<#03eaff>\uD83D\uDD2E You have been affected with "
                                     + p.getName() + "'s Kinetic Overdrive!");
                         }

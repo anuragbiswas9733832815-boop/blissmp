@@ -560,7 +560,7 @@ public final class BlissGemOps {
                         applyEffect(p, PotionEffectType.STRENGTH, 20, 0);
                     } else {
                         var attr = p.getAttribute(org.bukkit.attribute.Attribute.ATTACK_DAMAGE);
-                        if (attr != null) {
+                        if (attr != null && attr.getBaseValue() != 2.0) {
                             attr.setBaseValue(2);
                         }
                     }
@@ -598,7 +598,7 @@ public final class BlissGemOps {
                         applyEffect(p, PotionEffectType.STRENGTH, 20, amp);
                     } else {
                         var attr = p.getAttribute(org.bukkit.attribute.Attribute.ATTACK_DAMAGE);
-                        if (attr != null) {
+                        if (attr != null && attr.getBaseValue() != 2.0) {
                             attr.setBaseValue(2);
                         }
                     }

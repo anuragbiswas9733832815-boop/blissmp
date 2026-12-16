@@ -88,43 +88,17 @@ public final class Bliss {
     // Gem / mythical detection
     // ==================================================================
 
-    /** Skript: {@code IsGem(i)}. */
-    public static boolean isGem(ItemStack item) {
-        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
-            return false;
-        }
-        Component name = itemName(item);
-        if (name == null) {
-            return false;
-        }
-        String s = Text.serialize(name);
-        boolean hasGem = s.contains("ɢᴇᴍ");
-        if (!hasGem) {
-            return s.contains("ғɪʀᴇ") && isBindingGem(item);
-        }
-        if (s.contains("ғɪʀᴇ") || s.contains("ғʟᴜx") || s.contains("sᴛʀᴇɴɢᴛʜ")
-                || s.contains("ʟɪғᴇ") || s.contains("sᴘᴇᴇᴅ") || s.contains("ᴘᴜғғ")
-                || s.contains("ᴡᴇᴀʟᴛʜ") || s.contains("ᴀsᴛʀᴀ")) {
-            return true;
-        }
-        if (s.contains("ɢᴏʟᴅ") && isGoldGem(item)) {
-            return true;
-        }
-        return false;
-    }
-
-    /** Skript: {@code getGem(i)} — returns "" where Skript returned an unset value. */
-    public static String getGem(ItemStack item) {
-        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+    private static String getGemFromMeta(ItemMeta meta) {
+        if (meta == null || !meta.hasDisplayName()) {
             return "";
         }
-        Component name = itemName(item);
+        Component name = meta.displayName();
         if (name == null) {
             return "";
         }
         String s = Text.serialize(name);
         if (s.contains(Text.canonicalNeedle("<##FE8120>&lғɪʀᴇ"))) {
-            if (loreContains(item, "&f&lʏᴏᴜ ꜰᴇᴇʟ ᴛʜᴇ ᴀɪʀ ɢᴇᴛᴛɪɴɢ")) {
+            if (loreContainsMeta(meta, "&f&lʏᴏᴜ ꜰᴇᴇʟ ᴛʜᴇ ᴀɪʀ ɢᴇᴛᴛɪɴɢ")) {
                 return "VowGem";
             }
             return "fire";
@@ -151,6 +125,97 @@ public final class Bliss {
             return "astra";
         }
         return "";
+    }
+
+    private static boolean loreContainsMeta(ItemMeta meta, String needle) {
+        if (meta == null || !meta.hasLore()) {
+            return false;
+        }
+        List<Component> lore = meta.lore();
+        if (lore == null || lore.isEmpty()) {
+            return false;
+        }
+        return Text.loreLinesContain(Text.serializeLines(lore), needle);
+    }
+
+    private static boolean isGoldMeta(ItemMeta meta) {
+        if (meta == null) {
+            return false;
+        }
+        if (meta.hasDisplayName()) {
+            Component name = meta.displayName();
+            if (name != null) {
+                String s = Text.serialize(name);
+                if (s.contains(Text.canonicalNeedle("&x&8&7&1&6&1&B&lʜᴇʀᴇᴛɪᴄ &x&F&F&D&7&7&3ɢᴇᴍ"))
+                        || s.contains(Text.canonicalNeedle("&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ"))
+                        || s.contains(Text.canonicalNeedle("&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜꜱ &x&F&F&D&7&7&3ɢᴇᴍ"))) {
+                    return false;
+                }
+            }
+        }
+        if (!meta.hasLore()) {
+            return false;
+        }
+        List<Component> lore = meta.lore();
+        return lore != null && !lore.isEmpty() && isGoldLore(Text.serializeLines(lore));
+    }
+
+    private static String goldGemFieldMeta(ItemMeta meta, String key) {
+        if (meta == null || !meta.hasLore()) {
+            return "";
+        }
+        List<Component> lore = meta.lore();
+        if (lore == null || lore.isEmpty()) {
+            return "";
+        }
+        String needle = key + ":";
+        for (Component line : lore) {
+            if (Text.contains(line, needle)) {
+                return Text.plain(line).replace(needle, "").trim();
+            }
+        }
+        for (int i = 0; i + 1 < lore.size(); i++) {
+            String joined = Text.plain(lore.get(i)) + " " + Text.plain(lore.get(i + 1));
+            if (joined.contains(needle)) {
+                return joined.replace(needle, "").trim();
+            }
+        }
+        return "";
+    }
+
+    /** Skript: {@code IsGem(i)}. */
+    public static boolean isGem(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || !meta.hasDisplayName()) {
+            return false;
+        }
+        Component name = meta.displayName();
+        if (name == null) {
+            return false;
+        }
+        String s = Text.serialize(name);
+        boolean hasGem = s.contains("ɢᴇᴍ");
+        if (!hasGem) {
+            return s.contains("ғɪʀᴇ")
+                    && loreContainsMeta(meta, "&f&lʏᴏᴜ ꜰᴇᴇʟ ᴛʜᴇ ᴀɪʀ ɢᴇᴛᴛɪɴɢ ᴡᴀʀᴍᴇʀ ᴀʀᴏᴜɴᴅ ʏᴏᴜ");
+        }
+        if (s.contains("ғɪʀᴇ") || s.contains("ғʟᴜx") || s.contains("sᴛʀᴇɴɢᴛʜ")
+                || s.contains("ʟɪғᴇ") || s.contains("sᴘᴇᴇᴅ") || s.contains("ᴘᴜғғ")
+                || s.contains("ᴡᴇᴀʟᴛʜ") || s.contains("ᴀsᴛʀᴀ")) {
+            return true;
+        }
+        return s.contains("ɢᴏʟᴅ") && isGoldMeta(meta);
+    }
+
+    /** Skript: {@code getGem(i)} — returns "" where Skript returned an unset value. */
+    public static String getGem(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+            return "";
+        }
+        return getGemFromMeta(item.getItemMeta());
     }
 
     /** Skript: {@code getGemTier(i)}. */
@@ -371,12 +436,19 @@ public final class Bliss {
 
     /** Skript: {@code isGemorGold(i, gem)}. */
     public static boolean isGemOrGold(ItemStack item, String gem) {
-        if (isGem(item) && getGem(item).equals(gem)) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return false;
+        }
+        if (getGemFromMeta(meta).equals(gem)) {
             return true;
         }
-        if (isGoldGem(item)) {
-            String hf = goldGemField(item, "harvested");
-            if (hf != null && !hf.isEmpty()) {
+        if (isGoldMeta(meta)) {
+            String hf = goldGemFieldMeta(meta, "harvested");
+            if (!hf.isEmpty()) {
                 for (String part : hf.split(",")) {
                     if (part.equals(gem)) {
                         return true;
@@ -389,13 +461,17 @@ public final class Bliss {
 
     /** Skript: {@code isWieldingGemOrGold(i, gem)}. */
     public static boolean isWieldingGemOrGold(ItemStack item, String gem) {
-        if (isGem(item) && getGem(item).equals(gem)) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return false;
+        }
+        if (getGemFromMeta(meta).equals(gem)) {
             return true;
         }
-        if (isGoldGem(item)) {
-            return goldGemField(item, "selected").equals(gem);
-        }
-        return false;
+        return isGoldMeta(meta) && goldGemFieldMeta(meta, "selected").equals(gem);
     }
 
     /** Skript: {@code gemNotBroken(i)}. */
