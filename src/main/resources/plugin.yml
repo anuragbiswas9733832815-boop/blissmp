@@ -46,6 +46,7 @@ commands:
     usage: /EnergyGames <subcommand>
   prismaticblade:
     description: Give the Prismatic Blade.
+    permission: prismaticblade.give
   prismslash:
     description: Prismatic Blade test slash.
     permission: prismaticblade.give
@@ -171,6 +172,7 @@ commands:
   shade4:
     description: Summon the skybox shader item display.
     usage: /shade4
+    permission: op
   shadeoff:
     description: Kill all item displays.
     usage: /shadeoff

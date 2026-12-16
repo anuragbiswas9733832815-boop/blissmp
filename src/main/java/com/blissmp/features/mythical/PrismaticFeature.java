@@ -904,7 +904,7 @@ public final class PrismaticFeature implements Feature {
                                     + "&x&C&7&D&4&E&6ᴀ&x&B&B&D&8&E&7ᴛ"
                                     + "&x&B&0&D&D&E&8ɪ&x&A&E&E&2&E&6ᴄ "
                                     + "&x&A&A&E&C&E&3ʙ&x&A&9&F&0&E&1ʟ"
-                                    + "&x&A&7&F&5&D&Fᴀ&x&A&5&F&A&D&E&D"
+                                    + "&x&A&7&F&5&D&Fᴀ&x&A&5&F&A&D&Eᴅ"
                                     + "&x&A&3&F&F&D&Cᴇ"));
                     meta.setCustomModelData(BLADE_CMD);
                     item.setItemMeta(meta);

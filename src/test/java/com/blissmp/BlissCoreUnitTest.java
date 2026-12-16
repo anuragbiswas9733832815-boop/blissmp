@@ -588,4 +588,103 @@ class BlissCoreUnitTest {
         assertTrue(com.blissmp.features.RecipesFeature.isVanillaRecipeSubcommand("TAKE"));
         assertFalse(com.blissmp.features.RecipesFeature.isVanillaRecipeSubcommand("upgrader"));
     }
+
+    @Test
+    void privilegedCommandsAndPrismaticBladeNameAreCorrect() throws Exception {
+        String yml = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/plugin.yml"),
+                StandardCharsets.UTF_8);
+        int prismIdx = yml.indexOf("  prismaticblade:");
+        assertTrue(prismIdx >= 0);
+        String prismBlock = yml.substring(prismIdx, Math.min(yml.length(), prismIdx + 140));
+        assertTrue(prismBlock.contains("permission: prismaticblade.give"),
+                "prismaticblade command must require permission");
+
+        int shadeIdx = yml.indexOf("  shade4:");
+        assertTrue(shadeIdx >= 0);
+        String shadeBlock = yml.substring(shadeIdx, Math.min(yml.length(), shadeIdx + 140));
+        assertTrue(shadeBlock.contains("permission: op"),
+                "shade4 debug command must require op permission");
+
+        String bladeSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/mythical/PrismaticFeature.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(bladeSrc.contains("&x&A&5&F&A&D&E&D"),
+                "Prismatic Blade name must use small-caps ᴅ instead of &D color code");
+        assertTrue(bladeSrc.contains("&x&A&5&F&A&D&Eᴅ"));
+    }
+
+    @Test
+    void wealthAndFireExploitsAndCompatibilityFixesStayGuarded() throws Exception {
+        String nem = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/NemAstraFeature.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(nem.contains("horse.jump_strength"),
+                "NemAstraFeature must use Attribute.JUMP_STRENGTH on Paper 1.21.11");
+        assertTrue(nem.contains("Attribute.JUMP_STRENGTH"));
+
+        String wealth = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/WealthGemFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(wealth.contains("FurnaceExtractEvent"),
+                "WealthGemFeature must use FurnaceExtractEvent to prevent infinite scrap dupe");
+        assertFalse(wealth.contains("\" netherite_scrap \""),
+                "WealthGemFeature must not dispatch console /give for netherite scrap");
+        assertTrue(wealth.contains("ClickType.NUMBER_KEY"));
+        assertTrue(wealth.contains("ClickType.SWAP_OFFHAND"));
+
+        String fire = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/FireGemFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(fire.contains("PlayerQuitEvent"),
+                "FireGemFeature must clean up invulnerability and display entities on quit");
+        assertTrue(fire.contains("INVULN_PLAYERS"));
+
+        String vow = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/mythical/FireBindingVowFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(vow.contains("PlayerQuitEvent"),
+                "FireBindingVowFeature must clean up invulnerability and display entities on quit");
+        assertTrue(vow.contains("INVULN_PLAYERS"));
+
+        String puff = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/PuffFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(puff.contains("PlayerQuitEvent"),
+                "PuffFeature must reset double-jump flight on quit");
+        assertTrue(puff.contains("isWieldingGemOrGold(offhand, \"puff\")"),
+                "PuffFeature onTrample must check offhand gem when checking offhand energy");
+
+        String opts = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/OptionsFeature.java"),
+                StandardCharsets.UTF_8);
+        int onDamageIdx = opts.indexOf("public void onDamage(EntityDamageEvent event)");
+        assertTrue(onDamageIdx >= 0);
+        String onDamageBody = opts.substring(onDamageIdx, Math.min(opts.length(), onDamageIdx + 350));
+        assertFalse(onDamageBody.contains("setDamageScopeOptions();"),
+                "OptionsFeature must not overwrite admin options on every EntityDamageEvent");
+    }
+
+    @Test
+    void customMenusCancelInventoryDragEvents() throws Exception {
+        String[] guiFiles = {
+                "src/main/java/com/blissmp/features/BlissCoreFeature.java",
+                "src/main/java/com/blissmp/features/dev/MenuFeature.java",
+                "src/main/java/com/blissmp/features/events/DragonGamesFeature.java",
+                "src/main/java/com/blissmp/features/events/EnergyGamesFeature.java",
+                "src/main/java/com/blissmp/features/gems/GemInfoFeature.java",
+                "src/main/java/com/blissmp/features/gems/TradingFeature.java"
+        };
+        for (String path : guiFiles) {
+            String src = java.nio.file.Files.readString(
+                    java.nio.file.Path.of(path), StandardCharsets.UTF_8);
+            assertTrue(src.contains("InventoryDragEvent"),
+                    path + " must handle InventoryDragEvent to prevent GUI item deletion");
+        }
+        String trading = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/TradingFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(trading.contains("event.getView().getTopInventory()"),
+                "TradingFeature must verify top-inventory clicks before looking up GEM_SLOTS");
+    }
 }

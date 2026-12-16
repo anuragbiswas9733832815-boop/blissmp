@@ -488,9 +488,10 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                     if (num < 1) {
                         send(player, "&cYou Are Not &b&lOverflowing");
                     } else {
+                        Bliss.setEnergy(player, num);
+                        Vars.set("Energy::" + player.getUniqueId(), num);
                         ItemStack template = energyBottleTemplate(player);
                         Bliss.giveStacks(player, template, wholeAmount);
-                        Bliss.setEnergy(player, num);
                         send(player, "<##FFD773>🔮 Bottled &f&l" + wholeAmount
                                 + " <##96FFD9>ᴇɴᴇʀɢʏ");
                         return true;
@@ -1111,15 +1112,18 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         }
         String a1 = arg(args, 0);
         if (a1 == null) {
+            send(player, "&cUsage: /withdraw <amount>");
             return true;
         }
         int amount;
         try {
             amount = Integer.parseInt(a1);
         } catch (NumberFormatException ex) {
+            send(player, "&cAmount must be a positive whole number.");
             return true;
         }
         if (amount <= 0) {
+            send(player, "&cAmount must be a positive whole number.");
             return true;
         }
         for (ItemStack it : player.getInventory().getContents()) {

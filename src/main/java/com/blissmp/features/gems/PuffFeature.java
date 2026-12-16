@@ -77,9 +77,27 @@ public final class PuffFeature implements Feature {
     @Override
     public void disable() {
         com.blissmp.features.BlissCoreFeature.registerDoubleJumpFix(null);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            resetDoubleJumpFlight(player);
+        }
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
+        }
+    }
+
+    private static void resetDoubleJumpFlight(Player player) {
+        if (player == null) {
+            return;
+        }
+        UUID uuid = player.getUniqueId();
+        boolean hadJump = isTrue(Vars.getTemp("-dj::" + uuid));
+        Vars.deleteTemp("-dj::" + uuid);
+        if (hadJump
+                && player.getGameMode() != GameMode.CREATIVE
+                && player.getGameMode() != GameMode.SPECTATOR) {
+            player.setAllowFlight(false);
+            player.setFlying(false);
         }
     }
 
@@ -1129,15 +1147,21 @@ public final class PuffFeature implements Feature {
                 return;
             }
             ItemStack held = player.getInventory().getItemInMainHand();
-            if (Bliss.isWieldingGemOrGold(held, "puff")
-                    && energyOf(player.getInventory().getItemInOffHand())
-                    > 1) {
+            ItemStack offhand = player.getInventory().getItemInOffHand();
+            if (Bliss.isWieldingGemOrGold(offhand, "puff")
+                    && energyOf(offhand) > 1) {
                 event.setCancelled(true);
+                return;
             }
             if (Bliss.isWieldingGemOrGold(held, "puff")
                     && energyOf(held) > 1) {
                 event.setCancelled(true);
             }
+        }
+
+        @EventHandler
+        public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+            resetDoubleJumpFlight(event.getPlayer());
         }
     }
 

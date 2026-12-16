@@ -2,6 +2,7 @@ package com.blissmp.features.mythical.auratus;
 
 import com.blissmp.features.mythical.auratus.AuratusState.PlayerState;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
+import com.blissmp.utils.Bliss;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -362,7 +363,7 @@ public final class AuratusShieldCross {
             }
             double bestDist = d1;
             Location bestLoc = shieldLoc;
-            if (alive(st.shield2)) {
+            if (alive(st.shield2) && Bliss.sameWorld(wc.getLocation(), shield2Loc)) {
                 double d2 = wc.getLocation().distance(shield2Loc);
                 if (d2 < bestDist) {
                     bestDist = d2;

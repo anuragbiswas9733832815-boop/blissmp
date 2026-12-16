@@ -263,9 +263,13 @@ public class LifeGemFeature implements Feature {
                             && !lin.plusSeconds(2).isBefore(Instant.now())) {
                         Object casterObj = Vars.getTemp("-LifeHeartLockCaster::" + uuid);
                         if (casterObj instanceof String cuuid) {
-                            Player caster = Bukkit.getPlayer(UUID.fromString(cuuid));
-                            if (caster != null && caster.isOnline()) {
-                                lifeHeartLockLine(caster, locked);
+                            try {
+                                Player caster = Bukkit.getPlayer(UUID.fromString(cuuid));
+                                if (caster != null && caster.isOnline()) {
+                                    lifeHeartLockLine(caster, locked);
+                                }
+                            } catch (IllegalArgumentException ignored) {
+                                Vars.deleteTemp("-LifeHeartLockCaster::" + uuid);
                             }
                         }
                     }

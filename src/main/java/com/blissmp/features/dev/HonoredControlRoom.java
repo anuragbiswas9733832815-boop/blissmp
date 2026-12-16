@@ -3,6 +3,7 @@ package com.blissmp.features.dev;
 import com.blissmp.BlissMP;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -2624,18 +2625,18 @@ public final class HonoredControlRoom {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         Location start = l.clone().add(rng.nextDouble(-0.5, 0.5) * 7.0,
                 11.0 + rng.nextDouble(0, 7.0), rng.nextDouble(-0.5, 0.5) * 7.0);
-        Vector dir = new Vector(rng.nextDouble(-0.5, 0.5), -1.0, rng.nextDouble(-0.5, 0.5)).normalize();
+        Vector dir = Bliss.safeNormalize(new Vector(rng.nextDouble(-0.5, 0.5), -1.0, rng.nextDouble(-0.5, 0.5)));
         Location p = start.clone();
         List<Location> pts = new ArrayList<>();
         for (int s = 0; s < 5; s++) {
-            dir.add(new Vector(rng.nextDouble(-0.5, 0.5) * 0.6,
-                    rng.nextDouble(-0.5, 0.5) * 0.6, rng.nextDouble(-0.5, 0.5) * 0.6)).normalize();
+            Bliss.safeNormalize(dir.add(new Vector(rng.nextDouble(-0.5, 0.5) * 0.6,
+                    rng.nextDouble(-0.5, 0.5) * 0.6, rng.nextDouble(-0.5, 0.5) * 0.6)));
             Location next = p.clone().add(dir.clone().multiply(0.5 + rng.nextDouble(0, 0.5)));
             addSegmentPts(pts, p, next);
             p = next;
             if (rng.nextInt(100) < 45) {
-                Vector bd = dir.clone().add(new Vector(rng.nextDouble(-0.5, 0.5),
-                        rng.nextDouble(-0.5, 0.5), rng.nextDouble(-0.5, 0.5))).normalize();
+                Vector bd = Bliss.safeNormalize(dir.clone().add(new Vector(rng.nextDouble(-0.5, 0.5),
+                        rng.nextDouble(-0.5, 0.5), rng.nextDouble(-0.5, 0.5))));
                 Location bp = p.clone();
                 for (int b = 0; b < 2; b++) {
                     Location bn = bp.clone().add(bd.clone().multiply(0.5 + rng.nextDouble(0, 0.5)));

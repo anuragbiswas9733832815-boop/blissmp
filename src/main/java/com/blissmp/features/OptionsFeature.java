@@ -79,6 +79,7 @@ public final class OptionsFeature implements Feature {
         if (!Vars.isSet("BlissMotd")) {
             Vars.set("BlissMotd", false);
         }
+        setDamageScopeOptions();
     }
 
     /**
@@ -158,8 +159,8 @@ public final class OptionsFeature implements Feature {
 
         @EventHandler
         public void onDamage(EntityDamageEvent event) {
-            // Option re-assertion (original: ran inside every "on damage" trigger).
-            setDamageScopeOptions();
+            // Damage-scope defaults are initialized once on enable in setLoadOptions()
+            // so runtime admin config changes are preserved instead of overwritten per hit.
 
             if (!(event.getEntity() instanceof Villager villager)) {
                 return;

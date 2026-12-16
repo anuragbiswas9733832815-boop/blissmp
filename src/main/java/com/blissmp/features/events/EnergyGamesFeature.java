@@ -953,6 +953,17 @@ public final class EnergyGamesFeature implements Feature {
         }
 
         @EventHandler
+        public void onGuiDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            Inventory gui = openGuis.get(player.getUniqueId());
+            if (gui != null && event.getInventory().equals(gui)) {
+                event.setCancelled(true);
+            }
+        }
+
+        @EventHandler
         public void onGuiClose(InventoryCloseEvent event) {
             if (event.getPlayer() instanceof Player player) {
                 openGuis.remove(player.getUniqueId());
