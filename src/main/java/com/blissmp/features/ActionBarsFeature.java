@@ -68,6 +68,9 @@ public final class ActionBarsFeature implements Feature {
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         // functions.sk calls actionbarRefreshPlayer(p) after cooldown changes.
         ActionBars.registerRefresh(ActionBarsFeature::refreshPlayer);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            startLoops(online);
+        }
     }
 
     @Override

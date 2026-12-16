@@ -759,6 +759,9 @@ public final class FluxFeature implements Feature {
         if (pl == null || s <= 0.0) {
             return;
         }
+        if (s <= 0.0) {
+            return;
+        }
         double circumference = 2.0 * Math.PI * s;
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             if (!viewer.getWorld().equals(pl.getWorld())) {
@@ -2325,8 +2328,13 @@ public final class FluxFeature implements Feature {
     private static final class ResetChargeCommand implements CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            for (OfflinePlayer op : Bukkit.getOfflinePlayers()) {
-                Vars.set("fluxKinetic::" + op.getUniqueId(), 0.0);
+            // Reset all stored kinetic entries + currently online players without
+            // calling Bukkit.getOfflinePlayers() on the main thread.
+            for (String childKey : Vars.childKeys("fluxKinetic::*")) {
+                Vars.set("fluxKinetic::" + childKey, 0.0);
+            }
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                Vars.set("fluxKinetic::" + online.getUniqueId(), 0.0);
             }
             return true;
         }

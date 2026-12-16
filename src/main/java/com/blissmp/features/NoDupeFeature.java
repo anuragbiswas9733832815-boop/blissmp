@@ -17,12 +17,15 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.scheduler.BukkitTask;
@@ -56,6 +59,35 @@ public final class NoDupeFeature implements Feature {
     public void enable(BlissMP plugin) {
         listener = new NoDupeListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            startGemLoop(online);
+        }
+    }
+
+    private void startGemLoop(Player player) {
+        UUID uuid = player.getUniqueId();
+        noextraGems(player);
+        BukkitTask existing = gemLoops.remove(uuid);
+        if (existing != null) {
+            existing.cancel();
+        }
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(
+                BlissMP.getInstance(), () -> {
+                    Player online = Bukkit.getPlayer(uuid);
+                    if (online == null || !online.isOnline()) {
+                        BukkitTask self = gemLoops.remove(uuid);
+                        if (self != null) {
+                            self.cancel();
+                        }
+                        return;
+                    }
+                    // while player is online: if {-Options::MultipleGems} is false
+                    if (Boolean.FALSE.equals(
+                            Vars.getTemp("-Options::MultipleGems"))) {
+                        noextraGems(online);
+                    }
+                }, 0L, 20L * 15);
+        gemLoops.put(uuid, task);
     }
 
     @Override
@@ -225,12 +257,19 @@ public final class NoDupeFeature implements Feature {
             if (!(event.getWhoClicked() instanceof Player player)) {
                 return;
             }
+            Inventory clicked = event.getClickedInventory();
+            Inventory top = event.getView().getTopInventory();
+            boolean clickedTop = clicked != null && clicked.equals(top);
+            boolean clickedOwn = clicked != null && clicked.equals(player.getInventory());
             ClickType click = event.getClick();
             ItemStack currentItem = event.getCurrentItem();
             ItemStack cursor = event.getCursor();
+            ItemStack hotbarItem = (click == ClickType.NUMBER_KEY && event.getHotbarButton() >= 0)
+                    ? player.getInventory().getItem(event.getHotbarButton())
+                    : null;
 
             // --- gem protection in the open (top) inventory ---
-            if (player.getOpenInventory().getTopInventory() == event.getInventory()) {
+            if (clickedTop) {
                 if (actionIs(click, ClickType.LEFT, ClickType.RIGHT)
                         && Bliss.isGem(cursor)) {
                     event.setCancelled(true);
@@ -239,14 +278,12 @@ public final class NoDupeFeature implements Feature {
                         && Bliss.isGem(player.getInventory().getItemInOffHand())) {
                     event.setCancelled(true);
                 }
-                if (click == ClickType.NUMBER_KEY && event.getHotbarButton() >= 0
-                        && Bliss.isGem(player.getInventory()
-                                .getItem(event.getHotbarButton()))) {
+                if (hotbarItem != null && Bliss.isGem(hotbarItem)) {
                     event.setCancelled(true);
                 }
             }
             // --- shift-click gem from the player's own inventory ---
-            if (event.getInventory() == player.getInventory()
+            if (clickedOwn
                     && actionIs(click, ClickType.SHIFT_LEFT, ClickType.SHIFT_RIGHT)
                     && Bliss.isGem(currentItem)) {
                 event.setCancelled(true);
@@ -265,16 +302,14 @@ public final class NoDupeFeature implements Feature {
             // --- gem pickup into a full inventory (can't hold a water bucket) ---
             if (Bliss.isGem(currentItem)) {
                 // Skript: `if any: cursor is not air; cursor is air; then:` — always true
-                boolean any = cursor == null || cursor.getType().isAir()
-                        || cursor != null;
-                if (any && !Bliss.canHold(player, new ItemStack(Material.WATER_BUCKET))) {
+                if (!Bliss.canHold(player, new ItemStack(Material.WATER_BUCKET))) {
                     event.setCancelled(true);
                 }
             }
 
             // --- dragon egg protection ({dragon::egggui} is false) ---
             if (isDragonEggGuiOpen()) {
-                if (player.getOpenInventory().getTopInventory() == event.getInventory()) {
+                if (clickedTop) {
                     if (actionIs(click, ClickType.LEFT, ClickType.RIGHT)
                             && cursor != null && cursor.getType() == Material.DRAGON_EGG) {
                         event.setCancelled(true);
@@ -284,13 +319,11 @@ public final class NoDupeFeature implements Feature {
                             == Material.DRAGON_EGG) {
                         event.setCancelled(true);
                     }
-                    if (click == ClickType.NUMBER_KEY && event.getHotbarButton() >= 0
-                            && player.getInventory().getItem(event.getHotbarButton())
-                                    .getType() == Material.DRAGON_EGG) {
+                    if (hotbarItem != null && hotbarItem.getType() == Material.DRAGON_EGG) {
                         event.setCancelled(true);
                     }
                 }
-                if (event.getInventory() == player.getInventory()
+                if (clickedOwn
                         && actionIs(click, ClickType.SHIFT_LEFT, ClickType.SHIFT_RIGHT)
                         && currentItem != null && currentItem.getType() == Material.DRAGON_EGG) {
                     event.setCancelled(true);
@@ -308,36 +341,23 @@ public final class NoDupeFeature implements Feature {
 
             // --- mace protection ({-mace::gui} is false) ---
             if (isMaceGuiOpen()) {
-                if (player.getOpenInventory().getTopInventory() == event.getInventory()) {
-                    // Skript `if any:` of the four grindstone/enchanting exclusions —
-                    // a slot cannot be both inventories at once, so this is always true;
-                    // computed literally for fidelity.
-                    boolean any = event.getInventory().getType()
-                                    != org.bukkit.event.inventory.InventoryType.GRINDSTONE
-                            || event.getInventory().getType()
-                                    != org.bukkit.event.inventory.InventoryType.ENCHANTING
-                            || player.getOpenInventory().getTopInventory().getType()
-                                    != org.bukkit.event.inventory.InventoryType.GRINDSTONE
-                            || player.getOpenInventory().getTopInventory().getType()
-                                    != org.bukkit.event.inventory.InventoryType.ENCHANTING;
-                    if (any) {
-                        if (actionIs(click, ClickType.LEFT, ClickType.RIGHT)
-                                && cursor != null && cursor.getType() == Material.MACE) {
-                            event.setCancelled(true);
-                        }
-                        if (click == ClickType.SWAP_OFFHAND
-                                && player.getInventory().getItemInOffHand().getType()
-                                == Material.MACE) {
-                            event.setCancelled(true);
-                        }
-                        if (click == ClickType.NUMBER_KEY && event.getHotbarButton() >= 0
-                                && player.getInventory().getItem(event.getHotbarButton())
-                                        .getType() == Material.MACE) {
-                            event.setCancelled(true);
-                        }
+                boolean allowedMaceStation = top.getType() == InventoryType.GRINDSTONE
+                        || top.getType() == InventoryType.ENCHANTING;
+                if (clickedTop && !allowedMaceStation) {
+                    if (actionIs(click, ClickType.LEFT, ClickType.RIGHT)
+                            && cursor != null && cursor.getType() == Material.MACE) {
+                        event.setCancelled(true);
+                    }
+                    if (click == ClickType.SWAP_OFFHAND
+                            && player.getInventory().getItemInOffHand().getType()
+                            == Material.MACE) {
+                        event.setCancelled(true);
+                    }
+                    if (hotbarItem != null && hotbarItem.getType() == Material.MACE) {
+                        event.setCancelled(true);
                     }
                 }
-                if (event.getInventory() == player.getInventory()
+                if (clickedOwn && !allowedMaceStation
                         && actionIs(click, ClickType.SHIFT_LEFT, ClickType.SHIFT_RIGHT)
                         && currentItem != null && currentItem.getType() == Material.MACE) {
                     event.setCancelled(true);
@@ -443,34 +463,38 @@ public final class NoDupeFeature implements Feature {
         }
 
         // --------------------------------------------------------------
+        // on inventory drag: prevent dragging gems/dragon egg/mace into containers
+        // --------------------------------------------------------------
+        @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+        public void onDrag(InventoryDragEvent event) {
+            ItemStack dragged = event.getOldCursor();
+            if (dragged == null || dragged.getType().isAir()) {
+                return;
+            }
+            Inventory top = event.getView().getTopInventory();
+            boolean protectedItem = Bliss.isGem(dragged)
+                    || (isDragonEggGuiOpen() && dragged.getType() == Material.DRAGON_EGG)
+                    || (isMaceGuiOpen() && dragged.getType() == Material.MACE
+                            && top.getType() != InventoryType.GRINDSTONE
+                            && top.getType() != InventoryType.ENCHANTING);
+            if (!protectedItem) {
+                return;
+            }
+            int topSize = top.getSize();
+            for (int rawSlot : event.getRawSlots()) {
+                if (rawSlot < topSize) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+        }
+
+        // --------------------------------------------------------------
         // on join: initial sweep + 15-second repeat while online
         // --------------------------------------------------------------
         @EventHandler(priority = EventPriority.NORMAL)
         public void onJoin(PlayerJoinEvent event) {
-            Player player = event.getPlayer();
-            UUID uuid = player.getUniqueId();
-            noextraGems(player);
-            BukkitTask existing = gemLoops.remove(uuid);
-            if (existing != null) {
-                existing.cancel();
-            }
-            BukkitTask task = Bukkit.getScheduler().runTaskTimer(
-                    BlissMP.getInstance(), () -> {
-                        Player online = Bukkit.getPlayer(uuid);
-                        if (online == null || !online.isOnline()) {
-                            BukkitTask self = gemLoops.remove(uuid);
-                            if (self != null) {
-                                self.cancel();
-                            }
-                            return;
-                        }
-                        // while player is online: if {-Options::MultipleGems} is false
-                        if (Boolean.FALSE.equals(
-                                Vars.getTemp("-Options::MultipleGems"))) {
-                            noextraGems(online);
-                        }
-                    }, 0L, 20L * 15);
-            gemLoops.put(uuid, task);
+            startGemLoop(event.getPlayer());
         }
 
         @EventHandler(priority = EventPriority.NORMAL)

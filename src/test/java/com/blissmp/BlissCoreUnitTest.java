@@ -542,4 +542,27 @@ class BlissCoreUnitTest {
         assertFalse(Vars.hasTempChildren("-perf::list::"));
         assertTrue(Vars.getTempList("-perf::list::*").isEmpty());
     }
+
+    @Test
+    void deleteTempPrefixRemovesNestedSubtreesAndSyncsIndex() {
+        Vars.clearTemporary();
+        Vars.setTemp("-bcfg::prefix", "p");
+        Vars.setTemp("-bcfg::gemname::astra", "Astra");
+        Vars.setTemp("-bcfg::abils::astra::1", "Daggers");
+        Vars.setTemp("-other::keep", "stay");
+
+        assertTrue(Vars.hasTempChildren("-bcfg::"));
+        assertTrue(Vars.hasTempChildren("-bcfg::gemname::"));
+        assertTrue(Vars.hasTempChildren("-bcfg::abils::astra::"));
+
+        Vars.deleteTempPrefix("-bcfg::");
+
+        assertFalse(Vars.isTempSet("-bcfg::prefix"));
+        assertFalse(Vars.isTempSet("-bcfg::gemname::astra"));
+        assertFalse(Vars.isTempSet("-bcfg::abils::astra::1"));
+        assertFalse(Vars.hasTempChildren("-bcfg::"));
+        assertFalse(Vars.hasTempChildren("-bcfg::gemname::"));
+        assertFalse(Vars.hasTempChildren("-bcfg::abils::astra::"));
+        assertEquals("stay", Vars.getTemp("-other::keep"));
+    }
 }

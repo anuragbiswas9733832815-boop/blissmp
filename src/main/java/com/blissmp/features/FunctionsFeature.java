@@ -120,7 +120,8 @@ public final class FunctionsFeature implements Feature {
                 return;
             }
             // "player's open inventory = event-inventory"
-            if (player.getOpenInventory().getTopInventory() != event.getInventory()) {
+            org.bukkit.inventory.Inventory clicked = event.getClickedInventory();
+            if (clicked == null || !clicked.equals(event.getView().getTopInventory())) {
                 return;
             }
             if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT) {
@@ -147,7 +148,8 @@ public final class FunctionsFeature implements Feature {
                     || !Bliss.isUnremovable(current)) {
                 return;
             }
-            if (event.getInventory() != player.getInventory()) {
+            org.bukkit.inventory.Inventory clicked = event.getClickedInventory();
+            if (clicked == null || !clicked.equals(player.getInventory())) {
                 return;
             }
             if (Bliss.canHold(player, new ItemStack(Material.WATER_BUCKET))) {

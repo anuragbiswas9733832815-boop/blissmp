@@ -252,6 +252,23 @@ public final class Vars {
         removeTemp(key);
     }
 
+    /** Deletes every temporary key whose normalized name starts with {@code prefix} (including nested subtrees). */
+    public static void deleteTempPrefix(String prefix) {
+        String norm = normTemp(prefix);
+        if (norm.isEmpty()) {
+            return;
+        }
+        List<String> matches = new ArrayList<>();
+        for (String key : temporary.keySet()) {
+            if (key.startsWith(norm)) {
+                matches.add(key);
+            }
+        }
+        for (String key : matches) {
+            removeTemp(key);
+        }
+    }
+
     /** {@code ns::list::*} style keys select the direct children of a list. */
     private static boolean isListKey(String path) {
         return path.endsWith("::*");

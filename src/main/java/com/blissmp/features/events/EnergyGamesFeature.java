@@ -407,7 +407,17 @@ public final class EnergyGamesFeature implements Feature {
     }
 
     private static Player asPlayer(Object stored) {
-        return stored instanceof Player player ? player : null;
+        if (stored instanceof Player player) {
+            return player;
+        }
+        if (stored instanceof String s) {
+            try {
+                return Bukkit.getPlayer(UUID.fromString(s));
+            } catch (IllegalArgumentException ignored) {
+                return Bukkit.getPlayerExact(s);
+            }
+        }
+        return null;
     }
 
     /** {@code remove1 of getTracker() from inventory}. */
@@ -936,7 +946,7 @@ public final class EnergyGamesFeature implements Feature {
                 send(player, "&cThat player is no longer online.");
                 return;
             }
-            Vars.set("eg::track::target::" + uuid, target);
+            Vars.set("eg::track::target::" + uuid, target.getUniqueId().toString());
             Vars.set("eg::track::end::" + uuid, now() + 3600L * 1000L);
             send(player, "&aYour tracker is now pointing to &e"
                     + target.getName() + "&a for 1 hour.");

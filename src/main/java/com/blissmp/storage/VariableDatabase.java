@@ -23,6 +23,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -364,8 +365,15 @@ public final class VariableDatabase {
         if (dirty.isEmpty() || connection == null) {
             return;
         }
-        List<String> keys = new ArrayList<>(dirty);
-        dirty.removeAll(keys);
+        List<String> keys = new ArrayList<>();
+        for (Iterator<String> it = dirty.iterator(); it.hasNext(); ) {
+            String key = it.next();
+            it.remove();
+            keys.add(key);
+        }
+        if (keys.isEmpty()) {
+            return;
+        }
         try {
             connection.setAutoCommit(false);
             try (PreparedStatement del = connection.prepareStatement(
@@ -633,13 +641,18 @@ public final class VariableDatabase {
                 if (name.isEmpty() || cache.containsKey(name)) {
                     continue;
                 }
-                Object decoded = switch (type) {
-                    case "INTEGER" -> Long.parseLong(value);
-                    case "FLOAT" -> Double.parseDouble(value);
-                    case "BOOLEAN" -> Boolean.parseBoolean(value);
-                    default -> unescape(value);
-                };
-                cache.put(name, decoded);
+                Object decoded;
+                try {
+                    decoded = switch (type) {
+                        case "INTEGER" -> Long.parseLong(value);
+                        case "FLOAT" -> Double.parseDouble(value);
+                        case "BOOLEAN" -> Boolean.parseBoolean(value);
+                        default -> unescape(value);
+                    };
+                } catch (NumberFormatException ex) {
+                    decoded = unescape(value);
+                }
+                putCache(name, decoded);
                 dirty.add(name);
                 imported++;
             }

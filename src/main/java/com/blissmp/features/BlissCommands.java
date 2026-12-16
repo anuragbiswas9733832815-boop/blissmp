@@ -452,6 +452,14 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                     send(player, "You own a mythic gem, you can't withdraw");
                     return true;
                 }
+                if (Boolean.TRUE.equals(Vars.getTemp("-trading::" + player.getUniqueId()))) {
+                    send(player, "&cYou cannot withdraw energy while trading.");
+                    return true;
+                }
+                if (Boolean.TRUE.equals(Vars.getTemp("-attempts." + player.getUniqueId()))) {
+                    send(player, "&cYou cannot withdraw energy right now.");
+                    return true;
+                }
                 String a2 = arg(args, 1);
                 if (a2 == null) {
                     send(sender, "&cYou must specify a Number");
@@ -480,11 +488,8 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                     if (num < 1) {
                         send(player, "&cYou Are Not &b&lOverflowing");
                     } else {
-                        ItemStack template = (ItemStack) Vars.getTemp(
-                                "energyitem::" + player.getUniqueId() + "::60");
-                        if (template != null) {
-                            Bliss.giveStacks(player, template, wholeAmount);
-                        }
+                        ItemStack template = energyBottleTemplate(player);
+                        Bliss.giveStacks(player, template, wholeAmount);
                         Bliss.setEnergy(player, num);
                         send(player, "<##FFD773>🔮 Bottled &f&l" + wholeAmount
                                 + " <##96FFD9>ᴇɴᴇʀɢʏ");
@@ -1133,16 +1138,25 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 double bankValue = bank instanceof Number n ? n.doubleValue() : 0;
                 Vars.set("Energy::" + player.getUniqueId(), bankValue - amount);
                 Bliss.setEnergy(player, num);
-                ItemStack template = (ItemStack) Vars.getTemp(
-                        "energyitem::" + player.getUniqueId() + "::60");
-                if (template != null) {
-                    Bliss.giveStacks(player, template, amount);
-                }
+                ItemStack template = energyBottleTemplate(player);
+                Bliss.giveStacks(player, template, amount);
                 send(player, "<##FFD773>🔮 Bottled &f&l" + a1 + " <##96FFD9>ᴇɴᴇʀɢʏ");
                 return true;
             }
         }
         return true;
+    }
+
+    private static ItemStack energyBottleTemplate(Player player) {
+        Object perPlayer = Vars.getTemp("energyitem::" + player.getUniqueId() + "::60");
+        if (perPlayer instanceof ItemStack item) {
+            return item;
+        }
+        Object fallback = Vars.getTemp("energyitem::none::60");
+        if (fallback instanceof ItemStack item) {
+            return item;
+        }
+        return EnergyBottleFeature.createEnergyBottle(player.getName(), 60);
     }
 
     private boolean setEnergyCommand(CommandSender sender, String[] args) {

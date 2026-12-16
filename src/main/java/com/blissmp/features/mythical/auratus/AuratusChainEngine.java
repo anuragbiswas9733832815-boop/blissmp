@@ -1916,6 +1916,11 @@ public final class AuratusChainEngine {
                     ropeLine(p, chl, key);
                     chainReelStep(p);
                     Location torso = p.getLocation().clone().add(0, 1, 0);
+                    if (torso.getWorld() == null || !torso.getWorld().equals(anchor.getWorld())) {
+                        pullTask[0].cancel();
+                        finishDoubleChain(p, hook, key, gen);
+                        return;
+                    }
                     if (!p.isOnGround()) {
                         airborne[0] = true;
                     }
@@ -2357,6 +2362,11 @@ public final class AuratusChainEngine {
             ropeLine(p, hl, key);
             chainReelStep(p);
             Location torso = p.getLocation().clone().add(0, 1, 0);
+            if (torso.getWorld() == null || !torso.getWorld().equals(anchor.getWorld())) {
+                task[0].cancel();
+                abortHookBoundRope(p, key, true);
+                return;
+            }
             if (torso.distance(anchor) <= 5.0) {
                 task[0].cancel();
                 ropeReturn(p, hook, key, direction, generation, () -> cancelActiveChain(p));
@@ -2434,14 +2444,19 @@ public final class AuratusChainEngine {
                 }
                 Location casterBody = p.getLocation().clone().add(0, 0.9, 0);
                 Location victimBody = victim.getLocation().clone().add(0, 0.9, 0);
+                if (victimBody.getWorld() == null || !victimBody.getWorld().equals(casterBody.getWorld())) {
+                    done.add(vid);
+                    st.hangComboVictimReeling.remove(vid);
+                    continue;
+                }
                 Location dest = casterBody;
                 ItemDisplay shieldTarget = null;
                 if (s.specialAbilityReady(p)) {
-                    if (alive(st.shield1)) {
+                    if (alive(st.shield1) && victimBody.getWorld().equals(st.shield1.getWorld())) {
                         shieldTarget = st.shield1;
                         dest = st.shield1.getLocation();
                     }
-                    if (alive(st.shield2)) {
+                    if (alive(st.shield2) && victimBody.getWorld().equals(st.shield2.getWorld())) {
                         Location d2 = st.shield2.getLocation();
                         if (shieldTarget == null || victimBody.distance(d2) < victimBody.distance(dest)) {
                             shieldTarget = st.shield2;
@@ -2500,7 +2515,7 @@ public final class AuratusChainEngine {
                 followHangRopeTarget(p, hook, key, hookYaw, hookPitch);
             }
             ChainMeta hm = s.chainMeta.get(hook.getUniqueId());
-            if (alive(hook) && hm != null) {
+            if (alive(hook) && hm != null && hook.getWorld().equals(p.getWorld())) {
                 double distToCaster = hook.getLocation().distance(p.getLocation());
                 if (st.slamAnchorBlockHit && st.reeling && distToCaster <= 0.7) {
                     hm.nearPlayerSinceMs = 0L;
@@ -2706,6 +2721,11 @@ public final class AuratusChainEngine {
             }
 
             Location torso = p.getLocation().clone().add(0, 1, 0);
+            if (torso.getWorld() == null || !torso.getWorld().equals(anchor.getWorld())) {
+                task[0].cancel();
+                abortHookBoundRope(p, key, true);
+                return;
+            }
             double distToAnchor = torso.distance(anchor);
             double proxDist = p.getLocation().distance(anchor);
             ChainMeta hm = s.chainMeta.get(hook.getUniqueId());
