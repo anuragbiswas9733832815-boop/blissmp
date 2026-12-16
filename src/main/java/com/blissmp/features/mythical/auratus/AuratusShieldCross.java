@@ -2,6 +2,7 @@ package com.blissmp.features.mythical.auratus;
 
 import com.blissmp.features.mythical.auratus.AuratusState.PlayerState;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
+import com.blissmp.utils.Bliss;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
