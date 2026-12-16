@@ -174,7 +174,10 @@ public final class BlissCoreFeature implements Feature {
             // Skript: `is not 0` is true when unset.
             if (!(dagger instanceof Number n) || n.doubleValue() != 0) {
                 Object current = Vars.getTemp("-HeartLockPro::" + name);
-                double value = (current instanceof Number c ? c.doubleValue() : 0) - 2;
+                if (!(current instanceof Number c) || c.doubleValue() <= 0) {
+                    continue;
+                }
+                double value = Math.max(0.0, c.doubleValue() - 2.0);
                 Vars.setTemp("-HeartLockPro::" + name, value);
                 if (value < 1) {
                     Object locking = Vars.getTemp("-HeartLocking");
@@ -391,11 +394,18 @@ public final class BlissCoreFeature implements Feature {
             // Skript: trading GUI — no prismarine shards / gems may leave.
             if (topTitle.equals(Text.plain(Text.mm("<##FFE4AB>ᴛʀᴀᴅᴇʀ ʟᴏᴄᴀᴛɪᴏɴ")))) {
                 ItemStack current = event.getCurrentItem();
-                if (current != null) {
-                    if (current.getType() == Material.PRISMARINE_SHARD) {
+                ItemStack cursor = event.getCursor();
+                ItemStack swap = event.getClick() == org.bukkit.event.inventory.ClickType.NUMBER_KEY
+                        && event.getHotbarButton() >= 0 && event.getHotbarButton() < 9
+                        ? player.getInventory().getItem(event.getHotbarButton())
+                        : (event.getClick() == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
+                                ? player.getInventory().getItemInOffHand()
+                                : null);
+                for (ItemStack candidate : new ItemStack[]{current, cursor, swap}) {
+                    if (candidate != null && (candidate.getType() == Material.PRISMARINE_SHARD
+                            || Bliss.isGem(candidate))) {
                         event.setCancelled(true);
-                    } else if (Bliss.isGem(current)) {
-                        event.setCancelled(true);
+                        break;
                     }
                 }
             }
@@ -414,6 +424,15 @@ public final class BlissCoreFeature implements Feature {
                         event.setCurrentItem(new ItemStack(Material.AIR));
                     }
                 }
+            }
+        }
+
+        @EventHandler(priority = EventPriority.NORMAL)
+        public void onInventoryDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+            String topTitle = Text.plain(event.getView().title());
+            if (topTitle.equals(Text.plain(Text.mm("<##FFE4AB>ᴛʀᴜsᴛᴇᴅ ᴘʟᴀʏᴇʀs")))
+                    || topTitle.equals(Text.plain(Text.mm("<##FFE4AB>ᴛʀᴀᴅᴇʀ ʟᴏᴄᴀᴛɪᴏɴ")))) {
+                event.setCancelled(true);
             }
         }
 

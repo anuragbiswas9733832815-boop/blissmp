@@ -386,6 +386,10 @@ public final class TradingFeature implements Feature {
                 return;
             }
             event.setCancelled(true);
+            if (event.getClickedInventory() == null
+                    || !event.getClickedInventory().equals(event.getView().getTopInventory())) {
+                return;
+            }
             String gem = GEM_SLOTS.get(event.getSlot());
             if (gem == null) {
                 return;
@@ -456,6 +460,19 @@ public final class TradingFeature implements Feature {
             String uuid = p.getUniqueId().toString();
             if (tempTrue("-trading::" + uuid)
                     && Text.plain(event.getView().title()).equals(
+                    Text.plain(Text.mm(MENU_TITLE_MINI)))) {
+                event.setCancelled(true);
+            }
+        }
+
+        @EventHandler(priority = EventPriority.NORMAL)
+        public void onCancelAnyDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+            if (!(event.getWhoClicked() instanceof Player p)) {
+                return;
+            }
+            String uuid = p.getUniqueId().toString();
+            if (tempTrue("-trading::" + uuid)
+                    && Text.plain(event.getView().title()).contains(
                     Text.plain(Text.mm(MENU_TITLE_MINI)))) {
                 event.setCancelled(true);
             }

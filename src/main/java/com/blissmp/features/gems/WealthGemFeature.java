@@ -640,34 +640,49 @@ public class WealthGemFeature implements Feature {
             });
         }
 
-        /* --- inventory click: furnace scrap dupe / pockets cancel / amp sweep --- */
+        /* --- furnace / blast furnace extract: double Netherite Scrap with Wealth gem in offhand --- */
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onFurnaceExtract(org.bukkit.event.inventory.FurnaceExtractEvent e) {
+            if (e.getItemType() != Material.NETHERITE_SCRAP) return;
+            int amount = e.getItemAmount();
+            if (amount <= 0) return;
+            Player p = e.getPlayer();
+            if (!Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "wealth")) return;
+            Map<Integer, ItemStack> overflow = p.getInventory().addItem(
+                    new ItemStack(Material.NETHERITE_SCRAP, amount));
+            for (ItemStack leftover : overflow.values()) {
+                p.getWorld().dropItemNaturally(p.getLocation(), leftover);
+            }
+        }
+
+        /* --- inventory click: pockets cancel / amp sweep --- */
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
         public void onInventoryClick(InventoryClickEvent e) {
-            // 1) furnace scrap bonus: only when taking smelted scrap from the furnace output slot
-            if (e.getClickedInventory() != null
-                    && e.getClickedInventory().getType() == InventoryType.FURNACE
-                    && e.getSlotType() == InventoryType.SlotType.RESULT
-                    && e.getWhoClicked() instanceof Player p) {
-                if (Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "wealth")) {
-                    ItemStack current = e.getCurrentItem();
-                    if (current != null && current.getType() == Material.NETHERITE_SCRAP) {
-                        int amount = current.getAmount();
-                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                                "give " + p.getName() + " netherite_scrap " + amount);
-                    }
-                }
-            }
-            // 2) Pockets: block moving mythicals in
+            // 1) Pockets: block moving mythicals in (click, shift-click, cursor, hotbar number key, offhand swap)
             if (e.getWhoClicked() instanceof Player p2) {
                 Component title = e.getView().title();
                 if (title != null && Text.plain(title).contains("Pockets")) {
+                    Inventory top = e.getView().getTopInventory();
+                    Inventory clicked = e.getClickedInventory();
+                    boolean clickedTop = clicked != null && clicked.equals(top);
                     ItemStack cur = e.getCurrentItem();
-                    if (cur != null && cur.hasItemMeta() && Bliss.isMythical(cur)) {
+                    ItemStack cursor = e.getCursor();
+                    ItemStack swapItem = e.getClick() == org.bukkit.event.inventory.ClickType.NUMBER_KEY
+                            && e.getHotbarButton() >= 0 && e.getHotbarButton() < 9
+                            ? p2.getInventory().getItem(e.getHotbarButton())
+                            : (e.getClick() == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
+                                    ? p2.getInventory().getItemInOffHand()
+                                    : null);
+                    boolean curMyth = cur != null && cur.hasItemMeta() && Bliss.isMythical(cur);
+                    boolean cursorMyth = cursor != null && cursor.hasItemMeta() && Bliss.isMythical(cursor);
+                    boolean swapMyth = swapItem != null && swapItem.hasItemMeta() && Bliss.isMythical(swapItem);
+                    if (curMyth || (clickedTop && (cursorMyth || swapMyth))) {
                         e.setCancelled(true);
+                        return;
                     }
                 }
             }
-            // 3) amp sweep one tick after the click settles
+            // 2) amp sweep one tick after the click settles
             if (e.getWhoClicked() instanceof Player p3) {
                 UUID uuid = p3.getUniqueId();
                 Inventory inv = e.getInventory();
@@ -771,9 +786,21 @@ public class WealthGemFeature implements Feature {
             if (tagged) AMP_WATCH_PLAYERS.add(p.getUniqueId());
         }
 
-        @EventHandler(priority = EventPriority.MONITOR)
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
         public void onDrag(InventoryDragEvent e) {
             if (!(e.getWhoClicked() instanceof Player p)) return;
+            Component title = e.getView().title();
+            ItemStack dragged = e.getOldCursor();
+            if (title != null && Text.plain(title).contains("Pockets")
+                    && dragged != null && dragged.hasItemMeta() && Bliss.isMythical(dragged)) {
+                int topSize = e.getView().getTopInventory().getSize();
+                for (int rawSlot : e.getRawSlots()) {
+                    if (rawSlot < topSize) {
+                        e.setCancelled(true);
+                        return;
+                    }
+                }
+            }
             UUID uuid = p.getUniqueId();
             Inventory inv = e.getInventory();
             Bukkit.getScheduler().runTaskLater(plugin, () -> {

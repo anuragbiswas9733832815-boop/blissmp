@@ -306,9 +306,10 @@ public final class NemAstraFeature implements Feature {
         if (moveAttr != null) moveAttr.setBaseValue(0.243);
         var hpAttr = horse.getAttribute(Attribute.MAX_HEALTH);
         if (hpAttr != null) hpAttr.setBaseValue(106.0); // Skript 53 hearts = 106 HP
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                "attribute " + horse.getUniqueId()
-                        + " horse.jump_strength base set 1.2");
+            var jumpAttr = horse.getAttribute(Attribute.JUMP_STRENGTH);
+            if (jumpAttr != null) {
+                jumpAttr.setBaseValue(1.2);
+            }
         horse.getInventory().setSaddle(new ItemStack(Material.SADDLE));
         horse.setOwner(player);
         horse.addPassenger(player);

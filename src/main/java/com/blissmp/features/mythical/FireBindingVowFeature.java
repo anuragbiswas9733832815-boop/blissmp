@@ -96,6 +96,9 @@ public final class FireBindingVowFeature implements Feature {
                 }, 1L, 1L);
     }
 
+    private static final java.util.Set<UUID> INVULN_PLAYERS =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     @Override
     public void disable() {
         if (trailTask != null) {
@@ -106,6 +109,29 @@ public final class FireBindingVowFeature implements Feature {
             HandlerList.unregisterAll(listener);
             listener = null;
         }
+        for (UUID invId : List.copyOf(INVULN_PLAYERS)) {
+            Player invPlayer = Bukkit.getPlayer(invId);
+            if (invPlayer != null) {
+                invPlayer.setInvulnerable(false);
+            }
+        }
+        INVULN_PLAYERS.clear();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            cleanupPlayerVowState(p);
+        }
+    }
+
+    private static void cleanupPlayerVowState(Player player) {
+        UUID uuid = player.getUniqueId();
+        if (INVULN_PLAYERS.remove(uuid)) {
+            player.setInvulnerable(false);
+        }
+        Vars.deleteTemp("-ChargingFireballVow::" + uuid);
+        Object disp = Vars.getTemp("-fireDisplayVow::" + uuid);
+        if (disp instanceof Entity ent && ent.isValid()) {
+            ent.remove();
+        }
+        Vars.deleteTemp("-fireDisplayVow::" + uuid);
     }
 
     private static void send(Player player, String miniMessage) {
@@ -423,6 +449,7 @@ public final class FireBindingVowFeature implements Feature {
             player.hideBossBar(b);
         }
         player.setInvulnerable(true);
+        INVULN_PLAYERS.add(uuid);
         // Skript `make player shoot a fireball at speed 4`
         LargeFireball fireball =
                 player.launchProjectile(LargeFireball.class);
@@ -439,7 +466,10 @@ public final class FireBindingVowFeature implements Feature {
         // never parsed in Skript (no event-projectile on a click) — omitted.
         Vars.setTemp("-Sun", player);
         Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
-            player.setInvulnerable(false);
+            INVULN_PLAYERS.remove(uuid);
+            if (player.isOnline()) {
+                player.setInvulnerable(false);
+            }
         }, 2L);
         Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
             Vars.deleteTemp("-Sun");
@@ -930,6 +960,11 @@ public final class FireBindingVowFeature implements Feature {
                     return; // Skript `stop`
                 }
             }
+        }
+
+        @EventHandler
+        public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+            cleanupPlayerVowState(event.getPlayer());
         }
     }
 }

@@ -439,5 +439,12 @@ public final class MenuFeature implements Feature {
                 gemGui(p);
             }
         }
+
+        @EventHandler
+        public void onGemsMenuDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+            if (Text.plain(event.getView().title()).equals("Gems")) {
+                event.setCancelled(true);
+            }
+        }
     }
 }

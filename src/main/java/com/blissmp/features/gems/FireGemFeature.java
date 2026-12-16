@@ -101,6 +101,7 @@ public class FireGemFeature implements Feature {
 
     /* ---------------- Fireball ---------------- */
     static final Set<UUID> FIREBALL_CHARGING = ConcurrentHashMap.newKeySet();
+    static final Set<UUID> INVULN_PLAYERS = ConcurrentHashMap.newKeySet();
     static final Map<UUID, BossBar> FIREBALL_BARS = new ConcurrentHashMap<>();
     static final Map<UUID, ItemDisplay> FIRE_DISPLAYS = new ConcurrentHashMap<>();
     static final Map<UUID, Integer> FIRE_CD = new ConcurrentHashMap<>();
@@ -290,6 +291,13 @@ public class FireGemFeature implements Feature {
         }
         scheduledTasks.clear();
         killAllDisplays();
+        for (UUID invId : List.copyOf(INVULN_PLAYERS)) {
+            Player invPlayer = Bukkit.getPlayer(invId);
+            if (invPlayer != null) {
+                invPlayer.setInvulnerable(false);
+            }
+        }
+        INVULN_PLAYERS.clear();
         for (BossBar b : FIREBALL_BARS.values()) {
             for (Player v : Bukkit.getOnlinePlayers()) b.removeViewer(v);
         }
@@ -997,6 +1005,7 @@ public class FireGemFeature implements Feature {
                 BossBar bar = FIREBALL_BARS.get(uuid);
                 if (bar != null) bar.removeViewer(p);
                 p.setInvulnerable(true);
+                INVULN_PLAYERS.add(uuid);
                 // shoot a fireball at speed 4
                 Location eye = p.getEyeLocation();
                 Vector dir = eye.getDirection();
@@ -1007,7 +1016,10 @@ public class FireGemFeature implements Feature {
                 fb.setVelocity(dir.clone().multiply(4));
                 killDisplay(uuid);
                 fireballOwner = p;
-                Bukkit.getScheduler().runTaskLater(plugin, () -> p.setInvulnerable(false), 2L);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    INVULN_PLAYERS.remove(uuid);
+                    if (p.isOnline()) p.setInvulnerable(false);
+                }, 2L);
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
                     if (fireballOwner != null && fireballOwner.getUniqueId().equals(uuid)) {
                         fireballOwner = null;
@@ -1392,6 +1404,25 @@ public class FireGemFeature implements Feature {
             }
         }
 
+        /* --- cleanup invulnerability, displays, and charging state on quit --- */
+        @EventHandler
+        public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+            Player p = e.getPlayer();
+            UUID uuid = p.getUniqueId();
+            if (INVULN_PLAYERS.remove(uuid)) {
+                p.setInvulnerable(false);
+            }
+            FIREBALL_CHARGING.remove(uuid);
+            ItemDisplay disp = FIRE_DISPLAYS.remove(uuid);
+            if (disp != null && disp.isValid()) {
+                disp.remove();
+            }
+            BossBar bar = FIREBALL_BARS.remove(uuid);
+            if (bar != null) {
+                bar.removeViewer(p);
+            }
+        }
+
         /* --- pickup: smelt with fire gem held/offhand --- */
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
         public void onPickup(EntityPickupItemEvent e) {
@@ -1402,11 +1433,24 @@ public class FireGemFeature implements Feature {
             ItemStack stack = e.getItem().getItemStack();
             ItemStack out = crispSmelt(stack);
             if (out.getType() == Material.AIR) return;
+            Material rawType = stack.getType();
             int amount = stack.getAmount();
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                p.getInventory().removeItem(new ItemStack(stack.getType(), amount));
-                out.setAmount(amount);
-                p.getInventory().addItem(out);
+                if (!p.isOnline()) return;
+                Map<Integer, ItemStack> notRemoved = p.getInventory()
+                        .removeItem(new ItemStack(rawType, amount));
+                int leftover = 0;
+                for (ItemStack rem : notRemoved.values()) {
+                    leftover += rem.getAmount();
+                }
+                int removed = amount - leftover;
+                if (removed <= 0) return;
+                ItemStack smelted = out.clone();
+                smelted.setAmount(removed);
+                Map<Integer, ItemStack> overflow = p.getInventory().addItem(smelted);
+                for (ItemStack drop : overflow.values()) {
+                    p.getWorld().dropItemNaturally(p.getLocation(), drop);
+                }
                 Location loc = p.getLocation();
                 loc.getWorld().playSound(loc, "block.fire.extinguish", 1.5f, 1.0f);
                 Location above = p.getLocation().add(0, 0.5, 0);

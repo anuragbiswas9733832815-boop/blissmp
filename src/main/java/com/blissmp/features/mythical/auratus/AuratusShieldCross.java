@@ -362,7 +362,7 @@ public final class AuratusShieldCross {
             }
             double bestDist = d1;
             Location bestLoc = shieldLoc;
-            if (alive(st.shield2)) {
+            if (alive(st.shield2) && Bliss.sameWorld(wc.getLocation(), shield2Loc)) {
                 double d2 = wc.getLocation().distance(shield2Loc);
                 if (d2 < bestDist) {
                     bestDist = d2;

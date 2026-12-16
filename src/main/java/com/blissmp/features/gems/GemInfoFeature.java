@@ -719,5 +719,16 @@ public final class GemInfoFeature implements Feature {
                 }
             }
         }
+
+        @EventHandler(priority = EventPriority.NORMAL)
+        public void onCancelDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+            String title = Text.plain(event.getView().title());
+            for (String raw : GUIDE_TITLES) {
+                if (title.contains(Text.plain(Text.mm(raw)))) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+        }
     }
 }

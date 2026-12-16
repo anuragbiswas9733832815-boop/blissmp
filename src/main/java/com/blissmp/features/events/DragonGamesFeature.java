@@ -801,6 +801,14 @@ public final class DragonGamesFeature implements Feature {
             handlePurchase(player, balance, item, name);
         }
 
+        @EventHandler
+        public void onGuiDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+            String title = plain(event.getView().title());
+            if (title.equals("Shop") || title.equals("Select Target")) {
+                event.setCancelled(true);
+            }
+        }
+
         private void handlePurchase(Player player, int balance, ItemStack item,
                                     String name) {
             if (name.contains("$75 | Totem Of Undying") && balance > 74) {
