@@ -1467,12 +1467,11 @@ public final class ActionBarsFeature implements Feature {
                         }
                         return;
                     }
-                    checkPlayer(online);
-                    check2(online);
+                    // Single consolidated refresh per 4 ticks (eliminates 5x redundant
+                    // updateMode / syncBountyPlayer / renderCached invocations).
+                    Vars.deleteTemp("-ActionBarPendingRefresh::" + uuid);
+                    Vars.deleteTemp("-ActionBarRefreshQueued::" + uuid);
                     refreshPlayer(online);
-                    syncBountyPlayer(online);
-                    queueRefresh(online);
-                    updateMode(online);
                 }, 0L, 4L));
 
         // on join: while player is online — the 40-tick change detection

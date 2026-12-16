@@ -174,14 +174,14 @@ public final class BlissOrbSystem {
         Location orbLoc = center.clone().add(0, 5.5, 0);
         Vars.set("BlissPointLoc", orbLoc);
         Vars.set("BlissPointCurrentLoc", orbLoc);
-        Vars.set("BlissPointBobPhase", 0d);
+        Vars.setTemp("-BlissPointBobPhase", 0d);
         Vars.set("BlissPointBobHeight", 0.22d);
         Vars.set("BlissPointBobSpeed", 1.5d);
         Vars.set("BlissPointDetectionRadius", 2d);
         Vars.set("BlissPointDetectionRadiusSquared", 4d);
         Vars.set("BlissOrbitSpeed", 1.7d);
         for (int i = 1; i <= 8; i++) {
-            Vars.set("BlissOrbitPhase::" + i, rand(0, 359));
+            Vars.setTemp("-BlissOrbitPhase::" + i, rand(0, 359));
             Vars.set("BlissOrbitDirection::" + i,
                     ThreadLocalRandom.current().nextInt(2) == 0 ? 1 : -1);
             Vars.set("BlissOrbitRadius::" + i, 4.7d);
@@ -299,7 +299,7 @@ public final class BlissOrbSystem {
         };
         for (int i = 1; i <= 8; i++) {
             double direction = num(Vars.get("BlissOrbitDirection::" + i));
-            double phase = num(Vars.get("BlissOrbitPhase::" + i))
+            double phase = num(Vars.getTemp("-BlissOrbitPhase::" + i))
                     + direction * num(Vars.get("BlissOrbitSpeed"));
             if (phase >= 360) {
                 phase -= 360;
@@ -307,7 +307,7 @@ public final class BlissOrbSystem {
             if (phase < 0) {
                 phase += 360;
             }
-            Vars.set("BlissOrbitPhase::" + i, phase);
+            Vars.setTemp("-BlissOrbitPhase::" + i, phase);
             double planeYaw = num(Vars.get("BlissOrbitPlaneYaw::" + i));
             double planeTilt = num(Vars.get("BlissOrbitPlaneTilt::" + i));
             double radius = num(Vars.get("BlissOrbitRadius::" + i));
@@ -484,12 +484,12 @@ public final class BlissOrbSystem {
         if (active) {
             Location orbLoc = Vars.getLocation("BlissPointLoc");
             if (orbLoc != null) {
-                double phase = num(Vars.get("BlissPointBobPhase"))
+                double phase = num(Vars.getTemp("-BlissPointBobPhase"))
                         + num(Vars.get("BlissPointBobSpeed"));
                 if (phase >= 360) {
                     phase -= 360;
                 }
-                Vars.set("BlissPointBobPhase", phase);
+                Vars.setTemp("-BlissPointBobPhase", phase);
                 Location bobLoc = orbLoc.clone();
                 bobLoc.setY(bobLoc.getY()
                         + sinDeg(phase) * num(Vars.get("BlissPointBobHeight")));
@@ -497,7 +497,6 @@ public final class BlissOrbSystem {
                 if (orb != null && orb.isValid()) {
                     orb.teleport(bobLoc);
                 }
-                Vars.set("BlissPointCurrentLoc", orbLoc);
                 orbit(orbLoc);
                 Location endLoc = orbLoc.clone().add(
                         rand(-0.6, 0.6), rand(-0.6, 0.6), rand(-0.6, 0.6));
@@ -508,7 +507,7 @@ public final class BlissOrbSystem {
                 tickPending(orbLoc);
                 tickGliding();
             }
-        } else {
+        } else if (Vars.isSet("BlissPointCurrentLoc")) {
             Vars.delete("BlissPointCurrentLoc");
         }
         tickCleanup();

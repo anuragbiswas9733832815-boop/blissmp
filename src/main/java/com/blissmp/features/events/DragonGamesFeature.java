@@ -609,8 +609,12 @@ public final class DragonGamesFeature implements Feature {
         if (isTrue(Vars.get("DragonGames"))) {
             boolean playing = isTrue(
                     Vars.get("dragongames::" + p.getUniqueId()));
-            p.playerListName(Text.mm(
-                    (playing ? "&a" : "&c") + p.getName()));
+            String desired = (playing ? "&a" : "&c") + p.getName();
+            String cacheKey = "-DragonGamesTab::" + p.getUniqueId();
+            if (!desired.equals(Vars.getTempString(cacheKey, null))) {
+                Vars.setTemp(cacheKey, desired);
+                p.playerListName(Text.mm(desired));
+            }
         }
     }
 
@@ -620,6 +624,7 @@ public final class DragonGamesFeature implements Feature {
         for (Player loop : Bukkit.getOnlinePlayers()) {
             loop.setWorldBorder(loop.getWorld().getWorldBorder());
             loop.playerListName(Text.mm("&f" + loop.getName()));
+            Vars.deleteTemp("-DragonGamesTab::" + loop.getUniqueId());
             Vars.delete("dragongames::" + loop.getUniqueId());
             Vars.delete("heart::" + loop.getUniqueId());
             Vars.delete("hearts::" + loop.getUniqueId());

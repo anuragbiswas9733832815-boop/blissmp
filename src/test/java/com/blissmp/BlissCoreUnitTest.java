@@ -504,4 +504,42 @@ class BlissCoreUnitTest {
         assertNull(HonoredControlRoom.bindWorldIfMissing(null, null));
         assertSame(loc, HonoredControlRoom.bindWorldIfMissing(loc, null));
     }
+
+    @Test
+    void textNeedleCacheAndPrefixIndexStayExactAndConsistent() {
+        // Canonical needle caching matches uncached parse->serialize
+        String needle = "&f(<##57FFC7>Pristine&f + <##96FFD9>5&f)";
+        assertEquals(Text.serialize(Text.parse(needle)), Text.canonicalNeedle(needle));
+        assertEquals(Text.canonicalNeedle(needle), Text.canonicalNeedle(needle));
+        assertEquals("plain", Text.canonicalNeedle("plain"));
+
+        // Pre-serialized lore line matching works for single-line and adjacent lines
+        String[] lines = Text.serializeLines(List.of(
+                Text.parse("&f(<##57FFC7>Pristine&f + <##96FFD9>5&f)"),
+                Text.parse("&7Line one"),
+                Text.parse("&7Line two")));
+        assertTrue(Text.loreLinesContain(lines, needle));
+        assertTrue(Text.loreLinesContainAny(lines, "&cNope", needle));
+        assertFalse(Text.loreLinesContain(lines, "&f(<##FF1111>Ruined&f)"));
+
+        // Parent prefix derivation for O(1) list indexing
+        assertEquals("a::b::", VariableDatabase.parentPrefix("a::b::1"));
+        assertEquals("a::", VariableDatabase.parentPrefix("a::1"));
+        assertNull(VariableDatabase.parentPrefix("plain"));
+        assertNull(VariableDatabase.parentPrefix("a::"));
+
+        // O(1) temp prefix index stays synced across set, delete, and clear
+        Vars.clearTemporary();
+        assertFalse(Vars.hasTempChildren("-perf::list::"));
+        Vars.setTemp("-perf::list::10", "ten");
+        Vars.setTemp("-perf::list::2", "two");
+        assertTrue(Vars.hasTempChildren("-perf::list::"));
+        assertEquals(List.of("2", "10"), Vars.tempChildKeys("-perf::list::*"));
+        assertEquals(List.of("two", "ten"), Vars.getTempList("-perf::list::*"));
+        Vars.deleteTemp("-perf::list::2");
+        assertEquals(List.of("10"), Vars.tempChildKeys("-perf::list::*"));
+        Vars.deleteTemp("-perf::list::*");
+        assertFalse(Vars.hasTempChildren("-perf::list::"));
+        assertTrue(Vars.getTempList("-perf::list::*").isEmpty());
+    }
 }
