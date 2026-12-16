@@ -351,11 +351,14 @@ public class ProgFeature implements Feature {
                 orbitPlayerBody(p);
             }
         }
+        boolean anyMarker = Vars.hasChildren("duke_dennis::")
+                || Vars.hasChildren("darren_watkins::")
+                || Vars.hasChildren("kaicenat::");
+        if (!anyMarker) {
+            return;
+        }
         for (World w : Bukkit.getWorlds()) {
-            for (Entity e : w.getEntities()) {
-                if (!(e instanceof Villager v)) {
-                    continue;
-                }
+            for (Villager v : w.getEntitiesByClass(Villager.class)) {
                 String u = v.getUniqueId().toString();
                 if (on("duke_dennis::" + u) && !on("duke_dennis_orbiting::" + u)) {
                     Vars.set("duke_dennis_orbiting::" + u, true);

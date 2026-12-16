@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -29,6 +30,8 @@ public final class Vars {
 
     private static BlissMP plugin;
     private static final Map<String, Object> temporary = new ConcurrentHashMap<>();
+    /** O(1) parent-prefix index for temporary list keys. */
+    private static final Map<String, Set<String>> tempChildrenByPrefix = new ConcurrentHashMap<>();
 
     private Vars() {
     }
@@ -67,6 +70,22 @@ public final class Vars {
             return;
         }
         plugin.getVariables().delete(path);
+    }
+
+    /** Recursively removes every persistent variable starting with {@code prefix}. */
+    public static int deletePrefix(String prefix) {
+        if (plugin == null || plugin.getVariables() == null) {
+            return 0;
+        }
+        return plugin.getVariables().deletePrefix(prefix);
+    }
+
+    /** O(1) check whether any persistent direct child exists under {@code prefix}. */
+    public static boolean hasChildren(String prefix) {
+        if (plugin == null || plugin.getVariables() == null) {
+            return false;
+        }
+        return plugin.getVariables().hasChildren(prefix);
     }
 
     public static String getString(String path) {
@@ -115,28 +134,7 @@ public final class Vars {
         if (plugin == null || plugin.getVariables() == null) {
             return List.of();
         }
-        String prefix = listPath.endsWith("::*")
-                ? listPath.substring(0, listPath.length() - 1)
-                : listPath;
-        List<String> keys = new ArrayList<>();
-        for (String key : plugin.getVariables().keys()) {
-            if (key.startsWith(prefix)) {
-                String rest = key.substring(prefix.length());
-                if (!rest.isEmpty() && !rest.contains("::")) {
-                    keys.add(rest);
-                }
-            }
-        }
-        keys.sort((a, b) -> {
-            boolean numeric = !a.isEmpty() && !b.isEmpty()
-                    && a.chars().allMatch(Character::isDigit)
-                    && b.chars().allMatch(Character::isDigit);
-            if (numeric) {
-                return VariableDatabase.compareNumericStrings(a, b);
-            }
-            return a.compareTo(b);
-        });
-        return keys;
+        return plugin.getVariables().childKeys(listPath);
     }
 
     public static List<Object> getList(String path, List<Object> def) {
@@ -179,10 +177,41 @@ public final class Vars {
         return temporary.get(key);
     }
 
+    private static void putTemp(String key, Object value) {
+        temporary.put(key, value);
+        String parent = VariableDatabase.parentPrefix(key);
+        if (parent != null) {
+            tempChildrenByPrefix.computeIfAbsent(parent, k -> ConcurrentHashMap.newKeySet())
+                    .add(key);
+        }
+    }
+
+    private static void removeTemp(String key) {
+        temporary.remove(key);
+        String parent = VariableDatabase.parentPrefix(key);
+        if (parent != null) {
+            Set<String> siblings = tempChildrenByPrefix.get(parent);
+            if (siblings != null) {
+                siblings.remove(key);
+                if (siblings.isEmpty()) {
+                    tempChildrenByPrefix.remove(parent, siblings);
+                }
+            }
+        }
+    }
+
+    /** O(1) check whether any temporary direct child exists under {@code prefix}. */
+    public static boolean hasTempChildren(String prefix) {
+        String norm = normTemp(prefix);
+        String p = norm.endsWith("::*") ? norm.substring(0, norm.length() - 1) : norm;
+        Set<String> children = tempChildrenByPrefix.get(p);
+        return children != null && !children.isEmpty();
+    }
+
     public static boolean isTempSet(String path) {
         String key = normTemp(path);
         if (isListKey(key)) {
-            return !tempListChildren(listPrefix(key)).isEmpty();
+            return hasTempChildren(listPrefix(key));
         }
         return temporary.containsKey(key);
     }
@@ -199,18 +228,18 @@ public final class Vars {
                 for (int i = 0; i < list.size(); i++) {
                     Object entry = list.get(i);
                     if (entry != null) {
-                        temporary.put(prefix + (i + 1), entry);
+                        putTemp(prefix + (i + 1), entry);
                     }
                 }
                 return;
             }
-            temporary.put(prefix + 1, value);
+            putTemp(prefix + 1, value);
             return;
         }
         if (value == null) {
-            temporary.remove(key);
+            removeTemp(key);
         } else {
-            temporary.put(key, value);
+            putTemp(key, value);
         }
     }
 
@@ -220,7 +249,7 @@ public final class Vars {
             deleteTempChildren(listPrefix(key));
             return;
         }
-        temporary.remove(key);
+        removeTemp(key);
     }
 
     /** {@code ns::list::*} style keys select the direct children of a list. */
@@ -233,15 +262,11 @@ public final class Vars {
     }
 
     private static List<Object> tempListChildren(String prefix) {
-        List<String> childKeys = new ArrayList<>();
-        for (String key : temporary.keySet()) {
-            if (key.startsWith(prefix)) {
-                String rest = key.substring(prefix.length());
-                if (!rest.isEmpty() && !rest.contains("::")) {
-                    childKeys.add(key);
-                }
-            }
+        Set<String> indexed = tempChildrenByPrefix.get(prefix);
+        if (indexed == null || indexed.isEmpty()) {
+            return new ArrayList<>(0);
         }
+        List<String> childKeys = new ArrayList<>(indexed);
         childKeys.sort((a, b) -> {
             String sa = a.substring(prefix.length());
             String sb = b.substring(prefix.length());
@@ -264,16 +289,12 @@ public final class Vars {
     }
 
     private static void deleteTempChildren(String prefix) {
-        List<String> toRemove = new ArrayList<>();
-        for (String key : temporary.keySet()) {
-            if (key.startsWith(prefix)) {
-                String rest = key.substring(prefix.length());
-                if (rest.isEmpty() || !rest.contains("::")) {
-                    toRemove.add(key);
-                }
-            }
+        removeTemp(prefix);
+        Set<String> indexed = tempChildrenByPrefix.remove(prefix);
+        if (indexed == null || indexed.isEmpty()) {
+            return;
         }
-        for (String key : toRemove) {
+        for (String key : indexed) {
             temporary.remove(key);
         }
     }
@@ -287,14 +308,13 @@ public final class Vars {
         String prefix = norm.endsWith("::*")
                 ? norm.substring(0, norm.length() - 1)
                 : norm;
-        List<String> keys = new ArrayList<>();
-        for (String key : temporary.keySet()) {
-            if (key.startsWith(prefix)) {
-                String rest = key.substring(prefix.length());
-                if (!rest.isEmpty() && !rest.contains("::")) {
-                    keys.add(rest);
-                }
-            }
+        Set<String> indexed = tempChildrenByPrefix.get(prefix);
+        if (indexed == null || indexed.isEmpty()) {
+            return List.of();
+        }
+        List<String> keys = new ArrayList<>(indexed.size());
+        for (String key : indexed) {
+            keys.add(key.substring(prefix.length()));
         }
         keys.sort((a, b) -> {
             boolean numeric = !a.isEmpty() && !b.isEmpty()
@@ -340,6 +360,7 @@ public final class Vars {
 
     public static void clearTemporary() {
         temporary.clear();
+        tempChildrenByPrefix.clear();
     }
 
     // ------------------------------------------------------------------

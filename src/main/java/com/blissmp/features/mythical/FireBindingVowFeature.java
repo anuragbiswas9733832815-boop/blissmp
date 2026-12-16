@@ -71,10 +71,12 @@ public final class FireBindingVowFeature implements Feature {
     public void enable(BlissMP plugin) {
         listener = new VowListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
-        // every tick — dormant trail for tagged fireballs ({-vowfb} is never
-        // set anywhere in the scripts, exactly as in the Skript sources)
+        // every tick — dormant trail for tagged fireballs; O(1) skip when none exist
         trailTask = plugin.getServer().getScheduler().runTaskTimer(plugin,
                 () -> {
+                    if (!Vars.hasTempChildren("-vowfb::")) {
+                        return;
+                    }
                     for (World world : Bukkit.getWorlds()) {
                         for (LargeFireball fireball
                                 : world.getEntitiesByClass(LargeFireball.class)) {

@@ -502,11 +502,20 @@ public final class BlissGemOps {
     // ------------------------------------------------------------------
 
     private static void applyEffect(Player p, PotionEffectType type, int ticks, int amp) {
+        PotionEffect existing = p.getPotionEffect(type);
+        if (existing != null && existing.getAmplifier() == amp && existing.getDuration() > 10) {
+            return;
+        }
         p.addPotionEffect(new PotionEffect(type, ticks, amp, true, false, true), true);
     }
 
     private static void dolphinGrace(Player p, int seconds) {
-        p.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, seconds * 20, 0), true);
+        int ticks = seconds * 20;
+        PotionEffect existing = p.getPotionEffect(PotionEffectType.DOLPHINS_GRACE);
+        if (existing != null && existing.getAmplifier() == 0 && existing.getDuration() > ticks / 2) {
+            return;
+        }
+        p.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, ticks, 0), true);
     }
 
     /** Skript: {@code AutoEffects(p)} — invoked every tick from the join loop. */

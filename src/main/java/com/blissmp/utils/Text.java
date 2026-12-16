@@ -10,6 +10,7 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -48,6 +49,10 @@ import java.util.regex.Pattern;
 public final class Text {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
+
+    /** Bounded cache of canonical §-serialized needle strings used by contains/lore checks. */
+    private static final int NEEDLE_CACHE_MAX = 4096;
+    private static final Map<String, String> CANONICAL_NEEDLE_CACHE = new ConcurrentHashMap<>();
 
     /**
      * Flat legacy § serialiser with full 24-bit RGB hex ({@code §x§R§R§G§G§B§B}).
@@ -115,6 +120,10 @@ public final class Text {
         if (input == null || input.isEmpty()) {
             return Component.empty();
         }
+        if (isPlainLiteral(input)) {
+            return Component.text(input)
+                    .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+        }
         try {
             return MM.deserialize(reformat(input))
                     .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
@@ -124,6 +133,35 @@ public final class Text {
             return Component.text(input)
                     .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
         }
+    }
+
+    /** True when {@code s} contains no colour/MiniMessage/escape control characters. */
+    private static boolean isPlainLiteral(String s) {
+        return s.indexOf('<') == -1 && s.indexOf('&') == -1
+                && s.indexOf('§') == -1 && s.indexOf('\\') == -1;
+    }
+
+    /**
+     * Returns the canonical {@code §}-hex representation of {@code needle},
+     * cached across calls so hot 1-tick gem/lore checks avoid re-running
+     * regexes and MiniMessage deserialization on static patterns.
+     */
+    public static String canonicalNeedle(String needle) {
+        if (needle == null || needle.isEmpty()) {
+            return "";
+        }
+        if (isPlainLiteral(needle)) {
+            return needle;
+        }
+        String cached = CANONICAL_NEEDLE_CACHE.get(needle);
+        if (cached != null) {
+            return cached;
+        }
+        String computed = serialize(parse(needle));
+        if (CANONICAL_NEEDLE_CACHE.size() < NEEDLE_CACHE_MAX) {
+            CANONICAL_NEEDLE_CACHE.put(needle, computed);
+        }
+        return computed;
     }
 
     /** Parses formatted text for item display names and lore (alias of {@link #parse}). */
@@ -313,13 +351,17 @@ public final class Text {
         if (container == null || needle == null) {
             return false;
         }
-        return serialize(container).contains(serialize(parse(needle)));
+        return serialize(container).contains(canonicalNeedle(needle));
     }
 
     /** True if any of the needles is contained (Skript's {@code contains a or b}). */
     public static boolean containsAny(Component container, String... needles) {
+        if (container == null || needles == null || needles.length == 0) {
+            return false;
+        }
+        String serialized = serialize(container);
         for (String needle : needles) {
-            if (contains(container, needle)) {
+            if (needle != null && serialized.contains(canonicalNeedle(needle))) {
                 return true;
             }
         }
@@ -354,6 +396,52 @@ public final class Text {
         return false;
     }
 
+    /** Serialises a list of lore components once for multi-needle checks. */
+    public static String[] serializeLines(List<Component> lore) {
+        if (lore == null || lore.isEmpty()) {
+            return new String[0];
+        }
+        String[] out = new String[lore.size()];
+        for (int i = 0; i < lore.size(); i++) {
+            out[i] = serialize(lore.get(i));
+        }
+        return out;
+    }
+
+    /** Tests a single needle against pre-serialised canonical lore lines. */
+    public static boolean loreLinesContain(String[] serializedLines, String needle) {
+        if (serializedLines == null || serializedLines.length == 0 || needle == null) {
+            return false;
+        }
+        String target = canonicalNeedle(needle);
+        for (String line : serializedLines) {
+            if (line.contains(target)) {
+                return true;
+            }
+        }
+        if (serializedLines.length >= 2 && target.indexOf(' ') >= 0) {
+            for (int i = 0; i + 1 < serializedLines.length; i++) {
+                if ((serializedLines[i] + " " + serializedLines[i + 1]).contains(target)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Tests multiple needles against pre-serialised canonical lore lines. */
+    public static boolean loreLinesContainAny(String[] serializedLines, String... needles) {
+        if (serializedLines == null || serializedLines.length == 0 || needles == null) {
+            return false;
+        }
+        for (String needle : needles) {
+            if (needle != null && loreLinesContain(serializedLines, needle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Lore containment used by the original gem/mythical checks: per-line
      * containment plus adjacent lines joined with a space (some original checks
@@ -361,22 +449,14 @@ public final class Text {
      */
     public static boolean loreContains(net.kyori.adventure.text.Component[] lore,
                                        String needle) {
-        if (lore == null || needle == null) {
+        if (lore == null || lore.length == 0 || needle == null) {
             return false;
         }
-        String target = serialize(parse(needle));
-        for (Component line : lore) {
-            if (serialize(line).contains(target)) {
-                return true;
-            }
+        String[] serialized = new String[lore.length];
+        for (int i = 0; i < lore.length; i++) {
+            serialized[i] = serialize(lore[i]);
         }
-        for (int i = 0; i + 1 < lore.length; i++) {
-            String joined = serialize(lore[i]) + " " + serialize(lore[i + 1]);
-            if (joined.contains(target) || serialize(parse(joined)).contains(target)) {
-                return true;
-            }
-        }
-        return false;
+        return loreLinesContain(serialized, needle);
     }
 
     // ------------------------------------------------------------------

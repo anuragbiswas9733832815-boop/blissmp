@@ -49,6 +49,8 @@ public final class VariableDatabase {
     private final File dbFile;
     private Connection connection;
     private final Map<String, Object> cache = new ConcurrentHashMap<>();
+    /** O(1) parent-prefix index: {@code "ns::list::" -> {"ns::list::1", ...}}. */
+    private final Map<String, Set<String>> childrenByPrefix = new ConcurrentHashMap<>();
     private final Set<String> dirty = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean closed = new AtomicBoolean(false);
     private final Yaml yaml;
@@ -88,7 +90,7 @@ public final class VariableDatabase {
                     Object value = yaml.load(raw);
                     Object rehydrated = fromPortable(value);
                     if (rehydrated != null) {
-                        cache.put(key, rehydrated);
+                        putCache(key, rehydrated);
                     }
                 } catch (Exception ex) {
                     plugin.getLogger().warning("Corrupted variable '" + key + "' skipped: "
@@ -107,9 +109,95 @@ public final class VariableDatabase {
         return cache.get(key);
     }
 
+    /** Returns the direct parent list prefix (ending in {@code "::"}) of {@code key}, or null. */
+    public static String parentPrefix(String key) {
+        if (key == null) {
+            return null;
+        }
+        int idx = key.lastIndexOf("::");
+        if (idx < 0 || idx + 2 >= key.length()) {
+            return null;
+        }
+        return key.substring(0, idx + 2);
+    }
+
+    private void putCache(String key, Object value) {
+        cache.put(key, value);
+        String parent = parentPrefix(key);
+        if (parent != null) {
+            childrenByPrefix.computeIfAbsent(parent, k -> ConcurrentHashMap.newKeySet()).add(key);
+        }
+    }
+
+    private boolean removeCache(String key) {
+        boolean existed = cache.remove(key) != null;
+        String parent = parentPrefix(key);
+        if (parent != null) {
+            Set<String> siblings = childrenByPrefix.get(parent);
+            if (siblings != null) {
+                siblings.remove(key);
+                if (siblings.isEmpty()) {
+                    childrenByPrefix.remove(parent, siblings);
+                }
+            }
+        }
+        return existed;
+    }
+
+    /** O(1) check whether any direct child exists under {@code prefix} (e.g. {@code "ns::list::"}). */
+    public boolean hasChildren(String prefix) {
+        if (prefix == null) {
+            return false;
+        }
+        String norm = prefix.endsWith("::*")
+                ? prefix.substring(0, prefix.length() - 1)
+                : prefix;
+        Set<String> children = childrenByPrefix.get(norm);
+        return children != null && !children.isEmpty();
+    }
+
+    /** Returns direct child key suffixes under {@code prefix} in Skript order (O(K)). */
+    public List<String> childKeys(String prefix) {
+        if (prefix == null) {
+            return List.of();
+        }
+        String norm = prefix.endsWith("::*")
+                ? prefix.substring(0, prefix.length() - 1)
+                : prefix;
+        Set<String> children = childrenByPrefix.get(norm);
+        if (children == null || children.isEmpty()) {
+            return List.of();
+        }
+        List<String> fullKeys = new ArrayList<>(children);
+        sortChildren(fullKeys, norm);
+        List<String> suffixes = new ArrayList<>(fullKeys.size());
+        for (String full : fullKeys) {
+            suffixes.add(full.substring(norm.length()));
+        }
+        return suffixes;
+    }
+
+    /** Recursively removes every key starting with {@code prefix} (including nested children). */
+    public int deletePrefix(String prefix) {
+        if (prefix == null || prefix.isEmpty()) {
+            return 0;
+        }
+        List<String> toRemove = new ArrayList<>();
+        for (String key : cache.keySet()) {
+            if (key.startsWith(prefix)) {
+                toRemove.add(key);
+            }
+        }
+        for (String key : toRemove) {
+            removeCache(key);
+            dirty.add(key);
+        }
+        return toRemove.size();
+    }
+
     public boolean isSet(String key) {
         if (isListKey(key)) {
-            return !listChildren(listPrefix(key)).isEmpty();
+            return hasChildren(listPrefix(key));
         }
         return cache.containsKey(key);
     }
@@ -126,21 +214,23 @@ public final class VariableDatabase {
                 for (int i = 0; i < list.size(); i++) {
                     Object entry = list.get(i);
                     if (entry != null) {
-                        cache.put(prefix + (i + 1), entry);
-                        dirty.add(prefix + (i + 1));
+                        String child = prefix + (i + 1);
+                        putCache(child, entry);
+                        dirty.add(child);
                     }
                 }
                 return;
             }
-            cache.put(prefix + 1, value);
-            dirty.add(prefix + 1);
+            String child = prefix + 1;
+            putCache(child, value);
+            dirty.add(child);
             return;
         }
         if (value == null) {
             delete(key);
             return;
         }
-        cache.put(key, value);
+        putCache(key, value);
         dirty.add(key);
     }
 
@@ -149,7 +239,7 @@ public final class VariableDatabase {
             deleteChildren(listPrefix(key));
             return;
         }
-        if (cache.remove(key) != null || cache.containsKey(key)) {
+        if (removeCache(key)) {
             dirty.add(key);
         }
     }
@@ -165,34 +255,31 @@ public final class VariableDatabase {
     }
 
     private List<Object> listChildren(String prefix) {
-        List<String> childKeys = new ArrayList<>();
-        for (String key : cache.keySet()) {
-            if (key.startsWith(prefix)) {
-                String rest = key.substring(prefix.length());
-                if (!rest.isEmpty() && !rest.contains("::")) {
-                    childKeys.add(key);
-                }
-            }
+        Set<String> indexed = childrenByPrefix.get(prefix);
+        if (indexed == null || indexed.isEmpty()) {
+            return new ArrayList<>(0);
         }
+        List<String> childKeys = new ArrayList<>(indexed);
         sortChildren(childKeys, prefix);
         List<Object> values = new ArrayList<>(childKeys.size());
         for (String childKey : childKeys) {
-            values.add(cache.get(childKey));
+            Object val = cache.get(childKey);
+            if (val != null) {
+                values.add(val);
+            }
         }
         return values;
     }
 
     private void deleteChildren(String prefix) {
-        List<String> toRemove = new ArrayList<>();
-        for (String key : cache.keySet()) {
-            if (key.startsWith(prefix)) {
-                String rest = key.substring(prefix.length());
-                if (rest.isEmpty() || !rest.contains("::")) {
-                    toRemove.add(key);
-                }
-            }
+        if (removeCache(prefix)) {
+            dirty.add(prefix);
         }
-        for (String key : toRemove) {
+        Set<String> indexed = childrenByPrefix.remove(prefix);
+        if (indexed == null || indexed.isEmpty()) {
+            return;
+        }
+        for (String key : indexed) {
             cache.remove(key);
             dirty.add(key);
         }

@@ -90,77 +90,64 @@ public final class Bliss {
 
     /** Skript: {@code IsGem(i)}. */
     public static boolean isGem(ItemStack item) {
-        if (item == null || item.getType().isAir()) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return false;
         }
         Component name = itemName(item);
         if (name == null) {
             return false;
         }
-        if (Text.contains(name, "ғɪʀᴇ") && Text.contains(name, "ɢᴇᴍ")) {
+        String s = Text.serialize(name);
+        boolean hasGem = s.contains("ɢᴇᴍ");
+        if (!hasGem) {
+            return s.contains("ғɪʀᴇ") && isBindingGem(item);
+        }
+        if (s.contains("ғɪʀᴇ") || s.contains("ғʟᴜx") || s.contains("sᴛʀᴇɴɢᴛʜ")
+                || s.contains("ʟɪғᴇ") || s.contains("sᴘᴇᴇᴅ") || s.contains("ᴘᴜғғ")
+                || s.contains("ᴡᴇᴀʟᴛʜ") || s.contains("ᴀsᴛʀᴀ")) {
             return true;
         }
-        if (Text.contains(name, "ғʟᴜx") && Text.contains(name, "ɢᴇᴍ")) {
+        if (s.contains("ɢᴏʟᴅ") && isGoldGem(item)) {
             return true;
         }
-        if (Text.contains(name, "sᴛʀᴇɴɢᴛʜ") && Text.contains(name, "ɢᴇᴍ")) {
-            return true;
-        }
-        if (Text.contains(name, "ʟɪғᴇ") && Text.contains(name, "ɢᴇᴍ")) {
-            return true;
-        }
-        if (Text.contains(name, "sᴘᴇᴇᴅ") && Text.contains(name, "ɢᴇᴍ")) {
-            return true;
-        }
-        if (Text.contains(name, "ᴘᴜғғ") && Text.contains(name, "ɢᴇᴍ")) {
-            return true;
-        }
-        if (Text.contains(name, "ᴡᴇᴀʟᴛʜ") && Text.contains(name, "ɢᴇᴍ")) {
-            return true;
-        }
-        if (Text.contains(name, "ᴀsᴛʀᴀ") && Text.contains(name, "ɢᴇᴍ")) {
-            return true;
-        }
-        if (Text.contains(name, "ɢᴏʟᴅ") && Text.contains(name, "ɢᴇᴍ") && isGoldGem(item)) {
-            return true;
-        }
-        return Text.contains(name, "ғɪʀᴇ") && isBindingGem(item);
+        return false;
     }
 
     /** Skript: {@code getGem(i)} — returns "" where Skript returned an unset value. */
     public static String getGem(ItemStack item) {
-        if (item == null || item.getType().isAir()) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return "";
         }
         Component name = itemName(item);
         if (name == null) {
             return "";
         }
-        if (Text.contains(name, "<##FE8120>&lғɪʀᴇ")) {
+        String s = Text.serialize(name);
+        if (s.contains(Text.canonicalNeedle("<##FE8120>&lғɪʀᴇ"))) {
             if (loreContains(item, "&f&lʏᴏᴜ ꜰᴇᴇʟ ᴛʜᴇ ᴀɪʀ ɢᴇᴛᴛɪɴɢ")) {
                 return "VowGem";
             }
             return "fire";
         }
-        if (Text.contains(name, "<##5ED7FF>&lғʟᴜx")) {
+        if (s.contains(Text.canonicalNeedle("<##5ED7FF>&lғʟᴜx"))) {
             return "flux";
         }
-        if (Text.contains(name, "<##F10103>&lsᴛʀᴇɴɢᴛʜ")) {
+        if (s.contains(Text.canonicalNeedle("<##F10103>&lsᴛʀᴇɴɢᴛʜ"))) {
             return "strength";
         }
-        if (Text.contains(name, "<##FE04B4>&lʟɪғᴇ")) {
+        if (s.contains(Text.canonicalNeedle("<##FE04B4>&lʟɪғᴇ"))) {
             return "life";
         }
-        if (Text.contains(name, "<##FEFD17>&lsᴘᴇᴇᴅ")) {
+        if (s.contains(Text.canonicalNeedle("<##FEFD17>&lsᴘᴇᴇᴅ"))) {
             return "speed";
         }
-        if (Text.contains(name, "<##EFEFEF>&lᴘᴜғғ")) {
+        if (s.contains(Text.canonicalNeedle("<##EFEFEF>&lᴘᴜғғ"))) {
             return "puff";
         }
-        if (Text.contains(name, "<##0EC912>&lᴡᴇᴀʟᴛʜ")) {
+        if (s.contains(Text.canonicalNeedle("<##0EC912>&lᴡᴇᴀʟᴛʜ"))) {
             return "wealth";
         }
-        if (Text.contains(name, "<##A01FFF>&lᴀsᴛʀᴀ")) {
+        if (s.contains(Text.canonicalNeedle("<##A01FFF>&lᴀsᴛʀᴀ"))) {
             return "astra";
         }
         return "";
@@ -191,66 +178,73 @@ public final class Bliss {
         if (item == null || item.getType().isAir()) {
             return 0;
         }
-        if (loreContainsAny(item,
+        if (!item.hasItemMeta()) {
+            return null;
+        }
+        String[] lines = Text.serializeLines(loreOf(item));
+        if (lines.length == 0) {
+            return null;
+        }
+        if (Text.loreLinesContainAny(lines,
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>5&f)",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>5&7) ",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>5&7)",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>5)")) {
             return 10;
         }
-        if (loreContainsAny(item,
+        if (Text.loreLinesContainAny(lines,
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>4&f)",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>4&7) ",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>4&7)",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>4)")) {
             return 9;
         }
-        if (loreContainsAny(item,
+        if (Text.loreLinesContainAny(lines,
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>3&f)",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>3&7) ",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>3&7)",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>3)")) {
             return 8;
         }
-        if (loreContainsAny(item,
+        if (Text.loreLinesContainAny(lines,
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>2&f)",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>2&7) ",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>2&7)",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>2)")) {
             return 7;
         }
-        if (loreContainsAny(item,
+        if (Text.loreLinesContainAny(lines,
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>1&f)",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>1&7) ",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>1&7)",
                 "&f(<##57FFC7>Pristine&f + <##96FFD9>1)")) {
             return 6;
         }
-        if (loreContainsAny(item,
+        if (Text.loreLinesContainAny(lines,
                 "&f(<##57FFC7>Pristine&f)",
                 "&f(<##57FFC7>Pristine&7) ",
                 "&f(<##57FFC7>Pristine&7)")) {
             return 5;
         }
-        if (loreContainsAny(item,
+        if (Text.loreLinesContainAny(lines,
                 "&f(<##57FF8F>Scratched&f)",
                 "&f(<##57FF8F>Scratched&7) ",
                 "&f(<##57FF8F>Scratched&7)")) {
             return 4;
         }
-        if (loreContainsAny(item,
+        if (Text.loreLinesContainAny(lines,
                 "&f(<##7958DB>Cracked&f)",
                 "&f(<##7958DB>Cracked&7) ",
                 "&f(<##7958DB>Cracked&7)")) {
             return 3;
         }
-        if (loreContainsAny(item,
+        if (Text.loreLinesContainAny(lines,
                 "&f(<##FFC929>Damaged&f)",
                 "&f(<##FFC929>Damaged&7) ",
                 "&f(<##FFC929>Damaged&7)")) {
             return 2;
         }
-        if (loreContainsAny(item,
+        if (Text.loreLinesContainAny(lines,
                 "&f(<##FF1111>Ruined&f)",
                 "&f(<##FF1111>Ruined&7) ",
                 "&f(\"<##FF1111>Ruined&f\")",
@@ -258,10 +252,10 @@ public final class Bliss {
                 "&f(<##FF1111>Ruined&7)")) {
             return 1;
         }
-        if (loreContains(item, "&f&lᴜsᴇʟᴇss")) {
+        if (Text.loreLinesContain(lines, "&f&lᴜsᴇʟᴇss")) {
             return 0;
         }
-        if (isGoldGem(item)) {
+        if (isGoldLore(lines)) {
             return 10;
         }
         return null;
@@ -273,28 +267,16 @@ public final class Bliss {
         return energy != null && energy >= 1;
     }
 
-    /** Skript: {@code isMythical(item)}. */
-    public static boolean isMythical(ItemStack item) {
-        if (item == null || item.getType().isAir()) {
-            return false;
-        }
-        Component name = itemName(item);
-        if (name != null
-                && Text.contains(name, "&x&8&7&1&6&1&B&lʜᴇʀᴇᴛɪᴄ &x&F&F&D&7&7&3ɢᴇᴍ")) {
-            return true;
-        }
-        if (name != null
-                && (Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ")
-                        || Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜꜱ &x&F&F&D&7&7&3ɢᴇᴍ"))) {
-            return true;
-        }
-        if (loreContains(item,
-                "&f&lᴡᴀᴛᴄʜ ᴛʜᴇ ʟɪɴᴇs ᴏғ ʀᴇᴀʟɪᴛʏ ғʀᴀʏ ᴀs ᴇɪɢʜᴛ sᴏᴜʟs ʙᴇᴄᴏᴍᴇ ᴏɴᴇ")) {
-            return true;
-        }
-        return loreContainsAny(item,
+    private static boolean isGoldLore(String[] lines) {
+        return Text.loreLinesContainAny(lines,
+                "&f&lᴡᴀᴛᴄʜ ᴛʜᴇ ʟɪɴᴇs ᴏғ ʀᴇᴀʟɪᴛʏ ғʀᴀʏ ᴀs ᴇɪɢʜᴛ sᴏᴜʟs ʙᴇᴄᴏᴍᴇ ᴏɴᴇ",
                 "&f&lᴛʜᴇ ᴘɪɴɴᴀᴄʟᴇ ᴏғ ʙʟɪss",
                 "&f(&x&F&F&D&7&7&3Awakened&f)");
+    }
+
+    /** Skript: {@code isMythical(item)}. */
+    public static boolean isMythical(ItemStack item) {
+        return getMythical(item) != null;
     }
 
     /**
@@ -302,26 +284,31 @@ public final class Bliss {
      * returned unset (no branch matched).
      */
     public static String getMythical(ItemStack item) {
-        if (item == null || item.getType().isAir()) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return null;
         }
-        Component name = itemName(item);
-        if (name != null
-                && Text.contains(name, "&x&8&7&1&6&1&B&lʜᴇʀᴇᴛɪᴄ &x&F&F&D&7&7&3ɢᴇᴍ")) {
-            return "heretic";
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return null;
         }
-        if (name != null
-                && (Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ")
-                        || Text.contains(name, "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜꜱ &x&F&F&D&7&7&3ɢᴇᴍ"))) {
-            return "auratus";
+        if (meta.hasDisplayName()) {
+            Component name = meta.displayName();
+            if (name != null) {
+                String s = Text.serialize(name);
+                if (s.contains(Text.canonicalNeedle("&x&8&7&1&6&1&B&lʜᴇʀᴇᴛɪᴄ &x&F&F&D&7&7&3ɢᴇᴍ"))) {
+                    return "heretic";
+                }
+                if (s.contains(Text.canonicalNeedle("&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ"))
+                        || s.contains(Text.canonicalNeedle("&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜꜱ &x&F&F&D&7&7&3ɢᴇᴍ"))) {
+                    return "auratus";
+                }
+            }
         }
-        if (loreContains(item,
-                "&f&lᴡᴀᴛᴄʜ ᴛʜᴇ ʟɪɴᴇs ᴏғ ʀᴇᴀʟɪᴛʏ ғʀᴀʏ ᴀs ᴇɪɢʜᴛ sᴏᴜʟs ʙᴇᴄᴏᴍᴇ ᴏɴᴇ")) {
-            return "gold";
+        List<Component> lore = meta.lore();
+        if (lore == null || lore.isEmpty()) {
+            return null;
         }
-        if (loreContainsAny(item,
-                "&f&lᴛʜᴇ ᴘɪɴɴᴀᴄʟᴇ ᴏғ ʙʟɪss",
-                "&f(&x&F&F&D&7&7&3Awakened&f)")) {
+        if (isGoldLore(Text.serializeLines(lore))) {
             return "gold";
         }
         return null;
@@ -329,7 +316,7 @@ public final class Bliss {
 
     /** Skript: {@code isGoldGem(i)}. */
     public static boolean isGoldGem(ItemStack item) {
-        return isMythical(item) && "gold".equals(getMythical(item));
+        return "gold".equals(getMythical(item));
     }
 
     /** Skript: {@code goldGemOf(p)} — first gold gem in the inventory, or null. */
@@ -1237,7 +1224,7 @@ public final class Bliss {
 
     /** Display name of an item ({@code name of i}), or {@code null}. */
     public static Component itemName(ItemStack item) {
-        if (item == null || item.getType().isAir()) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return null;
         }
         ItemMeta meta = item.getItemMeta();
@@ -1249,7 +1236,7 @@ public final class Bliss {
 
     /** Lore lines of an item ({@code lore of i}). */
     public static List<Component> loreOf(ItemStack item) {
-        if (item == null || item.getType().isAir()) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return List.of();
         }
         ItemMeta meta = item.getItemMeta();
@@ -1261,19 +1248,17 @@ public final class Bliss {
     }
 
     private static boolean loreContains(ItemStack item, String needle) {
-        List<Component> lore = loreOf(item);
-        return Text.loreContains(lore.toArray(new Component[0]), needle);
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+            return false;
+        }
+        return Text.loreLinesContain(Text.serializeLines(loreOf(item)), needle);
     }
 
     private static boolean loreContainsAny(ItemStack item, String... needles) {
-        List<Component> lore = loreOf(item);
-        Component[] lines = lore.toArray(new Component[0]);
-        for (String needle : needles) {
-            if (Text.loreContains(lines, needle)) {
-                return true;
-            }
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+            return false;
         }
-        return false;
+        return Text.loreLinesContainAny(Text.serializeLines(loreOf(item)), needles);
     }
 
     /** Convenience: the hook used by every cooldown/energy mutation. */

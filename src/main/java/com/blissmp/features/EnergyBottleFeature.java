@@ -28,7 +28,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
 
@@ -50,11 +51,17 @@ public final class EnergyBottleFeature implements Feature {
     private static final String KEY_LAST_MINUTE = "bliss:energy_last_minute";
     private static final String KEY_OWNER = "bliss:energy_owner";
 
+    private record ChunkCoord(String worldName, int x, int z) {
+    }
+
+    /** In-memory chunk scan queue (replaces persistent SQLite queue that leaked rows). */
+    private static final Deque<ChunkCoord> SCAN_QUEUE = new ArrayDeque<>();
+    private static final int CHUNKS_PER_TICK = 2;
+
     private BlissMP plugin;
     private Listener listener;
     private BukkitTask minuteTask;
     private BukkitTask scanTask;
-    private BukkitTask buildTask;
 
     @Override
     public String name() {
@@ -65,8 +72,13 @@ public final class EnergyBottleFeature implements Feature {
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
 
-        // on load:
-        Vars.delete("bliss::energyScanQueue::*");
+        // Purge any legacy persisted scan queue rows that previous versions leaked into SQLite.
+        SCAN_QUEUE.clear();
+        int purged = Vars.deletePrefix("bliss::energyScanQueue::");
+        if (purged > 0) {
+            plugin.getLogger().info("Purged " + purged
+                    + " legacy bliss::energyScanQueue::* entries from variables.db.");
+        }
         Vars.delete("bliss::energyScanCursor");
         Vars.delete("bliss::energyScanBuilding");
         Vars.delete("bliss::energyTimerRunning");
@@ -96,10 +108,7 @@ public final class EnergyBottleFeature implements Feature {
             scanTask.cancel();
             scanTask = null;
         }
-        if (buildTask != null) {
-            buildTask.cancel();
-            buildTask = null;
-        }
+        SCAN_QUEUE.clear();
         // on skript stop: migrate temp Trusted lists to persistent storage
         for (Player player : Bukkit.getOnlinePlayers()) {
             UUID uuid = player.getUniqueId();
@@ -108,7 +117,7 @@ public final class EnergyBottleFeature implements Feature {
                 Vars.set("Trusted::" + uuid + "::*", tempTrusted);
             }
         }
-        Vars.delete("bliss::energyScanQueue::*");
+        Vars.deletePrefix("bliss::energyScanQueue::");
         Vars.delete("bliss::energyScanCursor");
         Vars.delete("bliss::energyScanBuilding");
         Vars.delete("bliss::energyTimerRunning");
@@ -175,16 +184,15 @@ public final class EnergyBottleFeature implements Feature {
     // ------------------------------------------------------------------
 
     static boolean isBottle(ItemStack item) {
-        if (item == null || item.getType().isAir()) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return false;
         }
-        // Skript: name of {_i} is "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟе"
+        // Skript: name of {_i} is "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ"
         var name = Bliss.itemName(item);
         if (name == null) {
             return false;
         }
-        return Text.serialize(Text.parse(BOTTLE_NAME))
-                .equals(Text.serialize(name));
+        return Text.canonicalNeedle(BOTTLE_NAME).equals(Text.serialize(name));
     }
 
     /** Skript: {@code createEnergyBottle(owner, mins)}. */
@@ -366,85 +374,52 @@ public final class EnergyBottleFeature implements Feature {
     // World scan queue
     // ------------------------------------------------------------------
 
-    /** Skript: {@code queueEnergyBottleScan()} — chunked build, 64 entries/tick. */
+    /** Skript: {@code queueEnergyBottleScan()} — lightweight in-memory chunk queue. */
     public static void queueEnergyBottleScan(BlissMP plugin) {
-        Vars.delete("bliss::energyScanQueue::*");
-        Vars.set("bliss::energyScanCursor", 1);
-        Vars.set("bliss::energyScanBuilding", true);
-
-        // Snapshot of all loaded chunks (cheap); the expensive persistent-variable
-        // writes are spread over ticks exactly like the original `wait 1 tick`
-        // every 64 chunks.
-        List<String[]> entries = new ArrayList<>();
+        if (!SCAN_QUEUE.isEmpty()) {
+            return;
+        }
         for (World world : Bukkit.getWorlds()) {
+            String worldName = world.getName();
             for (Chunk chunk : world.getLoadedChunks()) {
-                entries.add(new String[]{world.getName(),
-                        String.valueOf(chunk.getX()), String.valueOf(chunk.getZ())});
+                SCAN_QUEUE.addLast(new ChunkCoord(worldName, chunk.getX(), chunk.getZ()));
             }
         }
-
-        int[] cursor = {0};
-        int[] queueIndex = {0};
-        Bukkit.getScheduler().runTaskTimer(plugin, task -> {
-            int processed = 0;
-            while (cursor[0] < entries.size() && processed < 64) {
-                String[] entry = entries.get(cursor[0]);
-                queueIndex[0]++;
-                Vars.set("bliss::energyScanQueue::" + queueIndex[0] + "::world", entry[0]);
-                Vars.set("bliss::energyScanQueue::" + queueIndex[0] + "::x",
-                        Integer.parseInt(entry[1]));
-                Vars.set("bliss::energyScanQueue::" + queueIndex[0] + "::z",
-                        Integer.parseInt(entry[2]));
-                cursor[0]++;
-                processed++;
-            }
-            if (cursor[0] >= entries.size()) {
-                task.cancel();
-                Vars.delete("bliss::energyScanBuilding");
-            }
-        }, 1L, 1L);
     }
 
-    /** The {@code every 1 tick} scan processor: 8 queue entries per tick. */
+    /** The {@code every 1 tick} scan processor: gently drains up to 2 chunks per tick. */
     private void scanTick() {
-        if (!Vars.isSet("bliss::energyScanCursor")) {
+        if (SCAN_QUEUE.isEmpty()) {
             return;
         }
-        if (Vars.getBool("bliss::energyScanBuilding", false)) {
-            return;
-        }
-        for (int i = 0; i < 8; i++) {
-            int queueIndex = Vars.getInt("bliss::energyScanCursor", 1);
-            String worldName = Vars.getString(
-                    "bliss::energyScanQueue::" + queueIndex + "::world", null);
-            if (worldName == null) {
-                clearScanState();
+        for (int i = 0; i < CHUNKS_PER_TICK; i++) {
+            ChunkCoord coord = SCAN_QUEUE.pollFirst();
+            if (coord == null) {
+                Vars.delete("bliss::energyTimerRunning");
                 return;
             }
-            Integer chunkX = (Integer) asInt(Vars.get(
-                    "bliss::energyScanQueue::" + queueIndex + "::x"));
-            Integer chunkZ = (Integer) asInt(Vars.get(
-                    "bliss::energyScanQueue::" + queueIndex + "::z"));
-            World world = Bukkit.getWorld(worldName);
-            if (world != null && chunkX != null && chunkZ != null
-                    && world.isChunkLoaded(chunkX, chunkZ)) {
-                Chunk chunk = world.getChunkAt(chunkX, chunkZ);
-                for (BlockState state : chunk.getTileEntities()) {
-                    String typeName = state.getType().name();
-                    boolean matches = typeName.equals("CHEST")
-                            || typeName.equals("TRAPPED_CHEST")
-                            || typeName.equals("BARREL")
-                            || typeName.equals("HOPPER")
-                            || typeName.equals("DISPENSER")
-                            || typeName.equals("DROPPER")
-                            || typeName.equals("FURNACE")
-                            || typeName.equals("BLAST_FURNACE")
-                            || typeName.equals("SMOKER")
-                            || typeName.equals("BREWING_STAND")
-                            || typeName.equals("CRAFTER")
-                            || typeName.contains("SHULKER_BOX");
-                    if (matches && state instanceof org.bukkit.inventory.InventoryHolder holder) {
-                        updateEnergyBottleInventory(holder.getInventory(), "silent");
+            World world = Bukkit.getWorld(coord.worldName());
+            if (world != null && world.isChunkLoaded(coord.x(), coord.z())) {
+                Chunk chunk = world.getChunkAt(coord.x(), coord.z());
+                // Paper useSnapshot=false avoids deep-cloning every chest/hopper BlockState.
+                for (BlockState state : chunk.getTileEntities(false)) {
+                    if (state instanceof org.bukkit.inventory.InventoryHolder holder) {
+                        String typeName = state.getType().name();
+                        boolean matches = typeName.equals("CHEST")
+                                || typeName.equals("TRAPPED_CHEST")
+                                || typeName.equals("BARREL")
+                                || typeName.equals("HOPPER")
+                                || typeName.equals("DISPENSER")
+                                || typeName.equals("DROPPER")
+                                || typeName.equals("FURNACE")
+                                || typeName.equals("BLAST_FURNACE")
+                                || typeName.equals("SMOKER")
+                                || typeName.equals("BREWING_STAND")
+                                || typeName.equals("CRAFTER")
+                                || typeName.contains("SHULKER_BOX");
+                        if (matches) {
+                            updateEnergyBottleInventory(holder.getInventory(), "silent");
+                        }
                     }
                 }
                 for (Entity entity : chunk.getEntities()) {
@@ -458,34 +433,20 @@ public final class EnergyBottleFeature implements Feature {
                                 itemEntity.setItemStack(updated);
                             }
                         }
-                    } else {
+                    } else if (entity instanceof org.bukkit.inventory.InventoryHolder holder) {
                         String entityTypeName = entity.getType().name();
-                        if ((entityTypeName.equals("MINECART_CHEST")
-                                || entityTypeName.equals("MINECART_HOPPER"))
-                                && entity instanceof org.bukkit.inventory.InventoryHolder holder) {
+                        if (entityTypeName.equals("MINECART_CHEST")
+                                || entityTypeName.equals("MINECART_HOPPER")) {
                             updateEnergyBottleInventory(holder.getInventory(), "silent");
                         }
                     }
                 }
             }
-            Vars.set("bliss::energyScanCursor", queueIndex + 1);
-            String nextWorld = Vars.getString(
-                    "bliss::energyScanQueue::" + (queueIndex + 1) + "::world", null);
-            if (nextWorld == null) {
-                clearScanState();
+            if (SCAN_QUEUE.isEmpty()) {
+                Vars.delete("bliss::energyTimerRunning");
                 return;
             }
         }
-    }
-
-    private static Object asInt(Object value) {
-        return value instanceof Number n ? n.intValue() : null;
-    }
-
-    private static void clearScanState() {
-        Vars.delete("bliss::energyScanQueue::*");
-        Vars.delete("bliss::energyScanCursor");
-        Vars.delete("bliss::energyTimerRunning");
     }
 
     // ------------------------------------------------------------------
@@ -502,7 +463,7 @@ public final class EnergyBottleFeature implements Feature {
             updateEnergyBottleInventory(player.getInventory(), player.getName());
             updateEnergyBottleInventory(player.getEnderChest(), player.getName());
         }
-        if (!Vars.isSet("bliss::energyScanCursor")) {
+        if (SCAN_QUEUE.isEmpty()) {
             queueEnergyBottleScan(plugin);
         }
     }
