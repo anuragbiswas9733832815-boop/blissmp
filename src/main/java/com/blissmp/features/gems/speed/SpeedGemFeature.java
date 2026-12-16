@@ -1687,8 +1687,11 @@ public class SpeedGemFeature implements Feature {
                                         .subtract(sp.getLocation().getDirection().multiply(0.5));
                                 drawDust(at, 1, new Vector(0, 0, 0), 1f,
                                         Color.fromRGB(254, 253, 23));
-                                sp.addPotionEffect(new PotionEffect(
-                                        PotionEffectType.DOLPHINS_GRACE, 40, 0));
+                                PotionEffect existingDg = sp.getPotionEffect(PotionEffectType.DOLPHINS_GRACE);
+                                if (existingDg == null || existingDg.getDuration() <= 15) {
+                                    sp.addPotionEffect(new PotionEffect(
+                                            PotionEffectType.DOLPHINS_GRACE, 40, 0));
+                                }
                             }
                         } else {
                             tlistRemove("-SpeedDolphinPlayers", String.valueOf(o));

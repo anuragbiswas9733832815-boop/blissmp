@@ -841,24 +841,26 @@ public final class PrismaticFeature implements Feature {
     // ------------------------------------------------------------------
 
     private void tickRegenRing() {
+        List<Object> active = Vars.hasTempChildren("-prism::active::")
+                ? Vars.getTempList("-prism::active::*")
+                : null;
         for (Player player : Bukkit.getOnlinePlayers()) {
             double m = mana(player);
             if (m < 100) {
                 Vars.setTemp("-prism::mana::"
                         + uuidKey(player), Math.min(m + 1.5, 100));
             }
+            boolean isActive = active != null && active.contains(player);
             if (holding(player)) {
-                List<Object> active =
-                        Vars.getTempList("-prism::active::*");
-                if (active == null || !active.contains(player)) {
+                if (!isActive) {
                     startRing(player);
+                    active = Vars.getTempList("-prism::active::*");
                 }
-            } else {
-                List<Object> active =
-                        Vars.getTempList("-prism::active::*");
-                if (active != null && active.contains(player)) {
-                    stopRing(player);
-                }
+            } else if (isActive) {
+                stopRing(player);
+                active = Vars.hasTempChildren("-prism::active::")
+                        ? Vars.getTempList("-prism::active::*")
+                        : null;
             }
         }
     }

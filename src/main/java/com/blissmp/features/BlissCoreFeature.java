@@ -325,13 +325,16 @@ public final class BlissCoreFeature implements Feature {
                 }
                 BlissGemOps.autoEnchanting(p);
             }, 0L, 100L));
-            // while player is online: AutoEffects + hooks; wait 1 tick
+            // while player is online: 1-tick jump/bounty hooks + 5-tick AutoEffects & tab
+            int[] tickCounter = {0};
             tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
                 if (!p.isOnline()) {
                     return;
                 }
-                BlissGemOps.autoEffects(p);
-                dragonGamesUpdateTab.accept(p);
+                if (tickCounter[0]++ % 5 == 0) {
+                    BlissGemOps.autoEffects(p);
+                    dragonGamesUpdateTab.accept(p);
+                }
                 doubleJumpFix.accept(p);
                 bountyHunterThing.accept(p);
             }, 0L, 1L));
