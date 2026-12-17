@@ -953,4 +953,40 @@ class BlissCoreUnitTest {
         assertTrue(tradingSrc.contains("Bliss.isGem(it)") && tradingSrc.contains("openTradeGuis"),
                 "TradingFeature must verify Bliss.isGem before tier-2 check and track open GUIs");
     }
+
+    @Test
+    void paper12111ModernHelpersAndZeroRemovalApis() throws Exception {
+        assertNull(com.blissmp.utils.Bliss.getCustomModelData(null));
+        assertFalse(com.blissmp.utils.Bliss.hasCustomModelData(null, 1));
+        assertFalse(com.blissmp.utils.Bliss.isOnGround(null));
+        assertDoesNotThrow(() -> {
+            com.blissmp.utils.Bliss.setCustomModelData(null, 42);
+            com.blissmp.utils.Bliss.setCustomModelData(null, null);
+            com.blissmp.utils.Bliss.openMerchant(null, null);
+        });
+
+        String hcrSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/dev/HonoredControlRoom.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(hcrSrc.contains("GameRule."),
+                "HonoredControlRoom must use org.bukkit.GameRules instead of removed GameRule constants");
+        assertTrue(hcrSrc.contains("GameRules.ADVANCE_TIME")
+                && hcrSrc.contains("GameRules.ADVANCE_WEATHER")
+                && hcrSrc.contains("GameRules.SPAWN_MOBS")
+                && hcrSrc.contains("GameRules.KEEP_INVENTORY")
+                && hcrSrc.contains("GameRules.FALL_DAMAGE"));
+
+        String auratusSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/mythical/auratus/AuratusState.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(auratusSrc.contains("GameRule.KEEP_INVENTORY"));
+        assertTrue(auratusSrc.contains("GameRules.KEEP_INVENTORY"));
+
+        String progCfgSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/managers/ProgressionConfig.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(progCfgSrc.contains("setWarningTimeTicks(") && progCfgSrc.contains("changeSize("),
+                "ProgressionConfig must use WorldBorder#setWarningTimeTicks and WorldBorder#changeSize");
+        assertFalse(progCfgSrc.contains("wb.setWarningTime("));
+    }
 }

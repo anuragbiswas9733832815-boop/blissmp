@@ -6,7 +6,6 @@ import com.blissmp.commands.CommandManager;
 import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
@@ -14,6 +13,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -43,12 +45,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class ShakeDebugFeature implements Feature {
 
-    private static final String QUEUED_YAW = "queuedPacketYaw";
-    private static final String QUEUED_PITCH = "queuedPacketPitch";
-    private static final String QUEUED_VEL = "queuedPacketVel";
-    private static final String LAST_PACKET = "lastPositionPacket";
-
     private static final AtomicBoolean REFLECTION_WARNED = new AtomicBoolean();
+
+    private final Map<UUID, Double> queuedYaw = new ConcurrentHashMap<>();
+    private final Map<UUID, Double> queuedPitch = new ConcurrentHashMap<>();
+    private final Map<UUID, Vector> queuedVel = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastPositionPacket = new ConcurrentHashMap<>();
 
     private BlissMP plugin;
 
@@ -65,7 +67,10 @@ public final class ShakeDebugFeature implements Feature {
 
     @Override
     public void disable() {
-        // nothing to unregister (scheduler tasks die with the plugin)
+        queuedYaw.clear();
+        queuedPitch.clear();
+        queuedVel.clear();
+        lastPositionPacket.clear();
     }
 
     // ------------------------------------------------------------------
@@ -75,28 +80,32 @@ public final class ShakeDebugFeature implements Feature {
     private void applyShake(List<Player> players, Vector velocity,
                             Float yaw, Float pitch) {
         for (Player p : players) {
+            UUID id = p.getUniqueId();
             // add (yaw ? 0) / (pitch ? 0) / (vel ? vector(0,0,0)) to queue
             double addYaw = yaw == null ? 0.0 : yaw;
             double addPitch = pitch == null ? 0.0 : pitch;
             Vector addVel = velocity == null ? new Vector(0, 0, 0) : velocity.clone();
 
-            metaAddNumber(p, QUEUED_YAW, addYaw);
-            metaAddNumber(p, QUEUED_PITCH, addPitch);
-            metaAddVector(p, QUEUED_VEL, addVel);
+            queuedYaw.merge(id, addYaw, Double::sum);
+            queuedPitch.merge(id, addPitch, Double::sum);
+            queuedVel.compute(id, (k, prev) ->
+                    (prev == null ? new Vector(0, 0, 0) : prev.clone()).add(addVel));
 
             // bare condition: only refresh the timestamp when it is not "now"
             long now = System.currentTimeMillis();
-            Long last = metaLong(p, LAST_PACKET);
+            Long last = lastPositionPacket.get(id);
             if (last == null || last != now) {
-                p.setMetadata(LAST_PACKET, new FixedMetadataValue(plugin, now));
+                lastPositionPacket.put(id, now);
             }
 
-            double outYaw = metaNumber(p, QUEUED_YAW);
-            double outPitch = metaNumber(p, QUEUED_PITCH);
-            Vector outVel = metaVector(p, QUEUED_VEL);
-            p.removeMetadata(QUEUED_YAW, plugin);
-            p.removeMetadata(QUEUED_PITCH, plugin);
-            p.removeMetadata(QUEUED_VEL, plugin);
+            Double outYawBox = queuedYaw.remove(id);
+            Double outPitchBox = queuedPitch.remove(id);
+            Vector outVel = queuedVel.remove(id);
+            double outYaw = outYawBox != null ? outYawBox : 0.0;
+            double outPitch = outPitchBox != null ? outPitchBox : 0.0;
+            if (outVel == null) {
+                outVel = new Vector(0, 0, 0);
+            }
 
             // new Vec3(x, y, z); new PositionMoveRotation(ZERO, vel, yaw, -pitch)
             // new Relative.ALL; random id; connection.send(packet)
@@ -120,43 +129,6 @@ public final class ShakeDebugFeature implements Feature {
     public void applyVelocityRotation(List<Player> players, Vector velocity,
                                   double yaw, double pitch) {
         applyShake(players, velocity, (float) yaw, (float) pitch);
-    }
-
-    // ------------------------------------------------------------------
-    // Bukkit metadata helpers
-    // ------------------------------------------------------------------
-
-    private double metaNumber(Player p, String key) {
-        var list = p.getMetadata(key);
-        if (!list.isEmpty() && list.get(0).value() instanceof Number n) {
-            return n.doubleValue();
-        }
-        return 0.0; // Skript unset arithmetic
-    }
-
-    private void metaAddNumber(Player p, String key, double delta) {
-        p.setMetadata(key, new FixedMetadataValue(plugin, metaNumber(p, key) + delta));
-    }
-
-    private Vector metaVector(Player p, String key) {
-        var list = p.getMetadata(key);
-        if (!list.isEmpty() && list.get(0).value() instanceof Vector v) {
-            return v.clone();
-        }
-        return new Vector(0, 0, 0);
-    }
-
-    private void metaAddVector(Player p, String key, Vector delta) {
-        Vector next = metaVector(p, key).add(delta);
-        p.setMetadata(key, new FixedMetadataValue(plugin, next));
-    }
-
-    private Long metaLong(Player p, String key) {
-        var list = p.getMetadata(key);
-        if (!list.isEmpty() && list.get(0).value() instanceof Long l) {
-            return l;
-        }
-        return null;
     }
 
     // ------------------------------------------------------------------
