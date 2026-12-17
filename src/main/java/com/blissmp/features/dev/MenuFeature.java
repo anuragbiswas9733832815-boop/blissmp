@@ -333,7 +333,7 @@ public final class MenuFeature implements Feature {
                 if (current != null && current.getType() == Material.PRISMARINE_SHARD) {
                     String gem = GemInfoFeature.menuGem(current);
                     if ("VowGem".equals(gem)) {
-                        if (p.hasPermission("op")) {
+                        if (Bliss.isOpOrAdmin(p)) {
                             giveOne(p, "Bliss.Fire.Vow");
                             sound(p, "entity.player.levelup");
                         } else {
@@ -343,6 +343,7 @@ public final class MenuFeature implements Feature {
                     } else if (gem != null) {
                         sound(p, "entity.player.levelup");
                         giveTemplate(p, "gem::" + gem + "::1::10");
+                        Vars.set("Energy::" + p.getUniqueId(), 10);
                     }
                 }
             }
@@ -363,7 +364,7 @@ public final class MenuFeature implements Feature {
                 if (current != null && current.getType() == Material.PRISMARINE_SHARD) {
                     String gem = GemInfoFeature.menuGem(current);
                     if ("VowGem".equals(gem)) {
-                        if (p.hasPermission("op")) {
+                        if (Bliss.isOpOrAdmin(p)) {
                             giveOne(p, "Bliss.Fire.Vow");
                             sound(p, "entity.player.levelup");
                         } else {
@@ -373,12 +374,15 @@ public final class MenuFeature implements Feature {
                     } else if (gem != null) {
                         sound(p, "entity.player.levelup");
                         giveTemplate(p, "gem::" + gem + "::2::10");
+                        Vars.set("Energy::" + p.getUniqueId(), 10);
                     }
                 }
             }
 
             if (current != null && Bliss.isMythical(current)) {
-                if (!p.hasPermission("op")) {
+                if (!Bliss.isOpOrAdmin(p)) {
+                    Text.send(p, "&cOnly operators can take mythic gems.");
+                    sound(p, "entity.villager.no");
                     return; // else: stop
                 }
                 String mythical = Bliss.getMythical(current);
@@ -407,7 +411,7 @@ public final class MenuFeature implements Feature {
             }
             for (int i = 1; i <= 3; i++) {
                 if (itemEqualsVar(current, "Villager.Soul." + i)) {
-                    if (p.hasPermission("op")) {
+                    if (Bliss.isOpOrAdmin(p)) {
                         giveOne(p, "Villager.Soul." + i);
                         sound(p, "entity.player.levelup");
                     } else {

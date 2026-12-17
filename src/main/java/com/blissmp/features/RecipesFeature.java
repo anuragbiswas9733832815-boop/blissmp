@@ -4,6 +4,7 @@ import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import com.destroystokyo.paper.profile.ProfileProperty;
 import org.bukkit.Bukkit;
@@ -497,6 +498,10 @@ public final class RecipesFeature implements Feature {
     }
 
     private boolean handleRecipeArgs(CommandSender sender, String[] args) {
+        if (!Bliss.isOpOrAdmin(sender)) {
+            Text.send(sender, "&cOnly operators can manage Bliss recipes.");
+            return true;
+        }
         if (args.length == 0) {
             sendStatus(sender);
             return true;
@@ -514,14 +519,25 @@ public final class RecipesFeature implements Feature {
         }
         if (target == null) {
             Text.send(sender, "&cUnknown recipe &7" + args[0]
-                    + "&c. Usage: &f/recipe <upgrader|trader|repair|restoration|all|status> <ON|OFF>");
+                    + "&c. Usage: &f/recipe <upgrader|trader|repair|restoration|all|status> [ON|OFF]");
             return true;
         }
+        Boolean enable;
         if (args.length < 2) {
-            Text.send(sender, "&cUsage: &f/recipe " + target + " <ON|OFF>");
-            return true;
+            enable = switch (target) {
+                case "upgrader" -> !Vars.getBool("Upgrader", false);
+                case "trader" -> !Vars.getBool("Trader", false);
+                case "repair" -> !Vars.getBool("RepairKit", false);
+                case "restoration" -> !Vars.getBool("Restoration", false);
+                case "all" -> !(Vars.getBool("Upgrader", false)
+                        && Vars.getBool("Trader", false)
+                        && Vars.getBool("RepairKit", false)
+                        && Vars.getBool("Restoration", false));
+                default -> Boolean.TRUE;
+            };
+        } else {
+            enable = parseToggle(args[1]);
         }
-        Boolean enable = parseToggle(args[1]);
         if (enable == null) {
             Text.send(sender, "&cInvalid state &7" + args[1]
                     + "&c. Use &aON &cor &cOFF&c.");

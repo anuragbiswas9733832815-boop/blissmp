@@ -2283,59 +2283,83 @@ public final class FluxFeature implements Feature {
     private static final class WattsCommand implements CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            if (!(sender instanceof Player p)) {
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use /watts.");
                 return true;
             }
-            String uuid = p.getUniqueId().toString();
             String sub = args.length >= 1 ? args[0].toLowerCase(Locale.ROOT) : "";
+            Player target = sender instanceof Player p ? p : null;
+            if (("reset".equals(sub) || "percent".equals(sub)) && args.length >= 2) {
+                Player resolved = Bliss.resolveOnlinePlayer(args[1]);
+                if (resolved != null) {
+                    target = resolved;
+                }
+            } else if (args.length >= 3) {
+                Player resolved = Bliss.resolveOnlinePlayer(args[2]);
+                if (resolved != null) {
+                    target = resolved;
+                }
+            }
+            if (target == null) {
+                Text.send(sender, "&cUsage: /watts <reset|percent|add|remove|set> [amount] [player]");
+                return true;
+            }
+            String uuid = target.getUniqueId().toString();
             switch (sub) {
                 case "reset" -> {
                     Vars.set("fluxcharge::" + uuid, 0.0);
                     Vars.set("fluxchargepercent::" + uuid, 0.0);
-                    Text.send(p, "&cYour watts have been reset!");
+                    Text.send(sender, "&cReset &f" + target.getName() + "&c's watts to 0.");
                 }
                 case "add" -> {
-                    if (args.length >= 2) {
-                        Double n = parseNum(args[1]);
-                        if (n != null) {
-                            double next = Vars.getDouble("fluxcharge::" + uuid, 0.0) + n;
-                            Vars.set("fluxcharge::" + uuid, next);
-                            Vars.set("fluxchargepercent::" + uuid, next / 20000.0);
-                        }
-                        Text.send(p, "&aAdded " + args[1] + " watts!");
-                    } else {
-                        Text.send(p, "&cYou need to specify an amount of watts to add!");
+                    if (args.length < 2) {
+                        Text.send(sender, "&cYou need to specify an amount of watts to add!");
+                        return true;
                     }
+                    Double n = parseNum(args[1]);
+                    if (n == null) {
+                        Text.send(sender, "&cAmount must be a valid number.");
+                        return true;
+                    }
+                    double next = Vars.getDouble("fluxcharge::" + uuid, 0.0) + n;
+                    Vars.set("fluxcharge::" + uuid, next);
+                    Vars.set("fluxchargepercent::" + uuid, next / 20000.0);
+                    Text.send(sender, "&aAdded " + n + " watts to &f" + target.getName() + "&a!");
                 }
                 case "remove" -> {
-                    if (args.length >= 2) {
-                        Double n = parseNum(args[1]);
-                        if (n != null) {
-                            double next = Vars.getDouble("fluxcharge::" + uuid, 0.0) - n;
-                            Vars.set("fluxcharge::" + uuid, next);
-                            Vars.set("fluxchargepercent::" + uuid, next / 20000.0);
-                        }
-                        Text.send(p, "&aRemoved " + args[1] + " watts!");
-                    } else {
-                        Text.send(p, "&cYou need to specify an amount of watts to remove!");
+                    if (args.length < 2) {
+                        Text.send(sender, "&cYou need to specify an amount of watts to remove!");
+                        return true;
                     }
+                    Double n = parseNum(args[1]);
+                    if (n == null) {
+                        Text.send(sender, "&cAmount must be a valid number.");
+                        return true;
+                    }
+                    double next = Math.max(0.0, Vars.getDouble("fluxcharge::" + uuid, 0.0) - n);
+                    Vars.set("fluxcharge::" + uuid, next);
+                    Vars.set("fluxchargepercent::" + uuid, next / 20000.0);
+                    Text.send(sender, "&aRemoved " + n + " watts from &f" + target.getName() + "&a!");
                 }
                 case "set" -> {
-                    if (args.length >= 2) {
-                        Double n = parseNum(args[1]);
-                        if (n != null) {
-                            Vars.set("fluxcharge::" + uuid, n);
-                            Vars.set("fluxchargepercent::" + uuid, n / 20000.0);
-                        }
-                        Text.send(p, "&aSet your watts to " + args[1] + "!");
-                    } else {
-                        Text.send(p, "&cYou need to specify an amount of watts to set!");
+                    if (args.length < 2) {
+                        Text.send(sender, "&cYou need to specify an amount of watts to set!");
+                        return true;
                     }
+                    Double n = parseNum(args[1]);
+                    if (n == null) {
+                        Text.send(sender, "&cAmount must be a valid number.");
+                        return true;
+                    }
+                    double clamped = Math.max(0.0, n);
+                    Vars.set("fluxcharge::" + uuid, clamped);
+                    Vars.set("fluxchargepercent::" + uuid, clamped / 20000.0);
+                    Text.send(sender, "&aSet &f" + target.getName() + "&a's watts to " + clamped + "!");
                 }
                 default -> {
                     double pct = Vars.getDouble("fluxchargepercent::" + uuid, 0.0);
-                    Text.send(p, "&f\uD83D\uDD2E You now have " + wattDisplay(uuid)
-                            + " watts, up to " + Bliss.Format(pct) + "% charge.");
+                    Text.send(sender, "&f\uD83D\uDD2E &e" + target.getName() + " &fnow has "
+                            + wattDisplay(uuid) + " watts, up to " + Bliss.Format(pct) + "% charge.");
                 }
             }
             return true;
@@ -2369,6 +2393,7 @@ public final class FluxFeature implements Feature {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
             if (!(sender instanceof Player p)) {
+                Text.send(sender, "&cOnly players can use /startcharging.");
                 return true;
             }
             if (!hasFluxGem(p)) {
@@ -2390,12 +2415,21 @@ public final class FluxFeature implements Feature {
     private static final class MaxWattsCommand implements CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            if (!(sender instanceof Player p)) {
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use /maxwatts.");
                 return true;
             }
-            String uuid = p.getUniqueId().toString();
+            Player target = args.length >= 1
+                    ? Bliss.resolveOnlinePlayer(args[0])
+                    : (sender instanceof Player p ? p : null);
+            if (target == null) {
+                Text.send(sender, "&cUsage: /maxwatts [player]");
+                return true;
+            }
+            String uuid = target.getUniqueId().toString();
             Vars.set("fluxcharge::" + uuid, 2000000.0);
-            Vars.set("fluxchargepercent::" + uuid, (2000000.0 / 2000000.0) * 100.0);
+            Vars.set("fluxchargepercent::" + uuid, 100.0);
+            Text.send(sender, "&aSet &f" + target.getName() + "&a's Flux watts to max (&b2,000,000&a / 100%).");
             return true;
         }
     }
@@ -2403,12 +2437,21 @@ public final class FluxFeature implements Feature {
     private static final class ResetWattsCommand implements CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            if (!(sender instanceof Player p)) {
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use /resetwatts.");
                 return true;
             }
-            String uuid = p.getUniqueId().toString();
+            Player target = args.length >= 1
+                    ? Bliss.resolveOnlinePlayer(args[0])
+                    : (sender instanceof Player p ? p : null);
+            if (target == null) {
+                Text.send(sender, "&cUsage: /resetwatts [player]");
+                return true;
+            }
+            String uuid = target.getUniqueId().toString();
             Vars.set("fluxcharge::" + uuid, 0.0);
             Vars.set("fluxchargepercent::" + uuid, 0.0);
+            Text.send(sender, "&cReset &f" + target.getName() + "&c's Flux watts to 0.");
             return true;
         }
     }
@@ -2418,6 +2461,7 @@ public final class FluxFeature implements Feature {
         public boolean execute(CommandSender sender, String label, String[] args) {
             if (sender instanceof Player p) {
                 stopCharging(p);
+                Text.send(p, "&eFlux charging stopped.");
             }
             return true;
         }
@@ -2426,6 +2470,10 @@ public final class FluxFeature implements Feature {
     private static final class ResetChargeCommand implements CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use /reset-charge.");
+                return true;
+            }
             // Reset all stored kinetic entries + currently online players without
             // calling Bukkit.getOfflinePlayers() on the main thread.
             for (String childKey : Vars.childKeys("fluxKinetic::*")) {
@@ -2434,6 +2482,7 @@ public final class FluxFeature implements Feature {
             for (Player online : Bukkit.getOnlinePlayers()) {
                 Vars.set("fluxKinetic::" + online.getUniqueId(), 0.0);
             }
+            Text.send(sender, "&aReset Flux kinetic charge for all players.");
             return true;
         }
     }

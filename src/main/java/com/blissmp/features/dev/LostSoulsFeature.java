@@ -297,31 +297,40 @@ public class LostSoulsFeature implements Feature {
     static final class LostSoulsCommand implements CommandManager.CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            if (!(sender instanceof Player player)) return false;
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use /lostsouls.");
+                return true;
+            }
             if (args.length == 0) {
-                player.sendMessage(Text.mm("&6/lostsouls start&7 - begins the Lost Souls story sequence"));
-                player.sendMessage(Text.mm("&6/lostsouls set&7 - sets the compass's location to where you're standing"));
-                player.sendMessage(Text.mm("&6/lostsouls info&7 - shows the Lost Souls event info"));
+                Text.send(sender, "&6/lostsouls start&7 - begins the Lost Souls story sequence");
+                Text.send(sender, "&6/lostsouls set&7 - sets the compass's location to where you're standing");
+                Text.send(sender, "&6/lostsouls info&7 - shows the Lost Souls event info");
                 return true;
             }
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "start" -> startLostSoulsSession();
                 case "set" -> {
+                    if (!(sender instanceof Player player)) {
+                        Text.send(sender, "&cRun /lostsouls set in game.");
+                        return true;
+                    }
                     Location l = player.getLocation();
                     l.setX(Math.floor(l.getX()) + 0.5);
                     l.setZ(Math.floor(l.getZ()) + 0.5);
                     setBeacon(l);
                     player.sendMessage(Text.mm("&aCompass location set to your position."));
                 }
-                case "info" -> player.sendMessage(Text.mm("&6Lost Souls&7 - Progression 4 event. Set the compass's location with /lostsouls set and summon the three souls with /villagersoul DukeDennis|DarrenWatkins|KaiCenat, then run /lostsouls start. Once the story ends, the particle compass beacon appears tracking each summoned soul's live location."));
-                default -> { }
+                case "info" -> Text.send(sender, "&6Lost Souls&7 - Progression 4 event. Set the compass's location with /lostsouls set and summon the three souls with /villagersoul DukeDennis|DarrenWatkins|KaiCenat, then run /lostsouls start. Once the story ends, the particle compass beacon appears tracking each summoned soul's live location.");
+                default -> Text.send(sender, "&cUsage: &6/lostsouls <start|set|info>");
             }
             return true;
         }
 
         @Override
         public List<String> tabComplete(CommandSender sender, String label, String[] args) {
-            if (args.length == 1) return List.of("start", "set", "info");
+            if (args.length == 1) {
+                return CommandManager.filter(List.of("start", "set", "info"), args[0]);
+            }
             return List.of();
         }
     }
@@ -329,26 +338,39 @@ public class LostSoulsFeature implements Feature {
     static final class LostSoulsDashCommand implements CommandManager.CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            if (!(sender instanceof Player player)) return false;
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use /lost-souls.");
+                return true;
+            }
             if (args.length > 0 && args[0].equalsIgnoreCase("beginning")) {
+                if (!(sender instanceof Player player)) {
+                    Text.send(sender, "&cRun /lost-souls beginning in game.");
+                    return true;
+                }
                 startLostSoulsBeginning(player);
             } else if (args.length > 0 && args[0].equalsIgnoreCase("start")) {
                 startLostSoulsSession();
             } else if (args.length > 0 && args[0].equalsIgnoreCase("set")) {
+                if (!(sender instanceof Player player)) {
+                    Text.send(sender, "&cRun /lost-souls set in game.");
+                    return true;
+                }
                 Location l = player.getLocation();
                 l.setX(Math.floor(l.getX()) + 0.5);
                 l.setZ(Math.floor(l.getZ()) + 0.5);
                 setBeacon(l);
                 player.sendMessage(Text.mm("&aCompass location set to your position."));
             } else {
-                player.sendMessage(Text.mm("&6/lost-souls beginning"));
+                Text.send(sender, "&6/lost-souls <beginning|start|set>");
             }
             return true;
         }
 
         @Override
         public List<String> tabComplete(CommandSender sender, String label, String[] args) {
-            if (args.length == 1) return List.of("beginning", "start", "set");
+            if (args.length == 1) {
+                return CommandManager.filter(List.of("beginning", "start", "set"), args[0]);
+            }
             return List.of();
         }
     }

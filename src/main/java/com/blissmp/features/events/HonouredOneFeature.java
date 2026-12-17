@@ -95,45 +95,57 @@ public final class HonouredOneFeature implements Feature {
             }
 
             if (sub.equalsIgnoreCase("Set")) {
-                if (!sender.hasPermission("op")) {
+                if (!Bliss.isOpOrAdmin(sender)) {
+                    Text.send(sender, "&cOnly operators can use this command.");
                     return true;
                 }
                 if (args.length < 2) {
-                    Text.send(sender, "&cIncorrect Argument");
+                    Text.send(sender, "&cUsage: /Honoured-One Set <player>");
                 } else {
-                    Player target = Bukkit.getPlayer(args[1]);
-                    if (target != null) {
+                    Player target = Bliss.resolveOnlinePlayer(args[1]);
+                    if (target == null) {
+                        Text.send(sender, "&cPlayer &f" + args[1] + " &cis not online.");
+                    } else {
                         Vars.set("HonouredOne::" + target.getUniqueId(), Boolean.TRUE);
-                        Text.send(sender, "&e&lHonoured One &fhas been set to &e&l" + args[1]);
+                        Text.send(sender, "&e&lHonoured One &fhas been set to &e&l" + target.getName());
                     }
                 }
             } else if (sub.equalsIgnoreCase("Remove")) {
-                if (!sender.hasPermission("op")) {
+                if (!Bliss.isOpOrAdmin(sender)) {
+                    Text.send(sender, "&cOnly operators can use this command.");
                     return true;
                 }
                 if (args.length < 2) {
-                    Text.send(sender, "&cIncorrect Argument");
+                    Text.send(sender, "&cUsage: /Honoured-One Remove <player>");
                 } else {
-                    Player target = Bukkit.getPlayer(args[1]);
-                    if (target != null) {
+                    Player target = Bliss.resolveOnlinePlayer(args[1]);
+                    if (target == null) {
+                        Text.send(sender, "&cPlayer &f" + args[1] + " &cis not online.");
+                    } else {
                         Vars.delete("HonouredOne::" + target.getUniqueId());
-                        Text.send(sender, "&e&lHonoured One &fhas been removed from &e&l" + args[1]);
+                        Text.send(sender, "&e&lHonoured One &fhas been removed from &e&l" + target.getName());
                     }
                 }
             } else if (sub.equalsIgnoreCase("Check")) {
+                boolean any = false;
                 for (Player loop : Bukkit.getOnlinePlayers()) {
                     if (Boolean.TRUE.equals(
                             Vars.get("HonouredOne::" + loop.getUniqueId()))) {
                         Text.send(sender,
-                                "&e&l" + loop.getName() + " &f is the &e&lHonoured One");
+                                "&e&l" + loop.getName() + " &fis the &e&lHonoured One");
+                        any = true;
                     }
                 }
+                if (!any) {
+                    Text.send(sender, "&7No online player is currently the &eHonoured One&7.");
+                }
             } else if (sub.equalsIgnoreCase("Trial")) {
-                if (!sender.hasPermission("op")) {
+                if (!Bliss.isOpOrAdmin(sender)) {
+                    Text.send(sender, "&cOnly operators can use this command.");
                     return true;
                 }
                 if (args.length < 2) {
-                    Text.send(sender, "&cIncorrect Argument");
+                    Text.send(sender, "&cUsage: /Honoured-One Trial <Start|Stop>");
                 } else if (args[1].equalsIgnoreCase("Start")) {
                     sendAll("&e&lHonoured One &fTrial has started!");
                     Vars.set("honoured.timer", Boolean.TRUE);
@@ -146,7 +158,11 @@ public final class HonouredOneFeature implements Feature {
                         countdownTask.cancel();
                         countdownTask = null;
                     }
+                } else {
+                    Text.send(sender, "&cUsage: /Honoured-One Trial <Start|Stop>");
                 }
+            } else {
+                Text.send(sender, "&cUsage: /Honoured-One <Set|Remove|Check|Trial> [args]");
             }
             return true;
         }
@@ -192,9 +208,9 @@ public final class HonouredOneFeature implements Feature {
         public List<String> tabComplete(org.bukkit.command.CommandSender sender,
                                         String label, String[] args) {
             if (args.length <= 1) {
-                return sender.hasPermission("op")
+                return CommandManager.filter(Bliss.isOpOrAdmin(sender)
                         ? List.of("Set", "Remove", "Check", "Trial")
-                        : List.of("Check");
+                        : List.of("Check"), args.length == 1 ? args[0] : "");
             }
             if (args.length == 2 && args[0] != null) {
                 return switch (args[0].toLowerCase(Locale.ROOT)) {

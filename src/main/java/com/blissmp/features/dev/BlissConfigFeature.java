@@ -2095,12 +2095,14 @@ public final class BlissConfigFeature implements Feature {
 
     private boolean guideCommand(CommandSender sender, String label,
                                  String[] args) {
-        if (!sender.isOp()) {
+        if (!Bliss.isOpOrAdmin(sender)) {
             Text.send(sender, "&cOnly operators can use this.");
             return true;
         }
         if (sender instanceof Player player) {
             bguideHome(player);
+        } else {
+            Text.send(sender, "&cOpen /blissguide in game.");
         }
         return true;
     }
@@ -2385,7 +2387,7 @@ public final class BlissConfigFeature implements Feature {
             if (!gui.equals(event.getClickedInventory())) {
                 return;
             }
-            if (!player.isOp()) {
+            if (!Bliss.isOpOrAdmin(player)) {
                 player.closeInventory();
                 return;
             }
@@ -2447,7 +2449,7 @@ public final class BlissConfigFeature implements Feature {
                 return;
             }
             Player p = conn.getPlayer();
-            if (p == null || !p.isOp()) {
+            if (p == null || !Bliss.isOpOrAdmin(p)) {
                 return;
             }
             String k = event.getIdentifier().asString();

@@ -52,7 +52,7 @@ public final class BlissDevFeature implements Feature {
             "glowing-end", "endtimer", "lostsouls", "lost-souls", "gems",
             "villagersoul", "giveobsidian", "prog", "set-wither", "wither",
             "resetduke", "resetdarren", "resetkai", "progportal",
-            "restoraionitems", "pedestal", "watts", "recipe", "set-tier",
+            "restoraionitems", "restorationitems", "pedestal", "watts", "recipe", "set-tier",
             "addenergy", "set-energy", "mythiccancel", "chaincancel",
             "megamace", "prismaticblade", "testprophet", "flower", "config",
             "bmenu", "guide", "blade", "bindingvows", "vows", "bvtrade",
@@ -98,7 +98,7 @@ public final class BlissDevFeature implements Feature {
 
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            if (!sender.isOp()) {
+            if (!Bliss.isOpOrAdmin(sender)) {
                 Text.send(sender, "&cOnly operators can use /blissdev.");
                 return true;
             }
@@ -203,25 +203,32 @@ public final class BlissDevFeature implements Feature {
                     }
                 }
                 case "megamace" -> {
-                    if (player != null) {
-                        ItemStack mace = Vars.getItem("Mega::Mace");
-                        if (mace != null) {
-                            player.getInventory().addItem(mace.clone());
-                        }
+                    if (player == null) {
+                        Text.send(sender, "&cRun this in game.");
+                        return true;
+                    }
+                    ItemStack mace = Vars.getItem("Mega::Mace");
+                    if (mace == null && Vars.getTemp("Mega::Mace") instanceof ItemStack tmp) {
+                        mace = tmp;
+                    }
+                    if (mace != null) {
+                        player.getInventory().addItem(mace.clone());
+                        Text.send(player, "&aGave you the Mega Mace.");
+                    } else {
+                        Text.send(player, "&cMega Mace item is not configured yet (variable &fMega::Mace &cis empty).");
                     }
                 }
                 case "prismaticblade" -> {
-                    if (player != null) {
-                        ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
-                        ItemMeta m = sword.getItemMeta();
-                        m.displayName(Text.mm(
-                                "&x&F&F&B&C&E&0ᴘ&x&F&4&C&1&E&1ʀ&x&E&8&C&5&E&2ɪ&x&D&D&C&A&E&3ꜱ&x&D&2&C&F&E&5ᴍ&x&C&7&D&4&E&6ᴀ&x&B&B&D&8&E&7ᴛ&x&B&0&D&D&E&8ɪ&x&A&E&E&2&E&6ᴄ &x&A&A&E&C&E&3ʙ&x&A&9&F&0&E&1ʟ&x&A&7&F&5&D&Fᴀ&x&A&5&F&A&D&Eᴅ&x&A&3&F&F&D&Cᴇ"));
-                        Bliss.setCustomModelData(m, 14);
-                        sword.setItemMeta(m);
-                        player.getInventory().addItem(sword);
+                    if (player == null) {
+                        Text.send(sender, "&cRun this in game.");
+                        return true;
                     }
+                    player.getInventory().addItem(
+                            com.blissmp.features.mythical.PrismaticFeature.buildBladeItem());
+                    Text.send(player, "<##A3FFDC>Gave you the &fPrismatic Blade<##A3FFDC>.");
                 }
-                case "restoraionitems" -> handleRestorationItems(sender, player, a1);
+                case "restoraionitems", "restorationitems" ->
+                        handleRestorationItems(sender, player, a1);
                 case "mythiccancel" -> handleMythicCancel(player);
                 case "chain" -> handleChain(sender, a1);
                 case "chaincancel" -> {
@@ -235,10 +242,10 @@ public final class BlissDevFeature implements Feature {
                 case "wither" -> handleWither();
                 case "pedestal" -> handlePedestal(sender, player, a1);
                 case "recipe" -> handleRecipe(sender, a1, a2);
-                case "set-tier" -> handleSetTier(player, a1, a2);
+                case "set-tier" -> handleSetTier(sender, player, a1, a2);
                 case "addenergy" -> handleAddEnergy(sender, a1, a2);
                 case "set-energy" -> handleSetEnergy(sender, a1, a2);
-                case "watts" -> handleWatts(player, a1, a2);
+                case "watts" -> handleWatts(sender, player, a1, a2, a3);
                 case "flower" -> handleFlower(player, a1, a2);
                 case "testprophet" -> runProphetSpeech();
                 case "assessment" -> {
@@ -286,15 +293,21 @@ public final class BlissDevFeature implements Feature {
                     case "progportal" -> HonoredControlRoom.filter(args[1], List.of(
                             "enable", "disable", "wand", "scan", "corner1", "corner2",
                             "slot", "undo", "clear", "unlight", "light", "info"));
-                    case "restoraionitems" -> HonoredControlRoom.filter(args[1], List.of(
-                            "RestoraionTomb0", "RestoraionTomb1", "RestoraionTomb2",
-                            "RestoraionTomb3", "Repairkit", "GemFragment"));
-                    case "pedestal" -> HonoredControlRoom.filter(args[1], List.of("set", "activate", "deactivate"));
+                    case "restoraionitems", "restorationitems" -> HonoredControlRoom.filter(args[1], List.of(
+                            "RestorationTomb3", "RestorationTomb2", "RestorationTomb1",
+                            "RestorationTomb0", "RepairKit", "GemFragment", "RestorationCore",
+                            "Energy", "Trader", "Upgrader"));
+                    case "pedestal" -> HonoredControlRoom.filter(args[1],
+                            List.of("set", "activate", "deactivate", "status"));
                     case "watts" -> HonoredControlRoom.filter(args[1],
                             List.of("reset", "percent", "add", "remove", "set"));
                     case "recipe" -> HonoredControlRoom.filter(args[1],
-                            List.of("upgrader", "trader", "repair", "restoration"));
-                    case "set-tier" -> HonoredControlRoom.filter(args[1], List.of("1", "2"));
+                            List.of("upgrader", "trader", "repair", "restoration", "all", "status"));
+                    case "set-tier" -> {
+                        List<String> opts = new ArrayList<>(List.of("1", "2"));
+                        opts.addAll(HonoredControlRoom.onlineNames(""));
+                        yield HonoredControlRoom.filter(args[1], opts);
+                    }
                     default -> List.of();
                 };
             }
@@ -381,21 +394,30 @@ public final class BlissDevFeature implements Feature {
     }
 
     private static void handleWorth(CommandSender sender, String a1, String a2) {
-        if (!Boolean.TRUE.equals(Vars.get("DragonGames")) || a1 == null) {
+        if (!Boolean.TRUE.equals(Vars.get("DragonGames"))) {
+            Text.send(sender, "&cDragon Games is not currently running.");
             return;
         }
-        Player p = Bukkit.getPlayer(a1);
+        if (a1 == null) {
+            Text.send(sender, "&cUsage: &7/blissdev worth <player> [amount]");
+            return;
+        }
+        Player p = Bliss.resolveOnlinePlayer(a1);
         if (p == null) {
+            Text.send(sender, "&cPlayer &f" + a1 + " &cis not online.");
             return;
         }
         if (a2 != null) {
             Integer val = parseInt(a2);
             if (val != null) {
                 Vars.set("worth::" + p.getUniqueId(), val);
+            } else {
+                Text.send(sender, "&cAmount must be a whole number.");
+                return;
             }
         }
-        Object pts = Vars.get("points::" + p.getUniqueId());
-        Text.send(sender, "&a" + a1 + "'s Current Worth is &2" + (pts != null ? pts : 0) + "$");
+        Object w = Vars.get("worth::" + p.getUniqueId());
+        Text.send(sender, "&a" + p.getName() + "'s Current Worth is &2" + (w != null ? w : 0) + "$");
     }
 
     private static void handleBloodMoonStart(CommandSender sender) {
@@ -551,18 +573,30 @@ public final class BlissDevFeature implements Feature {
             return;
         }
         if (a1 == null) {
-            giveVarItem(player, "villager.soul.1");
-            giveVarItem(player, "villager.soul.2");
-            giveVarItem(player, "villager.soul.3");
+            giveVarItem(player, "Villager.Soul.1");
+            giveVarItem(player, "Villager.Soul.2");
+            giveVarItem(player, "Villager.Soul.3");
+            Text.send(player, "&aGave all 3 Villager Soul items.");
         } else {
-            if (a1.contains("DukeDennis")) {
-                giveVarItem(player, "villager.soul.1");
+            String low = a1.toLowerCase(Locale.ROOT);
+            boolean gave = false;
+            if (low.contains("dukedennis") || low.contains("duke") || low.equals("1")) {
+                giveVarItem(player, "Villager.Soul.1");
+                gave = true;
             }
-            if (a1.contains("DarrenWatkins")) {
-                giveVarItem(player, "villager.soul.2");
+            if (low.contains("darrenwatkins") || low.contains("darren") || low.equals("2")) {
+                giveVarItem(player, "Villager.Soul.2");
+                gave = true;
             }
-            if (a1.contains("KaiCenat")) {
-                giveVarItem(player, "villager.soul.3");
+            if (low.contains("kaicenat") || low.contains("kai") || low.equals("3")) {
+                giveVarItem(player, "Villager.Soul.3");
+                gave = true;
+            }
+            if (gave) {
+                Text.send(player, "&aGave Villager Soul (&f" + a1 + "&a).");
+            } else {
+                Text.send(player, "&cUnknown soul &f" + a1
+                        + "&c. Use: DukeDennis, DarrenWatkins, or KaiCenat");
             }
         }
     }
@@ -642,27 +676,34 @@ public final class BlissDevFeature implements Feature {
 
     private static void handleRestorationItems(CommandSender sender, Player player, String a1) {
         if (player == null) {
+            Text.send(sender, "&cRun this in game or use &f/restorationitems <item> <player>");
             return;
         }
-        String key = switch (a1 != null ? a1 : "") {
-            case "RestoraionTomb0" -> "Bliss.Revive.0";
-            case "RestoraionTomb1" -> "Bliss.Revive.1";
-            case "RestoraionTomb2" -> "Bliss.Revive.2";
-            case "RestoraionTomb3" -> "Bliss.Revive.3";
-            case "Repairkit" -> "Bliss.Repair.4";
-            case "GemFragment" -> "Bliss.Fragment";
-            default -> null;
-        };
+        String key = com.blissmp.features.events.RevivalFeature.resolveRitualItemKey(a1);
         if (key == null) {
-            Text.send(sender, "&cUsage: &7/blissdev restoraionitems <RestoraionTomb0-3|Repairkit|GemFragment>");
+            Text.send(sender, "&cUsage: &7/blissdev restorationitems <RestorationTomb0-3|RepairKit|GemFragment|RestorationCore|Energy|Trader|Upgrader>");
             return;
         }
-        ItemStack it = HonoredControlRoom.tempItem(key);
-        if (it != null) {
-            ItemStack one = it.clone();
-            one.setAmount(1);
-            player.getInventory().addItem(one);
+        ItemStack it;
+        if ("energy".equals(key)) {
+            it = HonoredControlRoom.tempItem("energyitem::" + player.getUniqueId() + "::60");
+            if (it == null) {
+                it = HonoredControlRoom.tempItem("energyitem::none::60");
+            }
+            if (it == null) {
+                it = com.blissmp.features.EnergyBottleFeature.createEnergyBottle(player.getName(), 60);
+            }
+        } else {
+            it = HonoredControlRoom.tempItem(key);
         }
+        if (it == null) {
+            Text.send(sender, "&cItem template &f" + key + " &cis not loaded.");
+            return;
+        }
+        ItemStack one = it.clone();
+        one.setAmount(1);
+        player.getInventory().addItem(one);
+        Text.send(sender, "<##96FFD9>Gave &e" + a1 + " <##96FFD9>to &f" + player.getName() + "<##96FFD9>.");
     }
 
     private static void handleMythicCancel(Player player) {
@@ -858,8 +899,12 @@ public final class BlissDevFeature implements Feature {
     private static void portalScan(Player p) {
         Object w1Obj = Vars.getTemp("-progportal::w1");
         Object w2Obj = Vars.getTemp("-progportal::w2");
+        if (!(w1Obj instanceof Location) || !(w2Obj instanceof Location)) {
+            w1Obj = Vars.getTemp("-progportal::c1");
+            w2Obj = Vars.getTemp("-progportal::c2");
+        }
         if (!(w1Obj instanceof Location w1) || !(w2Obj instanceof Location w2) || w1.getWorld() == null) {
-            Text.send(p, "&cSelect both frame corners with the Portal Wand first.");
+            Text.send(p, "&cSelect both frame corners with the Portal Wand (or corner1/corner2) first.");
             return;
         }
         Vars.deleteTemp("-progportal::slot::*");
@@ -1003,71 +1048,110 @@ public final class BlissDevFeature implements Feature {
             return;
         }
         if (a2 == null) {
-            Text.send(sender, "&cUsage: &7/blissdev recipe <upgrader|trader|repair|restoration|all|status> <ON|OFF>");
+            com.blissmp.features.RecipesFeature.executeCommand(sender, a1);
             return;
         }
         com.blissmp.features.RecipesFeature.executeCommand(sender, a1, a2);
     }
 
-    private static void handleSetTier(Player player, String a1, String a2) {
-        Integer tier = parseInt(a1);
-        if (tier == null) {
+    private static void handleSetTier(CommandSender sender, Player player, String a1, String a2) {
+        if (a1 == null) {
+            Text.send(sender, "&cUsage: &7/blissdev set-tier <1|2> [player] &8or &7/blissdev set-tier <player> <1|2>");
             return;
         }
-        Player target = a2 != null ? Bukkit.getPlayer(a2) : player;
-        if (target != null) {
-            Bliss.setTier(target, tier);
+        Integer tier = parseInt(a1);
+        Player target;
+        if (tier != null) {
+            target = a2 != null ? Bliss.resolveOnlinePlayer(a2) : player;
+            if (a2 != null && target == null) {
+                Text.send(sender, "&cPlayer &f" + a2 + " &cis not online.");
+                return;
+            }
+        } else {
+            target = Bliss.resolveOnlinePlayer(a1);
+            if (target == null) {
+                Text.send(sender, "&cUsage: &7/blissdev set-tier <1|2> [player] &8or &7/blissdev set-tier <player> <1|2>");
+                return;
+            }
+            tier = parseInt(a2);
         }
+        if (target == null) {
+            Text.send(sender, "&cSpecify a target player from console.");
+            return;
+        }
+        if (tier == null || (tier != 1 && tier != 2)) {
+            Text.send(sender, "&cTier must be 1 or 2.");
+            return;
+        }
+        Bliss.setTier(target, tier);
+        Text.send(sender, "&aSet &f" + target.getName() + "&a's gem tier to &b" + tier + "&a.");
     }
 
     private static void handleAddEnergy(CommandSender sender, String a1, String a2) {
-        Player p = a1 != null ? Bukkit.getPlayer(a1) : null;
+        Player p = a1 != null ? Bliss.resolveOnlinePlayer(a1) : null;
         Double n = parseDouble(a2);
         if (p == null || n == null) {
             Text.send(sender, "&cUsage: &7/blissdev addenergy <player> <number>");
             return;
         }
         Bliss.addEnergy(p, n);
+        Text.send(sender, "&aUpdated &f" + p.getName() + "&a's gem energy to &b"
+                + Bliss.currentEnergy(p) + "&a.");
     }
 
     private static void handleSetEnergy(CommandSender sender, String a1, String a2) {
-        Player p = a1 != null ? Bukkit.getPlayer(a1) : null;
+        Player p = a1 != null ? Bliss.resolveOnlinePlayer(a1) : null;
         Integer n = parseInt(a2);
         if (p == null || n == null) {
-            Text.send(sender, "&cUsage: &7/blissdev set-energy <player> <number>");
+            Text.send(sender, "&cUsage: &7/blissdev set-energy <player> <0-10>");
             return;
         }
-        Bliss.setEnergy(p, n);
+        int clamped = Math.max(0, Math.min(Bliss.MAX_ENERGY, n));
+        Bliss.setEnergy(p, clamped);
+        Text.send(sender, "&aSet &f" + p.getName() + "&a's gem energy to &b" + clamped + "&a.");
     }
 
-    private static void handleWatts(Player player, String a1, String a2) {
-        if (player == null) {
+    private static void handleWatts(CommandSender sender, Player player,
+                                    String a1, String a2, String a3) {
+        Player target = player;
+        if ("reset".equalsIgnoreCase(a1) || "percent".equalsIgnoreCase(a1)) {
+            if (a2 != null) {
+                Player resolved = Bliss.resolveOnlinePlayer(a2);
+                if (resolved != null) target = resolved;
+            }
+        } else if (a3 != null) {
+            Player resolved = Bliss.resolveOnlinePlayer(a3);
+            if (resolved != null) target = resolved;
+        }
+        if (target == null) {
+            Text.send(sender, "&cUsage: &7/blissdev watts <reset|percent|add|remove|set> [amount] [player]");
             return;
         }
-        String key = "fluxcharge::" + player.getUniqueId();
+        String key = "fluxcharge::" + target.getUniqueId();
         double cur = Vars.get(key) instanceof Number n ? n.doubleValue() : 0.0;
         if ("reset".equalsIgnoreCase(a1)) {
             Vars.set(key, 0.0);
             cur = 0.0;
-            Text.send(player, "&cYour watts have been reset!");
+            Text.send(sender, "&cReset &f" + target.getName() + "&c's watts to 0.");
         } else if ("add".equalsIgnoreCase(a1) || "remove".equalsIgnoreCase(a1) || "set".equalsIgnoreCase(a1)) {
             Double amt = parseDouble(a2);
             if (amt == null) {
-                Text.send(player, "&cYou need to specify an amount of watts to " + a1 + "!");
+                Text.send(sender, "&cYou need to specify an amount of watts to " + a1 + "!");
                 return;
             }
             if ("add".equalsIgnoreCase(a1)) {
                 cur += amt;
             } else if ("remove".equalsIgnoreCase(a1)) {
-                cur -= amt;
+                cur = Math.max(0.0, cur - amt);
             } else {
-                cur = amt;
+                cur = Math.max(0.0, amt);
             }
             Vars.set(key, cur);
         }
         double pct = cur / 20000.0;
-        Vars.set("fluxchargepercent::" + player.getUniqueId(), pct);
-        Text.send(player, "&f🔮 You now have " + cur + " watts, up to " + Bliss.Format(pct) + "% charge.");
+        Vars.set("fluxchargepercent::" + target.getUniqueId(), pct);
+        Text.send(sender, "&f🔮 &e" + target.getName() + " &fnow has " + cur
+                + " watts (" + Bliss.Format(pct) + "% charge).");
     }
 
     private void handleFlower(Player player, String a1, String a2) {

@@ -45,7 +45,9 @@ commands:
     description: Energy Games event control.
     usage: /EnergyGames <subcommand>
   prismaticblade:
-    description: Give the Prismatic Blade.
+    description: Give or manage the Prismatic Blade.
+    usage: /prismaticblade [give|cd|clear] [player]
+    aliases: [pedge]
     permission: prismaticblade.give
   prismslash:
     description: Prismatic Blade test slash.
@@ -140,11 +142,12 @@ commands:
     usage: /thunderstepkeys
   restoraionitems:
     description: Give restoration/repair ritual items (revival.sk).
-    usage: /restoraionitems <RestoraionTomb0-3|Repairkit|GemFragment>
+    usage: /restorationitems <RestorationTomb0-3|RepairKit|GemFragment|RestorationCore|Energy|Trader|Upgrader> [player] [amount]
+    aliases: [restorationitems]
     permission: op
   pedestal:
-    description: Set/activate/deactivate the restoration pedestal (revival.sk).
-    usage: /pedestal <set|activate|deactivate>
+    description: Set/activate/deactivate/status the restoration pedestal (revival.sk).
+    usage: /pedestal <set|activate|deactivate|status>
     permission: op
   gemtutorial:
     description: Open the gem ability tutorial guide.

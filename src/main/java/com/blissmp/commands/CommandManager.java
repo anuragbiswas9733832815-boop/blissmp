@@ -152,12 +152,13 @@ public final class CommandManager implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command,
                              @NotNull String label, String[] args) {
-        CommandHandler handler = handlers.get(command.getName().toLowerCase(Locale.ROOT));
+        String canonical = command.getName().toLowerCase(Locale.ROOT);
+        CommandHandler handler = handlers.get(canonical);
         if (handler == null) {
             return false;
         }
         try {
-            return handler.execute(sender, label, args);
+            return handler.execute(sender, canonical, args);
         } catch (Exception ex) {
             plugin.getLogger().severe("Command /" + label + " failed: " + ex.getMessage());
             ex.printStackTrace();
@@ -169,12 +170,13 @@ public final class CommandManager implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                       @NotNull String label, String[] args) {
-        CommandHandler handler = handlers.get(command.getName().toLowerCase(Locale.ROOT));
+        String canonical = command.getName().toLowerCase(Locale.ROOT);
+        CommandHandler handler = handlers.get(canonical);
         if (handler == null) {
             return List.of();
         }
         try {
-            List<String> result = handler.tabComplete(sender, label, args);
+            List<String> result = handler.tabComplete(sender, canonical, args);
             return result == null ? List.of() : new ArrayList<>(result);
         } catch (Exception ex) {
             plugin.getLogger().warning("Tab completion for /" + label + " failed: "

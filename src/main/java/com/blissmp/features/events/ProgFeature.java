@@ -1431,24 +1431,40 @@ public class ProgFeature implements Feature {
 
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use /villagersoul.");
+                return true;
+            }
             if (!(sender instanceof Player p)) {
+                Text.send(sender, "&cRun /villagersoul in game.");
                 return true;
             }
             if (args.length == 0) {
                 giveSoul(p, 1);
                 giveSoul(p, 2);
                 giveSoul(p, 3);
+                Text.send(p, "&aGave all 3 Villager Soul items.");
                 return true;
             }
-            String arg = args[0];
-            if (arg.contains("DukeDennis")) {
+            String low = args[0].toLowerCase(Locale.ROOT);
+            boolean gave = false;
+            if (low.contains("dukedennis") || low.contains("duke") || low.equals("1")) {
                 giveSoul(p, 1);
+                gave = true;
             }
-            if (arg.contains("DarrenWatkins")) {
+            if (low.contains("darrenwatkins") || low.contains("darren") || low.equals("2")) {
                 giveSoul(p, 2);
+                gave = true;
             }
-            if (arg.contains("KaiCenat")) {
+            if (low.contains("kaicenat") || low.contains("kai") || low.equals("3")) {
                 giveSoul(p, 3);
+                gave = true;
+            }
+            if (gave) {
+                Text.send(p, "&aGave Villager Soul (&f" + args[0] + "&a).");
+            } else {
+                Text.send(p, "&cUnknown soul &f" + args[0]
+                        + "&c. Use: DukeDennis, DarrenWatkins, or KaiCenat");
             }
             return true;
         }
@@ -1463,7 +1479,9 @@ public class ProgFeature implements Feature {
         @Override
         public List<String> tabComplete(CommandSender sender, String label, String[] args) {
             if (args.length <= 1) {
-                return List.of("DukeDennis", "DarrenWatkins", "KaiCenat");
+                return com.blissmp.commands.CommandManager.filter(
+                        List.of("DukeDennis", "DarrenWatkins", "KaiCenat"),
+                        args.length == 1 ? args[0] : "");
             }
             return List.of();
         }
@@ -1474,12 +1492,20 @@ public class ProgFeature implements Feature {
 
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use /giveobsidian.");
+                return true;
+            }
             if (!(sender instanceof Player p)) {
+                Text.send(sender, "&cRun /giveobsidian in game.");
                 return true;
             }
             Object enchobi = Vars.getTemp("enchobi");
             if (enchobi instanceof ItemStack item) {
                 p.getInventory().addItem(item.clone());
+                Text.send(p, "&aGave Enchanted Obsidian.");
+            } else {
+                Text.send(p, "&cEnchanted Obsidian item template is not loaded.");
             }
             refreshEnchantedObsidianGlow(p);
             return true;

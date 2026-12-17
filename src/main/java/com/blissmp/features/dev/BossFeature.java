@@ -200,12 +200,14 @@ public final class BossFeature implements Feature {
     // ------------------------------------------------------------------
 
     private boolean quickSpawn(CommandSender sender, String id) {
-        if (!sender.isOp()) {
+        if (!Bliss.isOpOrAdmin(sender)) {
             Text.send(sender, PREFIX + "&cYou can't use this.");
             return true;
         }
         if (sender instanceof Player player) {
             bbSpawnCmd(player, id);
+        } else {
+            Text.send(sender, PREFIX + "&cRun this command in game.");
         }
         return true;
     }
@@ -215,11 +217,12 @@ public final class BossFeature implements Feature {
         @Override
         public boolean execute(CommandSender sender, String label,
                                String[] args) {
-            if (!sender.isOp()) {
+            if (!Bliss.isOpOrAdmin(sender)) {
                 Text.send(sender, PREFIX + "&cYou can't use this.");
                 return true;
             }
             if (!(sender instanceof Player player)) {
+                Text.send(sender, PREFIX + "&cRun /bossbot in game.");
                 return true;
             }
             String sub = args.length >= 1

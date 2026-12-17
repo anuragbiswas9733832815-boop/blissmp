@@ -93,11 +93,12 @@ public final class PrismaticFeature implements Feature {
         Vars.deleteTemp("-prism::active::*");
         Vars.deleteTemp("-prism::dots::*");
         Vars.deleteTemp("-prism::cd::*");
+        Vars.setTemp("-item::PEdgeItem", buildBladeItem());
         clearDisplays();
 
         listener = new PrismaticListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
-        plugin.getCommands().register(bladeHandler(), "prismaticblade");
+        plugin.getCommands().register(bladeHandler(), "prismaticblade", "pedge");
         plugin.getCommands().register(slashHandler(), "prismslash");
         plugin.getCommands().register(longHandler(), "prismlong");
 
@@ -886,30 +887,104 @@ public final class PrismaticFeature implements Feature {
     // commands
     // ------------------------------------------------------------------
 
+    /** Creates a fresh Prismatic Blade item stack. */
+    public static ItemStack buildBladeItem() {
+        ItemStack item = new ItemStack(Material.DIAMOND_SWORD);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(Text.mm(
+                    "&x&F&F&B&C&E&0ᴘ&x&F&4&C&1&E&1ʀ&x&E&8&C&5&E&2"
+                            + "ɪ&x&D&D&C&A&E&3ꜱ&x&D&2&C&F&E&5ᴍ"
+                            + "&x&C&7&D&4&E&6ᴀ&x&B&B&D&8&E&7ᴛ"
+                            + "&x&B&0&D&D&E&8ɪ&x&A&E&E&2&E&6ᴄ "
+                            + "&x&A&A&E&C&E&3ʙ&x&A&9&F&0&E&1ʟ"
+                            + "&x&A&7&F&5&D&Fᴀ&x&A&5&F&A&D&Eᴅ"
+                            + "&x&A&3&F&F&D&Cᴇ"));
+            com.blissmp.utils.Bliss.setCustomModelData(meta, BLADE_CMD);
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
     private CommandManager.CommandHandler bladeHandler() {
         return new CommandManager.CommandHandler() {
             @Override
             public boolean execute(org.bukkit.command.CommandSender sender,
                                    String label, String[] args) {
-                if (!(sender instanceof Player player)) {
+                if (!com.blissmp.utils.Bliss.isOpOrAdmin(sender)
+                        && !sender.hasPermission("prismaticblade.give")) {
+                    Text.send(sender, "&cYou don't have permission to use this command.");
                     return true;
                 }
-                ItemStack item = new ItemStack(Material.DIAMOND_SWORD);
-                ItemMeta meta = item.getItemMeta();
-                if (meta != null) {
-                    meta.displayName(Text.mm(
-                            "&x&F&F&B&C&E&0ᴘ&x&F&4&C&1&E&1ʀ&x&E&8&C&5&E&2"
-                                    + "ɪ&x&D&D&C&A&E&3ꜱ&x&D&2&C&F&E&5ᴍ"
-                                    + "&x&C&7&D&4&E&6ᴀ&x&B&B&D&8&E&7ᴛ"
-                                    + "&x&B&0&D&D&E&8ɪ&x&A&E&E&2&E&6ᴄ "
-                                    + "&x&A&A&E&C&E&3ʙ&x&A&9&F&0&E&1ʟ"
-                                    + "&x&A&7&F&5&D&Fᴀ&x&A&5&F&A&D&Eᴅ"
-                                    + "&x&A&3&F&F&D&Cᴇ"));
-                    com.blissmp.utils.Bliss.setCustomModelData(meta, BLADE_CMD);
-                    item.setItemMeta(meta);
+                if (args.length >= 1) {
+                    String sub = args[0].toLowerCase(Locale.ROOT);
+                    if ("cd".equals(sub)) {
+                        Player target = args.length >= 2
+                                ? com.blissmp.utils.Bliss.resolveOnlinePlayer(args[1])
+                                : (sender instanceof Player p ? p : null);
+                        if (target == null) {
+                            Text.send(sender, "&cUsage: /" + label + " cd [player]");
+                            return true;
+                        }
+                        Vars.deleteTemp("-prism::cd::" + uuidKey(target) + "::*");
+                        Vars.setTemp("-prism::mana::" + uuidKey(target), 100.0);
+                        Text.send(sender, "<##A3FFDC>Reset Prismatic Blade cooldowns and mana for &f"
+                                + target.getName() + "<##A3FFDC>.");
+                        return true;
+                    }
+                    if ("clear".equals(sub)) {
+                        restoreAll();
+                        clearDisplays();
+                        Text.send(sender, "<##A3FFDC>Cleared active Prismatic Blade VFX & displays.");
+                        return true;
+                    }
+                    if ("give".equals(sub)) {
+                        Player target = args.length >= 2
+                                ? com.blissmp.utils.Bliss.resolveOnlinePlayer(args[1])
+                                : (sender instanceof Player p ? p : null);
+                        if (target == null) {
+                            Text.send(sender, "&cPlayer not found. Usage: /" + label + " give <player>");
+                            return true;
+                        }
+                        target.getInventory().addItem(buildBladeItem());
+                        Text.send(sender, "<##A3FFDC>Gave &fPrismatic Blade <##A3FFDC>to &f"
+                                + target.getName() + "<##A3FFDC>.");
+                        return true;
+                    }
+                    Player target = com.blissmp.utils.Bliss.resolveOnlinePlayer(args[0]);
+                    if (target != null) {
+                        target.getInventory().addItem(buildBladeItem());
+                        Text.send(sender, "<##A3FFDC>Gave &fPrismatic Blade <##A3FFDC>to &f"
+                                + target.getName() + "<##A3FFDC>.");
+                        return true;
+                    }
+                    Text.send(sender, "&cUsage: /" + label + " [give|cd|clear] [player]");
+                    return true;
                 }
-                player.getInventory().addItem(item);
+                if (!(sender instanceof Player player)) {
+                    Text.send(sender, "&cUsage: /" + label + " give <player>");
+                    return true;
+                }
+                player.getInventory().addItem(buildBladeItem());
+                Text.send(sender, "<##A3FFDC>Gave you the &fPrismatic Blade<##A3FFDC>.");
                 return true;
+            }
+
+            @Override
+            public List<String> tabComplete(org.bukkit.command.CommandSender sender,
+                                            String label, String[] args) {
+                if (args.length == 1) {
+                    List<String> opts = new ArrayList<>(List.of("give", "cd", "clear"));
+                    for (Player p : Bukkit.getOnlinePlayers()) opts.add(p.getName());
+                    return CommandManager.filter(opts, args[0]);
+                }
+                if (args.length == 2 && ("give".equalsIgnoreCase(args[0])
+                        || "cd".equalsIgnoreCase(args[0]))) {
+                    List<String> names = new ArrayList<>();
+                    for (Player p : Bukkit.getOnlinePlayers()) names.add(p.getName());
+                    return CommandManager.filter(names, args[1]);
+                }
+                return List.of();
             }
         };
     }

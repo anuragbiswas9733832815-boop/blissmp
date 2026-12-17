@@ -8,6 +8,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.command.CommandSender;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -525,36 +526,101 @@ public final class Bliss {
     // Energy mutators
     // ==================================================================
 
-    /** Skript: {@code AddEnergy(p, n)}. */
+    /** Maximum gem energy level ({@code 10 = Pristine +5}). */
+    public static final int MAX_ENERGY = 10;
+
+    /**
+     * Resolves a player's current gem energy from their actual inventory gem first,
+     * falling back to {@code Energy::<uuid>} when no gem is present.
+     */
+    public static double currentEnergy(Player p) {
+        if (p == null) {
+            return 0;
+        }
+        for (ItemStack item : p.getInventory().getContents()) {
+            if (item != null && isGem(item)) {
+                Integer en = getEnergy(item);
+                if (en != null) {
+                    return en;
+                }
+            }
+        }
+        return Vars.getDouble("Energy::" + p.getUniqueId(), 0);
+    }
+
+    /** Skript: {@code AddEnergy(p, n)} — adds/subtracts energy clamped to {@code 0..10} (Pristine +5). */
     public static void addEnergy(Player p, double n) {
-        if (n <= 0) {
+        if (p == null || n == 0 || !Double.isFinite(n)) {
             return;
         }
-        double current = Vars.getDouble("Energy::" + p.getUniqueId(), 0);
-        if (current >= 5) {
+        double current = currentEnergy(p);
+        if (n > 0 && current >= MAX_ENERGY) {
             p.sendMessage(Text.parse(
                     "&cYou already have the maximum energy of &ePristine +5&c!"));
             return;
         }
-        double added = current + n;
-        if (added > 5) {
-            added = 5;
-        }
-        Vars.set("Energy::" + p.getUniqueId(), added);
-        replaceInventoryGems(p, added, -1);
+        int updated = Math.max(0, Math.min(MAX_ENERGY, (int) Math.round(current + n)));
+        Vars.set("Energy::" + p.getUniqueId(), updated);
+        replaceInventoryGems(p, updated, -1);
         ActionBars.refreshPlayer(p);
     }
 
-    /** Skript: {@code SetEnergy(p, n)}. */
+    /**
+     * Repairs every damaged (energy {@code 1..4}, non-broken) gem in {@code p}'s
+     * inventory by {@code delta} up to {@code 5} (Pristine), keeping {@code Energy::uuid}
+     * synchronized. Returns the new energy level of the repaired gem, or {@code -1}
+     * if the player had no damaged gem needing repair.
+     */
+    public static int repairDamagedGems(Player p, int delta) {
+        if (p == null || delta <= 0) {
+            return -1;
+        }
+        var contents = p.getInventory().getContents();
+        int healedTo = -1;
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack item = contents[slot];
+            if (item == null || !isGem(item)) {
+                continue;
+            }
+            Integer en = getEnergy(item);
+            if (en == null || en <= 0 || en >= 5) {
+                continue;
+            }
+            String gem = getGem(item);
+            int tier = getTier(item);
+            int next = Math.min(5, en + delta);
+            ItemStack template = gemTemplate(gem, tier, next);
+            if (template != null) {
+                contents[slot] = template;
+                healedTo = Math.max(healedTo, next);
+            }
+        }
+        if (healedTo >= 0) {
+            p.getInventory().setContents(contents);
+            Vars.set("Energy::" + p.getUniqueId(), healedTo);
+            ActionBars.refreshPlayer(p);
+        }
+        return healedTo;
+    }
+
+    /** Skript: {@code SetEnergy(p, n)} — clamps to {@code 0..10}. */
     public static void setEnergy(Player p, double n) {
-        Vars.set("Energy::" + p.getUniqueId(), n);
-        replaceInventoryGems(p, n, -1);
+        if (p == null) {
+            return;
+        }
+        int clamped = Math.max(0, Math.min(MAX_ENERGY, (int) Math.round(n)));
+        Vars.set("Energy::" + p.getUniqueId(), clamped);
+        replaceInventoryGems(p, clamped, -1);
         ActionBars.refreshPlayer(p);
     }
 
     /** Skript: {@code setTier(p, n)}. */
     public static void setTier(Player p, int n) {
-        replaceInventoryGems(p, -1, n);
+        if (p == null) {
+            return;
+        }
+        int clamped = (n == 2) ? 2 : 1;
+        replaceInventoryGems(p, -1, clamped);
         ActionBars.refreshPlayer(p);
     }
 
@@ -1123,8 +1189,10 @@ public final class Bliss {
             }
         }
         p.getInventory().setContents(contents);
+        Vars.set("Energy::" + p.getUniqueId(), 5);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
         Vars.setTemp("energyrequired::" + p.getUniqueId(), 0);
+        ActionBars.refreshPlayer(p);
     }
 
     /**
@@ -1576,6 +1644,26 @@ public final class Bliss {
      */
     public static boolean isOnGround(Entity entity) {
         return entity != null && entity.isOnGround();
+    }
+
+    /**
+     * Unified operator/admin check: allows console, server operators ({@link CommandSender#isOp()}),
+     * and players granted the {@code op} permission node.
+     */
+    public static boolean isOpOrAdmin(CommandSender sender) {
+        if (sender == null) {
+            return false;
+        }
+        return !(sender instanceof Player p) || p.isOp() || p.hasPermission("op");
+    }
+
+    /** Resolves an online player by exact name first, then case-insensitive prefix match. */
+    public static Player resolveOnlinePlayer(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        Player exact = Bukkit.getPlayerExact(name);
+        return exact != null ? exact : Bukkit.getPlayer(name);
     }
 
     /**

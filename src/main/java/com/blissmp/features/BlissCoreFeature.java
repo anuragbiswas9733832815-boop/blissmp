@@ -459,6 +459,9 @@ public final class BlissCoreFeature implements Feature {
             if (event.getHand() != EquipmentSlot.HAND) {
                 return;
             }
+            if (event.useItemInHand() == org.bukkit.event.Event.Result.DENY) {
+                return;
+            }
             Player p = event.getPlayer();
             Action action = event.getAction();
             if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
