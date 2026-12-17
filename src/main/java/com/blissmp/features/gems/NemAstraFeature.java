@@ -234,7 +234,7 @@ public final class NemAstraFeature implements Feature {
         ItemStack item = new ItemStack(Material.NAUTILUS_SHELL);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.setCustomModelData(230);
+            com.blissmp.utils.Bliss.setCustomModelData(meta, 230);
             item.setItemMeta(meta);
         }
         return item;

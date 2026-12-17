@@ -459,12 +459,12 @@ public final class HereticFeature implements Feature {
             if (amp == 0) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH,
                         16 * 60 * 20, 0, active.isAmbient(), active.hasParticles(),
-                        active.hasIcon()), true);
+                        active.hasIcon()));
                 enduringStrengthAmp.put(id, 0);
             } else if (amp == 1) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH,
                         8 * 60 * 20, 1, active.isAmbient(), active.hasParticles(),
-                        active.hasIcon()), true);
+                        active.hasIcon()));
                 enduringStrengthAmp.put(id, 1);
             } else {
                 enduringStrengthAmp.put(id, amp);
@@ -525,7 +525,7 @@ public final class HereticFeature implements Feature {
         ItemStack it = new ItemStack(Material.COMMAND_BLOCK);
         ItemMeta meta = it.getItemMeta();
         if (meta != null) {
-            meta.setCustomModelData(22);
+            Bliss.setCustomModelData(meta, 22);
             it.setItemMeta(meta);
         }
         return it;
@@ -1499,7 +1499,7 @@ public final class HereticFeature implements Feature {
         @EventHandler
         public void onMove(PlayerMoveEvent event) {
             Player p = event.getPlayer();
-            if (bloodLink.isGlideActive(p.getUniqueId()) && !p.isOnGround()) {
+            if (bloodLink.isGlideActive(p.getUniqueId()) && !Bliss.isOnGround(p)) {
                 p.setGliding(true);
                 Vector steer = HereticBloodLink.unitOrZ(
                         p.getLocation().getDirection()).multiply(2.45);
@@ -1555,7 +1555,7 @@ public final class HereticFeature implements Feature {
                     mult += 0.5;
                 }
             }
-            if (attacker.isOnGround()) {
+            if (Bliss.isOnGround(attacker)) {
                 if (attacker.getAttackCooldown() <= 0.85f) {
                     if (mult > 1.0) {
                         event.setDamage(base * mult);

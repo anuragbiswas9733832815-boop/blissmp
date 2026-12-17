@@ -879,7 +879,7 @@ public final class BlissConfigFeature implements Feature {
         if (cmd instanceof Number n) {
             ItemMeta meta = i.getItemMeta();
             if (meta != null) {
-                meta.setCustomModelData(n.intValue());
+                Bliss.setCustomModelData(meta, n.intValue());
                 i.setItemMeta(meta);
             }
         }

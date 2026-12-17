@@ -556,7 +556,7 @@ public final class AuratusState {
     public void releaseReelFallProtection(Player p) {
         PlayerState st = state(p);
         if (st.reelFallProtection) {
-            if (p.isOnline() && !p.isOnGround()) {
+            if (p.isOnline() && !Bliss.isOnGround(p)) {
                 st.reelFallProtectionGraceAtMs = nowMs();
             } else {
                 st.reelFallProtectionGraceAtMs = 0L;
@@ -628,7 +628,7 @@ public final class AuratusState {
                         } else if (p.getWorld() != null) {
                             // Never silently delete armor if death occurred despite holding a totem
                             boolean keep = Boolean.TRUE.equals(
-                                    p.getWorld().getGameRuleValue(org.bukkit.GameRule.KEEP_INVENTORY));
+                                    p.getWorld().getGameRuleValue(org.bukkit.GameRules.KEEP_INVENTORY));
                             if (keep) {
                                 eq.setHelmet(h);
                                 eq.setChestplate(c);
@@ -748,7 +748,7 @@ public final class AuratusState {
         ItemStack item = new ItemStack(Material.COMMAND_BLOCK);
         if (cmd > 0) {
             ItemMeta m = item.getItemMeta();
-            m.setCustomModelData(cmd);
+            Bliss.setCustomModelData(m, cmd);
             item.setItemMeta(m);
         }
         e.setItemStack(item);
@@ -788,7 +788,7 @@ public final class AuratusState {
     public static void ropeDisplay(ItemDisplay e, boolean hook) {
         ItemStack item = new ItemStack(Material.COMMAND_BLOCK);
         ItemMeta m = item.getItemMeta();
-        m.setCustomModelData(hook ? 2 : 3);
+        Bliss.setCustomModelData(m, hook ? 2 : 3);
         item.setItemMeta(m);
         e.setItemStack(item);
         if (hook) {

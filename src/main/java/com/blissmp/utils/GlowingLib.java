@@ -1,12 +1,13 @@
 package com.blissmp.utils;
 
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.Locale;
 
 /**
  * Reflective bridge to the external {@code GlowingEntitiesLib}
@@ -15,6 +16,10 @@ import java.lang.reflect.Modifier;
  * is a server-side plugin jar that is not a compile dependency; when it is
  * missing the calls degrade to a one-time warning (entities simply do not
  * glow).
+ *
+ * <p>Uses Adventure {@link NamedTextColor} in our API to avoid deprecated
+ * {@code org.bukkit.ChatColor} and adapts dynamically at runtime to whichever
+ * color parameter type the installed {@code GlowingEntitiesLib} expects.</p>
  */
 public final class GlowingLib {
 
@@ -45,7 +50,8 @@ public final class GlowingLib {
                         Class<?>[] p = method.getParameterTypes();
                         if (p[0].isAssignableFrom(Entity.class)
                                 && p[1].isAssignableFrom(Player.class)
-                                && p[2].isAssignableFrom(ChatColor.class)) {
+                                && (p[2].isAssignableFrom(NamedTextColor.class)
+                                        || p[2].getName().equals("org.bukkit.ChatColor"))) {
                             setM = method;
                         }
                     } else if (unsetM == null && method.getName().equals("unsetGlowing")
@@ -94,9 +100,21 @@ public final class GlowingLib {
         }
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object adaptColor(NamedTextColor color, Class<?> targetType) {
+        if (color == null || targetType == null || targetType.isInstance(color)) {
+            return color;
+        }
+        if (targetType.isEnum()) {
+            String enumName = color.toString().toUpperCase(Locale.ROOT);
+            return Enum.valueOf((Class<? extends Enum>) targetType, enumName);
+        }
+        return color;
+    }
+
     /** Skript: {@code GlowingEntitiesLib.setGlowing(entity, player, color)}. */
     public static void setGlowing(Entity entity, Player viewer,
-                                  ChatColor color) {
+                                  NamedTextColor color) {
         ensureResolved();
         Method method = cachedSetMethod;
         if (method == null) {
@@ -104,7 +122,8 @@ public final class GlowingLib {
         }
         try {
             Object recv = Modifier.isStatic(method.getModifiers()) ? null : cachedReceiver;
-            method.invoke(recv, entity, viewer, color);
+            Object adapted = adaptColor(color, method.getParameterTypes()[2]);
+            method.invoke(recv, entity, viewer, adapted);
         } catch (ReflectiveOperationException | IllegalArgumentException ignored) {
             // external library mismatch — degrade silently
         }

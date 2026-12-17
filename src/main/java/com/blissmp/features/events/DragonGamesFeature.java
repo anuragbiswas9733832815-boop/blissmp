@@ -9,7 +9,6 @@ import com.blissmp.utils.Text;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -102,7 +101,7 @@ public final class DragonGamesFeature implements Feature {
         if (meta != null) {
             meta.displayName(Text.mm("&cExtra Heart"));
             meta.lore(List.of(Text.mm("&aRight Click to consume")));
-            meta.setCustomModelData(16);
+            Bliss.setCustomModelData(meta, 16);
             heart.setItemMeta(meta);
         }
         Vars.setTemp("heart", heart);
@@ -814,7 +813,7 @@ public final class DragonGamesFeature implements Feature {
                         ItemMeta meta = skull.getItemMeta();
                         if (meta instanceof org.bukkit.inventory.meta.SkullMeta
                                 skullMeta) {
-                            skullMeta.setOwnerProfile(Bukkit.createProfile(
+                            skullMeta.setPlayerProfile(Bukkit.createProfile(
                                     loop.getUniqueId(), loop.getName()));
                             skullMeta.displayName(Text.mm(loop.getName()));
                             skull.setItemMeta(skullMeta);

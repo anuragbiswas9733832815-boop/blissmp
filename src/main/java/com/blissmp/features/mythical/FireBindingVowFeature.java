@@ -252,7 +252,7 @@ public final class FireBindingVowFeature implements Feature {
                         ItemStack charge = new ItemStack(Material.FIRE_CHARGE);
                         ItemMeta meta = charge.getItemMeta();
                         if (meta != null) {
-                            meta.setCustomModelData(1);
+                            Bliss.setCustomModelData(meta, 1);
                             charge.setItemMeta(meta);
                         }
                         d.setItemStack(charge);

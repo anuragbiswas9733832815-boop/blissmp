@@ -233,7 +233,7 @@ public final class PuffFeature implements Feature {
             }
             if (!isTrue(Vars.getTemp(
                     "-DoubleJumping::" + player.getUniqueId()))) {
-                if (!player.isOnGround() && !player.isFlying()) {
+                if (!Bliss.isOnGround(player) && !player.isFlying()) {
                     ItemStack gem = null;
                     if (Bliss.isWieldingGemOrGold(player.getInventory()
                             .getItemInMainHand(), "puff")) {
@@ -251,7 +251,7 @@ public final class PuffFeature implements Feature {
                         }
                         Vars.setTemp("-dj::" + player.getUniqueId(), true);
                     }
-                } else if (player.isOnGround() && isTrue(Vars.getTemp(
+                } else if (Bliss.isOnGround(player) && isTrue(Vars.getTemp(
                         "-dj::" + player.getUniqueId()))) {
                     Vars.deleteTemp("-dj::" + player.getUniqueId());
                     if (player.isFlying()) player.setFlying(false);
@@ -747,7 +747,7 @@ public final class PuffFeature implements Feature {
                     }
                 }
                 boolean airborne = ctx.airborne;
-                if (!player.isOnGround()) {
+                if (!Bliss.isOnGround(player)) {
                     ctx.airborne = true;
                     airborne = true;
                     Vars.set("dashairborne::" + player.getUniqueId(),
@@ -765,7 +765,7 @@ public final class PuffFeature implements Feature {
                     nextDelay = 1L;
                     if (Vars.isSet("dashattack::"
                             + player.getUniqueId())) {
-                        if (player.isOnGround()
+                        if (Bliss.isOnGround(player)
                                 && Vars.isSet("dashairborne::"
                                 + player.getUniqueId())) {
                             puffDashImpact(player);
@@ -823,7 +823,7 @@ public final class PuffFeature implements Feature {
                 return;
             }
             if (Vars.isSet("dashairborne::" + player.getUniqueId())
-                    && player.isOnGround()) {
+                    && Bliss.isOnGround(player)) {
                 puffDashImpact(player);
             }
         }
@@ -1119,7 +1119,7 @@ public final class PuffFeature implements Feature {
                             task[0].cancel();
                             return;
                         }
-                        if (!player.isOnGround()) {
+                        if (!Bliss.isOnGround(player)) {
                             Location at = player.getLocation().clone()
                                     .add(0, 0.1, 0);
                             drawParticle(Particle.CLOUD, at, 2,

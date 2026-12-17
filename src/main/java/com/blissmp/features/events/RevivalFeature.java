@@ -11,8 +11,8 @@ import com.blissmp.utils.Bliss;
 import com.blissmp.utils.GlowingLib;
 import com.blissmp.utils.Text;
 import net.kyori.adventure.sound.Sound;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -296,16 +296,15 @@ public class RevivalFeature implements Feature {
 
     private static int gemCmd(ItemStack it) {
         if (it == null) return -1;
-        ItemMeta im = it.getItemMeta();
-        if (im == null || !im.hasCustomModelData()) return -1;
-        return im.getCustomModelData();
+        Integer cmd = Bliss.getCustomModelData(it.getItemMeta());
+        return cmd != null ? cmd : -1;
     }
 
     private static void setGemCmd(ItemStack it, int cmd) {
         if (it == null) return;
         ItemMeta im = it.getItemMeta();
         if (im == null) return;
-        im.setCustomModelData(cmd);
+        Bliss.setCustomModelData(im, cmd);
         it.setItemMeta(im);
     }
 
@@ -334,7 +333,7 @@ public class RevivalFeature implements Feature {
             }
         }
         ItemMeta meta = it.getItemMeta();
-        if (meta != null && meta.hasCustomModelData() && meta.getCustomModelData() == 210) {
+        if (Bliss.hasCustomModelData(meta, 210)) {
             List<net.kyori.adventure.text.Component> lore = meta.lore();
             if (lore != null) {
                 for (var line : lore) {
@@ -353,14 +352,12 @@ public class RevivalFeature implements Feature {
         if (it == null || it.getType() != Material.NAUTILUS_SHELL) return false;
         ItemStack t = template("Bliss.Repair.4");
         if (t != null && it.isSimilar(t)) return true;
-        ItemMeta meta = it.getItemMeta();
-        return meta != null && meta.hasCustomModelData() && meta.getCustomModelData() == 200;
+        return Bliss.hasCustomModelData(it.getItemMeta(), 200);
     }
 
     private static boolean isEnergyBottle(ItemStack it) {
         if (it == null || it.getType() != Material.NAUTILUS_SHELL) return false;
-        ItemMeta meta = it.getItemMeta();
-        return meta != null && meta.hasCustomModelData() && meta.getCustomModelData() == 300;
+        return Bliss.hasCustomModelData(it.getItemMeta(), 300);
     }
 
     // ------------------------------------------------------------------
@@ -1383,19 +1380,19 @@ public class RevivalFeature implements Feature {
     private static void glowUpdateRevival(Player p) {
         Object rt = Vars.getTemp("-rt");
         if (rt != null && p.getName().equals(revivingPlayerName())) {
-            ChatColor color = null;
+            NamedTextColor color = null;
             for (ItemStack it : p.getInventory().getContents()) {
                 if (it == null || !Bliss.isGem(it)) continue;
                 int cmd = gemCmd(it);
                 color = switch (cmd) {
-                    case 1 -> ChatColor.YELLOW;
-                    case 3 -> ChatColor.LIGHT_PURPLE;
-                    case 5 -> ChatColor.WHITE;
-                    case 7 -> ChatColor.GOLD;
-                    case 9 -> ChatColor.RED;
-                    case 11 -> ChatColor.GREEN;
-                    case 13 -> ChatColor.DARK_PURPLE;
-                    case 15 -> ChatColor.AQUA;
+                    case 1 -> NamedTextColor.YELLOW;
+                    case 3 -> NamedTextColor.LIGHT_PURPLE;
+                    case 5 -> NamedTextColor.WHITE;
+                    case 7 -> NamedTextColor.GOLD;
+                    case 9 -> NamedTextColor.RED;
+                    case 11 -> NamedTextColor.GREEN;
+                    case 13 -> NamedTextColor.DARK_PURPLE;
+                    case 15 -> NamedTextColor.AQUA;
                     default -> color;
                 };
             }
@@ -1651,15 +1648,15 @@ public class RevivalFeature implements Feature {
         ItemStack restored = findGem(p);
         String gemName = restored != null ? Bliss.getGem(restored) : null;
         if (gemName != null) {
-            ChatColor glow = switch (gemName) {
-                case "strength" -> ChatColor.RED;
-                case "fire" -> ChatColor.YELLOW;
-                case "wealth" -> ChatColor.GREEN;
-                case "speed" -> ChatColor.GOLD;
-                case "puff" -> ChatColor.WHITE;
-                case "astra" -> ChatColor.DARK_PURPLE;
-                case "life" -> ChatColor.LIGHT_PURPLE;
-                case "flux" -> ChatColor.AQUA;
+            NamedTextColor glow = switch (gemName) {
+                case "strength" -> NamedTextColor.RED;
+                case "fire" -> NamedTextColor.YELLOW;
+                case "wealth" -> NamedTextColor.GREEN;
+                case "speed" -> NamedTextColor.GOLD;
+                case "puff" -> NamedTextColor.WHITE;
+                case "astra" -> NamedTextColor.DARK_PURPLE;
+                case "life" -> NamedTextColor.LIGHT_PURPLE;
+                case "flux" -> NamedTextColor.AQUA;
                 default -> null;
             };
             Color dust = switch (gemName) {
@@ -1785,7 +1782,7 @@ public class RevivalFeature implements Feature {
             ItemStack it = new ItemStack(Material.PRISMARINE_SHARD);
             ItemMeta im = it.getItemMeta();
             if (im != null) {
-                im.setCustomModelData(s.cmd());
+                Bliss.setCustomModelData(im, s.cmd());
                 it.setItemMeta(im);
             }
             disp.setItemStack(it);

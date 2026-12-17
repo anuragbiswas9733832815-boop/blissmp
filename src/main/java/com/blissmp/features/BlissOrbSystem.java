@@ -130,7 +130,7 @@ public final class BlissOrbSystem {
         ItemStack paper = new ItemStack(org.bukkit.Material.PAPER);
         ItemMeta meta = paper.getItemMeta();
         if (meta != null) {
-            meta.setCustomModelData(571);
+            Bliss.setCustomModelData(meta, 571);
             paper.setItemMeta(meta);
         }
         ItemDisplay display = world.spawn(spawnAt, ItemDisplay.class, e -> {
@@ -559,7 +559,7 @@ public final class BlissOrbSystem {
             }
             UUID id = gp.getUniqueId();
             if (gp.isOnline()) {
-                if (gp.isOnGround()) {
+                if (Bliss.isOnGround(gp)) {
                     gp.setGliding(false);
                     Vars.deleteTemp("BlissPointGliding::" + id);
                     if (Boolean.TRUE.equals(Vars.get("BlissFlightAnimation::" + id))) {

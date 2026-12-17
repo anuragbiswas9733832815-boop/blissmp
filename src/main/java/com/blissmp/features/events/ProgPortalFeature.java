@@ -8,8 +8,8 @@ import com.blissmp.utils.GlowingLib;
 import com.blissmp.utils.Text;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -739,7 +739,7 @@ public final class ProgPortalFeature implements Feature {
             shulker.setInvulnerable(true);
             shulker.addScoreboardTag("ppglow");
             for (Player viewer : Bukkit.getOnlinePlayers()) {
-                GlowingLib.setGlowing(shulker, viewer, ChatColor.YELLOW);
+                GlowingLib.setGlowing(shulker, viewer, NamedTextColor.YELLOW);
             }
             broadcast("<##A26BFA>An Enchanted Obsidian locks into the city "
                     + "portal... <##FFE4AB>" + n + "<##A26BFA>/"
@@ -781,7 +781,7 @@ public final class ProgPortalFeature implements Feature {
                             Shulker.class)) {
                         if (entity.getScoreboardTags().contains("ppglow")) {
                             GlowingLib.setGlowing(
-                                    entity, player, ChatColor.YELLOW);
+                                    entity, player, NamedTextColor.YELLOW);
                         }
                     }
                 }

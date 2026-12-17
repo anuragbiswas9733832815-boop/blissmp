@@ -1531,4 +1531,65 @@ public final class Bliss {
             remaining -= batch;
         }
     }
+
+    /**
+     * Paper 1.21.5+ CustomModelData writer: sets the integer CMD via the modern
+     * {@code CustomModelDataComponent} floats list (or clears it when {@code cmd == null}).
+     */
+    public static void setCustomModelData(ItemMeta meta, Integer cmd) {
+        if (meta == null) {
+            return;
+        }
+        if (cmd == null) {
+            meta.setCustomModelDataComponent(null);
+            return;
+        }
+        var component = meta.getCustomModelDataComponent();
+        component.setFloats(java.util.List.of(cmd.floatValue()));
+        meta.setCustomModelDataComponent(component);
+    }
+
+    /**
+     * Paper 1.21.5+ CustomModelData reader: returns the first float entry as an integer
+     * (matching legacy integer custom model data), or {@code null} when absent.
+     */
+    public static Integer getCustomModelData(ItemMeta meta) {
+        if (meta == null || !meta.hasCustomModelDataComponent()) {
+            return null;
+        }
+        var floats = meta.getCustomModelDataComponent().getFloats();
+        if (floats.isEmpty()) {
+            return null;
+        }
+        return Math.round(floats.get(0));
+    }
+
+    /** Returns {@code true} when {@code meta} carries an integer CustomModelData equal to {@code expected}. */
+    public static boolean hasCustomModelData(ItemMeta meta, int expected) {
+        Integer cmd = getCustomModelData(meta);
+        return cmd != null && cmd == expected;
+    }
+
+    /**
+     * Non-deprecated ground check delegating to {@link Entity#isOnGround()} so callers
+     * holding a {@link Player} reference avoid the deprecated {@code Player#isOnGround()} override.
+     */
+    public static boolean isOnGround(Entity entity) {
+        return entity != null && entity.isOnGround();
+    }
+
+    /**
+     * Paper 1.21.4+ merchant opening helper replacing deprecated
+     * {@code HumanEntity#openMerchant(Villager, boolean)}.
+     */
+    public static void openMerchant(Player player, org.bukkit.inventory.Merchant merchant) {
+        if (player == null || merchant == null) {
+            return;
+        }
+        var view = org.bukkit.inventory.MenuType.MERCHANT.builder()
+                .merchant(merchant)
+                .checkReachable(false)
+                .build(player);
+        player.openInventory(view);
+    }
 }

@@ -4,10 +4,11 @@ import com.blissmp.hooks.ConfigTuning;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.advancement.Advancement;
 import org.bukkit.advancement.AdvancementProgress;
@@ -64,7 +65,9 @@ public final class BlissGemOps {
     }
 
     private static Enchantment ench(String key) {
-        return Registry.ENCHANTMENT.get(NamespacedKey.minecraft(key));
+        return RegistryAccess.registryAccess()
+                .getRegistry(RegistryKey.ENCHANTMENT)
+                .get(NamespacedKey.minecraft(key));
     }
 
     /** Skript {@code loop-item is not enchanted with a1 or b2 ...} — exact levels. */
@@ -511,7 +514,7 @@ public final class BlissGemOps {
         if (existing != null && existing.getAmplifier() == amp && existing.getDuration() > 10) {
             return;
         }
-        p.addPotionEffect(new PotionEffect(type, ticks, amp, true, false, true), true);
+        p.addPotionEffect(new PotionEffect(type, ticks, amp, true, false, true));
     }
 
     private static void dolphinGrace(Player p, int seconds) {
@@ -520,7 +523,7 @@ public final class BlissGemOps {
         if (existing != null && existing.getAmplifier() == 0 && existing.getDuration() > ticks / 2) {
             return;
         }
-        p.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, ticks, 0), true);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, ticks, 0));
     }
 
     /** Skript: {@code AutoEffects(p)} — invoked every tick from the join loop. */

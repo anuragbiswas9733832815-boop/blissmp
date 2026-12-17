@@ -13,8 +13,8 @@ import com.destroystokyo.paper.event.player.PlayerStartSpectatingEntityEvent;
 import com.destroystokyo.paper.event.player.PlayerStopSpectatingEntityEvent;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Input;
@@ -909,7 +909,7 @@ public final class AstraFeature implements Feature {
             boolean driftStopped = false;
             if (!horseAlive) {
                 if (driftPlayer.getVehicle() == null
-                        && driftPlayer.isOnGround()) {
+                        && Bliss.isOnGround(driftPlayer)) {
                     if (jumps <= 0) {
                         driftPlayer.removePotionEffect(
                                 PotionEffectType.INVISIBILITY);
@@ -1214,7 +1214,7 @@ public final class AstraFeature implements Feature {
         ItemStack item = new ItemStack(Material.NAUTILUS_SHELL);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.setCustomModelData(230);
+            Bliss.setCustomModelData(meta, 230);
             meta.setEnchantmentGlintOverride(true);
             item.setItemMeta(meta);
         }
@@ -2873,7 +2873,7 @@ public final class AstraFeature implements Feature {
                 sendPacket(viewer, buildGlowPacket(target, true));
             } catch (ReflectiveOperationException ex) {
                 warnOnce(ex);
-                GlowingLib.setGlowing(target, viewer, ChatColor.DARK_PURPLE);
+                GlowingLib.setGlowing(target, viewer, NamedTextColor.DARK_PURPLE);
             }
         }
 

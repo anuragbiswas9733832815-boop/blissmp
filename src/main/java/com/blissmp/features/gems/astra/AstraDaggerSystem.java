@@ -162,7 +162,7 @@ public final class AstraDaggerSystem implements Feature {
         ItemStack item = new ItemStack(Material.NAUTILUS_SHELL);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.setCustomModelData(230);
+            com.blissmp.utils.Bliss.setCustomModelData(meta, 230);
             meta.setEnchantmentGlintOverride(true); // `with enchantment glint`
             item.setItemMeta(meta);
         }

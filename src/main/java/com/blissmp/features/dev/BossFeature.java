@@ -478,7 +478,7 @@ public final class BossFeature implements Feature {
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             if (cmd != null) {
-                meta.setCustomModelData(cmd);
+                Bliss.setCustomModelData(meta, cmd);
             }
             meta.displayName(Text.mm(name));
             if (!loreLines.isEmpty()) {
@@ -569,7 +569,7 @@ public final class BossFeature implements Feature {
         ItemStack stack = new ItemStack(Material.COMMAND_BLOCK);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            meta.setCustomModelData(cmd);
+            Bliss.setCustomModelData(meta, cmd);
             stack.setItemMeta(meta);
         }
         float s = (float) scale;
@@ -803,7 +803,7 @@ public final class BossFeature implements Feature {
             if (v.length() > 0.1) {
                 v.normalize().multiply(CHASE_SPEED);
                 Vector old = b.getVelocity();
-                if (b.isOnGround()) {
+                if (Bliss.isOnGround(b)) {
                     Location ahead = b.getLocation().clone()
                             .add(0, 0.5, 0).add(v);
                     if (ahead.getBlock().getType().isSolid()) {
@@ -1417,7 +1417,7 @@ public final class BossFeature implements Feature {
             ItemStack frame = new ItemStack(Material.COMMAND_BLOCK);
             ItemMeta meta = frame.getItemMeta();
             if (meta != null) {
-                meta.setCustomModelData(14 + step);
+                Bliss.setCustomModelData(meta, 14 + step);
                 frame.setItemMeta(meta);
             }
             s.setItemStack(frame);
@@ -1549,7 +1549,7 @@ public final class BossFeature implements Feature {
                         pull.normalize().multiply(
                                 Math.max(0.4, Math.min(1.8, gap - 2.0)));
                     }
-                    if (t.isOnGround()) {
+                    if (Bliss.isOnGround(t)) {
                         pull.setY(0.45);
                     }
                     t.setVelocity(pull);
@@ -1600,7 +1600,7 @@ public final class BossFeature implements Feature {
             double peak = b.getLocation().getY();
             b.setVelocity(new Vector(0, -2.6, 0));
             runLoop(40, 1L, (step, done) -> {
-                if (!isAlive(b) || b.isOnGround()) {
+                if (!isAlive(b) || Bliss.isOnGround(b)) {
                     done.run();
                     return;
                 }
@@ -2043,7 +2043,7 @@ public final class BossFeature implements Feature {
             }
             t.setVelocity(new Vector(0, -2.6, 0));
             runLoop(20, 1L, (step, done) -> {
-                if (t.isOnGround() || !isAlive(t)) {
+                if (Bliss.isOnGround(t) || !isAlive(t)) {
                     done.run();
                     return;
                 }
@@ -2371,7 +2371,7 @@ public final class BossFeature implements Feature {
                 }
             }
             runLoop(40, 1L, (step, done) -> {
-                if (!isAlive(b) || b.isOnGround()) {
+                if (!isAlive(b) || Bliss.isOnGround(b)) {
                     done.run();
                     return;
                 }

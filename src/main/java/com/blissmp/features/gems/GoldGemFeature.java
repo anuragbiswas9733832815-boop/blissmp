@@ -287,7 +287,7 @@ public final class GoldGemFeature implements Feature {
             lore.add(Text.mm("&8harvested:" + joined));
             lore.add(Text.mm("&8selected:" + selected));
             meta.lore(lore);
-            meta.setCustomModelData(cmd);
+            Bliss.setCustomModelData(meta, cmd);
             meta.addItemFlags(org.bukkit.inventory.ItemFlag
                     .HIDE_ENCHANTS);
             item.addUnsafeEnchantment(Enchantment.MENDING, 1);
@@ -474,12 +474,12 @@ public final class GoldGemFeature implements Feature {
             if (h.contains("fire")) {
                 player.addPotionEffect(new PotionEffect(
                         PotionEffectType.FIRE_RESISTANCE, 80, 0,
-                        true, false, true), true);
+                        true, false, true));
             }
             if (h.contains("speed")) {
                 player.addPotionEffect(new PotionEffect(
                         PotionEffectType.SPEED, 80, 0,
-                        true, false, true), true);
+                        true, false, true));
                 if (isTrue(Vars.getTemp("-speed::dolphingrace"))
                         && player.isSwimming()) {
                     ItemStack boots = player.getInventory().getBoots();
@@ -506,15 +506,15 @@ public final class GoldGemFeature implements Feature {
             if (h.contains("strength")) {
                 player.addPotionEffect(new PotionEffect(
                         PotionEffectType.STRENGTH, 80, 0,
-                        true, false, true), true);
+                        true, false, true));
             }
             if (h.contains("wealth")) {
                 player.addPotionEffect(new PotionEffect(
                         PotionEffectType.LUCK, 80, 0,
-                        true, false, true), true);
+                        true, false, true));
                 player.addPotionEffect(new PotionEffect(
                         PotionEffectType.HERO_OF_THE_VILLAGE, 80, 1,
-                        true, false, true), true);
+                        true, false, true));
             }
             if (h.contains("flux")) {
                 player.removePotionEffect(PotionEffectType.SLOWNESS);
@@ -969,7 +969,7 @@ public final class GoldGemFeature implements Feature {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.setCustomModelData(570);
+            Bliss.setCustomModelData(meta, 570);
             item.setItemMeta(meta);
         }
         e.setItemStack(item);
@@ -1418,12 +1418,11 @@ public final class GoldGemFeature implements Feature {
                 return;
             }
             if (item.getType() == Material.PRISMARINE_CRYSTALS) {
-                ItemMeta meta = item.getItemMeta();
-                if (meta == null || !meta.hasCustomModelData()
-                        || meta.getCustomModelData() < BASE_CMD) {
+                Integer cmd = Bliss.getCustomModelData(item.getItemMeta());
+                if (cmd == null || cmd < BASE_CMD) {
                     return;
                 }
-                int idx = meta.getCustomModelData() - BASE_CMD;
+                int idx = cmd - BASE_CMD;
                 List<String> h = goldGemHarvestList(idx);
                 String sel = h.isEmpty() ? "" : h.get(0);
                 player.getInventory().addItem(

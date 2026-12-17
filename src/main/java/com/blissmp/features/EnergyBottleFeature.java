@@ -217,7 +217,7 @@ public final class EnergyBottleFeature implements Feature {
     private static ItemStack applyModelData(ItemStack item, int data) {
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.setCustomModelData(data);
+            Bliss.setCustomModelData(meta, data);
             item.setItemMeta(meta);
         }
         return item;

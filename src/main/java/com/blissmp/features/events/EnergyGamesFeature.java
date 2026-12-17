@@ -814,7 +814,7 @@ public final class EnergyGamesFeature implements Feature {
                 return;
             }
             setupTrades(villager);
-            player.openMerchant(villager, true);
+            Bliss.openMerchant(player, villager);
             Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
                 if (villager.isValid()) {
                     villager.remove();
@@ -942,7 +942,7 @@ public final class EnergyGamesFeature implements Feature {
                 ItemMeta meta = skull.getItemMeta();
                 if (meta instanceof org.bukkit.inventory.meta.SkullMeta
                         skullMeta) {
-                    skullMeta.setOwnerProfile(Bukkit.createProfile(
+                    skullMeta.setPlayerProfile(Bukkit.createProfile(
                             loop.getUniqueId(), loop.getName()));
                     skullMeta.displayName(Text.mm("&e" + loop.getName()));
                     skullMeta.lore(List.of(Text.mm(
