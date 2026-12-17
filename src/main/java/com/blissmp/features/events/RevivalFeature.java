@@ -953,17 +953,17 @@ public class RevivalFeature implements Feature {
      * Restoration Item, Repair Kit, Restoration Core, or (during an active
      * Restoration Ritual) an Energy Bottle, cancelling the vanilla Beacon GUI.
      */
-    private static void handleBeaconInteract(PlayerInteractEvent e) {
-        if (e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        if (e.getHand() != EquipmentSlot.HAND && e.getHand() != EquipmentSlot.OFF_HAND) return;
+    private static boolean handleBeaconInteract(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK) return false;
+        if (e.getHand() != EquipmentSlot.HAND && e.getHand() != EquipmentSlot.OFF_HAND) return false;
         Block clicked = e.getClickedBlock();
         Location ped = pedestal();
         if (clicked == null || ped == null || !sameBlock(clicked, ped)
                 || clicked.getType() != Material.BEACON) {
-            return;
+            return false;
         }
         ItemStack held = e.getItem();
-        if (held == null || held.getType().isAir()) return;
+        if (held == null || held.getType().isAir()) return false;
 
         Player p = e.getPlayer();
         int attempts = detectTombAttempts(held);
@@ -972,35 +972,33 @@ public class RevivalFeature implements Feature {
         boolean isBottle = isEnergyBottle(held);
 
         if (isCore) {
-            e.setCancelled(true);
             e.setUseItemInHand(Event.Result.DENY);
             e.setUseInteractedBlock(Event.Result.DENY);
             msg(p, "&eThat is a &dRestoration Core&e! Craft it with 8 colored candles into a &dRestoration Item &efirst (&f/recipe restoration ON&e).");
-            return;
+            return true;
         }
         if (attempts >= 0) {
-            e.setCancelled(true);
             e.setUseItemInHand(Event.Result.DENY);
             e.setUseInteractedBlock(Event.Result.DENY);
             EquipmentSlot hand = e.getHand();
             tryStartRestorationRitual(p, attempts, null, () -> consumeFromHand(p, hand));
-            return;
+            return true;
         }
         if (isRepair) {
-            e.setCancelled(true);
             e.setUseItemInHand(Event.Result.DENY);
             e.setUseInteractedBlock(Event.Result.DENY);
             EquipmentSlot hand = e.getHand();
             tryStartRepairRitual(p, null, () -> consumeFromHand(p, hand));
-            return;
+            return true;
         }
         if (isBottle && boolVar("PedestalRevive") && isRevivingActive()) {
-            e.setCancelled(true);
             e.setUseItemInHand(Event.Result.DENY);
             e.setUseInteractedBlock(Event.Result.DENY);
             EquipmentSlot hand = e.getHand();
             tryDepositEnergyBottle(p, null, () -> consumeFromHand(p, hand));
+            return true;
         }
+        return false;
     }
 
     private static void consumeFromHand(Player p, EquipmentSlot hand) {
@@ -2331,8 +2329,7 @@ public class RevivalFeature implements Feature {
 
         @EventHandler(priority = EventPriority.LOW)
         public void onInteract(PlayerInteractEvent e) {
-            handleBeaconInteract(e);
-            if (!e.isCancelled()) {
+            if (!handleBeaconInteract(e)) {
                 handleDebrisInteract(e);
             }
         }
