@@ -48,10 +48,12 @@ jobs:
       - name: Verify normal & obfuscated JARs
         run: |
           ls -lh build/libs/ tools/obfuscator/build/libs/
-          NORMAL_JAR=$(ls build/libs/BlissMP-*.jar | grep -v -- '-obfuscated\.jar$' | head -n 1)
-          OBF_JAR=$(ls build/libs/BlissMP-*-obfuscated.jar | head -n 1)
-          TOOL_JAR=$(ls tools/obfuscator/build/libs/BlissObfuscator-*-all.jar | head -n 1)
+          VERSION=$(grep -E "^version\s*=" build.gradle | head -n 1 | sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/")
+          NORMAL_JAR="build/libs/BlissMP${VERSION}.jar"
+          OBF_JAR="build/libs/BlissMP-obf-${VERSION}.jar"
+          TOOL_JAR="tools/obfuscator/build/libs/BlissObfuscator-${VERSION}-all.jar"
 
+          echo "Plugin Version: $VERSION"
           echo "Normal JAR    : $NORMAL_JAR"
           echo "Obfuscated JAR: $OBF_JAR"
           echo "Maker Tool JAR: $TOOL_JAR"
@@ -103,7 +105,7 @@ jobs:
         with:
           name: BlissMP-plugin-jars
           path: |
-            build/libs/BlissMP-*.jar
+            build/libs/BlissMP*.jar
             tools/obfuscator/build/libs/BlissObfuscator-*-all.jar
             build/obfuscator/obfuscation-report.txt
           if-no-files-found: error
@@ -117,20 +119,42 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish direct JAR downloads to GitHub Release
+      - name: Create/update GitHub Release with obfuscated & non-obfuscated JARs
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NORMAL_JAR=$(ls build/libs/BlissMP-*.jar | grep -v -- '-obfuscated\.jar$' | head -n 1)
-          OBF_JAR=$(ls build/libs/BlissMP-*-obfuscated.jar | head -n 1)
-          TOOL_JAR=$(ls tools/obfuscator/build/libs/BlissObfuscator-*-all.jar | head -n 1)
-          TAG="v1.0.0"
+          VERSION=$(grep -E "^version\s*=" build.gradle | head -n 1 | sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/")
+          NORMAL_JAR="build/libs/BlissMP${VERSION}.jar"
+          OBF_JAR="build/libs/BlissMP-obf-${VERSION}.jar"
+          TOOL_JAR="tools/obfuscator/build/libs/BlissObfuscator-${VERSION}-all.jar"
+          TAG="v${VERSION}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_TIME=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
+
+          NOTES=$(cat <<EOF
+          Paper 1.21.11 / Java 21 plugin build **v${VERSION}** (build #${GITHUB_RUN_NUMBER}, commit \`${SHORT_SHA}\`, ${BUILD_TIME}).
+
+          ### Downloads
+          - **Obfuscated Plugin JAR (recommended for production servers):** \`BlissMP-obf-${VERSION}.jar\`
+          - **Non-Obfuscated Plugin JAR:** \`BlissMP${VERSION}.jar\`
+          - **Standalone Obfuscator Maker Tool:** \`BlissObfuscator-${VERSION}-all.jar\`
+          EOF
+          )
+
+          # Point release tag to the newest build commit on every build
+          git tag -f "$TAG" "$GITHUB_SHA"
+          git push -f origin "refs/tags/$TAG"
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$NORMAL_JAR" "$OBF_JAR" "$TOOL_JAR" --clobber
+            gh release delete-asset "$TAG" "BlissMP-${VERSION}.jar" --yes 2>/dev/null || true
+            gh release delete-asset "$TAG" "BlissMP-${VERSION}-obfuscated.jar" --yes 2>/dev/null || true
+            gh release edit "$TAG" \
+              --title "BlissMP v${VERSION} (Paper 1.21.11)" \
+              --notes "$NOTES"
           else
             gh release create "$TAG" "$NORMAL_JAR" "$OBF_JAR" "$TOOL_JAR" \
-              --target "$GITHUB_SHA" \
-              --title "BlissMP v1.0.0 (Paper 1.21.11)" \
-              --notes "Paper 1.21.11 / Java 21 plugin build (normal + obfuscated JAR + standalone BlissObfuscator maker tool)."
+              --title "BlissMP v${VERSION} (Paper 1.21.11)" \
+              --notes "$NOTES"
           fi

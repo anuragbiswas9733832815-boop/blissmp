@@ -38,8 +38,8 @@ A multi-stage **Paper 1.21 / Java 21** bytecode obfuscator built directly into t
 ./gradlew clean build
 ```
 Produces:
-- `build/libs/BlissMP-1.0.0.jar` (normal build)
-- `build/libs/BlissMP-1.0.0-obfuscated.jar` (protected anti-crack build)
+- `build/libs/BlissMP1.0.0.jar` (`BlissMP{version}.jar` — non-obfuscated build)
+- `build/libs/BlissMP-obf-1.0.0.jar` (`BlissMP-obf-{version}.jar` — protected anti-crack build)
 - `tools/obfuscator/build/libs/BlissObfuscator-1.0.0-all.jar` (standalone maker tool)
 - `build/obfuscator/mapping.txt` (keep private — use to decode stack traces)
 - `build/obfuscator/obfuscation-report.txt` (pass-by-pass audit summary)
