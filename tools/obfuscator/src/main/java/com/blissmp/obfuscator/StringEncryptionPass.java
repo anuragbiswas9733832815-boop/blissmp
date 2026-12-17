@@ -43,17 +43,18 @@ final class StringEncryptionPass {
      * Encrypts string constants in {@code cn} and returns the injected decryptor
      * method name (or {@code null} if no strings were encrypted in this class).
      */
-    static String apply(ClassNode cn, Random rng, ObfuscationStats stats) {
+    static String apply(ClassNode cn, Set<String> protectedInternal, Random rng, ObfuscationStats stats) {
         if ((cn.access & (Opcodes.ACC_ANNOTATION | Opcodes.ACC_MODULE)) != 0) {
             return null;
         }
         boolean isInterface = (cn.access & Opcodes.ACC_INTERFACE) != 0;
+        boolean isProtected = protectedInternal.contains(cn.name);
 
-        // Move non-public static final String ConstantValue fields into <clinit>
-        // (for concrete classes only; interface fields are always public).
-        if (!isInterface) {
-            relocatePrivateStringConstantsToClinit(cn);
-        }
+        // Move static final String ConstantValue fields into <clinit> so they get encrypted too.
+        // On non-protected internal classes, relocate ALL static final String constants (even if
+        // ProGuard's -allowaccessmodification promoted them to public). On protected API/entrypoint
+        // classes, only relocate non-public constants so external compile-time APIs stay intact.
+        relocateStringConstantsToClinit(cn, isProtected);
 
         List<LdcInsnNode> targets = new ArrayList<>();
         for (MethodNode mn : cn.methods) {
@@ -112,13 +113,14 @@ final class StringEncryptionPass {
         return decryptorName;
     }
 
-    private static void relocatePrivateStringConstantsToClinit(ClassNode cn) {
+    private static void relocateStringConstantsToClinit(ClassNode cn, boolean isProtectedClass) {
         List<FieldNode> movable = new ArrayList<>();
         for (FieldNode fn : cn.fields) {
             boolean isStaticFinal = (fn.access & (Opcodes.ACC_STATIC | Opcodes.ACC_FINAL))
                     == (Opcodes.ACC_STATIC | Opcodes.ACC_FINAL);
             boolean isPublic = (fn.access & Opcodes.ACC_PUBLIC) != 0;
-            if (isStaticFinal && !isPublic && fn.value instanceof String s
+            if (isStaticFinal && (!isProtectedClass || !isPublic)
+                    && fn.value instanceof String s
                     && !s.isEmpty() && s.length() <= MAX_STRING_LEN) {
                 movable.add(fn);
             }

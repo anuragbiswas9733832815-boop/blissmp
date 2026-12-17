@@ -72,7 +72,15 @@ jobs:
           python3 - "$OBF_JAR" <<'PY'
           import sys, zipfile
           jar_path = sys.argv[1]
-          secrets = [b"PedestalLoc", b"DragonGames", b"BlissPointActive", b"RestorationCore"]
+          secrets = [
+              b"PedestalLoc",
+              b"DragonGames",
+              b"BlissPointActive",
+              b"RestorationCore",
+              b"bliss.admin",
+              b"bliss_lost_souls",
+              b"gem_fragment",
+          ]
           with zipfile.ZipFile(jar_path, "r") as zf:
               for name in zf.namelist():
                   if not name.endswith(".class"):
@@ -85,6 +93,8 @@ jobs:
           PY
 
           cat build/obfuscator/obfuscation-report.txt
+          SUMMARY=$(grep -E '^(Classes processed|Strings encrypted|String concat sites|Numbers obfuscated|Opaque predicates|Debug metadata|Verified @EventHandlers|Verified classes)' build/obfuscator/obfuscation-report.txt | tr '\n' ';' | sed 's/  */ /g')
+          echo "::notice::Obfuscation report: $SUMMARY"
           java -jar "$TOOL_JAR" --help | head -n 5
           unzip -p "$OBF_JAR" plugin.yml | head -n 10
 

@@ -113,7 +113,7 @@ final class AsmHardenerStage {
             }
         }
         if (config.stringEncryptionEnabled()) {
-            decryptorMethod = StringEncryptionPass.apply(cn, rng, stats);
+            decryptorMethod = StringEncryptionPass.apply(cn, protectedInternal, rng, stats);
             if (decryptorMethod != null) {
                 transformed = true;
             }
