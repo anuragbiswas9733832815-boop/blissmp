@@ -1,10 +1,14 @@
 package com.blissmp.obfuscator;
 
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.commons.ClassRemapper;
+import org.objectweb.asm.commons.SimpleRemapper;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.analysis.Analyzer;
 import org.objectweb.asm.tree.analysis.AnalyzerException;
@@ -14,6 +18,7 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.Set;
@@ -68,6 +73,7 @@ final class JarVerifier {
 
                 foundClasses.add(cn.name);
                 verifyEntrypointContract(cn, expectedEntrypoints);
+                verifyPaperRemapperCompatibility(cn, bytes);
 
                 Analyzer<BasicValue> analyzer = new Analyzer<>(new BasicVerifier());
                 for (MethodNode mn : cn.methods) {
@@ -120,6 +126,42 @@ final class JarVerifier {
         if (!hasPublicNoArgCtor) {
             throw new IllegalStateException("Entrypoint class " + dotted
                     + " is missing its public no-arg constructor");
+        }
+    }
+
+    /**
+     * Paper 1.21+ runs NeoForged AutoRenamingTool ({@code PluginRemapper}) on every plugin
+     * JAR at server startup. {@code ClassProviderImpl$ClassInfo} indexes fields strictly by
+     * {@code field.name} (without descriptor) and methods by {@code name + " " + desc}, and
+     * {@code RenamingTransformer} runs ASM's {@code ClassRemapper} over every class.
+     * Enforce all three invariants here so no obfuscated JAR can crash Paper startup.
+     */
+    private static void verifyPaperRemapperCompatibility(ClassNode cn, byte[] rawBytes) {
+        if (cn.fields != null) {
+            Set<String> seenFields = new HashSet<>(cn.fields.size() * 2);
+            for (FieldNode fn : cn.fields) {
+                if (!seenFields.add(fn.name)) {
+                    throw new IllegalStateException("Duplicate field name '" + fn.name + "' in class "
+                            + cn.name + " (incompatible with Paper PluginRemapper / AutoRenamingTool)");
+                }
+            }
+        }
+        if (cn.methods != null) {
+            Set<String> seenMethods = new HashSet<>(cn.methods.size() * 2);
+            for (MethodNode mn : cn.methods) {
+                String key = mn.name + " " + mn.desc;
+                if (!seenMethods.add(key)) {
+                    throw new IllegalStateException("Duplicate method signature '" + key
+                            + "' in class " + cn.name);
+                }
+            }
+        }
+        ClassWriter cw = new ClassWriter(0);
+        ClassRemapper remapper = new ClassRemapper(
+                cw, new SimpleRemapper(Opcodes.ASM9, Collections.emptyMap()));
+        new ClassReader(rawBytes).accept(remapper, 0);
+        if (cw.toByteArray().length == 0) {
+            throw new IllegalStateException("ASM ClassRemapper produced empty output for " + cn.name);
         }
     }
 

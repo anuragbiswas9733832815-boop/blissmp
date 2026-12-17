@@ -156,7 +156,7 @@ public final class ObfuscationStats {
             sb.append("ProGuard Mapping      : ").append(config.mappingFile()).append('\n');
         }
         sb.append("------------------------------------------------------------").append('\n');
-        sb.append("Stage 1 ProGuard      : ").append(config.proguardEnabled() ? "ENABLED (rename, flat repackage, overload)" : "DISABLED").append('\n');
+        sb.append("Stage 1 ProGuard      : ").append(config.proguardEnabled() ? "ENABLED (rename, flat repackage, Paper-safe)" : "DISABLED").append('\n');
         sb.append("Classes Processed     : ").append(classesProcessed).append('\n');
         sb.append("Resources Preserved   : ").append(resourcesCopied).append('\n');
         sb.append("StringConcat Desugared: ").append(concatSitesDesugared).append('\n');

@@ -88,8 +88,9 @@ final class ProGuardStage {
         sb.append("-dontoptimize\n");
         sb.append("-dontusemixedcaseclassnames\n");
         sb.append("-allowaccessmodification\n");
-        sb.append("-overloadaggressively\n");
-        sb.append("-mergeinterfacesaggressively\n");
+        // NOTE: Do NOT enable -overloadaggressively — it assigns identical names to
+        // multiple fields of different types in the same class, which crashes Paper 1.21+'s
+        // PluginRemapper (AutoRenamingTool ClassInfo keys fields strictly by field name).
         sb.append("-dontwarn **\n");
         sb.append("-dontnote **\n");
 
