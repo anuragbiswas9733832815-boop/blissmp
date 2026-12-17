@@ -29,7 +29,13 @@ jobs:
       - name: Build plugin JAR
         run: |
           chmod +x gradlew
-          ./gradlew clean build --no-daemon --stacktrace
+          set -o pipefail
+          if ! ./gradlew clean build --no-daemon --stacktrace 2>&1 | tee gradle-build.log; then
+            grep -E '(error:|FAILED|AssertionFailedError|Expected :|Actual   :|java\.lang\.|Exception:)' gradle-build.log | head -n 10 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
 
       - name: Verify built JAR
         run: |
