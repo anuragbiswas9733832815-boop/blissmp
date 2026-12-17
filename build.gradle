@@ -19,6 +19,13 @@ repositories {
     }
 }
 
+configurations {
+    obfuscatorTool {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+}
+
 dependencies {
     // Paper API is the only external compile dependency.
     compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
@@ -26,6 +33,8 @@ dependencies {
     testImplementation 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    obfuscatorTool project(':obfuscator')
 }
 
 test {
@@ -48,4 +57,57 @@ jar {
     archiveBaseName = 'BlissMP'
     archiveVersion = project.version
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+def obfuscatedJarFile = layout.buildDirectory.file("libs/BlissMP-${project.version}-obfuscated.jar")
+def obfuscatorMappingFile = layout.buildDirectory.file("obfuscator/mapping.txt")
+def obfuscatorReportFile = layout.buildDirectory.file("obfuscator/obfuscation-report.txt")
+
+tasks.register('obfuscateJar', JavaExec) {
+    group = 'build'
+    description = 'Builds an obfuscated, anti-crack version of BlissMP using the BlissMP Obfuscator Maker Tool.'
+    dependsOn tasks.named('jar')
+
+    classpath = configurations.obfuscatorTool
+    mainClass = 'com.blissmp.obfuscator.BlissObfuscatorMain'
+
+    inputs.file(tasks.named('jar').flatMap { it.archiveFile })
+    inputs.files(configurations.compileClasspath)
+    outputs.file(obfuscatedJarFile)
+    outputs.file(obfuscatorMappingFile)
+    outputs.file(obfuscatorReportFile)
+
+    doFirst {
+        def inputJar = tasks.named('jar').get().archiveFile.get().asFile
+        def outJar = obfuscatedJarFile.get().asFile
+        def mapFile = obfuscatorMappingFile.get().asFile
+        def repFile = obfuscatorReportFile.get().asFile
+
+        def cliArgs = [
+                '-i', inputJar.absolutePath,
+                '-o', outJar.absolutePath,
+                '-p', 'com.blissmp.o',
+                '-m', mapFile.absolutePath,
+                '-r', repFile.absolutePath
+        ]
+        def libs = configurations.compileClasspath.files.collect { it.absolutePath }
+        if (!libs.isEmpty()) {
+            cliArgs.addAll(['-l', libs.join(File.pathSeparator)])
+        }
+        if (project.hasProperty('obfuscationSeed')) {
+            cliArgs.addAll(['-s', project.property('obfuscationSeed').toString()])
+        }
+        args = cliArgs
+    }
+}
+
+tasks.register('buildObfuscatorTool') {
+    group = 'build'
+    description = 'Builds the standalone runnable BlissObfuscator CLI tool JAR.'
+    dependsOn ':obfuscator:standaloneJar'
+}
+
+tasks.named('assemble') {
+    dependsOn tasks.named('obfuscateJar')
+    dependsOn tasks.named('buildObfuscatorTool')
 }
