@@ -183,7 +183,7 @@ public final class EnergyBottleFeature implements Feature {
     // Bottle helpers
     // ------------------------------------------------------------------
 
-    static boolean isBottle(ItemStack item) {
+    public static boolean isBottle(ItemStack item) {
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return false;
         }

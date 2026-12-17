@@ -989,4 +989,151 @@ class BlissCoreUnitTest {
                 "ProgressionConfig must use WorldBorder#setWarningTimeTicks and WorldBorder#changeSize");
         assertFalse(progCfgSrc.contains("wb.setWarningTime("));
     }
+
+    @Test
+    void ritualItemKeyResolutionSupportsBothSpellingsAndAliases() {
+        assertEquals("Bliss.Revive.0", RevivalFeature.resolveRitualItemKey("RestoraionTomb0"));
+        assertEquals("Bliss.Revive.0", RevivalFeature.resolveRitualItemKey("RestorationTomb0"));
+        assertEquals("Bliss.Revive.1", RevivalFeature.resolveRitualItemKey("restorationtomb1"));
+        assertEquals("Bliss.Revive.2", RevivalFeature.resolveRitualItemKey("RESTORAIONTOMB2"));
+        assertEquals("Bliss.Revive.3", RevivalFeature.resolveRitualItemKey("RestorationTomb3"));
+        assertEquals("Bliss.Revive.3", RevivalFeature.resolveRitualItemKey("restoration"));
+        assertEquals("Bliss.Repair.4", RevivalFeature.resolveRitualItemKey("RepairKit"));
+        assertEquals("Bliss.Repair.4", RevivalFeature.resolveRitualItemKey("repairkit"));
+        assertEquals("Bliss.Fragment", RevivalFeature.resolveRitualItemKey("GemFragment"));
+        assertEquals("Bliss.Restoration.Core", RevivalFeature.resolveRitualItemKey("RestorationCore"));
+        assertEquals("energy", RevivalFeature.resolveRitualItemKey("Energy"));
+        assertEquals("energy", RevivalFeature.resolveRitualItemKey("energybottle"));
+        assertEquals("trader", RevivalFeature.resolveRitualItemKey("Trader"));
+        assertEquals("upgrader", RevivalFeature.resolveRitualItemKey("Upgrader"));
+        assertEquals("menu", RevivalFeature.resolveRitualItemKey("Remote"));
+        assertNull(RevivalFeature.resolveRitualItemKey(null));
+        assertNull(RevivalFeature.resolveRitualItemKey(""));
+        assertNull(RevivalFeature.resolveRitualItemKey("unknown_item"));
+    }
+
+    @Test
+    void energyCapAdminCheckAndNullSafePlayerHelpers() {
+        assertEquals(10, Bliss.MAX_ENERGY);
+        assertEquals(0, Bliss.currentEnergy(null));
+        assertEquals(-1, Bliss.repairDamagedGems(null, 1));
+        assertNull(Bliss.resolveOnlinePlayer(null));
+        assertNull(Bliss.resolveOnlinePlayer("   "));
+        assertFalse(Bliss.isOpOrAdmin(null));
+
+        // Non-player CommandSender (console / command block) is always admin
+        CommandSender consoleLike = (CommandSender) java.lang.reflect.Proxy.newProxyInstance(
+                CommandSender.class.getClassLoader(),
+                new Class<?>[]{CommandSender.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "isOp" -> false;
+                    case "hasPermission" -> false;
+                    default -> null;
+                });
+        assertTrue(Bliss.isOpOrAdmin(consoleLike));
+
+        // Player with isOp()=true but no literal "op" permission node is still admin
+        org.bukkit.entity.Player vanillaOp = (org.bukkit.entity.Player)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        org.bukkit.entity.Player.class.getClassLoader(),
+                        new Class<?>[]{org.bukkit.entity.Player.class},
+                        (proxy, method, args) -> switch (method.getName()) {
+                            case "isOp" -> true;
+                            case "hasPermission" -> false;
+                            default -> null;
+                        });
+        assertTrue(Bliss.isOpOrAdmin(vanillaOp));
+
+        // Player with literal "op" permission node (e.g. LuckPerms) is admin
+        org.bukkit.entity.Player permOp = (org.bukkit.entity.Player)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        org.bukkit.entity.Player.class.getClassLoader(),
+                        new Class<?>[]{org.bukkit.entity.Player.class},
+                        (proxy, method, args) -> switch (method.getName()) {
+                            case "isOp" -> false;
+                            case "hasPermission" -> args != null && args.length == 1
+                                    && "op".equals(args[0]);
+                            default -> null;
+                        });
+        assertTrue(Bliss.isOpOrAdmin(permOp));
+
+        // Regular non-OP player is not admin
+        org.bukkit.entity.Player regular = (org.bukkit.entity.Player)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        org.bukkit.entity.Player.class.getClassLoader(),
+                        new Class<?>[]{org.bukkit.entity.Player.class},
+                        (proxy, method, args) -> switch (method.getName()) {
+                            case "isOp" -> false;
+                            case "hasPermission" -> false;
+                            default -> null;
+                        });
+        assertFalse(Bliss.isOpOrAdmin(regular));
+    }
+
+    @Test
+    void ritualAndCommandFixesStayWired() throws Exception {
+        String pluginYml = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/plugin.yml"),
+                StandardCharsets.UTF_8);
+        org.bukkit.configuration.file.YamlConfiguration yml =
+                new org.bukkit.configuration.file.YamlConfiguration();
+        yml.loadFromString(pluginYml);
+        assertTrue(yml.getStringList("commands.restoraionitems.aliases").contains("restorationitems"),
+                "restoraionitems must expose restorationitems alias");
+        assertTrue(yml.getStringList("commands.prismaticblade.aliases").contains("pedge"),
+                "prismaticblade must expose pedge alias");
+
+        String blissSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/utils/Bliss.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(blissSrc.contains("repairDamagedGems(")
+                && blissSrc.contains("MAX_ENERGY = 10"),
+                "Bliss must expose MAX_ENERGY=10 and repairDamagedGems");
+
+        String revivalSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/events/RevivalFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(revivalSrc.contains("recoverStaleRitualState()")
+                && revivalSrc.contains("handleBeaconInteract(")
+                && revivalSrc.contains("Bliss.repairDamagedGems(")
+                && revivalSrc.contains("tryAutoStartCutscene(")
+                && revivalSrc.contains("enableCutsceneFlight(")
+                && revivalSrc.contains("RITUAL_ITEM_TAG"),
+                "RevivalFeature must wire stale-state recovery, beacon click, repair helper, auto-cutscene, flight safety, and item lock");
+
+        String coreSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/BlissCoreFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(coreSrc.contains("event.useItemInHand() == org.bukkit.event.Event.Result.DENY"),
+                "BlissCoreFeature must not consume energy bottles already claimed by pedestal beacon interaction");
+
+        String devSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/dev/BlissDevFeature.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(devSrc.contains("\"villager.soul."),
+                "BlissDevFeature must use exact case Villager.Soul.1..3 matching ItemsFeature");
+        assertTrue(devSrc.contains("Vars.get(\"worth::\" + p.getUniqueId())"),
+                "BlissDevFeature handleWorth must read worth:: rather than points::");
+
+        String prismSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/mythical/PrismaticFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(prismSrc.contains("Vars.setTemp(\"-item::PEdgeItem\"")
+                && prismSrc.contains("\"prismaticblade\", \"pedge\""),
+                "PrismaticFeature must register -item::PEdgeItem and pedge alias");
+
+        String cmdMgrSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/commands/CommandManager.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(cmdMgrSrc.contains("handler.execute(sender, canonical, args)"),
+                "CommandManager must pass canonical command name to handlers");
+
+        String blissCmdSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/BlissCommands.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(blissCmdSrc.contains("case \"revive\":")
+                && blissCmdSrc.contains("case \"prog\":")
+                && blissCmdSrc.contains("Bliss.isOpOrAdmin(sender)"),
+                "BlissCommands must support /bliss revive, /bliss prog, and unified OP checks");
+    }
 }

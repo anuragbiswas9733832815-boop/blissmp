@@ -542,7 +542,7 @@ public final class EnergyGamesFeature implements Feature {
             public List<String> tabComplete(
                     org.bukkit.command.CommandSender sender, String label,
                     String[] args) {
-                if (!sender.isOp()) {
+                if (!Bliss.isOpOrAdmin(sender)) {
                     return args.length <= 1 ? List.of("Trade") : List.of();
                 }
                 if (args.length <= 1) {
@@ -588,7 +588,7 @@ public final class EnergyGamesFeature implements Feature {
             return;
         }
 
-        if (!player.isOp()) {
+        if (!Bliss.isOpOrAdmin(player)) {
             send(player, "&cYou don't have permission.");
             return;
         }
@@ -776,7 +776,7 @@ public final class EnergyGamesFeature implements Feature {
     private void spawnMerchant(Player player) {
         activeMerchants.removeIf(v -> !v.isValid());
         long now = System.currentTimeMillis();
-        if (!player.isOp()) {
+        if (!Bliss.isOpOrAdmin(player)) {
             Long last = merchantCooldowns.get(player.getUniqueId());
             if (last != null && now - last < 10_000L) {
                 long remainSec = Math.max(1L, (10_000L - (now - last) + 999L) / 1000L);
@@ -1023,7 +1023,7 @@ public final class EnergyGamesFeature implements Feature {
                         () -> finishRuleRequest(player, message), 1L);
                 return;
             }
-            if (isTrue(Vars.get("eg::silence")) && !player.isOp()) {
+            if (isTrue(Vars.get("eg::silence")) && !Bliss.isOpOrAdmin(player)) {
                 event.setCancelled(true);
                 send(player, "&cYou are muted right now.");
             }
@@ -1050,7 +1050,7 @@ public final class EnergyGamesFeature implements Feature {
                     + " was sent to the admins:");
             send(player, "&e" + message);
             for (Player loop : Bukkit.getOnlinePlayers()) {
-                if (loop.isOp()) {
+                if (Bliss.isOpOrAdmin(loop)) {
                     send(loop, "&e(i). &f" + player.getName()
                             + " &7requested a rule &f#" + id
                             + "&7: &e" + message);

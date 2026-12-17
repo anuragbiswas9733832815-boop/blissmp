@@ -372,10 +372,7 @@ public final class DragonGamesFeature implements Feature {
             @Override
             public boolean execute(org.bukkit.command.CommandSender sender,
                                    String label, String[] args) {
-                if (!(sender instanceof Player player)) {
-                    return true;
-                }
-                pointsCommand(player, args);
+                pointsCommand(sender, args);
                 return true;
             }
 
@@ -383,13 +380,13 @@ public final class DragonGamesFeature implements Feature {
             public List<String> tabComplete(
                     org.bukkit.command.CommandSender sender, String label,
                     String[] args) {
+                String cur = args.length > 0 ? args[args.length - 1] : "";
                 return switch (args.length) {
-                    case 1 -> List.of(POINTS_TAB1);
+                    case 1 -> CommandManager.filter(List.of(POINTS_TAB1), cur);
                     case 2 -> switch (args[0].toLowerCase(Locale.ROOT)) {
-                        case "set", "add", "remove" -> playerNames();
-                        case "check" -> sender.hasPermission("op")
-                                || sender.isOp()
-                                ? playerNames() : List.of();
+                        case "set", "add", "remove" -> CommandManager.filter(playerNames(), cur);
+                        case "check" -> Bliss.isOpOrAdmin(sender)
+                                ? CommandManager.filter(playerNames(), cur) : List.of();
                         default -> List.of();
                     };
                     case 3 -> {
@@ -404,73 +401,111 @@ public final class DragonGamesFeature implements Feature {
         };
     }
 
-    private void pointsCommand(Player player, String[] args) {
-        if (!isTrue(Vars.get("DragonGames")) || args.length == 0) {
+    private void pointsCommand(org.bukkit.command.CommandSender sender, String[] args) {
+        if (!isTrue(Vars.get("DragonGames"))) {
+            Text.send(sender, "&cDragon Games is not currently running.");
+            return;
+        }
+        if (args.length == 0) {
+            Text.send(sender, "&cUsage: /points <Set|Add|Remove|Check> [player] [amount]");
             return;
         }
         String op = args[0].toLowerCase(Locale.ROOT);
         switch (op) {
             case "set" -> {
-                if (!player.isOp() && !player.hasPermission("op")) {
+                if (!Bliss.isOpOrAdmin(sender)) {
+                    Text.send(sender, "&cOnly operators can use /points set.");
                     return;
                 }
-                if (args.length >= 3) {
-                    Player target = parsePlayer(args[1]);
-                    Integer value = parseInt(args[2]);
-                    if (target != null && value != null) {
-                        Vars.set("points::" + target.getUniqueId(), value);
-                    }
+                if (args.length < 3) {
+                    Text.send(sender, "&cUsage: /points Set <player> <amount>");
+                    return;
                 }
+                Player target = Bliss.resolveOnlinePlayer(args[1]);
+                Integer value = parseInt(args[2]);
+                if (target == null) {
+                    Text.send(sender, "&cPlayer &f" + args[1] + " &cis not online.");
+                    return;
+                }
+                if (value == null) {
+                    Text.send(sender, "&cAmount must be a whole number.");
+                    return;
+                }
+                Vars.set("points::" + target.getUniqueId(), value);
+                Text.send(sender, "&aSet &f" + target.getName() + "&a's balance to &2" + value + "$");
             }
             case "add" -> {
-                if (!player.isOp() && !player.hasPermission("op")) {
+                if (!Bliss.isOpOrAdmin(sender)) {
+                    Text.send(sender, "&cOnly operators can use /points add.");
                     return;
                 }
-                if (args.length >= 3) {
-                    Player target = parsePlayer(args[1]);
-                    Integer value = parseInt(args[2]);
-                    if (target != null && value != null) {
-                        pointsAdd(target.getUniqueId(), value);
-                    }
+                if (args.length < 3) {
+                    Text.send(sender, "&cUsage: /points Add <player> <amount>");
+                    return;
                 }
+                Player target = Bliss.resolveOnlinePlayer(args[1]);
+                Integer value = parseInt(args[2]);
+                if (target == null) {
+                    Text.send(sender, "&cPlayer &f" + args[1] + " &cis not online.");
+                    return;
+                }
+                if (value == null) {
+                    Text.send(sender, "&cAmount must be a whole number.");
+                    return;
+                }
+                pointsAdd(target.getUniqueId(), value);
+                Text.send(sender, "&aAdded &2" + value + "$ &ato &f" + target.getName()
+                        + "&a (now &2" + pointsGet(target.getUniqueId()) + "$&a).");
             }
             case "remove" -> {
-                if (!player.isOp() && !player.hasPermission("op")) {
+                if (!Bliss.isOpOrAdmin(sender)) {
+                    Text.send(sender, "&cOnly operators can use /points remove.");
                     return;
                 }
-                if (args.length >= 3) {
-                    Player target = parsePlayer(args[1]);
-                    Integer value = parseInt(args[2]);
-                    if (target != null && value != null) {
-                        pointsAdd(target.getUniqueId(), -value);
-                    }
+                if (args.length < 3) {
+                    Text.send(sender, "&cUsage: /points Remove <player> <amount>");
+                    return;
                 }
+                Player target = Bliss.resolveOnlinePlayer(args[1]);
+                Integer value = parseInt(args[2]);
+                if (target == null) {
+                    Text.send(sender, "&cPlayer &f" + args[1] + " &cis not online.");
+                    return;
+                }
+                if (value == null) {
+                    Text.send(sender, "&cAmount must be a whole number.");
+                    return;
+                }
+                pointsAdd(target.getUniqueId(), -value);
+                Text.send(sender, "&aRemoved &2" + value + "$ &afrom &f" + target.getName()
+                        + "&a (now &2" + pointsGet(target.getUniqueId()) + "$&a).");
             }
             case "check" -> {
                 if (args.length < 2) {
-                    Object balance = Vars.get(
-                            "points::" + player.getUniqueId());
-                    send(player, "&a Your Current Balance is &2"
-                            + (balance instanceof Number n ? n.intValue() : "")
-                            + "$");
+                    if (!(sender instanceof Player player)) {
+                        Text.send(sender, "&cUsage: /points Check <player>");
+                        return;
+                    }
+                    Object balance = Vars.get("points::" + player.getUniqueId());
+                    send(player, "&aYour Current Balance is &2"
+                            + (balance instanceof Number n ? n.intValue() : 0) + "$");
                     return;
                 }
-                if (!player.isOp() && !player.hasPermission("op")) {
+                if (!Bliss.isOpOrAdmin(sender)) {
+                    Text.send(sender, "&cOnly operators can check another player's balance.");
                     return;
                 }
-                Player target = parsePlayer(args[1]);
-                if (target != null) {
-                    Object balance = Vars.get(
-                            "points::" + target.getUniqueId());
-                    send(player, "&a" + args[1]
-                            + "'s Current Balacne is &2"
-                            + (balance instanceof Number n ? n.intValue() : "")
-                            + "$");
+                Player target = Bliss.resolveOnlinePlayer(args[1]);
+                if (target == null) {
+                    Text.send(sender, "&cPlayer &f" + args[1] + " &cis not online.");
+                    return;
                 }
+                Object balance = Vars.get("points::" + target.getUniqueId());
+                Text.send(sender, "&a" + target.getName()
+                        + "'s Current Balance is &2"
+                        + (balance instanceof Number n ? n.intValue() : 0) + "$");
             }
-            default -> {
-                // no usage message in the Skript source
-            }
+            default -> Text.send(sender, "&cUsage: /points <Set|Add|Remove|Check> [player] [amount]");
         }
     }
 
@@ -479,10 +514,7 @@ public final class DragonGamesFeature implements Feature {
             @Override
             public boolean execute(org.bukkit.command.CommandSender sender,
                                    String label, String[] args) {
-                if (!(sender instanceof Player player)) {
-                    return true;
-                }
-                gamesCommand(player, args);
+                gamesCommand(sender, args);
                 return true;
             }
 
@@ -490,15 +522,25 @@ public final class DragonGamesFeature implements Feature {
             public List<String> tabComplete(
                     org.bukkit.command.CommandSender sender, String label,
                     String[] args) {
-                return args.length <= 1
-                        ? List.of(GAMES_TAB1) : List.of();
+                if (args.length <= 1) {
+                    return CommandManager.filter(List.of(GAMES_TAB1),
+                            args.length == 1 ? args[0] : "");
+                }
+                if (args.length == 2 && "revive".equalsIgnoreCase(args[0])) {
+                    return CommandManager.filter(playerNames(), args[1]);
+                }
+                return List.of();
             }
         };
     }
 
-    private void gamesCommand(Player player, String[] args) {
+    private void gamesCommand(org.bukkit.command.CommandSender sender, String[] args) {
+        if (!Bliss.isOpOrAdmin(sender)) {
+            Text.send(sender, "&cOnly operators can use /DragonGames.");
+            return;
+        }
         if (args.length == 0) {
-            send(player, "&f Correct Usage /DragonGames <Start/End>");
+            Text.send(sender, "&fCorrect Usage: /DragonGames <Start|End|Revive>");
             return;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -511,25 +553,35 @@ public final class DragonGamesFeature implements Feature {
                     dragonGamesBorder(loop, 1000);
                     dragonGamesUpdateTab(loop);
                 }
+                Text.send(sender, "&aDragon Games started for all online players!");
             }
-            case "end" -> dragonGamesEnd();
+            case "end" -> {
+                dragonGamesEnd();
+                Text.send(sender, "&eDragon Games ended.");
+            }
             case "revive" -> {
-                if (args.length >= 2) {
-                    Player target = parsePlayer(args[1]);
-                    if (target != null
-                            && !Vars.isSet("dragongames::"
-                                    + target.getUniqueId())) {
-                        Vars.set("dragongames::" + target.getUniqueId(), true);
-                        var maxHpAttr = target.getAttribute(Attribute.MAX_HEALTH);
-                        if (maxHpAttr != null) {
-                            maxHpAttr.setBaseValue(20.0); // Skript max health 10 hearts = 20 HP
-                        }
-                        dragonGamesBorder(target, 1000);
-                    }
+                if (args.length < 2) {
+                    Text.send(sender, "&cUsage: /DragonGames Revive <player>");
+                    return;
                 }
+                Player target = Bliss.resolveOnlinePlayer(args[1]);
+                if (target == null) {
+                    Text.send(sender, "&cPlayer &f" + args[1] + " &cis not online.");
+                    return;
+                }
+                if (Vars.isSet("dragongames::" + target.getUniqueId())) {
+                    Text.send(sender, "&e" + target.getName() + " is already alive in Dragon Games.");
+                    return;
+                }
+                Vars.set("dragongames::" + target.getUniqueId(), true);
+                var maxHpAttr = target.getAttribute(Attribute.MAX_HEALTH);
+                if (maxHpAttr != null) {
+                    maxHpAttr.setBaseValue(20.0); // Skript max health 10 hearts = 20 HP
+                }
+                dragonGamesBorder(target, 1000);
+                Text.send(sender, "&aRevived &f" + target.getName() + " &ain Dragon Games.");
             }
-            default -> {
-            }
+            default -> Text.send(sender, "&fCorrect Usage: /DragonGames <Start|End|Revive>");
         }
     }
 
@@ -538,10 +590,7 @@ public final class DragonGamesFeature implements Feature {
             @Override
             public boolean execute(org.bukkit.command.CommandSender sender,
                                    String label, String[] args) {
-                if (!(sender instanceof Player player)) {
-                    return true;
-                }
-                worthCommand(player, args);
+                worthCommand(sender, args);
                 return true;
             }
 
@@ -550,33 +599,45 @@ public final class DragonGamesFeature implements Feature {
                     org.bukkit.command.CommandSender sender, String label,
                     String[] args) {
                 if (args.length <= 1) {
-                    return playerNames();
+                    return CommandManager.filter(playerNames(),
+                            args.length == 1 ? args[0] : "");
                 }
                 return args.length == 2 ? List.of("<number>") : List.of();
             }
         };
     }
 
-    private void worthCommand(Player player, String[] args) {
-        if (!isTrue(Vars.get("DragonGames")) || args.length == 0) {
+    private void worthCommand(org.bukkit.command.CommandSender sender, String[] args) {
+        if (!Bliss.isOpOrAdmin(sender)) {
+            Text.send(sender, "&cOnly operators can use /worth.");
             return;
         }
-        Player target = parsePlayer(args[0]);
+        if (!isTrue(Vars.get("DragonGames"))) {
+            Text.send(sender, "&cDragon Games is not currently running.");
+            return;
+        }
+        if (args.length == 0) {
+            Text.send(sender, "&cUsage: /worth <player> [amount]");
+            return;
+        }
+        Player target = Bliss.resolveOnlinePlayer(args[0]);
         if (target == null) {
+            Text.send(sender, "&cPlayer &f" + args[0] + " &cis not online.");
             return;
         }
         UUID uuid = target.getUniqueId();
         if (args.length >= 2) {
             Integer value = parseInt(args[1]);
             if (value == null) {
+                Text.send(sender, "&cAmount must be a whole number.");
                 return;
             }
             Vars.set("worth::" + uuid, value);
-            send(player, "&a" + args[0] + "'s Current Worth is &2"
+            Text.send(sender, "&a" + target.getName() + "'s Current Worth is &2"
                     + value + "$");
         } else {
             Object worth = Vars.get("worth::" + uuid);
-            send(player, "&a" + args[0] + "'s Current Worth is &2"
+            Text.send(sender, "&a" + target.getName() + "'s Current Worth is &2"
                     + (worth instanceof Number n ? n.intValue() : 0)
                     + "$");
         }

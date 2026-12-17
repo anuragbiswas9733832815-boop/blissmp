@@ -757,13 +757,12 @@ public class BlissWaveFeature implements Feature {
         @Override
         public boolean execute(org.bukkit.command.CommandSender sender, String label,
                                String[] args) {
-            if (!sender.hasPermission("blisswave.admin")) {
-                if (sender instanceof Player p) {
-                    send(p, PREFIX + "&cYou can't use this.");
-                }
+            if (!Bliss.isOpOrAdmin(sender) && !sender.hasPermission("blisswave.admin")) {
+                Text.send(sender, PREFIX + "&cYou can't use this.");
                 return true;
             }
             if (!(sender instanceof Player player)) {
+                Text.send(sender, PREFIX + "&cRun /blisswave in game.");
                 return true;
             }
             String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";
@@ -969,9 +968,8 @@ public class BlissWaveFeature implements Feature {
         tset("-BW::total", total);
         if (total == 0) {
             for (Player p : Bukkit.getOnlinePlayers()) {
-                if (p.hasPermission("blisswave.admin")) {
-                    send(p, PREFIX + "&cNo bots showed up. Check &fspawn-command "
-                            + "&cat the top of blisswave.sk.");
+                if (Bliss.isOpOrAdmin(p) || p.hasPermission("blisswave.admin")) {
+                    send(p, PREFIX + "&cNo bots showed up. Make sure VexBot/Citizens is installed.");
                 }
             }
             bwEnd("stopped");

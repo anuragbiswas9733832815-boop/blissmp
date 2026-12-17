@@ -1254,12 +1254,19 @@ public final class AstraFeature implements Feature {
 
     private boolean daggerCooldownCommand(CommandSender sender, String label,
                                           String[] args) {
-        if (!sender.isOp()) {
+        if (!Bliss.isOpOrAdmin(sender)) {
+            Text.send(sender, "&cOnly operators can use /daggercooldown.");
             return true;
         }
-        if (sender instanceof Player player) {
-            Vars.setTemp("-daggercooldown::" + player.getUniqueId(), false);
+        Player target = args.length >= 1
+                ? Bliss.resolveOnlinePlayer(args[0])
+                : (sender instanceof Player p ? p : null);
+        if (target == null) {
+            Text.send(sender, "&cUsage: /daggercooldown [player]");
+            return true;
         }
+        Vars.setTemp("-daggercooldown::" + target.getUniqueId(), false);
+        Text.send(sender, "<##A01FFF>Reset Astra Phantom Dagger cooldown for &f" + target.getName() + "<##A01FFF>.");
         return true;
     }
 

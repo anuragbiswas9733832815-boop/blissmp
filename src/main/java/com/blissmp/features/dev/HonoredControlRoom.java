@@ -3593,7 +3593,8 @@ public final class HonoredControlRoom {
     private final class HolossCommand implements CommandManager.CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            if (!sender.isOp()) {
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use this command.");
                 return true;
             }
             String a = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";
@@ -3619,7 +3620,12 @@ public final class HonoredControlRoom {
     private final class HofxCommand implements CommandManager.CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            if (!sender.isOp() || args.length < 5) {
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use this command.");
+                return true;
+            }
+            if (args.length < 5) {
+                Text.send(sender, "&cUsage: &7/hofx <streak|bolt|blindone|destflash|shock> <world> <x> <y> <z> [args...]");
                 return true;
             }
             World w = Bukkit.getWorld(args[1]);
@@ -3660,7 +3666,12 @@ public final class HonoredControlRoom {
     private final class AssessmentCommand implements CommandManager.CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            if (!sender.isOp() || !(sender instanceof Player p)) {
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use /assessment.");
+                return true;
+            }
+            if (!(sender instanceof Player p)) {
+                Text.send(sender, "&cRun /assessment in game.");
                 return true;
             }
             String a1 = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";
@@ -3789,28 +3800,39 @@ public final class HonoredControlRoom {
     }
 
     private boolean setHonoredCmd(CommandSender sender, String label, String[] args) {
-        if (!sender.isOp()) {
+        if (!Bliss.isOpOrAdmin(sender)) {
+            Text.send(sender, "&cOnly operators can use /sethonored.");
             return true;
         }
-        Player t = args.length > 0 ? Bukkit.getPlayer(args[0])
+        Player t = args.length > 0 ? Bliss.resolveOnlinePlayer(args[0])
                 : (sender instanceof Player p ? p : null);
-        if (t != null) {
-            hoSet(t, "&6✦ &e" + t.getName() + " &6is now the &e&lHonored One&6.");
+        if (t == null) {
+            Text.send(sender, "&cPlayer not found. Usage: /sethonored <player>");
+            return true;
         }
+        hoSet(t, "&6✦ &e" + t.getName() + " &6is now the &e&lHonored One&6.");
         return true;
     }
 
     private boolean delHonoredCmd(CommandSender sender, String label, String[] args) {
-        if (sender.isOp()) {
-            hoClear();
+        if (!Bliss.isOpOrAdmin(sender)) {
+            Text.send(sender, "&cOnly operators can use /delhonored.");
+            return true;
         }
+        hoClear();
+        Text.send(sender, "&eHonored One title cleared.");
         return true;
     }
 
     private final class CrSpawnCommand implements CommandManager.CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            if (!sender.isOp() || !(sender instanceof Player p)) {
+            if (!Bliss.isOpOrAdmin(sender)) {
+                Text.send(sender, "&cOnly operators can use /crspawn.");
+                return true;
+            }
+            if (!(sender instanceof Player p)) {
+                Text.send(sender, "&cRun /crspawn in game.");
                 return true;
             }
             String a1 = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "";

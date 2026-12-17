@@ -101,46 +101,57 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     public List<String> tabComplete(CommandSender sender, String label, String[] args) {
         String lower = normalizeLabel(label);
         int pos = args.length; // 1-based position being completed
-        String arg1 = args.length > 0 ? args[0] : "";
+        String cur = args.length > 0 ? args[args.length - 1] : "";
         switch (lower) {
             case "swapgem":
-                return pos == 1 ? playerNames() : List.of();
+                return pos == 1 ? CommandManager.filter(playerNames(), cur) : List.of();
             case "set-tier":
                 if (pos == 1) {
-                    return List.of("1", "2");
-                }
-                return pos == 2 ? playerNames() : List.of();
-            case "addenergy":
-                if (pos == 1) {
-                    return playerNames();
+                    List<String> opts = new ArrayList<>(List.of("1", "2"));
+                    opts.addAll(playerNames());
+                    return CommandManager.filter(opts, cur);
                 }
                 if (pos == 2) {
-                    return List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
+                    List<String> opts = new ArrayList<>(playerNames());
+                    opts.addAll(List.of("1", "2"));
+                    return CommandManager.filter(opts, cur);
+                }
+                return List.of();
+            case "addenergy":
+                if (pos == 1) {
+                    return CommandManager.filter(playerNames(), cur);
+                }
+                if (pos == 2) {
+                    return CommandManager.filter(
+                            List.of("-5", "-1", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"),
+                            cur);
                 }
                 return List.of();
             case "withdraw":
                 return pos == 1
-                        ? List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10")
+                        ? CommandManager.filter(
+                        List.of("1", "2", "3", "4", "5", "6", "7", "8", "9"), cur)
                         : List.of();
             case "set-energy":
                 if (pos == 1) {
-                    return playerNames();
+                    return CommandManager.filter(playerNames(), cur);
                 }
                 if (pos == 2) {
-                    return List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
+                    return CommandManager.filter(
+                            List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"), cur);
                 }
                 return List.of();
             case "cooldown":
             case "cd":
-                return pos == 1 ? playerNames() : List.of();
+                return pos == 1 ? CommandManager.filter(playerNames(), cur) : List.of();
             case "trust":
                 if (pos == 1) {
-                    return List.of("add", "remove", "list");
+                    return CommandManager.filter(List.of("add", "remove", "list"), cur);
                 }
-                return pos == 2 ? playerNames() : List.of();
+                return pos == 2 ? CommandManager.filter(playerNames(), cur) : List.of();
             case "bliss":
             case "blissgems":
-                return blissTab(sender, args, pos);
+                return CommandManager.filter(blissTab(sender, args, pos), cur);
             default:
                 return List.of();
         }
@@ -155,8 +166,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     }
 
     private static boolean op(CommandSender sender) {
-        // Skript: player has permission "op" or sender is console
-        return !(sender instanceof Player p) || p.hasPermission("op");
+        return Bliss.isOpOrAdmin(sender);
     }
 
     private static void send(CommandSender target, String message) {
@@ -165,6 +175,24 @@ public final class BlissCommands implements CommandManager.CommandHandler {
 
     private static String arg(String[] args, int i) {
         return args.length > i ? args[i] : null;
+    }
+
+    private static void sendBlissHelp(CommandSender sender) {
+        send(sender, "<##FFD773>🔮 &f&lBliss Help Menu");
+        send(sender, "<##FFD773>🔮 &f&l/bliss gem (player) (type) (tier)");
+        send(sender, "<##FFD773>🔮 &f&l/bliss item (type) [player] [quantity]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss revive [player]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss set-energy (player) [amount]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss set-charge (player) [charge]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss withdraw [amount]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss progression [reset/1/2/3/4/5/status/border/reload]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss pedestal [set/activate/deactivate/status]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss config [GoldenApples/Pearls/Villagers] [Enable/Disable]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss reload");
+        send(sender, "<##FFD773>🔮 &f&l/bliss particles [default/less/none]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss Spawn-Disable [On/Off]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss toggle [On/Off]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss set-curse (Curse) <player>");
     }
 
     // ------------------------------------------------------------------
@@ -184,7 +212,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             }
             return out;
         }
-        if ("progression".equalsIgnoreCase(arg1)) {
+        if ("progression".equalsIgnoreCase(arg1) || "prog".equalsIgnoreCase(arg1)) {
             if (pos == 2) {
                 return List.of("1", "2", "3", "4", "5", "reset", "status", "border", "reload");
             }
@@ -193,14 +221,15 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             }
             return List.of();
         }
-        // Skript: `if tab arg-1 = tab arg-1` — always true → position 3 is players.
-        if (pos == 3) {
-            out.addAll(playerNames());
-        }
         switch (arg1.toLowerCase(Locale.ROOT)) {
             case "point" -> {
                 if (pos == 2 && op(sender)) {
                     out.addAll(List.of("activate", "deactivate"));
+                }
+            }
+            case "revive" -> {
+                if (pos == 2 && op(sender)) {
+                    out.addAll(playerNames());
                 }
             }
             case "set-energy" -> {
@@ -216,7 +245,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                     out.addAll(playerNames());
                 }
                 if (pos == 3) {
-                    out.add("<number>");
+                    out.addAll(List.of("0", "50", "100"));
                 }
             }
             case "config" -> {
@@ -229,7 +258,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             }
             case "withdraw" -> {
                 if (pos == 2) {
-                    out.addAll(List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"));
+                    out.addAll(List.of("1", "2", "3", "4", "5", "6", "7", "8", "9"));
                 }
             }
             case "gem" -> {
@@ -246,9 +275,13 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             }
             case "item" -> {
                 if (pos == 2) {
-                    out.addAll(List.of("energy", "repairkit", "RestoraionTomb0", "trader",
-                            "upgrader", "RestoraionTomb1", "RestoraionTomb2",
-                            "RestoraionTomb3", "remote", "gemfragment", "RestorationCore"));
+                    out.addAll(List.of("energy", "repairkit", "RestorationTomb3",
+                            "RestorationTomb2", "RestorationTomb1", "RestorationTomb0",
+                            "trader", "upgrader", "remote", "gemfragment", "RestorationCore"));
+                } else if (pos == 3) {
+                    out.addAll(playerNames());
+                } else if (pos == 4) {
+                    out.addAll(List.of("1", "5", "10"));
                 }
             }
             case "particles", "performance" -> {
@@ -287,6 +320,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     private boolean bliss(CommandSender sender, String[] args) {
         String a1 = arg(args, 0);
         if (a1 == null) {
+            sendBlissHelp(sender);
             return true;
         }
         Player player = sender instanceof Player p ? p : null;
@@ -295,16 +329,22 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         switch (lower) {
             case "point": {
                 if (!op(sender)) {
+                    send(sender, "&cYou don't have permission to use this command.");
                     return true;
                 }
                 String a2 = arg(args, 1);
                 if ("activate".equalsIgnoreCase(a2)) {
                     if (!Vars.isSet("PedestalLoc")) {
+                        send(sender, "&cPedestal location is not set! Run &e/pedestal set &cfirst.");
                         return true;
                     }
                     BlissOrbSystem.activate();
+                    send(sender, "<##FFD773>🔮 &aPedestal point orb activated.");
                 } else if ("deactivate".equalsIgnoreCase(a2)) {
                     BlissOrbSystem.deactivate();
+                    send(sender, "<##FFD773>🔮 &cPedestal point orb deactivated.");
+                } else {
+                    send(sender, "&cUsage: /bliss point <activate|deactivate>");
                 }
                 return true;
             }
@@ -312,7 +352,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             case "performance": {
                 String a2 = arg(args, 1);
                 if (a2 == null) {
-                    send(sender, "<##FFE188>🔮&cUsage: /bliss particles (level)");
+                    send(sender, "<##FFE188>🔮 &cUsage: /bliss particles <default|less|none>");
                 } else if ("default".equalsIgnoreCase(a2)) {
                     if (player != null) {
                         Vars.set("particlelvl::" + player.getUniqueId(), "default");
@@ -329,23 +369,48 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                     }
                     send(sender, "<##FFE188>🔮 &aParticle Level changed to &eNONE");
                 } else {
-                    send(sender, "<##FFE188>🔮&cUsage: /bliss particles (level)");
+                    send(sender, "<##FFE188>🔮 &cUsage: /bliss particles <default|less|none>");
                 }
                 return true;
             }
             case "help": {
-                send(sender, "<##FFD773>🔮 &f&lBliss Help Menu");
-                send(sender, "<##FFD773>🔮 &f&l/bliss gem (player) (type) (tier)");
-                send(sender, "<##FFD773>🔮 &f&l/bliss item (type) (player) (quantity)");
-                send(sender, "<##FFD773>🔮 &f&l/bliss set-energy (player) [amount]");
-                send(sender, "<##FFD773>🔮 &f&l/bliss set-charge (player) [charge]");
-                send(sender, "<##FFD773>🔮 &f&l/bliss withdraw [amount]");
-                send(sender, "<##FFD773>🔮 &f&l/bliss progression [reset/1/2/3/4/5/status/border/reload]");
-                send(sender, "<##FFD773>🔮 &f&l/bliss reload");
-                send(sender, "<##FFD773>🔮 &f&l/bliss particles [default/less/none]");
-                send(sender, "<##FFD773>🔮 &f&l/bliss Spawn-Disable [On/Off]");
-                send(sender, "<##FFD773>🔮 &f&l/bliss toggle [On/Off]");
-                send(sender, "<##FFD773>🔮 &f&l/bliss set-curse (Curse) <player>");
+                sendBlissHelp(sender);
+                return true;
+            }
+            case "revive": {
+                if (!op(sender)) {
+                    send(sender, "&cYou don't have permission to use this command.");
+                    return true;
+                }
+                String a2 = arg(args, 1);
+                Player target = a2 != null ? Bliss.resolveOnlinePlayer(a2) : player;
+                if (target == null) {
+                    send(sender, "&cUsage: /bliss revive <player>");
+                    return true;
+                }
+                boolean hadBroken = false;
+                boolean hadGem = false;
+                for (ItemStack it : target.getInventory().getContents()) {
+                    if (it != null && Bliss.isGem(it)) {
+                        hadGem = true;
+                        if (Integer.valueOf(0).equals(Bliss.getEnergy(it))) {
+                            hadBroken = true;
+                        }
+                    }
+                }
+                if (!hadGem) {
+                    send(sender, "<##FFD773>🔮 &c" + target.getName() + " does not have a gem in their inventory.");
+                    return true;
+                }
+                if (hadBroken) {
+                    Bliss.restoreGem(target);
+                } else {
+                    Bliss.setEnergy(target, Math.max(5, Bliss.currentEnergy(target)));
+                }
+                send(sender, "<##FFD773>🔮 &aRestored &e" + target.getName() + "&a's gem to Pristine!");
+                if (target != player) {
+                    send(target, "<##FFD773>🔮 &aYour gem has been restored to &bPristine&a!");
+                }
                 return true;
             }
             case "toggle": {
@@ -403,63 +468,83 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             }
             case "gem": {
                 if (!op(sender)) {
+                    send(sender, "&cYou don't have permission to use this command.");
                     return true;
                 }
                 return blissGem(sender, args);
             }
             case "item": {
-                if (player == null || !player.hasPermission("op")) {
+                if (!op(sender)) {
+                    send(sender, "&cYou don't have permission to use this command.");
                     return true;
                 }
                 return blissItem(sender, player, args);
             }
             case "set-energy": {
-                if (player == null || !player.hasPermission("op")) {
+                if (!op(sender)) {
+                    send(sender, "&cYou don't have permission to use this command.");
                     return true;
                 }
                 String a2 = arg(args, 1);
+                String a3 = arg(args, 2);
                 if (a2 == null) {
-                    send(sender, "&cUsage: /bliss set-energy (player) [amount]");
+                    send(sender, "&cUsage: /bliss set-energy <player> <0-10>");
                     return true;
                 }
-                Player target = Bukkit.getPlayerExact(a2);
-                String a3 = arg(args, 2);
-                if (target != null && a3 != null) {
-                    try {
-                        Bliss.setEnergy(target, Integer.parseInt(a3));
-                    } catch (NumberFormatException ignored) {
-                        // Skript: arg-3 parsed as integer unset → no call
-                    }
+                Player target;
+                String amountStr;
+                if (a3 == null && player != null) {
+                    target = player;
+                    amountStr = a2;
+                } else {
+                    target = Bliss.resolveOnlinePlayer(a2);
+                    amountStr = a3;
+                }
+                if (target == null) {
+                    send(sender, "<##FFD773>🔮 <##FC8888>Cannot find player &f" + a2 + "<##FC8888>!");
+                    return true;
+                }
+                if (amountStr == null) {
+                    send(sender, "&cUsage: /bliss set-energy <player> <0-10>");
+                    return true;
+                }
+                try {
+                    int val = Math.max(0, Math.min(Bliss.MAX_ENERGY, Integer.parseInt(amountStr)));
+                    Bliss.setEnergy(target, val);
+                    send(sender, "<##FFD773>🔮 &aSet &e" + target.getName() + "&a's gem energy to &b" + val + "&a.");
+                } catch (NumberFormatException ex) {
+                    send(sender, "<##FFD773>🔮 <##FC8888>Energy must be a number between 0 and 10.");
                 }
                 return true;
             }
             case "set-charge": {
-                if (player == null || !player.hasPermission("op")) {
+                if (!op(sender)) {
+                    send(sender, "&cYou don't have permission to use this command.");
                     return true;
                 }
                 String a2 = arg(args, 1);
                 String a3 = arg(args, 2);
-                if (a2 == null) {
-                    send(sender, "&fCorrect Usage /bliss set-charge [player] [charge]");
+                if (a2 == null || a3 == null) {
+                    send(sender, "&fCorrect Usage: /bliss set-charge <player> <charge>");
                     return true;
                 }
-                Player target = Bukkit.getPlayerExact(a2);
+                Player target = Bliss.resolveOnlinePlayer(a2);
                 if (target == null) {
-                    return true;
-                }
-                if (a3 == null) {
-                    send(sender, "&fCorrect Usage /bliss set-charge [player] [charge]");
+                    send(sender, "<##FFD773>🔮 <##FC8888>Cannot find player &f" + a2 + "<##FC8888>!");
                     return true;
                 }
                 try {
-                    Vars.set("fluxKinetic::" + target.getUniqueId(), Integer.parseInt(a3));
-                } catch (NumberFormatException ignored) {
-                    // Skript: parse failure → {_charge} unset → no set
+                    int charge = Integer.parseInt(a3);
+                    Vars.set("fluxKinetic::" + target.getUniqueId(), charge);
+                    send(sender, "<##FFD773>🔮 &aSet &e" + target.getName() + "&a's Flux charge to &b" + charge + "&a.");
+                } catch (NumberFormatException ex) {
+                    send(sender, "<##FFD773>🔮 <##FC8888>Charge must be a valid integer.");
                 }
                 return true;
             }
             case "withdraw": {
                 if (player == null) {
+                    send(sender, "&cOnly players can withdraw energy.");
                     return true;
                 }
                 if (BlissGemOps.blissHasRestrictedMythic(player)) {
@@ -470,19 +555,16 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                     send(player, "&cYou cannot withdraw energy while trading.");
                     return true;
                 }
-                if (Boolean.TRUE.equals(Vars.getTemp("-attempts." + player.getUniqueId()))) {
-                    send(player, "&cYou cannot withdraw energy right now.");
-                    return true;
-                }
                 String a2 = arg(args, 1);
                 if (a2 == null) {
-                    send(sender, "&cYou must specify a Number");
+                    send(sender, "&cUsage: /bliss withdraw <amount>");
                     return true;
                 }
                 double amount;
                 try {
                     amount = Double.parseDouble(a2);
                 } catch (NumberFormatException ex) {
+                    send(sender, "&cAmount must be a positive whole number.");
                     return true;
                 }
                 if (!Double.isFinite(amount) || amount < 1.0 || amount > 10000.0) {
@@ -490,10 +572,12 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                     return true;
                 }
                 int wholeAmount = (int) amount;
+                boolean foundGem = false;
                 for (ItemStack it : player.getInventory().getContents()) {
                     if (it == null || !Bliss.isGem(it)) {
                         continue;
                     }
+                    foundGem = true;
                     Integer energy = Bliss.getEnergy(it);
                     if (energy == null) {
                         continue;
@@ -511,77 +595,91 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                         return true;
                     }
                 }
+                if (!foundGem) {
+                    send(player, "&cYou do not have a gem in your inventory.");
+                }
                 return true;
             }
-            case "progression": {
+            case "progression":
+            case "prog": {
                 if (!op(sender)) {
+                    send(sender, "&cYou don't have permission to use this command.");
                     return true;
                 }
                 return progression(sender, args);
             }
             case "reload": {
                 if (!op(sender)) {
+                    send(sender, "&cYou don't have permission to use this command.");
                     return true;
                 }
                 ProgressionConfig.reloadAll(sender);
                 return true;
             }
             case "config": {
-                if (player == null || !player.hasPermission("op")) {
+                if (!op(sender)) {
+                    send(sender, "&cYou don't have permission to use this command.");
                     return true;
                 }
                 String a2 = arg(args, 1);
                 String a3 = arg(args, 2);
                 if (a2 == null) {
-                    send(sender, "&rCorrect Usage &c[GoldenApples/Pearl/Villager]");
+                    send(sender, "&rCorrect Usage &c/bliss config <GoldenApples|Pearls|Villagers> <Enable|Disable>");
                     return true;
                 }
+                Boolean state = a3 == null ? null
+                        : ("enable".equalsIgnoreCase(a3) || "on".equalsIgnoreCase(a3) || "true".equalsIgnoreCase(a3))
+                        ? Boolean.TRUE
+                        : ("disable".equalsIgnoreCase(a3) || "off".equalsIgnoreCase(a3) || "false".equalsIgnoreCase(a3))
+                        ? Boolean.FALSE
+                        : null;
                 switch (a2.toLowerCase(Locale.ROOT)) {
-                    case "goldenapples" -> {
-                        if (a3 == null) {
+                    case "goldenapples", "goldenapple", "gaps", "gap" -> {
+                        if (state == null) {
                             send(sender, "&rCorrect Usage &cEnable/Disable");
-                        } else if ("enable".equalsIgnoreCase(a3)) {
+                        } else if (state) {
                             Vars.set("Gaps", true);
                             send(sender, "&rGolden Apples have been &aenabled &ron the server");
-                        } else if ("disable".equalsIgnoreCase(a3)) {
+                        } else {
                             Vars.set("Gaps", false);
                             send(sender, "&rGolden Apples have been &cdisabled &ron the server");
                         }
                     }
-                    case "pearls" -> {
-                        if (a3 == null) {
+                    case "pearls", "pearl" -> {
+                        if (state == null) {
                             send(sender, "&rCorrect Usage &cEnable/Disable");
-                        } else if ("enable".equalsIgnoreCase(a3)) {
+                        } else if (state) {
                             send(sender, "&rEnder Pearls have been &aenabled &ron the server");
                             Vars.set("Pearls", true);
-                        } else if ("disable".equalsIgnoreCase(a3)) {
+                        } else {
                             send(sender, "&rEnder Pearls have been &cdisabled &ron the server");
                             Vars.set("Pearls", false);
                         }
                     }
-                    case "villagers" -> {
-                        if (a3 == null) {
+                    case "villagers", "villager" -> {
+                        if (state == null) {
                             send(sender, "&rCorrect Usage &cEnable/Disable");
-                        } else if ("enable".equalsIgnoreCase(a3)) {
+                        } else if (state) {
                             send(sender, "&rVillagers have been &aenabled &ron the server");
                             Vars.set("Villagers", true);
-                        } else if ("disable".equalsIgnoreCase(a3)) {
+                        } else {
                             send(sender, "&rVillagers have been &cdisabled &ron the server");
                             Vars.set("Villagers", false);
                         }
                     }
-                    default -> {
-                    }
+                    default -> send(sender, "&rCorrect Usage &c/bliss config <GoldenApples|Pearls|Villagers> <Enable|Disable>");
                 }
                 return true;
             }
             case "pedestal": {
-                if (player == null || !player.hasPermission("op")) {
+                if (!op(sender)) {
+                    send(sender, "&cYou don't have permission to use this command.");
                     return true;
                 }
                 return pedestal(sender, player, arg(args, 1));
             }
             default:
+                send(sender, "&cUnknown subcommand &f" + a1 + "&c. Run &e/bliss help &cfor available commands.");
                 return true;
         }
     }
@@ -591,7 +689,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     private boolean setCurse(CommandSender sender, Player player, String curse, String targetArg) {
         if (curse == null) {
             send(sender, "<##FFD773>🔮 &cUsage: /bliss set-curse "
-                    + "[No-Gem/No-Trader/No-Upgrader] <player>");
+                    + "<No-Gem|No-Trader|No-Upgrader|Astra-Curse> [player]");
             return true;
         }
         Player target;
@@ -599,12 +697,14 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         if (self) {
             target = player;
         } else {
-            target = Bukkit.getPlayerExact(targetArg);
+            target = Bliss.resolveOnlinePlayer(targetArg);
             if (target == null) {
+                send(sender, "<##FFD773>🔮 <##FC8888>Cannot find player &f" + targetArg + "<##FC8888>!");
                 return true;
             }
         }
         if (target == null) {
+            send(sender, "<##FFD773>🔮 &cSpecify a target player from console.");
             return true;
         }
         UUID uuid = target.getUniqueId();
@@ -657,11 +757,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 Vars.set("NoGem::" + uuid, true);
                 Vars.setTemp("-TrimItem", "amethyst_material");
                 Bliss.setTrim(target);
-                if (self) {
-                    BlissGemOps.clearGems(target);
-                } else {
-                    BlissGemOps.clearGems(target);
-                }
+                BlissGemOps.clearGems(target);
                 send(target, "<##FFD773>🔮 &cYou have been cursed");
                 send(target, "<##FFD773>🔮 &bYou now possess the powers of "
                         + "<##A01FFF>&lᴀsᴛʀᴀ ɢᴇᴍ");
@@ -683,51 +779,69 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                         net.kyori.adventure.key.Key.key("entity.wither.spawn"),
                         net.kyori.adventure.sound.Sound.Source.MASTER, 1f, 1f));
             }
+            return true;
         }
+        send(sender, "<##FFD773>🔮 &cUnknown curse &f" + curse
+                + "&c. Use: No-Gem, No-Trader, No-Upgrader, or Astra-Curse");
         return true;
     }
 
     // ---- /bliss gem ------------------------------------------------------
 
+    private static final List<String> GEM_TYPES = List.of(
+            "astra", "fire", "life", "puff", "random", "speed", "strength", "flux", "wealth");
+
     private boolean blissGem(CommandSender sender, String[] args) {
-        String usage = "&cUsage: /bliss gem (player) (type) (tier)";
+        String usage = "&cUsage: /bliss gem <player> <type> [tier]";
         String a2 = arg(args, 1);
         String a3 = arg(args, 2);
         String a4 = arg(args, 3);
-        if (a3 == null || !List.of("astra", "fire", "life", "puff", "random", "speed",
-                "strength", "flux", "wealth").contains(a3.toLowerCase(Locale.ROOT))) {
-            send(sender, usage);
-            return true;
-        }
-        if (a4 == null) {
-            send(sender, usage);
-            return true;
-        }
-        int tier;
-        try {
-            tier = Integer.parseInt(a4);
-        } catch (NumberFormatException ex) {
-            send(sender, "<##FFD773>🔮 <##FC8888>Argument must be an integer/number");
-            return true;
-        }
         if (a2 == null) {
             send(sender, usage);
             return true;
         }
-        Player target = Bukkit.getPlayerExact(a2);
-        if (target == null) {
-            send(sender, "<##FFD773>🔮 <##FC8888>Cannot find that player!");
-            return true;
+
+        Player target;
+        String type;
+        String tierStr;
+        // Support shorthand: /bliss gem <type> [tier] when invoked by a player
+        if (GEM_TYPES.contains(a2.toLowerCase(Locale.ROOT)) && sender instanceof Player self
+                && (a3 == null || !GEM_TYPES.contains(a3.toLowerCase(Locale.ROOT)))) {
+            target = self;
+            type = a2.toLowerCase(Locale.ROOT);
+            tierStr = a3;
+        } else {
+            target = Bliss.resolveOnlinePlayer(a2);
+            if (target == null) {
+                send(sender, "<##FFD773>🔮 <##FC8888>Cannot find that player!");
+                return true;
+            }
+            if (a3 == null || !GEM_TYPES.contains(a3.toLowerCase(Locale.ROOT))) {
+                send(sender, usage);
+                return true;
+            }
+            type = a3.toLowerCase(Locale.ROOT);
+            tierStr = a4;
+        }
+
+        int tier = 1;
+        if (tierStr != null) {
+            try {
+                tier = Integer.parseInt(tierStr);
+            } catch (NumberFormatException ex) {
+                send(sender, "<##FFD773>🔮 <##FC8888>Tier must be 1 or 2");
+                return true;
+            }
         }
         if (tier != 1 && tier != 2) {
             tier = 1;
         }
-        boolean loop = false;
+
         Integer energy = null;
         for (ItemStack it : target.getInventory().getContents()) {
-            if (!loop && it != null && Bliss.isGem(it)) {
-                loop = true;
+            if (it != null && Bliss.isGem(it)) {
                 energy = Bliss.getEnergy(it);
+                break;
             }
         }
         if (energy == null) {
@@ -736,21 +850,24 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         if (Boolean.FALSE.equals(Vars.getTemp("-Options::MultipleGems"))) {
             BlissGemOps.clearGems(target);
         }
-        if (!"random".equalsIgnoreCase(a3)) {
-            ItemStack template = (ItemStack) Vars.getTemp(
-                    "gem::" + a3.toLowerCase(Locale.ROOT) + "::" + tier + "::" + energy);
-            if (template != null) {
-                target.getInventory().addItem(template.clone());
-            }
-        } else {
-            String[] pool = {"fire", "puff", "flux", "strength", "speed", "wealth",
-                    "life", "astra"};
-            String pick = pool[ThreadLocalRandom.current().nextInt(pool.length)];
-            ItemStack template = (ItemStack) Vars.getTemp("gem::" + pick + "::" + tier + "::5");
-            if (template != null) {
-                target.getInventory().addItem(template.clone());
-            }
+
+        String actualType = type;
+        int actualEnergy = energy;
+        if ("random".equals(type)) {
+            String[] pool = {"fire", "puff", "flux", "strength", "speed", "wealth", "life", "astra"};
+            actualType = pool[ThreadLocalRandom.current().nextInt(pool.length)];
+            actualEnergy = 5;
         }
+        ItemStack template = (ItemStack) Vars.getTemp(
+                "gem::" + actualType + "::" + tier + "::" + actualEnergy);
+        if (template == null) {
+            send(sender, "<##FFD773>🔮 <##FC8888>Gem template &f" + actualType + " T" + tier + " &cis not loaded.");
+            return true;
+        }
+        target.getInventory().addItem(template.clone());
+        Vars.set("Energy::" + target.getUniqueId(), actualEnergy);
+        send(sender, "<##FFD773>🔮 &aGave &e" + target.getName() + " &aa Tier &b" + tier
+                + " &f" + actualType + " &agem.");
         return true;
     }
 
@@ -759,67 +876,69 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     private boolean blissItem(CommandSender sender, Player player, String[] args) {
         String a2 = arg(args, 1);
         if (a2 == null) {
-            send(sender, "&cUsage: /bliss item (!type) (player) (quantity)");
+            send(sender, "&cUsage: /bliss item <type> [player] [quantity]");
             return true;
         }
-        if (!List.of("energy", "repairkit", "trader", "upgrader", "RestoraionTomb0",
-                "RestoraionTomb1", "RestoraionTomb2", "RestoraionTomb3", "remote",
-                "gemfragment", "RestorationCore").contains(a2)) {
-            send(sender, "&cUsage: /bliss item (type!) (player) (quantity)");
+        String templateKey = com.blissmp.features.events.RevivalFeature.resolveRitualItemKey(a2);
+        if (templateKey == null) {
+            send(sender, "&cUnknown item &f" + a2
+                    + "&c. Valid: energy, repairkit, trader, upgrader, RestorationTomb0-3, remote, gemfragment, RestorationCore");
             return true;
         }
+
+        String a3 = arg(args, 2);
         String a4 = arg(args, 3);
-        if (a4 == null) {
-            send(sender, "&cUsage: /bliss item (type) (player) (!quantity)");
-            return true;
+        Player target;
+        int quantity = 1;
+        if (a3 == null) {
+            target = player;
+        } else {
+            Player resolved = Bliss.resolveOnlinePlayer(a3);
+            if (resolved != null) {
+                target = resolved;
+                if (a4 != null) {
+                    try {
+                        quantity = Integer.parseInt(a4);
+                    } catch (NumberFormatException ex) {
+                        send(sender, "<##FFD773>🔮 <##FC8888>Quantity must be an integer between 1 and 64");
+                        return true;
+                    }
+                }
+            } else if (a4 == null && player != null) {
+                try {
+                    quantity = Integer.parseInt(a3);
+                    target = player;
+                } catch (NumberFormatException ex) {
+                    send(sender, "<##FFD773>🔮 <##FC8888>Cannot find player &f" + a3 + "<##FC8888>!");
+                    return true;
+                }
+            } else {
+                send(sender, "<##FFD773>🔮 <##FC8888>Cannot find player &f" + a3 + "<##FC8888>!");
+                return true;
+            }
         }
-        int quantity;
-        try {
-            quantity = Integer.parseInt(a4);
-        } catch (NumberFormatException ex) {
-            send(sender, "<##FFD773>🔮 <##FC8888>Argument must be an integer/number");
+        if (target == null) {
+            send(sender, "&cSpecify a target player from console: /bliss item <type> <player> [quantity]");
             return true;
         }
         if (quantity < 1 || quantity > 64) {
             send(sender, "<##FFD773>🔮 <##FC8888>Quantity must be between 1 and 64");
             return true;
         }
-        String a3 = arg(args, 2);
-        if (a3 == null) {
-            send(sender, "<##FFD773>🔮 <##FC8888>Cannot find that player!");
+
+        ItemStack template;
+        if ("energy".equals(templateKey)) {
+            template = energyBottleTemplate(target);
+        } else {
+            Object raw = Vars.getTemp(templateKey);
+            template = raw instanceof ItemStack it ? it : null;
+        }
+        if (template == null) {
+            send(sender, "<##FFD773>🔮 <##FC8888>Item template &f" + templateKey + " &cis not loaded.");
             return true;
         }
-        Player target = Bukkit.getPlayerExact(a3);
-        if (target == null) {
-            send(sender, "<##FFD773>🔮 <##FC8888>Cannot find that player!");
-            return true;
-        }
-        for (int i = 0; i < quantity; i++) {
-            String templateKey = switch (a2) {
-                case "trader" -> "trader";
-                case "upgrader" -> "upgrader";
-                case "energy" -> "energyitem::" + target.getUniqueId() + "::60";
-                case "repairkit" -> "Bliss.Repair.4";
-                case "RestoraionTomb0" -> "Bliss.Revive.0";
-                case "RestoraionTomb1" -> "Bliss.Revive.1";
-                case "RestoraionTomb2" -> "Bliss.Revive.2";
-                case "RestoraionTomb3" -> "Bliss.Revive.3";
-                case "remote" -> "menu";
-                case "gemfragment" -> "Bliss.Fragment";
-                case "RestorationCore" -> "Bliss.Restoration.Core";
-                default -> null;
-            };
-            if (templateKey == null) {
-                continue;
-            }
-            ItemStack template = (ItemStack) Vars.getTemp(templateKey);
-            if (template == null && "energy".equals(a2)) {
-                template = (ItemStack) Vars.getTemp("energyitem::none::60");
-            }
-            if (template != null) {
-                target.getInventory().addItem(template.clone());
-            }
-        }
+        Bliss.giveStacks(target, template, quantity);
+        send(sender, "<##FFD773>🔮 &aGave &f" + quantity + "x &e" + a2 + " &ato &f" + target.getName() + "&a.");
         return true;
     }
 
@@ -1009,39 +1128,92 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     // ------------------------------------------------------------------
 
     private boolean setTier(CommandSender sender, String[] args) {
-        String a1 = arg(args, 0);
-        if (a1 == null) {
+        if (!op(sender)) {
+            send(sender, "&cYou don't have permission to use this command.");
             return true;
         }
-        int tier;
-        try {
-            tier = Integer.parseInt(a1);
-        } catch (NumberFormatException ex) {
+        String a1 = arg(args, 0);
+        if (a1 == null) {
+            send(sender, "&cUsage: /set-tier <1|2> [player] &7or &c/set-tier <player> <1|2>");
             return true;
         }
         String a2 = arg(args, 1);
-        Player target = a2 != null ? Bukkit.getPlayerExact(a2)
-                : (sender instanceof Player p ? p : null);
-        if (target != null) {
-            Bliss.setTier(target, tier);
+        Integer tier = null;
+        Player target = null;
+        try {
+            tier = Integer.parseInt(a1);
+            target = a2 != null ? Bliss.resolveOnlinePlayer(a2)
+                    : (sender instanceof Player p ? p : null);
+            if (a2 != null && target == null) {
+                send(sender, "<##FFD773>🔮 <##FC8888>Cannot find player &f" + a2 + "<##FC8888>!");
+                return true;
+            }
+        } catch (NumberFormatException ignored) {
+            // Try /set-tier <player> <1|2>
+            target = Bliss.resolveOnlinePlayer(a1);
+            if (target == null) {
+                send(sender, "&cUsage: /set-tier <1|2> [player] &7or &c/set-tier <player> <1|2>");
+                return true;
+            }
+            if (a2 == null) {
+                send(sender, "&cUsage: /set-tier <player> <1|2>");
+                return true;
+            }
+            try {
+                tier = Integer.parseInt(a2);
+            } catch (NumberFormatException ex) {
+                send(sender, "<##FFD773>🔮 <##FC8888>Tier must be 1 or 2.");
+                return true;
+            }
         }
+        if (target == null) {
+            send(sender, "&cSpecify a target player from console.");
+            return true;
+        }
+        if (tier != 1 && tier != 2) {
+            send(sender, "<##FFD773>🔮 <##FC8888>Tier must be 1 or 2.");
+            return true;
+        }
+        Bliss.setTier(target, tier);
+        send(sender, "<##FFD773>🔮 &aSet &e" + target.getName() + "&a's gem tier to &b" + tier + "&a.");
         return true;
     }
 
     private boolean addEnergy(CommandSender sender, String[] args) {
-        String a1 = arg(args, 0);
-        String a2 = arg(args, 1);
-        if (a1 == null || a2 == null) {
+        if (!op(sender)) {
+            send(sender, "&cYou don't have permission to use this command.");
             return true;
         }
-        Player target = Bukkit.getPlayerExact(a1);
+        String a1 = arg(args, 0);
+        String a2 = arg(args, 1);
+        if (a1 == null) {
+            send(sender, "&cUsage: /addenergy <player> <amount>");
+            return true;
+        }
+        Player target;
+        String amountStr;
+        if (a2 == null && sender instanceof Player self) {
+            target = self;
+            amountStr = a1;
+        } else {
+            target = Bliss.resolveOnlinePlayer(a1);
+            amountStr = a2;
+        }
         if (target == null) {
+            send(sender, "<##FFD773>🔮 <##FC8888>Cannot find player &f" + a1 + "<##FC8888>!");
+            return true;
+        }
+        if (amountStr == null) {
+            send(sender, "&cUsage: /addenergy <player> <amount>");
             return true;
         }
         try {
-            Bliss.addEnergy(target, Double.parseDouble(a2));
-        } catch (NumberFormatException ignored) {
-            // Skript: parse failure → no call
+            double delta = Double.parseDouble(amountStr);
+            Bliss.addEnergy(target, delta);
+            send(sender, "<##FFD773>🔮 &aUpdated &e" + target.getName()
+                    + "&a's gem energy to &b" + Bliss.currentEnergy(target) + "&a.");
+        } catch (NumberFormatException ex) {
+            send(sender, "<##FFD773>🔮 <##FC8888>Amount must be a valid number.");
         }
         return true;
     }
@@ -1049,6 +1221,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     private boolean withdrawCommand(CommandSender sender, String[] args) {
         Player player = sender instanceof Player p ? p : null;
         if (player == null) {
+            send(sender, "&cOnly players can withdraw energy.");
             return true;
         }
         if (BlissGemOps.blissHasRestrictedMythic(player)) {
@@ -1057,10 +1230,6 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         }
         if (Boolean.TRUE.equals(Vars.getTemp("-trading::" + player.getUniqueId()))) {
             send(player, "&cYou cannot withdraw energy while trading.");
-            return true;
-        }
-        if (Boolean.TRUE.equals(Vars.getTemp("-attempts." + player.getUniqueId()))) {
-            send(player, "&cYou cannot withdraw energy right now.");
             return true;
         }
         String a1 = arg(args, 0);
@@ -1079,10 +1248,12 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             send(player, "&cAmount must be a positive whole number.");
             return true;
         }
+        boolean foundGem = false;
         for (ItemStack it : player.getInventory().getContents()) {
             if (it == null || !Bliss.isGem(it)) {
                 continue;
             }
+            foundGem = true;
             Integer energy = Bliss.getEnergy(it);
             if (energy == null) {
                 continue;
@@ -1091,15 +1262,16 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             if (num < 1) {
                 send(player, "&cYou Are Not &b&lOverflowing");
             } else {
-                Object bank = Vars.get("Energy::" + player.getUniqueId());
-                double bankValue = bank instanceof Number n ? n.doubleValue() : 0;
-                Vars.set("Energy::" + player.getUniqueId(), bankValue - amount);
                 Bliss.setEnergy(player, num);
+                Vars.set("Energy::" + player.getUniqueId(), num);
                 ItemStack template = energyBottleTemplate(player);
                 Bliss.giveStacks(player, template, amount);
-                send(player, "<##FFD773>🔮 Bottled &f&l" + a1 + " <##96FFD9>ᴇɴᴇʀɢʏ");
+                send(player, "<##FFD773>🔮 Bottled &f&l" + amount + " <##96FFD9>ᴇɴᴇʀɢʏ");
                 return true;
             }
+        }
+        if (!foundGem) {
+            send(player, "&cYou do not have a gem in your inventory.");
         }
         return true;
     }
@@ -1117,41 +1289,68 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     }
 
     private boolean setEnergyCommand(CommandSender sender, String[] args) {
-        String a1 = arg(args, 0);
-        String a2 = arg(args, 1);
-        if (a1 == null || a2 == null) {
+        if (!op(sender)) {
+            send(sender, "&cYou don't have permission to use this command.");
             return true;
         }
-        Player target = Bukkit.getPlayerExact(a1);
+        String a1 = arg(args, 0);
+        String a2 = arg(args, 1);
+        if (a1 == null) {
+            send(sender, "&cUsage: /set-energy <player> <0-10>");
+            return true;
+        }
+        Player target;
+        String amountStr;
+        if (a2 == null && sender instanceof Player self) {
+            target = self;
+            amountStr = a1;
+        } else {
+            target = Bliss.resolveOnlinePlayer(a1);
+            amountStr = a2;
+        }
         if (target == null) {
+            send(sender, "<##FFD773>🔮 <##FC8888>Cannot find player &f" + a1 + "<##FC8888>!");
+            return true;
+        }
+        if (amountStr == null) {
+            send(sender, "&cUsage: /set-energy <player> <0-10>");
             return true;
         }
         try {
-            Bliss.setEnergy(target, Integer.parseInt(a2));
-        } catch (NumberFormatException ignored) {
-            // Skript: parse failure → no call
+            int val = Math.max(0, Math.min(Bliss.MAX_ENERGY, Integer.parseInt(amountStr)));
+            Bliss.setEnergy(target, val);
+            send(sender, "<##FFD773>🔮 &aSet &e" + target.getName() + "&a's gem energy to &b" + val + "&a.");
+        } catch (NumberFormatException ex) {
+            send(sender, "<##FFD773>🔮 <##FC8888>Energy must be a number between 0 and 10.");
         }
         return true;
     }
 
     private boolean cooldownCommand(CommandSender sender, String[] args) {
+        if (!op(sender)) {
+            send(sender, "&cYou don't have permission to use this command.");
+            return true;
+        }
         String a1 = arg(args, 0);
         if (a1 != null) {
-            Player target = Bukkit.getPlayerExact(a1);
-            if (target != null) {
-                Bliss.resetCooldown(target);
-                Vars.deleteTemp("-trading::" + target.getUniqueId());
+            Player target = Bliss.resolveOnlinePlayer(a1);
+            if (target == null) {
+                send(sender, "<##FFD773>🔮 <##FC8888>Cannot find player &f" + a1 + "<##FC8888>!");
+                return true;
             }
+            Bliss.resetCooldown(target);
+            Vars.deleteTemp("-trading::" + target.getUniqueId());
             send(sender, "<##FFD773>🔮 <##B8FFFB>Cooldowns have been reset for "
-                    + "<##FFD773>" + a1 + "<##B8FFFB>!");
-            if (target != null && sender instanceof Player self
-                    && !target.getUniqueId().equals(self.getUniqueId())) {
+                    + "<##FFD773>" + target.getName() + "<##B8FFFB>!");
+            if (!(sender instanceof Player self && target.getUniqueId().equals(self.getUniqueId()))) {
                 send(target, "<##FFD773>🔮 <##B8FFFB>Your cooldowns have been reset!");
             }
         } else if (sender instanceof Player self) {
             Bliss.resetCooldown(self);
             Vars.deleteTemp("-trading::" + self.getUniqueId());
             send(self, "<##FFD773>🔮 <##B8FFFB>Your cooldowns have been reset!");
+        } else {
+            send(sender, "&cUsage: /cooldown <player>");
         }
         return true;
     }
@@ -1163,6 +1362,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     private boolean trustCommand(CommandSender sender, String[] args) {
         Player player = sender instanceof Player p ? p : null;
         if (player == null) {
+            send(sender, "&cOnly players can use /trust.");
             return true;
         }
         String a1 = arg(args, 0);
@@ -1176,8 +1376,8 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 if (slot >= 27) {
                     break;
                 }
-                String name = String.valueOf(o);
-                OfflineEntry entry = offlineProfile(name);
+                String stored = String.valueOf(o);
+                OfflineEntry entry = offlineProfile(stored);
                 ItemStack head = new ItemStack(Material.PLAYER_HEAD);
                 SkullMeta meta = (SkullMeta) head.getItemMeta();
                 if (meta != null) {
@@ -1195,10 +1395,11 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             return true;
         }
         if (a1 == null || a2 == null) {
+            send(player, "<##FFD773>🔮 &cUsage: /trust <add|remove|list> [player]");
             return true;
         }
         if ("add".equalsIgnoreCase(a1)) {
-            if (a2.equals(player.getName())) {
+            if (a2.equalsIgnoreCase(player.getName())) {
                 send(player, "<##FFD773>🔮 <##FC8888>You cannot trust yourself!");
                 return true;
             }
@@ -1210,12 +1411,13 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 List<Object> list = tempTrustedList(player);
                 list.add(argUuid.toString());
                 Vars.setTemp("-Trusted::" + player.getUniqueId() + "::*", list);
+                Vars.set("Trusted::" + player.getUniqueId() + "::*", new ArrayList<>(list));
                 send(player, "<##FFD773>🔮 &aTrusted <##B8FFFB>" + a2);
             }
             return true;
         }
         if ("remove".equalsIgnoreCase(a1)) {
-            if (a2.equals(player.getName())) {
+            if (a2.equalsIgnoreCase(player.getName())) {
                 send(player, "<##FFD773>🔮 <##FC8888>You cannot untrust yourself!");
                 return true;
             }
@@ -1225,22 +1427,37 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 send(player, "<##FFD773>🔮 &cUntrusted <##B8FFFB>" + a2);
                 list.removeIf(v -> String.valueOf(v).equals(argUuid.toString()));
                 Vars.setTemp("-Trusted::" + player.getUniqueId() + "::*", list);
+                Vars.set("Trusted::" + player.getUniqueId() + "::*", new ArrayList<>(list));
+            } else {
+                send(player, "<##FFD773>🔮 <##B8FFFB>" + a2 + " &cis not on your trusted list.");
             }
+            return true;
         }
+        send(player, "<##FFD773>🔮 &cUsage: /trust <add|remove|list> [player]");
         return true;
     }
 
     record OfflineEntry(PlayerProfile profile, String displayName) {
     }
 
-    private static OfflineEntry offlineProfile(String name) {
-        UUID id = offlineUuid(name);
-        PlayerProfile profile = Bukkit.createProfile(id, name);
-        return new OfflineEntry(profile, name);
+    private static OfflineEntry offlineProfile(String stored) {
+        try {
+            UUID id = UUID.fromString(stored);
+            Player online = Bukkit.getPlayer(id);
+            String resolvedName = online != null ? online.getName()
+                    : Bukkit.getOfflinePlayer(id).getName();
+            String display = resolvedName != null && !resolvedName.isEmpty() ? resolvedName : stored;
+            PlayerProfile profile = Bukkit.createProfile(id, resolvedName);
+            return new OfflineEntry(profile, display);
+        } catch (IllegalArgumentException ignored) {
+            UUID id = offlineUuid(stored);
+            PlayerProfile profile = Bukkit.createProfile(id, stored);
+            return new OfflineEntry(profile, stored);
+        }
     }
 
     static UUID offlineUuid(String name) {
-        Player exact = Bukkit.getPlayerExact(name);
+        Player exact = Bliss.resolveOnlinePlayer(name);
         if (exact != null) {
             return exact.getUniqueId();
         }
