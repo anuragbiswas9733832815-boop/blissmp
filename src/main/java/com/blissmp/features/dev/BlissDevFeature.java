@@ -6,6 +6,7 @@ import com.blissmp.commands.CommandManager;
 import com.blissmp.features.events.DragonGamesFeature;
 import com.blissmp.features.events.ProgFeature;
 import com.blissmp.features.events.ProgPortalFeature;
+import com.blissmp.managers.ProgressionConfig;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
@@ -55,7 +56,7 @@ public final class BlissDevFeature implements Feature {
             "addenergy", "set-energy", "mythiccancel", "chaincancel",
             "megamace", "prismaticblade", "testprophet", "flower", "config",
             "bmenu", "guide", "blade", "bindingvows", "vows", "bvtrade",
-            "bvlink", "bvhotbar", "bvstatus", "bvreset");
+            "bvlink", "bvhotbar", "bvstatus", "bvreset", "reload");
 
     private static final List<String> NORMAL_GEMS = List.of(
             "strength", "speed", "fire", "life", "puff", "wealth", "astra", "flux");
@@ -227,7 +228,8 @@ public final class BlissDevFeature implements Feature {
                     chainCancel();
                     Text.send(sender, "&aAll active Auratus chains have been cancelled and reset.");
                 }
-                case "prog" -> handleProg(sender, a1);
+                case "prog" -> handleProg(sender, args);
+                case "reload" -> ProgressionConfig.reloadAll(sender);
                 case "progportal" -> handleProgPortal(player, a1);
                 case "set-wither" -> handleSetWither(player);
                 case "wither" -> handleWither();
@@ -275,7 +277,8 @@ public final class BlissDevFeature implements Feature {
                     case "lost-souls" -> HonoredControlRoom.filter(args[1], List.of("beginning", "start", "set"));
                     case "villagersoul" -> HonoredControlRoom.filter(args[1],
                             List.of("DukeDennis", "DarrenWatkins", "KaiCenat"));
-                    case "prog" -> HonoredControlRoom.filter(args[1], List.of("reset", "1", "2", "3", "4"));
+                    case "prog" -> HonoredControlRoom.filter(args[1],
+                            List.of("1", "2", "3", "4", "5", "reset", "status", "border", "reload"));
                     case "bmenu", "menu" -> HonoredControlRoom.filter(args[1], List.of(
                             "home", "gems", "mythics", "events", "server", "players",
                             "quick", "config", "cooldowns", "merged", "guide"));
@@ -294,6 +297,9 @@ public final class BlissDevFeature implements Feature {
                     case "set-tier" -> HonoredControlRoom.filter(args[1], List.of("1", "2"));
                     default -> List.of();
                 };
+            }
+            if ("prog".equals(a1) && args.length >= 3 && "border".equalsIgnoreCase(args[1])) {
+                return ProgressionConfig.tabCompleteBorder(args, 2);
             }
             if (args.length == 3) {
                 return switch (a1) {
@@ -321,7 +327,8 @@ public final class BlissDevFeature implements Feature {
         Text.send(sender, "&8Press tab after /blissdev to see every subcommand.");
         Text.send(sender, "");
         Text.send(sender, "&e/blissdev assessment &7honoredone, compass, controlroom");
-        Text.send(sender, "&e/blissdev prog &7phase 1 to 4 or reset");
+        Text.send(sender, "&e/blissdev prog &7phase 1-5, reset, status, border, or reload");
+        Text.send(sender, "&e/blissdev reload &7reload config.yml & messages.yml");
         Text.send(sender, "&e/blissdev pedestal &7set, activate, deactivate");
         Text.send(sender, "&e/blissdev recipe &7upgrader, trader, repair, restoration");
         Text.send(sender, "&e/blissdev set-energy, addenergy, set-tier, watts");
@@ -716,63 +723,28 @@ public final class BlissDevFeature implements Feature {
         }
     }
 
-    private static void handleProg(CommandSender sender, String a1) {
-        if ("reset".equalsIgnoreCase(a1)) {
-            for (int i = 1; i <= 5; i++) {
-                Vars.set("Prog" + i, false);
-            }
-            Vars.set("SmpStarted", false);
+    private static void handleProg(CommandSender sender, String[] args) {
+        String a1 = args.length > 1 ? args[1] : null;
+        if (a1 == null) {
+            ProgressionConfig.sendStatus(sender);
             return;
         }
-        Integer n = parseInt(a1);
-        if (n == null || n < 1 || n > 4) {
-            Text.send(sender, "&cUsage: &7/blissdev prog <1|2|3|4|reset>");
-            return;
-        }
-        for (int i = 1; i <= 5; i++) {
-            Vars.set("Prog" + i, false);
-        }
-        Vars.set("Prog" + n, true);
-        Vars.set("SmpStarted", true);
-        if (n <= 2) {
-            giveGems(n == 1);
-        } else {
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "blissdev recipe upgrader ON");
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "blissdev recipe trader ON");
-        }
-        String[] titles = {"", "&x&C&A&F&C&A&4&lPhase 1", "&c&lPhase 2", "&5&lPhase 3", "&a&lPhase 4"};
-        String[] subs = {"", "&x&F&9&F&4&D&3The Creation of Everything", "&x&F&C&8&8&8&8Into the Fire",
-                "&x&E&B&2&E&D&8The Next journey", "&x&7&C&D&A&A&0Village and Pillage"};
-        String[] borders = {"", "2000 200", "5000 500", "6000 500", "16000 300"};
-        Title title = Title.title(Text.mm(titles[n]), Text.mm(subs[n]),
-                Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(3), Duration.ofSeconds(1)));
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.playSound(p.getLocation(), "minecraft:ui.toast.challenge_complete", 1.0f, 1.0f);
-            p.showTitle(title);
-        }
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "worldborder set " + borders[n]);
-    }
-
-    private static void giveGems(boolean grace) {
-        ThreadLocalRandom rng = ThreadLocalRandom.current();
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            boolean has = false;
-            for (ItemStack it : p.getInventory().getContents()) {
-                if (it != null && Bliss.isGem(it)) {
-                    has = true;
-                    break;
-                }
+        String lower = a1.toLowerCase(Locale.ROOT);
+        switch (lower) {
+            case "reset" -> {
+                ProgressionConfig.resetProgression();
+                Text.send(sender, "<##FFD773>🔮 &eProgression has been reset.");
             }
-            if (!has) {
-                String gem = NORMAL_GEMS.get(rng.nextInt(NORMAL_GEMS.size()));
-                ItemStack g = HonoredControlRoom.tempItem("gem::" + gem + "::1::5");
-                if (g != null) {
-                    p.getInventory().addItem(g.clone());
+            case "status", "info" -> ProgressionConfig.sendStatus(sender);
+            case "reload" -> ProgressionConfig.reloadAll(sender);
+            case "border" -> ProgressionConfig.handleBorderCommand(sender, args, 2);
+            default -> {
+                int n = ProgressionConfig.parsePhaseNumber(lower);
+                if (n < 0) {
+                    Text.send(sender, "&cUsage: &7/blissdev prog <1|2|3|4|5|reset|status|border|reload>");
+                    return;
                 }
-                if (grace) {
-                    Vars.set("joined::" + p.getUniqueId(), true);
-                    Vars.set("grace::" + p.getUniqueId(), 300);
-                }
+                ProgressionConfig.activatePhase(n, false);
             }
         }
     }

@@ -88,8 +88,8 @@ commands:
     usage: /progportal <enable|disable|wand|scan|...>
     permission: op
   prog:
-    description: SMP phase progression (prog.sk).
-    usage: /prog <reset|1|2|3|4>
+    description: SMP phase progression & border customization (prog.sk).
+    usage: /prog <1|2|3|4|5|reset|status|border|reload>
     permission: op
   villagersoul:
     description: Gives villager soul items (prog.sk).
