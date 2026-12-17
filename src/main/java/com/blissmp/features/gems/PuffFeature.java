@@ -74,9 +74,26 @@ public final class PuffFeature implements Feature {
                 PuffFeature::doubleJumpFix);
     }
 
+    private static final java.util.Set<BlockDisplay> ACTIVE_WAVE_DISPLAYS =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.Set<BukkitTask> ACTIVE_WAVE_TASKS =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     @Override
     public void disable() {
         com.blissmp.features.BlissCoreFeature.registerDoubleJumpFix(null);
+        for (BukkitTask t : ACTIVE_WAVE_TASKS) {
+            if (!t.isCancelled()) {
+                t.cancel();
+            }
+        }
+        ACTIVE_WAVE_TASKS.clear();
+        for (BlockDisplay bd : ACTIVE_WAVE_DISPLAYS) {
+            if (bd != null && bd.isValid()) {
+                bd.remove();
+            }
+        }
+        ACTIVE_WAVE_DISPLAYS.clear();
         for (Player player : Bukkit.getOnlinePlayers()) {
             resetDoubleJumpFlight(player);
         }
@@ -335,6 +352,7 @@ public final class PuffFeature implements Feature {
             final int idx = i[0];
             BlockDisplay be = bl.getWorld().spawn(bl, BlockDisplay.class,
                     display -> {
+                        display.setPersistent(false);
                         display.setBlock(block.getBlockData());
                         display.setTransformation(new Transformation(
                                 new org.joml.Vector3f(-0.5f, -0.5f,
@@ -346,6 +364,7 @@ public final class PuffFeature implements Feature {
                         display.setInterpolationDuration(4);
                     });
             ents.add(be);
+            ACTIVE_WAVE_DISPLAYS.add(be);
             orig.add(bl);
             dst.add(bl.distance(centerFinal));
         }
@@ -360,9 +379,13 @@ public final class PuffFeature implements Feature {
                 () -> {
                     if (stepIndex[0] >= steps) {
                         task[0].cancel();
+                        ACTIVE_WAVE_TASKS.remove(task[0]);
                         for (BlockDisplay display : ents) {
                             if (display != null && display.isValid()) {
                                 display.remove();
+                            }
+                            if (display != null) {
+                                ACTIVE_WAVE_DISPLAYS.remove(display);
                             }
                         }
                         return;
@@ -389,11 +412,13 @@ public final class PuffFeature implements Feature {
                                 be.teleport(wl);
                             } else {
                                 be.remove();
+                                ACTIVE_WAVE_DISPLAYS.remove(be);
                                 ents.set(idx, null);
                             }
                         }
                     }
                 }, 1L, 1L);
+        ACTIVE_WAVE_TASKS.add(task[0]);
     }
 
     /** Blocks in a cube filtered to a sphere of {@code radius}. */

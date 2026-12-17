@@ -341,3 +341,15 @@ permissions:
   op:
     description: Default operator permission node used by admin commands.
     default: op
+  bliss.menu:
+    description: Access the BlissMP Gems admin menu (/gems, /menu).
+    default: op
+  prismaticblade.give:
+    description: Give the Prismatic Blade item.
+    default: op
+  sky.admin:
+    description: Manage custom skybox presets (/sky).
+    default: op
+  blisswave.admin:
+    description: Manage Bliss Wave boss events (/blisswave).
+    default: op

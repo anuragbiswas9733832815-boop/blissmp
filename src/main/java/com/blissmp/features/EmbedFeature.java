@@ -87,7 +87,7 @@ public final class EmbedFeature implements Feature {
     public static void pedestalDeactiveEmbed() {
         Embed embed = DiscordWebhook.embed()
                 .title("Pedestal has Closed")
-                .description("Pedestal has cloded and can no longer be used for any rituals")
+                .description("Pedestal has closed and can no longer be used for any rituals")
                 .color("#4d4d4d")
                 .timestamp(true)
                 .thumbnail("https://media.discordapp.net/attachments/1218269569798373427/1531634466219491601/pedistalclosed.png?ex=6a75cac1&is=6a747941&hm=a6846eace196aff238fa7218366812909435715896d954596b4e5a79f4f204cf&=&format=webp&quality=lossless&width=1536&height=864")
@@ -144,6 +144,9 @@ public final class EmbedFeature implements Feature {
             }
             final Entity deathAttacker = attacker;
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!victim.isOnline()) {
+                    return;
+                }
                 boolean brokenGem = false;
                 for (ItemStack item : victim.getInventory().getContents()) {
                     if (item != null && Bliss.isGem(item)) {

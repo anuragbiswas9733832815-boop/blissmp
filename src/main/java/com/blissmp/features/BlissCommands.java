@@ -18,9 +18,12 @@ import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.profile.PlayerProfile;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -47,6 +50,10 @@ public final class BlissCommands implements CommandManager.CommandHandler {
 
     /** Shared singleton used by {@link BlissCoreFeature}. */
     static final BlissCommands INSTANCE = new BlissCommands();
+
+    /** Tracked Trusted Players GUI inventories opened by {@code /trust list}. */
+    static final Set<Inventory> OPEN_TRUSTED_GUIS =
+            Collections.newSetFromMap(new WeakHashMap<>());
 
     // ------------------------------------------------------------------
     // routing
@@ -757,7 +764,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         }
         if (!List.of("energy", "repairkit", "trader", "upgrader", "RestoraionTomb0",
                 "RestoraionTomb1", "RestoraionTomb2", "RestoraionTomb3", "remote",
-                "RestorationCore").contains(a2)) {
+                "gemfragment", "RestorationCore").contains(a2)) {
             send(sender, "&cUsage: /bliss item (type!) (player) (quantity)");
             return true;
         }
@@ -771,6 +778,10 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             quantity = Integer.parseInt(a4);
         } catch (NumberFormatException ex) {
             send(sender, "<##FFD773>🔮 <##FC8888>Argument must be an integer/number");
+            return true;
+        }
+        if (quantity < 1 || quantity > 64) {
+            send(sender, "<##FFD773>🔮 <##FC8888>Quantity must be between 1 and 64");
             return true;
         }
         String a3 = arg(args, 2);
@@ -1160,6 +1171,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             int slot = 0;
             Inventory gui = Bukkit.createInventory(null, 27,
                     Text.mm("<##FFE4AB>ᴛʀᴜsᴛᴇᴅ ᴘʟᴀʏᴇʀs"));
+            OPEN_TRUSTED_GUIS.add(gui);
             for (Object o : tempTrustedList(player)) {
                 if (slot >= 27) {
                     break;

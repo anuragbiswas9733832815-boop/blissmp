@@ -455,7 +455,8 @@ public class SpeedGemFeature implements Feature {
         Location loc1 = p.getLocation().clone();
         Location loc2 = p.getLocation().clone();
         Entity targetEnt = p.getTargetEntity(5);
-        if (targetEnt != null) {
+        if (targetEnt instanceof LivingEntity
+                && !(targetEnt instanceof org.bukkit.entity.ArmorStand)) {
             Location tLoc = targetEnt.getLocation().clone();
             targetEnt.teleport(loc1);
             p.teleport(tLoc);

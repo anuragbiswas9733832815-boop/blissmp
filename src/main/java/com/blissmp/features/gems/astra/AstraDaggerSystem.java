@@ -100,6 +100,14 @@ public final class AstraDaggerSystem implements Feature {
             sweep.cancel();
             sweep = null;
         }
+        List<Object> snapshot = Vars.getTempList("-AstraDaggerProjectiles::*");
+        if (snapshot != null) {
+            for (Object entry : new ArrayList<>(snapshot)) {
+                if (entry instanceof Entity projectile) {
+                    clearProjectile(projectile);
+                }
+            }
+        }
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -117,6 +125,7 @@ public final class AstraDaggerSystem implements Feature {
             return;
         }
         projectile.setGravity(false);
+        projectile.setPersistent(false);
         ItemStack daggerItem = daggerItem();
         projectile.setItem(daggerItem);
         projectile.addScoreboardTag(TAG);

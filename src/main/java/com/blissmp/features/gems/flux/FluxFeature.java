@@ -47,6 +47,7 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -145,6 +146,13 @@ public final class FluxFeature implements Feature {
     public void disable() {
         session++;
         overchargeCountdowns.clear();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            String uuid = p.getUniqueId().toString();
+            Vars.set("fluxShootingBeam." + uuid, false);
+            if (p.getWalkSpeed() > 0.2f) {
+                p.setWalkSpeed(0.2f);
+            }
+        }
         if (tickTask != null) {
             tickTask.cancel();
             tickTask = null;
@@ -1414,6 +1422,11 @@ public final class FluxFeature implements Feature {
         Vars.set("fluxShootingBeam." + uuid, true);
         Vars.set("fluxKinetic::" + uuid, 0.0);
         playTripleChargeUp(p, 28L, 0.75f, () -> {
+            if (!p.isOnline()) {
+                Vars.set("fluxShootingBeam." + uuid, false);
+                Vars.deleteTemp("-flux200WaveActive::" + uuid);
+                return;
+            }
             if (!p.isDead()) {
                 p.damage(0.002);
                 if (!p.isDead()) {
@@ -1428,6 +1441,11 @@ public final class FluxFeature implements Feature {
             Vector back = p.getLocation().getDirection().multiply(-4.0);
             p.setVelocity(p.getVelocity().add(new Vector(0.0, 2.0, 0.0)).add(back));
             later(10L, () -> {
+                if (!p.isOnline()) {
+                    Vars.set("fluxShootingBeam." + uuid, false);
+                    Vars.deleteTemp("-flux200WaveActive::" + uuid);
+                    return;
+                }
                 BeamsFeature.energyboom313(pl2, p);
                 BeamsFeature.energyboom312(pl, p);
                 BeamsFeature.energyboom1001(pl2, p);
@@ -1435,6 +1453,11 @@ public final class FluxFeature implements Feature {
                 BeamsFeature.energyboom5132(pl2, p);
                 playBeamBlastSounds(p);
                 later(14L, () -> {
+                    if (!p.isOnline()) {
+                        Vars.set("fluxShootingBeam." + uuid, false);
+                        Vars.deleteTemp("-flux200WaveActive::" + uuid);
+                        return;
+                    }
                     BeamsFeature.energyboom313(pl2, p);
                     BeamsFeature.energyboom312(pl, p);
                     BeamsFeature.energyboom1001(pl2, p);
@@ -1443,16 +1466,46 @@ public final class FluxFeature implements Feature {
                     BeamsFeature.energyboom513(pl2, p);
                     BeamsFeature.energyboom5132(pl2, p);
                     later(8L, () -> {
+                        if (!p.isOnline()) {
+                            Vars.set("fluxShootingBeam." + uuid, false);
+                            Vars.deleteTemp("-flux200WaveActive::" + uuid);
+                            return;
+                        }
                         playTier200BeaconTrio(p);
                         later(4L, () -> {
+                            if (!p.isOnline()) {
+                                Vars.set("fluxShootingBeam." + uuid, false);
+                                Vars.deleteTemp("-flux200WaveActive::" + uuid);
+                                return;
+                            }
                             fireTier200FullVolley(pl, pl2, p, false);
                             later(14L, () -> {
+                                if (!p.isOnline()) {
+                                    Vars.set("fluxShootingBeam." + uuid, false);
+                                    Vars.deleteTemp("-flux200WaveActive::" + uuid);
+                                    return;
+                                }
                                 fireTier200FullVolley(pl, pl2, p, true);
                                 later(4L, () -> {
+                                    if (!p.isOnline()) {
+                                        Vars.set("fluxShootingBeam." + uuid, false);
+                                        Vars.deleteTemp("-flux200WaveActive::" + uuid);
+                                        return;
+                                    }
                                     playTier200BeaconTrio(p);
                                     later(8L, () -> {
+                                        if (!p.isOnline()) {
+                                            Vars.set("fluxShootingBeam." + uuid, false);
+                                            Vars.deleteTemp("-flux200WaveActive::" + uuid);
+                                            return;
+                                        }
                                         fireTier200FullVolley(pl, pl2, p, false);
                                         later(14L, () -> {
+                                            if (!p.isOnline()) {
+                                                Vars.set("fluxShootingBeam." + uuid, false);
+                                                Vars.deleteTemp("-flux200WaveActive::" + uuid);
+                                                return;
+                                            }
                                             fireTier200FullVolley(pl, pl2, p, false);
                                             playTier200BeaconTrio(p);
                                             later(4L, () -> {
@@ -1478,7 +1531,22 @@ public final class FluxFeature implements Feature {
 
         @EventHandler
         public void onJoin(PlayerJoinEvent event) {
-            ensureKineticInit(event.getPlayer());
+            Player p = event.getPlayer();
+            ensureKineticInit(p);
+            Vars.set("fluxShootingBeam." + p.getUniqueId(), false);
+        }
+
+        @EventHandler
+        public void onQuit(PlayerQuitEvent event) {
+            Player p = event.getPlayer();
+            String uuid = p.getUniqueId().toString();
+            overchargeCountdowns.remove(p.getUniqueId());
+            Vars.set("fluxShootingBeam." + uuid, false);
+            Vars.deleteTemp("-flux200WaveActive::" + uuid);
+            stopCharging(p);
+            if (p.getWalkSpeed() > 0.2f) {
+                p.setWalkSpeed(0.2f);
+            }
         }
 
         // ---- Shoot & Projectile Hit (flux.sk:78-105) ----
@@ -2301,6 +2369,10 @@ public final class FluxFeature implements Feature {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
             if (!(sender instanceof Player p)) {
+                return true;
+            }
+            if (!hasFluxGem(p)) {
+                Text.send(p, "&cYou need a Flux gem to charge!");
                 return true;
             }
             String uuid = p.getUniqueId().toString();

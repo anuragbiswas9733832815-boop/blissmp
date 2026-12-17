@@ -148,7 +148,7 @@ public final class DeathSystemFeature implements Feature {
                 Integer ve = null;   // {_ve} — last victim gem energy (persists)
                 // {_energy} is one local for the whole trigger (see energyBox)
                 for (ItemStack item : attacker.getInventory().getContents()) {
-                    if (item == null) {
+                    if (item == null || item.getType().isAir()) {
                         continue;
                     }
                     String label = gemLabel(Bliss.getGem(item));
@@ -246,7 +246,7 @@ public final class DeathSystemFeature implements Feature {
                     Object stored = Vars.get("Energy::" + victimId);
                     Integer energy = stored instanceof Number n ? n.intValue() : null;
                     if (energy != null) {
-                        energy -= 1;
+                        energy = Math.max(0, energy - 1);
                         Vars.set("Energy::" + victimId, energy);
                         String msg = energyMsg(energy);
                         Text.send(victim, "<##B8FFFB>You lost &cenergy<##B8FFFB>, your N/A <##B8FFFB>gem is now at " + msg);

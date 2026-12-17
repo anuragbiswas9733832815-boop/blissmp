@@ -15,11 +15,15 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
@@ -49,6 +53,8 @@ public final class MenuFeature implements Feature {
     /** Filled in by the gold.sk feature when it converts. */
     public static volatile BiConsumer<Player, Integer> goldGuiHook;
     private static final AtomicBoolean GOLD_HOOK_WARNED = new AtomicBoolean();
+    private static final Set<Inventory> OPEN_MENUS =
+            Collections.newSetFromMap(new WeakHashMap<>());
 
     private BlissMP plugin;
     private Listener listener;
@@ -68,6 +74,7 @@ public final class MenuFeature implements Feature {
 
     @Override
     public void disable() {
+        OPEN_MENUS.clear();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -215,6 +222,7 @@ public final class MenuFeature implements Feature {
         setIfPresent(gui, 50, (ItemStack) Vars.getTemp("Bliss.Auratus.Gem"));
         setIfPresent(gui, 52, (ItemStack) Vars.getTemp("Bliss.Gold.Full.Gem"));
 
+        OPEN_MENUS.add(gui);
         p.openInventory(gui);
     }
 
@@ -286,6 +294,10 @@ public final class MenuFeature implements Feature {
         }
     }
 
+    private static boolean hasMenuAccess(Player p) {
+        return p.isOp() || p.hasPermission("op") || p.hasPermission("bliss.menu");
+    }
+
     private final class MenuListener implements Listener {
 
         @EventHandler
@@ -293,10 +305,18 @@ public final class MenuFeature implements Feature {
             if (!(event.getWhoClicked() instanceof Player p)) {
                 return;
             }
-            if (!Text.plain(event.getView().title()).equals("Gems")) {
+            Inventory top = event.getView().getTopInventory();
+            if (!OPEN_MENUS.contains(top)) {
                 return;
             }
             event.setCancelled(true);
+            if (!hasMenuAccess(p)) {
+                p.closeInventory();
+                return;
+            }
+            if (!top.equals(event.getClickedInventory())) {
+                return;
+            }
             ItemStack current = event.getCurrentItem();
 
             if (event.getClick().isLeftClick()) {
@@ -430,6 +450,9 @@ public final class MenuFeature implements Feature {
             if (!(event.getWhoClicked() instanceof Player p)) {
                 return;
             }
+            if (!hasMenuAccess(p)) {
+                return;
+            }
             ItemStack current = event.getCurrentItem();
             if (current == null || current.getType().isAir()) {
                 return; // event-item is set → guard
@@ -442,9 +465,14 @@ public final class MenuFeature implements Feature {
 
         @EventHandler
         public void onGemsMenuDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
-            if (Text.plain(event.getView().title()).equals("Gems")) {
+            if (OPEN_MENUS.contains(event.getView().getTopInventory())) {
                 event.setCancelled(true);
             }
+        }
+
+        @EventHandler
+        public void onGemsMenuClose(InventoryCloseEvent event) {
+            OPEN_MENUS.remove(event.getInventory());
         }
     }
 }

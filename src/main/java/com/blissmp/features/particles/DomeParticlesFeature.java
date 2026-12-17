@@ -153,8 +153,15 @@ public final class DomeParticlesFeature implements Feature {
 
     public static void dustparticlering2(Location pl, double r, double g, double b,
                                          double h, double radius) {
+        if (pl == null || pl.getWorld() == null) {
+            return;
+        }
+        double viewSq = (radius + 48) * (radius + 48);
         Color c = color(r, g, b);
         for (Player p : pl.getWorld().getPlayers()) {
+            if (p.getLocation().distanceSquared(pl) > viewSq) {
+                continue;
+            }
             Level level = levelOf(p);
             if (level == null) {
                 continue;

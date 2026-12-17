@@ -26,8 +26,10 @@ import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -38,9 +40,13 @@ import org.bukkit.potion.PotionType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 /**
  * Conversion of {@code Events and Lore/dragon_games.sk} — the Dragon Games
@@ -74,6 +80,11 @@ public final class DragonGamesFeature implements Feature {
         return "Events and Lore/dragon_games.sk";
     }
 
+    private static final Set<Inventory> OPEN_SHOP_GUIS =
+            Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<Inventory> OPEN_TRACKER_GUIS =
+            Collections.newSetFromMap(new WeakHashMap<>());
+
     @Override
     public void enable(BlissMP plugin) {
         listener = new GamesListener();
@@ -96,13 +107,13 @@ public final class DragonGamesFeature implements Feature {
         }
         Vars.setTemp("heart", heart);
 
-        // every10 seconds — Blood Moon keeps every world at midnight
+        // every10 seconds — Blood Moon keeps every world at midnight (18000 ticks)
         midnightTask = plugin.getServer().getScheduler().runTaskTimer(
                 plugin, () -> {
                     if (isTrue(Vars.get("DragonGames"))
                             && isTrue(Vars.get("BloodMoon"))) {
                         for (World world : Bukkit.getWorlds()) {
-                            world.setTime(0);
+                            world.setTime(18000L);
                         }
                     }
                 }, 10L * 20L, 10L * 20L);
@@ -113,6 +124,11 @@ public final class DragonGamesFeature implements Feature {
     @Override
     public void disable() {
         com.blissmp.features.BlissCoreFeature.registerDragonGamesUpdateTab(null);
+        OPEN_SHOP_GUIS.clear();
+        OPEN_TRACKER_GUIS.clear();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            hideTrackedBars(p);
+        }
         if (midnightTask != null) {
             midnightTask.cancel();
             midnightTask = null;
@@ -120,6 +136,17 @@ public final class DragonGamesFeature implements Feature {
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
+        }
+    }
+
+    private static void hideTrackedBars(Player p) {
+        String id = p.getUniqueId().toString();
+        for (String key : Vars.tempChildKeys("-dg.bar::" + id + "::*")) {
+            Object barObj = Vars.getTemp("-dg.bar::" + id + "::" + key);
+            if (barObj instanceof BossBar bar) {
+                p.hideBossBar(bar);
+            }
+            Vars.deleteTemp("-dg.bar::" + id + "::" + key);
         }
     }
 
@@ -337,6 +364,7 @@ public final class DragonGamesFeature implements Feature {
                 "&a$25 | Fire Resistance", null)));
         shop.setItem(38, named(new ItemStack(Material.SHULKER_BOX),
                 "<#fc1100>$75 | Restock Shulker Box", null));
+        OPEN_SHOP_GUIS.add(shop);
         player.openInventory(shop);
     }
 
@@ -545,15 +573,12 @@ public final class DragonGamesFeature implements Feature {
                 return;
             }
             Vars.set("worth::" + uuid, value);
-            // faithful bug: the message reads {points}, not {worth}
-            Object balance = Vars.get("points::" + uuid);
             send(player, "&a" + args[0] + "'s Current Worth is &2"
-                    + (balance instanceof Number n ? n.intValue() : "")
-                    + "$");
+                    + value + "$");
         } else {
-            Object balance = Vars.get("points::" + uuid);
+            Object worth = Vars.get("worth::" + uuid);
             send(player, "&a" + args[0] + "'s Current Worth is &2"
-                    + (balance instanceof Number n ? n.intValue() : "")
+                    + (worth instanceof Number n ? n.intValue() : 0)
                     + "$");
         }
     }
@@ -640,19 +665,25 @@ public final class DragonGamesFeature implements Feature {
     /** {@code startCooldownBar(p, t, v, l, c)} — Skript boss bar countdown. */
     public static void startCooldownBar(Player p, String title, String key,
                                         int seconds, BossBar.Color color) {
-        String barKey = "cooldown.bar::" + key + "::" + p.getUniqueId();
+        String barKey = "-dg.bar::" + p.getUniqueId() + "::" + key;
+        Object old = Vars.getTemp(barKey);
+        if (old instanceof BossBar oldBar) {
+            p.hideBossBar(oldBar);
+        }
         BossBar bar = BossBar.bossBar(Text.mm(title), 1f, color,
                 BossBar.Overlay.PROGRESS);
-        Vars.set(barKey, bar);
+        Vars.setTemp(barKey, bar);
         p.showBossBar(bar);
-        int total = seconds * 20;
+        int total = Math.max(1, seconds * 20);
         final int[] iteration = {0};
         final BukkitTask[] task = new BukkitTask[1];
         task[0] = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(),
                 () -> {
-                    if (!p.isOnline()) {
+                    if (!p.isOnline() || Vars.getTemp(barKey) != bar) {
                         p.hideBossBar(bar);
-                        Vars.delete(barKey);
+                        if (Vars.getTemp(barKey) == bar) {
+                            Vars.deleteTemp(barKey);
+                        }
                         task[0].cancel();
                         return;
                     }
@@ -663,28 +694,37 @@ public final class DragonGamesFeature implements Feature {
                     if (++iteration[0] >= total) {
                         task[0].cancel();
                         p.hideBossBar(bar);
-                        Vars.delete(barKey);
+                        if (Vars.getTemp(barKey) == bar) {
+                            Vars.deleteTemp(barKey);
+                        }
                     }
                 }, 1L, 1L);
     }
 
     /** {@code startBloodMoonBar(p)} — runs while {BloodMoon} is true. */
     public static void startBloodMoonBar(Player p) {
-        String barKey = "cooldown.bar::bloodmoon::" + p.getUniqueId();
+        String barKey = "-dg.bar::" + p.getUniqueId() + "::bloodmoon";
+        Object old = Vars.getTemp(barKey);
+        if (old instanceof BossBar oldBar) {
+            p.hideBossBar(oldBar);
+        }
         BossBar bar = BossBar.bossBar(
                 Text.mm("§x§F§F§0§0§0§0§lʙʟᴏᴏᴅ ᴍᴏᴏɴ"), 1f,
                 BossBar.Color.RED, BossBar.Overlay.PROGRESS);
-        Vars.set(barKey, bar);
+        Vars.setTemp(barKey, bar);
         p.showBossBar(bar);
         final BukkitTask[] task = new BukkitTask[1];
         task[0] = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(),
                 () -> {
                     if (!p.isOnline()
+                            || Vars.getTemp(barKey) != bar
                             || !isTrue(Vars.get("BloodMoon"))
                             || !isTrue(Vars.get(
                                     "dragongames::" + p.getUniqueId()))) {
                         p.hideBossBar(bar);
-                        Vars.delete(barKey);
+                        if (Vars.getTemp(barKey) == bar) {
+                            Vars.deleteTemp(barKey);
+                        }
                         task[0].cancel();
                     }
                 }, 1L, 1L);
@@ -722,8 +762,9 @@ public final class DragonGamesFeature implements Feature {
                 maxHealth.setBaseValue(maxHealth.getBaseValue() + 2.0); // +1 heart = +2 HP
             }
             removeSimilar(player, (ItemStack) Vars.getTemp("heart"));
-            Vars.set("hearts::" + player.getUniqueId(),
-                    intVar("hearts::" + player.getUniqueId()) + 1);
+            int nextHearts = intVar("hearts::" + player.getUniqueId()) + 1;
+            Vars.set("hearts::" + player.getUniqueId(), nextHearts);
+            Vars.set("heart::" + player.getUniqueId(), nextHearts);
         }
 
         /** Right click — open the Player Tracker target picker. */
@@ -751,6 +792,7 @@ public final class DragonGamesFeature implements Feature {
             }
             Inventory tracking = Bukkit.createInventory(null, 36,
                     Text.mm("&cSelect Target"));
+            OPEN_TRACKER_GUIS.add(tracking);
             // Skript fills one slot per tick (the `wait` lives inside the
             // loop) and re-opens after every player — ported as-is.
             List<Player> others = new ArrayList<>();
@@ -785,11 +827,20 @@ public final class DragonGamesFeature implements Feature {
         /** The shop — every purchase. */
         @EventHandler
         public void onShopClick(InventoryClickEvent event) {
-            if (!plain(event.getView().title()).equals("Shop")) {
+            Inventory top = event.getView().getTopInventory();
+            if (!OPEN_SHOP_GUIS.contains(top)) {
                 return;
             }
             event.setCancelled(true);
             if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            if (!isTrue(Vars.get("DragonGames"))
+                    || !isTrue(Vars.get("dragongames::" + player.getUniqueId()))) {
+                player.closeInventory();
+                return;
+            }
+            if (!top.equals(event.getClickedInventory())) {
                 return;
             }
             ItemStack item = event.getCurrentItem();
@@ -803,17 +854,27 @@ public final class DragonGamesFeature implements Feature {
 
         @EventHandler
         public void onGuiDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
-            String title = plain(event.getView().title());
-            if (title.equals("Shop") || title.equals("Select Target")) {
+            Inventory top = event.getView().getTopInventory();
+            if (OPEN_SHOP_GUIS.contains(top) || OPEN_TRACKER_GUIS.contains(top)) {
                 event.setCancelled(true);
             }
+        }
+
+        @EventHandler
+        public void onGuiClose(InventoryCloseEvent event) {
+            OPEN_SHOP_GUIS.remove(event.getInventory());
+            OPEN_TRACKER_GUIS.remove(event.getInventory());
+        }
+
+        @EventHandler
+        public void onQuit(PlayerQuitEvent event) {
+            hideTrackedBars(event.getPlayer());
         }
 
         private void handlePurchase(Player player, int balance, ItemStack item,
                                     String name) {
             if (name.contains("$75 | Totem Of Undying") && balance > 74) {
-                player.getInventory().addItem(
-                        new ItemStack(Material.TOTEM_OF_UNDYING));
+                give(player, new ItemStack(Material.TOTEM_OF_UNDYING));
                 pointsAdd(player.getUniqueId(), -75);
                 send(player, "&a✓ Purchased Totem Of Undying for &e$75!");
             } else if (name.contains("$50 | Turtle Master") && balance > 49) {
@@ -846,13 +907,14 @@ public final class DragonGamesFeature implements Feature {
                 Object trader = Vars.getTemp("trader");
                 if (trader instanceof ItemStack traderItem) {
                     for (int i = 0; i < 2; i++) {
-                        player.getInventory().addItem(traderItem.clone());
+                        give(player, traderItem.clone());
                     }
                 }
                 pointsAdd(player.getUniqueId(), -30);
                 send(player, "&a✓ Purchased2 Traders for &e$30!");
             } else if (name.contains("15$ |128 Experience Bottles")
                     && balance > 14) {
+                give(player, new ItemStack(Material.EXPERIENCE_BOTTLE, 64));
                 give(player, new ItemStack(Material.EXPERIENCE_BOTTLE, 64));
                 pointsAdd(player.getUniqueId(), -15);
                 send(player, "&a✓ Purchased128 Experience Bottles "
@@ -891,12 +953,22 @@ public final class DragonGamesFeature implements Feature {
         }
 
         private void give(Player player, ItemStack item) {
-            player.getInventory().addItem(item);
+            Map<Integer, ItemStack> overflow = player.getInventory().addItem(item);
+            for (ItemStack rem : overflow.values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), rem);
+            }
         }
 
-        /** Compasses can't be moved around in inventories. */
+        /** Compasses can't be moved around in inventories during Dragon Games. */
         @EventHandler
         public void onCompassClick(InventoryClickEvent event) {
+            if (!isTrue(Vars.get("DragonGames"))) {
+                return;
+            }
+            if (!(event.getWhoClicked() instanceof Player p)
+                    || !isTrue(Vars.get("dragongames::" + p.getUniqueId()))) {
+                return;
+            }
             Inventory clicked = event.getClickedInventory();
             if (clicked == null) {
                 return;

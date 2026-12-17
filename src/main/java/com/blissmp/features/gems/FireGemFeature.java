@@ -1037,6 +1037,7 @@ public class FireGemFeature implements Feature {
                 FIRE_CD.remove(uuid);
                 Location above = p.getLocation().add(0, 3, 0);
                 ItemDisplay disp = above.getWorld().spawn(above, ItemDisplay.class);
+                disp.setPersistent(false);
                 disp.setItemStack(new ItemStack(Material.FIRE_CHARGE));
                 disp.setTransformation(new Transformation(
                         new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 1),
@@ -1088,6 +1089,8 @@ public class FireGemFeature implements Feature {
                             stand.customName(Text.mm("&a" + message));
                             stand.setGravity(false);
                             stand.setVisible(false);
+                            stand.setMarker(true);
+                            stand.setPersistent(false);
                             stand.setCustomNameVisible(true);
                             stand.setInvulnerable(true);
                             CAMP_LOC.put(p.getUniqueId(), cb.getLocation());

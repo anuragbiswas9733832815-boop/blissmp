@@ -1228,11 +1228,13 @@ public final class BlissConfigFeature implements Feature {
     private static void bhubAction(Player p, String what) {
         switch (what) {
             case "heal" -> {
-                double maxHp = p.getAttribute(
-                        org.bukkit.attribute.Attribute.MAX_HEALTH) != null
-                        ? p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH)
-                                .getValue() : 20.0;
-                p.setHealth(maxHp);
+                if (!p.isDead()) {
+                    double maxHp = p.getAttribute(
+                            org.bukkit.attribute.Attribute.MAX_HEALTH) != null
+                            ? p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH)
+                                    .getValue() : 20.0;
+                    p.setHealth(maxHp);
+                }
                 p.setFoodLevel(20); // Skript 10 shanks = 20 food points
                 p.setSaturation(20f);
                 p.setFireTicks(0);

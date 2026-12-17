@@ -574,6 +574,7 @@ public final class BossFeature implements Feature {
         }
         float s = (float) scale;
         return l.getWorld().spawn(l, ItemDisplay.class, e -> {
+            e.setPersistent(false);
             e.setItemStack(stack);
             e.setBillboard(Display.Billboard.FIXED);
             e.setTransformation(scaleTransform(s, s, s));
@@ -2192,6 +2193,7 @@ public final class BossFeature implements Feature {
                     1.2, yaw + 90.0 + ((i - 3) * 30.0), 0);
             Location loc = b.getLocation().clone().add(0, 2.2, 0).add(v);
             ItemDisplay dg = b.getWorld().spawn(loc, ItemDisplay.class, e -> {
+                e.setPersistent(false);
                 e.setItemStack(new ItemStack(Material.IRON_SWORD));
                 e.setTransformation(scaleTransform(0.8f, 0.8f, 0.8f));
                 e.setTeleportDuration(1);

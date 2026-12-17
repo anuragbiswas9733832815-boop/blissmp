@@ -788,6 +788,7 @@ final class HereticBloodLink {
                             ? new Vector3f(1, 0, 0) : new Vector3f(0, 0, 1);
 
                     BlockDisplay shard = w.spawn(spawnLoc, BlockDisplay.class, bd -> {
+                        bd.setPersistent(false);
                         bd.setBlock(surfData);
                         bd.setTransformation(new Transformation(
                                 new Vector3f(-0.5f, -0.5f, -0.5f),

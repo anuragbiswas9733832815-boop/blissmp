@@ -534,6 +534,7 @@ public final class HereticFeature implements Feature {
     private static ItemDisplay createBloodSawDisplay(Location loc, float scale) {
         ItemStack item = sawParticleItem();
         return loc.getWorld().spawn(loc, ItemDisplay.class, d -> {
+            d.setPersistent(false);
             d.setItemStack(item);
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             d.setTransformation(new Transformation(
@@ -919,6 +920,7 @@ public final class HereticFeature implements Feature {
         }
 
         ArmorStand stand = finalImpact.getWorld().spawn(finalImpact, ArmorStand.class, as -> {
+            as.setPersistent(false);
             as.setVisible(false);
             as.setMarker(true);
             as.setSmall(true);
@@ -1355,6 +1357,7 @@ public final class HereticFeature implements Feature {
         ArmorStand carrier = fs.throwProjectiles.get(target.getUniqueId());
         if (carrier == null || carrier.isDead() || !carrier.isValid()) {
             carrier = w.spawn(head, ArmorStand.class, as -> {
+                as.setPersistent(false);
                 as.setVisible(false);
                 as.setMarker(true);
                 as.setSmall(true);
