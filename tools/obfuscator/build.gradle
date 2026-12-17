@@ -1,0 +1,78 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'com.blissmp.tools'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'com.guardsquare:proguard-base:7.10.0'
+    implementation 'org.ow2.asm:asm:9.8'
+    implementation 'org.ow2.asm:asm-tree:9.8'
+    implementation 'org.ow2.asm:asm-commons:9.8'
+    implementation 'org.ow2.asm:asm-util:9.8'
+    implementation 'org.ow2.asm:asm-analysis:9.8'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+application {
+    mainClass = 'com.blissmp.obfuscator.BlissObfuscatorMain'
+}
+
+test {
+    useJUnitPlatform()
+    testLogging {
+        events "failed"
+        exceptionFormat "full"
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+    options.compilerArgs += ['-Xlint:deprecation', '-Xlint:removal', '-Xmaxwarns', '500']
+}
+
+jar {
+    archiveBaseName = 'BlissObfuscator'
+    archiveVersion = project.version
+    manifest {
+        attributes('Main-Class': 'com.blissmp.obfuscator.BlissObfuscatorMain')
+    }
+}
+
+// Self-contained standalone CLI JAR: java -jar BlissObfuscator-1.0.0-all.jar -i Plugin.jar -o Plugin-obf.jar
+tasks.register('standaloneJar', Jar) {
+    group = 'build'
+    description = 'Builds a standalone runnable BlissObfuscator CLI JAR with all dependencies bundled.'
+    archiveBaseName = 'BlissObfuscator'
+    archiveVersion = project.version
+    archiveClassifier = 'all'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest {
+        attributes(
+                'Main-Class': 'com.blissmp.obfuscator.BlissObfuscatorMain',
+                'Multi-Release': 'true'
+        )
+    }
+    from(sourceSets.main.output)
+    from({
+        configurations.runtimeClasspath.collect { file ->
+            file.isDirectory() ? file : zipTree(file)
+        }
+    }) {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF', 'module-info.class'
+    }
+}

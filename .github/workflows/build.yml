@@ -26,12 +26,12 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build plugin JAR
+      - name: Build normal & obfuscated plugin JARs
         run: |
           chmod +x gradlew
           set -o pipefail
           if ! ./gradlew clean build --no-daemon --stacktrace 2>&1 | tee gradle-build.log; then
-            grep -E '(error:|FAILED|AssertionFailedError|Expected :|Actual   :|java\.lang\.|Exception:)' gradle-build.log | head -n 10 | while IFS= read -r line; do
+            grep -E '(\[BlissObfuscator\]|Caused by:|ParseException|AnalyzerException|VerifyError|AssertionFailedError|Expected :|Actual   :|FAILED$|error:)' gradle-build.log | grep -v '^\s*at ' | head -n 25 | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit 1
@@ -45,36 +45,92 @@ jobs:
             done
           fi
 
-      - name: Verify built JAR
+      - name: Verify normal & obfuscated JARs
         run: |
-          ls -lh build/libs/
-          JAR=$(ls build/libs/BlissMP-*.jar | head -n 1)
-          echo "Built artifact: $JAR"
-          test -f "$JAR"
-          jar tf "$JAR" | grep -q '^plugin\.yml$'
-          echo "Class count: $(jar tf "$JAR" | grep -c '\.class$')"
-          unzip -p "$JAR" plugin.yml | head -n 10
+          ls -lh build/libs/ tools/obfuscator/build/libs/
+          NORMAL_JAR=$(ls build/libs/BlissMP-*.jar | grep -v -- '-obfuscated\.jar$' | head -n 1)
+          OBF_JAR=$(ls build/libs/BlissMP-*-obfuscated.jar | head -n 1)
+          TOOL_JAR=$(ls tools/obfuscator/build/libs/BlissObfuscator-*-all.jar | head -n 1)
 
-      - name: Upload BlissMP JAR artifact
+          echo "Normal JAR    : $NORMAL_JAR"
+          echo "Obfuscated JAR: $OBF_JAR"
+          echo "Maker Tool JAR: $TOOL_JAR"
+
+          test -f "$NORMAL_JAR"
+          test -f "$OBF_JAR"
+          test -f "$TOOL_JAR"
+
+          jar tf "$NORMAL_JAR" | grep -q '^plugin\.yml$'
+          jar tf "$OBF_JAR" | grep -q '^plugin\.yml$'
+          jar tf "$OBF_JAR" | grep -q '^com/blissmp/BlissMP\.class$'
+          jar tf "$OBF_JAR" | grep -q '^com/blissmp/o/'
+
+          echo "Normal class count    : $(jar tf "$NORMAL_JAR" | grep -c '\.class$')"
+          echo "Obfuscated class count: $(jar tf "$OBF_JAR" | grep -c '\.class$')"
+
+          # Verify secret strings do not leak in plaintext inside obfuscated .class files
+          python3 - "$OBF_JAR" <<'PY'
+          import sys, zipfile
+          jar_path = sys.argv[1]
+          secrets = [
+              b"PedestalLoc",
+              b"DragonGames",
+              b"BlissPointActive",
+              b"RestorationCore",
+              b"bliss.admin",
+              b"bliss_lost_souls",
+              b"gem_fragment",
+          ]
+          with zipfile.ZipFile(jar_path, "r") as zf:
+              for name in zf.namelist():
+                  if not name.endswith(".class"):
+                      continue
+                  data = zf.read(name)
+                  for secret in secrets:
+                      if secret in data:
+                          raise SystemExit(f"Plaintext secret {secret!r} leaked in {name}")
+          print("Zero plaintext secret strings found across all obfuscated .class files!")
+          PY
+
+          cat build/obfuscator/obfuscation-report.txt
+          SUMMARY=$(grep -E '^(Classes Processed|StringConcat Desugared|Strings Encrypted|Constants Obfuscated|Opaque Flow Guards|Debug Items Stripped|Bytecode Verification|Elapsed Time)' build/obfuscator/obfuscation-report.txt | sed 's/  */ /g' | paste -sd ' | ' -)
+          echo "::notice::Obfuscation report: $SUMMARY"
+          java -jar "$TOOL_JAR" --help | head -n 5
+          unzip -p "$OBF_JAR" plugin.yml | head -n 10
+
+      - name: Upload BlissMP JARs & Obfuscator Tool artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: BlissMP-plugin-jar
-          path: build/libs/BlissMP-*.jar
+          name: BlissMP-plugin-jars
+          path: |
+            build/libs/BlissMP-*.jar
+            tools/obfuscator/build/libs/BlissObfuscator-*-all.jar
+            build/obfuscator/obfuscation-report.txt
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish direct JAR download to GitHub Release
+      - name: Upload private ProGuard mapping (for stacktrace decoding)
+        uses: actions/upload-artifact@v7
+        with:
+          name: BlissMP-obfuscator-mapping
+          path: build/obfuscator/mapping.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish direct JAR downloads to GitHub Release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          JAR=$(ls build/libs/BlissMP-*.jar | head -n 1)
+          NORMAL_JAR=$(ls build/libs/BlissMP-*.jar | grep -v -- '-obfuscated\.jar$' | head -n 1)
+          OBF_JAR=$(ls build/libs/BlissMP-*-obfuscated.jar | head -n 1)
+          TOOL_JAR=$(ls tools/obfuscator/build/libs/BlissObfuscator-*-all.jar | head -n 1)
           TAG="v1.0.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$JAR" --clobber
+            gh release upload "$TAG" "$NORMAL_JAR" "$OBF_JAR" "$TOOL_JAR" --clobber
           else
-            gh release create "$TAG" "$JAR" \
+            gh release create "$TAG" "$NORMAL_JAR" "$OBF_JAR" "$TOOL_JAR" \
               --target "$GITHUB_SHA" \
               --title "BlissMP v1.0.0 (Paper 1.21.11)" \
-              --notes "Paper 1.21.11 / Java 21 plugin build produced by GitHub Actions (all 48/48 Skript features converted)."
+              --notes "Paper 1.21.11 / Java 21 plugin build (normal + obfuscated JAR + standalone BlissObfuscator maker tool)."
           fi
