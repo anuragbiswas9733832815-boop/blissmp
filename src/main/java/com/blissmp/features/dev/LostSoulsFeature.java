@@ -274,20 +274,26 @@ public class LostSoulsFeature implements Feature {
 
     static Location beacon() {
         Object o = Vars.getTemp("-lostsouls::beacon");
-        if (o instanceof Location l) return l;
+        if (o instanceof Location l && l.getWorld() != null) return l;
+        Location saved = Vars.getLocation("lostsouls::beacon");
+        if (saved != null && saved.getWorld() != null) {
+            Vars.setTemp("-lostsouls::beacon", saved);
+            return saved;
+        }
         return null;
     }
 
     static Location markerCenter() {
         Object o = Vars.getTemp("-lostsouls::markerCenter");
-        if (o instanceof Location l) return l;
-        return null;
+        if (o instanceof Location l && l.getWorld() != null) return l;
+        return beacon();
     }
 
     static void setBeacon(Location l) {
         Vars.setTemp("-lostsouls::beacon", l);
         Vars.setTemp("-lostsouls::markerActive", true);
         Vars.setTemp("-lostsouls::markerCenter", l);
+        Vars.set("lostsouls::beacon", l);
     }
 
     /* ------------------------------------------------------------------ */
@@ -379,6 +385,50 @@ public class LostSoulsFeature implements Feature {
     /* Carrier tracking                                                    */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * Safely reads a PDC entry as text without throwing Paper 1.21's
+     * {@link IllegalArgumentException} when the underlying NBT tag has a
+     * different type (e.g. {@code IntTag} on an Energy Bottle).
+     */
+    public static String safePdcValueText(PersistentDataContainer pdc,
+                                          org.bukkit.NamespacedKey key) {
+        if (pdc == null || key == null) {
+            return null;
+        }
+        try {
+            if (pdc.has(key, PersistentDataType.STRING)) {
+                return pdc.get(key, PersistentDataType.STRING);
+            }
+            if (pdc.has(key, PersistentDataType.INTEGER)) {
+                Integer v = pdc.get(key, PersistentDataType.INTEGER);
+                return v != null ? String.valueOf(v) : null;
+            }
+            if (pdc.has(key, PersistentDataType.BYTE)) {
+                Byte v = pdc.get(key, PersistentDataType.BYTE);
+                return v != null ? String.valueOf(v) : null;
+            }
+            if (pdc.has(key, PersistentDataType.LONG)) {
+                Long v = pdc.get(key, PersistentDataType.LONG);
+                return v != null ? String.valueOf(v) : null;
+            }
+            if (pdc.has(key, PersistentDataType.SHORT)) {
+                Short v = pdc.get(key, PersistentDataType.SHORT);
+                return v != null ? String.valueOf(v) : null;
+            }
+            if (pdc.has(key, PersistentDataType.DOUBLE)) {
+                Double v = pdc.get(key, PersistentDataType.DOUBLE);
+                return v != null ? String.valueOf(v) : null;
+            }
+            if (pdc.has(key, PersistentDataType.FLOAT)) {
+                Float v = pdc.get(key, PersistentDataType.FLOAT);
+                return v != null ? String.valueOf(v) : null;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Compound/list/custom tag types are never soul identifiers.
+        }
+        return null;
+    }
+
     /** lostSoulIndexFromItem */
     public static int lostSoulIndexFromItem(ItemStack item) {
         if (item == null || item.getType() == Material.AIR) return 0;
@@ -400,25 +450,18 @@ public class LostSoulsFeature implements Feature {
         if (meta != null) {
             PersistentDataContainer pdc = meta.getPersistentDataContainer();
             for (org.bukkit.NamespacedKey key : pdc.getKeys()) {
-                String keyText = key.toString();
-                String tagText = pdc.get(key, PersistentDataType.STRING);
-                if (tagText == null) {
-                    Object num = pdc.get(key, PersistentDataType.INTEGER);
-                    if (num != null) tagText = String.valueOf(num);
-                    else {
-                        Byte b = pdc.get(key, PersistentDataType.BYTE);
-                        if (b != null) tagText = String.valueOf(b);
-                    }
+                String keyText = key.toString().toLowerCase(Locale.ROOT);
+                if (!keyText.contains("tracker") && !keyText.contains("soul")) {
+                    continue;
                 }
+                String tagText = safePdcValueText(pdc, key);
                 if (tagText == null) continue;
-                if (keyText.contains("tracker") || keyText.contains("soul")) {
-                    if (tagText.contains("DukeDennis")) return 1;
-                    if (tagText.contains("DarrenWatkins")) return 2;
-                    if (tagText.contains("KaiCenat")) return 3;
-                    if (tagText.equals("1") || tagText.equals("01")) return 1;
-                    if (tagText.equals("2") || tagText.equals("02")) return 2;
-                    if (tagText.equals("3") || tagText.equals("03")) return 3;
-                }
+                if (tagText.contains("DukeDennis")) return 1;
+                if (tagText.contains("DarrenWatkins")) return 2;
+                if (tagText.contains("KaiCenat")) return 3;
+                if (tagText.equals("1") || tagText.equals("01")) return 1;
+                if (tagText.equals("2") || tagText.equals("02")) return 2;
+                if (tagText.equals("3") || tagText.equals("03")) return 3;
             }
         }
         return 0;
@@ -430,7 +473,7 @@ public class LostSoulsFeature implements Feature {
             Player c = CARRIER.get(i);
             if (c != null && c.getUniqueId().equals(p.getUniqueId())) CARRIER.remove(i);
         }
-        for (ItemStack stack : p.getInventory().getStorageContents()) {
+        for (ItemStack stack : p.getInventory().getContents()) {
             int index = lostSoulIndexFromItem(stack);
             if (index > 0) CARRIER.put(index, p);
         }

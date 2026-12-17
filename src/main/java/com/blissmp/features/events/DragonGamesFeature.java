@@ -14,6 +14,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
@@ -307,14 +308,186 @@ public final class DragonGamesFeature implements Feature {
         };
     }
 
+    /**
+     * Configurable items sold in the Dragon Games {@code /shop}. Each entry maps
+     * to {@code shop.items.<configKey>.enabled} and {@code shop.items.<configKey>.price}
+     * in {@code config.yml}.
+     */
+    public enum ShopItem {
+        TOTEM_OF_UNDYING("totem_of_undying", 11, 75, "<#fc1100>", "Totem Of Undying"),
+        TURTLE_MASTER("turtle_master", 12, 50, "&a", "Turtle Master"),
+        COBWEBS("cobwebs", 13, 30, "&a", "64 Cobwebs"),
+        GOLDEN_APPLES("golden_apples", 14, 15, "<#5DF9CF>", "64 Golden Apples"),
+        STRENGTH_POTION("strength_potion", 15, 25, "&a", "Strength"),
+        EXTRA_HEARTS("extra_hearts", 20, 75, "<#fc1100>", "2+ Hearts"),
+        TRADERS("traders", 22, 30, "&a", "2 Traders"),
+        EXPERIENCE_BOTTLES("experience_bottles", 23, 15, "<#5DF9CF>", "128 Experience Bottles"),
+        SPEED_POTION("speed_potion", 24, 25, "&a", "Speed"),
+        ENCHANTED_GOLDEN_APPLE("enchanted_golden_apple", 29, 75, "<#fc1100>", "Enchanted Golden Apple"),
+        PLAYER_TRACKER("player_tracker", 32, 15, "<#5DF9CF>", "Player Tracker"),
+        FIRE_RESISTANCE("fire_resistance", 33, 25, "&a", "Fire Resistance"),
+        RESTOCK_SHULKER_BOX("restock_shulker_box", 38, 75, "<#fc1100>", "Restock Shulker Box");
+
+        private final String configKey;
+        private final int slot;
+        private final int defaultPrice;
+        private final String colorPrefix;
+        private final String displayLabel;
+
+        ShopItem(String configKey, int slot, int defaultPrice,
+                 String colorPrefix, String displayLabel) {
+            this.configKey = configKey;
+            this.slot = slot;
+            this.defaultPrice = defaultPrice;
+            this.colorPrefix = colorPrefix;
+            this.displayLabel = displayLabel;
+        }
+
+        public String configKey() {
+            return configKey;
+        }
+
+        public int slot() {
+            return slot;
+        }
+
+        public int defaultPrice() {
+            return defaultPrice;
+        }
+
+        public String displayLabel() {
+            return displayLabel;
+        }
+
+        public String formattedTitle(int price) {
+            return colorPrefix + "$" + price + " | " + displayLabel;
+        }
+
+        public static ShopItem bySlot(int slot) {
+            for (ShopItem item : values()) {
+                if (item.slot == slot) {
+                    return item;
+                }
+            }
+            return null;
+        }
+    }
+
+    public static boolean isShopEnabled(FileConfiguration cfg) {
+        return cfg == null || cfg.getBoolean("shop.enabled", true);
+    }
+
+    public static boolean showDisabledShopItems(FileConfiguration cfg) {
+        return cfg != null && cfg.getBoolean("shop.show-disabled-items", false);
+    }
+
+    public static boolean isShopItemEnabled(FileConfiguration cfg, String itemKey) {
+        if (cfg == null || itemKey == null || itemKey.isBlank()) {
+            return true;
+        }
+        return cfg.getBoolean("shop.items." + itemKey + ".enabled", true);
+    }
+
+    public static int shopItemPrice(FileConfiguration cfg, String itemKey, int defaultPrice) {
+        if (cfg == null || itemKey == null || itemKey.isBlank()) {
+            return Math.max(0, defaultPrice);
+        }
+        return Math.max(0, cfg.getInt("shop.items." + itemKey + ".price", defaultPrice));
+    }
+
+    public static int killReward(FileConfiguration cfg) {
+        if (cfg == null) {
+            return 35;
+        }
+        return Math.max(0, cfg.getInt("shop.kill-reward", 35));
+    }
+
+    private static FileConfiguration currentConfig() {
+        BlissMP plugin = BlissMP.getInstance();
+        return plugin != null ? plugin.getConfig() : null;
+    }
+
+    private static ItemStack defaultPlayerTracker() {
+        return named(new ItemStack(Material.COMPASS),
+                "<#5DF9CF>&lPlayer Tracker",
+                List.of("&7Right Click to select a player to track",
+                        "&8Lasts for 1 hours"));
+    }
+
+    private static ItemStack buildShopDisplay(ShopItem shopItem, int price) {
+        String title = shopItem.formattedTitle(price);
+        return switch (shopItem) {
+            case TOTEM_OF_UNDYING -> named(new ItemStack(Material.TOTEM_OF_UNDYING),
+                    title, List.of("", "&8&oDragon Games Only"));
+            case TURTLE_MASTER -> hideFlags(named(splash(PotionType.TURTLE_MASTER),
+                    title, null));
+            case COBWEBS -> named(new ItemStack(Material.COBWEB),
+                    title, List.of("&7Gives 64x Cobweb"));
+            case GOLDEN_APPLES -> named(new ItemStack(Material.GOLDEN_APPLE),
+                    title, List.of("&7Gives 64x Golden Apple"));
+            case STRENGTH_POTION -> hideFlags(named(splash(PotionType.STRENGTH),
+                    title, null));
+            case EXTRA_HEARTS -> {
+                Object templateHeart = Vars.getTemp("heart");
+                ItemStack base = templateHeart instanceof ItemStack h
+                        ? h.clone()
+                        : new ItemStack(Material.RED_DYE);
+                yield named(base, title, List.of("&7Gives 2x Extra Heart (+1 max heart each)"));
+            }
+            case TRADERS -> {
+                Object trader = Vars.getTemp("trader");
+                ItemStack base = trader instanceof ItemStack t
+                        ? t.clone()
+                        : new ItemStack(Material.PLAYER_HEAD);
+                yield named(base, title, List.of("&7Gives 2x Trader"));
+            }
+            case EXPERIENCE_BOTTLES -> named(new ItemStack(Material.EXPERIENCE_BOTTLE),
+                    title, List.of("&7Gives 128x Bottle o' Enchanting"));
+            case SPEED_POTION -> hideFlags(named(splash(PotionType.SWIFTNESS),
+                    title, null));
+            case ENCHANTED_GOLDEN_APPLE -> hideFlags(named(
+                    new ItemStack(Material.ENCHANTED_GOLDEN_APPLE),
+                    title, null));
+            case PLAYER_TRACKER -> {
+                Object tracker = Vars.getTemp("tracker");
+                if (!(tracker instanceof ItemStack)) {
+                    tracker = Vars.getTemp("player-tracker");
+                }
+                ItemStack base = tracker instanceof ItemStack t
+                        ? t.clone()
+                        : defaultPlayerTracker();
+                yield named(base, title, List.of("&7Right Click to track any online player"));
+            }
+            case FIRE_RESISTANCE -> hideFlags(named(splash(PotionType.FIRE_RESISTANCE),
+                    title, null));
+            case RESTOCK_SHULKER_BOX -> named(new ItemStack(Material.SHULKER_BOX),
+                    title, null);
+        };
+    }
+
+    private static ItemStack balanceIndicator(Player player, FileConfiguration cfg) {
+        int balance = pointsGet(player.getUniqueId());
+        int reward = killReward(cfg);
+        return named(new ItemStack(Material.EMERALD),
+                "&a&lYour Balance: &2$" + balance,
+                List.of(
+                        "&7Earn &e$" + reward + " &7per kill in Dragon Games",
+                        "&7(or the player's custom &f/worth &7bounty).",
+                        "&8Check anytime with &f/points check"));
+    }
+
     private void openShop(Player player) {
         if (!isTrue(Vars.get("DragonGames"))
                 || !isTrue(Vars.get("dragongames::" + player.getUniqueId()))) {
+            send(player, "&cYou can only open /shop while participating in an active Dragon Games event.");
+            return;
+        }
+        FileConfiguration cfg = currentConfig();
+        if (!isShopEnabled(cfg)) {
+            send(player, "&cThe Dragon Games shop is currently disabled in config.yml.");
             return;
         }
         Inventory shop = Bukkit.createInventory(null, 54, Text.mm("&7Shop"));
-        // Skript's `{_times}` was unset on the first pass, so slot0 never got
-        // the loop pane — it is overwritten explicitly below either way.
         ItemStack pane = named(new ItemStack(Material.GRAY_STAINED_GLASS_PANE),
                 "&7 ", null);
         ItemStack pane0 = named(new ItemStack(Material.GRAY_STAINED_GLASS_PANE),
@@ -323,46 +496,18 @@ public final class DragonGamesFeature implements Feature {
             shop.setItem(slot, pane.clone());
         }
         shop.setItem(0, pane0);
-        shop.setItem(11, named(new ItemStack(Material.TOTEM_OF_UNDYING),
-                "<#fc1100>$75 | Totem Of Undying",
-                List.of("", "&8&oDragon Games Only")));
-        shop.setItem(12, hideFlags(named(splash(PotionType.TURTLE_MASTER),
-                "&a$50 | Turtle Master", null)));
-        shop.setItem(13, named(new ItemStack(Material.COBWEB),
-                "&a$30 | Cobwebs", null));
-        shop.setItem(14, named(new ItemStack(Material.GOLDEN_APPLE),
-                "<#5DF9CF>15$ |64 Golden Apples", null));
-        shop.setItem(15, hideFlags(named(splash(PotionType.STRENGTH),
-                "&a$25 | Strength", null)));
-        ItemStack templateHeart = (ItemStack) Vars.getTemp("heart");
-        if (templateHeart != null) {
-            shop.setItem(20, named(templateHeart,
-                    "<#fc1100>$75 |2+ Hearts", null));
+        boolean showDisabled = showDisabledShopItems(cfg);
+        for (ShopItem shopItem : ShopItem.values()) {
+            if (isShopItemEnabled(cfg, shopItem.configKey())) {
+                int price = shopItemPrice(cfg, shopItem.configKey(), shopItem.defaultPrice());
+                shop.setItem(shopItem.slot(), buildShopDisplay(shopItem, price));
+            } else if (showDisabled) {
+                shop.setItem(shopItem.slot(), named(new ItemStack(Material.BARRIER),
+                        "&c✖ " + shopItem.displayLabel() + " &7(Disabled)",
+                        List.of("&7Disabled in config.yml")));
+            }
         }
-        // `{-trader}` — RecipesFeature stores it under the dash-less key
-        Object trader = Vars.getTemp("trader");
-        if (trader instanceof ItemStack traderItem) {
-            shop.setItem(22, named(traderItem,
-                    "&a$30 |2 Traders", List.of("")));
-        }
-        shop.setItem(23, named(new ItemStack(Material.EXPERIENCE_BOTTLE),
-                "<#5DF9CF>15$ |128 Experience Bottles", null));
-        shop.setItem(24, hideFlags(named(splash(PotionType.SWIFTNESS),
-                "&a$25 | Speed", null)));
-        shop.setItem(29, hideFlags(named(
-                new ItemStack(Material.ENCHANTED_GOLDEN_APPLE),
-                "<#fc1100>$75 | Enchanted Golden Apple", null)));
-        // `{-tracker}` is never set anywhere in the scripts → empty slot
-        Object tracker = Vars.getTemp("tracker");
-        if (tracker instanceof ItemStack trackerItem) {
-            shop.setItem(32, named(trackerItem,
-                    "<#5DF9CF>15$ | Player Tracker", null));
-        }
-        shop.setItem(33, hideFlags(named(
-                splash(PotionType.FIRE_RESISTANCE),
-                "&a$25 | Fire Resistance", null)));
-        shop.setItem(38, named(new ItemStack(Material.SHULKER_BOX),
-                "<#fc1100>$75 | Restock Shulker Box", null));
+        shop.setItem(49, balanceIndicator(player, cfg));
         OPEN_SHOP_GUIS.add(shop);
         player.openInventory(shop);
     }
@@ -903,13 +1048,29 @@ public final class DragonGamesFeature implements Feature {
             if (!top.equals(event.getClickedInventory())) {
                 return;
             }
-            ItemStack item = event.getCurrentItem();
-            String name = plainName(item);
-            if (item == null || item.getType().isAir()) {
+            ShopItem shopItem = ShopItem.bySlot(event.getRawSlot());
+            if (shopItem == null) {
                 return;
             }
+            FileConfiguration cfg = currentConfig();
+            if (!isShopEnabled(cfg)) {
+                send(player, "&cThe Dragon Games shop is currently disabled.");
+                player.closeInventory();
+                return;
+            }
+            if (!isShopItemEnabled(cfg, shopItem.configKey())) {
+                send(player, "&c" + shopItem.displayLabel() + " is currently disabled in config.yml.");
+                return;
+            }
+            int price = shopItemPrice(cfg, shopItem.configKey(), shopItem.defaultPrice());
             int balance = pointsGet(player.getUniqueId());
-            handlePurchase(player, balance, item, name);
+            if (balance < price) {
+                send(player, "&cInsufficient balance! You need &e$" + price
+                        + " &c(you have &2$" + balance + "&c).");
+                return;
+            }
+            handlePurchase(player, shopItem, price);
+            top.setItem(49, balanceIndicator(player, cfg));
         }
 
         @EventHandler
@@ -931,85 +1092,51 @@ public final class DragonGamesFeature implements Feature {
             hideTrackedBars(event.getPlayer());
         }
 
-        private void handlePurchase(Player player, int balance, ItemStack item,
-                                    String name) {
-            if (name.contains("$75 | Totem Of Undying") && balance > 74) {
-                give(player, new ItemStack(Material.TOTEM_OF_UNDYING));
-                pointsAdd(player.getUniqueId(), -75);
-                send(player, "&a✓ Purchased Totem Of Undying for &e$75!");
-            } else if (name.contains("$50 | Turtle Master") && balance > 49) {
-                give(player, splash(PotionType.TURTLE_MASTER));
-                pointsAdd(player.getUniqueId(), -50);
-                send(player, "&a✓ Purchased Turtle Master for &e$50!");
-            } else if (name.contains("$30 | Cobwebs") && balance > 29) {
-                give(player, new ItemStack(Material.COBWEB, 64));
-                pointsAdd(player.getUniqueId(), -30);
-                send(player, "&a✓ Purchased64 Cobwebs for &e$30!");
-            } else if (name.contains("15$ |64 Golden Apples")
-                    && balance > 14) {
-                give(player, new ItemStack(Material.GOLDEN_APPLE, 64));
-                pointsAdd(player.getUniqueId(), -15);
-                send(player, "&a✓ Purchased64 Golden Apples for &e$15!");
-            } else if (name.contains("$25 | Strength") && balance > 24) {
-                give(player, splash(PotionType.STRENGTH));
-                pointsAdd(player.getUniqueId(), -25);
-                send(player, "&a✓ Purchased Strength for &e$25!");
-            } else if (name.contains("$75 |2+ Hearts") && balance > 74) {
-                Object heartTemplate = Vars.getTemp("heart");
-                if (heartTemplate instanceof ItemStack heart) {
-                    ItemStack two = heart.clone();
-                    two.setAmount(2);
-                    give(player, two);
-                }
-                pointsAdd(player.getUniqueId(), -75);
-                send(player, "&a✓ Purchased2+ Hearts for &e$75!");
-            } else if (name.contains("$30 |2 Traders") && balance > 29) {
-                Object trader = Vars.getTemp("trader");
-                if (trader instanceof ItemStack traderItem) {
-                    for (int i = 0; i < 2; i++) {
-                        give(player, traderItem.clone());
+        private void handlePurchase(Player player, ShopItem shopItem, int price) {
+            switch (shopItem) {
+                case TOTEM_OF_UNDYING -> give(player, new ItemStack(Material.TOTEM_OF_UNDYING));
+                case TURTLE_MASTER -> give(player, splash(PotionType.TURTLE_MASTER));
+                case COBWEBS -> give(player, new ItemStack(Material.COBWEB, 64));
+                case GOLDEN_APPLES -> give(player, new ItemStack(Material.GOLDEN_APPLE, 64));
+                case STRENGTH_POTION -> give(player, splash(PotionType.STRENGTH));
+                case EXTRA_HEARTS -> {
+                    Object heartTemplate = Vars.getTemp("heart");
+                    if (heartTemplate instanceof ItemStack heart) {
+                        ItemStack two = heart.clone();
+                        two.setAmount(2);
+                        give(player, two);
                     }
                 }
-                pointsAdd(player.getUniqueId(), -30);
-                send(player, "&a✓ Purchased2 Traders for &e$30!");
-            } else if (name.contains("15$ |128 Experience Bottles")
-                    && balance > 14) {
-                give(player, new ItemStack(Material.EXPERIENCE_BOTTLE, 64));
-                give(player, new ItemStack(Material.EXPERIENCE_BOTTLE, 64));
-                pointsAdd(player.getUniqueId(), -15);
-                send(player, "&a✓ Purchased128 Experience Bottles "
-                        + "for &e$15!");
-            } else if (name.contains("$25 | Speed") && balance > 24) {
-                give(player, splash(PotionType.SWIFTNESS));
-                pointsAdd(player.getUniqueId(), -25);
-                send(player, "&a✓ Purchased Speed for &e$25!");
-            } else if (name.contains("$75 | Enchanted Golden Apple")
-                    && balance > 74) {
-                give(player, new ItemStack(
-                        Material.ENCHANTED_GOLDEN_APPLE));
-                pointsAdd(player.getUniqueId(), -75);
-                send(player, "&a✓ Purchased Enchanted Golden Apple "
-                        + "for &e$75!");
-            } else if (name.contains("15$ | Player Tracker")
-                    && balance > 14) {
-                Object tracker = Vars.getTemp("player-tracker");
-                if (tracker instanceof ItemStack trackerItem) {
-                    give(player, trackerItem.clone());
+                case TRADERS -> {
+                    Object trader = Vars.getTemp("trader");
+                    if (trader instanceof ItemStack traderItem) {
+                        for (int i = 0; i < 2; i++) {
+                            give(player, traderItem.clone());
+                        }
+                    }
                 }
-                pointsAdd(player.getUniqueId(), -15);
-                send(player, "&a✓ Purchased Player Tracker for &e$15!");
-            } else if (name.contains("$25 | Fire Resistance")
-                    && balance > 24) {
-                give(player, splash(PotionType.FIRE_RESISTANCE));
-                pointsAdd(player.getUniqueId(), -25);
-                send(player, "&a✓ Purchased Fire Resistance for &e$25!");
-            } else if (name.contains("$75 | Restock Shulker Box")
-                    && balance > 74) {
-                give(player, new ItemStack(Material.SHULKER_BOX));
-                pointsAdd(player.getUniqueId(), -75);
-                send(player, "&a✓ Purchased Restock Shulker Box "
-                        + "for &e$75!");
+                case EXPERIENCE_BOTTLES -> {
+                    give(player, new ItemStack(Material.EXPERIENCE_BOTTLE, 64));
+                    give(player, new ItemStack(Material.EXPERIENCE_BOTTLE, 64));
+                }
+                case SPEED_POTION -> give(player, splash(PotionType.SWIFTNESS));
+                case ENCHANTED_GOLDEN_APPLE -> give(player,
+                        new ItemStack(Material.ENCHANTED_GOLDEN_APPLE));
+                case PLAYER_TRACKER -> {
+                    Object tracker = Vars.getTemp("player-tracker");
+                    if (!(tracker instanceof ItemStack)) {
+                        tracker = Vars.getTemp("tracker");
+                    }
+                    ItemStack toGive = tracker instanceof ItemStack trackerItem
+                            ? trackerItem.clone()
+                            : defaultPlayerTracker();
+                    give(player, toGive);
+                }
+                case FIRE_RESISTANCE -> give(player, splash(PotionType.FIRE_RESISTANCE));
+                case RESTOCK_SHULKER_BOX -> give(player, new ItemStack(Material.SHULKER_BOX));
             }
+            pointsAdd(player.getUniqueId(), -price);
+            send(player, "&a✓ Purchased " + shopItem.displayLabel() + " for &e$" + price + "!");
         }
 
         private void give(Player player, ItemStack item) {
@@ -1152,12 +1279,16 @@ public final class DragonGamesFeature implements Feature {
                 victim.setWorldBorder(victim.getWorld().getWorldBorder());
                 Object worth = Vars.get("worth::" + victim.getUniqueId());
                 if (worth instanceof Number value) {
-                    pointsAdd(attacker.getUniqueId(), value.intValue());
+                    int bounty = value.intValue();
+                    pointsAdd(attacker.getUniqueId(), bounty);
                     Vars.delete("worth::" + victim.getUniqueId());
-                } else {
-                    pointsAdd(attacker.getUniqueId(), 35);
                     send(attacker, "&c🗡 You killed " + victim.getName()
-                            + " and gained &e$35!");
+                            + " and gained &e$" + bounty + "!");
+                } else {
+                    int reward = killReward(currentConfig());
+                    pointsAdd(attacker.getUniqueId(), reward);
+                    send(attacker, "&c🗡 You killed " + victim.getName()
+                            + " and gained &e$" + reward + "!");
                 }
             } else {
                 Vars.delete("dragongames::" + victim.getUniqueId());

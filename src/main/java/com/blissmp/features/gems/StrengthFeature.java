@@ -273,8 +273,9 @@ public final class StrengthFeature implements Feature {
             return false;
         }
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
-        String taggedUuid = pdc.get(BOUNTY_OWNER_UUID,
-                PersistentDataType.STRING);
+        String taggedUuid = pdc.has(BOUNTY_OWNER_UUID, PersistentDataType.STRING)
+                ? pdc.get(BOUNTY_OWNER_UUID, PersistentDataType.STRING)
+                : null;
         if (taggedUuid != null) {
             return taggedUuid.equalsIgnoreCase(
                     target.getUniqueId().toString());

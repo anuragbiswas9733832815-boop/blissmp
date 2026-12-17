@@ -216,6 +216,12 @@ commands:
     aliases:
       - blissrecipe
       - brecipe
+  itemrecipe:
+    description: Open the interactive Bliss item recipes GUI showing all craftable items and their status.
+    usage: /itemrecipe [item]
+    aliases:
+      - itemrecipes
+      - blissrecipes
   bliss:
     description: Main Bliss administration command.
     usage: /bliss <subcommand>

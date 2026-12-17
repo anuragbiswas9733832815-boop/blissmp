@@ -182,3 +182,74 @@ progression:
         trader: "on"
         repair: "on"
         restoration: "on"
+
+# ==============================================================================
+# Dragon Games Shop (/shop)
+# ==============================================================================
+# Enable or disable the entire /shop or individual items, and customize their
+# point ($) prices and kill reward. Edit this file and run /bliss reload to
+# apply changes live without restarting the server.
+# Setting enabled: false hides the item from /shop AND blocks purchases of it.
+shop:
+  enabled: true
+  # When true, disabled items appear as locked red barriers instead of empty panes.
+  show-disabled-items: false
+  # Default points ($) awarded when killing another Dragon Games participant
+  # (overridden if an admin sets a custom bounty via /worth <player> <amount>).
+  kill-reward: 35
+  items:
+    totem_of_undying:
+      enabled: true
+      price: 75
+    turtle_master:
+      enabled: true
+      price: 50
+    cobwebs:
+      enabled: true
+      price: 30
+    golden_apples:
+      enabled: true
+      price: 15
+    strength_potion:
+      enabled: true
+      price: 25
+    extra_hearts:
+      enabled: true
+      price: 75
+    traders:
+      enabled: true
+      price: 30
+    experience_bottles:
+      enabled: true
+      price: 15
+    speed_potion:
+      enabled: true
+      price: 25
+    enchanted_golden_apple:
+      enabled: true
+      price: 75
+    player_tracker:
+      enabled: true
+      price: 15
+    fire_resistance:
+      enabled: true
+      price: 25
+    restock_shulker_box:
+      enabled: true
+      price: 75
+
+# ==============================================================================
+# Bliss Point Orb (/bliss point activate|deactivate|status)
+# ==============================================================================
+# Controls the floating launch orb above the Restoration Pedestal (/pedestal set).
+# Jumping underneath the orb launches players high into the sky into a safe glide.
+bliss-point:
+  # Set to true only if your server uses the custom Bliss resource pack containing
+  # the "skyboxes:sky_2" item model. When false, renders a glowing Nether Star
+  # display + particle core so it is always visible on vanilla clients.
+  use-resource-pack-model: false
+  # Horizontal jump-trigger radius (in blocks) underneath the orb.
+  detection-radius: 2.5
+  # Height (in blocks) players are launched upward when jumping under the orb.
+  launch-height: 250.0
+

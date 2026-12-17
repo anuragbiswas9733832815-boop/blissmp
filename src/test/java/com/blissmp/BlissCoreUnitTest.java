@@ -1131,4 +1131,210 @@ class BlissCoreUnitTest {
                 && blissCmdSrc.contains("Bliss.isOpOrAdmin(sender)"),
                 "BlissCommands must support /bliss revive, /bliss prog, and unified OP checks");
     }
+
+    @Test
+    void lostSoulsPdcReaderHandlesNonStringTagTypesSafely() throws Exception {
+        org.bukkit.NamespacedKey intKey = new org.bukkit.NamespacedKey("blissmp", "energy");
+        org.bukkit.NamespacedKey strKey = new org.bukkit.NamespacedKey("blissmp", "soul_tracker");
+        org.bukkit.NamespacedKey exoticKey = new org.bukkit.NamespacedKey("other", "soul_blob");
+
+        // Simulates Paper 1.21.11 strict PDC: calling get() with mismatched type throws IAE.
+        org.bukkit.persistence.PersistentDataContainer pdc =
+                (org.bukkit.persistence.PersistentDataContainer) java.lang.reflect.Proxy.newProxyInstance(
+                        org.bukkit.persistence.PersistentDataContainer.class.getClassLoader(),
+                        new Class<?>[]{org.bukkit.persistence.PersistentDataContainer.class},
+                        (proxy, method, args) -> {
+                            String m = method.getName();
+                            if ("has".equals(m) && args.length == 2) {
+                                Object k = args[0];
+                                Object t = args[1];
+                                if (intKey.equals(k)) {
+                                    return t == org.bukkit.persistence.PersistentDataType.INTEGER;
+                                }
+                                if (strKey.equals(k)) {
+                                    return t == org.bukkit.persistence.PersistentDataType.STRING;
+                                }
+                                return false;
+                            }
+                            if ("get".equals(m) && args.length == 2) {
+                                Object k = args[0];
+                                Object t = args[1];
+                                if (intKey.equals(k)) {
+                                    if (t == org.bukkit.persistence.PersistentDataType.INTEGER) {
+                                        return 5;
+                                    }
+                                    throw new IllegalArgumentException(
+                                            "The found tag instance (IntTag) cannot store " + t);
+                                }
+                                if (strKey.equals(k)) {
+                                    if (t == org.bukkit.persistence.PersistentDataType.STRING) {
+                                        return "DukeDennis";
+                                    }
+                                    throw new IllegalArgumentException(
+                                            "The found tag instance (StringTag) cannot store " + t);
+                                }
+                                if (exoticKey.equals(k)) {
+                                    throw new IllegalArgumentException(
+                                            "The found tag instance (CompoundTag) cannot store " + t);
+                                }
+                                return null;
+                            }
+                            return null;
+                        });
+
+        assertEquals("5", com.blissmp.features.dev.LostSoulsFeature.safePdcValueText(pdc, intKey));
+        assertEquals("DukeDennis",
+                com.blissmp.features.dev.LostSoulsFeature.safePdcValueText(pdc, strKey));
+        assertNull(com.blissmp.features.dev.LostSoulsFeature.safePdcValueText(pdc, exoticKey));
+        assertNull(com.blissmp.features.dev.LostSoulsFeature.safePdcValueText(null, intKey));
+
+        // Verify EnergyBottleFeature and LostSoulsFeature guard PDC reads with has(...)
+        String bottleSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/EnergyBottleFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(bottleSrc.contains("container.has(namespacedKey, PersistentDataType.INTEGER)")
+                && bottleSrc.contains("container.has(namespacedKey, PersistentDataType.DOUBLE)")
+                && bottleSrc.contains("container.has(namespacedKey, PersistentDataType.STRING)"));
+    }
+
+    @Test
+    void shopConfigControlsEnabledItemsPricesAndKillReward() throws Exception {
+        String rawCfg = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/config.yml"),
+                StandardCharsets.UTF_8);
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.loadFromString(rawCfg);
+
+        assertTrue(com.blissmp.features.events.DragonGamesFeature.isShopEnabled(cfg));
+        assertFalse(com.blissmp.features.events.DragonGamesFeature.showDisabledShopItems(cfg));
+        assertEquals(35, com.blissmp.features.events.DragonGamesFeature.killReward(cfg));
+
+        Set<Integer> seenSlots = new HashSet<>();
+        for (var item : com.blissmp.features.events.DragonGamesFeature.ShopItem.values()) {
+            assertTrue(seenSlots.add(item.slot()), "Duplicate shop slot for " + item.name());
+            assertEquals(item, com.blissmp.features.events.DragonGamesFeature.ShopItem.bySlot(item.slot()));
+            assertTrue(cfg.isConfigurationSection("shop.items." + item.configKey()),
+                    "config.yml must contain shop.items." + item.configKey());
+            assertTrue(com.blissmp.features.events.DragonGamesFeature.isShopItemEnabled(
+                    cfg, item.configKey()));
+            assertEquals(item.defaultPrice(),
+                    com.blissmp.features.events.DragonGamesFeature.shopItemPrice(
+                            cfg, item.configKey(), item.defaultPrice()));
+        }
+
+        // Dynamic overrides behave as expected
+        cfg.set("shop.items.totem_of_undying.enabled", false);
+        cfg.set("shop.items.golden_apples.price", 99);
+        cfg.set("shop.kill-reward", 50);
+        cfg.set("shop.show-disabled-items", true);
+        assertFalse(com.blissmp.features.events.DragonGamesFeature.isShopItemEnabled(
+                cfg, "totem_of_undying"));
+        assertTrue(com.blissmp.features.events.DragonGamesFeature.isShopItemEnabled(
+                cfg, "golden_apples"));
+        assertEquals(99, com.blissmp.features.events.DragonGamesFeature.shopItemPrice(
+                cfg, "golden_apples", 15));
+        assertEquals(50, com.blissmp.features.events.DragonGamesFeature.killReward(cfg));
+        assertTrue(com.blissmp.features.events.DragonGamesFeature.showDisabledShopItems(cfg));
+
+        cfg.set("shop.enabled", false);
+        assertFalse(com.blissmp.features.events.DragonGamesFeature.isShopEnabled(cfg));
+    }
+
+    @Test
+    void blissPointConfigAndListenersStayWired() throws Exception {
+        String rawCfg = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/config.yml"),
+                StandardCharsets.UTF_8);
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.loadFromString(rawCfg);
+
+        assertFalse(com.blissmp.features.BlissOrbSystem.useResourcePackModel(cfg));
+        assertEquals(2.5d, com.blissmp.features.BlissOrbSystem.detectionRadius(cfg), 1e-9);
+        assertEquals(250.0d, com.blissmp.features.BlissOrbSystem.launchHeight(cfg), 1e-9);
+
+        cfg.set("bliss-point.use-resource-pack-model", true);
+        cfg.set("bliss-point.detection-radius", 4.0d);
+        cfg.set("bliss-point.launch-height", 180.0d);
+        assertTrue(com.blissmp.features.BlissOrbSystem.useResourcePackModel(cfg));
+        assertEquals(4.0d, com.blissmp.features.BlissOrbSystem.detectionRadius(cfg), 1e-9);
+        assertEquals(180.0d, com.blissmp.features.BlissOrbSystem.launchHeight(cfg), 1e-9);
+
+        UUID id = UUID.randomUUID();
+        org.bukkit.entity.Player mockPlayer = (org.bukkit.entity.Player)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        org.bukkit.entity.Player.class.getClassLoader(),
+                        new Class<?>[]{org.bukkit.entity.Player.class},
+                        (proxy, method, args) -> "getUniqueId".equals(method.getName()) ? id : null);
+        assertFalse(com.blissmp.features.BlissOrbSystem.isGliding(mockPlayer));
+        assertFalse(com.blissmp.features.BlissOrbSystem.hasNoFallDamage(mockPlayer));
+        Vars.setTemp("BlissPointGliding::" + id, true);
+        assertTrue(com.blissmp.features.BlissOrbSystem.isGliding(mockPlayer));
+        assertTrue(com.blissmp.features.BlissOrbSystem.hasNoFallDamage(mockPlayer));
+
+        String orbSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/BlissOrbSystem.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(orbSrc.contains("run summon minecraft:item_display"),
+                "BlissOrbSystem must spawn ItemDisplay natively via Paper API");
+        assertTrue(orbSrc.contains("world.spawn(orbLoc, ItemDisplay.class"));
+
+        String coreSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/BlissCoreFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(coreSrc.contains("EntityToggleGlideEvent")
+                && coreSrc.contains("BlissOrbSystem.isGliding(p)")
+                && coreSrc.contains("DamageCause.FALL")
+                && coreSrc.contains("BlissOrbSystem.hasNoFallDamage(p)"),
+                "BlissCoreFeature must keep Bliss Point gliders gliding and protect from fall damage");
+    }
+
+    @Test
+    void itemRecipeCatalogAndCommandRegistrationAreValid() throws Exception {
+        String rawYml = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/plugin.yml"),
+                StandardCharsets.UTF_8);
+        YamlConfiguration yml = new YamlConfiguration();
+        yml.loadFromString(rawYml);
+        assertTrue(yml.isConfigurationSection("commands.itemrecipe"),
+                "plugin.yml must register /itemrecipe");
+        assertNull(yml.getString("commands.itemrecipe.permission"),
+                "/itemrecipe must be accessible to all players without op permission");
+        assertTrue(yml.getStringList("commands.itemrecipe.aliases").contains("itemrecipes"));
+        assertTrue(yml.getStringList("commands.itemrecipe.aliases").contains("blissrecipes"));
+
+        var values = com.blissmp.features.RecipesFeature.RecipeCatalog.values();
+        assertEquals(6, values.length);
+        Set<Integer> usedSlots = new HashSet<>();
+        for (var entry : values) {
+            assertTrue(entry.itemSlot() >= 0 && entry.itemSlot() < 54);
+            assertTrue(entry.statusSlot() >= 0 && entry.statusSlot() < 54);
+            assertTrue(usedSlots.add(entry.itemSlot()), "Duplicate itemSlot for " + entry);
+            assertTrue(usedSlots.add(entry.statusSlot()), "Duplicate statusSlot for " + entry);
+            assertEquals(entry,
+                    com.blissmp.features.RecipesFeature.RecipeCatalog.byOverviewSlot(entry.itemSlot()));
+            assertEquals(entry,
+                    com.blissmp.features.RecipesFeature.RecipeCatalog.byOverviewSlot(entry.statusSlot()));
+            if (!entry.alwaysEnabled()) {
+                assertNotNull(entry.toggleTarget());
+                assertEquals(entry.toggleTarget(),
+                        com.blissmp.features.RecipesFeature.parseTarget(entry.toggleTarget()));
+            }
+        }
+
+        assertEquals(com.blissmp.features.RecipesFeature.RecipeCatalog.GEM_FRAGMENT,
+                com.blissmp.features.RecipesFeature.RecipeCatalog.parse("gemfrag"));
+        assertEquals(com.blissmp.features.RecipesFeature.RecipeCatalog.RESTORATION_CORE,
+                com.blissmp.features.RecipesFeature.RecipeCatalog.parse("core"));
+        assertEquals(com.blissmp.features.RecipesFeature.RecipeCatalog.UPGRADER,
+                com.blissmp.features.RecipesFeature.RecipeCatalog.parse("upgrader"));
+        assertEquals(com.blissmp.features.RecipesFeature.RecipeCatalog.TRADER,
+                com.blissmp.features.RecipesFeature.RecipeCatalog.parse("trader"));
+        assertEquals(com.blissmp.features.RecipesFeature.RecipeCatalog.REPAIR_KIT,
+                com.blissmp.features.RecipesFeature.RecipeCatalog.parse("repairkit"));
+        assertEquals(com.blissmp.features.RecipesFeature.RecipeCatalog.RESTORATION_ITEM,
+                com.blissmp.features.RecipesFeature.RecipeCatalog.parse("restoration"));
+        assertTrue(com.blissmp.features.RecipesFeature.RecipeCatalog.GEM_FRAGMENT.alwaysEnabled());
+        assertTrue(com.blissmp.features.RecipesFeature.RecipeCatalog.RESTORATION_CORE.alwaysEnabled());
+        assertFalse(com.blissmp.features.RecipesFeature.RecipeCatalog.UPGRADER.alwaysEnabled());
+    }
 }

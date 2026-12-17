@@ -19,7 +19,9 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityInteractEvent;
+import org.bukkit.event.entity.EntityToggleGlideEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
@@ -356,6 +358,24 @@ public final class BlissCoreFeature implements Feature {
         @EventHandler(priority = EventPriority.NORMAL)
         public void onJump(PlayerJumpEvent event) {
             BlissOrbSystem.onJump(event.getPlayer());
+        }
+
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onToggleGlide(EntityToggleGlideEvent event) {
+            if (event.getEntity() instanceof Player p
+                    && !event.isGliding()
+                    && BlissOrbSystem.isGliding(p)) {
+                event.setCancelled(true);
+            }
+        }
+
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onBlissOrbFallDamage(EntityDamageEvent event) {
+            if (event.getCause() == EntityDamageEvent.DamageCause.FALL
+                    && event.getEntity() instanceof Player p
+                    && BlissOrbSystem.hasNoFallDamage(p)) {
+                event.setCancelled(true);
+            }
         }
 
         // ---- deaths ---------------------------------------------------

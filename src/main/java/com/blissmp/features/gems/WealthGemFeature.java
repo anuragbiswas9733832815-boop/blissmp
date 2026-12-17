@@ -974,7 +974,9 @@ public class WealthGemFeature implements Feature {
         if (item == null || !item.hasItemMeta()) return null;
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return null;
-        return meta.getPersistentDataContainer().get(key, PersistentDataType.STRING);
+        var pdc = meta.getPersistentDataContainer();
+        if (!pdc.has(key, PersistentDataType.STRING)) return null;
+        return pdc.get(key, PersistentDataType.STRING);
     }
 
     static void pdcSet(ItemStack item, NamespacedKey key, String value) {

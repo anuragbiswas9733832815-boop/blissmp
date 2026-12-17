@@ -152,12 +152,17 @@ public final class EnergyBottleFeature implements Feature {
             return null;
         }
         var container = meta.getPersistentDataContainer();
-        Integer intValue = container.get(pdcKey(key), PersistentDataType.INTEGER);
-        if (intValue != null) {
-            return intValue.doubleValue();
+        org.bukkit.NamespacedKey namespacedKey = pdcKey(key);
+        if (container.has(namespacedKey, PersistentDataType.INTEGER)) {
+            Integer intValue = container.get(namespacedKey, PersistentDataType.INTEGER);
+            if (intValue != null) {
+                return intValue.doubleValue();
+            }
         }
-        Double doubleValue = container.get(pdcKey(key), PersistentDataType.DOUBLE);
-        return doubleValue;
+        if (container.has(namespacedKey, PersistentDataType.DOUBLE)) {
+            return container.get(namespacedKey, PersistentDataType.DOUBLE);
+        }
+        return null;
     }
 
     static void setString(ItemStack item, String key, String value) {
@@ -175,8 +180,12 @@ public final class EnergyBottleFeature implements Feature {
         if (meta == null) {
             return null;
         }
-        return meta.getPersistentDataContainer().get(pdcKey(key),
-                PersistentDataType.STRING);
+        var container = meta.getPersistentDataContainer();
+        org.bukkit.NamespacedKey namespacedKey = pdcKey(key);
+        if (!container.has(namespacedKey, PersistentDataType.STRING)) {
+            return null;
+        }
+        return container.get(namespacedKey, PersistentDataType.STRING);
     }
 
     // ------------------------------------------------------------------
