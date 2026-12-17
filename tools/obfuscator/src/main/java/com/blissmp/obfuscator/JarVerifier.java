@@ -5,7 +5,7 @@ import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.ClassRemapper;
-import org.objectweb.asm.commons.SimpleRemapper;
+import org.objectweb.asm.commons.Remapper;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldNode;
@@ -18,7 +18,6 @@ import org.objectweb.asm.tree.analysis.BasicVerifier;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
-import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.Set;
@@ -157,8 +156,7 @@ final class JarVerifier {
             }
         }
         ClassWriter cw = new ClassWriter(0);
-        ClassRemapper remapper = new ClassRemapper(
-                cw, new SimpleRemapper(Opcodes.ASM9, Collections.emptyMap()));
+        ClassRemapper remapper = new ClassRemapper(cw, new Remapper() {});
         new ClassReader(rawBytes).accept(remapper, 0);
         if (cw.toByteArray().length == 0) {
             throw new IllegalStateException("ASM ClassRemapper produced empty output for " + cn.name);
