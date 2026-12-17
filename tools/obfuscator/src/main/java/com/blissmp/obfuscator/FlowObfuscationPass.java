@@ -11,7 +11,9 @@ import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
@@ -36,14 +38,17 @@ final class FlowObfuscationPass {
         if ((cn.access & (Opcodes.ACC_INTERFACE | Opcodes.ACC_ANNOTATION | Opcodes.ACC_MODULE)) != 0) {
             return;
         }
-        String saltField = null;
+        List<MethodNode> eligible = new ArrayList<>();
         for (MethodNode mn : cn.methods) {
-            if (!isEligible(mn, skipMethodName)) {
-                continue;
+            if (isEligible(mn, skipMethodName)) {
+                eligible.add(mn);
             }
-            if (saltField == null) {
-                saltField = injectSaltField(cn, rng);
-            }
+        }
+        if (eligible.isEmpty()) {
+            return;
+        }
+        String saltField = injectSaltField(cn, rng);
+        for (MethodNode mn : eligible) {
             injectOpaqueGuard(cn.name, saltField, mn, rng);
             stats.incOpaquePredicatesInjected();
         }
