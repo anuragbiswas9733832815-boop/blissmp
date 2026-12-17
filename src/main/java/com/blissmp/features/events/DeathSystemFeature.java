@@ -3,6 +3,8 @@ package com.blissmp.features.events;
 import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.features.BlissGemOps;
+import com.blissmp.features.EnergyBottleFeature;
+import com.blissmp.hooks.ActionBars;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
@@ -11,35 +13,46 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.SkullMeta;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Conversion of {@code Events and Lore/death_system.sk} — the three death
- * handlers: killer/victim gem energy exchange, the shattered advancement
- * check, and the skull/lightning/wither-sound flourish.
+ * Conversion of {@code Events and Lore/death_system.sk} — player death gem
+ * energy exchange, gem preservation, shattered advancement check, and
+ * skull/lightning/wither-sound flourish.
  *
- * <p>Faithful quirks: {@code {NoGem::…}} on either side aborts the exchange;
- * the attacker's inventory is scanned item-by-item <b>without</b> an
- * {@code IsGem} filter (non-gems report energy 0 and still run the
- * {@code ≤ 10} branch); {@code {_ve}} is the last gem of the victim and — per
- * Skript's unset-comparison rules — an unset {@code {_ve}} satisfies
- * {@code is not 0}; gems are stripped from the drops, a tier-2 gem drops an
- * upgrader unless the victim carried a VowGem, and the give-back loop hands
- * the gems back one per tick with the final energy value (vow victims get
- * the VowGem instead). The second handler's 2-second inventory scan runs on
- * the (already emptied) inventory exactly as in the script.</p>
+ * <p>Guarantees on every non-cancelled player death:</p>
+ * <ul>
+ *   <li>Every gem carried by the victim (inventory, offhand, armor, cursor, or
+ *       drops) is stripped from {@code event.getDrops()} and preserved via
+ *       Paper's {@link PlayerDeathEvent#getItemsToKeep()} plus a non-duplicating
+ *       respawn/join recovery guard (or updated in-place when
+ *       {@code keepInventory} is enabled).</li>
+ *   <li>Each standard energy gem loses at most {@code 1} energy (down to
+ *       {@code 0}), never corrupted by empty/non-gem slots or attacker energy.
+ *       Gold Gems and Fire Binding Vow gems never lose energy or drop
+ *       upgraders.</li>
+ *   <li>At most {@code 1} energy transfer happens per death: a PvP killer with
+ *       a standard gem at energy {@code 1..9} gains {@code +1} energy (including
+ *       {@code 9 -> 10}) with {@code 0} bottles dropped; otherwise (maxed
+ *       {@code 10}, broken {@code 0}, no standard gem, {@code NoGem::}, self-kill,
+ *       or PvE death) exactly {@code 1} properly tagged energy bottle drops —
+ *       never multiple bottles for multiple gems.</li>
+ * </ul>
  */
 public final class DeathSystemFeature implements Feature {
 
@@ -69,10 +82,123 @@ public final class DeathSystemFeature implements Feature {
     }
 
     // ------------------------------------------------------------------
-    // shared helpers
+    // Pure decision helpers (package/public static for headless JUnit 5)
     // ------------------------------------------------------------------
 
-    private static String gemLabel(String gem) {
+    /** Outcome of the single energy exchange allowed per player death. */
+    public enum ExchangeType {
+        /** Victim lost no energy (or victim had {@code NoGem::}): no gain, no bottle. */
+        NONE,
+        /** Attacker's standard gem at {@code targetGemIndex} upgrades to {@code newEnergy}. */
+        GAIN_ENERGY,
+        /** Drop exactly one 60-minute energy bottle at the victim's death location. */
+        DROP_SINGLE_BOTTLE
+    }
+
+    /** Deterministic result of resolving killer/victim death energy exchange. */
+    public record AttackerExchange(ExchangeType type, int targetGemIndex, int newEnergy) {
+        public static final AttackerExchange NONE =
+                new AttackerExchange(ExchangeType.NONE, -1, -1);
+        public static final AttackerExchange DROP_SINGLE_BOTTLE =
+                new AttackerExchange(ExchangeType.DROP_SINGLE_BOTTLE, -1, -1);
+    }
+
+    /**
+     * Computes a victim standard gem's post-death energy (always decreases by 1,
+     * clamped to {@code 0..10}; unchanged when protected by Vow).
+     */
+    public static int nextVictimEnergy(int currentEnergy, boolean isVow) {
+        int clamped = Math.max(0, Math.min(Bliss.MAX_ENERGY, currentEnergy));
+        if (isVow) {
+            return clamped;
+        }
+        return Math.max(0, clamped - 1);
+    }
+
+    /**
+     * Resolves the single killer/victim energy exchange for a player death.
+     *
+     * <p>Conserves energy strictly: at most one attacker gem gains {@code +1}
+     * (when its energy is in {@code 1..9}, upgrading up to {@code 10}) with
+     * {@code 0} bottles dropped; otherwise if the victim actually lost energy,
+     * exactly {@code 1} energy bottle drops.</p>
+     */
+    public static AttackerExchange resolveAttackerExchange(
+            boolean victimLostEnergy,
+            boolean isPvpKill,
+            boolean attackerNoGem,
+            boolean victimNoGem,
+            List<Integer> attackerStandardGemEnergies) {
+        if (!victimLostEnergy || victimNoGem) {
+            return AttackerExchange.NONE;
+        }
+        if (isPvpKill && !attackerNoGem && attackerStandardGemEnergies != null) {
+            for (int i = 0; i < attackerStandardGemEnergies.size(); i++) {
+                Integer energy = attackerStandardGemEnergies.get(i);
+                if (energy != null && energy >= 1 && energy < Bliss.MAX_ENERGY) {
+                    return new AttackerExchange(ExchangeType.GAIN_ENERGY, i, energy + 1);
+                }
+            }
+        }
+        return AttackerExchange.DROP_SINGLE_BOTTLE;
+    }
+
+    /**
+     * Multiset subtraction {@code expected - present} used by the respawn/join
+     * recovery guard so missing gems are restored without ever duplicating gems
+     * already preserved by Paper's {@code event.getItemsToKeep()}.
+     */
+    public static List<String> computeMissingGemIdentities(
+            List<String> expectedIdentities,
+            List<String> presentIdentities) {
+        List<String> remaining = new ArrayList<>();
+        if (presentIdentities != null) {
+            remaining.addAll(presentIdentities);
+        }
+        List<String> missing = new ArrayList<>();
+        if (expectedIdentities == null) {
+            return missing;
+        }
+        for (String expected : expectedIdentities) {
+            if (!remaining.remove(expected)) {
+                missing.add(expected);
+            }
+        }
+        return missing;
+    }
+
+    /**
+     * Returns whether a victim's gem should drop a Tier-2 Upgrader on death.
+     * Only standard Tier-2 gems drop upgraders, and only when not Vow-protected
+     * and {@code keepInventory} is {@code false}.
+     */
+    static boolean shouldDropUpgrader(ItemStack item, boolean hasVow, boolean keepInventory) {
+        return !keepInventory
+                && !hasVow
+                && Bliss.isStandardEnergyGem(item)
+                && Bliss.getTier(item) == 2;
+    }
+
+    /** Stable identity string for matching gems across death and respawn. */
+    static String gemIdentity(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return "";
+        }
+        if (Bliss.isGoldGem(item)) {
+            return "gold";
+        }
+        String gem = Bliss.getGem(item);
+        if (gem != null && !gem.isEmpty()) {
+            return gem;
+        }
+        return item.getType().name();
+    }
+
+    // ------------------------------------------------------------------
+    // shared display/drop helpers
+    // ------------------------------------------------------------------
+
+    static String gemLabel(String gem) {
         if (gem == null) {
             return null;
         }
@@ -89,8 +215,8 @@ public final class DeathSystemFeature implements Feature {
         };
     }
 
-    /** The {@code {_energymsg}} ladder (energy → status line). */
-    private static String energyMsg(int energy) {
+    /** The {@code {_energymsg}} ladder (energy -> status line). */
+    static String energyMsg(int energy) {
         return switch (energy) {
             case 10 -> "<##57FFC7>Pristine &f+ <##96FFD9>5";
             case 9 -> "<##57FFC7>Pristine &f+ <##96FFD9>4";
@@ -107,244 +233,327 @@ public final class DeathSystemFeature implements Feature {
         };
     }
 
-    /** {@code drop {-energyitem::victim::60} at victim}. */
+    /** Drops a single 60-minute PDC-tagged energy bottle at the victim's location. */
     private static void dropEnergyBottle(Player victim) {
-        Object bottle = Vars.getTemp(
-                "energyitem::" + victim.getUniqueId() + "::60");
-        if (!(bottle instanceof ItemStack)) {
-            bottle = Vars.getTemp("energyitem::none::60");
-        }
-        if (bottle instanceof ItemStack item) {
-            victim.getWorld().dropItemNaturally(victim.getLocation(), item.clone());
-        }
+        ItemStack bottle = EnergyBottleFeature.createEnergyBottle(victim.getName(), 60);
+        bottle.setAmount(1);
+        victim.getWorld().dropItemNaturally(victim.getLocation(), bottle);
     }
 
-    /** Skript {@code is not 0 or 10} — energy outside {0, 10}. */
-    private static boolean notZeroOrTen(int energy) {
-        return energy != 0 && energy != 10;
-    }
+    /** Captures where a victim's gem came from so {@code keepInventory} can update it in place. */
+    private record CapturedGem(int inventorySlot, boolean fromCursor, ItemStack item) { }
 
     // ------------------------------------------------------------------
-    // listener — three `on death of player` handlers
+    // listener — death handling, respawn recovery, shattered, flourish
     // ------------------------------------------------------------------
 
     private final class DeathListener implements Listener {
 
-        // ---- handler 1: gem energy exchange + drops --------------------
+        // ---- handler 1: gem preservation + energy exchange -------------
 
-        @EventHandler
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
         public void onDeath(PlayerDeathEvent event) {
             Player victim = event.getEntity();
             Player attacker = victim.getKiller();
-            String victimId = victim.getUniqueId().toString();
-            Integer[] energyBox = new Integer[1]; // Skript's single {_energy} local
+            UUID victimUuid = victim.getUniqueId();
+            String victimId = victimUuid.toString();
+            boolean keepInventory = event.getKeepInventory();
+            boolean victimNoGem = Vars.isSet("NoGem::" + victimId);
 
-            if (attacker != null) {
-                if (Vars.isSet("NoGem::" + victimId)
-                        || Vars.isSet("NoGem::" + attacker.getUniqueId())) {
-                    return; // stop
+            // Phase 1: Capture EVERY gem the victim carries (inventory, offhand,
+            // armor, cursor) and strip ALL gems from event.getDrops() so none can
+            // ever fall on the ground or disappear.
+            List<CapturedGem> capturedGems = new ArrayList<>();
+            List<String> capturedIdentities = new ArrayList<>();
+            PlayerInventory victimInv = victim.getInventory();
+            ItemStack[] victimContents = victimInv.getContents();
+            for (int slot = 0; slot < victimContents.length; slot++) {
+                ItemStack item = victimContents[slot];
+                if (item != null && !item.getType().isAir() && Bliss.isGem(item)) {
+                    capturedGems.add(new CapturedGem(slot, false, item.clone()));
+                    capturedIdentities.add(gemIdentity(item));
                 }
-                String gem = null;   // {_gem} — last attacker gem name
-                Integer ve = null;   // {_ve} — last victim gem energy (persists)
-                // {_energy} is one local for the whole trigger (see energyBox)
-                for (ItemStack item : attacker.getInventory().getContents()) {
-                    if (item == null || item.getType().isAir()) {
-                        continue;
+            }
+            ItemStack cursor = victim.getItemOnCursor();
+            if (cursor != null && !cursor.getType().isAir() && Bliss.isGem(cursor)) {
+                capturedGems.add(new CapturedGem(-1, true, cursor.clone()));
+                capturedIdentities.add(gemIdentity(cursor));
+            }
+
+            List<ItemStack> strippedDropGems = new ArrayList<>();
+            Iterator<ItemStack> dropIt = event.getDrops().iterator();
+            while (dropIt.hasNext()) {
+                ItemStack drop = dropIt.next();
+                if (drop != null && !drop.getType().isAir() && Bliss.isGem(drop)) {
+                    strippedDropGems.add(drop.clone());
+                    dropIt.remove();
+                }
+            }
+
+            // Reconcile any gem that appeared ONLY in event.getDrops() (e.g. a
+            // cursor item already moved into drops) without double-counting gems
+            // already captured from the victim's inventory/cursor.
+            List<String> unmatchedCaptured = new ArrayList<>(capturedIdentities);
+            for (ItemStack dropGem : strippedDropGems) {
+                String id = gemIdentity(dropGem);
+                if (!unmatchedCaptured.remove(id)) {
+                    capturedGems.add(new CapturedGem(-1, false, dropGem));
+                }
+            }
+
+            boolean hasVow = false;
+            for (CapturedGem cg : capturedGems) {
+                if ("VowGem".equals(Bliss.getGem(cg.item()))) {
+                    hasVow = true;
+                    break;
+                }
+            }
+
+            // Phase 2: Transform each captured victim gem independently (no shared
+            // energyBox, no AIR corruption, Gold/Vow exempt from energy/upgrader loss).
+            boolean victimLostEnergy = false;
+            List<CapturedGem> returnedEntries = new ArrayList<>(capturedGems.size());
+
+            for (CapturedGem cg : capturedGems) {
+                ItemStack gemItem = cg.item();
+                String gemName = Bliss.getGem(gemItem);
+
+                if ("VowGem".equals(gemName)) {
+                    Object vowTemplate = Vars.getTemp("Bliss.Fire.Vow");
+                    ItemStack returned = (vowTemplate instanceof ItemStack t)
+                            ? t.clone() : gemItem.clone();
+                    returned.setAmount(1);
+                    returnedEntries.add(new CapturedGem(cg.inventorySlot(), cg.fromCursor(), returned));
+                    continue;
+                }
+
+                if (Bliss.isGoldGem(gemItem)) {
+                    ItemStack returned = gemItem.clone();
+                    returned.setAmount(1);
+                    returnedEntries.add(new CapturedGem(cg.inventorySlot(), cg.fromCursor(), returned));
+                    continue;
+                }
+
+                if (Bliss.isStandardEnergyGem(gemItem)) {
+                    if (shouldDropUpgrader(gemItem, hasVow, keepInventory)) {
+                        Object upgrader = Vars.getTemp("upgrader");
+                        if (upgrader instanceof ItemStack u) {
+                            ItemStack upDrop = u.clone();
+                            upDrop.setAmount(1);
+                            event.getDrops().add(upDrop);
+                        }
                     }
-                    String label = gemLabel(Bliss.getGem(item));
-                    if (label != null) {
-                        gem = label;
+
+                    Integer rawEnergy = Bliss.getEnergy(gemItem);
+                    int currentEnergy;
+                    if (rawEnergy != null) {
+                        currentEnergy = Math.max(0, Math.min(Bliss.MAX_ENERGY, rawEnergy));
+                    } else {
+                        currentEnergy = Math.max(0, Math.min(Bliss.MAX_ENERGY,
+                                (int) Math.round(Vars.getDouble("Energy::" + victimId, 5))));
                     }
-                    Integer energy = Bliss.getEnergy(item);
-                    if (energy == null || energy > 10) {
-                        continue; // `add 0` no-op
+
+                    int newEnergy = victimNoGem
+                            ? currentEnergy
+                            : nextVictimEnergy(currentEnergy, hasVow);
+
+                    if (!victimNoGem && !hasVow && newEnergy < currentEnergy) {
+                        victimLostEnergy = true;
+                        Vars.set("Energy::" + victimId, newEnergy);
+                        Text.send(victim, "<##B8FFFB>You lost &cenergy<##B8FFFB>, your gem is now at "
+                                + energyMsg(newEnergy));
+                    } else if (!victimNoGem && !hasVow && currentEnergy == 0) {
+                        Vars.set("Energy::" + victimId, 0);
                     }
-                    int e = energy;
-                    for (ItemStack vItem : victim.getInventory().getContents()) {
-                        if (vItem != null && Bliss.isGem(vItem)) {
-                            ve = Bliss.getEnergy(vItem);
-                            // Skript: unset {_ve} satisfies `is not 0`
-                            boolean veNotZero = ve == null || ve != 0;
-                            if (notZeroOrTen(e) && veNotZero) {
-                                e++;
+
+                    int currentTier = Bliss.getTier(gemItem);
+                    int targetTier = (keepInventory || hasVow) ? currentTier : 1;
+                    ItemStack template = Bliss.gemTemplate(gemName, targetTier, newEnergy);
+                    ItemStack returned = template != null ? template : gemItem.clone();
+                    returned.setAmount(1);
+                    returnedEntries.add(new CapturedGem(cg.inventorySlot(), cg.fromCursor(), returned));
+                    continue;
+                }
+
+                // Any other unrecognized gem matching Bliss.isGem: preserve intact.
+                ItemStack fallback = gemItem.clone();
+                fallback.setAmount(1);
+                returnedEntries.add(new CapturedGem(cg.inventorySlot(), cg.fromCursor(), fallback));
+            }
+
+            // Victim had no gems at all: preserve stored Energy:: decrement without
+            // granting free killer energy or dropping free energy bottles.
+            if (capturedGems.isEmpty() && !victimNoGem && !hasVow) {
+                Object stored = Vars.get("Energy::" + victimId);
+                if (stored instanceof Number n) {
+                    int energy = Math.max(0, Math.min(Bliss.MAX_ENERGY, n.intValue() - 1));
+                    Vars.set("Energy::" + victimId, energy);
+                    Text.send(victim, "<##B8FFFB>You lost &cenergy<##B8FFFB>, your N/A <##B8FFFB>gem is now at "
+                            + energyMsg(energy));
+                }
+            }
+
+            // Phase 3: Resolve the SINGLE killer/victim energy exchange (at most
+            // +1 attacker energy OR 1 energy bottle drop — never 9 bottles).
+            boolean isPvpKill = attacker != null && !attacker.equals(victim);
+            boolean attackerNoGem = isPvpKill && Vars.isSet("NoGem::" + attacker.getUniqueId());
+
+            List<Integer> attackerGemSlots = new ArrayList<>();
+            List<Integer> attackerGemEnergies = new ArrayList<>();
+            ItemStack[] attackerContents = isPvpKill
+                    ? attacker.getInventory().getContents() : null;
+            if (attackerContents != null) {
+                for (int slot = 0; slot < attackerContents.length; slot++) {
+                    ItemStack item = attackerContents[slot];
+                    if (Bliss.isStandardEnergyGem(item)) {
+                        Integer e = Bliss.getEnergy(item);
+                        if (e != null && e >= 0 && e <= Bliss.MAX_ENERGY) {
+                            attackerGemSlots.add(slot);
+                            attackerGemEnergies.add(e);
+                        }
+                    }
+                }
+            }
+
+            AttackerExchange exchange = resolveAttackerExchange(
+                    victimLostEnergy, isPvpKill, attackerNoGem, victimNoGem, attackerGemEnergies);
+
+            if (exchange.type() == ExchangeType.GAIN_ENERGY && attacker != null && attackerContents != null) {
+                int targetSlot = attackerGemSlots.get(exchange.targetGemIndex());
+                ItemStack targetGem = attackerContents[targetSlot];
+                String gemName = Bliss.getGem(targetGem);
+                int tier = Bliss.getTier(targetGem);
+                int newEnergy = exchange.newEnergy();
+                ItemStack upgraded = Bliss.gemTemplate(gemName, tier, newEnergy);
+                if (upgraded != null) {
+                    attacker.getInventory().setItem(targetSlot, upgraded);
+                } else {
+                    Bliss.setEnergy(attacker, newEnergy);
+                }
+                Vars.set("Energy::" + attacker.getUniqueId(), newEnergy);
+                ActionBars.refreshPlayer(attacker);
+                if (newEnergy >= Bliss.MAX_ENERGY) {
+                    BlissGemOps.advance(attacker, "bliss/overflowing");
+                }
+                String label = gemLabel(gemName);
+                Text.send(attacker, "<##B8FFFB>You &agained <##B8FFFB>energy, your "
+                        + (label == null ? "" : label)
+                        + " <##B8FFFB>gem is now at " + energyMsg(newEnergy));
+            } else if (exchange.type() == ExchangeType.DROP_SINGLE_BOTTLE) {
+                dropEnergyBottle(victim);
+            }
+
+            // Phase 4: Bulletproof gem restoration.
+            if (!returnedEntries.isEmpty()) {
+                if (keepInventory) {
+                    for (CapturedGem entry : returnedEntries) {
+                        if (entry.inventorySlot() >= 0) {
+                            victimInv.setItem(entry.inventorySlot(), entry.item().clone());
+                        } else if (entry.fromCursor()) {
+                            victim.setItemOnCursor(entry.item().clone());
+                        } else {
+                            Map<Integer, ItemStack> overflow = victimInv.addItem(entry.item().clone());
+                            for (ItemStack rem : overflow.values()) {
+                                victim.getWorld().dropItemNaturally(victim.getLocation(), rem);
                             }
                         }
                     }
-                    energyBox[0] = e; // last attacker-branch value persists
-                    String msg = energyMsg(e);
-                    if (notZeroOrTen(e)) {
-                        boolean veNotZero = ve == null || ve != 0;
-                        if (veNotZero) {
-                            Text.send(attacker, "<##B8FFFB>You &agained <##B8FFFB>energy, your "
-                                    + (gem == null ? "" : gem)
-                                    + " <##B8FFFB>gem is now at " + msg);
-                            Bliss.setEnergy(attacker, e);
-                        }
-                    } else if (e == 10 || e == 0) {
-                        boolean veNotZero = ve == null || ve != 0;
-                        if (veNotZero) {
-                            dropEnergyBottle(victim);
-                        }
-                    }
-                }
-            } else {
-                // no player attacker: energy bottles for gem drops
-                for (ItemStack drop : new ArrayList<>(event.getDrops())) {
-                    if (drop != null && Bliss.isGem(drop)) {
-                        Integer energy = Bliss.getEnergy(drop);
-                        if (energy != null && energy != 0) {
-                            dropEnergyBottle(victim);
-                        }
-                    }
-                }
-            }
-
-            // victim's gems (from the inventory)
-            List<ItemStack> gems = new ArrayList<>();
-            for (ItemStack item : victim.getInventory().getContents()) {
-                if (item != null && Bliss.isGem(item)) {
-                    gems.add(item);
-                }
-            }
-            boolean vow = false;
-            for (ItemStack gemItem : gems) {
-                if ("VowGem".equals(Bliss.getGem(gemItem))) {
-                    vow = true;
-                }
-            }
-
-            // strip gems from the drops (+ upgrader / energy loss)
-            for (ItemStack drop : new ArrayList<>(event.getDrops())) {
-                if (drop == null) {
-                    continue;
-                }
-                if (Bliss.isGem(drop)) {
-                    event.getDrops().remove(drop); // first occurrence
-                    if (Bliss.getTier(drop) == 2 && !vow) {
-                        Object upgrader = Vars.getTemp("upgrader");
-                        if (upgrader instanceof ItemStack u) {
-                            event.getDrops().add(u.clone());
-                        }
-                    }
-                }
-                Integer energy = Bliss.getEnergy(drop);
-                if (energy != null && energy != 0 && !vow) {
-                    int e = energy - 1;
-                    String msg = energyMsg(e);
-                    if (e >= 0) {
-                        Text.send(victim, "<##B8FFFB>You lost &cenergy<##B8FFFB>, your gem is now at " + msg);
-                        Vars.set("Energy::" + victimId, e);
-                        energyBox[0] = e;
-                    }
-                } else if (energy != null && energy == 0) {
-                    energyBox[0] = 0;
-                }
-            }
-
-            if (gems.isEmpty()) {
-                if (!vow) {
-                    Object stored = Vars.get("Energy::" + victimId);
-                    Integer energy = stored instanceof Number n ? n.intValue() : null;
-                    if (energy != null) {
-                        energy = Math.max(0, energy - 1);
-                        Vars.set("Energy::" + victimId, energy);
-                        String msg = energyMsg(energy);
-                        Text.send(victim, "<##B8FFFB>You lost &cenergy<##B8FFFB>, your N/A <##B8FFFB>gem is now at " + msg);
-                    } else {
-                        // Skript: remove from unset fails → ladder falls to N/A
-                        Text.send(victim, "<##B8FFFB>You lost &cenergy<##B8FFFB>, your N/A <##B8FFFB>gem is now at N/A");
-                    }
-                }
-            }
-
-            // give-back loop: build returned gems, deliver on respawn if dead (Paper wipes dead inv on respawn)
-            final Integer giveEnergy = energyBox[0];
-            final boolean isVow = vow;
-            List<ItemStack> toReturn = new ArrayList<>();
-            for (ItemStack gemItem : gems) {
-                if (!isVow) {
-                    String gem = Bliss.getGem(gemItem);
-                    String energyPart = giveEnergy == null ? ""
-                            : String.valueOf(giveEnergy);
-                    Object template = gem != null
-                            ? Vars.getTemp("gem::" + gem + "::1::" + energyPart) : null;
-                    if (template instanceof ItemStack t) {
-                        toReturn.add(t.clone());
-                    } else if (Bliss.isMythical(gemItem) || Bliss.isGem(gemItem)) {
-                        // Preserve mythical/gold gems that have no gem::<name>::1::<energy> template
-                        toReturn.add(gemItem.clone());
-                    }
+                    ActionBars.refreshPlayer(victim);
                 } else {
-                    Object vowItem = Vars.getTemp("Bliss.Fire.Vow");
-                    if (vowItem instanceof ItemStack t) {
-                        toReturn.add(t.clone());
-                    } else {
-                        toReturn.add(gemItem.clone());
+                    List<ItemStack> recoverySnapshot = new ArrayList<>(returnedEntries.size());
+                    for (CapturedGem entry : returnedEntries) {
+                        ItemStack kept = entry.item().clone();
+                        event.getItemsToKeep().add(kept);
+                        recoverySnapshot.add(kept.clone());
                     }
+                    pendingRespawnGems.put(victimUuid, recoverySnapshot);
                 }
-            }
-            if (!toReturn.isEmpty() && !event.getKeepInventory()) {
-                pendingRespawnGems.put(victim.getUniqueId(), toReturn);
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (victim.isOnline() && !victim.isDead()) {
-                        deliverPendingGems(victim);
-                    }
-                }, 1L);
             }
         }
 
-        private void deliverPendingGems(Player player) {
-            List<ItemStack> items = pendingRespawnGems.remove(player.getUniqueId());
-            if (items == null || items.isEmpty()) {
+        /**
+         * Verifies that every expected gem is present in the live respawned
+         * player's inventory and restores ONLY any missing gem(s) (e.g. if
+         * another plugin cleared {@code event.getItemsToKeep()}). Never removes
+         * the recovery entry while the player is offline or still dead.
+         */
+        private void verifyAndRestorePendingGems(UUID playerId) {
+            List<ItemStack> expected = pendingRespawnGems.get(playerId);
+            if (expected == null || expected.isEmpty()) {
+                pendingRespawnGems.remove(playerId);
                 return;
             }
-            for (int i = 0; i < items.size(); i++) {
-                ItemStack stack = items.get(i);
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (player.isOnline() && !player.isDead()) {
-                        Map<Integer, ItemStack> overflow = player.getInventory().addItem(stack.clone());
+            Player live = Bukkit.getPlayer(playerId);
+            if (live == null || !live.isOnline() || live.isDead()) {
+                return;
+            }
+
+            List<String> presentIds = new ArrayList<>();
+            for (ItemStack item : live.getInventory().getContents()) {
+                if (item != null && !item.getType().isAir() && Bliss.isGem(item)) {
+                    presentIds.add(gemIdentity(item));
+                }
+            }
+            ItemStack cursor = live.getItemOnCursor();
+            if (cursor != null && !cursor.getType().isAir() && Bliss.isGem(cursor)) {
+                presentIds.add(gemIdentity(cursor));
+            }
+
+            List<String> expectedIds = new ArrayList<>(expected.size());
+            for (ItemStack item : expected) {
+                expectedIds.add(gemIdentity(item));
+            }
+            List<String> missingIds = computeMissingGemIdentities(expectedIds, presentIds);
+
+            if (!missingIds.isEmpty()) {
+                List<String> toDeliverIds = new ArrayList<>(missingIds);
+                for (ItemStack item : expected) {
+                    if (toDeliverIds.remove(gemIdentity(item))) {
+                        Map<Integer, ItemStack> overflow = live.getInventory().addItem(item.clone());
                         for (ItemStack rem : overflow.values()) {
-                            player.getWorld().dropItemNaturally(player.getLocation(), rem);
+                            live.getWorld().dropItemNaturally(live.getLocation(), rem);
                         }
                     }
-                }, i + 1L);
+                }
+                ActionBars.refreshPlayer(live);
             }
+
+            pendingRespawnGems.remove(playerId);
         }
 
-        @EventHandler
+        @EventHandler(priority = EventPriority.HIGH)
         public void onRespawn(PlayerRespawnEvent event) {
-            Player player = event.getPlayer();
-            if (pendingRespawnGems.containsKey(player.getUniqueId())) {
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (player.isOnline() && !player.isDead()) {
-                        deliverPendingGems(player);
-                    }
-                }, 1L);
+            UUID uuid = event.getPlayer().getUniqueId();
+            if (pendingRespawnGems.containsKey(uuid)) {
+                Bukkit.getScheduler().runTaskLater(plugin,
+                        () -> verifyAndRestorePendingGems(uuid), 1L);
             }
         }
 
-        @EventHandler
+        @EventHandler(priority = EventPriority.LOWEST)
         public void onJoin(PlayerJoinEvent event) {
             Player player = event.getPlayer();
-            if (pendingRespawnGems.containsKey(player.getUniqueId()) && !player.isDead()) {
-                deliverPendingGems(player);
+            UUID uuid = player.getUniqueId();
+            if (pendingRespawnGems.containsKey(uuid) && !player.isDead()) {
+                verifyAndRestorePendingGems(uuid);
             }
         }
 
         // ---- handler 2: shattered advancement (2 seconds later) --------
 
-        @EventHandler
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
         public void onDeathShattered(PlayerDeathEvent event) {
-            Player victim = event.getEntity();
+            UUID victimId = event.getEntity().getUniqueId();
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!victim.isOnline()) {
+                Player online = Bukkit.getPlayer(victimId);
+                if (online == null || !online.isOnline()) {
                     return;
                 }
-                for (ItemStack item : victim.getInventory().getContents()) {
-                    if (item != null && Bliss.isGem(item)) {
+                for (ItemStack item : online.getInventory().getContents()) {
+                    if (Bliss.isStandardEnergyGem(item)) {
                         Integer energy = Bliss.getEnergy(item);
                         if (energy != null && energy == 0) {
-                            BlissGemOps.advance(victim, "bliss/shattered");
+                            BlissGemOps.advance(online, "bliss/shattered");
                             break;
                         }
                     }
@@ -354,10 +563,13 @@ public final class DeathSystemFeature implements Feature {
 
         // ---- handler 3: skull drop, lightning, wither sound ------------
 
-        @EventHandler
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
         public void onDeathFlourish(PlayerDeathEvent event) {
             Player victim = event.getEntity();
             Location loc = victim.getLocation();
+            if (loc.getWorld() == null) {
+                return;
+            }
 
             ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
             var profile = Bukkit.createProfile(victim.getUniqueId(), victim.getName());
@@ -366,9 +578,9 @@ public final class DeathSystemFeature implements Feature {
                 meta.setPlayerProfile(profile);
                 skull.setItemMeta(meta);
             }
-            victim.getWorld().dropItemNaturally(loc, skull);
+            loc.getWorld().dropItemNaturally(loc, skull);
 
-            victim.getWorld().strikeLightningEffect(loc);
+            loc.getWorld().strikeLightningEffect(loc);
 
             var sound = net.kyori.adventure.sound.Sound.sound(
                     net.kyori.adventure.key.Key.key("entity.wither.spawn"),

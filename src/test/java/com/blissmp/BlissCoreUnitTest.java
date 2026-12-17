@@ -1337,4 +1337,152 @@ class BlissCoreUnitTest {
         assertTrue(com.blissmp.features.RecipesFeature.RecipeCatalog.RESTORATION_CORE.alwaysEnabled());
         assertFalse(com.blissmp.features.RecipesFeature.RecipeCatalog.UPGRADER.alwaysEnabled());
     }
+
+    @Test
+    void deathSystemEnergyExchangeConservesEnergyAndFixesAllEdgeCases() {
+        // Victim loses at most 1 energy per death (never all 9/10), clamped to 0..10
+        assertEquals(9, com.blissmp.features.events.DeathSystemFeature.nextVictimEnergy(10, false));
+        assertEquals(8, com.blissmp.features.events.DeathSystemFeature.nextVictimEnergy(9, false));
+        assertEquals(4, com.blissmp.features.events.DeathSystemFeature.nextVictimEnergy(5, false));
+        assertEquals(0, com.blissmp.features.events.DeathSystemFeature.nextVictimEnergy(1, false));
+        assertEquals(0, com.blissmp.features.events.DeathSystemFeature.nextVictimEnergy(0, false));
+        assertEquals(9, com.blissmp.features.events.DeathSystemFeature.nextVictimEnergy(99, false));
+        assertEquals(0, com.blissmp.features.events.DeathSystemFeature.nextVictimEnergy(-3, false));
+        // Vow protects victim from losing energy
+        assertEquals(10, com.blissmp.features.events.DeathSystemFeature.nextVictimEnergy(10, true));
+        assertEquals(5, com.blissmp.features.events.DeathSystemFeature.nextVictimEnergy(5, true));
+        assertEquals(1, com.blissmp.features.events.DeathSystemFeature.nextVictimEnergy(1, true));
+
+        // Normal PvP kill: attacker at energy 5 upgrades to 6, 0 bottles dropped
+        var gain5 = com.blissmp.features.events.DeathSystemFeature.resolveAttackerExchange(
+                true, true, false, false, List.of(5));
+        assertEquals(com.blissmp.features.events.DeathSystemFeature.ExchangeType.GAIN_ENERGY, gain5.type());
+        assertEquals(0, gain5.targetGemIndex());
+        assertEquals(6, gain5.newEnergy());
+
+        // Regression test: attacker at energy 9 must upgrade to 10 (NOT drop a bottle)
+        var gain9 = com.blissmp.features.events.DeathSystemFeature.resolveAttackerExchange(
+                true, true, false, false, List.of(9));
+        assertEquals(com.blissmp.features.events.DeathSystemFeature.ExchangeType.GAIN_ENERGY, gain9.type());
+        assertEquals(0, gain9.targetGemIndex());
+        assertEquals(10, gain9.newEnergy());
+
+        // Attacker with 9 maxed gems (MultipleGems): drops EXACTLY 1 bottle, never 9
+        var maxed9 = com.blissmp.features.events.DeathSystemFeature.resolveAttackerExchange(
+                true, true, false, false, List.of(10, 10, 10, 10, 10, 10, 10, 10, 10));
+        assertEquals(com.blissmp.features.events.DeathSystemFeature.ExchangeType.DROP_SINGLE_BOTTLE,
+                maxed9.type());
+
+        // Attacker with mixed gems [10, 7, 10]: upgrades the non-maxed gem at index 1 to 8
+        var mixed = com.blissmp.features.events.DeathSystemFeature.resolveAttackerExchange(
+                true, true, false, false, List.of(10, 7, 10));
+        assertEquals(com.blissmp.features.events.DeathSystemFeature.ExchangeType.GAIN_ENERGY, mixed.type());
+        assertEquals(1, mixed.targetGemIndex());
+        assertEquals(8, mixed.newEnergy());
+
+        // Attacker with broken gem (0), no gem ([]), or NoGem:: -> single bottle drops
+        assertEquals(com.blissmp.features.events.DeathSystemFeature.ExchangeType.DROP_SINGLE_BOTTLE,
+                com.blissmp.features.events.DeathSystemFeature.resolveAttackerExchange(
+                        true, true, false, false, List.of(0)).type());
+        assertEquals(com.blissmp.features.events.DeathSystemFeature.ExchangeType.DROP_SINGLE_BOTTLE,
+                com.blissmp.features.events.DeathSystemFeature.resolveAttackerExchange(
+                        true, true, false, false, List.of()).type());
+        assertEquals(com.blissmp.features.events.DeathSystemFeature.ExchangeType.DROP_SINGLE_BOTTLE,
+                com.blissmp.features.events.DeathSystemFeature.resolveAttackerExchange(
+                        true, true, true, false, List.of(5)).type());
+
+        // PvE / self-kill when victim lost energy -> single bottle drops
+        assertEquals(com.blissmp.features.events.DeathSystemFeature.ExchangeType.DROP_SINGLE_BOTTLE,
+                com.blissmp.features.events.DeathSystemFeature.resolveAttackerExchange(
+                        true, false, false, false, List.of(5)).type());
+
+        // Victim lost no energy (gemless, broken gem, VowGem, Gold Gem) or victim NoGem -> NONE
+        assertEquals(com.blissmp.features.events.DeathSystemFeature.ExchangeType.NONE,
+                com.blissmp.features.events.DeathSystemFeature.resolveAttackerExchange(
+                        false, true, false, false, List.of(5)).type());
+        assertEquals(com.blissmp.features.events.DeathSystemFeature.ExchangeType.NONE,
+                com.blissmp.features.events.DeathSystemFeature.resolveAttackerExchange(
+                        false, true, false, false, List.of(10)).type());
+        assertEquals(com.blissmp.features.events.DeathSystemFeature.ExchangeType.NONE,
+                com.blissmp.features.events.DeathSystemFeature.resolveAttackerExchange(
+                        true, true, false, true, List.of(5)).type());
+    }
+
+    @Test
+    void deathSystemMissingGemRecoveryIsIdempotentAndNeverDupes() {
+        // Paper's itemsToKeep already preserved the gem -> nothing missing, 0 dupes
+        assertTrue(com.blissmp.features.events.DeathSystemFeature.computeMissingGemIdentities(
+                List.of("strength"), List.of("strength")).isEmpty());
+
+        // Third-party plugin wiped itemsToKeep -> missing gem detected and restored
+        assertEquals(List.of("strength"),
+                com.blissmp.features.events.DeathSystemFeature.computeMissingGemIdentities(
+                        List.of("strength"), List.of()));
+
+        // Multiset exact difference for duplicate gem types
+        assertEquals(List.of("fire"),
+                com.blissmp.features.events.DeathSystemFeature.computeMissingGemIdentities(
+                        List.of("fire", "fire"), List.of("fire")));
+
+        // Order-independent exact match
+        assertTrue(com.blissmp.features.events.DeathSystemFeature.computeMissingGemIdentities(
+                List.of("fire", "speed"), List.of("speed", "fire")).isEmpty());
+
+        // Preserves special gem identities (gold, VowGem)
+        assertEquals(List.of("VowGem"),
+                com.blissmp.features.events.DeathSystemFeature.computeMissingGemIdentities(
+                        List.of("gold", "VowGem"), List.of("gold")));
+    }
+
+    @Test
+    void blissPlainLoreEnergyFallbackParsesAllEnergyLevels() {
+        assertEquals(10, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f(Pristine + 5)"))));
+        assertEquals(9, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f(Pristine + 4)"))));
+        assertEquals(8, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f(Pristine + 3)"))));
+        assertEquals(7, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f(Pristine + 2)"))));
+        assertEquals(6, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f(Pristine + 1)"))));
+        assertEquals(5, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f(Pristine)"))));
+        assertEquals(4, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f(Scratched)"))));
+        assertEquals(3, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f(Cracked)"))));
+        assertEquals(2, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f(Damaged)"))));
+        assertEquals(1, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f(Ruined)"))));
+        assertEquals(0, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f&lᴜsᴇʟᴇss"))));
+        assertEquals(10, com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&f(Awakened)"))));
+        assertNull(com.blissmp.utils.Bliss.parseEnergyFromPlainLore(
+                List.of(Text.parse("&7Just a regular item"))));
+    }
+
+    @Test
+    void deathSystemSourceHardeningInvariants() throws Exception {
+        String src = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/events/DeathSystemFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(src.contains("@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)"),
+                "onDeath must run at HIGH priority and ignore cancelled death events");
+        assertTrue(src.contains("event.getItemsToKeep().add("),
+                "DeathSystemFeature must preserve gems via Paper's event.getItemsToKeep()");
+        assertTrue(src.contains("victim.getItemOnCursor()"),
+                "DeathSystemFeature must capture gems held on the cursor at death");
+        assertTrue(src.contains("EnergyBottleFeature.createEnergyBottle(victim.getName(), 60)"),
+                "DeathSystemFeature must drop PDC-tagged energy bottles via EnergyBottleFeature");
+        assertTrue(src.contains("Bliss.isStandardEnergyGem("),
+                "DeathSystemFeature must restrict energy exchange to standard gems");
+        assertTrue(src.contains("@EventHandler(priority = EventPriority.LOWEST)")
+                        && src.contains("public void onJoin(PlayerJoinEvent event)"),
+                "onJoin recovery must run at LOWEST priority before ProgFeature.onJoin");
+        assertTrue(src.contains("if (live == null || !live.isOnline() || live.isDead())"),
+                "Recovery must verify live online non-dead player before clearing pendingRespawnGems");
+    }
 }

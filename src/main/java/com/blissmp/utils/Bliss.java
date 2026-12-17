@@ -125,6 +125,24 @@ public final class Bliss {
         if (s.contains(Text.canonicalNeedle("<##A01FFF>&lᴀsᴛʀᴀ"))) {
             return "astra";
         }
+        // Fallback when display name matches isGem() small-caps keywords but hex/formatting changed
+        if (s.contains("ғɪʀᴇ")) {
+            if (loreContainsMeta(meta, "&f&lʏᴏᴜ ꜰᴇᴇʟ ᴛʜᴇ ᴀɪʀ ɢᴇᴛᴛɪɴɢ")) {
+                return "VowGem";
+            }
+            if (s.contains("ɢᴇᴍ")) {
+                return "fire";
+            }
+        }
+        if (s.contains("ɢᴇᴍ")) {
+            if (s.contains("ғʟᴜx")) return "flux";
+            if (s.contains("sᴛʀᴇɴɢᴛʜ")) return "strength";
+            if (s.contains("ʟɪғᴇ")) return "life";
+            if (s.contains("sᴘᴇᴇᴅ")) return "speed";
+            if (s.contains("ᴘᴜғғ")) return "puff";
+            if (s.contains("ᴡᴇᴀʟᴛʜ")) return "wealth";
+            if (s.contains("ᴀsᴛʀᴀ")) return "astra";
+        }
         return "";
     }
 
@@ -324,7 +342,60 @@ public final class Bliss {
         if (isGoldLore(lines)) {
             return 10;
         }
+        // Fallback for gems whose lore formatting changed slightly (e.g. NMS round-trip
+        // or updated color codes) — strictly gated on isGem(item) so non-gems never match.
+        if (isGem(item)) {
+            return parseEnergyFromPlainLore(loreOf(item));
+        }
         return null;
+    }
+
+    /**
+     * Parses energy 0..10 from plain-text gem lore lines (used as a safe fallback
+     * for verified gems if legacy color serialization differs slightly).
+     */
+    public static Integer parseEnergyFromPlainLore(List<Component> lore) {
+        if (lore == null || lore.isEmpty()) {
+            return null;
+        }
+        for (Component line : lore) {
+            if (line == null) {
+                continue;
+            }
+            String plain = Text.plain(line);
+            if (plain.isEmpty()) {
+                continue;
+            }
+            if (plain.contains("(Pristine + 5)")) return 10;
+            if (plain.contains("(Pristine + 4)")) return 9;
+            if (plain.contains("(Pristine + 3)")) return 8;
+            if (plain.contains("(Pristine + 2)")) return 7;
+            if (plain.contains("(Pristine + 1)")) return 6;
+            if (plain.contains("(Pristine)")) return 5;
+            if (plain.contains("(Scratched)")) return 4;
+            if (plain.contains("(Cracked)")) return 3;
+            if (plain.contains("(Damaged)")) return 2;
+            if (plain.contains("(Ruined)") || plain.contains("(\"Ruined\")")) return 1;
+            if (plain.contains("ᴜsᴇʟᴇss")) return 0;
+            if (plain.contains("(Awakened)")) return 10;
+        }
+        return null;
+    }
+
+    /**
+     * Returns {@code true} iff {@code item} is one of the 8 standard energy-bearing
+     * Bliss gems (fire, flux, strength, life, speed, puff, wealth, astra) — excluding
+     * Gold Gems, Mythical Gems, and Fire Binding Vow gems.
+     */
+    public static boolean isStandardEnergyGem(ItemStack item) {
+        if (item == null || item.getType().isAir() || !isGem(item)) {
+            return false;
+        }
+        if (isGoldGem(item) || isMythical(item)) {
+            return false;
+        }
+        String gem = getGem(item);
+        return gem != null && !gem.isEmpty() && !"VowGem".equals(gem);
     }
 
     /** Skript: {@code actualGem(i)}. */
