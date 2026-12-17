@@ -93,7 +93,7 @@ jobs:
           PY
 
           cat build/obfuscator/obfuscation-report.txt
-          SUMMARY=$(grep -E '^(Classes processed|Strings encrypted|String concat sites|Numbers obfuscated|Opaque predicates|Debug metadata|Verified @EventHandlers|Verified classes)' build/obfuscator/obfuscation-report.txt | tr '\n' ';' | sed 's/  */ /g')
+          SUMMARY=$(grep -E '^(Classes Processed|StringConcat Desugared|Strings Encrypted|Constants Obfuscated|Opaque Flow Guards|Debug Items Stripped|Bytecode Verification|Elapsed Time)' build/obfuscator/obfuscation-report.txt | sed 's/  */ /g' | paste -sd ' | ' -)
           echo "::notice::Obfuscation report: $SUMMARY"
           java -jar "$TOOL_JAR" --help | head -n 5
           unzip -p "$OBF_JAR" plugin.yml | head -n 10

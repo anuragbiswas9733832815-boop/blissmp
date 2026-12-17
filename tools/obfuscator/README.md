@@ -15,7 +15,7 @@ A multi-stage **Paper 1.21 / Java 21** bytecode obfuscator built directly into t
    - Rewrites Java 9–21 `invokedynamic` string concatenation recipes (`"points::" + uuid`) into `StringBuilder` chains before encryption so zero string fragments leak in `BootstrapMethods`.
 
 3. **Per-Class Multi-Key UTF-16 String Encryption**:
-   - Encrypts every non-empty string constant (plus non-public `static final String` constants) with per-class random salts/multipliers and per-string 16-bit keys.
+   - Encrypts every non-empty string constant (including `static final String` `ConstantValue` fields on all internal classes and non-public constants on protected API classes) with per-class random salts/multipliers and per-string 16-bit keys.
    - Injects an isolated `private static synthetic` decryptor method inside each class (no shared global decryptor class to hook).
 
 4. **Integer & Long Constant Obfuscation**:
