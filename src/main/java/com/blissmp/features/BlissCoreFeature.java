@@ -700,7 +700,7 @@ public final class BlissCoreFeature implements Feature {
                     && heldNameIs(p, "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ")) {
                 event.setCancelled(true);
                 for (ItemStack it : p.getInventory().getContents()) {
-                    if (it == null || !Bliss.isGem(it)) {
+                    if (it == null || !Bliss.isStandardEnergyGem(it)) {
                         continue;
                     }
                     Integer currentEnergy = Bliss.getEnergy(it);
