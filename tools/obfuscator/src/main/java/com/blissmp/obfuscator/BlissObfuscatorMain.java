@@ -35,7 +35,18 @@ public final class BlissObfuscatorMain {
             ObfuscationStats stats = obfuscate(config);
             System.out.print(stats.formatReport(config));
         } catch (Exception ex) {
-            System.err.println("[BlissObfuscator] ERROR: " + ex.getMessage());
+            StackTraceElement top = ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : null;
+            StackTraceElement second = ex.getStackTrace().length > 1 ? ex.getStackTrace()[1] : null;
+            System.err.println("[BlissObfuscator] ERROR: " + ex.getClass().getName()
+                    + ": " + ex.getMessage()
+                    + (top != null ? " @ " + top : "")
+                    + (second != null ? " <- " + second : ""));
+            if (ex.getCause() != null) {
+                StackTraceElement ct = ex.getCause().getStackTrace().length > 0
+                        ? ex.getCause().getStackTrace()[0] : null;
+                System.err.println("[BlissObfuscator] CAUSE: " + ex.getCause().getClass().getName()
+                        + ": " + ex.getCause().getMessage() + (ct != null ? " @ " + ct : ""));
+            }
             ex.printStackTrace(System.err);
             System.exit(1);
         }
