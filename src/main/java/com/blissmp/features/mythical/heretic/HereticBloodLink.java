@@ -3,6 +3,7 @@ package com.blissmp.features.mythical.heretic;
 import com.blissmp.BlissMP;
 import com.blissmp.features.ActionBarsFeature;
 import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -274,7 +275,7 @@ final class HereticBloodLink {
             if (st.crashActive) {
                 st.crashTicks++;
 
-                if ("glide".equals(st.phase) && p.isOnGround()) {
+                if ("glide".equals(st.phase) && Bliss.isOnGround(p)) {
                     bloodCrashCheck(p, st);
                     if ("recovery".equals(st.phase)) {
                         continue;
@@ -333,7 +334,7 @@ final class HereticBloodLink {
                                 "bliss:strength.fracture.splinter", 1.0f, 0.86f);
                     }
                 } else if ("glide".equals(st.phase)) {
-                    if (p.isOnGround()) {
+                    if (Bliss.isOnGround(p)) {
                         p.setGliding(false);
                         startOriginalCooldown(p);
                         continue;
@@ -1232,7 +1233,7 @@ final class HereticBloodLink {
             }
             Vector delta = sourceVictim.getVelocity().clone().subtract(velBefore);
             if (delta.length() > 0.12) {
-                if (!sourceVictim.isOnGround()) {
+                if (!Bliss.isOnGround(sourceVictim)) {
                     delta.setY(delta.getY() + 0.08);
                 }
                 for (Player m : linked) {

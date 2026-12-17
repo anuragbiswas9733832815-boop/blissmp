@@ -161,7 +161,7 @@ public final class MenuFeature implements Feature {
         if (meta != null) {
             meta.displayName(Text.mm(name));
             meta.lore(List.of(Text.mm("<##ACFF82>&lᴛɪᴇʀ 1 &f| <##E9C2FF>&lᴛɪᴇʀ 2")));
-            meta.setCustomModelData(cmd);
+            Bliss.setCustomModelData(meta, cmd);
             stack.setItemMeta(meta);
         }
         return stack;
@@ -196,7 +196,7 @@ public final class MenuFeature implements Feature {
         if (fragMeta != null) {
             fragMeta.displayName(Text.mm("<##F878FF>ɢᴇᴍ &r&7ꜰʀᴀɢᴍᴇɴᴛ"));
             fragMeta.lore(List.of(Text.mm("<##96FFD9>&lᴄʟɪᴄᴋ ᴛᴏ ᴏʙᴛᴀɪɴ")));
-            fragMeta.setCustomModelData(240);
+            Bliss.setCustomModelData(fragMeta, 240);
             fragment.setItemMeta(fragMeta);
         }
         gui.setItem(27, fragment);
@@ -209,7 +209,7 @@ public final class MenuFeature implements Feature {
         if (ebMeta != null) {
             ebMeta.displayName(Text.mm("<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ"));
             ebMeta.lore(List.of(Text.mm("<##96FFD9>&lᴄʟɪᴄᴋ ᴛᴏ ᴏʙᴛᴀɪɴ")));
-            ebMeta.setCustomModelData(300);
+            Bliss.setCustomModelData(ebMeta, 300);
             energyBottle.setItemMeta(ebMeta);
         }
         gui.setItem(35, energyBottle);

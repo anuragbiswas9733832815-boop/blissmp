@@ -3,6 +3,7 @@ package com.blissmp.features.mythical.auratus;
 import com.blissmp.features.mythical.auratus.AuratusState.ChainMeta;
 import com.blissmp.features.mythical.auratus.AuratusState.PlayerState;
 import com.blissmp.features.mythical.auratus.AuratusState.RopeState;
+import com.blissmp.utils.Bliss;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -101,7 +102,7 @@ public final class AuratusChainEngine {
                 st.slamDetachedGrace = false;
                 continue;
             }
-            if (!p.isOnGround()) {
+            if (!Bliss.isOnGround(p)) {
                 st.slamGroundedGraceAtMs = 0L;
                 continue;
             }
@@ -1208,15 +1209,15 @@ public final class AuratusChainEngine {
         Location lastBody = st.reelLoc != null ? st.reelLoc : p.getLocation();
         boolean nearGround = false;
         if (p.getGameMode() == GameMode.SURVIVAL) {
-            if (p.isOnGround() || isSolidBlock(p.getLocation().clone().subtract(0, 0.38, 0))) {
+            if (Bliss.isOnGround(p) || isSolidBlock(p.getLocation().clone().subtract(0, 0.38, 0))) {
                 nearGround = true;
             }
         }
         if (nearGround) {
             Vector vel = p.getVelocity();
             Vector horiz = vel.clone().setY(0);
-            double maxH = p.isOnGround() ? 1.10 : 1.50;
-            if (p.isOnGround()) {
+            double maxH = Bliss.isOnGround(p) ? 1.10 : 1.50;
+            if (Bliss.isOnGround(p)) {
                 vel.setY(0);
             } else if (vel.getY() < -0.45) {
                 vel.setY(-0.45);
@@ -1525,7 +1526,7 @@ public final class AuratusChainEngine {
             breakRejectedSlam(p, hook);
             return;
         }
-        if (st.slamExecuting || !p.isOnGround()) {
+        if (st.slamExecuting || !Bliss.isOnGround(p)) {
             return;
         }
         Location body = p.getLocation().clone().add(0, 1, 0);
@@ -1538,7 +1539,7 @@ public final class AuratusChainEngine {
         st.slamImpactLock = true;
         saveSlamLandingCaps(p);
         p.setSneaking(false);
-        if (!p.isOnline() || st.slamExecuting || !p.isOnGround()) {
+        if (!p.isOnline() || st.slamExecuting || !Bliss.isOnGround(p)) {
             st.slamImpactLock = false;
             return;
         }
@@ -1922,10 +1923,10 @@ public final class AuratusChainEngine {
                         finishDoubleChain(p, hook, key, gen);
                         return;
                     }
-                    if (!p.isOnGround()) {
+                    if (!Bliss.isOnGround(p)) {
                         airborne[0] = true;
                     }
-                    if (torso.distance(anchor) <= 5.0 || (airborne[0] && p.isOnGround())) {
+                    if (torso.distance(anchor) <= 5.0 || (airborne[0] && Bliss.isOnGround(p))) {
                         pullTask[0].cancel();
                         ropeReturn(p, hook, key, direction, gen, () -> finishDoubleChain(p, hook, key, gen));
                         return;
@@ -2783,7 +2784,7 @@ public final class AuratusChainEngine {
             st.groundSlamReelStrength = st.reelEstimatedStrength;
             st.groundSlamObservedSpeed = st.slamObservedSpeed;
 
-            if (!p.isOnGround()) {
+            if (!Bliss.isOnGround(p)) {
                 wasAirborne[0] = true;
                 if (p.isSneaking()) {
                     st.slamSneakArmed = true;

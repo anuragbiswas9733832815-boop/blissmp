@@ -216,7 +216,7 @@ public final class BlissDevFeature implements Feature {
                         ItemMeta m = sword.getItemMeta();
                         m.displayName(Text.mm(
                                 "&x&F&F&B&C&E&0ᴘ&x&F&4&C&1&E&1ʀ&x&E&8&C&5&E&2ɪ&x&D&D&C&A&E&3ꜱ&x&D&2&C&F&E&5ᴍ&x&C&7&D&4&E&6ᴀ&x&B&B&D&8&E&7ᴛ&x&B&0&D&D&E&8ɪ&x&A&E&E&2&E&6ᴄ &x&A&A&E&C&E&3ʙ&x&A&9&F&0&E&1ʟ&x&A&7&F&5&D&Fᴀ&x&A&5&F&A&D&Eᴅ&x&A&3&F&F&D&Cᴇ"));
-                        m.setCustomModelData(14);
+                        Bliss.setCustomModelData(m, 14);
                         sword.setItemMeta(m);
                         player.getInventory().addItem(sword);
                     }

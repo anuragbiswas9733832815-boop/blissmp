@@ -293,7 +293,6 @@ public final class StrengthFeature implements Feature {
     }
 
     /** Matches a player head against {@code target} by UUID or name (Paper 1.21.11). */
-    @SuppressWarnings("deprecation")
     private static boolean isTargetHead(ItemStack item, Player target) {
         if (target == null || !isHead(item) || !item.hasItemMeta()) {
             return false;
@@ -315,17 +314,6 @@ public final class StrengthFeature implements Feature {
                 return true;
             }
         }
-        org.bukkit.profile.PlayerProfile bukkitProfile =
-                skull.getOwnerProfile();
-        if (bukkitProfile != null) {
-            if (targetId.equals(bukkitProfile.getUniqueId())) {
-                return true;
-            }
-            if (bukkitProfile.getName() != null
-                    && bukkitProfile.getName().equalsIgnoreCase(targetName)) {
-                return true;
-            }
-        }
         OfflinePlayer owning = skull.getOwningPlayer();
         if (owning != null) {
             if (targetId.equals(owning.getUniqueId())) {
@@ -336,8 +324,7 @@ public final class StrengthFeature implements Feature {
                 return true;
             }
         }
-        String legacyOwner = skull.getOwner();
-        return legacyOwner != null && legacyOwner.equalsIgnoreCase(targetName);
+        return false;
     }
 
     private static boolean isHead(ItemStack item) {
@@ -349,7 +336,7 @@ public final class StrengthFeature implements Feature {
         ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
         ItemMeta meta = skull.getItemMeta();
         if (meta instanceof SkullMeta skullMeta) {
-            skullMeta.setOwnerProfile(Bukkit.createProfile(
+            skullMeta.setPlayerProfile(Bukkit.createProfile(
                     player.getUniqueId(), player.getName()));
             skull.setItemMeta(skullMeta);
         }
@@ -1444,7 +1431,7 @@ public final class StrengthFeature implements Feature {
                     if (cursor.getAmount() > 1) {
                         event.setCancelled(true);
                         ItemStack returned = cursor.clone();
-                        event.setCursor(null);
+                        event.getView().setCursor(null);
                         player.getInventory().addItem(returned);
                         actionbar(player, "<##F10303>Player heads cannot "
                                 + "be stacked in the bounty hopper. The "
@@ -1452,7 +1439,7 @@ public final class StrengthFeature implements Feature {
                     } else if (isHead(event.getCurrentItem())) {
                         event.setCancelled(true);
                         ItemStack returned = cursor.clone();
-                        event.setCursor(null);
+                        event.getView().setCursor(null);
                         player.getInventory().addItem(returned);
                         actionbar(player, "<##F10303>Player heads must "
                                 + "use separate hopper slots. The head "

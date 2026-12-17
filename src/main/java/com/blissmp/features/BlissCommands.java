@@ -14,8 +14,8 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import com.destroystokyo.paper.profile.PlayerProfile;
 import org.bukkit.inventory.meta.SkullMeta;
-import org.bukkit.profile.PlayerProfile;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1182,7 +1182,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 SkullMeta meta = (SkullMeta) head.getItemMeta();
                 if (meta != null) {
                     if (entry.profile() != null) {
-                        meta.setOwnerProfile(entry.profile());
+                        meta.setPlayerProfile(entry.profile());
                     }
                     meta.displayName(Text.mm("<##B8FFFB>" + entry.displayName()));
                     meta.lore(List.of(Text.mm(""), Text.mm("&fClick to &cuntrust")));

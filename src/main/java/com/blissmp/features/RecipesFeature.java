@@ -236,7 +236,7 @@ public final class RecipesFeature implements Feature {
         meta.displayName(Text.parse(name));
         meta.lore(lore.stream().map(Text::parse).toList());
         if (cmd != null) {
-            meta.setCustomModelData(cmd);
+            com.blissmp.utils.Bliss.setCustomModelData(meta, cmd);
         }
         stack.setItemMeta(meta);
         return stack;

@@ -472,7 +472,8 @@ public final class ProgressionConfig {
                 wb.setWarningDistance(b.warningDistance());
             }
             if (b.warningTime() >= 0) {
-                wb.setWarningTime(b.warningTime());
+                long warningTicks = Math.min(Integer.MAX_VALUE, (long) b.warningTime() * 20L);
+                wb.setWarningTimeTicks((int) warningTicks);
             }
             if (b.damageBuffer() >= 0.0) {
                 wb.setDamageBuffer(b.damageBuffer());
@@ -480,7 +481,14 @@ public final class ProgressionConfig {
             if (b.damageAmount() >= 0.0) {
                 wb.setDamageAmount(b.damageAmount());
             }
-            wb.setSize(finalSize, safeSeconds);
+            if (safeSeconds <= 0L) {
+                wb.setSize(finalSize);
+            } else {
+                long transitionTicks = safeSeconds > Integer.MAX_VALUE / 20L
+                        ? Integer.MAX_VALUE
+                        : safeSeconds * 20L;
+                wb.changeSize(finalSize, transitionTicks);
+            }
             names.add(world.getName());
         }
         return new AppliedBorder(finalSize, safeSeconds, names);

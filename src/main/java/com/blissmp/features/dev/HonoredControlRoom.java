@@ -5,16 +5,17 @@ import com.blissmp.commands.CommandManager;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
-import org.bukkit.GameRule;
+import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
-import org.bukkit.Registry;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.WorldType;
@@ -400,11 +401,11 @@ public final class HonoredControlRoom {
         wc.generatorSettings("{\"layers\":[],\"biome\":\"minecraft:the_void\"}");
         World w = Bukkit.createWorld(wc);
         if (w != null) {
-            w.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
-            w.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
-            w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
-            w.setGameRule(GameRule.KEEP_INVENTORY, true);
-            w.setGameRule(GameRule.FALL_DAMAGE, false);
+            w.setGameRule(GameRules.ADVANCE_TIME, false);
+            w.setGameRule(GameRules.ADVANCE_WEATHER, false);
+            w.setGameRule(GameRules.SPAWN_MOBS, false);
+            w.setGameRule(GameRules.KEEP_INVENTORY, true);
+            w.setGameRule(GameRules.FALL_DAMAGE, false);
             w.setTime(18000L);
         }
     }
@@ -841,7 +842,7 @@ public final class HonoredControlRoom {
 
     private static List<String> enchList() {
         List<String> out = new ArrayList<>();
-        Registry.ENCHANTMENT.forEach(en -> {
+        RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT).forEach(en -> {
             String k = en.getKey().getKey();
             if (!ENCH_SKIP.contains(k)) {
                 out.add(k);
@@ -853,7 +854,9 @@ public final class HonoredControlRoom {
 
     private static Enchantment getEnch(String key) {
         NamespacedKey nk = NamespacedKey.fromString("minecraft:" + key);
-        return nk != null ? Registry.ENCHANTMENT.get(nk) : null;
+        return nk != null
+                ? RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT).get(nk)
+                : null;
     }
 
     private static int enchCap(String key) {
@@ -863,7 +866,7 @@ public final class HonoredControlRoom {
 
     private static List<String> potionList() {
         List<String> out = new ArrayList<>();
-        Registry.EFFECT.forEach(eff -> {
+        RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT).forEach(eff -> {
             String k = eff.getKey().getKey();
             if (!POTION_SKIP.contains(k)) {
                 out.add(k);
@@ -875,7 +878,9 @@ public final class HonoredControlRoom {
 
     private static PotionEffectType getPotion(String key) {
         NamespacedKey nk = NamespacedKey.fromString("minecraft:" + key);
-        return nk != null ? Registry.EFFECT.get(nk) : null;
+        return nk != null
+                ? RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT).get(nk)
+                : null;
     }
 
     private static int potionCap(String key) {
@@ -1610,7 +1615,7 @@ public final class HonoredControlRoom {
         Location l = spot.clone().add(0, 1.2, 0);
         ItemStack paper = new ItemStack(Material.PAPER);
         ItemMeta pm = paper.getItemMeta();
-        pm.setCustomModelData(730);
+        Bliss.setCustomModelData(pm, 730);
         paper.setItemMeta(pm);
         l.getWorld().spawn(l.clone().add(0, 0.4, 0), ItemDisplay.class, e -> {
             e.setItemStack(paper);
@@ -1676,7 +1681,7 @@ public final class HonoredControlRoom {
         }
         ItemStack paper = new ItemStack(Material.PAPER);
         ItemMeta pm = paper.getItemMeta();
-        pm.setCustomModelData(731);
+        Bliss.setCustomModelData(pm, 731);
         paper.setItemMeta(pm);
         Location skyLoc = new Location(l.getWorld(), l.getX(), l.getY() + 40.0, l.getZ());
         l.getWorld().spawn(skyLoc, ItemDisplay.class, e -> {
@@ -2380,7 +2385,7 @@ public final class HonoredControlRoom {
         }
         if (m == Material.DIAMOND_SWORD && s.hasItemMeta()) {
             ItemMeta meta = s.getItemMeta();
-            return meta.hasCustomModelData() && meta.getCustomModelData() == 14;
+            return Bliss.hasCustomModelData(meta, 14);
         }
         return false;
     }

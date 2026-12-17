@@ -217,9 +217,7 @@ public final class PrismaticFeature implements Feature {
         if (item.getType() != Material.DIAMOND_SWORD) {
             return false;
         }
-        ItemMeta meta = item.getItemMeta();
-        return meta != null && meta.hasCustomModelData()
-                && meta.getCustomModelData() == BLADE_CMD;
+        return com.blissmp.utils.Bliss.hasCustomModelData(item.getItemMeta(), BLADE_CMD);
     }
 
     /** {@code prismMana(p)} — temp pool, defaults to100. */
@@ -309,7 +307,7 @@ public final class PrismaticFeature implements Feature {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.setCustomModelData(model);
+            com.blissmp.utils.Bliss.setCustomModelData(meta, model);
             item.setItemMeta(meta);
         }
         d.setItemStack(item);
@@ -907,7 +905,7 @@ public final class PrismaticFeature implements Feature {
                                     + "&x&A&A&E&C&E&3ʙ&x&A&9&F&0&E&1ʟ"
                                     + "&x&A&7&F&5&D&Fᴀ&x&A&5&F&A&D&Eᴅ"
                                     + "&x&A&3&F&F&D&Cᴇ"));
-                    meta.setCustomModelData(BLADE_CMD);
+                    com.blissmp.utils.Bliss.setCustomModelData(meta, BLADE_CMD);
                     item.setItemMeta(meta);
                 }
                 player.getInventory().addItem(item);

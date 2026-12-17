@@ -668,7 +668,7 @@ public class MugmBotFeature implements Feature, Listener {
             repeat(20, 1, i -> {
                 if (f.isValid() && t != null) {
                     f.teleport(t.getLocation().add(0, 0.5, 0));
-                    if (f.isOnGround()) {
+                    if (com.blissmp.utils.Bliss.isOnGround(f)) {
                         sound(f.getWorld(), f.getLocation(), "block.stone.step", 1f, 1f);
                         f.remove();
                     }

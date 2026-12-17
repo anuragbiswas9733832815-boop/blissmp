@@ -286,7 +286,7 @@ public final class BlissCoreFeature implements Feature {
                 ItemStack bottle = new ItemStack(Material.NAUTILUS_SHELL);
                 ItemMeta meta = bottle.getItemMeta();
                 if (meta != null) {
-                    meta.setCustomModelData(300);
+                    Bliss.setCustomModelData(meta, 300);
                     meta.displayName(Text.mm(
                             "<##96FFD9>&lᴇɴᴇʀɢʏ <##FFE4AB>ɪɴ ᴀ ʙᴏᴛᴛʟᴇ"));
                     meta.lore(List.of(
@@ -838,7 +838,7 @@ public final class BlissCoreFeature implements Feature {
                             : new int[]{1, 3, 5, 7, 9, 11, 13, 15};
                     int pick = choices[java.util.concurrent.ThreadLocalRandom.current()
                             .nextInt(choices.length)];
-                    meta.setCustomModelData(pick);
+                    Bliss.setCustomModelData(meta, pick);
                     newGem.setItemMeta(meta);
                     cmd[0] = pick;
                 }

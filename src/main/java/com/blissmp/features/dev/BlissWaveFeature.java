@@ -5,6 +5,7 @@ import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager.CommandHandler;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
 import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.key.Key;
@@ -490,7 +491,7 @@ public class BlissWaveFeature implements Feature {
             if (v.length() > 0.1) {
                 setLen(v, CHASE_SPEED);
                 Vector old = b.getVelocity();
-                if (b.isOnGround()) {
+                if (Bliss.isOnGround(b)) {
                     Location ahead = b.getLocation().clone().add(0, 0.5, 0).add(v);
                     if (ahead.getBlock().getType().isSolid()) {
                         v.setY(0.42);
@@ -637,7 +638,7 @@ public class BlissWaveFeature implements Feature {
     static ItemStack bwGemItem(String g) {
         ItemStack i = new ItemStack(Material.PRISMARINE_SHARD);
         ItemMeta meta = i.getItemMeta();
-        meta.setCustomModelData(bwCMD(g));
+        Bliss.setCustomModelData(meta, bwCMD(g));
         meta.displayName(Text.parse(bwHex(g) + "&l" + bwName(g) + " <##FFD773>ɢᴇᴍ"));
         meta.lore(List.of(Text.parse("&7Wielded by a <##FE04B4>Bliss Wave &7bot")));
         i.setItemMeta(meta);
@@ -2135,7 +2136,7 @@ public class BlissWaveFeature implements Feature {
                 if (t.isDead()) {
                     return;
                 }
-                if (t.isOnGround()) {
+                if (Bliss.isOnGround(t)) {
                     land[0].run();
                     return;
                 }
@@ -2479,7 +2480,7 @@ public class BlissWaveFeature implements Feature {
             dg.setPersistent(false);
             ItemStack shell = new ItemStack(Material.NAUTILUS_SHELL);
             ItemMeta meta = shell.getItemMeta();
-            meta.setCustomModelData(230);
+            Bliss.setCustomModelData(meta, 230);
             shell.setItemMeta(meta);
             dg.setItemStack(shell);
             dg.setTransformation(new org.bukkit.util.Transformation(

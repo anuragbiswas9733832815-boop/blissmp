@@ -11,10 +11,10 @@ import com.blissmp.utils.GlowingLib;
 import com.blissmp.utils.Text;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.ChatColor;
 import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -140,21 +140,21 @@ public class ProgFeature implements Feature {
     // ------------------------------------------------------------------
     private final Map<String, Team> teams = new LinkedHashMap<>();
 
-    private record TeamDef(String var, String id, ChatColor color) {}
+    private record TeamDef(String var, String id, NamedTextColor color) {}
 
     private static final List<TeamDef> TEAM_DEFS = java.util.Arrays.asList(
-            new TeamDef("-team-enchanted-obsidian", "eo-yellow", ChatColor.YELLOW),
-            new TeamDef("-team-yellow", "yellow-team", ChatColor.YELLOW),
-            new TeamDef("-team-aqua", "aqua-team", ChatColor.AQUA),
-            new TeamDef("-team-red", "red-team", ChatColor.RED),
-            new TeamDef("-team-dark-red", "dark-red-team", ChatColor.DARK_RED),
-            new TeamDef("-team-light-purple", "light-purple-team", ChatColor.LIGHT_PURPLE),
-            new TeamDef("-team-green", "green-team", ChatColor.DARK_GREEN),
-            new TeamDef("-team-purple", "purple-team", ChatColor.LIGHT_PURPLE),
-            new TeamDef("-team-gold", "gold-team", ChatColor.GOLD),
-            new TeamDef("-team-grey", "grey-team", ChatColor.GRAY),
-            new TeamDef("-team-lime", "lime-team", ChatColor.GREEN),
-            new TeamDef("-team-light-blue", "light-blue-team", ChatColor.AQUA));
+            new TeamDef("-team-enchanted-obsidian", "eo-yellow", NamedTextColor.YELLOW),
+            new TeamDef("-team-yellow", "yellow-team", NamedTextColor.YELLOW),
+            new TeamDef("-team-aqua", "aqua-team", NamedTextColor.AQUA),
+            new TeamDef("-team-red", "red-team", NamedTextColor.RED),
+            new TeamDef("-team-dark-red", "dark-red-team", NamedTextColor.DARK_RED),
+            new TeamDef("-team-light-purple", "light-purple-team", NamedTextColor.LIGHT_PURPLE),
+            new TeamDef("-team-green", "green-team", NamedTextColor.DARK_GREEN),
+            new TeamDef("-team-purple", "purple-team", NamedTextColor.LIGHT_PURPLE),
+            new TeamDef("-team-gold", "gold-team", NamedTextColor.GOLD),
+            new TeamDef("-team-grey", "grey-team", NamedTextColor.GRAY),
+            new TeamDef("-team-lime", "lime-team", NamedTextColor.GREEN),
+            new TeamDef("-team-light-blue", "light-blue-team", NamedTextColor.AQUA));
 
     /** The eight gem teams the every-5s pass adds/removes players from. */
     private static final List<String> GEM_TEAM_VARS = List.of(
@@ -168,7 +168,7 @@ public class ProgFeature implements Feature {
             if (t == null) {
                 t = sb.registerNewTeam(def.id());
             }
-            t.setColor(def.color());
+            t.color(def.color());
             teams.put(def.var(), t);
         }
     }
@@ -975,23 +975,23 @@ public class ProgFeature implements Feature {
             ItemStack item = e.getEntity().getItemStack();
             if (isEnchantedObsidian(item)) {
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    GlowingLib.setGlowing(e.getEntity(), p, ChatColor.YELLOW);
+                    GlowingLib.setGlowing(e.getEntity(), p, NamedTextColor.YELLOW);
                 }
             }
             String lore = legacyLore(item);
             if (lore.contains("&7DukeDennis")) {
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    GlowingLib.setGlowing(e.getEntity(), p, ChatColor.GREEN);
+                    GlowingLib.setGlowing(e.getEntity(), p, NamedTextColor.GREEN);
                 }
             }
             if (lore.contains("&7DarrenWatkins")) {
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    GlowingLib.setGlowing(e.getEntity(), p, ChatColor.RED);
+                    GlowingLib.setGlowing(e.getEntity(), p, NamedTextColor.RED);
                 }
             }
             if (lore.contains("&7KaiCenat")) {
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    GlowingLib.setGlowing(e.getEntity(), p, ChatColor.AQUA);
+                    GlowingLib.setGlowing(e.getEntity(), p, NamedTextColor.AQUA);
                 }
             }
         }
@@ -1325,15 +1325,15 @@ public class ProgFeature implements Feature {
                 switch (soulWho) {
                     case "duke" -> {
                         setupDukeTrades(v);
-                        p.openMerchant(v, true);
+                        Bliss.openMerchant(p, v);
                     }
                     case "darren" -> {
                         setupDarrenTrades(v);
-                        p.openMerchant(v, true);
+                        Bliss.openMerchant(p, v);
                     }
                     default -> {
                         setupKaicenatTrades(v);
-                        p.openMerchant(v, true);
+                        Bliss.openMerchant(p, v);
                     }
                 }
             });

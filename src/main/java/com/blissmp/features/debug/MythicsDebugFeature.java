@@ -82,7 +82,7 @@ public final class MythicsDebugFeature implements Feature {
             ItemStack stack = new ItemStack(material);
             ItemMeta meta = stack.getItemMeta();
             if (meta != null) {
-                meta.setCustomModelData(cmd);
+                com.blissmp.utils.Bliss.setCustomModelData(meta, cmd);
                 stack.setItemMeta(meta);
             }
             p.getInventory().addItem(stack);

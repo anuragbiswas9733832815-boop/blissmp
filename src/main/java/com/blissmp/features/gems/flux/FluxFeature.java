@@ -551,7 +551,7 @@ public final class FluxFeature implements Feature {
                 }
                 PotionEffect effect = new PotionEffect(
                         PotionEffectType.HASTE, 40, amp, true, false, true);
-                p.addPotionEffect(effect, true);
+                p.addPotionEffect(effect);
             }
         }
     }

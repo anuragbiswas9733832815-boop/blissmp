@@ -692,7 +692,7 @@ public final class AdvancementsFeature implements Feature {
         ItemStack stack = new ItemStack(material);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            meta.setCustomModelData(cmd);
+            Bliss.setCustomModelData(meta, cmd);
             stack.setItemMeta(meta);
         }
         return stack;

@@ -160,7 +160,7 @@ public final class GemInfoFeature implements Feature {
         ItemStack stack = item(Material.PRISMARINE_SHARD, name, lore);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            meta.setCustomModelData(cmd);
+            com.blissmp.utils.Bliss.setCustomModelData(meta, cmd);
             stack.setItemMeta(meta);
         }
         return stack;
