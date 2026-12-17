@@ -54,12 +54,11 @@ processResources {
 }
 
 jar {
-    archiveBaseName = 'BlissMP'
-    archiveVersion = project.version
+    archiveFileName = "BlissMP${project.version}.jar"
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-def obfuscatedJarFile = layout.buildDirectory.file("libs/BlissMP-${project.version}-obfuscated.jar")
+def obfuscatedJarFile = layout.buildDirectory.file("libs/BlissMP-obf-${project.version}.jar")
 def obfuscatorMappingFile = layout.buildDirectory.file("obfuscator/mapping.txt")
 def obfuscatorReportFile = layout.buildDirectory.file("obfuscator/obfuscation-report.txt")
 
