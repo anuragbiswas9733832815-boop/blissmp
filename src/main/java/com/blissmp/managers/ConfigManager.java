@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.logging.Level;
 
 /**
@@ -17,11 +18,16 @@ import java.util.logging.Level;
  */
 public final class ConfigManager {
 
+    private static final String PROGRESSION_SECTION_MARKER =
+            "# ==============================================================================\n"
+                    + "# Progression System (Prog 1 - Prog 5)";
+
     private final BlissMP plugin;
     private FileConfiguration messages;
 
     public ConfigManager(BlissMP plugin) {
         this.plugin = plugin;
+        ensureProgressionConfigPresent();
         reloadMessages();
     }
 
@@ -43,6 +49,83 @@ public final class ConfigManager {
 
     public double getDouble(String path, double def) {
         return config().getDouble(path, def);
+    }
+
+    /**
+     * Reloads both {@code config.yml} and {@code messages.yml} from disk while
+     * keeping bundled defaults merged for any keys omitted by the admin.
+     */
+    public void reload() {
+        plugin.reloadConfig();
+        reloadMessages();
+    }
+
+    /**
+     * Ensures servers upgrading from an older {@code config.yml} receive the full
+     * commented {@code progression:} section without stripping existing comments
+     * or overwriting existing settings.
+     */
+    public void ensureProgressionConfigPresent() {
+        File configFile = new File(plugin.getDataFolder(), "config.yml");
+        if (!configFile.exists()) {
+            return;
+        }
+        try {
+            String existing = Files.readString(configFile.toPath(), StandardCharsets.UTF_8);
+            try (InputStream in = plugin.getResource("config.yml")) {
+                if (in == null) {
+                    return;
+                }
+                String bundled = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                String updated = appendProgressionSectionIfMissing(existing, bundled);
+                if (!updated.equals(existing)) {
+                    Files.writeString(configFile.toPath(), updated, StandardCharsets.UTF_8);
+                    plugin.reloadConfig();
+                    plugin.getLogger().info(
+                            "Added default 'progression' section to existing config.yml.");
+                }
+            }
+        } catch (IOException ex) {
+            plugin.getLogger().log(Level.WARNING,
+                    "Could not migrate progression section into config.yml", ex);
+        }
+    }
+
+    /**
+     * Pure helper: if {@code existingYaml} lacks a top-level {@code progression:}
+     * key, appends the commented progression block extracted from {@code bundledYaml}.
+     */
+    public static String appendProgressionSectionIfMissing(
+            String existingYaml, String bundledYaml) {
+        if (existingYaml == null || bundledYaml == null) {
+            return existingYaml == null ? "" : existingYaml;
+        }
+        if (hasTopLevelProgressionKey(existingYaml)) {
+            return existingYaml;
+        }
+        int start = bundledYaml.indexOf(PROGRESSION_SECTION_MARKER);
+        if (start < 0) {
+            start = bundledYaml.indexOf("\nprogression:");
+            if (start >= 0) {
+                start++; // skip leading newline
+            }
+        }
+        if (start < 0) {
+            return existingYaml;
+        }
+        String suffix = bundledYaml.substring(start);
+        String sep = existingYaml.endsWith("\n\n") ? ""
+                : (existingYaml.endsWith("\n") ? "\n" : "\n\n");
+        return existingYaml + sep + suffix;
+    }
+
+    private static boolean hasTopLevelProgressionKey(String yaml) {
+        for (String line : yaml.split("\r?\n")) {
+            if (line.startsWith("progression:")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void reloadMessages() {

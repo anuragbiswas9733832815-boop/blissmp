@@ -74,12 +74,24 @@ public final class OptionsFeature implements Feature {
         Vars.setTemp("-mace::gui", false);
         Vars.setTemp("-dragon::egggui", false);
         Vars.setTemp("-protect::normal::villager", false);
-        Vars.setTemp("-prog::enchant::limits", true);
+        Vars.setTemp("-prog::enchant::limits",
+                com.blissmp.managers.ProgressionConfig.rules().enchantLimits());
         // Plain (persistent) option — the only non-temporary variable in this file.
         if (!Vars.isSet("BlissMotd")) {
             Vars.set("BlissMotd", false);
         }
         setDamageScopeOptions();
+    }
+
+    /** Re-syncs config.yml-backed temporary options after a live reload. */
+    public static void syncConfigOptions(BlissMP plugin) {
+        if (plugin == null || plugin.getConfigManager() == null) {
+            return;
+        }
+        Vars.setTemp("-webhook", plugin.getConfigManager()
+                .getString("webhook", "Your Discord Webhook Url"));
+        Vars.setTemp("-prog::enchant::limits",
+                com.blissmp.managers.ProgressionConfig.rules().enchantLimits());
     }
 
     /**

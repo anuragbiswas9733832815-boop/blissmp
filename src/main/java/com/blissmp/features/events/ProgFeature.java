@@ -4,6 +4,7 @@ import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager.CommandHandler;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
+import com.blissmp.managers.ProgressionConfig;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.GlowingLib;
@@ -294,7 +295,7 @@ public class ProgFeature implements Feature {
     // every 5 seconds — gem teams + glowing (prog.sk:61)
     // ------------------------------------------------------------------
     private void teamTick() {
-        if (on("Prog2")) {
+        if (on("Prog2") && ProgressionConfig.rules().prog2Tier2GemGlow()) {
             if (on("DragonGames") || on("EnergyGames")) {
                 return;
             }
@@ -1000,7 +1001,9 @@ public class ProgFeature implements Feature {
         public void onJoin(PlayerJoinEvent e) {
             Player p = e.getPlayer();
             refreshEnchantedObsidianGlow(p);
-            if (on("SmpStarted") && Vars.get("NoGem::" + p.getUniqueId()) == null) {
+            if (on("SmpStarted")
+                    && ProgressionConfig.rules().giveGemOnJoinWhenStarted()
+                    && Vars.get("NoGem::" + p.getUniqueId()) == null) {
                 boolean hasGem = false;
                 for (ItemStack it : p.getInventory().getContents()) {
                     if (it != null && Bliss.isGem(it)) {
@@ -1009,7 +1012,7 @@ public class ProgFeature implements Feature {
                     }
                 }
                 if (!hasGem) {
-                    giveRandomGem(p, false);
+                    ProgressionConfig.giveStarterGem(p, false);
                 }
             }
         }
@@ -1136,7 +1139,9 @@ public class ProgFeature implements Feature {
                     }
                     refreshEnchantedObsidianGlow(player);
                 }
-                if (on("Prog1") && !isEnchantedObsidian(e.getItemInHand())) {
+                if (on("Prog1")
+                        && ProgressionConfig.rules().prog1BlockObsidianPlacement()
+                        && !isEnchantedObsidian(e.getItemInHand())) {
                     e.setCancelled(true);
                 }
             }
@@ -1194,7 +1199,9 @@ public class ProgFeature implements Feature {
         // ---- on form of obsidian (prog.sk:258) ----
         @EventHandler(ignoreCancelled = true)
         public void onForm(BlockFormEvent e) {
-            if (on("Prog1") && e.getNewState().getType() == Material.OBSIDIAN) {
+            if (on("Prog1")
+                    && ProgressionConfig.rules().prog1BlockObsidianFormation()
+                    && e.getNewState().getType() == Material.OBSIDIAN) {
                 e.setCancelled(true);
                 e.getBlock().setType(Material.STONE);
             }
@@ -1206,14 +1213,16 @@ public class ProgFeature implements Feature {
         @EventHandler(ignoreCancelled = true)
         public void onEntityDeath(EntityDeathEvent e) {
             Entity entity = e.getEntity();
-            if (entity instanceof Shulker && on("Prog1")) {
+            if (entity instanceof Shulker
+                    && on("Prog1")
+                    && ProgressionConfig.rules().prog1BlockShulkerShells()) {
                 e.getDrops().removeIf(i -> i.getType() == Material.SHULKER_SHELL);
                 return;
             }
             if (entity instanceof Wither) {
-                if (on("Prog1")) {
+                if (on("Prog1") && ProgressionConfig.rules().autoAdvanceOnWitherKill()) {
                     // Skript: execute console command "prog 2"
-                    new ProgCommand().runPhase(2);
+                    ProgressionConfig.activatePhase(2, false);
                     witherDeathDrops(entity.getLocation());
                 }
                 return;
@@ -1367,122 +1376,51 @@ public class ProgFeature implements Feature {
     // ------------------------------------------------------------------
     // Commands
     // ------------------------------------------------------------------
-    /** {@code /prog <text>} — prog.sk:276. */
+    /** {@code /prog <1|2|3|4|5|reset|status|border|reload>} — prog.sk:276. */
     private class ProgCommand implements CommandHandler {
 
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
             if (args.length == 0) {
-                return false;
+                ProgressionConfig.sendStatus(sender);
+                return true;
             }
             String a = args[0].toLowerCase(Locale.ROOT);
             switch (a) {
                 case "reset" -> {
-                    Vars.set("Prog1", false);
-                    Vars.set("Prog2", false);
-                    Vars.set("Prog3", false);
-                    Vars.set("Prog4", false);
-                    Vars.set("Prog5", false);
-                    Vars.set("SmpStarted", false);
+                    ProgressionConfig.resetProgression();
+                    Text.send(sender, "<##FFD773>🔮 &eProgression has been reset.");
                     return true;
                 }
-                case "1" -> {
-                    for (Player lp : Bukkit.getOnlinePlayers()) {
-                        if (!playerHasGem(lp)) {
-                            giveRandomGem(lp, true);
-                        }
-                    }
-                    Vars.set("Prog1", true);
-                    Vars.set("Prog2", false);
-                    Vars.set("Prog3", false);
-                    Vars.set("Prog4", false);
-                    Vars.set("Prog5", false);
-                    Vars.set("SmpStarted", true);
-                    ceremony("<##cafca4>&lPhase 1", "<##f9f4d3>The Creation of Everything",
-                            "worldborder set 2000 200");
+                case "status", "info" -> {
+                    ProgressionConfig.sendStatus(sender);
                     return true;
                 }
-                case "2" -> {
-                    runPhase(2);
+                case "reload" -> {
+                    ProgressionConfig.reloadAll(sender);
                     return true;
                 }
-                case "3" -> {
-                    runPhase(3);
-                    return true;
-                }
-                case "4" -> {
-                    runPhase(4);
-                    return true;
+                case "border" -> {
+                    return ProgressionConfig.handleBorderCommand(sender, args, 1);
                 }
                 default -> {
-                    return false;
-                }
-            }
-        }
-
-        void runPhase(int phase) {
-            switch (phase) {
-                case 2 -> {
-                    for (Player lp : Bukkit.getOnlinePlayers()) {
-                        if (!playerHasGem(lp)) {
-                            giveRandomGem(lp, false);
-                        }
+                    int phase = ProgressionConfig.parsePhaseNumber(a);
+                    if (phase < 0) {
+                        return false;
                     }
-                    Vars.set("Prog1", false);
-                    Vars.set("Prog2", true);
-                    Vars.set("Prog3", false);
-                    Vars.set("Prog4", false);
-                    Vars.set("Prog5", false);
-                    Vars.set("SmpStarted", true);
-                    ceremony("&c&lPhase 2", "<##FC8888>Into the Fire",
-                            "worldborder set 5000 500");
+                    ProgressionConfig.activatePhase(phase, false);
+                    return true;
                 }
-                case 3 -> {
-                    Vars.set("Prog2", false);
-                    Vars.set("Prog1", false);
-                    Vars.set("Prog3", true);
-                    Vars.set("Prog4", false);
-                    Vars.set("Prog5", false);
-                    Vars.set("SmpStarted", true);
-                    com.blissmp.features.RecipesFeature.executeCommand(
-                            Bukkit.getConsoleSender(), "upgrader", "ON");
-                    com.blissmp.features.RecipesFeature.executeCommand(
-                            Bukkit.getConsoleSender(), "trader", "ON");
-                    ceremony("&5&lPhase 3", "<##EB2ED8>The Next journey",
-                            "worldborder set 6000 500");
-                }
-                case 4 -> {
-                    Vars.set("Prog1", false);
-                    Vars.set("Prog2", false);
-                    Vars.set("Prog3", false);
-                    Vars.set("Prog4", true);
-                    Vars.set("Prog5", false);
-                    Vars.set("SmpStarted", true);
-                    com.blissmp.features.RecipesFeature.executeCommand(
-                            Bukkit.getConsoleSender(), "upgrader", "ON");
-                    com.blissmp.features.RecipesFeature.executeCommand(
-                            Bukkit.getConsoleSender(), "trader", "ON");
-                    ceremony("&a&lPhase 4", "<##7cdaa0>Village and Pillage",
-                            "worldborder set 16000 300");
-                }
-                default -> { }
             }
-        }
-
-        private void ceremony(String title, String subtitle, String consoleCommand) {
-            soundAll("ui.toast.challenge_complete", 1f, 1f);
-            var times = Title.Times.times(Duration.ofMillis(500),
-                    Duration.ofSeconds(3), Duration.ofSeconds(1));
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                p.showTitle(Title.title(Text.mm(title), Text.mm(subtitle), times));
-            }
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), consoleCommand);
         }
 
         @Override
         public List<String> tabComplete(CommandSender sender, String label, String[] args) {
             if (args.length <= 1) {
-                return List.of("reset", "1", "2", "3", "4");
+                return List.of("1", "2", "3", "4", "5", "reset", "status", "border", "reload");
+            }
+            if ("border".equalsIgnoreCase(args[0])) {
+                return ProgressionConfig.tabCompleteBorder(args, 1);
             }
             return List.of();
         }

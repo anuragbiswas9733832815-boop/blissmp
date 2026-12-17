@@ -687,4 +687,105 @@ class BlissCoreUnitTest {
         assertTrue(trading.contains("event.getView().getTopInventory()"),
                 "TradingFeature must verify top-inventory clicks before looking up GEM_SLOTS");
     }
+
+    @Test
+    void bundledConfigYmlDefinesAllProgressionPhasesAndBorderCustomization() throws Exception {
+        java.io.File cfgFile = new java.io.File("src/main/resources/config.yml");
+        org.bukkit.configuration.file.YamlConfiguration cfg =
+                org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(cfgFile);
+
+        var border = com.blissmp.managers.ProgressionConfig.loadBorder(cfg);
+        assertTrue(border.enabled());
+        assertEquals(List.of("world"), border.worlds());
+        assertFalse(border.useCustomCenter());
+        assertEquals(100.0, border.minSize());
+        assertEquals(com.blissmp.managers.ProgressionConfig.MAX_VANILLA_BORDER, border.maxSize());
+        assertFalse(border.resetEnabled());
+        assertEquals(2000.0, border.resetSize());
+
+        var rules = com.blissmp.managers.ProgressionConfig.loadRules(cfg);
+        assertEquals(300, rules.graceSeconds());
+        assertTrue(rules.giveGemOnJoinWhenStarted());
+        assertEquals(1, rules.starterGemTier());
+        assertEquals(5, rules.starterGemEnergy());
+        assertTrue(rules.autoAdvanceOnWitherKill());
+        assertTrue(rules.prog1BlockObsidianPlacement());
+        assertTrue(rules.prog1BlockObsidianFormation());
+        assertTrue(rules.prog1BlockObsidianInventoryMove());
+        assertTrue(rules.prog1BlockShulkerShells());
+        assertTrue(rules.prog1DisableAutoEnchanting());
+        assertTrue(rules.prog2Tier2GemGlow());
+        assertTrue(rules.enchantLimits());
+
+        double[] expectedSizes = {0, 2000.0, 5000.0, 6000.0, 16000.0, 30000.0};
+        long[] expectedTimes = {0, 200L, 500L, 500L, 300L, 300L};
+        for (int p = 1; p <= 5; p++) {
+            var pc = com.blissmp.managers.ProgressionConfig.loadPhase(cfg, p);
+            assertEquals(p, pc.phase());
+            assertTrue(pc.border().enabled(), "prog" + p + " border must be enabled by default");
+            assertEquals(expectedSizes[p], pc.border().size());
+            assertEquals(expectedTimes[p], pc.border().transitionSeconds());
+        }
+        assertEquals("ON", com.blissmp.managers.ProgressionConfig.parseRecipeState(
+                com.blissmp.managers.ProgressionConfig.loadPhase(cfg, 3).recipes().get("upgrader")));
+        assertEquals("ON", com.blissmp.managers.ProgressionConfig.parseRecipeState(
+                com.blissmp.managers.ProgressionConfig.loadPhase(cfg, 5).recipes().get("restoration")));
+        assertNull(com.blissmp.managers.ProgressionConfig.parseRecipeState(
+                com.blissmp.managers.ProgressionConfig.loadPhase(cfg, 1).recipes().get("upgrader")));
+    }
+
+    @Test
+    void progressionBorderCustomizationAllowsBiggerBordersAndClampsBounds() {
+        org.bukkit.configuration.file.YamlConfiguration cfg =
+                new org.bukkit.configuration.file.YamlConfiguration();
+
+        // Users can make any phase border much bigger right out of the box (up to ~60M)
+        assertEquals(50000.0, com.blissmp.managers.ProgressionConfig.setPhaseBorder(cfg, 1, 50000.0, 120L));
+        assertEquals(250000.0, com.blissmp.managers.ProgressionConfig.setPhaseBorder(cfg, 4, 250000.0, 0L));
+        assertEquals(1_000_000.0, com.blissmp.managers.ProgressionConfig.setPhaseBorder(cfg, 5, 1_000_000.0, 600L));
+
+        var p1 = com.blissmp.managers.ProgressionConfig.loadPhase(cfg, 1);
+        assertEquals(50000.0, p1.border().size());
+        assertEquals(120L, p1.border().transitionSeconds());
+        assertEquals(250000.0, com.blissmp.managers.ProgressionConfig.loadPhase(cfg, 4).border().size());
+        assertEquals(1_000_000.0, com.blissmp.managers.ProgressionConfig.loadPhase(cfg, 5).border().size());
+
+        // Custom global min/max limits are respected
+        assertEquals(25000.0, com.blissmp.managers.ProgressionConfig.setGlobalMaxBorder(cfg, 25000.0));
+        assertEquals(500.0, com.blissmp.managers.ProgressionConfig.setGlobalMinBorder(cfg, 500.0));
+        assertEquals(25000.0, com.blissmp.managers.ProgressionConfig.setPhaseBorder(cfg, 3, 99999.0, null));
+        assertEquals(500.0, com.blissmp.managers.ProgressionConfig.setPhaseBorder(cfg, 2, 10.0, null));
+
+        // Phase parser supports 1-5 and prog1-prog5
+        assertEquals(1, com.blissmp.managers.ProgressionConfig.parsePhaseNumber("1"));
+        assertEquals(5, com.blissmp.managers.ProgressionConfig.parsePhaseNumber("prog5"));
+        assertEquals(3, com.blissmp.managers.ProgressionConfig.parsePhaseNumber("PROG3"));
+        assertEquals(-1, com.blissmp.managers.ProgressionConfig.parsePhaseNumber("6"));
+        assertEquals(-1, com.blissmp.managers.ProgressionConfig.parsePhaseNumber("abc"));
+    }
+
+    @Test
+    void configMigrationAppendsProgressionSectionWithoutTouchingExistingSettings() throws Exception {
+        String bundled = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/config.yml"), StandardCharsets.UTF_8);
+        String legacy = "# My custom server comment\ndebug: true\nwebhook: \"https://discord.com/api/webhooks/123\"\n";
+
+        String migrated = com.blissmp.managers.ConfigManager
+                .appendProgressionSectionIfMissing(legacy, bundled);
+        assertTrue(migrated.contains("# My custom server comment"));
+        assertTrue(migrated.contains("debug: true"));
+        assertTrue(migrated.contains("progression:"));
+        assertTrue(migrated.contains("prog5:"));
+
+        // Idempotent when already present
+        assertEquals(migrated, com.blissmp.managers.ConfigManager
+                .appendProgressionSectionIfMissing(migrated, bundled));
+
+        // Migrated YAML parses cleanly with both user overrides and new progression defaults
+        org.bukkit.configuration.file.YamlConfiguration parsed =
+                new org.bukkit.configuration.file.YamlConfiguration();
+        parsed.loadFromString(migrated);
+        assertTrue(parsed.getBoolean("debug"));
+        assertEquals(16000.0, com.blissmp.managers.ProgressionConfig.loadPhase(parsed, 4).border().size());
+    }
 }

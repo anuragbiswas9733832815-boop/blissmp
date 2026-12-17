@@ -385,7 +385,8 @@ public final class NoDupeFeature implements Feature {
             }
 
             // --- Prog1: obsidian protection ---
-            if (isProg1()) {
+            if (isProg1() && com.blissmp.managers.ProgressionConfig.rules()
+                    .prog1BlockObsidianInventoryMove()) {
                 if (actionIs(click, ClickType.LEFT, ClickType.RIGHT)) {
                     boolean cursorSpecial = itemContains(cursor, "bundle")
                             || itemContains(cursor, "obsidian");
@@ -405,10 +406,11 @@ public final class NoDupeFeature implements Feature {
                             == Material.OBSIDIAN) {
                         event.setCancelled(true);
                     }
-                    if (click == ClickType.NUMBER_KEY && event.getHotbarButton() >= 0
-                            && player.getInventory().getItem(event.getHotbarButton())
-                                    .getType() == Material.OBSIDIAN) {
-                        event.setCancelled(true);
+                    if (click == ClickType.NUMBER_KEY && event.getHotbarButton() >= 0) {
+                        ItemStack hb = player.getInventory().getItem(event.getHotbarButton());
+                        if (hb != null && hb.getType() == Material.OBSIDIAN) {
+                            event.setCancelled(true);
+                        }
                     }
                 }
                 if (event.getInventory() == player.getInventory()

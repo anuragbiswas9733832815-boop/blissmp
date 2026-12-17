@@ -1,6 +1,7 @@
 package com.blissmp.features;
 
 import com.blissmp.commands.CommandManager;
+import com.blissmp.managers.ProgressionConfig;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
@@ -132,7 +133,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 return pos == 2 ? playerNames() : List.of();
             case "bliss":
             case "blissgems":
-                return blissTab(sender, arg1, pos);
+                return blissTab(sender, args, pos);
             default:
                 return List.of();
         }
@@ -163,17 +164,27 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     // /bliss tab completion
     // ------------------------------------------------------------------
 
-    private List<String> blissTab(CommandSender sender, String arg1, int pos) {
+    private List<String> blissTab(CommandSender sender, String[] args, int pos) {
+        String arg1 = args.length > 0 ? args[0] : "";
         List<String> out = new ArrayList<>();
         if (pos == 1) {
             if (op(sender)) {
                 out.addAll(List.of("gem", "item", "particles", "revive", "set-energy",
                         "set-charge", "withdraw", "progression", "pedestal", "config",
-                        "help", "spawn-disable", "info", "set-curse", "toggle", "point"));
+                        "reload", "help", "spawn-disable", "info", "set-curse", "toggle", "point"));
             } else {
                 out.addAll(List.of("particles", "withdraw", "help", "info"));
             }
             return out;
+        }
+        if ("progression".equalsIgnoreCase(arg1)) {
+            if (pos == 2) {
+                return List.of("1", "2", "3", "4", "5", "reset", "status", "border", "reload");
+            }
+            if (args.length >= 2 && "border".equalsIgnoreCase(args[1])) {
+                return ProgressionConfig.tabCompleteBorder(args, 2);
+            }
+            return List.of();
         }
         // Skript: `if tab arg-1 = tab arg-1` — always true → position 3 is players.
         if (pos == 3) {
@@ -236,11 +247,6 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             case "particles", "performance" -> {
                 if (pos == 2) {
                     out.addAll(List.of("default", "less", "none"));
-                }
-            }
-            case "progression" -> {
-                if (pos == 2) {
-                    out.addAll(List.of("reset", "1", "2", "3", "4"));
                 }
             }
             case "pedestal" -> {
@@ -327,7 +333,8 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 send(sender, "<##FFD773>🔮 &f&l/bliss set-energy (player) [amount]");
                 send(sender, "<##FFD773>🔮 &f&l/bliss set-charge (player) [charge]");
                 send(sender, "<##FFD773>🔮 &f&l/bliss withdraw [amount]");
-                send(sender, "<##FFD773>🔮 &f&l/bliss progression [reset/1/2/3/4/5]");
+                send(sender, "<##FFD773>🔮 &f&l/bliss progression [reset/1/2/3/4/5/status/border/reload]");
+                send(sender, "<##FFD773>🔮 &f&l/bliss reload");
                 send(sender, "<##FFD773>🔮 &f&l/bliss particles [default/less/none]");
                 send(sender, "<##FFD773>🔮 &f&l/bliss Spawn-Disable [On/Off]");
                 send(sender, "<##FFD773>🔮 &f&l/bliss toggle [On/Off]");
@@ -500,10 +507,17 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                 return true;
             }
             case "progression": {
-                if (player == null || !player.hasPermission("op")) {
+                if (!op(sender)) {
                     return true;
                 }
-                return progression(sender, arg(args, 1));
+                return progression(sender, args);
+            }
+            case "reload": {
+                if (!op(sender)) {
+                    return true;
+                }
+                ProgressionConfig.reloadAll(sender);
+                return true;
             }
             case "config": {
                 if (player == null || !player.hasPermission("op")) {
@@ -800,103 +814,31 @@ public final class BlissCommands implements CommandManager.CommandHandler {
 
     // ---- /bliss progression ---------------------------------------------
 
-    private boolean progression(CommandSender sender, String a2) {
+    private boolean progression(CommandSender sender, String[] args) {
+        String a2 = arg(args, 1);
         if (a2 == null) {
-            send(sender, "&cYou must specify a Number");
+            ProgressionConfig.sendStatus(sender);
             return true;
         }
         String lower = a2.toLowerCase(Locale.ROOT);
-        if ("reset".equals(lower)) {
-            Vars.set("Prog1", false);
-            Vars.set("Prog2", false);
-            Vars.set("Prog3", false);
-            Vars.set("Prog4", false);
-            Vars.set("Prog5", false);
-            Vars.set("SmpStarted", false);
-            return true;
-        }
         switch (lower) {
-            case "1" -> {
-                for (Player lp : Bukkit.getOnlinePlayers()) {
-                    BlissGemOps.clearGems(lp);
-                    BlissGemOps.tradeGem(lp, 1, 5);
-                    Vars.set("joined::" + lp.getUniqueId(), true);
-                    Vars.set("grace::" + lp.getUniqueId(), 300);
-                    Vars.set("Prog1", true);
-                    Vars.set("Prog2", false);
-                    Vars.set("Prog3", false);
-                    Vars.set("Prog4", false);
-                    Vars.set("Prog5", false);
-                    Vars.set("Gaps", false);
-                    Vars.set("Villagers", false);
-                    Vars.set("Pearls", false);
-                    Vars.set("SmpStarted", true);
-                    phaseCeremony("<##cafca4>&lPhase 1", "<##f9f4d3>The Creation of Everything",
-                            "worldborder set 2000 200");
-                }
+            case "reset" -> {
+                ProgressionConfig.resetProgression();
+                send(sender, "<##FFD773>🔮 &eProgression has been reset.");
             }
-            case "2" -> {
-                Vars.set("Prog1", false);
-                Vars.set("Prog2", true);
-                Vars.set("Prog3", false);
-                Vars.set("Prog4", false);
-                Vars.set("Prog5", false);
-                Vars.set("Gaps", true);
-                Vars.set("Villagers", false);
-                Vars.set("Pearls", false);
-                Vars.set("SmpStarted", true);
-                phaseCeremony("&c&lPhase 2", "<##FC8888>Into the Fire",
-                        "worldborder set 6000 200");
-            }
-            case "3" -> {
-                Vars.set("Prog1", false);
-                Vars.set("Prog2", false);
-                Vars.set("Prog3", true);
-                Vars.set("Prog4", false);
-                Vars.set("Prog5", false);
-                Vars.set("Gaps", true);
-                Vars.set("Villagers", false);
-                Vars.set("Pearls", false);
-                Vars.set("SmpStarted", true);
-                RecipesFeature.executeCommand(Bukkit.getConsoleSender(), "upgrader", "ON");
-                RecipesFeature.executeCommand(Bukkit.getConsoleSender(), "trader", "ON");
-                phaseCeremony("&5&lPhase 3", "<##EB2ED8>The Next Level",
-                        "worldborder set 12000 300");
-            }
-            case "4" -> {
-                Vars.set("Prog1", false);
-                Vars.set("Prog2", false);
-                Vars.set("Prog3", false);
-                Vars.set("Prog4", true);
-                Vars.set("Prog5", false);
-                Vars.set("SmpStarted", true);
-                Vars.set("Gaps", true);
-                Vars.set("Villagers", true);
-                Vars.set("Pearls", false);
-                RecipesFeature.executeCommand(Bukkit.getConsoleSender(), "upgrader", "ON");
-                RecipesFeature.executeCommand(Bukkit.getConsoleSender(), "trader", "ON");
-                phaseCeremony("&a&lPhase 4", "<##7cdaa0>Village and Pillage",
-                        "worldborder set 16000 300");
-            }
+            case "status", "info" -> ProgressionConfig.sendStatus(sender);
+            case "reload" -> ProgressionConfig.reloadAll(sender);
+            case "border" -> ProgressionConfig.handleBorderCommand(sender, args, 2);
             default -> {
+                int phase = ProgressionConfig.parsePhaseNumber(lower);
+                if (phase < 0) {
+                    send(sender, "&cUsage: /bliss progression <1|2|3|4|5|reset|status|border|reload>");
+                    return true;
+                }
+                ProgressionConfig.activatePhase(phase, phase == 1);
             }
         }
         return true;
-    }
-
-    private void phaseCeremony(String title, String subtitle, String consoleCommand) {
-        var sound = net.kyori.adventure.sound.Sound.sound(
-                net.kyori.adventure.key.Key.key("minecraft:ui.toast.challenge_complete"),
-                net.kyori.adventure.sound.Sound.Source.MASTER, 1f, 1f);
-        var times = net.kyori.adventure.title.Title.Times.times(
-                java.time.Duration.ofMillis(500), java.time.Duration.ofSeconds(3),
-                java.time.Duration.ofSeconds(1));
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            p.playSound(sound);
-            p.showTitle(net.kyori.adventure.title.Title.title(
-                    Text.mm(title), Text.mm(subtitle), times));
-        }
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), consoleCommand);
     }
 
     // ---- /bliss pedestal -------------------------------------------------

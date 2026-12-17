@@ -17,3 +17,168 @@ features:
   mace-crafting-restriction: true
   villager-protection: true
   nodupe: true
+
+# ==============================================================================
+# Progression System (Prog 1 - Prog 5) & World Border Customization
+# ==============================================================================
+# Used by /prog, /bliss progression, /blissdev prog, and automatic Wither-kill
+# phase advancement. Edit any border size, transition time, or phase rule below,
+# then run `/prog reload` or `/bliss reload` (or restart) to apply immediately.
+# You can also edit borders in-game with:
+#   /prog border <1-5> <size> [transition-seconds]
+#   /prog border apply [1-5]
+#   /prog border info
+progression:
+  # Global world border customization settings
+  border:
+    # Set to false if you manage the world border manually and do not want
+    # progression commands to modify it.
+    enabled: true
+    # Worlds that receive the progression world border.
+    # If empty or a world name is not loaded, falls back to the main overworld.
+    # Add extra worlds (e.g. "world_nether", "world_the_end") if desired.
+    worlds:
+      - "world"
+    # Optional custom border center (set use-custom-center: true to set the
+    # world border center whenever a progression border is applied).
+    use-custom-center: false
+    center-x: 0.0
+    center-z: 0.0
+    # Border diameter safety bounds (in blocks).
+    # Vanilla Minecraft supports up to 59,999,968 blocks — set any phase's
+    # border.size as large as you want up to max-size (or adjust max-size).
+    min-size: 100.0
+    max-size: 59999968.0
+    # Optional extra WorldBorder properties (set >= 0 to apply, -1 to keep world default)
+    warning-distance: -1
+    warning-time: -1
+    damage-buffer: -1.0
+    damage-amount: -1.0
+    # Optional border reset behavior when running `/prog reset`
+    reset:
+      enabled: false
+      size: 2000.0
+      transition-seconds: 0
+
+  # Global progression gameplay rules
+  rules:
+    # Grace period (seconds) given to players when a phase with apply-grace: true starts
+    grace-seconds: 300
+    # Automatically give a random starter gem to players joining after SMP starts
+    give-gem-on-join-when-started: true
+    # Starter gem tier (1 or 2) and starting energy
+    starter-gem-tier: 1
+    starter-gem-energy: 5
+    # Killing a Wither during Prog 1 automatically advances to Prog 2
+    auto-advance-on-wither-kill: true
+    # Prog 1 restrictions
+    prog1-block-obsidian-placement: true
+    prog1-block-obsidian-formation: true
+    prog1-block-obsidian-inventory-move: true
+    prog1-block-shulker-shells: true
+    prog1-disable-auto-enchanting: true
+    # Prog 2 mechanics
+    prog2-tier2-gem-glow: true
+    # Enchantment limit toggle ({-prog::enchant::limits})
+    enchant-limits: true
+    # Phase ceremony sound & title timing
+    ceremony-sound: "minecraft:ui.toast.challenge_complete"
+    ceremony-sound-volume: 1.0
+    ceremony-sound-pitch: 1.0
+    title-fade-in-ms: 500
+    title-stay-ms: 3000
+    title-fade-out-ms: 1000
+
+  # Per-phase progression configs (Prog 1 through Prog 5).
+  # Edit `border.size` (diameter in blocks) and `border.transition-seconds`
+  # to customize or enlarge the border limit for any progression phase.
+  phases:
+    prog1:
+      title: "<##cafca4>&lPhase 1"
+      subtitle: "<##f9f4d3>The Creation of Everything"
+      border:
+        enabled: true
+        size: 2000.0
+        transition-seconds: 200
+      give-gems: true
+      apply-grace: true
+      golden-apples: false
+      villagers: false
+      ender-pearls: false
+      recipes:
+        upgrader: "unchanged"
+        trader: "unchanged"
+        repair: "unchanged"
+        restoration: "unchanged"
+
+    prog2:
+      title: "&c&lPhase 2"
+      subtitle: "<##FC8888>Into the Fire"
+      border:
+        enabled: true
+        size: 5000.0
+        transition-seconds: 500
+      give-gems: true
+      apply-grace: false
+      golden-apples: true
+      villagers: false
+      ender-pearls: false
+      recipes:
+        upgrader: "unchanged"
+        trader: "unchanged"
+        repair: "unchanged"
+        restoration: "unchanged"
+
+    prog3:
+      title: "&5&lPhase 3"
+      subtitle: "<##EB2ED8>The Next journey"
+      border:
+        enabled: true
+        size: 6000.0
+        transition-seconds: 500
+      give-gems: false
+      apply-grace: false
+      golden-apples: true
+      villagers: false
+      ender-pearls: false
+      recipes:
+        upgrader: "on"
+        trader: "on"
+        repair: "unchanged"
+        restoration: "unchanged"
+
+    prog4:
+      title: "&a&lPhase 4"
+      subtitle: "<##7cdaa0>Village and Pillage"
+      border:
+        enabled: true
+        size: 16000.0
+        transition-seconds: 300
+      give-gems: false
+      apply-grace: false
+      golden-apples: true
+      villagers: true
+      ender-pearls: false
+      recipes:
+        upgrader: "on"
+        trader: "on"
+        repair: "unchanged"
+        restoration: "unchanged"
+
+    prog5:
+      title: "<##FFD773>&lPhase 5"
+      subtitle: "<##B8FFFB>The Final Era"
+      border:
+        enabled: true
+        size: 30000.0
+        transition-seconds: 300
+      give-gems: false
+      apply-grace: false
+      golden-apples: true
+      villagers: true
+      ender-pearls: true
+      recipes:
+        upgrader: "on"
+        trader: "on"
+        repair: "on"
+        restoration: "on"

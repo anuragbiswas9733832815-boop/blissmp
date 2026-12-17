@@ -654,7 +654,9 @@ public final class BlissGemOps {
 
     /** Skript: {@code AutoEnchanting(p)} — mirrors the original block-for-block. */
     public static void autoEnchanting(Player p) {
-        if (Boolean.TRUE.equals(Vars.get("Prog1")) || Bliss.isDisabled(p)) {
+        if ((Boolean.TRUE.equals(Vars.get("Prog1"))
+                && com.blissmp.managers.ProgressionConfig.rules().prog1DisableAutoEnchanting())
+                || Bliss.isDisabled(p)) {
             return;
         }
         ItemStack held = p.getInventory().getItemInMainHand();
