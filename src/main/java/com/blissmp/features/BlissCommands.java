@@ -187,6 +187,8 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         send(sender, "<##FFD773>🔮 &f&l/bliss withdraw [amount]");
         send(sender, "<##FFD773>🔮 &f&l/bliss progression [reset/1/2/3/4/5/status/border/reload]");
         send(sender, "<##FFD773>🔮 &f&l/bliss pedestal [set/activate/deactivate/status]");
+        send(sender, "<##FFD773>🔮 &f&l/bliss point [activate [here]/deactivate/status]");
+        send(sender, "<##FFD773>🔮 &f&l/itemrecipe [item] &7— View Bliss crafting recipes GUI");
         send(sender, "<##FFD773>🔮 &f&l/bliss config [GoldenApples/Pearls/Villagers] [Enable/Disable]");
         send(sender, "<##FFD773>🔮 &f&l/bliss reload");
         send(sender, "<##FFD773>🔮 &f&l/bliss particles [default/less/none]");
@@ -224,7 +226,10 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         switch (arg1.toLowerCase(Locale.ROOT)) {
             case "point" -> {
                 if (pos == 2 && op(sender)) {
-                    out.addAll(List.of("activate", "deactivate"));
+                    out.addAll(List.of("activate", "deactivate", "status"));
+                } else if (pos == 3 && op(sender) && args.length >= 2
+                        && "activate".equalsIgnoreCase(args[1])) {
+                    out.add("here");
                 }
             }
             case "revive" -> {
@@ -333,18 +338,55 @@ public final class BlissCommands implements CommandManager.CommandHandler {
                     return true;
                 }
                 String a2 = arg(args, 1);
+                String a3 = arg(args, 2);
                 if ("activate".equalsIgnoreCase(a2)) {
-                    if (!Vars.isSet("PedestalLoc")) {
-                        send(sender, "&cPedestal location is not set! Run &e/pedestal set &cfirst.");
+                    Location targetBase;
+                    if ("here".equalsIgnoreCase(a3)) {
+                        if (player == null) {
+                            send(sender, "&cOnly in-game players can use /bliss point activate here.");
+                            return true;
+                        }
+                        targetBase = player.getLocation();
+                    } else {
+                        targetBase = Vars.getLocation("PedestalLoc");
+                        if (targetBase == null || targetBase.getWorld() == null) {
+                            send(sender, "&cPedestal location is not set! Run &e/pedestal set &cfirst, or use &e/bliss point activate here &cto spawn it at your location.");
+                            return true;
+                        }
+                    }
+                    if (!BlissOrbSystem.activate(targetBase)) {
+                        send(sender, "&cCould not activate the Bliss Point orb (invalid or unloaded world).");
                         return true;
                     }
-                    BlissOrbSystem.activate();
-                    send(sender, "<##FFD773>🔮 &aPedestal point orb activated.");
+                    Location orbLoc = BlissOrbSystem.activeLocation();
+                    String where = orbLoc != null
+                            ? String.format(Locale.ROOT, "&7(%s: %.1f, %.1f, %.1f)",
+                            orbLoc.getWorld().getName(), orbLoc.getX(), orbLoc.getY(), orbLoc.getZ())
+                            : "";
+                    send(sender, "<##FFD773>🔮 &aBliss Point launch orb activated! " + where);
+                    send(sender, "&7Players who jump underneath the orb are launched into a safe sky-glide.");
                 } else if ("deactivate".equalsIgnoreCase(a2)) {
                     BlissOrbSystem.deactivate();
-                    send(sender, "<##FFD773>🔮 &cPedestal point orb deactivated.");
+                    send(sender, "<##FFD773>🔮 &cBliss Point launch orb deactivated.");
+                } else if ("status".equalsIgnoreCase(a2)) {
+                    boolean active = BlissOrbSystem.isActive();
+                    Location orbLoc = BlissOrbSystem.activeLocation();
+                    Location ped = Vars.getLocation("PedestalLoc");
+                    send(sender, "<##FFD773>🔮 &f&lBliss Point Status: "
+                            + (active ? "&a&lACTIVE" : "&c&lINACTIVE"));
+                    if (active && orbLoc != null && orbLoc.getWorld() != null) {
+                        send(sender, "&7Orb Location: &f" + orbLoc.getWorld().getName()
+                                + " &e(" + Math.round(orbLoc.getX()) + ", "
+                                + Math.round(orbLoc.getY()) + ", "
+                                + Math.round(orbLoc.getZ()) + ")");
+                    }
+                    send(sender, "&7Pedestal Set: " + (ped != null && ped.getWorld() != null
+                            ? "&aYes &7(" + ped.getWorld().getName() + " "
+                            + Math.round(ped.getX()) + ", " + Math.round(ped.getY())
+                            + ", " + Math.round(ped.getZ()) + ")"
+                            : "&cNo &7(run /pedestal set or /bliss point activate here)"));
                 } else {
-                    send(sender, "&cUsage: /bliss point <activate|deactivate>");
+                    send(sender, "&cUsage: /bliss point <activate [here]|deactivate|status>");
                 }
                 return true;
             }

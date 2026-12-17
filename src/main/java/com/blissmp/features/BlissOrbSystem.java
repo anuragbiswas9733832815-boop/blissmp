@@ -1,13 +1,17 @@
 package com.blissmp.features;
 
+import com.blissmp.BlissMP;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.World;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -15,7 +19,10 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 
@@ -146,39 +153,72 @@ public final class BlissOrbSystem {
         setOrb(display);
     }
 
-    /** Skript: {@code activateBlissPoint()}. */
-    public static void activate() {
-        Location pedestal = Vars.getLocation("PedestalLoc");
-        if (pedestal == null || pedestal.getWorld() == null) {
-            return;
+    // ------------------------------------------------------------------
+    // Config + state helpers
+    // ------------------------------------------------------------------
+
+    public static boolean useResourcePackModel(FileConfiguration cfg) {
+        return cfg != null && cfg.getBoolean("bliss-point.use-resource-pack-model", false);
+    }
+
+    public static double detectionRadius(FileConfiguration cfg) {
+        if (cfg == null) {
+            return 2.5d;
         }
-        Vars.set("BlissPointActive", false);
-        Entity old = resolveOrb();
-        if (old != null && old.isValid()) {
-            old.remove();
+        return Math.max(0.5d, cfg.getDouble("bliss-point.detection-radius", 2.5d));
+    }
+
+    public static double launchHeight(FileConfiguration cfg) {
+        if (cfg == null) {
+            return 250.0d;
         }
-        Vars.delete("BlissPointEntity");
-        World world = pedestal.getWorld();
-        for (Entity e : world.getEntities()) {
-            if (e.getType() != EntityType.ITEM_DISPLAY) {
-                continue;
+        return Math.max(10.0d, cfg.getDouble("bliss-point.launch-height", 250.0d));
+    }
+
+    private static FileConfiguration currentConfig() {
+        BlissMP plugin = BlissMP.getInstance();
+        return plugin != null ? plugin.getConfig() : null;
+    }
+
+    public static boolean isActive() {
+        return Boolean.TRUE.equals(Vars.get("BlissPointActive"));
+    }
+
+    public static Location activeLocation() {
+        return Vars.getLocation("BlissPointLoc");
+    }
+
+    public static boolean isGliding(Player player) {
+        return player != null
+                && Boolean.TRUE.equals(Vars.getTemp("BlissPointGliding::" + player.getUniqueId()));
+    }
+
+    public static boolean hasNoFallDamage(Player player) {
+        if (player == null) {
+            return false;
+        }
+        return isGliding(player)
+                || Boolean.TRUE.equals(Vars.get("noFallDamage::" + player.getUniqueId()));
+    }
+
+    private static void removeTaggedOrbs() {
+        for (World w : Bukkit.getWorlds()) {
+            for (Entity e : w.getEntities()) {
+                if (e.getType() != EntityType.ITEM_DISPLAY) {
+                    continue;
+                }
+                if (e.getScoreboardTags().contains("bliss_orb")
+                        || e.getScoreboardTags().contains("blisspoint")) {
+                    e.remove();
+                }
             }
-            if (e.getScoreboardTags().contains("bliss_orb")
-                    || e.getScoreboardTags().contains("blisspoint")) {
-                e.remove();
-            }
         }
-        Location center = pedestal.clone();
-        center.setX(Math.floor(center.getX()) + 0.5);
-        center.setZ(Math.floor(center.getZ()) + 0.5);
-        Location orbLoc = center.clone().add(0, 5.5, 0);
-        Vars.set("BlissPointLoc", orbLoc);
-        Vars.set("BlissPointCurrentLoc", orbLoc);
+    }
+
+    private static void initOrbitState() {
         Vars.setTemp("-BlissPointBobPhase", 0d);
         Vars.set("BlissPointBobHeight", 0.22d);
         Vars.set("BlissPointBobSpeed", 1.5d);
-        Vars.set("BlissPointDetectionRadius", 2d);
-        Vars.set("BlissPointDetectionRadiusSquared", 4d);
         Vars.set("BlissOrbitSpeed", 1.7d);
         for (int i = 1; i <= 8; i++) {
             Vars.setTemp("-BlissOrbitPhase::" + i, rand(0, 359));
@@ -194,63 +234,114 @@ public final class BlissOrbSystem {
             Vars.set("BlissOrbitCosTilt::" + i, cosDeg(tilt));
             Vars.set("BlissOrbitSinTilt::" + i, sinDeg(tilt));
         }
-        double x = orbLoc.getX();
-        double y = orbLoc.getY();
-        double z = orbLoc.getZ();
-        String dimension = "minecraft:overworld";
-        switch (world.getEnvironment()) {
-            case NETHER:
-                dimension = "minecraft:the_nether";
-                break;
-            case THE_END:
-                dimension = "minecraft:the_end";
-                break;
-            default:
-                break;
+    }
+
+    private static ItemDisplay spawnOrbEntity(Location orbLoc) {
+        World world = orbLoc.getWorld();
+        if (world == null) {
+            return null;
         }
-        // Skript escapes quotes by doubling them; the real command uses single quotes.
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                "minecraft:execute in " + dimension + " positioned " + x + " " + y + " " + z
-                        + " run summon minecraft:item_display ~ ~ ~ "
-                        + "{Tags:[\"bliss_orb\",\"blisspoint\",\"bliss_orb_apply\"],"
-                        + "item:{id:\"minecraft:paper\",count:1,components:"
-                        + "{\"minecraft:item_model\":\"skyboxes:sky_2\","
-                        + "\"minecraft:custom_model_data\":{colors:[8454143]}}},"
-                        + "brightness:{sky:15,block:15},transformation:"
-                        + "{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],"
-                        + "right_rotation:[0f,0f,0f,1f],scale:[3f,3f,3f]}}");
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                "minecraft:execute in " + dimension + " positioned " + x + " " + y + " " + z
-                        + " run data merge entity "
-                        + "@e[type=minecraft:item_display,tag=bliss_orb_apply,limit=1] "
-                        + "{view_range:18.0f}");
-        for (Entity e : world.getEntities()) {
-            if (e.getType() == EntityType.ITEM_DISPLAY
-                    && e.getScoreboardTags().contains("bliss_orb_apply")) {
-                setOrb(e);
-                e.removeScoreboardTag("bliss_orb_apply");
+        if (!orbLoc.getChunk().isLoaded()) {
+            orbLoc.getChunk().load();
+        }
+        boolean usePack = useResourcePackModel(currentConfig());
+        ItemStack stack;
+        float scale;
+        if (usePack) {
+            stack = new ItemStack(Material.PAPER);
+            ItemMeta meta = stack.getItemMeta();
+            if (meta != null) {
+                meta.setItemModel(new NamespacedKey("skyboxes", "sky_2"));
+                stack.setItemMeta(meta);
             }
+            scale = 3.0f;
+        } else {
+            stack = new ItemStack(Material.NETHER_STAR);
+            scale = 2.0f;
         }
-        Entity orb = resolveOrb();
-        if (orb instanceof ItemDisplay itemDisplay) {
-            itemDisplay.setTeleportDuration(2);
-            itemDisplay.setInterpolationDuration(3);
+        ItemDisplay display = world.spawn(orbLoc, ItemDisplay.class, e -> {
+            e.addScoreboardTag("bliss_orb");
+            e.addScoreboardTag("blisspoint");
+            e.setBillboard(Display.Billboard.CENTER);
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setItemStack(stack);
+            e.setTransformation(new Transformation(
+                    new Vector3f(0f, 0f, 0f),
+                    new Quaternionf(0f, 0f, 0f, 1f),
+                    new Vector3f(scale, scale, scale),
+                    new Quaternionf(0f, 0f, 0f, 1f)));
+            e.setViewRange(18.0f);
+            e.setTeleportDuration(2);
+            e.setInterpolationDuration(3);
+            e.setPersistent(true);
+        });
+        setOrb(display);
+        return display;
+    }
+
+    /** Skript: {@code activateBlissPoint()} — spawns the launch orb above {@code PedestalLoc}. */
+    public static boolean activate() {
+        return activate(Vars.getLocation("PedestalLoc"));
+    }
+
+    /** Spawns and activates the Bliss Point launch orb 5.5 blocks above {@code baseLocation}. */
+    public static boolean activate(Location baseLocation) {
+        if (baseLocation == null || baseLocation.getWorld() == null) {
+            return false;
+        }
+        Vars.set("BlissPointActive", false);
+        Entity old = resolveOrb();
+        if (old != null && old.isValid()) {
+            old.remove();
+        }
+        Vars.delete("BlissPointEntity");
+        removeTaggedOrbs();
+
+        Location center = baseLocation.clone();
+        center.setX(Math.floor(center.getX()) + 0.5);
+        center.setZ(Math.floor(center.getZ()) + 0.5);
+        center.setYaw(0f);
+        center.setPitch(0f);
+        Location orbLoc = center.clone().add(0, 5.5, 0);
+
+        double radius = detectionRadius(currentConfig());
+        Vars.set("BlissPointBaseLoc", center);
+        Vars.set("BlissPointLoc", orbLoc);
+        Vars.set("BlissPointCurrentLoc", orbLoc);
+        Vars.set("BlissPointDetectionRadius", radius);
+        Vars.set("BlissPointDetectionRadiusSquared", radius * radius);
+        initOrbitState();
+
+        ItemDisplay spawned = spawnOrbEntity(orbLoc);
+        if (spawned == null) {
+            return false;
         }
         Vars.set("BlissPointActive", true);
+        soundAt(orbLoc, "minecraft:block.beacon.activate", 1.2f, 1.2f);
+        World world = orbLoc.getWorld();
+        if (world != null) {
+            world.spawnParticle(Particle.END_ROD, orbLoc, 30, 0.7, 0.7, 0.7, 0.12);
+        }
+        return true;
     }
 
     /** Skript: {@code deactivateBlissPoint()}. */
     public static void deactivate() {
+        Location oldLoc = Vars.getLocation("BlissPointLoc");
         Entity orb = resolveOrb();
         if (orb != null && orb.isValid()) {
             orb.remove();
         }
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                "minecraft:kill @e[type=minecraft:item_display,tag=bliss_orb]");
+        removeTaggedOrbs();
+        if (oldLoc != null && oldLoc.getWorld() != null) {
+            soundAt(oldLoc, "minecraft:block.beacon.deactivate", 1.0f, 1.0f);
+        }
         Vars.delete("BlissPointEntity");
+        Vars.delete("BlissPointBaseLoc");
         Vars.delete("BlissPointLoc");
         Vars.delete("BlissPointCurrentLoc");
         Vars.delete("BlissPointBobPhase");
+        Vars.deleteTemp("-BlissPointBobPhase");
         Vars.delete("BlissPointBobHeight");
         Vars.delete("BlissPointBobSpeed");
         Vars.delete("BlissPointDetectionRadius");
@@ -259,6 +350,7 @@ public final class BlissOrbSystem {
         Vars.delete("BlissOrbitSpeed");
         for (int i = 1; i <= 8; i++) {
             Vars.delete("BlissOrbitPhase::" + i);
+            Vars.deleteTemp("-BlissOrbitPhase::" + i);
             Vars.delete("BlissOrbitDirection::" + i);
             Vars.delete("BlissOrbitRadius::" + i);
             Vars.delete("BlissOrbitPlaneYaw::" + i);
@@ -278,6 +370,7 @@ public final class BlissOrbSystem {
             }
             Vars.set("noFallDamage::" + id, false);
             Vars.deleteTemp("BlissPointGliding::" + id);
+            Vars.deleteTemp("BlissPointGlidingStart::" + id);
             Vars.delete("BlissFlightAnimation::" + id);
             Vars.deleteTemp("BlissFlightLandedAt::" + id);
             Vars.deleteTemp("BlissTrailStart::" + id);
@@ -438,10 +531,13 @@ public final class BlissOrbSystem {
         if (p.getWorld() != pointLoc.getWorld()) {
             return;
         }
+        double radius = detectionRadius(currentConfig());
+        double radiusSq = radius * radius;
         double dx = p.getLocation().getX() - pointLoc.getX();
         double dz = p.getLocation().getZ() - pointLoc.getZ();
         double distanceSquared = dx * dx + dz * dz;
-        if (distanceSquared > num(Vars.get("BlissPointDetectionRadiusSquared"))) {
+        double baseY = pointLoc.getY() - 5.5d;
+        if (distanceSquared > radiusSq || Math.abs(p.getLocation().getY() - baseY) > 10.0d) {
             return;
         }
         UUID jumpId = p.getUniqueId();
@@ -461,6 +557,7 @@ public final class BlissOrbSystem {
         Vars.delete("BlissFlightAnimation::" + id);
         Vars.deleteTemp("BlissFlightLandedAt::" + id);
         Vars.deleteTemp("BlissPointGliding::" + id);
+        Vars.deleteTemp("BlissPointGlidingStart::" + id);
         List<Object> cleanup = tempList("BlissFlightCleanupPlayers::*");
         cleanup.removeIf(o -> o instanceof Player pl && pl.getUniqueId().equals(id));
         setTempList("BlissFlightCleanupPlayers::*", cleanup);
@@ -483,7 +580,10 @@ public final class BlissOrbSystem {
         boolean active = Boolean.TRUE.equals(Vars.get("BlissPointActive"));
         if (active) {
             Location orbLoc = Vars.getLocation("BlissPointLoc");
-            if (orbLoc != null) {
+            if (orbLoc != null && orbLoc.getWorld() != null) {
+                if (!Vars.isSet("BlissOrbitSpeed") || !Vars.isSet("BlissPointBobSpeed")) {
+                    initOrbitState();
+                }
                 double phase = num(Vars.getTemp("-BlissPointBobPhase"))
                         + num(Vars.get("BlissPointBobSpeed"));
                 if (phase >= 360) {
@@ -494,16 +594,30 @@ public final class BlissOrbSystem {
                 bobLoc.setY(bobLoc.getY()
                         + sinDeg(phase) * num(Vars.get("BlissPointBobHeight")));
                 Entity orb = resolveOrb();
+                if ((orb == null || !orb.isValid()) && orbLoc.getChunk().isLoaded()) {
+                    orb = spawnOrbEntity(bobLoc);
+                }
                 if (orb != null && orb.isValid()) {
                     orb.teleport(bobLoc);
                 }
                 orbit(orbLoc);
+                World world = orbLoc.getWorld();
+                // Core orb aura so the Bliss Point is vividly visible on all clients
+                dust(bobLoc.clone().add(rand(-0.45, 0.45), rand(-0.45, 0.45), rand(-0.45, 0.45)),
+                        128, 255, 255, 1.8);
+                dust(bobLoc.clone().add(rand(-0.35, 0.35), rand(-0.35, 0.35), rand(-0.35, 0.35)),
+                        255, 215, 115, 1.5);
                 Location endLoc = orbLoc.clone().add(
                         rand(-0.6, 0.6), rand(-0.6, 0.6), rand(-0.6, 0.6));
-                World world = endLoc.getWorld();
-                if (world != null) {
-                    world.spawnParticle(Particle.END_ROD, endLoc, 1, 0, 0, 0, 0.38, null);
-                }
+                world.spawnParticle(Particle.END_ROD, endLoc, 1, 0, 0, 0, 0.12, null);
+
+                // Subtle ground jump-pad ring directly underneath the orb
+                double ringAngle = phase * 3.0;
+                double ringR = Math.min(2.2, detectionRadius(currentConfig()));
+                Location padPoint = orbLoc.clone().add(
+                        cosDeg(ringAngle) * ringR, -5.35, sinDeg(ringAngle) * ringR);
+                dust(padPoint, 255, 224, 97, 1.2);
+
                 tickPending(orbLoc);
                 tickGliding();
             }
@@ -514,6 +628,9 @@ public final class BlissOrbSystem {
     }
 
     private static void tickPending(Location orbLoc) {
+        double radius = detectionRadius(currentConfig());
+        double radiusSq = radius * radius;
+        double lift = launchHeight(currentConfig());
         for (Object o : tempList("BlissPointJumpPendingPlayers::*")) {
             if (!(o instanceof Player candidate)) {
                 continue;
@@ -525,15 +642,19 @@ public final class BlissOrbSystem {
                 double dx = candidate.getLocation().getX() - orbLoc.getX();
                 double dz = candidate.getLocation().getZ() - orbLoc.getZ();
                 double distanceSquared = dx * dx + dz * dz;
-                if (distanceSquared <= num(Vars.get("BlissPointDetectionRadiusSquared"))
+                if (distanceSquared <= radiusSq
                         && !Vars.isTempSet("BlissPointGliding::" + jumpId)) {
-                    Location launch = candidate.getLocation().clone().add(0, 250, 0);
+                    double maxY = candidate.getWorld().getMaxHeight() + 80.0d;
+                    Location launch = candidate.getLocation().clone();
+                    launch.setY(Math.min(maxY, launch.getY() + lift));
+                    Vars.set("noFallDamage::" + jumpId, true);
+                    Vars.setTemp("BlissPointGliding::" + jumpId, true);
+                    Vars.setTemp("BlissPointGlidingStart::" + jumpId, System.currentTimeMillis());
                     candidate.teleport(launch);
                     soundAt(candidate.getLocation(),
                             "entity.firework_rocket.large_blast", 1f, 1f);
                     candidate.setVelocity(new Vector(0, -0.1, 0));
                     candidate.setGliding(true);
-                    Vars.setTemp("BlissPointGliding::" + jumpId, true);
                     List<Object> gliding = tempList("BlissPointGlidingPlayers::*");
                     gliding.add(candidate);
                     setTempList("BlissPointGlidingPlayers::*", gliding);
@@ -553,21 +674,26 @@ public final class BlissOrbSystem {
     }
 
     private static void tickGliding() {
+        long now = System.currentTimeMillis();
         for (Object o : tempList("BlissPointGlidingPlayers::*")) {
             if (!(o instanceof Player gp)) {
                 continue;
             }
             UUID id = gp.getUniqueId();
             if (gp.isOnline()) {
-                if (Bliss.isOnGround(gp)) {
+                Object startObj = Vars.getTemp("BlissPointGlidingStart::" + id);
+                long started = startObj instanceof Number n ? n.longValue() : 0L;
+                boolean pastGrace = (now - started) >= 300L;
+                if (pastGrace && (Bliss.isOnGround(gp) || gp.isInWater())) {
                     gp.setGliding(false);
                     Vars.deleteTemp("BlissPointGliding::" + id);
+                    Vars.deleteTemp("BlissPointGlidingStart::" + id);
                     if (Boolean.TRUE.equals(Vars.get("BlissFlightAnimation::" + id))) {
                         Vars.delete("BlissFlightAnimation::" + id);
                         gp.showTitle(Title.title(Component.text(" "), Component.empty(),
                                 Title.Times.times(Duration.ofMillis(100),
                                         Duration.ofMillis(100), Duration.ofMillis(500))));
-                        Vars.setTemp("BlissFlightLandedAt::" + id, System.currentTimeMillis());
+                        Vars.setTemp("BlissFlightLandedAt::" + id, now);
                         List<Object> cleanup = tempList("BlissFlightCleanupPlayers::*");
                         cleanup.add(gp);
                         setTempList("BlissFlightCleanupPlayers::*", cleanup);
@@ -576,14 +702,16 @@ public final class BlissOrbSystem {
                     gliding.removeIf(x -> x instanceof Player pl && pl.getUniqueId().equals(id));
                     setTempList("BlissPointGlidingPlayers::*", gliding);
                 } else {
-                    gp.setGliding(true);
+                    if (!gp.isGliding()) {
+                        gp.setGliding(true);
+                    }
                     if (Boolean.TRUE.equals(Vars.get("BlissFlightAnimation::" + id))) {
                         dust(gp.getLocation(), 255, 255, 255, 1);
                     }
                     Object trailStart = Vars.getTemp("BlissTrailStart::" + id);
                     if (trailStart != null) {
                         long start = trailStart instanceof Number n ? n.longValue() : 0;
-                        if (System.currentTimeMillis() - start < 3000) {
+                        if (now - start < 3000) {
                             dust(gp.getLocation(), 255, 255, 255, 1);
                         } else {
                             Vars.deleteTemp("BlissTrailStart::" + id);
@@ -592,6 +720,7 @@ public final class BlissOrbSystem {
                 }
             } else {
                 Vars.deleteTemp("BlissPointGliding::" + id);
+                Vars.deleteTemp("BlissPointGlidingStart::" + id);
                 Vars.delete("BlissFlightAnimation::" + id);
                 Vars.deleteTemp("BlissFlightLandedAt::" + id);
                 Vars.deleteTemp("BlissTrailStart::" + id);

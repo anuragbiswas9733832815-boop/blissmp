@@ -622,7 +622,7 @@ public final class ProgressionConfig {
             plugin.getConfigManager().reload();
             OptionsFeature.syncConfigOptions(plugin);
         }
-        Text.send(sender, "<##FFD773>🔮 &aReloaded &fconfig.yml &aand &fmessages.yml &a(progression & border configs updated).");
+        Text.send(sender, "<##FFD773>🔮 &aReloaded &fconfig.yml &aand &fmessages.yml &a(progression, border, shop & bliss-point configs updated).");
     }
 
     public static void sendStatus(CommandSender sender) {

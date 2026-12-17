@@ -183,8 +183,12 @@ public final class ItemBuilder {
         if (meta == null) {
             return null;
         }
-        return meta.getPersistentDataContainer().get(
-                new NamespacedKey("blissmp", key), PersistentDataType.STRING);
+        NamespacedKey namespacedKey = new NamespacedKey("blissmp", key);
+        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        if (!pdc.has(namespacedKey, PersistentDataType.STRING)) {
+            return null;
+        }
+        return pdc.get(namespacedKey, PersistentDataType.STRING);
     }
 
     public ItemBuilder meta(ItemMeta meta) {

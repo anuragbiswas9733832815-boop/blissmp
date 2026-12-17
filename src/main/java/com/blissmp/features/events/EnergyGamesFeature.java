@@ -284,8 +284,11 @@ public final class EnergyGamesFeature implements Feature {
         if (meta == null || PIECE_KEY == null) {
             return "";
         }
-        String value = meta.getPersistentDataContainer().get(PIECE_KEY,
-                PersistentDataType.STRING);
+        var pdc = meta.getPersistentDataContainer();
+        if (!pdc.has(PIECE_KEY, PersistentDataType.STRING)) {
+            return "";
+        }
+        String value = pdc.get(PIECE_KEY, PersistentDataType.STRING);
         return value == null ? "" : value;
     }
 
