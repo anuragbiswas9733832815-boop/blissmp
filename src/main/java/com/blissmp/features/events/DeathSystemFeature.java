@@ -337,11 +337,15 @@ public final class DeathSystemFeature implements Feature {
         public void onDeathShattered(PlayerDeathEvent event) {
             Player victim = event.getEntity();
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!victim.isOnline()) {
+                    return;
+                }
                 for (ItemStack item : victim.getInventory().getContents()) {
                     if (item != null && Bliss.isGem(item)) {
                         Integer energy = Bliss.getEnergy(item);
                         if (energy != null && energy == 0) {
                             BlissGemOps.advance(victim, "bliss/shattered");
+                            break;
                         }
                     }
                 }

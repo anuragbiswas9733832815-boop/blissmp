@@ -1122,17 +1122,17 @@ public final class PuffFeature implements Feature {
             }
             ItemStack offhand =
                     victim.getInventory().getItemInOffHand();
+            int dmg = Math.max(1, (int) Math.round(event.getDamage()));
             if (Bliss.isWieldingGemOrGold(offhand, "puff")
                     && energyOf(offhand) > 1) {
-                AdvancementsFeature.addProgress(victim, "bliss/puff",
-                        (int) event.getDamage());
+                AdvancementsFeature.addProgress(victim, "bliss/puff", dmg);
                 event.setCancelled(true);
+                return;
             }
             ItemStack held = victim.getInventory().getItemInMainHand();
             if (Bliss.isWieldingGemOrGold(held, "puff")
                     && energyOf(held) > 1) {
-                AdvancementsFeature.addProgress(victim, "bliss/puff",
-                        (int) event.getDamage());
+                AdvancementsFeature.addProgress(victim, "bliss/puff", dmg);
                 event.setCancelled(true);
             }
         }

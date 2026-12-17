@@ -788,4 +788,85 @@ class BlissCoreUnitTest {
         assertTrue(parsed.getBoolean("debug"));
         assertEquals(16000.0, com.blissmp.managers.ProgressionConfig.loadPhase(parsed, 4).border().size());
     }
+
+    @Test
+    void nativePaper12111AdvancementJsonIsValidForAll14BlissAdvancements() {
+        var defs = com.blissmp.features.events.AdvancementsFeature.DEFINITIONS;
+        assertEquals(14, defs.size());
+        assertTrue(defs.get(0).isRoot(), "First definition must be bliss:my_root");
+
+        for (var def : defs) {
+            String json = com.blissmp.features.events.AdvancementsFeature
+                    .buildVanillaAdvancementJson(def, true);
+            com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(json)
+                    .getAsJsonObject();
+
+            com.google.gson.JsonObject display = root.getAsJsonObject("display");
+            assertNotNull(display, def.key() + " missing display");
+            com.google.gson.JsonObject icon = display.getAsJsonObject("icon");
+            assertTrue(icon.get("id").getAsString().startsWith("minecraft:"));
+            if (def.iconCmd() != null) {
+                var floats = icon.getAsJsonObject("components")
+                        .getAsJsonObject("minecraft:custom_model_data")
+                        .getAsJsonArray("floats");
+                assertEquals(def.iconCmd().floatValue(), floats.get(0).getAsFloat(), 0.001f);
+            }
+
+            if (def.isRoot()) {
+                assertFalse(root.has("parent"));
+                String bg = display.get("background").getAsString();
+                assertEquals("minecraft:block/deepslate_tiles", bg,
+                        "Minecraft 1.21.5+ background must omit textures/ prefix and .png suffix");
+                assertFalse(display.get("show_toast").getAsBoolean());
+                assertFalse(display.get("announce_to_chat").getAsBoolean());
+            } else {
+                assertEquals("bliss:my_root", root.get("parent").getAsString());
+                assertFalse(display.has("background"));
+                assertTrue(display.get("show_toast").getAsBoolean());
+                assertTrue(display.get("announce_to_chat").getAsBoolean());
+            }
+
+            int expectedCrits = com.blissmp.features.events.AdvancementsFeature
+                    .visualCriteriaCount(def.maxProgression());
+            com.google.gson.JsonObject criteria = root.getAsJsonObject("criteria");
+            assertEquals(expectedCrits, criteria.size(),
+                    def.key() + " criteria count mismatch");
+
+            // Fallback JSON without custom_model_data also parses cleanly
+            String plainJson = com.blissmp.features.events.AdvancementsFeature
+                    .buildVanillaAdvancementJson(def, false);
+            com.google.gson.JsonObject plainRoot = com.google.gson.JsonParser
+                    .parseString(plainJson).getAsJsonObject();
+            assertFalse(plainRoot.getAsJsonObject("display")
+                    .getAsJsonObject("icon").has("components"));
+        }
+    }
+
+    @Test
+    void advancementProgressScalingAndKeyLookupWorkWithoutUaa() {
+        assertEquals("bliss:dagger",
+                com.blissmp.features.events.AdvancementsFeature.normalize("bliss/dagger"));
+        assertEquals("bliss:puff",
+                com.blissmp.features.events.AdvancementsFeature.normalize("PUFF"));
+        assertEquals("Piercing precesion",
+                com.blissmp.features.events.AdvancementsFeature.getAdvancementTitle("bliss/dagger"));
+        assertEquals("Bliss Smp",
+                com.blissmp.features.events.AdvancementsFeature.getAdvancementTitle("bliss:my_root"));
+
+        // Exact criteria counts: 1:1 for <= 100, capped at 100 for huge goals
+        assertEquals(1, com.blissmp.features.events.AdvancementsFeature.visualCriteriaCount(1));
+        assertEquals(5, com.blissmp.features.events.AdvancementsFeature.visualCriteriaCount(5));
+        assertEquals(17, com.blissmp.features.events.AdvancementsFeature.visualCriteriaCount(17));
+        assertEquals(100, com.blissmp.features.events.AdvancementsFeature.visualCriteriaCount(100));
+        assertEquals(100, com.blissmp.features.events.AdvancementsFeature.visualCriteriaCount(1000));
+        assertEquals(100, com.blissmp.features.events.AdvancementsFeature.visualCriteriaCount(30000));
+
+        // Never completes early (e.g. 29999/30000 -> 99, only 30000/30000 -> 100)
+        assertEquals(0, com.blissmp.features.events.AdvancementsFeature.computeVisualProgress(0, 30000, 100));
+        assertEquals(50, com.blissmp.features.events.AdvancementsFeature.computeVisualProgress(15000, 30000, 100));
+        assertEquals(99, com.blissmp.features.events.AdvancementsFeature.computeVisualProgress(29999, 30000, 100));
+        assertEquals(100, com.blissmp.features.events.AdvancementsFeature.computeVisualProgress(30000, 30000, 100));
+        assertEquals(4, com.blissmp.features.events.AdvancementsFeature.computeVisualProgress(4, 5, 5));
+        assertEquals(5, com.blissmp.features.events.AdvancementsFeature.computeVisualProgress(5, 5, 5));
+    }
 }
