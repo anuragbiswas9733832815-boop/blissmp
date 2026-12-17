@@ -591,19 +591,14 @@ class BlissCoreUnitTest {
 
     @Test
     void privilegedCommandsAndPrismaticBladeNameAreCorrect() throws Exception {
-        String yml = java.nio.file.Files.readString(
+        String rawYml = java.nio.file.Files.readString(
                 java.nio.file.Path.of("src/main/resources/plugin.yml"),
                 StandardCharsets.UTF_8);
-        int prismIdx = yml.indexOf("  prismaticblade:");
-        assertTrue(prismIdx >= 0);
-        String prismBlock = yml.substring(prismIdx, Math.min(yml.length(), prismIdx + 140));
-        assertTrue(prismBlock.contains("permission: prismaticblade.give"),
+        YamlConfiguration ymlCfg = new YamlConfiguration();
+        ymlCfg.loadFromString(rawYml);
+        assertEquals("prismaticblade.give", ymlCfg.getString("commands.prismaticblade.permission"),
                 "prismaticblade command must require permission");
-
-        int shadeIdx = yml.indexOf("  shade4:");
-        assertTrue(shadeIdx >= 0);
-        String shadeBlock = yml.substring(shadeIdx, Math.min(yml.length(), shadeIdx + 140));
-        assertTrue(shadeBlock.contains("permission: op"),
+        assertEquals("op", ymlCfg.getString("commands.shade4.permission"),
                 "shade4 debug command must require op permission");
 
         String bladeSrc = java.nio.file.Files.readString(
