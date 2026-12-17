@@ -443,7 +443,6 @@ public final class TradingFeature implements Feature {
             }
             Vars.setTemp("-atenergy::" + uuid, atEnergy);
             // slot 13 = stack of "energyrequired" trade-shells in the current state
-            Inventory top = event.getView().getTopInventory();
             ItemStack trade = temp("energyitem::trade::" + atEnergy);
             if (energyRequired <= 0 || trade == null) {
                 top.setItem(13, new ItemStack(Material.AIR));
