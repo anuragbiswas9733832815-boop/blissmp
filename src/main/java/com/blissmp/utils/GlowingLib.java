@@ -83,9 +83,11 @@ public final class GlowingLib {
                 cachedSetMethod = setM;
                 cachedUnsetMethod = unsetM;
             } catch (ReflectiveOperationException ex) {
-                Bukkit.getLogger().warning("[BlissMP] GlowingEntitiesLib not "
-                        + "available (" + ex.getClass().getSimpleName()
-                        + "); per-viewer glow disabled.");
+                if (Bukkit.getServer() != null) {
+                    Bukkit.getLogger().warning("[BlissMP] GlowingEntitiesLib not "
+                            + "available (" + ex.getClass().getSimpleName()
+                            + "); per-viewer glow disabled.");
+                }
             } finally {
                 resolved = true;
             }

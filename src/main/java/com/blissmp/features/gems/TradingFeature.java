@@ -492,13 +492,7 @@ public final class TradingFeature implements Feature {
 
         @EventHandler(priority = EventPriority.NORMAL)
         public void onCancelAnyDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
-            if (!(event.getWhoClicked() instanceof Player p)) {
-                return;
-            }
-            String uuid = p.getUniqueId().toString();
-            if (tempTrue("-trading::" + uuid)
-                    && Text.plain(event.getView().title()).contains(
-                    Text.plain(Text.mm(MENU_TITLE_MINI)))) {
+            if (openTradeGuis.contains(event.getView().getTopInventory())) {
                 event.setCancelled(true);
             }
         }
@@ -558,13 +552,6 @@ public final class TradingFeature implements Feature {
             tradeSessionSeq.remove(p.getUniqueId());
             if (tempSet("-trading::" + p.getUniqueId())) {
                 clearTradeState(p);
-            }
-        }
-
-        @EventHandler(priority = EventPriority.NORMAL)
-        public void onTradeGuiDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
-            if (openTradeGuis.contains(event.getView().getTopInventory())) {
-                event.setCancelled(true);
             }
         }
 
