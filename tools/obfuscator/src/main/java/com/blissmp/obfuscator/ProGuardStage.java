@@ -111,7 +111,6 @@ final class ProGuardStage {
         sb.append("-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,")
                 .append("RuntimeVisibleTypeAnnotations,AnnotationDefault,")
                 .append("NestHost,NestMembers,PermittedSubclasses,Record,BootstrapMethods\n");
-        sb.append("-renamesourcefileattribute ''\n");
 
         // Auto-detected Paper/Spigot plugin entrypoints from plugin.yml / paper-plugin.yml.
         for (String entrypoint : pluginEntrypoints) {
