@@ -304,6 +304,7 @@ public final class PrismaticFeature implements Feature {
     private static ItemDisplay display(Location l, int model, double size,
                                        int tp) {
         ItemDisplay d = l.getWorld().spawn(l, ItemDisplay.class);
+        d.setPersistent(false);
         d.addScoreboardTag(FX_TAG);
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();

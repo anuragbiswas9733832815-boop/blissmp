@@ -716,6 +716,7 @@ public class BlissWaveFeature implements Feature {
         World w = b.getWorld();
         Location start = b.getLocation().clone().add(0, 2.9, 0);
         TextDisplay td = w.spawn(start, TextDisplay.class);
+        td.setPersistent(false);
         td.text(Text.parse(txt));
         td.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
         td.setShadowed(true);
@@ -2475,6 +2476,7 @@ public class BlissWaveFeature implements Feature {
             Vector v = SpeedGemFeature.sphericalV(1.2, a, 0);
             Location p = offset(b.getLocation().clone().add(0, 2.2, 0), v);
             ItemDisplay dg = b.getWorld().spawn(p, ItemDisplay.class);
+            dg.setPersistent(false);
             ItemStack shell = new ItemStack(Material.NAUTILUS_SHELL);
             ItemMeta meta = shell.getItemMeta();
             meta.setCustomModelData(230);

@@ -1095,7 +1095,8 @@ public final class AuratusShieldCross {
                         double ft = (sd - prev) / speed;
                         Location fl = cand.getLocation().clone().add(0, 0.8, 0)
                                 .add(cand.getVelocity().multiply(ft));
-                        if (fl.distance(sl) <= 1.65) {
+                        if (fl.getWorld() != null && fl.getWorld().equals(sl.getWorld())
+                                && fl.distance(sl) <= 1.65) {
                             victim = cand;
                             endLoc = sl;
                             nextLoc = sl;

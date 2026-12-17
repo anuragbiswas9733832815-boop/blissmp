@@ -1805,7 +1805,8 @@ public final class AuratusChainEngine {
                     double ft = (sd - prev) / speed[0];
                     Location fl = cand.getLocation().clone().add(0, 0.9, 0)
                             .add(cand.getVelocity().multiply(ft));
-                    if (fl.distance(sl) <= 1.30) {
+                    if (fl.getWorld() != null && fl.getWorld().equals(sl.getWorld())
+                            && fl.distance(sl) <= 1.30) {
                         target[0] = cand;
                         impactLoc[0] = cand.getLocation().clone().add(0, 0.9, 0);
                         hit[0] = true;
@@ -2156,7 +2157,8 @@ public final class AuratusChainEngine {
                         double ft = (sd - prev) / speed[0];
                         Location fl = cand.getLocation().clone().add(0, 0.9, 0)
                                 .add(cand.getVelocity().multiply(ft));
-                        if (fl.distance(sl) <= 1.30) {
+                        if (fl.getWorld() != null && fl.getWorld().equals(sl.getWorld())
+                                && fl.distance(sl) <= 1.30) {
                             if (pierced.isEmpty()) {
                                 reelStartTick[0] = t + 4;
                             }
@@ -2484,7 +2486,9 @@ public final class AuratusChainEngine {
                             ? push.normalize().multiply(1.65).setY(0.28)
                             : new Vector(0, 0.28, 0));
                     done.add(vid);
-                } else if (shieldTarget == null && victim.getLocation().distance(p.getLocation()) <= 1.0) {
+                } else if (shieldTarget == null
+                        && victim.getWorld().equals(p.getWorld())
+                        && victim.getLocation().distance(p.getLocation()) <= 1.0) {
                     victim.setVelocity(new Vector(0, 0, 0));
                     done.add(vid);
                     st.hangComboVictimReeling.remove(vid);

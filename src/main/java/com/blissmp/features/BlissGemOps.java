@@ -200,6 +200,7 @@ public final class BlissGemOps {
                 gems.add(it.clone());
             }
         }
+        int energyRequired = Math.max(0, Vars.getTempInt("-energyrequired::" + uuid, 0));
         for (int g = 0; g < gems.size(); g++) {
             ItemStack stack = gems.get(g);
             String ggg = Bliss.getGem(stack);
@@ -219,22 +220,23 @@ public final class BlissGemOps {
             if (energy == null) {
                 continue;
             }
+            int finalEnergy = Math.max(1, Math.min(10, energy - energyRequired));
             ItemStack template = (ItemStack) Vars.getTemp(
-                    "gem::" + pick + "::" + tier + "::" + energy);
+                    "gem::" + pick + "::" + tier + "::" + finalEnergy);
             if (template != null) {
                 inv.setItem(gemSlots.get(g), template.clone());
+                Vars.set("Energy::" + uuid, finalEnergy);
             }
         }
         sound(p, "entity.player.levelup", 1f, 1f);
         // Second pass: report the display name of the last gem found.
         String display = null;
-        int energyRequired = Vars.getTempInt("-energyrequired::" + uuid, 0);
         for (ItemStack it : inv.getContents()) {
             if (it == null) {
                 continue;
             }
             String current = Bliss.getGem(it);
-            if (current == null) {
+            if (current == null || current.isEmpty()) {
                 continue;
             }
             switch (current) {
@@ -261,6 +263,9 @@ public final class BlissGemOps {
                     break;
                 case "astra":
                     display = "<#E5CBFF>ᴀꜱᴛʀᴀ";
+                    break;
+                case "flux":
+                    display = "<##5ED7FF>ꜰʟᴜx";
                     break;
                 case "blood":
                     display = "<#FF6969>ʙʟᴏᴏᴅ";

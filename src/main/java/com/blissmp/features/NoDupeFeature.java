@@ -234,9 +234,12 @@ public final class NoDupeFeature implements Feature {
                 return;
             }
             var rightClicked = event.getRightClicked();
-            boolean frame = rightClicked.getType() == org.bukkit.entity.EntityType.ITEM_FRAME;
-            boolean allay = rightClicked.getType() == org.bukkit.entity.EntityType.ALLAY;
-            if (!frame && !allay) {
+            var type = rightClicked.getType();
+            boolean protectedTarget = type == org.bukkit.entity.EntityType.ITEM_FRAME
+                    || type == org.bukkit.entity.EntityType.GLOW_ITEM_FRAME
+                    || type == org.bukkit.entity.EntityType.ARMOR_STAND
+                    || type == org.bukkit.entity.EntityType.ALLAY;
+            if (!protectedTarget) {
                 return;
             }
             if (event.getHand() == EquipmentSlot.HAND
@@ -396,7 +399,7 @@ public final class NoDupeFeature implements Feature {
                         event.setCancelled(true);
                     }
                 }
-                if (player.getOpenInventory().getTopInventory() == event.getInventory()) {
+                if (clickedTop) {
                     if (actionIs(click, ClickType.LEFT, ClickType.RIGHT)
                             && cursor != null && cursor.getType() == Material.OBSIDIAN) {
                         event.setCancelled(true);
@@ -413,7 +416,7 @@ public final class NoDupeFeature implements Feature {
                         }
                     }
                 }
-                if (event.getInventory() == player.getInventory()
+                if (clickedOwn
                         && actionIs(click, ClickType.SHIFT_LEFT, ClickType.SHIFT_RIGHT)
                         && currentItem != null && currentItem.getType() == Material.OBSIDIAN) {
                     event.setCancelled(true);
@@ -474,7 +477,14 @@ public final class NoDupeFeature implements Feature {
                 return;
             }
             Inventory top = event.getView().getTopInventory();
+            boolean prog1Obsidian = isProg1()
+                    && com.blissmp.managers.ProgressionConfig.rules()
+                            .prog1BlockObsidianInventoryMove()
+                    && dragged.getType() == Material.OBSIDIAN
+                    && top.getType() != InventoryType.CRAFTING
+                    && top.getType() != InventoryType.PLAYER;
             boolean protectedItem = Bliss.isGem(dragged)
+                    || prog1Obsidian
                     || (isDragonEggGuiOpen() && dragged.getType() == Material.DRAGON_EGG)
                     || (isMaceGuiOpen() && dragged.getType() == Material.MACE
                             && top.getType() != InventoryType.GRINDSTONE

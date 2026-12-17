@@ -53,6 +53,7 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MerchantInventory;
@@ -621,7 +622,8 @@ public final class HonoredControlRoom {
             nameplateText = null;
         }
         Location target = p.getLocation().clone().add(0, 1.8, 0);
-        if (nameplateEntity.getLocation().distance(target) > 12.0) {
+        if (!nameplateEntity.getWorld().equals(target.getWorld())
+                || nameplateEntity.getLocation().distance(target) > 12.0) {
             nameplateEntity.teleport(target);
             nameplateMountAt = 39;
         }
@@ -2165,6 +2167,17 @@ public final class HonoredControlRoom {
         Location to = pedestalCentre();
         if (to == null) {
             World main = Bukkit.getWorld("world");
+            if (main == null) {
+                for (World candidate : Bukkit.getWorlds()) {
+                    if (candidate.getEnvironment() == World.Environment.NORMAL) {
+                        main = candidate;
+                        break;
+                    }
+                }
+            }
+            if (main == null && !Bukkit.getWorlds().isEmpty()) {
+                main = Bukkit.getWorlds().get(0);
+            }
             if (main != null) {
                 to = main.getSpawnLocation();
             }
@@ -2966,6 +2979,13 @@ public final class HonoredControlRoom {
                     armorConvert(p, stamp.longValue());
                 }
             }
+        }
+
+        @EventHandler
+        public void onQuit(PlayerQuitEvent event) {
+            UUID uid = event.getPlayer().getUniqueId();
+            ruleMsgTick.remove(uid);
+            windLastMs.remove(uid);
         }
 
         @EventHandler

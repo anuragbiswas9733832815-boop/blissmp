@@ -61,7 +61,7 @@ public final class ItemsFeature implements Feature {
         .customModelData(11).build());
         Vars.setTemp("energytoken",         ItemBuilder.of(Material.NAUTILUS_SHELL).name("§6§lᴇɴᴇʀɢʏ §6ᴛᴏᴋᴇɴ")
         .lore("§8[Left Click] energy bottle to obtain", "§7Can be traded with special villagers.")
-        .customModelData(302).build());
+        .customModelData(301).build());
         Vars.setTemp("gem::fire::name", "<##FE8120>&lғɪʀᴇ");
         Vars.setTemp("gem::fire::cmd", 2);
         Vars.setTemp("gem::fire::cmd_broken", 102);

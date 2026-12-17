@@ -119,18 +119,43 @@ public final class FunctionsFeature implements Feature {
             if (!(event.getWhoClicked() instanceof Player player)) {
                 return;
             }
-            // "player's open inventory = event-inventory"
+            org.bukkit.inventory.Inventory top = event.getView().getTopInventory();
             org.bukkit.inventory.Inventory clicked = event.getClickedInventory();
-            if (clicked == null || !clicked.equals(event.getView().getTopInventory())) {
+            if (clicked == null) {
                 return;
             }
-            if (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT) {
-                return;
+            boolean clickedTop = clicked.equals(top);
+            boolean clickedBottom = clicked.equals(event.getView().getBottomInventory());
+            boolean containerOpen = top.getType() != org.bukkit.event.inventory.InventoryType.CRAFTING
+                    && top.getType() != org.bukkit.event.inventory.InventoryType.PLAYER;
+            ClickType click = event.getClick();
+            if (clickedTop) {
+                ItemStack cursor = event.getCursor();
+                if (cursor != null && !cursor.getType().isAir()
+                        && Bliss.isUnremovable(cursor)) {
+                    event.setCancelled(true);
+                    return;
+                }
+                if (click == ClickType.SWAP_OFFHAND
+                        && Bliss.isUnremovable(player.getInventory().getItemInOffHand())) {
+                    event.setCancelled(true);
+                    return;
+                }
+                if (click == ClickType.NUMBER_KEY && event.getHotbarButton() >= 0) {
+                    ItemStack hb = player.getInventory().getItem(event.getHotbarButton());
+                    if (hb != null && !hb.getType().isAir() && Bliss.isUnremovable(hb)) {
+                        event.setCancelled(true);
+                        return;
+                    }
+                }
             }
-            ItemStack cursor = event.getCursor();
-            if (cursor != null && cursor.getType() != Material.AIR
-                    && Bliss.isUnremovable(cursor)) {
-                event.setCancelled(true);
+            if (clickedBottom && containerOpen
+                    && (click == ClickType.SHIFT_LEFT || click == ClickType.SHIFT_RIGHT)) {
+                ItemStack current = event.getCurrentItem();
+                if (current != null && !current.getType().isAir()
+                        && Bliss.isUnremovable(current)) {
+                    event.setCancelled(true);
+                }
             }
         }
 

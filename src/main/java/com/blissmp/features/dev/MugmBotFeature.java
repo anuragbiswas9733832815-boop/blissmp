@@ -35,6 +35,9 @@ import org.bukkit.entity.ShulkerBullet;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.entity.Wither;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
@@ -67,7 +70,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 
-public class MugmBotFeature implements Feature {
+public class MugmBotFeature implements Feature, Listener {
     private static final String PREFIX = "<##FFD773>&lᴍᴜɢᴍ &8» &7";
     private static final String BOT_NAME = "muggy_";
     private static final String DISPLAY_NAME = "mugm_";
@@ -111,7 +114,15 @@ public class MugmBotFeature implements Feature {
         String ix = x + "";
         String iy = y + "";
         String iz = z + "";
-        final Location loc = new Location(Bukkit.getWorld("world"), x + 0.5, y + 0.5, z + 0.5);
+        World spawnWorld = Bukkit.getWorld("world");
+        if (spawnWorld == null && !Bukkit.getWorlds().isEmpty()) {
+            spawnWorld = Bukkit.getWorlds().get(0);
+        }
+        if (spawnWorld == null) {
+            spawning = false;
+            return;
+        }
+        final Location loc = new Location(spawnWorld, x + 0.5, y + 0.5, z + 0.5);
 
         // display orbit
         final long[] frame = {0};
@@ -179,9 +190,9 @@ public class MugmBotFeature implements Feature {
         tag = spawnTag(bot);
     }
 
-    public static void onBotDamaged(EntityDamageByEntityEvent e) {
-        if (e.getEntity() != bot || bot == null) return;
-        ensureBot();
+    @EventHandler
+    public void onBotDamaged(EntityDamageByEntityEvent e) {
+        if (!mugmAlive() || e.getEntity() != bot) return;
         if (UNLUCKY.remove(BOT_NAME + "-unlucky")) {
             if (target != null) {
                 Player tt = target;
@@ -195,9 +206,9 @@ public class MugmBotFeature implements Feature {
         }
     }
 
-    public static void onFall(EntityDamageEvent e) {
-        if (e.getEntity() != bot || bot == null) return;
-        ensureBot();
+    @EventHandler
+    public void onFall(EntityDamageEvent e) {
+        if (!mugmAlive() || e.getEntity() != bot) return;
         if (HEARTLOCK.get(BOT_NAME + "-heartlock") == null) {
             HEARTLOCK.put(BOT_NAME + "-heartlock", 5);
         } else {
@@ -205,13 +216,16 @@ public class MugmBotFeature implements Feature {
         }
     }
 
-    public static void onItemCooldown(PlayerItemCooldownEvent e) {
+    @EventHandler
+    public void onItemCooldown(PlayerItemCooldownEvent e) {
+        if (!mugmAlive()) return;
         if (!e.getType().name().contains("TOTEM")) return;
         Vars.set("mgcooldown", 200);
     }
 
-    public static void onInteract(PlayerInteractEvent e) {
-        if (!Vars.isSet("mgcooldown")) return;
+    @EventHandler
+    public void onInteract(PlayerInteractEvent e) {
+        if (!mugmAlive() || !Vars.isSet("mgcooldown")) return;
         if (e.getHand() != EquipmentSlot.HAND) return;
         if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
                 && e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
@@ -219,16 +233,16 @@ public class MugmBotFeature implements Feature {
         Vars.delete("mgcooldown");
     }
 
-    public static void onConsume(PlayerItemConsumeEvent e) {
-        if (!Vars.isSet("mgcooldown")) return;
+    @EventHandler
+    public void onConsume(PlayerItemConsumeEvent e) {
+        if (!mugmAlive() || !Vars.isSet("mgcooldown")) return;
         e.setCancelled(true);
         Vars.delete("mgcooldown");
     }
 
-    public static void onPlayerDamage(EntityDamageByEntityEvent e) {
-        if (Vars.isSet("mgactive")) return;
-        ensureBot();
-        if (bot == null) return;
+    @EventHandler
+    public void onPlayerDamage(EntityDamageByEntityEvent e) {
+        if (!mugmAlive() || Vars.isSet("mgactive")) return;
         if (e.getEntity() instanceof Player p && e.getDamager() == bot) {
             mugmGem(p);
         }
@@ -365,6 +379,9 @@ public class MugmBotFeature implements Feature {
         ensureBot();
         meleeTimer = new BukkitRunnable() {
             @Override public void run() {
+                if (!mugmAlive()) {
+                    return;
+                }
                 if (mugmTarget() == null) {
                     target = null;
                     mugmMelee();
@@ -1022,10 +1039,9 @@ public class MugmBotFeature implements Feature {
     // ------------------------------------------------------------------
     // Events
     // ------------------------------------------------------------------
-    public static void onMove(PlayerMoveEvent e) {
-        if (!Vars.isSet("mgactive")) return;
-        ensureBot();
-        if (bot == null) return;
+    @EventHandler
+    public void onMove(PlayerMoveEvent e) {
+        if (!mugmAlive() || !Vars.isSet("mgactive")) return;
         Player p = e.getPlayer();
         if (p == target && bot != null) {
             if (target != null && bot.getWorld() != target.getWorld()) return;
@@ -1035,17 +1051,17 @@ public class MugmBotFeature implements Feature {
         }
     }
 
-    public static void onDeath(EntityDeathEvent e) {
-        ensureBot();
-        if (e.getEntity() == bot) {
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                p.sendActionBar(Text.parse(PREFIX + "&cI Died. &fRevive me."));
-            }
-            mugmClear(target);
+    @EventHandler
+    public void onDeath(EntityDeathEvent e) {
+        if (bot == null || e.getEntity() != bot) return;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.sendActionBar(Text.parse(PREFIX + "&cI Died. &fRevive me."));
         }
+        mugmClear(target);
     }
 
-    public static void onQuit(PlayerQuitEvent e) {
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
         if (p == target) {
             mugmTell("Player has quit");
@@ -1053,7 +1069,9 @@ public class MugmBotFeature implements Feature {
         }
     }
 
-    public static void onExplode(EntityExplodeEvent e) {
+    @EventHandler
+    public void onExplode(EntityExplodeEvent e) {
+        if (!mugmAlive()) return;
         Iterator<Block> it = e.blockList().iterator();
         while (it.hasNext()) {
             Block b = it.next();
@@ -1063,7 +1081,8 @@ public class MugmBotFeature implements Feature {
         }
     }
 
-    public static void onProjectileHit(ProjectileHitEvent e) {
+    @EventHandler
+    public void onProjectileHit(ProjectileHitEvent e) {
         Entity proj = e.getEntity();
         if (!PROJ.remove(proj.getUniqueId())) return;
         if (proj instanceof Arrow a) {
@@ -1083,7 +1102,9 @@ public class MugmBotFeature implements Feature {
         }
     }
 
-    public static void onProjectileLaunch(ProjectileLaunchEvent e) {
+    @EventHandler
+    public void onProjectileLaunch(ProjectileLaunchEvent e) {
+        if (!mugmAlive()) return;
         Entity proj = e.getEntity();
         if (proj instanceof ShulkerBullet && bot != null) {
             if (target != null && target.getWorld().equals(proj.getWorld())) {
@@ -1136,6 +1157,7 @@ public class MugmBotFeature implements Feature {
 
     @Override
     public void enable(BlissMP plugin) {
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
         plugin.getCommands().register(new SpawnCommand(), "mugmspawn");
         // start the bot timers (mugm.sk load triggers)
         Bukkit.getScheduler().runTask(plugin, MugmBotFeature::startTimers);
@@ -1143,7 +1165,9 @@ public class MugmBotFeature implements Feature {
 
     @Override
     public void disable() {
+        HandlerList.unregisterAll(this);
         stopTimers();
+        PROJ.clear();
         if (tag != null && tag.isValid()) {
             tag.remove();
         }

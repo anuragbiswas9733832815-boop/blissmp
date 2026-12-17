@@ -31,6 +31,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.world.GenericGameEvent;
@@ -46,8 +47,11 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -103,9 +107,13 @@ public final class GoldGemFeature implements Feature {
         com.blissmp.features.dev.MenuFeature.goldGuiHook = GoldGemFeature::openGoldGemGUI;
     }
 
+    private static final Set<Inventory> OPEN_GOLD_GUIS =
+            Collections.newSetFromMap(new WeakHashMap<>());
+
     @Override
     public void disable() {
         com.blissmp.features.dev.MenuFeature.goldGuiHook = null;
+        OPEN_GOLD_GUIS.clear();
         if (passiveTask != null) {
             passiveTask.cancel();
             passiveTask = null;
@@ -600,6 +608,7 @@ public final class GoldGemFeature implements Feature {
                     "&a&lNext Page →"));
         }
         Vars.setTemp("-GoldGemGUIPage::" + p.getUniqueId(), pageFinal);
+        OPEN_GOLD_GUIS.add(gui);
         p.openInventory(gui);
     }
 
@@ -1373,12 +1382,20 @@ public final class GoldGemFeature implements Feature {
         /** GUI — page arrows and stage give. */
         @EventHandler
         public void onGuiClick(InventoryClickEvent event) {
-            if (!Text.plain(event.getView().title())
-                    .contains("Gold Gem")) {
+            Inventory top = event.getView().getTopInventory();
+            if (!OPEN_GOLD_GUIS.contains(top)) {
                 return;
             }
             event.setCancelled(true);
             if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            if (!player.isOp() && !player.hasPermission("op")
+                    && !player.hasPermission("bliss.menu")) {
+                player.closeInventory();
+                return;
+            }
+            if (!top.equals(event.getClickedInventory())) {
                 return;
             }
             ItemStack item = event.getCurrentItem();
@@ -1421,10 +1438,14 @@ public final class GoldGemFeature implements Feature {
         /** GUI — no drags. */
         @EventHandler
         public void onGuiDrag(InventoryDragEvent event) {
-            if (Text.plain(event.getView().title())
-                    .contains("Gold Gem")) {
+            if (OPEN_GOLD_GUIS.contains(event.getView().getTopInventory())) {
                 event.setCancelled(true);
             }
+        }
+
+        @EventHandler
+        public void onGuiClose(InventoryCloseEvent event) {
+            OPEN_GOLD_GUIS.remove(event.getInventory());
         }
     }
 }

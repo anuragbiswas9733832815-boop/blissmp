@@ -731,6 +731,7 @@ public final class AuratusState {
 
     public static ItemDisplay spawnTaggedDisplay(Location loc) {
         ItemDisplay id = loc.getWorld().spawn(loc, ItemDisplay.class);
+        id.setPersistent(false);
         id.addScoreboardTag(ENTITY_TAG);
         return id;
     }

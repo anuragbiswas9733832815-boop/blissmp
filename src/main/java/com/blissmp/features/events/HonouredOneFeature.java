@@ -142,6 +142,10 @@ public final class HonouredOneFeature implements Feature {
                 } else if (args[1].equalsIgnoreCase("Stop")) {
                     sendAll("&e&lHonoured One &fTrial has stopped!");
                     Vars.set("honoured.timer", Boolean.FALSE);
+                    if (countdownTask != null && !countdownTask.isCancelled()) {
+                        countdownTask.cancel();
+                        countdownTask = null;
+                    }
                 }
             }
             return true;

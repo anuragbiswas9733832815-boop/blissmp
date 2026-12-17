@@ -1320,11 +1320,14 @@ public class LifeGemFeature implements Feature {
 
             if (!golden && !enchanted) {
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (!p.isOnline()) return;
                     if (Bliss.getGemTier(off) == 1) {
-                        p.setSaturation(p.getSaturation() + p.getSaturation() / 2f);
+                        p.setSaturation(Math.min(20f, Math.max(0f,
+                                p.getSaturation() + p.getSaturation() / 2f)));
                     }
                     if (Bliss.getTier(off) == 2) {
-                        p.setSaturation(p.getSaturation() + p.getSaturation());
+                        p.setSaturation(Math.min(20f, Math.max(0f,
+                                p.getSaturation() + p.getSaturation())));
                     }
                 }, 1L);
                 return;
@@ -1333,12 +1336,20 @@ public class LifeGemFeature implements Feature {
                 p.removePotionEffect(PotionEffectType.ABSORPTION);
                 p.addPotionEffect(new PotionEffect(
                         PotionEffectType.ABSORPTION, 60 * 20, 1, false, false, true));
-                Bukkit.getScheduler().runTaskLater(plugin, () -> p.setSaturation(20f), 1L);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (p.isOnline()) {
+                        p.setSaturation(20f);
+                    }
+                }, 1L);
             } else {
                 p.removePotionEffect(PotionEffectType.ABSORPTION);
                 p.addPotionEffect(new PotionEffect(
                         PotionEffectType.ABSORPTION, 60 * 20, 4, false, false, true));
-                Bukkit.getScheduler().runTaskLater(plugin, () -> p.setSaturation(20f), 1L);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (p.isOnline()) {
+                        p.setSaturation(20f);
+                    }
+                }, 1L);
             }
         }
     }

@@ -896,7 +896,7 @@ public class ProgFeature implements Feature {
             var witherHp = wither.getAttribute(Attribute.MAX_HEALTH);
             if (witherHp != null) {
                 witherHp.setBaseValue(800.0); // Skript 400 hearts = 800 HP
-                wither.setHealth(800.0);
+                wither.setHealth(witherHp.getValue());
             }
             wither.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING,
                     30 * 60 * 20, 0));

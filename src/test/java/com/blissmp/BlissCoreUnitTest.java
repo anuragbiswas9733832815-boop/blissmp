@@ -869,4 +869,88 @@ class BlissCoreUnitTest {
         assertEquals(4, com.blissmp.features.events.AdvancementsFeature.computeVisualProgress(4, 5, 5));
         assertEquals(5, com.blissmp.features.events.AdvancementsFeature.computeVisualProgress(5, 5, 5));
     }
+
+    @Test
+    void pluginYmlDeclaresAllCommandAndFeaturePermissions() throws Exception {
+        String raw = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/plugin.yml"), StandardCharsets.UTF_8);
+        org.bukkit.configuration.file.YamlConfiguration yml =
+                new org.bukkit.configuration.file.YamlConfiguration();
+        yml.loadFromString(raw);
+
+        var perms = yml.getConfigurationSection("permissions");
+        assertNotNull(perms, "plugin.yml must declare a permissions section");
+
+        var commands = yml.getConfigurationSection("commands");
+        assertNotNull(commands, "plugin.yml must declare a commands section");
+        for (String cmd : commands.getKeys(false)) {
+            String perm = commands.getString(cmd + ".permission");
+            if (perm != null && !perm.isBlank()) {
+                assertTrue(perms.contains(perm),
+                        "Command /" + cmd + " uses undeclared permission: " + perm);
+            }
+        }
+        for (String expected : java.util.List.of(
+                "op", "bliss.menu", "prismaticblade.give", "sky.admin", "blisswave.admin")) {
+            assertTrue(perms.contains(expected), "Missing declared permission: " + expected);
+            assertEquals("op", perms.getString(expected + ".default"));
+        }
+    }
+
+    @Test
+    void mugmBotFeatureImplementsListenerAndAnnotatesHandlers() {
+        Class<?> cls = com.blissmp.features.dev.MugmBotFeature.class;
+        assertTrue(org.bukkit.event.Listener.class.isAssignableFrom(cls),
+                "MugmBotFeature must implement Bukkit Listener");
+        long annotated = java.util.Arrays.stream(cls.getDeclaredMethods())
+                .filter(m -> m.isAnnotationPresent(org.bukkit.event.EventHandler.class))
+                .filter(m -> !java.lang.reflect.Modifier.isStatic(m.getModifiers()))
+                .count();
+        assertEquals(12, annotated, "MugmBotFeature must register all 12 instance @EventHandler methods");
+    }
+
+    @Test
+    void glowingLibHandlesMissingExternalLibraryCleanlyAndCachesLookup() {
+        // Without GlowingEntitiesLib on the test classpath, both calls must degrade cleanly
+        // and cache the failed reflection lookup without throwing.
+        assertDoesNotThrow(() -> {
+            for (int i = 0; i < 5; i++) {
+                com.blissmp.utils.GlowingLib.setGlowing(null, null, null);
+                com.blissmp.utils.GlowingLib.unsetGlowing(null, null);
+            }
+        });
+    }
+
+    @Test
+    void auditSecurityAndGameplayRegressionsStayFixed() throws Exception {
+        String itemsSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/ItemsFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(itemsSrc.contains("Vars.setTemp(\"energytoken\"")
+                && !itemsSrc.substring(itemsSrc.indexOf("energytoken"),
+                        itemsSrc.indexOf("energytoken") + 260).contains("customModelData(302)"),
+                "Energy Token must use CMD 301 to match EnergyGames/Prog villager trades");
+
+        String dgSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/events/DragonGamesFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(dgSrc.contains("world.setTime(18000L)"),
+                "Blood Moon must set world time to midnight (18000L)");
+        assertFalse(dgSrc.contains("Vars.set(barKey, bar)"),
+                "DragonGamesFeature must never persist BossBar instances into SQLite");
+
+        String coreSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/BlissCoreFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(coreSrc.contains("Vars.isSet(\"NoTrader::\" + uuid)"),
+                "No-Trader curse must check persistent NoTrader::<uuid>");
+        assertTrue(coreSrc.contains("Vars.isSet(\"NoUpgrader::\" + uuid)"),
+                "No-Upgrader curse must check persistent NoUpgrader::<uuid>");
+
+        String tradingSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/TradingFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(tradingSrc.contains("Bliss.isGem(it)") && tradingSrc.contains("openTradeGuis"),
+                "TradingFeature must verify Bliss.isGem before tier-2 check and track open GUIs");
+    }
 }

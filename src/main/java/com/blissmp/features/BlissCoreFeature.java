@@ -137,6 +137,7 @@ public final class BlissCoreFeature implements Feature {
             }
         }
         joinLoops.clear();
+        BlissCommands.OPEN_TRUSTED_GUIS.clear();
     }
 
     private static void cancel(BukkitTask task) {
@@ -389,6 +390,7 @@ public final class BlissCoreFeature implements Feature {
             if (!(event.getWhoClicked() instanceof Player player)) {
                 return;
             }
+            org.bukkit.inventory.Inventory top = event.getView().getTopInventory();
             String topTitle = Text.plain(event.getView().title());
 
             // Skript: trading GUI — no prismarine shards / gems may leave.
@@ -410,9 +412,12 @@ public final class BlissCoreFeature implements Feature {
                 }
             }
 
-            // Skript: trusted players GUI (two handlers in the original).
-            if (topTitle.equals(Text.plain(Text.mm("<##FFE4AB>ᴛʀᴜsᴛᴇᴅ ᴘʟᴀʏᴇʀs")))) {
+            // Skript: trusted players GUI (tracked + top-inventory only).
+            if (BlissCommands.OPEN_TRUSTED_GUIS.contains(top)) {
                 event.setCancelled(true);
+                if (!top.equals(event.getClickedInventory())) {
+                    return;
+                }
                 ItemStack current = event.getCurrentItem();
                 if (current != null && current.getType() == Material.PLAYER_HEAD) {
                     String playerName = plainName(current);
@@ -429,11 +434,17 @@ public final class BlissCoreFeature implements Feature {
 
         @EventHandler(priority = EventPriority.NORMAL)
         public void onInventoryDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+            org.bukkit.inventory.Inventory top = event.getView().getTopInventory();
             String topTitle = Text.plain(event.getView().title());
-            if (topTitle.equals(Text.plain(Text.mm("<##FFE4AB>ᴛʀᴜsᴛᴇᴅ ᴘʟᴀʏᴇʀs")))
+            if (BlissCommands.OPEN_TRUSTED_GUIS.contains(top)
                     || topTitle.equals(Text.plain(Text.mm("<##FFE4AB>ᴛʀᴀᴅᴇʀ ʟᴏᴄᴀᴛɪᴏɴ")))) {
                 event.setCancelled(true);
             }
+        }
+
+        @EventHandler(priority = EventPriority.NORMAL)
+        public void onTrustedGuiClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
+            BlissCommands.OPEN_TRUSTED_GUIS.remove(event.getInventory());
         }
 
         private List<Object> removeUuid(List<Object> list, UUID id) {
@@ -471,11 +482,19 @@ public final class BlissCoreFeature implements Feature {
                 String uuid = p.getUniqueId().toString();
                 if (tempNotSet("-trading::" + uuid)
                         && heldNameContains(p, "<##E9C2FF>&lᴛʀᴀᴅᴇʀ")
-                        && tempNotSet("-NoTrader::" + uuid)) {
+                        && !hasNoTraderCurse(uuid)) {
                     event.setCancelled(true);
                     sendSwapOffer(p, other);
                 }
             }
+        }
+
+        private boolean hasNoTraderCurse(String uuid) {
+            return Vars.isSet("NoTrader::" + uuid) || !tempNotSet("-NoTrader::" + uuid);
+        }
+
+        private boolean hasNoUpgraderCurse(String uuid) {
+            return Vars.isSet("NoUpgrader::" + uuid) || !tempNotSet("-NoUpgrader::" + uuid);
         }
 
         private void sendSwapOffer(Player p, Player other) {
@@ -502,6 +521,14 @@ public final class BlissCoreFeature implements Feature {
                     gem2 = BlissGemOps.gemText(other, it);
                     gem2Tier2 = Bliss.getTier(it) == 2;
                 }
+            }
+            if (gem1 == null || gem1.isEmpty()) {
+                Text.send(p, "<##FFE188>🔮 &cYou need a gem to swap!");
+                return;
+            }
+            if (gem2 == null || gem2.isEmpty()) {
+                Text.send(p, "<##FFE188>🔮 &cThat player does not have a gem to swap!");
+                return;
             }
             String offerKey = "-swapOffer::" + other.getUniqueId() + "::" + p.getUniqueId();
             Vars.setTemp(offerKey, true);
@@ -544,7 +571,7 @@ public final class BlissCoreFeature implements Feature {
             if (targetEntity(p) == null
                     && tempNotSet("-trading::" + uuid)
                     && heldNameContains(p, "<##E9C2FF>&lᴛʀᴀᴅᴇʀ")
-                    && tempNotSet("-NoTrader::" + uuid)) {
+                    && !hasNoTraderCurse(uuid)) {
                 event.setCancelled(true);
                 if (BlissGemOps.blissHasRestrictedMythic(p)) {
                     Text.send(p, "You have a mythic gem, you can't trade it");
@@ -552,11 +579,6 @@ public final class BlissCoreFeature implements Feature {
                 }
                 ItemStack held = p.getInventory().getItemInMainHand();
                 if (!tempFlag("-trading::" + uuid)) {
-                    Vars.setTemp("-trading::" + uuid, true);
-                    removeOne(p, held);
-                    Vars.setTemp("-gemnames::" + uuid + "::*", new ArrayList<>(List.of(
-                            "strength", "fire", "speed", "wealth", "flux", "astra",
-                            "puff", "life")));
                     List<int[]> actions = new ArrayList<>(); // {tier, useOffhand}
                     for (ItemStack it : p.getInventory().getContents()) {
                         if (it == null || !Bliss.isGem(it)) {
@@ -569,6 +591,15 @@ public final class BlissCoreFeature implements Feature {
                             actions.add(new int[]{tier, offhandIsGem ? 1 : 0});
                         }
                     }
+                    if (actions.isEmpty()) {
+                        Text.send(p, "<##FFD773>🔮 <##FF686F>You don't have a gem to trade");
+                        return;
+                    }
+                    Vars.setTemp("-trading::" + uuid, true);
+                    removeOne(p, held);
+                    Vars.setTemp("-gemnames::" + uuid + "::*", new ArrayList<>(List.of(
+                            "strength", "fire", "speed", "wealth", "flux", "astra",
+                            "puff", "life")));
                     runTraderAnimation(p, actions, 0);
                 }
                 return;
@@ -580,7 +611,7 @@ public final class BlissCoreFeature implements Feature {
                     && tempNotSet("-trading::" + uuid)
                     && heldNameContains(p, "<##E9C2FF>&lᴛʀᴀᴅᴇʀ")
                     && target instanceof Player other
-                    && tempNotSet("-NoTrader::" + uuid)) {
+                    && !hasNoTraderCurse(uuid)) {
                 event.setCancelled(true);
                 sendSwapOffer(p, other);
                 return;
@@ -597,7 +628,7 @@ public final class BlissCoreFeature implements Feature {
                     Text.send(p, "You have a mythic gem, it's not upgradable");
                     return;
                 }
-                if (tempNotSet("-NoUpgrader::" + uuid)) {
+                if (!hasNoUpgraderCurse(uuid)) {
                     ItemStack held = p.getInventory().getItemInMainHand();
                     var inv = p.getInventory();
                     for (int i = 0; i < inv.getSize(); i++) {
@@ -609,11 +640,9 @@ public final class BlissCoreFeature implements Feature {
                             Text.send(p, "<##FFD773>🔮 <##FF686F>Your gem is already upgraded");
                             continue;
                         }
-                        removeOne(p, held);
                         Integer energy = Bliss.getEnergy(it);
                         String gem = Bliss.getGem(it);
-                        sound(p, "entity.player.levelup", 1f, 1f);
-                        if (energy == null || gem == null) {
+                        if (energy == null || gem == null || gem.isEmpty()) {
                             continue;
                         }
                         ItemStack newGem = (ItemStack) Vars.getTemp(
@@ -621,6 +650,8 @@ public final class BlissCoreFeature implements Feature {
                         if (newGem == null) {
                             continue;
                         }
+                        removeOne(p, held);
+                        sound(p, "entity.player.levelup", 1f, 1f);
                         newGem = newGem.clone();
                         if (Boolean.TRUE.equals(
                                 Vars.getTemp("-Options::UpdateGemNameOnUpgrade"))) {
@@ -635,6 +666,7 @@ public final class BlissCoreFeature implements Feature {
                         EmbedFeature.upgradeEmbed(p);
                         Text.send(p, "<##FFD773>🔮 <##B8FFFB>You have upgraded your gem "
                                 + "to tier 2");
+                        break;
                     }
                 }
                 return;
@@ -667,6 +699,7 @@ public final class BlissCoreFeature implements Feature {
                             sound(p, "entity.allay.death", 1f, 1f);
                             sound(p, "entity.allay.ambient_without_item", 1f, 1f);
                         }
+                        break;
                     }
                 }
                 // fall through: the original's separate overflow handler also runs
@@ -732,12 +765,12 @@ public final class BlissCoreFeature implements Feature {
                 Bukkit.getScheduler().runTaskLater(plugin, () ->
                         Vars.deleteTemp("-tokencd::" + uuid), 100L);
             } else {
-                ItemStack held = p.getInventory().getItemInMainHand();
-                removeOne(p, held);
                 ItemStack token = (ItemStack) Vars.getTemp("energytoken");
                 if (token == null) {
                     return;
                 }
+                ItemStack held = p.getInventory().getItemInMainHand();
+                removeOne(p, held);
                 if (!Bliss.canHold(p, token)) {
                     p.getWorld().dropItemNaturally(p.getLocation(), token.clone());
                 } else {

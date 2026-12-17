@@ -111,8 +111,18 @@ public final class EnergyGamesFeature implements Feature {
                 plugin, this::tickTracker, 10L, 10L);
     }
 
+    private final Map<UUID, Long> merchantCooldowns = new ConcurrentHashMap<>();
+    private final java.util.Set<Villager> activeMerchants = ConcurrentHashMap.newKeySet();
+
     @Override
     public void disable() {
+        for (Villager v : activeMerchants) {
+            if (v.isValid()) {
+                v.remove();
+            }
+        }
+        activeMerchants.clear();
+        merchantCooldowns.clear();
         if (setBuffTask != null) {
             setBuffTask.cancel();
             setBuffTask = null;
@@ -219,20 +229,18 @@ public final class EnergyGamesFeature implements Feature {
         return item;
     }
 
-    /** {@code getEnergyToken()} — from {@code prog.sk}. */
+    /** {@code getEnergyToken()} — from {@code prog.sk}; matches ItemsFeature template. */
     static ItemStack energyTokenItem() {
-        ItemStack item = new ItemStack(Material.NAUTILUS_SHELL);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            meta.displayName(Text.mm(
-                    "§6§lᴇɴᴇʀɢʏ §6ᴛᴏᴋᴇɴ"));
-            meta.lore(List.of(
-                    Text.mm("§8[Left Click] energy bottle to obtain"),
-                    Text.mm("§7Can be traded with special villagers.")));
-            meta.setCustomModelData(301);
-            item.setItemMeta(meta);
+        Object templ = Vars.getTemp("energytoken");
+        if (templ instanceof ItemStack stack) {
+            return stack.clone();
         }
-        return item;
+        return com.blissmp.utils.ItemBuilder.of(Material.NAUTILUS_SHELL)
+                .name("§6§lᴇɴᴇʀɢʏ §6ᴛᴏᴋᴇɴ")
+                .lore("§8[Left Click] energy bottle to obtain",
+                        "§7Can be traded with special villagers.")
+                .customModelData(301)
+                .build();
     }
 
     /** {@code isTracker(i)} — compass named like {@code getTracker()}. */
@@ -716,8 +724,10 @@ public final class EnergyGamesFeature implements Feature {
             for (String index : Vars.childKeys("eg::rule::pending::*")) {
                 count++;
                 Object owner = Vars.get("eg::rule::owner::" + index);
+                Player ownerPlayer = asPlayer(owner);
+                String ownerDisplay = ownerPlayer != null ? ownerPlayer.getName() : String.valueOf(owner);
                 send(player, "&e#" + index + " ("
-                        + (owner instanceof Player p ? p.getName() : owner)
+                        + ownerDisplay
                         + ")&7: &f" + Vars.get("eg::rule::pending::"
                         + index));
             }
@@ -764,6 +774,21 @@ public final class EnergyGamesFeature implements Feature {
 
     /** The {@code trade} branch — merchant villager. */
     private void spawnMerchant(Player player) {
+        activeMerchants.removeIf(v -> !v.isValid());
+        long now = System.currentTimeMillis();
+        if (!player.isOp()) {
+            Long last = merchantCooldowns.get(player.getUniqueId());
+            if (last != null && now - last < 10_000L) {
+                long remainSec = Math.max(1L, (10_000L - (now - last) + 999L) / 1000L);
+                send(player, "&cPlease wait " + remainSec + "s before summoning another Energy Merchant.");
+                return;
+            }
+            if (activeMerchants.size() >= 10) {
+                send(player, "&cToo many Energy Merchants are active right now. Try again shortly.");
+                return;
+            }
+            merchantCooldowns.put(player.getUniqueId(), now);
+        }
         Location spawnAt = player.getLocation();
         Villager villager = player.getWorld().spawn(spawnAt,
                 Villager.class, v -> {
@@ -771,13 +796,21 @@ public final class EnergyGamesFeature implements Feature {
                     v.setCustomNameVisible(true);
                     v.setProfession(Villager.Profession.TOOLSMITH);
                     v.setVillagerLevel(5);
+                    v.setPersistent(false);
                 });
+        activeMerchants.add(villager);
         Vector dir = spawnAt.getDirection();
         Vector flat = Bliss.safeNormalize(new Vector(dir.getX(), 0, dir.getZ())).multiply(0.4);
         villager.setVelocity(flat);
         // wait5 ticks → setupTrades → open merchant → wait8s → kill
         Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
             if (!villager.isValid()) {
+                activeMerchants.remove(villager);
+                return;
+            }
+            if (!player.isOnline()) {
+                villager.remove();
+                activeMerchants.remove(villager);
                 return;
             }
             setupTrades(villager);
@@ -786,6 +819,7 @@ public final class EnergyGamesFeature implements Feature {
                 if (villager.isValid()) {
                     villager.remove();
                 }
+                activeMerchants.remove(villager);
             }, 8L * 20L);
         }, 5L);
     }
@@ -996,6 +1030,9 @@ public final class EnergyGamesFeature implements Feature {
         }
 
         private void finishRuleRequest(Player player, String message) {
+            if (!player.isOnline()) {
+                return;
+            }
             if (!isRuleRequest(
                     player.getInventory().getItemInMainHand())) {
                 send(player, "&cYou need to hold your Rule Request. "
@@ -1008,7 +1045,7 @@ public final class EnergyGamesFeature implements Feature {
             Vars.set("eg::rule::next", next);
             String id = String.valueOf(next);
             Vars.set("eg::rule::pending::" + id, message);
-            Vars.set("eg::rule::owner::" + id, player);
+            Vars.set("eg::rule::owner::" + id, player.getUniqueId().toString());
             send(player, "&aYour rule request #" + id
                     + " was sent to the admins:");
             send(player, "&e" + message);

@@ -44,6 +44,9 @@ public final class LineParticlesFeature implements Feature {
     private static final String[] LINE_KEYS = {
             "puffline", "wealthLine", "lifeLine", "fluxLine", "strengthLine"};
 
+    private static final java.util.Set<BukkitTask> ACTIVE_TASKS =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private Listener listener;
 
     @Override
@@ -60,6 +63,12 @@ public final class LineParticlesFeature implements Feature {
 
     @Override
     public void disable() {
+        for (BukkitTask t : ACTIVE_TASKS) {
+            if (!t.isCancelled()) {
+                t.cancel();
+            }
+        }
+        ACTIVE_TASKS.clear();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -109,39 +118,35 @@ public final class LineParticlesFeature implements Feature {
         final int[] viewerIndex = {0};
         final int[] rep = {0};
         task[0] = p.getServer().getScheduler().runTaskTimer(plugin, () -> {
-            if (viewerIndex[0] >= viewers.size()) {
-                task[0].cancel();
+            if (!p.isOnline() || !e.isValid()) {
+                cancelTask(task[0]);
                 return;
             }
-            Player viewer = viewers.get(viewerIndex[0]);
-            if (!viewer.isOnline()) {
-                advance(viewerIndex, rep, reps, viewers, task);
+            while (viewerIndex[0] < viewers.size()) {
+                Player viewer = viewers.get(viewerIndex[0]);
+                Level level = viewer.isOnline() ? levelOf(viewer) : null;
+                if (level == null) {
+                    rep[0] = 0;
+                    viewerIndex[0]++;
+                    continue;
+                }
+                drawOnce(viewer, p, e, level, dustColor, dustSize);
+                rep[0]++;
+                if (rep[0] >= reps) { // `wait 3 ticks` between reps
+                    rep[0] = 0;
+                    viewerIndex[0]++;
+                }
                 return;
             }
-            Level level = levelOf(viewer);
-            if (level == null) {
-                // Skript: all three branches miss → no draw, no wait
-                advance(viewerIndex, rep, reps, viewers, task);
-                return;
-            }
-            drawOnce(viewer, p, e, level, dustColor, dustSize);
-            rep[0]++;
-            if (rep[0] >= reps) { // `wait 3 ticks` between reps
-                rep[0] = 0;
-                viewerIndex[0]++;
-            }
+            cancelTask(task[0]);
         }, 0L, 3L);
+        ACTIVE_TASKS.add(task[0]);
     }
 
-    private static void advance(int[] viewerIndex, int[] rep, int reps,
-                                List<Player> viewers, BukkitTask[] task) {
-        rep[0]++;
-        if (rep[0] >= reps) {
-            rep[0] = 0;
-            viewerIndex[0]++;
-        }
-        if (viewerIndex[0] >= viewers.size()) {
-            task[0].cancel();
+    private static void cancelTask(BukkitTask t) {
+        if (t != null) {
+            t.cancel();
+            ACTIVE_TASKS.remove(t);
         }
     }
 
