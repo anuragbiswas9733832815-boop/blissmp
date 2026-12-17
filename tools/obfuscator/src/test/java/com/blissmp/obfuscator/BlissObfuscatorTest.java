@@ -121,6 +121,10 @@ class BlissObfuscatorTest {
                     public record TradeOffer(String item, int price) {}
 
                     private String lastEvent = "none";
+                    private final int counter = 11;
+                    private final long stamp = 22L;
+                    private final boolean active = true;
+                    private final Object tag = "TAG_OBJ";
 
                     private final class InnerListener implements Listener {
                         @EventHandler
@@ -179,6 +183,7 @@ class BlissObfuscatorTest {
                                 + "|" + magic
                                 + "|" + big
                                 + "|" + emoji
+                                + "|" + (counter + stamp + (active ? 1 : 0)) + ":" + tag
                                 + "|PedestalLoc|DragonGames";
                     }
                 }
@@ -314,7 +319,7 @@ class BlissObfuscatorTest {
             String expected = "SUPER_SECRET_KEY::concat-prefix::Steve:75:1700000000"
                     + "|PRIVATE_CONST_TOKEN|PUBLIC_INTERNAL_SECRET_999"
                     + "|m-beta|hero-steve|true|777|1379|9876543210123"
-                    + "|<##FFD773>🔮 \uE067 ʙʟɪꜱꜱ ✓|PedestalLoc|DragonGames";
+                    + "|<##FFD773>🔮 \uE067 ʙʟɪꜱꜱ ✓|34:TAG_OBJ|PedestalLoc|DragonGames";
             assertEquals(expected, result,
                     "Obfuscated bytecode must execute with 100% identical runtime behavior");
 

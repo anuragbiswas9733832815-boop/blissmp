@@ -7,7 +7,7 @@ A multi-stage **Paper 1.21 / Java 21** bytecode obfuscator built directly into t
 1. **Whole-Program Renaming & Flat Repackaging (Stage 1 — ProGuard 7.10)**:
    - Renames all internal classes, methods, and fields using a randomized, visually confusing lowercase-safe dictionary (`l`, `o`, `0`, `1` — safe on Windows/macOS/Linux filesystems).
    - Flattens every subpackage into a single package (`com.blissmp.o`) so crackers cannot inspect your project layout.
-   - Enables aggressive method/field overloading (`-overloadaggressively`) and interface merging.
+   - Preserves unique field names per class so Paper 1.21+'s `PluginRemapper` (`AutoRenamingTool`) loads and remaps every obfuscated class cleanly without duplicate-key crashes.
    - Auto-detects `plugin.yml` / `paper-plugin.yml` entrypoints (`main`, `loader`, `bootstrapper`) and preserves `@EventHandler` listeners (while still obfuscating their method names!).
    - Generates a private `mapping.txt` outside the JAR for decoding stack traces.
 
