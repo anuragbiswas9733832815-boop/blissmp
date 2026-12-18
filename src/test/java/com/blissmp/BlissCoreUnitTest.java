@@ -19,6 +19,7 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -1719,5 +1720,73 @@ class BlissCoreUnitTest {
                 StandardCharsets.UTF_8);
         assertTrue(bcfgSrc.contains("\"goldremove\"") && bcfgSrc.contains("\"goldreturn\""),
                 "BlissConfigFeature must expose Gold Gem harvest mode & return options");
+    }
+
+    @Test
+    void pedestalAncientDebrisAndBeaconPlacementDoNotSelfCancel() throws Exception {
+        // 1) Placing a Beacon at PedestalLoc after Ancient Debris is placed must succeed
+        assertEquals(RevivalFeature.PlacementDecision.ALLOW_AND_ACTIVATE,
+                RevivalFeature.evaluateBeaconPlacement(
+                        true, Material.BEACON, Material.AIR, Material.ANCIENT_DEBRIS),
+                "Placing Beacon on AIR above Ancient Debris when pedestal is active must be allowed");
+
+        // 2) Beacon placement guards: closed pedestal, missing debris, already present, unrelated block
+        assertEquals(RevivalFeature.PlacementDecision.CANCEL_PEDESTAL_CLOSED,
+                RevivalFeature.evaluateBeaconPlacement(
+                        false, Material.BEACON, Material.AIR, Material.ANCIENT_DEBRIS));
+        assertEquals(RevivalFeature.PlacementDecision.CANCEL_NEED_DEBRIS_FIRST,
+                RevivalFeature.evaluateBeaconPlacement(
+                        true, Material.BEACON, Material.AIR, Material.AIR));
+        assertEquals(RevivalFeature.PlacementDecision.CANCEL_NEED_DEBRIS_FIRST,
+                RevivalFeature.evaluateBeaconPlacement(
+                        true, Material.BEACON, Material.AIR, Material.BLACK_STAINED_GLASS));
+        assertEquals(RevivalFeature.PlacementDecision.CANCEL_ALREADY_PRESENT,
+                RevivalFeature.evaluateBeaconPlacement(
+                        true, Material.BEACON, Material.BEACON, Material.ANCIENT_DEBRIS));
+        assertEquals(RevivalFeature.PlacementDecision.IGNORE,
+                RevivalFeature.evaluateBeaconPlacement(
+                        true, Material.STONE, Material.AIR, Material.ANCIENT_DEBRIS));
+
+        // 3) Placing Ancient Debris via BlockPlaceEvent into empty/glass pit must succeed
+        assertEquals(RevivalFeature.PlacementDecision.ALLOW_AND_ACTIVATE,
+                RevivalFeature.evaluateDebrisPlacement(
+                        true, Material.ANCIENT_DEBRIS, Material.AIR));
+        assertEquals(RevivalFeature.PlacementDecision.ALLOW_AND_ACTIVATE,
+                RevivalFeature.evaluateDebrisPlacement(
+                        true, Material.ANCIENT_DEBRIS, Material.BLACK_STAINED_GLASS));
+        assertEquals(RevivalFeature.PlacementDecision.CANCEL_PEDESTAL_CLOSED,
+                RevivalFeature.evaluateDebrisPlacement(
+                        false, Material.ANCIENT_DEBRIS, Material.AIR));
+        assertEquals(RevivalFeature.PlacementDecision.CANCEL_ALREADY_PRESENT,
+                RevivalFeature.evaluateDebrisPlacement(
+                        true, Material.ANCIENT_DEBRIS, Material.ANCIENT_DEBRIS));
+        assertEquals(RevivalFeature.PlacementDecision.CANCEL_WRONG_BLOCK_IN_DEBRIS_PIT,
+                RevivalFeature.evaluateDebrisPlacement(
+                        true, Material.DIRT, Material.AIR));
+        assertEquals(RevivalFeature.PlacementDecision.IGNORE,
+                RevivalFeature.evaluateDebrisPlacement(
+                        false, Material.DIRT, Material.AIR));
+
+        // 4) Regression guard: neither BlockPlaceEvent handler may call syncPedestalBlockFlags()
+        //    (Bukkit mutates the block before firing BlockPlaceEvent, which made sync set Beacon=true
+        //     and immediately cancel every Beacon placement).
+        String src = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/events/RevivalFeature.java"),
+                StandardCharsets.UTF_8);
+        int debrisStart = src.indexOf("private static void handleDebrisPlace(");
+        int beaconStart = src.indexOf("private static void handleBeaconPlace(");
+        int beaconEnd = src.indexOf("private static void activateBeaconSlot(");
+        assertTrue(debrisStart > 0 && beaconStart > debrisStart && beaconEnd > beaconStart,
+                "Expected handleDebrisPlace, handleBeaconPlace, and activateBeaconSlot in RevivalFeature");
+        String debrisBody = src.substring(debrisStart, src.indexOf("private static void activateDebrisSlot("));
+        String beaconBody = src.substring(beaconStart, beaconEnd);
+        assertFalse(debrisBody.contains("syncPedestalBlockFlags()"),
+                "handleDebrisPlace must never call syncPedestalBlockFlags() during BlockPlaceEvent");
+        assertFalse(beaconBody.contains("syncPedestalBlockFlags()"),
+                "handleBeaconPlace must never call syncPedestalBlockFlags() during BlockPlaceEvent");
+        assertTrue(beaconBody.contains("getBlockReplacedState()") && beaconBody.contains("evaluateBeaconPlacement("),
+                "handleBeaconPlace must inspect pre-placement block state via evaluateBeaconPlacement");
+        assertTrue(src.contains("handleBeaconPlaceInteract(e)"),
+                "RevivalFeature onInteract must wire standing-in-pit Beacon placement fallback");
     }
 }
