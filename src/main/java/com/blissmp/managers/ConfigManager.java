@@ -22,6 +22,10 @@ public final class ConfigManager {
             "# ==============================================================================\n"
                     + "# Progression System (Prog 1 - Prog 5)";
 
+    private static final String GOLD_GEM_SECTION_MARKER =
+            "# ==============================================================================\n"
+                    + "# Gold Gem Harvest Settings";
+
     private final BlissMP plugin;
     private FileConfiguration messages;
 
@@ -78,11 +82,12 @@ public final class ConfigManager {
                 }
                 String bundled = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 String updated = appendProgressionSectionIfMissing(existing, bundled);
+                updated = appendGoldGemSectionIfMissing(updated, bundled);
                 if (!updated.equals(existing)) {
                     Files.writeString(configFile.toPath(), updated, StandardCharsets.UTF_8);
                     plugin.reloadConfig();
                     plugin.getLogger().info(
-                            "Added default 'progression' section to existing config.yml.");
+                            "Added missing default sections (progression/gold-gem) to existing config.yml.");
                 }
             }
         } catch (IOException ex) {
@@ -126,6 +131,37 @@ public final class ConfigManager {
             }
         }
         return false;
+    }
+
+    /**
+     * Pure helper: if {@code existingYaml} lacks a top-level {@code gold-gem:}
+     * key, appends the commented Gold Gem harvest block extracted from
+     * {@code bundledYaml}.
+     */
+    public static String appendGoldGemSectionIfMissing(
+            String existingYaml, String bundledYaml) {
+        if (existingYaml == null || bundledYaml == null) {
+            return existingYaml == null ? "" : existingYaml;
+        }
+        for (String line : existingYaml.split("\r?\n")) {
+            if (line.startsWith("gold-gem:")) {
+                return existingYaml;
+            }
+        }
+        int start = bundledYaml.indexOf(GOLD_GEM_SECTION_MARKER);
+        if (start < 0) {
+            start = bundledYaml.indexOf("\ngold-gem:");
+            if (start >= 0) {
+                start++;
+            }
+        }
+        if (start < 0) {
+            return existingYaml;
+        }
+        String suffix = bundledYaml.substring(start);
+        String sep = existingYaml.endsWith("\n\n") ? ""
+                : (existingYaml.endsWith("\n") ? "\n" : "\n\n");
+        return existingYaml + sep + suffix;
     }
 
     public void reloadMessages() {

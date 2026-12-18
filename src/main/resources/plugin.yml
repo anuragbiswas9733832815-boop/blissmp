@@ -76,6 +76,10 @@ commands:
   goldgemgui:
     description: Gold Gem stage preview GUI.
     permission: op
+  goldharvest:
+    description: Configure Gold Gem harvest mode (copy vs remove) and return harvested gems.
+    usage: /goldharvest <status|mode|set|return|reload> [args]
+    permission: op
   testsky:
     description: Spawn the test sky display.
     permission: op

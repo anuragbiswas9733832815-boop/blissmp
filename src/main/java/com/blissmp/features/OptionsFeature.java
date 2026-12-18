@@ -66,7 +66,6 @@ public final class OptionsFeature implements Feature {
         Vars.setTemp("-fire::shower", true);
         Vars.setTemp("-Options::FluxGroundForNonPlayers", true);
         Vars.setTemp("-Gold::Effects::INV", false);
-        Vars.setTemp("-Options::GoldGem::LockVictimGem", false);
         Vars.setTemp("-Options::FluxGroundDamage", true);
         Vars.setTemp("-webhook", plugin.getConfigManager()
                 .getString("webhook", "Your Discord Webhook Url"));
@@ -81,6 +80,7 @@ public final class OptionsFeature implements Feature {
             Vars.set("BlissMotd", false);
         }
         setDamageScopeOptions();
+        syncGoldGemHarvestOptions(plugin);
     }
 
     /** Re-syncs config.yml-backed temporary options after a live reload. */
@@ -92,19 +92,49 @@ public final class OptionsFeature implements Feature {
                 .getString("webhook", "Your Discord Webhook Url"));
         Vars.setTemp("-prog::enchant::limits",
                 com.blissmp.managers.ProgressionConfig.rules().enchantLimits());
+        syncGoldGemHarvestOptions(plugin);
+        // Clear any stale variables.db option overrides for gold-gem settings so
+        // manual edits in config.yml take effect immediately on /bliss reload.
+        for (String optId : new String[]{
+                "goldremove", "goldcopykill", "goldcopyenergy",
+                "goldreturn", "goldlock", "goldresetdeath"}) {
+            Vars.delete("bliss::cfg::opt::" + optId);
+        }
+    }
+
+    /** Loads all {@code gold-gem.harvest.*} flags from {@code config.yml} into runtime vars. */
+    public static void syncGoldGemHarvestOptions(BlissMP plugin) {
+        if (plugin == null || plugin.getConfigManager() == null) {
+            return;
+        }
+        var cfg = plugin.getConfigManager();
+        Vars.setTemp("-Options::GoldGem::RemoveVictimGem",
+                cfg.getBool("gold-gem.harvest.remove-victim-gem", false));
+        Vars.setTemp("-Options::GoldGem::KillVictimInCopyMode",
+                cfg.getBool("gold-gem.harvest.kill-victim-in-copy-mode", false));
+        Vars.setTemp("-Options::GoldGem::DrainVictimEnergyInCopyMode",
+                cfg.getBool("gold-gem.harvest.drain-victim-energy-in-copy-mode", false));
+        Vars.setTemp("-Options::GoldGem::ReturnGemOnHarvesterDeath",
+                cfg.getBool("gold-gem.harvest.return-gem-on-harvester-death", true));
+        Vars.setTemp("-Options::GoldGem::LockVictimGem",
+                cfg.getBool("gold-gem.harvest.lock-victim-gem", false));
+        Vars.setTemp("-Options::GoldGem::ResetGoldGemOnDeath",
+                cfg.getBool("gold-gem.harvest.reset-gold-gem-on-death", true));
+        Vars.setTemp("-Options::GoldGem::AllowHarvestVowGem",
+                cfg.getBool("gold-gem.harvest.allow-harvest-vow-gem", false));
+        Vars.setTemp("-Options::GoldGem::BroadcastHarvest",
+                cfg.getBool("gold-gem.harvest.broadcast-harvest", true));
     }
 
     /**
      * Option defaults that the original script re-asserted inside {@code on damage}.
-     * Kept on every damage event to preserve exact runtime behaviour (including the
-     * config GUI's ability to be overridden until the next damage).
+     * Kept once on enable to preserve runtime behaviour while allowing live overrides.
      */
     static void setDamageScopeOptions() {
         Vars.setTemp("-Options::Merged::UsePlayerEnergy", true);
         Vars.setTemp("-Options::Merged::Energy", 5);
         Vars.setTemp("-Options::Merged::CanBreak", false);
         Vars.setTemp("-Options::Merged::Reach", 5);
-        Vars.setTemp("-Options::GoldGem::LockVictimGem", false);
         Vars.setTemp("-Options::Fireball::Trail", true);
         Vars.setTemp("-Options::Fireball::ExplosionFX", true);
         Vars.setTemp("-Options::Fireball::BreakBlocks", true);

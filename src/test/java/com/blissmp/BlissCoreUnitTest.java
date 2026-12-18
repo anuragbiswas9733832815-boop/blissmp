@@ -6,6 +6,7 @@ import com.blissmp.features.BlissPedestalData;
 import com.blissmp.features.FunctionsFeature;
 import com.blissmp.features.dev.HonoredControlRoom;
 import com.blissmp.features.events.RevivalFeature;
+import com.blissmp.features.gems.GoldGemFeature;
 import com.blissmp.features.gems.StrengthFeature;
 import com.blissmp.features.gems.astra.AstraFeature;
 import com.blissmp.features.mythical.PrismaticFeature;
@@ -1601,5 +1602,122 @@ class BlissCoreUnitTest {
                 StandardCharsets.UTF_8);
         assertTrue(fluxSrc.contains("-FluxKineticDblClick::"),
                 "FluxFeature Kinetic Burst must use a timed double-click window");
+    }
+
+    @Test
+    void goldGemHarvestConfigLoadingAndMigration() throws Exception {
+        String bundled = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/config.yml"), StandardCharsets.UTF_8);
+        org.bukkit.configuration.file.YamlConfiguration cfg =
+                new org.bukkit.configuration.file.YamlConfiguration();
+        cfg.loadFromString(bundled);
+
+        GoldGemFeature.HarvestSettings defaults = GoldGemFeature.loadHarvestSettings(cfg);
+        assertFalse(defaults.removeVictimGem(),
+                "Default mode must be Copy/Harvest (remove-victim-gem: false)");
+        assertFalse(defaults.killVictimInCopyMode());
+        assertFalse(defaults.drainVictimEnergyInCopyMode());
+        assertTrue(defaults.returnGemOnHarvesterDeath());
+        assertFalse(defaults.lockVictimGem());
+        assertTrue(defaults.resetGoldGemOnDeath());
+        assertFalse(defaults.allowHarvestVowGem());
+        assertTrue(defaults.broadcastHarvest());
+
+        // Legacy config migration appends gold-gem section idempotently without losing user settings
+        String legacy = "# Existing server config\ndebug: true\nprogression:\n  border:\n    enabled: true\n";
+        String migrated = com.blissmp.managers.ConfigManager
+                .appendGoldGemSectionIfMissing(legacy, bundled);
+        assertTrue(migrated.contains("# Existing server config"));
+        assertTrue(migrated.contains("debug: true"));
+        assertTrue(migrated.contains("gold-gem:"));
+        assertTrue(migrated.contains("remove-victim-gem: false"));
+        assertEquals(migrated, com.blissmp.managers.ConfigManager
+                .appendGoldGemSectionIfMissing(migrated, bundled),
+                "Gold-gem config migration must be idempotent");
+
+        org.bukkit.configuration.file.YamlConfiguration migratedCfg =
+                new org.bukkit.configuration.file.YamlConfiguration();
+        migratedCfg.loadFromString(migrated);
+        assertTrue(migratedCfg.getBoolean("debug"));
+        assertFalse(GoldGemFeature.loadHarvestSettings(migratedCfg).removeVictimGem());
+        assertTrue(GoldGemFeature.loadHarvestSettings(migratedCfg).returnGemOnHarvesterDeath());
+    }
+
+    @Test
+    void goldGemHarvestModeResolutionAndGuards() throws Exception {
+        // 1) Copy/Harvest mode (remove-victim-gem: false) — victim keeps their gem
+        var copySettings = new GoldGemFeature.HarvestSettings(
+                false, false, false, true, true, true, false, true);
+        var copyOutcome = GoldGemFeature.resolveHarvestOutcome(copySettings);
+        assertFalse(copyOutcome.removeVictimGem(), "Copy mode must NOT remove victim's gem");
+        assertTrue(copyOutcome.cancelLethalDamage(), "Non-lethal copy mode spares victim");
+        assertFalse(copyOutcome.drainVictimEnergy());
+        assertFalse(copyOutcome.storeGemForReturn(), "Nothing stolen so nothing queued for return");
+        assertFalse(copyOutcome.lockVictim(), "Copy mode must never gold-lock the victim");
+        assertFalse(copyOutcome.markHarvestKillMessage(), "Non-lethal harvest must not leak death message");
+
+        // 2) Copy/Harvest mode with energy drain
+        var copyDrain = GoldGemFeature.resolveHarvestOutcome(new GoldGemFeature.HarvestSettings(
+                false, false, true, true, false, true, false, true));
+        assertFalse(copyDrain.removeVictimGem());
+        assertTrue(copyDrain.cancelLethalDamage());
+        assertTrue(copyDrain.drainVictimEnergy());
+
+        // 3) Copy/Harvest mode with lethal kill (victim dies normally & keeps gem via DeathSystem)
+        var copyKill = GoldGemFeature.resolveHarvestOutcome(new GoldGemFeature.HarvestSettings(
+                false, true, true, true, false, true, false, true));
+        assertFalse(copyKill.removeVictimGem());
+        assertFalse(copyKill.cancelLethalDamage(), "Kill-in-copy mode lets DeathSystem handle normal death");
+        assertFalse(copyKill.drainVictimEnergy(), "DeathSystem already drains 1 energy on normal death");
+        assertTrue(copyKill.markHarvestKillMessage());
+
+        // 4) Remove/Steal mode (remove-victim-gem: true) — removes victim gem, stores for return if enabled
+        var removeReturn = GoldGemFeature.resolveHarvestOutcome(new GoldGemFeature.HarvestSettings(
+                true, false, false, true, true, true, false, true));
+        assertTrue(removeReturn.removeVictimGem(), "Remove mode must remove victim's gem");
+        assertTrue(removeReturn.cancelLethalDamage());
+        assertTrue(removeReturn.storeGemForReturn());
+        assertTrue(removeReturn.lockVictim());
+        assertFalse(removeReturn.markHarvestKillMessage());
+
+        var removePermanent = GoldGemFeature.resolveHarvestOutcome(new GoldGemFeature.HarvestSettings(
+                true, false, false, false, false, true, false, false));
+        assertTrue(removePermanent.removeVictimGem());
+        assertFalse(removePermanent.storeGemForReturn());
+        assertFalse(removePermanent.lockVictim());
+
+        // 5) Harvestable gem filtering & normalization
+        for (String std : new String[]{"strength", "fire", "speed", "wealth", "flux", "astra", "life", "puff"}) {
+            assertTrue(GoldGemFeature.isHarvestableGemType(std, false));
+            assertEquals(std, GoldGemFeature.normalizeHarvestedFragment(std));
+        }
+        assertFalse(GoldGemFeature.isHarvestableGemType("VowGem", false));
+        assertTrue(GoldGemFeature.isHarvestableGemType("VowGem", true));
+        assertEquals("fire", GoldGemFeature.normalizeHarvestedFragment("VowGem"));
+        assertFalse(GoldGemFeature.isHarvestableGemType("gold", true));
+        assertFalse(GoldGemFeature.isHarvestableGemType("", true));
+        assertFalse(GoldGemFeature.isHarvestableGemType(null, true));
+
+        // 6) Lethal check accounts for exact lethal and Golden Apple absorption
+        assertTrue(GoldGemFeature.isLethalHit(6.0, 6.0, 0.0), "Exact lethal damage must trigger");
+        assertFalse(GoldGemFeature.isLethalHit(6.0, 4.0, 8.0),
+                "Absorption hearts prevent premature harvest on non-lethal hits");
+        assertTrue(GoldGemFeature.isLethalHit(12.0, 4.0, 8.0));
+        assertFalse(GoldGemFeature.isLethalHit(0.0, 0.0, 0.0));
+
+        // 7) Safe protection ticks fallback when bcfg values are unset
+        assertEquals(40, GoldGemFeature.computeSafeHoldTicks(Double.NaN, Double.NaN));
+        assertEquals(60, GoldGemFeature.computeSafeHoldTicks(20.0, 30.0));
+
+        // 8) Command & config GUI registration invariants
+        String pluginYml = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/resources/plugin.yml"), StandardCharsets.UTF_8);
+        assertTrue(pluginYml.contains("goldharvest:"), "plugin.yml must register /goldharvest");
+
+        String bcfgSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/dev/BlissConfigFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(bcfgSrc.contains("\"goldremove\"") && bcfgSrc.contains("\"goldreturn\""),
+                "BlissConfigFeature must expose Gold Gem harvest mode & return options");
     }
 }

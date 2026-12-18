@@ -474,7 +474,9 @@ public final class BlissConfigFeature implements Feature {
         return switch (cat) {
             case "general" -> List.of("multiplegems", "mergedenergy", "mergedbreak");
             case "gems" -> List.of("dolphingrace", "itemtagtrack", "bloodthorns",
-                    "fireshower", "fluxmobs", "fluxdamage", "goldinv", "goldlock");
+                    "fireshower", "fluxmobs", "fluxdamage", "goldinv",
+                    "goldremove", "goldcopykill", "goldcopyenergy",
+                    "goldreturn", "goldlock", "goldresetdeath");
             case "fireball" -> List.of("fbtrail", "fbfx", "fbgrief");
             case "items" -> List.of("macecraft", "macegui", "egggui");
             default -> List.of("villagers", "motd", "tradeannounce");
@@ -501,7 +503,12 @@ public final class BlissConfigFeature implements Feature {
             case "fluxmobs" -> "Flux: ground hits mobs;;Ground ability works on non-players";
             case "fluxdamage" -> "Flux: ground damage;;Ground ability deals damage";
             case "goldinv" -> "Gold: effects from inventory;;Can lag with lots of gold gems";
-            case "goldlock" -> "Gold: lock victim gem;;Harvest without picking a /victim";
+            case "goldremove" -> "Gold: remove victim gem on harvest;;ON = removes victim gem; OFF = copies power only";
+            case "goldcopykill" -> "Gold: kill victim in copy mode;;In copy mode, let the lethal hit kill the victim";
+            case "goldcopyenergy" -> "Gold: drain energy in copy mode;;In non-lethal copy mode, drain 1 victim energy";
+            case "goldreturn" -> "Gold: return gem on harvester death;;Returns removed victim gems when harvester dies";
+            case "goldlock" -> "Gold: lock victim gem;;Blocks removed-gem victims from picking up new gems";
+            case "goldresetdeath" -> "Gold: reset gold gem on death;;Clears harvested fragments when holder dies";
             case "fbtrail" -> "Fireball trail;;Spiral particles while it flies";
             case "fbfx" -> "Fireball explosion VFX;;Big sphere / tendril effect on impact";
             case "fbgrief" -> "Fireballs break blocks;;Off = explosions keep the terrain";
@@ -537,7 +544,12 @@ public final class BlissConfigFeature implements Feature {
             case "fluxmobs" -> Vars.getTemp("-Options::FluxGroundForNonPlayers");
             case "fluxdamage" -> Vars.getTemp("-Options::FluxGroundDamage");
             case "goldinv" -> Vars.getTemp("-Gold::Effects::INV");
+            case "goldremove" -> Vars.getTemp("-Options::GoldGem::RemoveVictimGem");
+            case "goldcopykill" -> Vars.getTemp("-Options::GoldGem::KillVictimInCopyMode");
+            case "goldcopyenergy" -> Vars.getTemp("-Options::GoldGem::DrainVictimEnergyInCopyMode");
+            case "goldreturn" -> Vars.getTemp("-Options::GoldGem::ReturnGemOnHarvesterDeath");
             case "goldlock" -> Vars.getTemp("-Options::GoldGem::LockVictimGem");
+            case "goldresetdeath" -> Vars.getTemp("-Options::GoldGem::ResetGoldGemOnDeath");
             case "fbtrail" -> Vars.getTemp("-Options::Fireball::Trail");
             case "fbfx" -> Vars.getTemp("-Options::Fireball::ExplosionFX");
             case "fbgrief" -> Vars.getTemp("-Options::Fireball::BreakBlocks");
@@ -570,7 +582,18 @@ public final class BlissConfigFeature implements Feature {
             case "fluxmobs" -> Vars.setTemp("-Options::FluxGroundForNonPlayers", v);
             case "fluxdamage" -> Vars.setTemp("-Options::FluxGroundDamage", v);
             case "goldinv" -> Vars.setTemp("-Gold::Effects::INV", v);
-            case "goldlock" -> Vars.setTemp("-Options::GoldGem::LockVictimGem", v);
+            case "goldremove" -> setGoldHarvestOption("-Options::GoldGem::RemoveVictimGem",
+                    "gold-gem.harvest.remove-victim-gem", v);
+            case "goldcopykill" -> setGoldHarvestOption("-Options::GoldGem::KillVictimInCopyMode",
+                    "gold-gem.harvest.kill-victim-in-copy-mode", v);
+            case "goldcopyenergy" -> setGoldHarvestOption("-Options::GoldGem::DrainVictimEnergyInCopyMode",
+                    "gold-gem.harvest.drain-victim-energy-in-copy-mode", v);
+            case "goldreturn" -> setGoldHarvestOption("-Options::GoldGem::ReturnGemOnHarvesterDeath",
+                    "gold-gem.harvest.return-gem-on-harvester-death", v);
+            case "goldlock" -> setGoldHarvestOption("-Options::GoldGem::LockVictimGem",
+                    "gold-gem.harvest.lock-victim-gem", v);
+            case "goldresetdeath" -> setGoldHarvestOption("-Options::GoldGem::ResetGoldGemOnDeath",
+                    "gold-gem.harvest.reset-gold-gem-on-death", v);
             case "fbtrail" -> Vars.setTemp("-Options::Fireball::Trail", v);
             case "fbfx" -> Vars.setTemp("-Options::Fireball::ExplosionFX", v);
             case "fbgrief" -> Vars.setTemp("-Options::Fireball::BreakBlocks", v);
@@ -581,6 +604,15 @@ public final class BlissConfigFeature implements Feature {
             case "motd" -> Vars.set("BlissMotd", v);
             case "tradeannounce" -> Vars.setTemp("-Vows::trade::announce", v);
             default -> { }
+        }
+    }
+
+    private static void setGoldHarvestOption(String tempKey, String configPath, boolean value) {
+        Vars.setTemp(tempKey, value);
+        BlissMP plugin = BlissMP.getInstance();
+        if (plugin != null && plugin.getConfigManager() != null) {
+            plugin.getConfig().set(configPath, value);
+            plugin.saveConfig();
         }
     }
 
@@ -2248,9 +2280,10 @@ public final class BlissConfigFeature implements Feature {
                     + "|&8   &7Prophet's Ladder and Mark of the Beast."
                     + "|&6✦ &fTune them|&8   &f/blissdev config&7 → gems → gold. Each one has its own"
                     + "|&8   &7on/off switch and cooldown percent."
-                    + "|&6✦ &fTwo options|&8   &7&fGold: effects from inventory&7 reads the gem from the"
-                    + "|&8   &7whole inventory and can lag with a lot of gold gems."
-                    + "|&8   &7&fGold: lock victim gem&7 lets harvesting work without /victim."
+                    + "|&6✦ &fHarvest config|&8   &7&fGold: remove victim gem&7 (config.yml &fgold-gem.harvest.remove-victim-gem&7)"
+                    + "|&8   &7OFF = copy/harvest power without deleting the victim's gem."
+                    + "|&8   &7ON  = removes victim's gem (auto-returns on harvester death if enabled)."
+                    + "|&8   &7Use &f/goldharvest status&7 or &f/goldharvest mode <copy|remove>&7 live."
                     + "|&6✦ &fGive it|&8   &f/blissdev bmenu&7 → mythics → gold, or the awakened one next to it.";
             case "dream" ->
                     "&7The Golden Dream event.|"

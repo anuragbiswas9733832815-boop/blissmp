@@ -253,3 +253,41 @@ bliss-point:
   # Height (in blocks) players are launched upward when jumping under the orb.
   launch-height: 250.0
 
+# ==============================================================================
+# Gold Gem Harvest Settings (/bliss reload or /goldharvest applies live)
+# ==============================================================================
+# Controls what happens when a Gold Gem holder harvests another player's gem
+# on a lethal hit (and what happens when the Gold Gem holder later dies).
+gold-gem:
+  harvest:
+    # When true:  harvesting REMOVES the victim's gem from their inventory and
+    #             absorbs it into the attacker's Gold Gem.
+    # When false: Copy/Harvest mode — the attacker's Gold Gem copies the power
+    #             of the victim's gem WITHOUT deleting the victim's gem.
+    remove-victim-gem: false
+    # Only used when remove-victim-gem is false (Copy/Harvest mode):
+    # - When true:  the lethal hit still kills the victim normally (DeathSystem
+    #               preserves their gem and subtracts 1 energy as usual).
+    # - When false: the lethal hit is cancelled and the victim is spared/healed
+    #               with brief invulnerability while keeping their gem.
+    kill-victim-in-copy-mode: false
+    # Only used when remove-victim-gem is false AND kill-victim-in-copy-mode is false:
+    # - When true:  drains 1 energy (down to 0) from the victim's copied gem.
+    drain-victim-energy-in-copy-mode: false
+    # Only used when remove-victim-gem is true:
+    # - When true:  removed victim gems are saved and automatically returned to
+    #               their owners when the Gold Gem harvester dies (or on rejoin).
+    return-gem-on-harvester-death: true
+    # Only used when remove-victim-gem is true:
+    # - When true:  victims whose gem was removed are gold-locked from picking up
+    #               a replacement gem until their harvester dies.
+    lock-victim-gem: false
+    # When true:  a Gold Gem holder's own Gold Gem resets to 0 harvested fragments
+    #             when the holder dies. Set false to keep harvested fragments.
+    reset-gold-gem-on-death: true
+    # Whether a Fire Binding Vow gem can be harvested (maps to the Fire fragment).
+    allow-harvest-vow-gem: false
+    # Broadcast a server-wide announcement whenever a gem is harvested.
+    broadcast-harvest: true
+
+
