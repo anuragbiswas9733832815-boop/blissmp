@@ -412,6 +412,11 @@ public class RevivalFeature implements Feature {
     /**
      * Reconciles {@code Debris} / {@code Beacon} state flags with the actual blocks
      * currently placed in the pedestal pit (only when the pedestal chunk is loaded).
+     *
+     * <p><strong>Do not call inside {@link BlockPlaceEvent}</strong>: Bukkit mutates the
+     * target block in the world to the placed material <em>before</em> firing
+     * {@code BlockPlaceEvent}, so calling this helper inside a place listener causes the
+     * freshly placed block to mark itself as "already placed" and self-cancel.
      */
     private static void syncPedestalBlockFlags() {
         Location ped = pedestal();
@@ -428,7 +433,7 @@ public class RevivalFeature implements Feature {
         }
         if (hasBeaconBlock && hasDebrisBlock && !boolVar("Beacon")) {
             Vars.set("Beacon", true);
-        } else if (!hasBeaconBlock && boolVar("Beacon")) {
+        } else if ((!hasBeaconBlock || !hasDebrisBlock) && boolVar("Beacon")) {
             Vars.set("Beacon", false);
         }
     }
@@ -1592,6 +1597,128 @@ public class RevivalFeature implements Feature {
     // Ancient Debris & Beacon placement
     // ==================================================================
 
+    /** Pure decision outcome for pedestal block placement events (unit-testable headless). */
+    public enum PlacementDecision {
+        ALLOW_AND_ACTIVATE,
+        CANCEL_PEDESTAL_CLOSED,
+        CANCEL_NEED_DEBRIS_FIRST,
+        CANCEL_ALREADY_PRESENT,
+        CANCEL_WRONG_BLOCK_IN_DEBRIS_PIT,
+        IGNORE
+    }
+
+    /**
+     * Pure placement decision for {@link BlockPlaceEvent} at {@code DebrisLoc}.
+     * Evaluates {@code replacedBlockType} (the block that occupied {@code DebrisLoc}
+     * <em>before</em> this placement) rather than reading the already-mutated live world
+     * block, preventing {@link #syncPedestalBlockFlags()} from self-cancelling placement.
+     */
+    public static PlacementDecision evaluateDebrisPlacement(
+            boolean pedestalActive,
+            Material placedType,
+            Material replacedBlockType) {
+        if (placedType == Material.ANCIENT_DEBRIS) {
+            if (!pedestalActive) {
+                return PlacementDecision.CANCEL_PEDESTAL_CLOSED;
+            }
+            if (replacedBlockType == Material.ANCIENT_DEBRIS) {
+                return PlacementDecision.CANCEL_ALREADY_PRESENT;
+            }
+            return PlacementDecision.ALLOW_AND_ACTIVATE;
+        }
+        if (pedestalActive && replacedBlockType != Material.ANCIENT_DEBRIS) {
+            return PlacementDecision.CANCEL_WRONG_BLOCK_IN_DEBRIS_PIT;
+        }
+        return PlacementDecision.IGNORE;
+    }
+
+    /**
+     * Pure placement decision for {@link BlockPlaceEvent} at {@code PedestalLoc}.
+     * Checks the actual block beneath ({@code debrisSlotBlockType}) and the block that
+     * occupied {@code PedestalLoc} <em>before</em> placement ({@code replacedBlockType}),
+     * ensuring placing a Beacon on top of Ancient Debris is never self-cancelled by
+     * {@link #syncPedestalBlockFlags()} or blocked by a stale {@code Beacon} flag.
+     */
+    public static PlacementDecision evaluateBeaconPlacement(
+            boolean pedestalActive,
+            Material placedType,
+            Material replacedBlockType,
+            Material debrisSlotBlockType) {
+        if (placedType != Material.BEACON) {
+            return PlacementDecision.IGNORE;
+        }
+        if (!pedestalActive) {
+            return PlacementDecision.CANCEL_PEDESTAL_CLOSED;
+        }
+        if (debrisSlotBlockType != Material.ANCIENT_DEBRIS) {
+            return PlacementDecision.CANCEL_NEED_DEBRIS_FIRST;
+        }
+        if (replacedBlockType == Material.BEACON) {
+            return PlacementDecision.CANCEL_ALREADY_PRESENT;
+        }
+        return PlacementDecision.ALLOW_AND_ACTIVATE;
+    }
+
+    /**
+     * Fallback for placing a Beacon when the player stands inside or overlapping
+     * the sunken 1x1 pedestal pit and right-clicks the Ancient Debris with a Beacon
+     * (in vanilla Minecraft, overlapping the target air block prevents
+     * {@link BlockPlaceEvent} from firing). When the player is outside the pit,
+     * returns {@code false} so normal {@link BlockPlaceEvent} handles placement.
+     */
+    private static boolean handleBeaconPlaceInteract(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK) return false;
+        if (e.getHand() != EquipmentSlot.HAND && e.getHand() != EquipmentSlot.OFF_HAND) return false;
+        if (e.useInteractedBlock() == Event.Result.DENY) return false;
+        ItemStack hand = e.getItem();
+        if (hand == null || hand.getType() != Material.BEACON) return false;
+
+        Block clicked = e.getClickedBlock();
+        Location ped = pedestal();
+        Location deb = debrisLoc();
+        if (clicked == null || ped == null || deb == null || ped.getWorld() == null) return false;
+        if (!sameBlock(clicked, deb)) return false;
+
+        Material debType = deb.getBlock().getType();
+        Material pedType = ped.getBlock().getType();
+        if (debType != Material.ANCIENT_DEBRIS || !pedType.isAir()) return false;
+
+        Player p = e.getPlayer();
+        org.bukkit.util.BoundingBox pedBox = new org.bukkit.util.BoundingBox(
+                ped.getBlockX(), ped.getBlockY(), ped.getBlockZ(),
+                ped.getBlockX() + 1.0, ped.getBlockY() + 1.0, ped.getBlockZ() + 1.0);
+        if (!p.getBoundingBox().overlaps(pedBox)) {
+            return false; // Standard BlockPlaceEvent -> handleBeaconPlace will handle it
+        }
+
+        if (!boolVar("PedestalActive")) {
+            e.setCancelled(true);
+            msg(p, "&cThe Pedestal is currently closed!");
+            return true;
+        }
+
+        Block head1 = ped.getWorld().getBlockAt(ped.getBlockX(), ped.getBlockY() + 1, ped.getBlockZ());
+        Block head2 = ped.getWorld().getBlockAt(ped.getBlockX(), ped.getBlockY() + 2, ped.getBlockZ());
+        if (!head1.isPassable() || !head2.isPassable()) {
+            e.setCancelled(true);
+            msg(p, "&eStep out of the pedestal pit to place the Beacon!");
+            return true;
+        }
+
+        e.setCancelled(true);
+        Location pLoc = p.getLocation();
+        if (pLoc.getY() < ped.getBlockY() + 1.0) {
+            pLoc.setY(ped.getBlockY() + 1.0);
+            p.teleport(pLoc);
+        }
+        if (p.getGameMode() != GameMode.CREATIVE) {
+            consumeFromHand(p, e.getHand());
+        }
+        ped.getBlock().setType(Material.BEACON);
+        activateBeaconSlot(p, ped);
+        return true;
+    }
+
     /**
      * Allows right-clicking the black-glass pit (or bedrock below) with Ancient Debris
      * so players don't get stuck trying to break the regenerating glass first.
@@ -1633,17 +1760,22 @@ public class RevivalFeature implements Feature {
         Block b = e.getBlock();
         Location deb = debrisLoc();
         if (deb == null || !sameBlock(b, deb)) return;
-        syncPedestalBlockFlags();
 
-        if (b.getType() == Material.ANCIENT_DEBRIS) {
-            if (boolVar("Debris") || !boolVar("PedestalActive")) {
+        Material replacedType = e.getBlockReplacedState().getType();
+        PlacementDecision decision = evaluateDebrisPlacement(
+                boolVar("PedestalActive"), b.getType(), replacedType);
+        switch (decision) {
+            case ALLOW_AND_ACTIVATE -> activateDebrisSlot(p, deb);
+            case CANCEL_PEDESTAL_CLOSED -> {
                 e.setCancelled(true);
-                return;
+                msg(p, "&cThe Pedestal is currently closed!");
             }
-            activateDebrisSlot(p, deb);
-        } else if (boolVar("PedestalActive") && !boolVar("Debris")) {
-            e.setCancelled(true);
-            msg(p, "&cYou Need A &7Ancient Debris &fDummy!");
+            case CANCEL_ALREADY_PRESENT -> e.setCancelled(true);
+            case CANCEL_WRONG_BLOCK_IN_DEBRIS_PIT -> {
+                e.setCancelled(true);
+                msg(p, "&cYou Need A &7Ancient Debris &fDummy!");
+            }
+            case CANCEL_NEED_DEBRIS_FIRST, IGNORE -> { }
         }
     }
 
@@ -1667,26 +1799,34 @@ public class RevivalFeature implements Feature {
         if (ped == null || !sameBlock(b, ped)) return;
         ItemStack hand = e.getItemInHand();
         if (hand != null && hand.getType() == Material.ANCIENT_DEBRIS) return;
-        if (b.getType() != Material.BEACON) return;
 
-        syncPedestalBlockFlags();
-        if (!boolVar("PedestalActive")) {
-            e.setCancelled(true);
-            msg(p, "&cThe Pedestal is currently closed!");
-            return;
-        }
         Location deb = debrisLoc();
-        if (!boolVar("Debris") && (deb == null || deb.getBlock().getType() != Material.ANCIENT_DEBRIS)) {
-            e.setCancelled(true);
-            msg(p, "&4Place Ancient Debris First");
-            return;
+        Material debType = (deb != null && deb.getWorld() != null)
+                ? deb.getBlock().getType() : Material.AIR;
+        Material replacedType = e.getBlockReplacedState().getType();
+
+        PlacementDecision decision = evaluateBeaconPlacement(
+                boolVar("PedestalActive"), b.getType(), replacedType, debType);
+        switch (decision) {
+            case ALLOW_AND_ACTIVATE -> activateBeaconSlot(p, ped);
+            case CANCEL_PEDESTAL_CLOSED -> {
+                e.setCancelled(true);
+                msg(p, "&cThe Pedestal is currently closed!");
+            }
+            case CANCEL_NEED_DEBRIS_FIRST -> {
+                Vars.set("Debris", false);
+                Vars.set("Beacon", false);
+                e.setCancelled(true);
+                msg(p, "&4Place Ancient Debris First");
+            }
+            case CANCEL_ALREADY_PRESENT -> e.setCancelled(true);
+            case CANCEL_WRONG_BLOCK_IN_DEBRIS_PIT, IGNORE -> { }
         }
-        Vars.set("Debris", true);
-        if (boolVar("Beacon")) {
-            e.setCancelled(true);
-            return;
-        }
+    }
+
+    private static void activateBeaconSlot(Player p, Location ped) {
         soundAll("block.beacon.power_select", 5f, 2f);
+        Vars.set("Debris", true);
         Vars.set("PedestalDura", 0);
         Vars.set("Beacon", true);
         msg(p, "<##96FFD9>Beacon activated! &7Drop (or right-click the beacon with) a &dRestoration Item &7or &fRepair Kit &7to start a ritual.");
@@ -2329,7 +2469,7 @@ public class RevivalFeature implements Feature {
 
         @EventHandler(priority = EventPriority.LOW)
         public void onInteract(PlayerInteractEvent e) {
-            if (!handleBeaconInteract(e)) {
+            if (!handleBeaconInteract(e) && !handleBeaconPlaceInteract(e)) {
                 handleDebrisInteract(e);
             }
         }
