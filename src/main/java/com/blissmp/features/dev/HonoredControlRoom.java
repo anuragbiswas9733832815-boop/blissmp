@@ -2527,6 +2527,11 @@ public final class HonoredControlRoom {
         Text.send(p, "&eEnder pearls are limited to &f" + lim + "&e by the Honored One.");
     }
 
+    /** Returns {@code true} only when Honored One explicitly banned or capped Wind Charges. */
+    public static boolean isWindChargeDispenseBlocked(Object rule) {
+        return "BANNED".equals(rule) || "CAPPED".equals(rule);
+    }
+
     private static void enforceWind(Player p) {
         int n = countMaterial(p, Material.WIND_CHARGE);
         if (n <= 16) {
@@ -3278,7 +3283,7 @@ public final class HonoredControlRoom {
                     event.setCancelled(true);
                 }
             } else if (m == Material.WIND_CHARGE
-                    && !"ALLOWED".equals(Vars.get("ho::kit::wind"))) {
+                    && isWindChargeDispenseBlocked(Vars.get("ho::kit::wind"))) {
                 event.setCancelled(true);
             }
         }
