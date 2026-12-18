@@ -22,6 +22,7 @@ import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.AbstractWindCharge;
 import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -1597,6 +1598,17 @@ public class RevivalFeature implements Feature {
     // Ancient Debris & Beacon placement
     // ==================================================================
 
+    /**
+     * Returns {@code true} when an {@link EntityExplodeEvent} near the Bliss Pedestal
+     * should be cancelled. Never cancels {@link AbstractWindCharge} bursts (player
+     * Wind Charges and Breeze Wind Charges), because they cannot destroy blocks and
+     * cancelling {@code EntityExplodeEvent} kills their wind-jump knockback, sound,
+     * and particles on Paper 1.21+.
+     */
+    public static boolean shouldCancelPedestalExplosion(Entity entity) {
+        return !(entity instanceof AbstractWindCharge);
+    }
+
     /** Pure decision outcome for pedestal block placement events (unit-testable headless). */
     public enum PlacementDecision {
         ALLOW_AND_ACTIVATE,
@@ -2510,9 +2522,18 @@ public class RevivalFeature implements Feature {
             Location ped = pedestal();
             if (ped == null || ped.getWorld() == null) return;
             Location loc = e.getLocation();
-            if (loc.getWorld().equals(ped.getWorld()) && loc.distance(ped) <= 30) {
-                e.setCancelled(true);
+            if (!loc.getWorld().equals(ped.getWorld()) || loc.distance(ped) > 30) {
+                return;
             }
+            if (!shouldCancelPedestalExplosion(e.getEntity())) {
+                // Keep Wind Charge knockback/wind-jump/burst intact; only clear affected
+                // redstone blocks inside the immediate 10-block pedestal footprint.
+                if (loc.distance(ped) <= 10) {
+                    e.blockList().clear();
+                }
+                return;
+            }
+            e.setCancelled(true);
         }
 
         @EventHandler

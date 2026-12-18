@@ -1789,4 +1789,55 @@ class BlissCoreUnitTest {
         assertTrue(src.contains("handleBeaconPlaceInteract(e)"),
                 "RevivalFeature onInteract must wire standing-in-pit Beacon placement fallback");
     }
+
+    @Test
+    void windChargeExplosionsAreNotCancelledNearPedestalOrByUnsetRules() throws Exception {
+        ClassLoader cl = org.bukkit.entity.Entity.class.getClassLoader();
+        org.bukkit.entity.Entity windCharge = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.WindCharge.class},
+                        (p, m, a) -> null);
+        org.bukkit.entity.Entity breezeWindCharge = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.BreezeWindCharge.class},
+                        (p, m, a) -> null);
+        org.bukkit.entity.Entity tnt = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.TNTPrimed.class},
+                        (p, m, a) -> null);
+        org.bukkit.entity.Entity creeper = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.Creeper.class},
+                        (p, m, a) -> null);
+        org.bukkit.entity.Entity largeFireball = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.LargeFireball.class},
+                        (p, m, a) -> null);
+
+        // Wind charges do not break blocks; cancelling EntityExplodeEvent kills their knockback/jump.
+        assertFalse(RevivalFeature.shouldCancelPedestalExplosion(windCharge),
+                "Pedestal explosion guard must NEVER cancel player WindCharge bursts");
+        assertFalse(RevivalFeature.shouldCancelPedestalExplosion(breezeWindCharge),
+                "Pedestal explosion guard must NEVER cancel BreezeWindCharge bursts");
+        assertTrue(RevivalFeature.shouldCancelPedestalExplosion(tnt),
+                "Pedestal explosion guard must still cancel TNT explosions");
+        assertTrue(RevivalFeature.shouldCancelPedestalExplosion(creeper),
+                "Pedestal explosion guard must still cancel Creeper explosions");
+        assertTrue(RevivalFeature.shouldCancelPedestalExplosion(largeFireball),
+                "Pedestal explosion guard must still cancel LargeFireball explosions");
+        assertTrue(RevivalFeature.shouldCancelPedestalExplosion(null),
+                "Unknown explosion source near pedestal remains cancelled");
+
+        String revivalSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/events/RevivalFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(revivalSrc.contains("shouldCancelPedestalExplosion(e.getEntity())"),
+                "RevivalFeature.onExplode must delegate WindCharge check to shouldCancelPedestalExplosion");
+
+        // HonoredControlRoom dispenser rule must default to allowing Wind Charges when unset/ALLOWED.
+        assertFalse(HonoredControlRoom.isWindChargeDispenseBlocked(null));
+        assertFalse(HonoredControlRoom.isWindChargeDispenseBlocked("ALLOWED"));
+        assertTrue(HonoredControlRoom.isWindChargeDispenseBlocked("BANNED"));
+        assertTrue(HonoredControlRoom.isWindChargeDispenseBlocked("CAPPED"));
+    }
 }
