@@ -1912,10 +1912,7 @@ public final class FluxFeature implements Feature {
                     Vars.setTemp(dblKey, now);
                 } else {
                     Vars.deleteTemp(dblKey);
-                    if (!Bliss.canUsePower("KineticBurst::" + uuid)) {
-                        String rem = Bliss.getActionBarCooldown("KineticBurst::" + uuid);
-                        Text.send(p, "<#03eaff>\uD83D\uDD2E <##FF686F>Your Kinetic Burst is on cooldown for " + rem);
-                    } else {
+                    if (Bliss.canUsePower("KineticBurst::" + uuid)) {
                         if (energyOf(off) > 0) {
                             Bliss.blissSetCooldown("KineticBurst::" + uuid,
                                     Bliss.toMilliseconds(0, 31), p);
