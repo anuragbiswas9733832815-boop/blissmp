@@ -21,6 +21,7 @@ import org.bukkit.Input;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
 import org.bukkit.attribute.Attribute;
@@ -42,6 +43,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.player.PlayerInputEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -597,42 +599,79 @@ public final class AstraFeature implements Feature {
     // Dimensional Drift helpers
     // ------------------------------------------------------------------
 
+    /** Horizontal movement speed (blocks/tick) while steering the invisible ghost horse. */
+    public static final double DRIFT_HORIZONTAL_SPEED = 0.55;
+
+    /** Standard double-click activation window (milliseconds). */
+    public static final long DRIFT_DOUBLE_CLICK_MS = 500L;
+
+    /** True iff {@code lastClickMs} is within {@code windowMs} of {@code nowMs}. */
+    public static boolean isWithinDoubleClickWindow(Long lastClickMs, long nowMs, long windowMs) {
+        if (lastClickMs == null || windowMs <= 0L) {
+            return false;
+        }
+        long delta = nowMs - lastClickMs;
+        return delta >= 0L && delta <= windowMs;
+    }
+
+    /** Computes horizontal ghost-horse velocity vector from yaw + WASD inputs. */
+    public static Vector computeDriftHorizontalVelocity(
+            float yaw, boolean forward, boolean backward, boolean left, boolean right) {
+        double radians = Math.toRadians(yaw);
+        double sin = -Math.sin(radians);
+        double cos = Math.cos(radians);
+        Vector fwd = new Vector(sin, 0, cos);
+        Vector leftVec = fwd.clone().rotateAroundY(Math.PI / 2.0);
+        Vector move = new Vector(0, 0, 0);
+        if (forward) move.add(fwd);
+        if (backward) move.subtract(fwd);
+        if (left) move.add(leftVec);
+        if (right) move.subtract(leftVec);
+        if (move.lengthSquared() > 1.0e-9) {
+            move.normalize().multiply(DRIFT_HORIZONTAL_SPEED);
+        }
+        return move;
+    }
+
+    /** Registers {@code player} in the active Dimensional Drift tick list. */
+    public static void addDriftPlayer(Player player) {
+        if (player != null) {
+            addUniqueToTempList("-AstraDriftPlayers::*", player);
+        }
+    }
+
+    /** Silently removes a drift horse without death flash, sound, or leather drops. */
+    private static void removeDriftHorse(Entity horse) {
+        if (horse == null) {
+            return;
+        }
+        horse.eject();
+        horse.setSilent(true);
+        if (!horse.isDead()) {
+            horse.remove();
+        }
+    }
+
     /** Skript {@code astraControlDriftHorse(p, horse)}. */
     public static void astraControlDriftHorse(Player p, Entity horse) {
         Input input = p.getCurrentInput();
         float yaw = p.getLocation().getYaw();
-        double radians = Math.toRadians(yaw);
-        double sin = -Math.sin(radians);
-        double cos = Math.cos(radians);
-        Vector forward = new Vector(sin, 0, cos);
-        Vector left = forward.clone().rotateAroundY(1.57079632679);
-        Vector move = new Vector(0, 0, 0);
-        if (input.isForward()) {
-            move.add(forward);
-        }
-        if (input.isBackward()) {
-            move.subtract(forward);
-        }
-        if (input.isLeft()) {
-            move.add(left);
-        }
-        if (input.isRight()) {
-            move.subtract(left);
-        }
+        Vector move = computeDriftHorizontalVelocity(
+                yaw, input.isForward(), input.isBackward(),
+                input.isLeft(), input.isRight());
         Vector velocity = horse.getVelocity();
         if (move.lengthSquared() > 0) {
-            move.normalize().multiply(0.243);
             velocity.setX(move.getX());
             velocity.setZ(move.getZ());
         } else {
-            velocity.setX(velocity.getX() * 0.55);
-            velocity.setZ(velocity.getZ() * 0.55);
+            velocity.setX(velocity.getX() * 0.60);
+            velocity.setZ(velocity.getZ() * 0.60);
         }
         horse.setVelocity(velocity);
         horse.setRotation(yaw, 0f);
     }
 
-    /** Skript {@code astraDriftJump(p)}. */
+    /** Skript {@code astraDriftJump(p)} — ejects cleanly and launches 1 tick later so Paper dismount never cancels velocity. */
     public static void astraDriftJump(Player p) {
         UUID uuid = p.getUniqueId();
         if (!Boolean.TRUE.equals(Vars.getTemp("-driftActive::" + uuid))) {
@@ -650,54 +689,66 @@ public final class AstraFeature implements Feature {
                 || !horse.equals(p.getVehicle())) {
             return;
         }
+        int session = Vars.getTempInt("-driftSession::" + uuid, 0);
         Vars.setTemp("-Jumping::" + uuid, true);
         Vars.setTemp("-jumpAmount::" + uuid, n.intValue() - 1);
+        Vars.setTemp("-driftHorseLock::" + uuid, true);
+        Vars.deleteTemp("-astraHorse::" + uuid);
+        removeDriftHorse(horse);
+
+        Vector lookDir = p.getLocation().getDirection();
+        Vector pushFwd = lookDir.lengthSquared() > 1.0e-6
+                ? lookDir.clone().normalize().multiply(1.35)
+                : new Vector(0, 0, 0);
+        Vector launch = new Vector(pushFwd.getX(), Math.max(0.72, pushFwd.getY() + 0.55), pushFwd.getZ());
 
         BlissMP inst = BlissMP.getInstance();
         Bukkit.getScheduler().runTaskLater(inst, () -> {
-            if (!p.isOnline()) {
+            if (!p.isOnline() || Vars.getTempInt("-driftSession::" + uuid, -1) != session) {
                 return;
             }
             if (!Boolean.TRUE.equals(Vars.getTemp("-driftActive::" + uuid))) {
                 Vars.deleteTemp("-Jumping::" + uuid);
+                Vars.deleteTemp("-driftHorseLock::" + uuid);
                 return;
             }
-            if (isAlive(horse)) {
-                horse.eject();
-                horse.setSilent(true);
-                killEntity(horse);
-            }
-            // Skript: push {_p} up at speed 0.70; push {_p} forward at speed 1.3
-            Vector pushUp = new Vector(0, 0.70, 0);
-            Vector pushFwd = p.getLocation().getDirection().normalize()
-                    .multiply(1.3);
-            p.setVelocity(p.getVelocity().add(pushUp).add(pushFwd));
-            Vars.setTemp("-driftHorseLock::" + uuid, true);
+            p.setFallDistance(0f);
+            p.setVelocity(launch);
+            spawnDust(p.getWorld(), p.getLocation().add(0, 0.5, 0),
+                    24, 0.5, 0.3, 0.5, DRIFT_DUST);
+            p.getWorld().playSound(p.getLocation(),
+                    "entity.breeze.jump", 1.1f, 1.2f);
 
             Bukkit.getScheduler().runTaskLater(inst, () -> {
-                Vars.deleteTemp("-driftHorseLock::" + uuid);
-                Bukkit.getScheduler().runTaskLater(inst, () -> {
+                if (Vars.getTempInt("-driftSession::" + uuid, -1) == session) {
+                    Vars.deleteTemp("-driftHorseLock::" + uuid);
                     Vars.setTemp("-Jumping::" + uuid, false);
-                    if (isAlive(horse)) {
-                        horse.eject();
-                        killEntity(horse);
-                    }
-                }, 3L);
+                }
             }, 8L);
-        }, 3L);
+        }, 1L);
     }
 
     private static Horse summonDriftHorse(Player player) {
         Horse horse = player.getWorld().spawn(player.getLocation(), Horse.class);
+        horse.setAdult();
         horse.setInvulnerable(true);
         horse.setInvisible(true);
+        horse.setSilent(true);
+        horse.setPersistent(false);
+        horse.setCollidable(false);
+        Bukkit.getMobGoals().removeAllGoals(horse);
         AttributeInstance speedAttr = horse.getAttribute(Attribute.MOVEMENT_SPEED);
         if (speedAttr != null) {
-            speedAttr.setBaseValue(0.243);
+            speedAttr.setBaseValue(0.34);
         }
         AttributeInstance healthAttr = horse.getAttribute(Attribute.MAX_HEALTH);
         if (healthAttr != null) {
-            healthAttr.setBaseValue(106.0); // Skript max health 53 hearts = 106 HP
+            healthAttr.setBaseValue(20.0);
+        }
+        horse.setHealth(20.0);
+        AttributeInstance stepAttr = horse.getAttribute(Attribute.STEP_HEIGHT);
+        if (stepAttr != null) {
+            stepAttr.setBaseValue(1.25);
         }
         horse.setTamed(true);
         horse.setOwner(player);
@@ -908,20 +959,29 @@ public final class AstraFeature implements Feature {
 
             boolean driftStopped = false;
             if (!horseAlive) {
-                if (driftPlayer.getVehicle() == null
-                        && Bliss.isOnGround(driftPlayer)) {
+                boolean landed = driftPlayer.getVehicle() == null
+                        && (Bliss.isOnGround(driftPlayer) || driftPlayer.isInWater());
+                if (landed) {
+                    driftPlayer.setFallDistance(0f);
                     if (jumps <= 0) {
+                        int session = Vars.getTempInt("-driftSession::" + uuid, 0);
                         driftPlayer.removePotionEffect(
                                 PotionEffectType.INVISIBILITY);
                         Vars.setTemp("-driftActive::" + uuid, false);
-                        Vars.setTemp("-driftNoFall::" + uuid, false);
                         Vars.deleteTemp("-Jumping::" + uuid);
                         Vars.deleteTemp("-driftHorseLock::" + uuid);
+                        Vars.deleteTemp("-AstraDriftJumpKeyDown::" + uuid);
                         driftStopped = true;
                         changed = true;
+                        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                            if (Vars.getTempInt("-driftSession::" + uuid, -1) == session) {
+                                Vars.setTemp("-driftNoFall::" + uuid, false);
+                            }
+                        }, 40L);
                     } else if (!Boolean.TRUE.equals(
-                            Vars.getTemp("-Jumping::" + uuid))) {
-                        Vars.deleteTemp("-driftHorseLock::" + uuid);
+                            Vars.getTemp("-Jumping::" + uuid))
+                            && !Boolean.TRUE.equals(
+                            Vars.getTemp("-driftHorseLock::" + uuid))) {
                         Horse horse = summonDriftHorse(driftPlayer);
                         if (horse != null) {
                             Vars.setTemp("-astraHorse::" + uuid, horse);
@@ -1463,7 +1523,7 @@ public final class AstraFeature implements Feature {
                         && event.getHand() == EquipmentSlot.HAND) {
                     handleRightClickProjection(player);
                 }
-                handleRightClickDrift(player);
+                handleRightClickDrift(player, action, clicked);
                 if (action == Action.RIGHT_CLICK_BLOCK && clicked != null) {
                     handleRightClickMobSummon(player, clicked);
                 }
@@ -1657,7 +1717,7 @@ public final class AstraFeature implements Feature {
             setPersonalBorder(player, 100);
         }
 
-        private void handleRightClickDrift(Player player) {
+        private void handleRightClickDrift(Player player, Action action, Block clicked) {
             ItemStack main = player.getInventory().getItemInMainHand();
             ItemStack off = player.getInventory().getItemInOffHand();
             if (!Bliss.handCheck(main)
@@ -1673,57 +1733,101 @@ public final class AstraFeature implements Feature {
                 return;
             }
             UUID uuid = player.getUniqueId();
-            if (!Vars.isTempSet("-DoubleClick::" + uuid)) {
-                Vars.setTemp("-DoubleClick::" + uuid, true);
+            // Do not hijack sneak + right-click-block when player has saved mob kills to summon
+            if (player.isSneaking() && action == Action.RIGHT_CLICK_BLOCK && clicked != null) {
+                String name = player.getName();
+                if (Vars.getTemp("-mobkills::" + name + "::1") != null
+                        || Vars.getTemp("-mobkills::" + name + "::2") != null) {
+                    return;
+                }
+            }
+            // Do not re-trigger while already drifting
+            if (Boolean.TRUE.equals(Vars.getTemp("-driftActive::" + uuid))) {
                 return;
             }
-            Vars.deleteTemp("-DoubleClick::" + uuid);
-            if (!Bliss.canUsePower("Drift::" + uuid)) {
+            String dblKey = "-AstraDriftDblClick::" + uuid;
+            long now = System.currentTimeMillis();
+            Object prev = Vars.getTemp(dblKey);
+            Long lastMs = prev instanceof Number n ? n.longValue() : null;
+            if (!isWithinDoubleClickWindow(lastMs, now, DRIFT_DOUBLE_CLICK_MS)) {
+                Vars.setTemp(dblKey, now);
                 return;
             }
-            if (!player.isSneaking()) {
-                Vars.setTemp("-jumpAmount::" + uuid, 2);
+            Vars.deleteTemp(dblKey);
+
+            String cdKey = "Drift::" + uuid;
+            if (!Bliss.canUsePower(cdKey)) {
+                String rem = Bliss.getActionBarCooldown(cdKey);
+                Text.send(player, "<##A01FFF>🔮 <##FF686F>Your <##C7C7C7>Dimensional Drift "
+                        + "<##FF686F>skill is on cooldown for <##A01FFF>" + rem);
+                return;
+            }
+
+            // Start fresh Dimensional Drift session
+            cleanupDriftHorse(uuid);
+            int session = Vars.getTempInt("-driftSession::" + uuid, 0) + 1;
+            Vars.setTemp("-driftSession::" + uuid, session);
+            Vars.setTemp("-jumpAmount::" + uuid, 2);
+            Vars.deleteTemp("-Jumping::" + uuid);
+            Vars.deleteTemp("-driftHorseLock::" + uuid);
+            Vars.deleteTemp("-AstraDriftJumpKeyDown::" + uuid);
+            Bliss.blissSetCooldown(cdKey, Bliss.toMilliseconds(0, 36), player);
+            player.addPotionEffect(new PotionEffect(
+                    PotionEffectType.INVISIBILITY, 200, 0));
+            Text.send(player, "<##A01FFF>🔮 <##FF686F>You used "
+                    + "<##C7C7C7>Dimensional Drift");
+            player.getWorld().playSound(player.getLocation(),
+                    "entity.enderman.teleport", 1.2f, 1.3f);
+
+            Horse horse = summonDriftHorse(player);
+            Vars.setTemp("-astraHorse::" + uuid, horse);
+            Vars.setTemp("-driftActive::" + uuid, true);
+            Vars.setTemp("-driftNoFall::" + uuid, true);
+            addUniqueToTempList("-AstraDriftPlayers::*", player);
+
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (Vars.getTempInt("-driftSession::" + uuid, -1) != session) {
+                    return;
+                }
+                endDriftSession(player, false, session);
+            }, 6L * 20L);
+        }
+
+        private void endDriftSession(Player player, boolean voluntaryCancel, int expectedSession) {
+            UUID uuid = player.getUniqueId();
+            if (expectedSession >= 0
+                    && Vars.getTempInt("-driftSession::" + uuid, -1) != expectedSession) {
+                return;
+            }
+            int activeSession = Vars.getTempInt("-driftSession::" + uuid, 0);
+            Vars.setTemp("-driftActive::" + uuid, false);
+            Vars.deleteTemp("-jumpAmount::" + uuid);
+            Vars.deleteTemp("-AstraDriftJumpKeyDown::" + uuid);
+            Vars.deleteTemp("-Jumping::" + uuid);
+            Vars.deleteTemp("-driftHorseLock::" + uuid);
+            removeFromTempList("-AstraDriftPlayers::*", player);
+            if (player.isOnline()) {
+                player.removePotionEffect(PotionEffectType.INVISIBILITY);
+                player.setFallDistance(0f);
+            }
+            cleanupDriftHorse(uuid);
+            if (voluntaryCancel && player.isOnline()) {
                 Bliss.blissSetCooldown("Drift::" + uuid,
-                        Bliss.toMilliseconds(0, 36), player);
-                player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.INVISIBILITY, 200, 0));
-                Text.send(player, "<##A01FFF>🔮 <##FF686F>You used "
-                        + "<##C7C7C7>Dimensional Drift");
-
-                Horse horse = summonDriftHorse(player);
-                Vars.setTemp("-astraHorse::" + uuid, horse);
-
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    Vars.setTemp("-driftActive::" + uuid, true);
-                    Vars.deleteTemp("-AstraDriftJumpKeyDown::" + uuid);
-                    addUniqueToTempList("-AstraDriftPlayers::*", player);
-                    Vars.setTemp("-driftNoFall::" + uuid, true);
-
-                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                        Vars.setTemp("-driftActive::" + uuid, false);
-                        removeFromTempList("-AstraDriftPlayers::*", player);
-                        player.removePotionEffect(PotionEffectType.INVISIBILITY);
-                        Vars.deleteTemp("-AstraDriftJumpKeyDown::" + uuid);
-                        cleanupDriftHorse(uuid);
-
-                        Bukkit.getScheduler().runTaskLater(plugin,
-                                () -> cleanupDriftHorse(uuid), 5L * 20L);
-                    }, 6L * 20L);
-                }, 1L);
-            } else {
-                Bukkit.getScheduler().runTaskLater(plugin,
-                        () -> cleanupDriftHorse(uuid), 5L * 20L);
+                        Bliss.toMilliseconds(0, 31), player);
             }
+            // Clear fall-damage immunity after a short landing grace (never permanent!)
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (Vars.getTempInt("-driftSession::" + uuid, -1) == activeSession) {
+                    Vars.setTemp("-driftNoFall::" + uuid, false);
+                    cleanupDriftHorse(uuid);
+                }
+            }, 3L * 20L);
         }
 
         private void cleanupDriftHorse(UUID uuid) {
             Object horseObj = Vars.getTemp("-astraHorse::" + uuid);
             if (horseObj instanceof Entity activeHorse) {
-                if (isAlive(activeHorse)) {
-                    activeHorse.eject();
-                    activeHorse.setSilent(true);
-                    killEntity(activeHorse);
-                }
+                removeDriftHorse(activeHorse);
                 Vars.deleteTemp("-astraHorse::" + uuid);
             }
         }
@@ -1901,6 +2005,34 @@ public final class AstraFeature implements Feature {
         }
 
         /**
+         * Paper 1.21 dismount handler — catches Shift dismount from the
+         * invisible Dimensional Drift horse cleanly (where PlayerToggleSneakEvent
+         * previously saw {@code getVehicle() == null}). Programmatic jump ejects
+         * are ignored while {@code -Jumping::uuid} is true.
+         */
+        @EventHandler
+        public void onEntityDismount(EntityDismountEvent event) {
+            if (!(event.getEntity() instanceof Player player)) {
+                return;
+            }
+            UUID uuid = player.getUniqueId();
+            Object horseObj = Vars.getTemp("-astraHorse::" + uuid);
+            if (!(horseObj instanceof Entity horse)
+                    || !horse.equals(event.getDismounted())) {
+                return;
+            }
+            if (Boolean.TRUE.equals(Vars.getTemp("-Jumping::" + uuid))
+                    || Boolean.TRUE.equals(Vars.getTemp("-driftHorseLock::" + uuid))) {
+                return;
+            }
+            if (Boolean.TRUE.equals(Vars.getTemp("-driftActive::" + uuid))) {
+                endDriftSession(player, true, -1);
+            } else {
+                cleanupDriftHorse(uuid);
+            }
+        }
+
+        /**
          * Skript {@code on sneak toggle}:
          * (1) Dimensional Drift cancel when riding {@code -astraHorse};
          * (2) Unbounded spectator exit.
@@ -1910,25 +2042,12 @@ public final class AstraFeature implements Feature {
             Player player = event.getPlayer();
             UUID uuid = player.getUniqueId();
 
-            // (1) Drift sneak cancel
+            // (1) Drift sneak cancel fallback
             Object horseObj = Vars.getTemp("-astraHorse::" + uuid);
             if (horseObj instanceof Entity horse
-                    && horse.equals(player.getVehicle())) {
-                player.removePotionEffect(PotionEffectType.INVISIBILITY);
-                if (isAlive(horse)) {
-                    horse.eject();
-                    killEntity(horse);
-                }
-                Vars.setTemp("-driftActive::" + uuid, false);
-                Vars.setTemp("-driftNoFall::" + uuid, false);
-                Vars.deleteTemp("-jumpAmount::" + uuid);
-                Vars.deleteTemp("-AstraDriftJumpKeyDown::" + uuid);
-                Vars.deleteTemp("-Jumping::" + uuid);
-                Vars.deleteTemp("-driftHorseLock::" + uuid);
-                Vars.deleteTemp("-astraHorse::" + uuid);
-                removeFromTempList("-AstraDriftPlayers::*", player);
-                Bliss.blissSetCooldown("Drift::" + uuid,
-                        Bliss.toMilliseconds(0, 31), player);
+                    && horse.equals(player.getVehicle())
+                    && Boolean.TRUE.equals(Vars.getTemp("-driftActive::" + uuid))) {
+                endDriftSession(player, true, -1);
             }
 
             // (2) Unbounded sneak exit
@@ -2140,8 +2259,14 @@ public final class AstraFeature implements Feature {
                 }
             }
 
-            // (2) Purple dust burst when an Astra holder dies
+            // (2) Purple dust burst & drift cleanup when an Astra holder dies
             if (victim instanceof Player deadPlayer) {
+                UUID deadUuid = deadPlayer.getUniqueId();
+                if (Boolean.TRUE.equals(Vars.getTemp("-driftActive::" + deadUuid))
+                        || Vars.isTempSet("-astraHorse::" + deadUuid)) {
+                    endDriftSession(deadPlayer, false, -1);
+                    Vars.setTemp("-driftNoFall::" + deadUuid, false);
+                }
                 for (ItemStack item : deadPlayer.getInventory().getContents()) {
                     if (item != null
                             && Bliss.isWieldingGemOrGold(item, "astra")) {
@@ -2323,12 +2448,12 @@ public final class AstraFeature implements Feature {
             removeFromTempList("-AstraDriftPlayers::*", player);
 
             Object horseObj = Vars.getTemp("-astraHorse::" + uuid);
-            if (horseObj instanceof Entity driftHorse && isAlive(driftHorse)) {
-                driftHorse.eject();
-                driftHorse.setSilent(true);
-                killEntity(driftHorse);
+            if (horseObj instanceof Entity driftHorse) {
+                removeDriftHorse(driftHorse);
             }
             Vars.deleteTemp("-astraHorse::" + uuid);
+            Vars.deleteTemp("-AstraDriftDblClick::" + uuid);
+            Vars.deleteTemp("-driftSession::" + uuid);
             Vars.setTemp("-driftActive::" + uuid, false);
             Vars.setTemp("-driftNoFall::" + uuid, false);
             Vars.deleteTemp("-jumpAmount::" + uuid);

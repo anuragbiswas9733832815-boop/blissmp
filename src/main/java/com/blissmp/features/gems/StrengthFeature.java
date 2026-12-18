@@ -30,7 +30,9 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -90,6 +92,8 @@ public final class StrengthFeature implements Feature {
             new NamespacedKey("blissmp", "bounty_owner_uuid");
     private static final NamespacedKey BOUNTY_OWNER_NAME =
             new NamespacedKey("blissmp", "bounty_owner_name");
+    private static final NamespacedKey BOUNTY_PICKER_UUID =
+            new NamespacedKey("blissmp", "bounty_picker_uuid");
 
     private Listener listener;
     private BukkitTask chadTask;
@@ -293,7 +297,50 @@ public final class StrengthFeature implements Feature {
         return false;
     }
 
-    /** Matches a player head against {@code target} by UUID or name (Paper 1.21.11). */
+    /** True when {@code target} is far enough away to start a Bounty Hunter hunt. */
+    public static boolean canStartBountyAtDistance(boolean sameWorld, double distanceBlocks) {
+        return !sameWorld || distanceBlocks > 16.0;
+    }
+
+    /** Computes Bounty Hunter tracking duration in seconds for {@code validItemCount} items. */
+    public static double bountyDurationSeconds(int validItemCount) {
+        return Math.max(0, validItemCount) * 30.0;
+    }
+
+    private static void returnItemSafely(Player player, ItemStack stack) {
+        if (player == null || stack == null || stack.getType().isAir()) {
+            return;
+        }
+        Map<Integer, ItemStack> overflow = player.getInventory().addItem(stack.clone());
+        for (ItemStack rem : overflow.values()) {
+            if (rem != null && !rem.getType().isAir()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), rem);
+            }
+        }
+    }
+
+    private static Player resolveTrackedTarget(UUID hunterUuid) {
+        Object idObj = Vars.getTemp("-Tuuid::" + hunterUuid);
+        if (idObj instanceof String raw) {
+            try {
+                Player live = Bukkit.getPlayer(UUID.fromString(raw));
+                if (live != null) {
+                    Vars.setTemp("-Tplayer::" + hunterUuid, live);
+                    return live;
+                }
+            } catch (IllegalArgumentException ignored) {
+                // fall through
+            }
+        }
+        Object targetObj = Vars.getTemp("-Tplayer::" + hunterUuid);
+        if (targetObj instanceof Player tracked) {
+            Player live = Bukkit.getPlayer(tracked.getUniqueId());
+            return live != null ? live : tracked;
+        }
+        return null;
+    }
+
+    /** Matches a player head against {@code target} by UUID, name, or display name fallback. */
     private static boolean isTargetHead(ItemStack item, Player target) {
         if (target == null || !isHead(item) || !item.hasItemMeta()) {
             return false;
@@ -322,6 +369,12 @@ public final class StrengthFeature implements Feature {
             }
             if (owning.getName() != null
                     && owning.getName().equalsIgnoreCase(targetName)) {
+                return true;
+            }
+        }
+        if (skull.displayName() != null) {
+            String plain = Text.plain(skull.displayName()).toLowerCase(Locale.ROOT);
+            if (plain.contains(targetName.toLowerCase(Locale.ROOT))) {
                 return true;
             }
         }
@@ -362,11 +415,16 @@ public final class StrengthFeature implements Feature {
     // bounty system
     // ------------------------------------------------------------------
 
-    /** Open the target picker (one skull per tick, capped at 54 slots). */
+    /** Open the target picker immediately (capped at 54 slots, zero race/leak). */
     private void openTargetPicker(Player player) {
-        Inventory gui = Bukkit.createInventory(null, 54,
-                Text.mm(GUI_TARGET));
-        targetGuis.put(player.getUniqueId(), gui);
+        UUID hunterUuid = player.getUniqueId();
+        if (isTrue(Vars.getTemp("-StrengthBountyActive::" + hunterUuid))) {
+            Player existing = resolveTrackedTarget(hunterUuid);
+            String who = existing != null ? existing.getName() : "your target";
+            send(player, "<##F10303>🔮 &cYou are already tracking <##F10303>"
+                    + who + "&c!");
+            return;
+        }
         List<Player> others = new ArrayList<>();
         for (Player loop : Bukkit.getOnlinePlayers()) {
             if (!loop.equals(player) && others.size() < 54) {
@@ -377,34 +435,28 @@ public final class StrengthFeature implements Feature {
             send(player, "<##F10303>🔮 &cNo other players are online to track!");
             return;
         }
-        final int[] index = {0};
-        final BukkitTask[] task = new BukkitTask[1];
-        task[0] = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(),
-                () -> {
-                    if (!player.isOnline()) {
-                        task[0].cancel();
-                        targetGuis.remove(player.getUniqueId());
-                        return;
-                    }
-                    if (index[0] >= others.size()) {
-                        task[0].cancel();
-                        player.openInventory(gui);
-                        return;
-                    }
-                    Player loop = others.get(index[0]++);
-                    ItemStack skull = skullOf(loop);
-                    ItemMeta meta = skull.getItemMeta();
-                    if (meta != null) {
-                        meta.displayName(Text.mm(loop.getName()));
-                        skull.setItemMeta(meta);
-                    }
-                    gui.setItem(index[0] - 1, skull);
-                }, 1L, 1L);
+        Inventory gui = Bukkit.createInventory(null, 54,
+                Text.mm(GUI_TARGET));
+        for (int i = 0; i < others.size(); i++) {
+            Player loop = others.get(i);
+            ItemStack skull = skullOf(loop);
+            ItemMeta meta = skull.getItemMeta();
+            if (meta != null) {
+                meta.displayName(Text.mm(loop.getName()));
+                meta.getPersistentDataContainer().set(
+                        BOUNTY_PICKER_UUID, PersistentDataType.STRING,
+                        loop.getUniqueId().toString());
+                skull.setItemMeta(meta);
+            }
+            gui.setItem(i, skull);
+        }
+        targetGuis.put(hunterUuid, gui);
+        player.openInventory(gui);
     }
 
     /**
      * {@code BountyHunter(p1, p2)} — the red trail along the line of
-     * sight (called from bliss.sk's tick driver).
+     * sight toward the bounty target (throttled to every 2 ticks for clarity).
      */
     public static void bountyHunter(Player p1, Player p2) {
         if (!p2.isOnline()) {
@@ -413,35 +465,40 @@ public final class StrengthFeature implements Feature {
         if (!Bliss.sameWorld(p1.getLocation(), p2.getLocation())) {
             return;
         }
+        UUID hunterUuid = p1.getUniqueId();
+        int tick = Vars.getTempInt("-StrengthBountyTick::" + hunterUuid, 0) + 1;
+        Vars.setTemp("-StrengthBountyTick::" + hunterUuid, tick);
+        if ((tick & 1) != 0) {
+            return;
+        }
         Vector v = p2.getEyeLocation().toVector()
                 .subtract(p1.getEyeLocation().toVector());
         if (v.lengthSquared() <= 1.0e-12) {
             return;
         }
-        v = Bliss.safeNormalize(v).multiply(0.4);
-        Location loc = p1.getEyeLocation().add(0, -0.7, 0);
+        v = Bliss.safeNormalize(v).multiply(0.45);
+        Location loc = p1.getEyeLocation().add(0, -0.5, 0);
         int steps = (int) Math.floor(
-                loc.distance(p2.getLocation()) / 0.4);
-        if (steps > 16) {
-            steps = 16;
+                loc.distance(p2.getLocation()) / 0.45);
+        if (steps > 20) {
+            steps = 20;
         }
         List<Object> trusted = Vars.getTempList(
                 "-StrengthBountyTrusted::" + uuidKey(p1) + "::*");
+        Particle.DustOptions dust = new Particle.DustOptions(redDust(), 1.15f);
         for (int i = 0; i < steps; i++) {
+            loc.add(v);
             if (trusted != null) {
                 for (Object entry : trusted) {
                     if (entry instanceof Player trustedPlayer
                             && trustedPlayer.isOnline()
                             && trustedPlayer.getWorld().equals(loc.getWorld())) {
-                        trustedPlayer.spawnParticle(Particle.DUST, loc, 3,
-                                0, 0, 0, 0,
-                                new Particle.DustOptions(redDust(), 1));
+                        trustedPlayer.spawnParticle(Particle.DUST, loc, 2,
+                                0, 0, 0, 0, dust);
                     }
                 }
             }
-            p1.spawnParticle(Particle.DUST, loc, 2, 0, 0, 0, 0,
-                    new Particle.DustOptions(redDust(), 1));
-            loc.add(v);
+            p1.spawnParticle(Particle.DUST, loc, 2, 0, 0, 0, 0, dust);
         }
     }
 
@@ -470,10 +527,8 @@ public final class StrengthFeature implements Feature {
                         "-StrengthBountyRangeAlert::" + hunterUuid))) {
                     continue;
                 }
-                Object tplayer = Vars.getTemp(
-                        "-Tplayer::" + hunterUuid);
-                if (!(tplayer instanceof Player tracked)
-                        || !tracked.equals(target)) {
+                Player tracked = resolveTrackedTarget(hunterUuid);
+                if (tracked == null || !tracked.getUniqueId().equals(targetUuid)) {
                     continue;
                 }
                 if (!hunter.getWorld().equals(target.getWorld())) {
@@ -483,7 +538,7 @@ public final class StrengthFeature implements Feature {
                         target.getLocation()) <= 100) {
                     Vars.setTemp("-StrengthBountyWatchedMessage::"
                             + targetUuid,
-                            "<##F10303>You feel like your being "
+                            "<##F10303>You feel like you're being "
                                     + "watched...");
                     Vars.setTemp("-StrengthBountyVictimOf::"
                             + targetUuid, hunter);
@@ -504,10 +559,13 @@ public final class StrengthFeature implements Feature {
     public static void updateRange(Player hunter, Player target) {
         UUID hunterUuid = hunter.getUniqueId();
         boolean inRange = false;
-        if (hunter.getWorld().equals(target.getWorld())
-                && hunter.getLocation().distance(target.getLocation())
-                <= 100) {
-            inRange = true;
+        int distBlocks = 0;
+        if (hunter.getWorld().equals(target.getWorld())) {
+            double dist = hunter.getLocation().distance(target.getLocation());
+            if (dist <= 100) {
+                inRange = true;
+                distBlocks = (int) Math.round(dist);
+            }
         }
         if (inRange) {
             boolean entered = false;
@@ -517,11 +575,12 @@ public final class StrengthFeature implements Feature {
                         true);
                 entered = true;
             }
-            if (!Vars.isTempSet(
-                    "-StrengthBountyNearbyMessage::" + hunterUuid)) {
-                Vars.setTemp("-StrengthBountyNearbyMessage::" + hunterUuid,
-                        "<##F10303>You feel your victim is nearby...");
-                entered = true;
+            String nearbyMsg = "<##F10303>You feel your victim is nearby... &7("
+                    + distBlocks + "m)";
+            Object prev = Vars.getTemp("-StrengthBountyNearbyMessage::" + hunterUuid);
+            if (!nearbyMsg.equals(prev)) {
+                Vars.setTemp("-StrengthBountyNearbyMessage::" + hunterUuid, nearbyMsg);
+                ActionBarsFeature.refreshPlayer(hunter);
             }
             if (entered) {
                 ActionBarsFeature.refreshPlayer(hunter);
@@ -544,8 +603,8 @@ public final class StrengthFeature implements Feature {
     /** {@code StrengthStopBounty(p)} */
     public static void stopBounty(Player hunter) {
         UUID uuid = hunter.getUniqueId();
-        Object targetObj = Vars.getTemp("-Tplayer::" + uuid);
-        if (targetObj instanceof Player target) {
+        Player target = resolveTrackedTarget(uuid);
+        if (target != null) {
             Vars.deleteTemp("-played::" + target.getUniqueId());
         }
         Vars.deleteTemp("-StrengthBountyActive::" + uuid);
@@ -554,22 +613,24 @@ public final class StrengthFeature implements Feature {
         Vars.deleteTemp("-StrengthBountyActivePlayers::" + uuid);
         Vars.deleteTemp("-StrengthBountyTrusted::" + uuid + "::*");
         Vars.deleteTemp("-StrengthBountyActionbarTick::" + uuid);
+        Vars.deleteTemp("-StrengthBountyTick::" + uuid);
         Vars.deleteTemp("-StrengthBountyRangeAlert::" + uuid);
         Vars.deleteTemp("-StrengthBountyNearbyMessage::" + uuid);
         Vars.deleteTemp("-T::" + uuid);
         Vars.deleteTemp("-Tplayer::" + uuid);
+        Vars.deleteTemp("-Tuuid::" + uuid);
         if (hunter.isOnline()) {
             actionbar(hunter, "");
             ActionBarsFeature.refreshPlayer(hunter);
         }
-        if (targetObj instanceof Player target) {
+        if (target != null) {
             refreshVictimAlert(target);
         }
     }
 
     /**
-     * {@code BountyHunterThing(p)} — the per-tick bounty driver; bliss.sk
-     * (unconverted) calls this every tick.
+     * {@code BountyHunterThing(p)} — per-tick bounty driver (called from
+     * {@code BlissCoreFeature}'s tick loop).
      */
     public static void bountyHunterThing(Player p) {
         UUID uuid = p.getUniqueId();
@@ -578,16 +639,12 @@ public final class StrengthFeature implements Feature {
             return;
         }
         Player hunter = p;
-        Object targetObj = Vars.getTemp("-Tplayer::" + uuid);
-        if (!(targetObj instanceof Player target)) {
-            stopBounty(hunter);
-            return;
-        }
         if (!hunter.isOnline()) {
             stopBounty(hunter);
             return;
         }
-        if (!target.isOnline()) {
+        Player target = resolveTrackedTarget(uuid);
+        if (target == null || !target.isOnline()) {
             send(hunter, "<##F10303>🔮 &7Your bounty target went offline.");
             stopBounty(hunter);
             return;
@@ -609,8 +666,6 @@ public final class StrengthFeature implements Feature {
                         + "bounty target <##F10303>" + target.getName()
                         + "<##B8FFFB>!");
                 stopBounty(hunter);
-                Bliss.blissSetCooldown("Bounty::" + uuid,
-                        6 * 60_000L + 30_000L, hunter);
             } else {
                 updateRange(hunter, target);
                 bountyHunter(hunter, target);
@@ -620,32 +675,62 @@ public final class StrengthFeature implements Feature {
         }
     }
 
-    /** The deposit hopper close-processing (Skript on inventory close). */
+    /** The deposit hopper close-processing (returns invalid/unusable items safely). */
     private void processDepositClose(Player player, Inventory inventory) {
         UUID uuid = player.getUniqueId();
         depositGuis.remove(uuid);
-        Object targetObj = Vars.getTemp("-Tplayer::" + uuid);
-        if (!(targetObj instanceof Player target)) {
+        Player target = resolveTrackedTarget(uuid);
+        if (target == null || !target.isOnline()) {
+            for (int slot = 0; slot < 5; slot++) {
+                ItemStack stored = inventory.getItem(slot);
+                if (stored != null && !stored.getType().isAir()) {
+                    returnItemSafely(player, stored);
+                    inventory.setItem(slot, null);
+                }
+            }
+            send(player, "<##F10303>🔮 &cYour selected bounty target went offline. Items returned.");
+            Vars.deleteTemp("-T::" + uuid);
+            Vars.deleteTemp("-Tplayer::" + uuid);
+            Vars.deleteTemp("-Tuuid::" + uuid);
             return;
         }
-        double duration = 0;
+
+        // Prevent consuming items + wasting 6m30s cooldown if target is already within 16 blocks
+        boolean sameWorld = player.getWorld().equals(target.getWorld());
+        double dist = sameWorld ? player.getLocation().distance(target.getLocation()) : Double.POSITIVE_INFINITY;
+        if (!canStartBountyAtDistance(sameWorld, dist)) {
+            for (int slot = 0; slot < 5; slot++) {
+                ItemStack stored = inventory.getItem(slot);
+                if (stored != null && !stored.getType().isAir()) {
+                    returnItemSafely(player, stored);
+                    inventory.setItem(slot, null);
+                }
+            }
+            send(player, "<##F10303>🔮 &c" + target.getName()
+                    + " is already within 16 blocks — move further away before activating Bounty Hunter! Items returned.");
+            Vars.deleteTemp("-T::" + uuid);
+            Vars.deleteTemp("-Tplayer::" + uuid);
+            Vars.deleteTemp("-Tuuid::" + uuid);
+            return;
+        }
+
+        int validCount = 0;
         for (int slot = 0; slot < 5; slot++) {
             ItemStack stored = inventory.getItem(slot);
             if (stored == null || stored.getType().isAir()) {
                 continue;
             }
             if (isHead(stored)) {
-                if (stored.getAmount() > 1) {
-                    player.getInventory().addItem(stored.clone());
-                    inventory.setItem(slot, null);
-                    actionbar(player, "<##F10303>Player heads must be "
-                            + "placed one at a time. The stack was "
-                            + "returned.");
-                } else if (isTargetHead(stored, target)) {
-                    duration += 30 * stored.getAmount();
+                if (isTargetHead(stored, target)) {
+                    validCount += 1;
+                    if (stored.getAmount() > 1) {
+                        ItemStack extra = stored.clone();
+                        extra.setAmount(stored.getAmount() - 1);
+                        returnItemSafely(player, extra);
+                    }
                     inventory.setItem(slot, null);
                 } else {
-                    player.getInventory().addItem(stored.clone());
+                    returnItemSafely(player, stored);
                     inventory.setItem(slot, null);
                     actionbar(player, "<##F10303>That item does not "
                             + "belong to the selected target. The "
@@ -653,10 +738,10 @@ public final class StrengthFeature implements Feature {
                 }
             } else {
                 if (belongsTo(stored, target)) {
-                    duration += 30 * stored.getAmount();
+                    validCount += stored.getAmount();
                     inventory.setItem(slot, null);
                 } else {
-                    player.getInventory().addItem(stored.clone());
+                    returnItemSafely(player, stored);
                     inventory.setItem(slot, null);
                     actionbar(player, "<##F10303>That item does not "
                             + "belong to the selected target. The item "
@@ -664,6 +749,7 @@ public final class StrengthFeature implements Feature {
                 }
             }
         }
+        double duration = bountyDurationSeconds(validCount);
         Vars.setTemp("-BountyCounter::" + uuid, duration);
         if (duration <= 0) {
             actionbar(player,
@@ -671,6 +757,7 @@ public final class StrengthFeature implements Feature {
                             + "items.");
             Vars.deleteTemp("-T::" + uuid);
             Vars.deleteTemp("-Tplayer::" + uuid);
+            Vars.deleteTemp("-Tuuid::" + uuid);
             return;
         }
         send(player, "<##F10303>🔮 <##B8FFFB>Activated "
@@ -1359,11 +1446,24 @@ public final class StrengthFeature implements Feature {
             }
             String uuid = uuidKey(player);
             ItemMeta meta = item.getItemMeta();
-            String name = meta != null && meta.displayName() != null
-                    ? Text.plain(meta.displayName()) : "";
-            Player parsed = Bukkit.getPlayerExact(name);
-            if (parsed == null) {
-                parsed = Bukkit.getPlayer(name);
+            Player parsed = null;
+            if (meta != null) {
+                String taggedId = meta.getPersistentDataContainer().get(
+                        BOUNTY_PICKER_UUID, PersistentDataType.STRING);
+                if (taggedId != null) {
+                    try {
+                        parsed = Bukkit.getPlayer(UUID.fromString(taggedId));
+                    } catch (IllegalArgumentException ignored) {
+                        // fallback to display name
+                    }
+                }
+                if (parsed == null && meta.displayName() != null) {
+                    String name = Text.plain(meta.displayName());
+                    parsed = Bukkit.getPlayerExact(name);
+                    if (parsed == null) {
+                        parsed = Bukkit.getPlayer(name);
+                    }
+                }
             }
             if (parsed == null || !parsed.isOnline()) {
                 send(player, "<##F10303>🔮 &cThat player is no longer online!");
@@ -1372,6 +1472,7 @@ public final class StrengthFeature implements Feature {
             }
             Vars.setTemp("-T::" + uuid, parsed.getName());
             Vars.setTemp("-Tplayer::" + uuid, parsed);
+            Vars.setTemp("-Tuuid::" + uuid, parsed.getUniqueId().toString());
             Vars.setTemp("-BountyCounter::" + uuid, 0);
             targetGuis.remove(player.getUniqueId());
             Inventory hopper = Bukkit.createInventory(null,
@@ -1411,15 +1512,18 @@ public final class StrengthFeature implements Feature {
             if (!isDepositGui(player.getUniqueId(), event.getView())) {
                 return;
             }
-            Object targetObj = Vars.getTemp(
-                    "-Tplayer::" + uuidKey(player));
-            if (!(targetObj instanceof Player target)) {
+            Player target = resolveTrackedTarget(player.getUniqueId());
+            if (target == null) {
+                event.setCancelled(true);
                 return;
             }
             int rawSlot = event.getRawSlot();
             org.bukkit.event.inventory.ClickType click = event.getClick();
             if (click == org.bukkit.event.inventory.ClickType.NUMBER_KEY
-                    || click == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND) {
+                    || click == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
+                    || click == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK
+                    || click == org.bukkit.event.inventory.ClickType.DROP
+                    || click == org.bukkit.event.inventory.ClickType.CONTROL_DROP) {
                 event.setCancelled(true);
                 return;
             }
@@ -1429,27 +1533,27 @@ public final class StrengthFeature implements Feature {
                     return;
                 }
                 if (isHead(cursor)) {
-                    if (cursor.getAmount() > 1) {
-                        event.setCancelled(true);
-                        ItemStack returned = cursor.clone();
-                        event.getView().setCursor(null);
-                        player.getInventory().addItem(returned);
-                        actionbar(player, "<##F10303>Player heads cannot "
-                                + "be stacked in the bounty hopper. The "
-                                + "stack was returned.");
-                    } else if (isHead(event.getCurrentItem())) {
-                        event.setCancelled(true);
-                        ItemStack returned = cursor.clone();
-                        event.getView().setCursor(null);
-                        player.getInventory().addItem(returned);
-                        actionbar(player, "<##F10303>Player heads must "
-                                + "use separate hopper slots. The head "
-                                + "was returned.");
-                    } else if (!isTargetHead(cursor, target)) {
+                    if (!isTargetHead(cursor, target)) {
                         event.setCancelled(true);
                         actionbar(player, "<##F10303>That item does "
-                                + "not belong to the selected "
-                                + "target.");
+                                + "not belong to the selected target.");
+                    } else if (isHead(event.getCurrentItem())) {
+                        event.setCancelled(true);
+                        actionbar(player, "<##F10303>Player heads must "
+                                + "use separate hopper slots.");
+                    } else if (cursor.getAmount() > 1) {
+                        // Place exactly 1 head cleanly instead of rejecting the whole stack
+                        event.setCancelled(true);
+                        ItemStack existing = event.getCurrentItem();
+                        if (existing != null && !existing.getType().isAir()) {
+                            return;
+                        }
+                        ItemStack single = cursor.clone();
+                        single.setAmount(1);
+                        event.getView().getTopInventory().setItem(rawSlot, single);
+                        ItemStack rest = cursor.clone();
+                        rest.setAmount(cursor.getAmount() - 1);
+                        event.getView().setCursor(rest);
                     }
                 } else {
                     if (!belongsTo(cursor, target)) {
@@ -1467,12 +1571,12 @@ public final class StrengthFeature implements Feature {
                         == org.bukkit.event.inventory.ClickType.SHIFT_RIGHT;
                 if (shift) {
                     ItemStack current = event.getCurrentItem();
+                    if (current == null || current.getType().isAir()) {
+                        return;
+                    }
                     if (isHead(current)) {
                         event.setCancelled(true);
-                        if (current.getAmount() > 1) {
-                            actionbar(player, "<##F10303>Player heads "
-                                    + "must be placed one at a time.");
-                        } else if (!isTargetHead(current, target)) {
+                        if (!isTargetHead(current, target)) {
                             actionbar(player, "<##F10303>That item "
                                     + "does not belong to the "
                                     + "selected target.");
@@ -1480,15 +1584,13 @@ public final class StrengthFeature implements Feature {
                             int emptySlot = -1;
                             for (int candidate = 0;
                                  candidate < 5; candidate++) {
-                                ItemStack inSlot = player
-                                        .getOpenInventory()
+                                ItemStack inSlot = event.getView()
                                         .getTopInventory()
                                         .getItem(candidate);
                                 if (inSlot == null
                                         || inSlot.getType().isAir()) {
-                                    if (emptySlot == -1) {
-                                        emptySlot = candidate;
-                                    }
+                                    emptySlot = candidate;
+                                    break;
                                 }
                             }
                             if (emptySlot == -1) {
@@ -1496,11 +1598,17 @@ public final class StrengthFeature implements Feature {
                                         "<##F10303>The bounty hopper "
                                                 + "is full.");
                             } else {
-                                player.getOpenInventory()
-                                        .getTopInventory()
-                                        .setItem(emptySlot,
-                                                current.clone());
-                                event.setCurrentItem(null);
+                                ItemStack single = current.clone();
+                                single.setAmount(1);
+                                event.getView().getTopInventory()
+                                        .setItem(emptySlot, single);
+                                if (current.getAmount() > 1) {
+                                    ItemStack rest = current.clone();
+                                    rest.setAmount(current.getAmount() - 1);
+                                    event.setCurrentItem(rest);
+                                } else {
+                                    event.setCurrentItem(null);
+                                }
                             }
                         }
                     } else {
@@ -1525,23 +1633,8 @@ public final class StrengthFeature implements Feature {
                 return;
             }
             event.setCancelled(true);
-            ItemStack cursor = event.getCursor();
-            if (isHead(cursor)) {
-                if (cursor.getAmount() > 1) {
-                    ItemStack returned = cursor.clone();
-                    player.setItemOnCursor(null);
-                    player.getInventory().addItem(returned);
-                    actionbar(player, "<##F10303>Player heads cannot be "
-                            + "dragged as a stack. The stack was "
-                            + "returned.");
-                } else {
-                    actionbar(player, "<##F10303>Place bounty items "
-                            + "using individual clicks.");
-                }
-            } else {
-                actionbar(player, "<##F10303>Place bounty items using "
-                        + "individual clicks.");
-            }
+            actionbar(player, "<##F10303>Place bounty items using "
+                    + "individual clicks.");
         }
 
         /** Tag items a player drops so Bounty Hunter can track them. */
@@ -1553,18 +1646,19 @@ public final class StrengthFeature implements Feature {
         }
 
         /** Tag crafted unstackable gear (weapons/tools/armor) with crafter. */
-        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
         public void onCraftTag(CraftItemEvent event) {
             if (!(event.getWhoClicked() instanceof Player player)) {
                 return;
             }
-            ItemStack current = event.getCurrentItem();
-            if (current != null && current.getMaxStackSize() == 1) {
-                tagOwnerIfUntagged(current, player);
+            ItemStack result = event.getInventory().getResult();
+            if (result != null && result.getMaxStackSize() == 1) {
+                tagOwnerIfUntagged(result, player);
+                event.getInventory().setResult(result);
             }
         }
 
-        /** Tag untagged items when stored into chests/containers (not bounty GUI). */
+        /** Tag untagged unstackable gear when stored into chests/containers (preserves vanilla stacking for stackables). */
         @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
         public void onContainerStoreTag(InventoryClickEvent event) {
             if (!(event.getWhoClicked() instanceof Player player)) {
@@ -1580,12 +1674,14 @@ public final class StrengthFeature implements Feature {
             int topSize = top.getSize();
             if (event.getRawSlot() >= 0 && event.getRawSlot() < topSize) {
                 ItemStack cursor = event.getCursor();
-                if (cursor != null && !cursor.getType().isAir()) {
+                if (cursor != null && !cursor.getType().isAir()
+                        && cursor.getMaxStackSize() == 1) {
                     tagOwnerIfUntagged(cursor, player);
                 }
             } else if (event.isShiftClick()) {
                 ItemStack current = event.getCurrentItem();
-                if (current != null && !current.getType().isAir()) {
+                if (current != null && !current.getType().isAir()
+                        && current.getMaxStackSize() == 1) {
                     tagOwnerIfUntagged(current, player);
                 }
             }
@@ -1850,17 +1946,13 @@ public final class StrengthFeature implements Feature {
             }
         }
 
-        /** Death — head drop, loot owner tagging, and bounty kill credit. */
-        @EventHandler
+        /** Death — loot owner tagging and bounty kill credit (DeathSystemFeature drops the player head). */
+        @EventHandler(ignoreCancelled = true)
         public void onDeath(PlayerDeathEvent event) {
             Player victim = event.getEntity();
             for (ItemStack drop : event.getDrops()) {
                 tagOwnerIfUntagged(drop, victim);
             }
-            ItemStack head = skullOf(victim);
-            head.setAmount(1);
-            victim.getWorld().dropItemNaturally(
-                    victim.getLocation(), head);
             List<Object> hunters = Vars.getTempList(
                     "-StrengthBountyActivePlayers::*");
             if (hunters == null) {
@@ -1871,22 +1963,21 @@ public final class StrengthFeature implements Feature {
                 if (!(entry instanceof Player hunter)) {
                     continue;
                 }
-                Object targetObj = Vars.getTemp(
-                        "-Tplayer::" + uuidKey(hunter));
-                if (targetObj instanceof Player target
-                        && target.equals(victim)
+                Player tracked = resolveTrackedTarget(hunter.getUniqueId());
+                if (tracked != null
+                        && tracked.getUniqueId().equals(victim.getUniqueId())
                         && attacker != null
-                        && attacker.equals(hunter)) {
+                        && attacker.getUniqueId().equals(hunter.getUniqueId())) {
+                    send(hunter, "<##F10303>🔮 <##B8FFFB>You eliminated your "
+                            + "bounty target <##F10303>" + victim.getName()
+                            + "<##B8FFFB>!");
                     stopBounty(hunter);
-                    Bliss.blissSetCooldown("Bounty::"
-                                    + uuidKey(hunter),
-                            6 * 60_000L + 30_000L, hunter);
                 }
             }
         }
 
         /** Death — Frailer bar cleanup for the victim's bars. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onFrailerDeath(PlayerDeathEvent event) {
             Player victim = event.getEntity();
             List<Object> actives = Vars.getTempList(

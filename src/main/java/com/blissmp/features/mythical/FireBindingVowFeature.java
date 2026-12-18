@@ -457,6 +457,10 @@ public final class FireBindingVowFeature implements Feature {
             fireball.setVelocity(
                     player.getEyeLocation().getDirection().normalize()
                             .multiply(4));
+            UUID fbId = fireball.getUniqueId();
+            Vars.setTemp("-vowfb::" + fbId, true);
+            Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(),
+                    () -> Vars.deleteTemp("-vowfb::" + fbId), 200L);
         }
         Object display = Vars.getTemp("-fireDisplayVow::" + uuid);
         if (display instanceof Entity entity && !entity.isDead()) {
@@ -837,12 +841,17 @@ public final class FireBindingVowFeature implements Feature {
             }
         }
 
-        /** {@code on projectile hit} — impact force from the meter. */
+        /** {@code on projectile hit} — impact force from the meter (tracked Vow LargeFireballs only). */
         @EventHandler
         public void onProjectileHit(ProjectileHitEvent event) {
             if (!(event.getEntity() instanceof LargeFireball fireball)) {
                 return;
             }
+            UUID fbId = fireball.getUniqueId();
+            if (!Boolean.TRUE.equals(Vars.getTemp("-vowfb::" + fbId))) {
+                return;
+            }
+            Vars.deleteTemp("-vowfb::" + fbId);
             if (!(fireball.getShooter() instanceof Player shooter)) {
                 return;
             }
@@ -851,37 +860,42 @@ public final class FireBindingVowFeature implements Feature {
             if (sun == null || !sun.equals(shooter)) {
                 return;
             }
-            Vars.deleteTemp("-vowfb::" + fireball.getUniqueId());
             double vowBar = barPercent(
                     Vars.getTemp("-Fireball::BarVow::"
                             + shooter.getUniqueId()));
+            float power = 0f;
+            if (vowBar >= 0 && vowBar <= 10) power = 3.5f;
+            else if (vowBar > 10 && vowBar <= 20) power = 4f;
+            else if (vowBar > 20 && vowBar <= 30) power = 4.5f;
+            else if (vowBar > 30 && vowBar <= 40) power = 5f;
+            else if (vowBar > 40 && vowBar <= 50) power = 6.5f;
+            else if (vowBar > 50 && vowBar <= 60) power = 7f;
+            else if (vowBar > 60 && vowBar <= 70) power = 7.5f;
+            else if (vowBar > 70 && vowBar <= 80) power = 8f;
+            else if (vowBar > 80 && vowBar <= 100) power = 8.5f;
+            if (power <= 0f) {
+                return;
+            }
             Location impact = fireball.getLocation();
-            if (vowBar >= 0 && vowBar <= 10) {
-                impact.getWorld().createExplosion(impact, 3.5f);
-            } else if (vowBar > 10 && vowBar <= 20) {
-                impact.getWorld().createExplosion(impact, 4f);
-            } else if (vowBar > 20 && vowBar <= 30) {
-                impact.getWorld().createExplosion(impact, 4.5f);
-            } else if (vowBar > 30 && vowBar <= 40) {
-                impact.getWorld().createExplosion(impact, 5f);
-            } else if (vowBar > 40 && vowBar <= 50) {
-                impact.getWorld().createExplosion(impact, 6.5f);
-            } else if (vowBar > 50 && vowBar <= 60) {
-                impact.getWorld().createExplosion(impact, 7f);
-            } else if (vowBar > 60 && vowBar <= 70) {
-                impact.getWorld().createExplosion(impact, 7.5f);
-            } else if (vowBar > 70 && vowBar <= 80) {
-                impact.getWorld().createExplosion(impact, 8f);
-            } else if (vowBar > 80 && vowBar <= 100) {
-                impact.getWorld().createExplosion(impact, 8.5f);
+            boolean breakBlocks = !Boolean.FALSE.equals(Vars.getTemp("-Options::Fireball::BreakBlocks"));
+            Vars.setTemp("-vowfb::exploding", true);
+            try {
+                impact.getWorld().createExplosion(impact, power, breakBlocks, breakBlocks);
+            } finally {
+                Vars.deleteTemp("-vowfb::exploding");
+            }
+            if (vowBar > 80 && vowBar <= 100) {
                 vowpurple(impact, 30);
             }
         }
 
-        /** {@code on damage} — block-explosion damage table. */
+        /** {@code on damage} — block-explosion damage table (scoped to active Vow explosion). */
         @EventHandler
         public void onBlockExplosionDamage(EntityDamageEvent event) {
             if (event.getCause() != EntityDamageEvent.DamageCause.BLOCK_EXPLOSION) {
+                return;
+            }
+            if (!Boolean.TRUE.equals(Vars.getTemp("-vowfb::exploding"))) {
                 return;
             }
             Object sunObj = Vars.getTemp("-Sun");
@@ -900,10 +914,8 @@ public final class FireBindingVowFeature implements Feature {
             if (Vars.isTempSet("-Fireball::HitCooldown::" + victimUuid)) {
                 return;
             }
-            // faithful: reads {-Fireball::Bar} (fire.sk's key), not BarVow —
-            // usually unset here, so the damage branches rarely fire
             Object fireBar = Vars.getTemp(
-                    "-Fireball::Bar::" + sun.getUniqueId());
+                    "-Fireball::BarVow::" + sun.getUniqueId());
             if (fireBar instanceof BossBar) {
                 double vowBar = barPercent(fireBar);
                 if (vowBar >= 0 && vowBar <= 10) {

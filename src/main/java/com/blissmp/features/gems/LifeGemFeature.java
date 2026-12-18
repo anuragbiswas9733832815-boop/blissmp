@@ -909,11 +909,12 @@ public class LifeGemFeature implements Feature {
                 }
             }
 
-            // 3) Vitality Vortex double-click (LifeDBC)
+            // 3) Vitality Vortex double-click (LifeDBC — 500ms window)
             if (Bliss.handCheck(held)) {
                 Long last = LIFE_DBC.get(uuid);
                 long now = System.currentTimeMillis();
-                if (last != null && now - last < 200) {
+                if (last != null && now - last < 500) {
+                    LIFE_DBC.remove(uuid);
                     startVortex(p);
                 } else {
                     LIFE_DBC.put(uuid, now);

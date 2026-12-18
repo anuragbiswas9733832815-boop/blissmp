@@ -300,39 +300,59 @@ public final class NemAstraFeature implements Feature {
                 + "Dimensional Drift");
 
         Horse horse = player.getWorld().spawn(player.getLocation(), Horse.class);
+        horse.setAdult();
         horse.setInvulnerable(true);
+        horse.setInvisible(true);
+        horse.setSilent(true);
+        horse.setPersistent(false);
+        horse.setCollidable(false);
         horse.setVisibleByDefault(false);
+        Bukkit.getMobGoals().removeAllGoals(horse);
         var moveAttr = horse.getAttribute(Attribute.MOVEMENT_SPEED);
-        if (moveAttr != null) moveAttr.setBaseValue(0.243);
+        if (moveAttr != null) moveAttr.setBaseValue(0.34);
         var hpAttr = horse.getAttribute(Attribute.MAX_HEALTH);
-        if (hpAttr != null) hpAttr.setBaseValue(106.0); // Skript 53 hearts = 106 HP
-            var jumpAttr = horse.getAttribute(Attribute.JUMP_STRENGTH);
-            if (jumpAttr != null) {
-                jumpAttr.setBaseValue(1.2);
-            }
-        horse.getInventory().setSaddle(new ItemStack(Material.SADDLE));
+        if (hpAttr != null) hpAttr.setBaseValue(20.0);
+        horse.setHealth(20.0);
+        var stepAttr = horse.getAttribute(Attribute.STEP_HEIGHT);
+        if (stepAttr != null) stepAttr.setBaseValue(1.25);
+        var jumpAttr = horse.getAttribute(Attribute.JUMP_STRENGTH);
+        if (jumpAttr != null) {
+            jumpAttr.setBaseValue(1.2);
+        }
+        horse.setTamed(true);
         horse.setOwner(player);
         horse.addPassenger(player);
+        int session = Vars.getTempInt("-driftSession::" + uuid, 0) + 1;
+        Vars.setTemp("-driftSession::" + uuid, session);
         Vars.setTemp("-astraHorse::" + uuid, horse);
         Vars.setTemp("-driftActive::" + uuid, true);
         Vars.setTemp("-driftNoFall::" + uuid, true);
+        com.blissmp.features.gems.astra.AstraFeature.addDriftPlayer(player);
 
         later(6L * 20L, () -> {
+            if (Vars.getTempInt("-driftSession::" + uuid, -1) != session) {
+                return;
+            }
             Vars.setTemp("-driftActive::" + uuid, false);
             player.removePotionEffect(PotionEffectType.INVISIBILITY);
             Entity stored = Vars.getTemp("-astraHorse::" + uuid)
                     instanceof Entity e ? e : null;
             if (stored != null && !stored.isDead()) {
-                horse.eject();
+                stored.eject();
                 stored.remove();
             }
-            later(5L * 20L, () -> {
+            Vars.deleteTemp("-astraHorse::" + uuid);
+            later(3L * 20L, () -> {
+                if (Vars.getTempInt("-driftSession::" + uuid, -1) != session) {
+                    return;
+                }
                 Entity still = Vars.getTemp("-astraHorse::" + uuid)
                         instanceof Entity e ? e : null;
                 if (still != null && !still.isDead()) {
-                    horse.eject();
+                    still.eject();
                     still.remove();
                 }
+                Vars.deleteTemp("-astraHorse::" + uuid);
                 Vars.setTemp("-driftNoFall::" + uuid, false);
             });
         });

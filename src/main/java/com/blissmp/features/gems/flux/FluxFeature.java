@@ -1899,14 +1899,17 @@ public final class FluxFeature implements Feature {
                 }
             }
 
-            // Right-click 2: Kinetic Burst double-click (flux.sk:1004-1065)
+            // Right-click 2: Kinetic Burst double-click (500ms window, proper cooldown feedback)
             if ((Bliss.isSword(main) || Bliss.isAxe(main) || main.getType().isAir())
                     && Bliss.isWieldingGemOrGold(off, "flux")
                     && Bliss.gemNotBroken(off)
                     && !p.isSneaking()) {
-                String dblKey = "-DoubleClick::" + uuid;
-                if (!Vars.isTempSet(dblKey)) {
-                    Vars.setTemp(dblKey, true);
+                String dblKey = "-FluxKineticDblClick::" + uuid;
+                long now = System.currentTimeMillis();
+                Object prevClick = Vars.getTemp(dblKey);
+                Long lastMs = prevClick instanceof Number n ? n.longValue() : null;
+                if (lastMs == null || now - lastMs > 500L) {
+                    Vars.setTemp(dblKey, now);
                 } else {
                     Vars.deleteTemp(dblKey);
                     if (Bliss.canUsePower("KineticBurst::" + uuid)) {
