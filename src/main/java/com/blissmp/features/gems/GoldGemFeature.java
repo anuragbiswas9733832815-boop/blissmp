@@ -3,19 +3,25 @@ package com.blissmp.features.gems;
 import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
+import com.blissmp.features.OptionsFeature;
 import com.blissmp.features.events.AdvancementsFeature;
+import com.blissmp.hooks.ActionBars;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
@@ -25,15 +31,18 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
-import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityInteractEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.world.GenericGameEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -50,9 +59,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -99,6 +109,7 @@ public final class GoldGemFeature implements Feature {
                 "changegemselected", "goldengem:changeselected");
         commands.register(mugmSwitchHandler(), "mugmswitch");
         commands.register(goldGuiHandler(), "goldgemgui");
+        commands.register(goldHarvestHandler(), "goldharvest");
         commands.register(testSkyHandler(), "testsky");
 
         // every3 seconds — passive buffs from harvested fragments
@@ -290,7 +301,7 @@ public final class GoldGemFeature implements Feature {
             Bliss.setCustomModelData(meta, cmd);
             meta.addItemFlags(org.bukkit.inventory.ItemFlag
                     .HIDE_ENCHANTS);
-            item.addUnsafeEnchantment(Enchantment.MENDING, 1);
+            meta.addEnchant(Enchantment.MENDING, 1, true);
             item.setItemMeta(meta);
         }
         return item;
@@ -311,25 +322,29 @@ public final class GoldGemFeature implements Feature {
         return h;
     }
 
-    /** {@code GiveGoldGem(p)} — absorbs the first gem in the inventory. */
+    /** {@code GiveGoldGem(p)} — absorbs the first standard gem in the inventory. */
     public static void giveGoldGem(Player p) {
         List<String> harvested = new ArrayList<>();
         String selected = "";
         ItemStack[] contents = p.getInventory().getContents();
         for (int i = 0; i < contents.length; i++) {
             ItemStack item = contents[i];
-            if (item == null || !Bliss.isGem(item)) {
+            if (item == null || !Bliss.isStandardEnergyGem(item)) {
                 continue;
             }
-            String absorbed = Bliss.getGem(item);
-            if (absorbed != null && !absorbed.isEmpty()) {
+            String absorbed = normalizeHarvestedFragment(Bliss.getGem(item));
+            if (!absorbed.isEmpty()) {
                 harvested.add(absorbed);
                 selected = absorbed;
+                p.getInventory().setItem(i, null);
+                break;
             }
-            p.getInventory().setItem(i, null);
-            break;
         }
-        p.getInventory().addItem(buildGoldGem(harvested, selected));
+        Map<Integer, ItemStack> overflow = p.getInventory().addItem(buildGoldGem(harvested, selected));
+        for (ItemStack rem : overflow.values()) {
+            p.getWorld().dropItemNaturally(p.getLocation(), rem);
+        }
+        ActionBars.refreshPlayer(p);
         send(p, "<##F6C500>🔮 &aYou have been granted the "
                 + "&6&lGOLD GEM&a!");
         if (!selected.isEmpty()) {
@@ -339,21 +354,180 @@ public final class GoldGemFeature implements Feature {
         }
     }
 
-    /** {@code victimGoldTarget(victim, gg)} — unharvested gem to steal. */
+    /** Standard 8 Bliss gem types that map to Gold Gem bitmask slots. */
+    private static final Set<String> STANDARD_FRAGMENTS = Set.of(
+            "strength", "fire", "speed", "wealth", "flux", "astra", "life", "puff");
+
+    private static final int DEFAULT_HARVEST_PROTECT_TICKS = 40;
+
+    /**
+     * Snapshot of all configurable {@code gold-gem.harvest.*} settings.
+     *
+     * @param removeVictimGem              {@code true} = steal/remove victim's gem on harvest;
+     *                                     {@code false} = Copy/Harvest power without deleting victim's gem.
+     * @param killVictimInCopyMode         when {@code removeVictimGem} is {@code false}, whether the
+     *                                     lethal blow still kills the victim normally (keeping their gem).
+     * @param drainVictimEnergyInCopyMode  when in non-lethal copy mode, drain 1 energy from victim's gem.
+     * @param returnGemOnHarvesterDeath    when {@code removeVictimGem} is {@code true}, save and return
+     *                                     removed gems automatically when the harvester dies.
+     * @param lockVictimGem                when {@code removeVictimGem} is {@code true}, block victim
+     *                                     from picking up replacement gems until harvester dies.
+     * @param resetGoldGemOnDeath          whether a Gold Gem holder loses harvested fragments on death.
+     * @param allowHarvestVowGem           whether Fire Binding Vow gems can be harvested (as Fire).
+     * @param broadcastHarvest             whether to broadcast harvest announcements server-wide.
+     */
+    public record HarvestSettings(
+            boolean removeVictimGem,
+            boolean killVictimInCopyMode,
+            boolean drainVictimEnergyInCopyMode,
+            boolean returnGemOnHarvesterDeath,
+            boolean lockVictimGem,
+            boolean resetGoldGemOnDeath,
+            boolean allowHarvestVowGem,
+            boolean broadcastHarvest) {
+
+        public static HarvestSettings defaults() {
+            return new HarvestSettings(false, false, false, true, false, true, false, true);
+        }
+    }
+
+    /** Deterministic action plan computed from {@link HarvestSettings}. */
+    public record HarvestOutcome(
+            boolean removeVictimGem,
+            boolean cancelLethalDamage,
+            boolean drainVictimEnergy,
+            boolean storeGemForReturn,
+            boolean lockVictim,
+            boolean markHarvestKillMessage) {
+    }
+
+    /** Reads {@link HarvestSettings} directly from a {@link FileConfiguration} ({@code config.yml}). */
+    public static HarvestSettings loadHarvestSettings(FileConfiguration cfg) {
+        if (cfg == null) {
+            return HarvestSettings.defaults();
+        }
+        return new HarvestSettings(
+                cfg.getBoolean("gold-gem.harvest.remove-victim-gem", false),
+                cfg.getBoolean("gold-gem.harvest.kill-victim-in-copy-mode", false),
+                cfg.getBoolean("gold-gem.harvest.drain-victim-energy-in-copy-mode", false),
+                cfg.getBoolean("gold-gem.harvest.return-gem-on-harvester-death", true),
+                cfg.getBoolean("gold-gem.harvest.lock-victim-gem", false),
+                cfg.getBoolean("gold-gem.harvest.reset-gold-gem-on-death", true),
+                cfg.getBoolean("gold-gem.harvest.allow-harvest-vow-gem", false),
+                cfg.getBoolean("gold-gem.harvest.broadcast-harvest", true));
+    }
+
+    /** Reads the live {@link HarvestSettings} (runtime {@code -Options::GoldGem::*} vars with safe defaults). */
+    public static HarvestSettings currentHarvestSettings() {
+        return new HarvestSettings(
+                readBoolOpt("-Options::GoldGem::RemoveVictimGem", false),
+                readBoolOpt("-Options::GoldGem::KillVictimInCopyMode", false),
+                readBoolOpt("-Options::GoldGem::DrainVictimEnergyInCopyMode", false),
+                readBoolOpt("-Options::GoldGem::ReturnGemOnHarvesterDeath", true),
+                readBoolOpt("-Options::GoldGem::LockVictimGem", false),
+                readBoolOpt("-Options::GoldGem::ResetGoldGemOnDeath", true),
+                readBoolOpt("-Options::GoldGem::AllowHarvestVowGem", false),
+                readBoolOpt("-Options::GoldGem::BroadcastHarvest", true));
+    }
+
+    private static boolean readBoolOpt(String key, boolean fallback) {
+        Object v = Vars.getTemp(key);
+        return v instanceof Boolean b ? b : fallback;
+    }
+
+    /**
+     * Resolves the exact gameplay actions for a Gold Gem harvest under {@code settings}.
+     * Pure static helper so both Copy/Harvest and Remove/Steal modes can be unit-tested.
+     */
+    public static HarvestOutcome resolveHarvestOutcome(HarvestSettings s) {
+        HarvestSettings cfg = s == null ? HarvestSettings.defaults() : s;
+        if (cfg.removeVictimGem()) {
+            return new HarvestOutcome(
+                    true,
+                    true,
+                    false,
+                    cfg.returnGemOnHarvesterDeath(),
+                    cfg.lockVictimGem(),
+                    false);
+        }
+        boolean killVictim = cfg.killVictimInCopyMode();
+        return new HarvestOutcome(
+                false,
+                !killVictim,
+                !killVictim && cfg.drainVictimEnergyInCopyMode(),
+                false,
+                false,
+                killVictim);
+    }
+
+    /** Returns {@code true} only for the 8 standard gem types (or {@code VowGem} when enabled). */
+    public static boolean isHarvestableGemType(String gemType, boolean allowVow) {
+        if (gemType == null || gemType.isEmpty()) {
+            return false;
+        }
+        if (STANDARD_FRAGMENTS.contains(gemType)) {
+            return true;
+        }
+        return allowVow && "VowGem".equals(gemType);
+    }
+
+    /** Maps a harvestable gem type to its canonical Gold Gem fragment slot ({@code VowGem -> fire}). */
+    public static String normalizeHarvestedFragment(String gemType) {
+        if (gemType == null || gemType.isEmpty()) {
+            return "";
+        }
+        if (STANDARD_FRAGMENTS.contains(gemType)) {
+            return gemType;
+        }
+        if ("VowGem".equals(gemType)) {
+            return "fire";
+        }
+        return "";
+    }
+
+    /**
+     * Returns {@code true} iff {@code finalDamage} would kill a player with
+     * {@code currentHealth} + {@code absorptionAmount} effective HP.
+     */
+    public static boolean isLethalHit(double finalDamage, double currentHealth,
+                                      double absorptionAmount) {
+        double effectiveHealth = Math.max(0.0, currentHealth)
+                + Math.max(0.0, absorptionAmount);
+        return finalDamage >= effectiveHealth && finalDamage > 0.0;
+    }
+
+    /** Computes safe invulnerability ticks after a non-lethal harvest. */
+    public static int computeSafeHoldTicks(double holdTicks, double finalDelayTicks) {
+        if (!Double.isNaN(holdTicks) && !Double.isNaN(finalDelayTicks)) {
+            return Math.max(20, (int) Math.round(holdTicks + finalDelayTicks + 10.0));
+        }
+        return DEFAULT_HARVEST_PROTECT_TICKS;
+    }
+
+    /** {@code victimGoldTarget(victim, gg)} — unharvested standard gem to harvest. */
     static ItemStack victimGoldTarget(Player victim, ItemStack gg) {
+        boolean allowVow = currentHarvestSettings().allowHarvestVowGem();
         String hf = Bliss.goldGemField(gg, "harvested");
         List<String> list = new ArrayList<>();
         if (hf != null && !hf.isEmpty()) {
             for (String part : hf.split(",")) {
-                list.add(part);
+                String trimmed = part.trim();
+                if (!trimmed.isEmpty()) {
+                    list.add(trimmed);
+                }
             }
         }
         for (ItemStack item : victim.getInventory().getContents()) {
-            if (item == null || !Bliss.isGem(item)) {
+            if (item == null || item.getType().isAir() || !Bliss.isGem(item)
+                    || Bliss.isGoldGem(item) || Bliss.isMythical(item)) {
                 continue;
             }
-            String t = Bliss.getGem(item);
-            if (t != null && !t.isEmpty() && !list.contains(t)) {
+            String rawType = Bliss.getGem(item);
+            if (!isHarvestableGemType(rawType, allowVow)) {
+                continue;
+            }
+            String fragment = normalizeHarvestedFragment(rawType);
+            if (!fragment.isEmpty() && !list.contains(fragment)) {
                 return item;
             }
         }
@@ -375,50 +549,92 @@ public final class GoldGemFeature implements Feature {
     }
 
     // ------------------------------------------------------------------
-    // harvest
+    // harvest + stolen-gem persistence/return
     // ------------------------------------------------------------------
 
-    /** {@code GoldGemHarvest(attacker, victim, victimGem)} */
-    static void goldGemHarvest(Player attacker, Player victim,
-                               ItemStack victimGem) {
-        String gtype = Bliss.getGem(victimGem);
-        if (gtype == null || gtype.isEmpty()) {
+    /** {@code GoldGemHarvest(attacker, victim, victimGem)} — uses live config settings. */
+    static void goldGemHarvest(Player attacker, Player victim, ItemStack victimGem) {
+        HarvestSettings settings = currentHarvestSettings();
+        goldGemHarvest(attacker, victim, victimGem, settings, resolveHarvestOutcome(settings));
+    }
+
+    static void goldGemHarvest(Player attacker, Player victim, ItemStack victimGem,
+                               HarvestSettings settings, HarvestOutcome outcome) {
+        String rawType = Bliss.getGem(victimGem);
+        if (!isHarvestableGemType(rawType, settings.allowHarvestVowGem())) {
             return;
         }
-        // remove the gem from the victim
-        ItemStack[] contents = victim.getInventory().getContents();
-        for (int i = 0; i < contents.length; i++) {
-            if (contents[i] != null && contents[i].isSimilar(victimGem)) {
-                victim.getInventory().setItem(i, null);
-                break;
+        String gtype = normalizeHarvestedFragment(rawType);
+        if (gtype.isEmpty()) {
+            return;
+        }
+
+        // 1) Victim gem handling: Remove/Steal mode vs Copy/Harvest mode
+        if (outcome.removeVictimGem()) {
+            ItemStack removedSnapshot = null;
+            ItemStack[] contents = victim.getInventory().getContents();
+            for (int i = 0; i < contents.length; i++) {
+                if (contents[i] != null && contents[i].isSimilar(victimGem)) {
+                    removedSnapshot = contents[i].clone();
+                    removedSnapshot.setAmount(1);
+                    victim.getInventory().setItem(i, null);
+                    break;
+                }
+            }
+            if (outcome.storeGemForReturn() && removedSnapshot != null) {
+                recordStolenGem(attacker.getUniqueId(), victim.getUniqueId(), gtype, removedSnapshot);
+            }
+            if (outcome.lockVictim()) {
+                Vars.setTemp("-GoldLocked::" + victim.getUniqueId(), true);
+                List<Object> lockedBy = Vars.getTempList(
+                        "-GoldLockedBy::" + attacker.getUniqueId() + "::*");
+                List<Object> copy = lockedBy == null
+                        ? new ArrayList<>() : new ArrayList<>(lockedBy);
+                String victimStr = victim.getUniqueId().toString();
+                if (!copy.contains(victimStr)) {
+                    copy.add(victimStr);
+                }
+                Vars.setTemp("-GoldLockedBy::" + attacker.getUniqueId() + "::*", copy);
+                send(victim, "<##F6C500>🔮 &cYour gem was fully harvested! "
+                        + "You can't get a new gem until your harvester dies.");
+            } else if (outcome.storeGemForReturn()) {
+                send(victim, "<##F6C500>🔮 &cYour " + goldGemDisplayName(gtype)
+                        + " &cgem was harvested by &f" + attacker.getName()
+                        + "&c! It will return to you if they die.");
+            } else {
+                send(victim, "<##F6C500>🔮 &cYour " + goldGemDisplayName(gtype)
+                        + " &cgem was harvested by &f" + attacker.getName() + "&c!");
+            }
+        } else {
+            // Copy/Harvest mode: victim keeps their gem!
+            boolean drained = false;
+            if (outcome.drainVictimEnergy() && Bliss.isStandardEnergyGem(victimGem)) {
+                drained = drainSingleVictimGemEnergy(victim, victimGem, rawType);
+            }
+            if (drained) {
+                send(victim, "<##F6C500>🔮 &e" + attacker.getName()
+                        + " &7copied the power of your " + goldGemDisplayName(gtype)
+                        + " &7gem! &a(Gem kept, &c-1 energy&a)");
+            } else {
+                send(victim, "<##F6C500>🔮 &e" + attacker.getName()
+                        + " &7copied the power of your " + goldGemDisplayName(gtype)
+                        + " &7gem! &a(Your gem was kept.)");
             }
         }
-        double maxhp = victim.getAttribute(Attribute.MAX_HEALTH)
-                .getValue();
-        victim.setHealth(Math.min(40.0, maxhp)); // Skript min(20 hearts, maxhp) = 40 HP
-        double hold = cfg("bcfg::goldgem::goldgem-harvest-hold-ticks");
-        double delay = cfg("bcfg::goldgem"
-                + "::goldgem-harvest-final-delay-ticks");
-        if (!Double.isNaN(hold) && !Double.isNaN(delay)) {
-            victim.setNoDamageTicks((int) (hold + delay + 10));
+
+        // 2) Victim health & damage protection when lethal damage was cancelled
+        if (outcome.cancelLethalDamage()) {
+            var maxAttr = victim.getAttribute(Attribute.MAX_HEALTH);
+            double maxhp = maxAttr != null ? maxAttr.getValue() : 20.0;
+            victim.setHealth(Math.min(40.0, maxhp)); // Skript min(20 hearts, maxhp) = 40 HP
+            int holdTicks = computeSafeHoldTicks(
+                    cfg("bcfg::goldgem::goldgem-harvest-hold-ticks"),
+                    cfg("bcfg::goldgem::goldgem-harvest-final-delay-ticks"));
+            victim.setNoDamageTicks(holdTicks);
         }
-        if (isTrue(Vars.getTemp(
-                "-Options::GoldGem::LockVictimGem"))) {
-            Vars.setTemp("-GoldLocked::" + victim.getUniqueId(), true);
-            List<Object> lockedBy = Vars.getTempList(
-                    "-GoldLockedBy::" + attacker.getUniqueId() + "::*");
-            List<Object> copy = lockedBy == null
-                    ? new ArrayList<>() : new ArrayList<>(lockedBy);
-            copy.add(victim.getUniqueId().toString());
-            Vars.setTemp("-GoldLockedBy::" + attacker.getUniqueId()
-                    + "::*", copy);
-            send(victim, "<##F6C500>🔮 &cYour gem was fully harvested! "
-                    + "You can't get a new gem until your harvester "
-                    + "dies.");
-        }
-        // absorb the fragment into the attacker's gold gem
-        ItemStack[] attackerContents = attacker.getInventory()
-                .getContents();
+
+        // 3) Absorb the fragment into the attacker's gold gem (deduplicated)
+        ItemStack[] attackerContents = attacker.getInventory().getContents();
         for (int i = 0; i < attackerContents.length; i++) {
             ItemStack loopItem = attackerContents[i];
             if (loopItem == null || !Bliss.isGoldGem(loopItem)) {
@@ -428,27 +644,254 @@ public final class GoldGemFeature implements Feature {
             List<String> harvested = new ArrayList<>();
             if (hf != null && !hf.isEmpty()) {
                 for (String part : hf.split(",")) {
-                    harvested.add(part);
+                    String trimmed = part.trim();
+                    if (!trimmed.isEmpty() && !harvested.contains(trimmed)) {
+                        harvested.add(trimmed);
+                    }
                 }
             }
-            harvested.add(gtype);
+            if (!harvested.contains(gtype)) {
+                harvested.add(gtype);
+            }
             String selected = Bliss.goldGemField(loopItem, "selected");
-            if (selected.isEmpty()) {
+            if (selected == null || selected.isEmpty()) {
                 selected = gtype;
             }
-            attacker.getInventory().setItem(i,
-                    buildGoldGem(harvested, selected));
+            attacker.getInventory().setItem(i, buildGoldGem(harvested, selected));
             break;
         }
-        send(attacker, "<##F6C500>🔮 &6&lHARVEST! &r&7You harvested the "
-                + goldGemDisplayName(gtype)
-                + "&7 gem from &f" + victim.getName());
-        broadcast("<##F6C500>🔮 &6&l" + attacker.getName()
-                + " &7harvested the " + goldGemDisplayName(gtype)
-                + "&7 gem from &f" + victim.getName() + "&7!");
-        Vars.setTemp("-HarvestedBy::" + victim.getUniqueId(), attacker);
-        // GoldGemHarvestAnimation — `stop` (no-op) in the source
-        Vars.setTemp("-GoldHarvestKill::" + victim.getUniqueId(), true);
+
+        ActionBars.refreshPlayer(attacker);
+        ActionBars.refreshPlayer(victim);
+
+        // 4) Harvest audio/particle flourish
+        Location vLoc = victim.getLocation().clone().add(0, 1.0, 0);
+        if (vLoc.getWorld() != null) {
+            vLoc.getWorld().spawnParticle(Particle.DUST, vLoc, 28, 0.5, 0.6, 0.5, 0,
+                    new Particle.DustOptions(Color.fromRGB(246, 197, 0), 1.4f));
+            vLoc.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, vLoc, 18, 0.4, 0.5, 0.4, 0.15);
+            vLoc.getWorld().playSound(vLoc, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1.0f, 1.3f);
+        }
+
+        // 5) Feedback & optional server broadcast
+        if (outcome.removeVictimGem()) {
+            send(attacker, "<##F6C500>🔮 &6&lHARVEST! &r&7You harvested the "
+                    + goldGemDisplayName(gtype) + "&7 gem from &f" + victim.getName());
+            if (settings.broadcastHarvest()) {
+                broadcast("<##F6C500>🔮 &6&l" + attacker.getName()
+                        + " &7harvested the " + goldGemDisplayName(gtype)
+                        + "&7 gem from &f" + victim.getName() + "&7!");
+            }
+        } else {
+            send(attacker, "<##F6C500>🔮 &6&lHARVEST! &r&7You copied the "
+                    + goldGemDisplayName(gtype) + "&7 power from &f" + victim.getName()
+                    + " &7into your Gold Gem!");
+            if (settings.broadcastHarvest()) {
+                broadcast("<##F6C500>🔮 &6&l" + attacker.getName()
+                        + " &7copied the " + goldGemDisplayName(gtype)
+                        + "&7 power from &f" + victim.getName() + "&7!");
+            }
+        }
+
+        // 6) Only tag harvest death message when the victim is actually dying from this hit
+        if (outcome.markHarvestKillMessage()) {
+            UUID vUuid = victim.getUniqueId();
+            Vars.setTemp("-HarvestedBy::" + vUuid, attacker);
+            Vars.setTemp("-GoldHarvestKill::" + vUuid, true);
+            Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
+                Vars.deleteTemp("-GoldHarvestKill::" + vUuid);
+                Vars.deleteTemp("-HarvestedBy::" + vUuid);
+            }, 5L);
+        }
+    }
+
+    /** Drains 1 energy (down to 0) from {@code victimGem} in place without deleting it. */
+    private static boolean drainSingleVictimGemEnergy(Player victim, ItemStack victimGem,
+                                                      String gemName) {
+        ItemStack[] contents = victim.getInventory().getContents();
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack item = contents[i];
+            if (item == null || !item.isSimilar(victimGem)) {
+                continue;
+            }
+            Integer raw = Bliss.getEnergy(item);
+            if (raw == null || raw <= 0) {
+                return false;
+            }
+            int newEnergy = Math.max(0, raw - 1);
+            int tier = Bliss.getTier(item);
+            ItemStack updated = Bliss.gemTemplate(gemName, tier, newEnergy);
+            if (updated != null) {
+                updated.setAmount(1);
+                victim.getInventory().setItem(i, updated);
+            }
+            Vars.set("Energy::" + victim.getUniqueId(), newEnergy);
+            return true;
+        }
+        return false;
+    }
+
+    private static void recordStolenGem(UUID harvesterUuid, UUID victimUuid,
+                                        String fragment, ItemStack gemItem) {
+        String hKey = harvesterUuid.toString();
+        String vKey = victimUuid.toString();
+        String entry = vKey + "|" + fragment;
+        Vars.set("GoldStolenItem::" + hKey + "::" + vKey + "::" + fragment, gemItem.clone());
+
+        List<Object> idx = Vars.getList("GoldStolenIndex::" + hKey + "::*");
+        List<Object> idxCopy = idx == null ? new ArrayList<>() : new ArrayList<>(idx);
+        if (!idxCopy.contains(entry)) {
+            idxCopy.add(entry);
+            Vars.set("GoldStolenIndex::" + hKey + "::*", idxCopy);
+        }
+
+        List<Object> harvesters = Vars.getList("GoldHarvestersWithStolen::*");
+        List<Object> hCopy = harvesters == null ? new ArrayList<>() : new ArrayList<>(harvesters);
+        if (!hCopy.contains(hKey)) {
+            hCopy.add(hKey);
+            Vars.set("GoldHarvestersWithStolen::*", hCopy);
+        }
+    }
+
+    /**
+     * Returns every stolen gem currently held by {@code harvesterUuid} back to its
+     * original owner (immediately if online &amp; alive, or queued for next join/respawn).
+     *
+     * @return number of gems returned or queued for return
+     */
+    public static int returnStolenGemsForHarvester(UUID harvesterUuid, String harvesterName) {
+        String hKey = harvesterUuid.toString();
+        List<Object> idx = Vars.getList("GoldStolenIndex::" + hKey + "::*");
+        int count = 0;
+        if (idx != null) {
+            for (Object raw : new ArrayList<>(idx)) {
+                String entry = String.valueOf(raw);
+                int sep = entry.indexOf('|');
+                if (sep <= 0 || sep >= entry.length() - 1) {
+                    continue;
+                }
+                String vKey = entry.substring(0, sep);
+                String fragment = entry.substring(sep + 1);
+                String itemKey = "GoldStolenItem::" + hKey + "::" + vKey + "::" + fragment;
+                ItemStack stolen = Vars.getItem(itemKey);
+                Vars.delete(itemKey);
+                if (stolen == null || stolen.getType().isAir()) {
+                    continue;
+                }
+                count++;
+                UUID victimUuid;
+                try {
+                    victimUuid = UUID.fromString(vKey);
+                } catch (IllegalArgumentException ex) {
+                    continue;
+                }
+                Player online = Bukkit.getPlayer(victimUuid);
+                if (online != null && online.isOnline() && !online.isDead()) {
+                    deliverReturnedGem(online, stolen, fragment, harvesterName);
+                } else {
+                    queuePendingReturnedGem(victimUuid, fragment, stolen);
+                }
+            }
+        }
+        Vars.delete("GoldStolenIndex::" + hKey + "::*");
+
+        List<Object> harvesters = Vars.getList("GoldHarvestersWithStolen::*");
+        if (harvesters != null && harvesters.contains(hKey)) {
+            List<Object> hCopy = new ArrayList<>(harvesters);
+            hCopy.remove(hKey);
+            if (hCopy.isEmpty()) {
+                Vars.delete("GoldHarvestersWithStolen::*");
+            } else {
+                Vars.set("GoldHarvestersWithStolen::*", hCopy);
+            }
+        }
+        return count;
+    }
+
+    /** Returns stolen gems held by ALL harvesters across the server. */
+    public static int returnAllStolenGems() {
+        List<Object> harvesters = Vars.getList("GoldHarvestersWithStolen::*");
+        if (harvesters == null || harvesters.isEmpty()) {
+            return 0;
+        }
+        int total = 0;
+        for (Object raw : new ArrayList<>(harvesters)) {
+            String hKey = String.valueOf(raw);
+            try {
+                UUID hUuid = UUID.fromString(hKey);
+                OfflinePlayer off = Bukkit.getOfflinePlayer(hUuid);
+                String hName = off.getName() != null ? off.getName() : "your harvester";
+                total += returnStolenGemsForHarvester(hUuid, hName);
+            } catch (IllegalArgumentException ignored) {
+                // skip corrupted id
+            }
+        }
+        return total;
+    }
+
+    private static int countAllStolenGems() {
+        List<Object> harvesters = Vars.getList("GoldHarvestersWithStolen::*");
+        if (harvesters == null || harvesters.isEmpty()) {
+            return 0;
+        }
+        int total = 0;
+        for (Object raw : harvesters) {
+            List<Object> idx = Vars.getList("GoldStolenIndex::" + raw + "::*");
+            if (idx != null) {
+                total += idx.size();
+            }
+        }
+        return total;
+    }
+
+    private static void queuePendingReturnedGem(UUID victimUuid, String fragment,
+                                                ItemStack gemItem) {
+        String vKey = victimUuid.toString();
+        Vars.set("GoldPendingReturnItem::" + vKey + "::" + fragment, gemItem.clone());
+        List<Object> keys = Vars.getList("GoldPendingReturnKeys::" + vKey + "::*");
+        List<Object> copy = keys == null ? new ArrayList<>() : new ArrayList<>(keys);
+        if (!copy.contains(fragment)) {
+            copy.add(fragment);
+            Vars.set("GoldPendingReturnKeys::" + vKey + "::*", copy);
+        }
+    }
+
+    private static void deliverReturnedGem(Player victim, ItemStack gemItem,
+                                           String fragment, String sourceName) {
+        ItemStack toGive = gemItem.clone();
+        toGive.setAmount(1);
+        Map<Integer, ItemStack> overflow = victim.getInventory().addItem(toGive);
+        for (ItemStack rem : overflow.values()) {
+            victim.getWorld().dropItemNaturally(victim.getLocation(), rem);
+        }
+        ActionBars.refreshPlayer(victim);
+        send(victim, "<##F6C500>🔮 &aYour " + goldGemDisplayName(fragment)
+                + " &agem was returned"
+                + (sourceName != null && !sourceName.isEmpty()
+                        ? " &7(" + sourceName + " died/released it)" : "")
+                + "!");
+        victim.playSound(victim.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
+    }
+
+    static void deliverPendingReturnedGems(Player player) {
+        if (player == null || !player.isOnline() || player.isDead()) {
+            return;
+        }
+        String vKey = player.getUniqueId().toString();
+        List<Object> keys = Vars.getList("GoldPendingReturnKeys::" + vKey + "::*");
+        if (keys == null || keys.isEmpty()) {
+            return;
+        }
+        for (Object raw : new ArrayList<>(keys)) {
+            String fragment = String.valueOf(raw);
+            String itemKey = "GoldPendingReturnItem::" + vKey + "::" + fragment;
+            ItemStack gem = Vars.getItem(itemKey);
+            Vars.delete(itemKey);
+            if (gem != null && !gem.getType().isAir()) {
+                deliverReturnedGem(player, gem, fragment, null);
+            }
+        }
+        Vars.delete("GoldPendingReturnKeys::" + vKey + "::*");
     }
 
     // ------------------------------------------------------------------
@@ -845,6 +1288,7 @@ public final class GoldGemFeature implements Feature {
             return;
         }
         replaceGoldGem(player, gg, buildGoldGem(harvested, target));
+        ActionBars.refreshPlayer(player);
         send(player, "<##F6C500>🔮 &aActive gem switched to "
                 + goldGemDisplayName(target));
         player.playSound(player.getLocation(),
@@ -909,6 +1353,7 @@ public final class GoldGemFeature implements Feature {
             }
         }
         replaceGoldGem(player, gg, buildGoldGem(harvested, randomGem));
+        ActionBars.refreshPlayer(player);
         send(player, "<##F6C500>🔮 &aRandomly switched to "
                 + goldGemDisplayName(randomGem));
         player.playSound(player.getLocation(),
@@ -945,6 +1390,191 @@ public final class GoldGemFeature implements Feature {
                         : List.of();
             }
         };
+    }
+
+    private CommandManager.CommandHandler goldHarvestHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override
+            public boolean execute(CommandSender sender, String label, String[] args) {
+                if (!sender.isOp() && !sender.hasPermission("op")
+                        && !sender.hasPermission("bliss.admin")) {
+                    Text.send(sender, "<##F6C500>🔮 &cYou need operator permission to configure Gold Gem harvest settings.");
+                    return true;
+                }
+                if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
+                    sendGoldHarvestStatus(sender);
+                    return true;
+                }
+                String sub = args[0].toLowerCase(Locale.ROOT);
+                switch (sub) {
+                    case "mode" -> {
+                        if (args.length < 2) {
+                            Text.send(sender, "<##F6C500>🔮 &cUsage: /goldharvest mode <copy|remove>");
+                            return true;
+                        }
+                        String mode = args[1].toLowerCase(Locale.ROOT);
+                        if (mode.equals("copy") || mode.equals("keep") || mode.equals("false")) {
+                            updateHarvestConfigFlag("remove-victim-gem", false);
+                            Text.send(sender, "<##F6C500>🔮 &aGold Gem harvest set to &fCopy/Harvest Mode "
+                                    + "&7(remove-victim-gem: &cfalse&7 — victims keep their gems).");
+                        } else if (mode.equals("remove") || mode.equals("steal") || mode.equals("true")) {
+                            updateHarvestConfigFlag("remove-victim-gem", true);
+                            Text.send(sender, "<##F6C500>🔮 &aGold Gem harvest set to &fRemove/Steal Mode "
+                                    + "&7(remove-victim-gem: &atrue&7 — harvesting removes victim gems).");
+                        } else {
+                            Text.send(sender, "<##F6C500>🔮 &cUnknown mode '" + args[1] + "'. Use &fcopy &cor &fremove&c.");
+                        }
+                    }
+                    case "set" -> {
+                        if (args.length < 3) {
+                            Text.send(sender, "<##F6C500>🔮 &cUsage: /goldharvest set <setting> <true|false>");
+                            return true;
+                        }
+                        String key = args[1].toLowerCase(Locale.ROOT);
+                        String rawVal = args[2].toLowerCase(Locale.ROOT);
+                        if (!rawVal.equals("true") && !rawVal.equals("false")) {
+                            Text.send(sender, "<##F6C500>🔮 &cValue must be &atrue &cor &cfalse&c.");
+                            return true;
+                        }
+                        boolean val = Boolean.parseBoolean(rawVal);
+                        if (!updateHarvestConfigFlag(key, val)) {
+                            Text.send(sender, "<##F6C500>🔮 &cUnknown setting '" + args[1] + "'. "
+                                    + "Valid: remove-victim-gem, kill-victim-in-copy-mode, "
+                                    + "drain-victim-energy-in-copy-mode, return-gem-on-harvester-death, "
+                                    + "lock-victim-gem, reset-gold-gem-on-death, allow-harvest-vow-gem, broadcast-harvest");
+                            return true;
+                        }
+                        Text.send(sender, "<##F6C500>🔮 &aSet &fgold-gem.harvest." + key
+                                + " &ato " + (val ? "&atrue" : "&cfalse") + " &7(saved to config.yml).");
+                    }
+                    case "return" -> {
+                        if (args.length < 2 || args[1].equalsIgnoreCase("all")) {
+                            int returned = returnAllStolenGems();
+                            Text.send(sender, "<##F6C500>🔮 &aReturned/queued &f" + returned
+                                    + " &aremoval-harvested gem(s) across all harvesters.");
+                            return true;
+                        }
+                        OfflinePlayer target = Bukkit.getPlayerExact(args[1]);
+                        if (target == null) {
+                            target = Bukkit.getOfflinePlayerIfCached(args[1]);
+                        }
+                        if (target == null) {
+                            Text.send(sender, "<##F6C500>🔮 &cPlayer &f" + args[1] + " &cnot found.");
+                            return true;
+                        }
+                        int returned = returnStolenGemsForHarvester(target.getUniqueId(),
+                                target.getName() != null ? target.getName() : args[1]);
+                        Text.send(sender, "<##F6C500>🔮 &aReturned/queued &f" + returned
+                                + " &agem(s) harvested by &f" + args[1] + "&a.");
+                    }
+                    case "reload" -> {
+                        BlissMP plugin = BlissMP.getInstance();
+                        if (plugin != null && plugin.getConfigManager() != null) {
+                            plugin.getConfigManager().reload();
+                            OptionsFeature.syncConfigOptions(plugin);
+                        }
+                        Text.send(sender, "<##F6C500>🔮 &aReloaded Gold Gem harvest settings from &fconfig.yml&a.");
+                        sendGoldHarvestStatus(sender);
+                    }
+                    default -> Text.send(sender, "<##F6C500>🔮 &cUsage: /goldharvest <status|mode|set|return|reload>");
+                }
+                return true;
+            }
+
+            @Override
+            public List<String> tabComplete(CommandSender sender, String label, String[] args) {
+                if (!sender.isOp() && !sender.hasPermission("op")
+                        && !sender.hasPermission("bliss.admin")) {
+                    return List.of();
+                }
+                if (args.length <= 1) {
+                    return List.of("status", "mode", "set", "return", "reload");
+                }
+                String sub = args[0].toLowerCase(Locale.ROOT);
+                if (args.length == 2) {
+                    return switch (sub) {
+                        case "mode" -> List.of("copy", "remove");
+                        case "set" -> List.of(
+                                "remove-victim-gem",
+                                "kill-victim-in-copy-mode",
+                                "drain-victim-energy-in-copy-mode",
+                                "return-gem-on-harvester-death",
+                                "lock-victim-gem",
+                                "reset-gold-gem-on-death",
+                                "allow-harvest-vow-gem",
+                                "broadcast-harvest");
+                        case "return" -> {
+                            List<String> list = new ArrayList<>();
+                            list.add("all");
+                            list.addAll(playerNames());
+                            yield list;
+                        }
+                        default -> List.of();
+                    };
+                }
+                if (args.length == 3 && sub.equals("set")) {
+                    return List.of("true", "false");
+                }
+                return List.of();
+            }
+        };
+    }
+
+    private static void sendGoldHarvestStatus(CommandSender sender) {
+        HarvestSettings s = currentHarvestSettings();
+        String modeLabel = s.removeVictimGem()
+                ? "&cRemove/Steal Mode &7(victim gem is removed)"
+                : "&aCopy/Harvest Mode &7(victim keeps their gem)";
+        Text.send(sender, "<##F6C500>🔮 &6&lGold Gem Harvest Configuration");
+        Text.send(sender, "&7  Mode: " + modeLabel);
+        Text.send(sender, "&7  remove-victim-gem: " + fmtBool(s.removeVictimGem()));
+        Text.send(sender, "&7  kill-victim-in-copy-mode: " + fmtBool(s.killVictimInCopyMode()));
+        Text.send(sender, "&7  drain-victim-energy-in-copy-mode: " + fmtBool(s.drainVictimEnergyInCopyMode()));
+        Text.send(sender, "&7  return-gem-on-harvester-death: " + fmtBool(s.returnGemOnHarvesterDeath()));
+        Text.send(sender, "&7  lock-victim-gem: " + fmtBool(s.lockVictimGem()));
+        Text.send(sender, "&7  reset-gold-gem-on-death: " + fmtBool(s.resetGoldGemOnDeath()));
+        Text.send(sender, "&7  allow-harvest-vow-gem: " + fmtBool(s.allowHarvestVowGem()));
+        Text.send(sender, "&7  broadcast-harvest: " + fmtBool(s.broadcastHarvest()));
+        Text.send(sender, "&7  Held stolen gems awaiting return: &e" + countAllStolenGems());
+        Text.send(sender, "&8  Tip: /goldharvest mode <copy|remove>  |  config.yml -> gold-gem.harvest");
+    }
+
+    private static String fmtBool(boolean v) {
+        return v ? "&atrue" : "&cfalse";
+    }
+
+    private static boolean updateHarvestConfigFlag(String key, boolean val) {
+        String tempKey = switch (key) {
+            case "remove-victim-gem" -> "-Options::GoldGem::RemoveVictimGem";
+            case "kill-victim-in-copy-mode" -> "-Options::GoldGem::KillVictimInCopyMode";
+            case "drain-victim-energy-in-copy-mode" -> "-Options::GoldGem::DrainVictimEnergyInCopyMode";
+            case "return-gem-on-harvester-death" -> "-Options::GoldGem::ReturnGemOnHarvesterDeath";
+            case "lock-victim-gem" -> "-Options::GoldGem::LockVictimGem";
+            case "reset-gold-gem-on-death" -> "-Options::GoldGem::ResetGoldGemOnDeath";
+            case "allow-harvest-vow-gem" -> "-Options::GoldGem::AllowHarvestVowGem";
+            case "broadcast-harvest" -> "-Options::GoldGem::BroadcastHarvest";
+            default -> null;
+        };
+        if (tempKey == null) {
+            return false;
+        }
+        Vars.setTemp(tempKey, val);
+        BlissMP plugin = BlissMP.getInstance();
+        if (plugin != null && plugin.getConfigManager() != null) {
+            plugin.getConfig().set("gold-gem.harvest." + key, val);
+            plugin.saveConfig();
+        }
+        return true;
+    }
+
+    private static Player resolvePlayerAttacker(Entity damager) {
+        if (damager instanceof Player p) {
+            return p;
+        }
+        if (damager instanceof Projectile proj && proj.getShooter() instanceof Player p) {
+            return p;
+        }
+        return null;
     }
 
     private CommandManager.CommandHandler testSkyHandler() {
@@ -998,16 +1628,20 @@ public final class GoldGemFeature implements Feature {
 
     private final class GoldListener implements Listener {
 
-        /** Lethal hit → harvest the victim's unharvested gem. */
+        /** Lethal hit → harvest (Copy or Remove mode per config) the victim's unharvested gem. */
         @EventHandler(ignoreCancelled = true)
         public void onLethal(EntityDamageByEntityEvent event) {
-            if (!(event.getDamager() instanceof Player attacker)) {
+            Player attacker = resolvePlayerAttacker(event.getDamager());
+            if (attacker == null) {
                 return;
             }
             if (!(event.getEntity() instanceof Player victim)) {
                 return;
             }
             if (attacker.equals(victim)) {
+                return;
+            }
+            if (Bliss.isDisabled(attacker)) {
                 return;
             }
             if (victim.getGameMode() != GameMode.SURVIVAL
@@ -1021,19 +1655,24 @@ public final class GoldGemFeature implements Feature {
             if (!isVictimWhitelisted(attacker, victim)) {
                 return;
             }
-            if (event.getFinalDamage() <= victim.getHealth()) {
+            if (!isLethalHit(event.getFinalDamage(), victim.getHealth(),
+                    victim.getAbsorptionAmount())) {
                 return;
             }
             ItemStack vgem = victimGoldTarget(victim, gg);
             if (vgem == null) {
                 return;
             }
-            event.setCancelled(true);
-            goldGemHarvest(attacker, victim, vgem);
+            HarvestSettings settings = currentHarvestSettings();
+            HarvestOutcome outcome = resolveHarvestOutcome(settings);
+            if (outcome.cancelLethalDamage()) {
+                event.setCancelled(true);
+            }
+            goldGemHarvest(attacker, victim, vgem, settings, outcome);
         }
 
-        /** Harvest kill — death message. */
-        @EventHandler
+        /** Harvest kill — death message (only when victim actually died from harvest). */
+        @EventHandler(ignoreCancelled = true)
         public void onHarvestDeath(PlayerDeathEvent event) {
             Player victim = event.getEntity();
             if (!Vars.isTempSet(
@@ -1051,28 +1690,33 @@ public final class GoldGemFeature implements Feature {
             }
         }
 
-        /** Death — reset gold gems in inv/drops, unlock victims. */
-        @EventHandler
+        /** Death — optionally reset gold gems in inv/cursor/drops, unlock victims, and return stolen gems. */
+        @EventHandler(ignoreCancelled = true)
         public void onDeathReset(PlayerDeathEvent event) {
             Player victim = event.getEntity();
-            List<String> none = new ArrayList<>();
-            ItemStack[] contents = victim.getInventory().getContents();
-            for (int i = 0; i < contents.length; i++) {
-                if (contents[i] != null
-                        && Bliss.isGoldGem(contents[i])) {
-                    victim.getInventory().setItem(i,
-                            buildGoldGem(none, ""));
+            HarvestSettings settings = currentHarvestSettings();
+            if (settings.resetGoldGemOnDeath()) {
+                List<String> none = new ArrayList<>();
+                ItemStack[] contents = victim.getInventory().getContents();
+                for (int i = 0; i < contents.length; i++) {
+                    if (contents[i] != null && Bliss.isGoldGem(contents[i])) {
+                        victim.getInventory().setItem(i, buildGoldGem(none, ""));
+                    }
                 }
-            }
-            List<ItemStack> goldDrops = new ArrayList<>();
-            for (ItemStack drop : event.getDrops()) {
-                if (Bliss.isGoldGem(drop)) {
-                    goldDrops.add(drop);
+                ItemStack cursor = victim.getItemOnCursor();
+                if (cursor != null && Bliss.isGoldGem(cursor)) {
+                    victim.setItemOnCursor(buildGoldGem(none, ""));
                 }
-            }
-            for (ItemStack drop : goldDrops) {
-                event.getDrops().remove(drop);
-                event.getDrops().add(buildGoldGem(none, ""));
+                List<ItemStack> goldDrops = new ArrayList<>();
+                for (ItemStack drop : event.getDrops()) {
+                    if (Bliss.isGoldGem(drop)) {
+                        goldDrops.add(drop);
+                    }
+                }
+                for (ItemStack drop : goldDrops) {
+                    event.getDrops().remove(drop);
+                    event.getDrops().add(buildGoldGem(none, ""));
+                }
             }
             List<Object> lockedBy = Vars.getTempList(
                     "-GoldLockedBy::" + victim.getUniqueId() + "::*");
@@ -1081,8 +1725,51 @@ public final class GoldGemFeature implements Feature {
                     Vars.deleteTemp("-GoldLocked::" + entry);
                 }
             }
-            Vars.deleteTemp(
-                    "-GoldLockedBy::" + victim.getUniqueId() + "::*");
+            Vars.deleteTemp("-GoldLockedBy::" + victim.getUniqueId() + "::*");
+
+            if (settings.returnGemOnHarvesterDeath()) {
+                returnStolenGemsForHarvester(victim.getUniqueId(), victim.getName());
+            }
+        }
+
+        /** Deliver any returned harvested gems when the victim rejoins or respawns. */
+        @EventHandler
+        public void onJoinReturnGems(PlayerJoinEvent event) {
+            deliverPendingReturnedGems(event.getPlayer());
+        }
+
+        @EventHandler
+        public void onRespawnReturnGems(PlayerRespawnEvent event) {
+            UUID uuid = event.getPlayer().getUniqueId();
+            Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
+                Player live = Bukkit.getPlayer(uuid);
+                if (live != null && live.isOnline() && !live.isDead()) {
+                    deliverPendingReturnedGems(live);
+                }
+            }, 1L);
+        }
+
+        /** Enforce gold-lock when {@code lock-victim-gem: true} — block picking up replacement gems. */
+        @EventHandler(ignoreCancelled = true)
+        public void onGoldLockedPickup(EntityPickupItemEvent event) {
+            if (!(event.getEntity() instanceof Player player)) {
+                return;
+            }
+            if (!isGoldLocked(player)) {
+                return;
+            }
+            ItemStack item = event.getItem().getItemStack();
+            if (!Bliss.isGem(item)) {
+                return;
+            }
+            event.setCancelled(true);
+            String warnKey = "-GoldLockWarn::" + player.getUniqueId();
+            long now = System.currentTimeMillis();
+            Object last = Vars.getTemp(warnKey);
+            if (!(last instanceof Number n) || now - n.longValue() > 3000L) {
+                Vars.setTemp(warnKey, now);
+                send(player, "<##F6C500>🔮 &cYour gem slot is locked until your harvester dies!");
+            }
         }
 
         /** Fire fragment — ignite on melee (15%). */
