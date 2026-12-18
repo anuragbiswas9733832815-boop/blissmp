@@ -1485,4 +1485,121 @@ class BlissCoreUnitTest {
         assertTrue(src.contains("if (live == null || !live.isOnline() || live.isDead())"),
                 "Recovery must verify live online non-dead player before clearing pendingRespawnGems");
     }
+
+    @Test
+    void windChargeIsNeverTreatedAsFireGemFireball() throws Exception {
+        ClassLoader cl = org.bukkit.entity.WindCharge.class.getClassLoader();
+        org.bukkit.entity.Entity windCharge = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.WindCharge.class},
+                        (p, m, a) -> null);
+        org.bukkit.entity.Entity breezeWindCharge = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.BreezeWindCharge.class},
+                        (p, m, a) -> null);
+        org.bukkit.entity.Entity smallFireball = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.SmallFireball.class},
+                        (p, m, a) -> null);
+        org.bukkit.entity.Entity largeFireball = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.LargeFireball.class},
+                        (p, m, a) -> null);
+
+        // WindCharge extends Fireball in Paper 1.21+ — FireGemFeature MUST reject it
+        assertTrue(windCharge instanceof org.bukkit.entity.Fireball,
+                "Sanity check: WindCharge extends Fireball on Paper 1.21+");
+        assertFalse(com.blissmp.features.gems.FireGemFeature.isBlissFireballEntity(windCharge),
+                "WindCharge must NEVER be treated as a Fire Gem fireball");
+        assertFalse(com.blissmp.features.gems.FireGemFeature.isBlissFireballEntity(breezeWindCharge),
+                "BreezeWindCharge must NEVER be treated as a Fire Gem fireball");
+        assertFalse(com.blissmp.features.gems.FireGemFeature.isBlissFireballEntity(smallFireball),
+                "SmallFireball must NOT trigger Fire Gem LargeFireball explosions");
+        assertTrue(com.blissmp.features.gems.FireGemFeature.isBlissFireballEntity(largeFireball),
+                "LargeFireball must be accepted as a Fire Gem fireball candidate");
+        assertFalse(com.blissmp.features.gems.FireGemFeature.isBlissFireballEntity(null));
+
+        assertEquals(3.0f, com.blissmp.features.gems.FireGemFeature.fireballExplosionForce(0.0), 1e-6);
+        assertEquals(5.0f, com.blissmp.features.gems.FireGemFeature.fireballExplosionForce(45.0), 1e-6);
+        assertEquals(8.0f, com.blissmp.features.gems.FireGemFeature.fireballExplosionForce(100.0), 1e-6);
+
+        String fireSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/FireGemFeature.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(fireSrc.contains("instanceof Fireball"),
+                "FireGemFeature must never use bare 'instanceof Fireball' (matches WindCharge!)");
+        assertTrue(fireSrc.contains("LAUNCHED_FIREBALLS") && fireSrc.contains("METEOR_FIREBALLS"),
+                "FireGemFeature must track its own spawned LargeFireball UUIDs");
+
+        String vowSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/mythical/FireBindingVowFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(vowSrc.contains("\"-vowfb::\" + fbId") && vowSrc.contains("\"-vowfb::exploding\""),
+                "FireBindingVowFeature must verify tracked Vow fireballs and scope block-explosion cancellation");
+    }
+
+    @Test
+    void strengthBountyHunterHardeningAndHelpers() throws Exception {
+        assertFalse(StrengthFeature.canStartBountyAtDistance(true, 0.0));
+        assertFalse(StrengthFeature.canStartBountyAtDistance(true, 16.0));
+        assertTrue(StrengthFeature.canStartBountyAtDistance(true, 16.1));
+        assertTrue(StrengthFeature.canStartBountyAtDistance(false, 0.0));
+
+        assertEquals(0.0, StrengthFeature.bountyDurationSeconds(0), 1e-6);
+        assertEquals(0.0, StrengthFeature.bountyDurationSeconds(-4), 1e-6);
+        assertEquals(30.0, StrengthFeature.bountyDurationSeconds(1), 1e-6);
+        assertEquals(150.0, StrengthFeature.bountyDurationSeconds(5), 1e-6);
+
+        String src = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/StrengthFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(src.contains("BOUNTY_PICKER_UUID"),
+                "StrengthFeature must stamp target UUID on picker skulls");
+        assertTrue(src.contains("resolveTrackedTarget("),
+                "StrengthFeature must resolve live target Player via UUID");
+        assertTrue(src.contains("returnItemSafely("),
+                "StrengthFeature must never drop/delete hopper items when inventory is full");
+        assertTrue(src.contains("canStartBountyAtDistance("),
+                "StrengthFeature must return items if target is already within 16 blocks");
+        assertTrue(src.contains("@EventHandler(ignoreCancelled = true)")
+                        && src.contains("public void onDeath(PlayerDeathEvent event)"),
+                "StrengthFeature.onDeath must ignore cancelled deaths");
+    }
+
+    @Test
+    void astraDimensionalDriftHelpersAndPaper12111Invariants() throws Exception {
+        assertFalse(AstraFeature.isWithinDoubleClickWindow(null, 1000L, 500L));
+        assertTrue(AstraFeature.isWithinDoubleClickWindow(1000L, 1000L, 500L));
+        assertTrue(AstraFeature.isWithinDoubleClickWindow(1000L, 1500L, 500L));
+        assertFalse(AstraFeature.isWithinDoubleClickWindow(1000L, 1501L, 500L));
+        assertFalse(AstraFeature.isWithinDoubleClickWindow(2000L, 1000L, 500L));
+
+        org.bukkit.util.Vector idle = AstraFeature.computeDriftHorizontalVelocity(0f, false, false, false, false);
+        assertEquals(0.0, idle.length(), 1e-9);
+        org.bukkit.util.Vector fwd = AstraFeature.computeDriftHorizontalVelocity(0f, true, false, false, false);
+        assertEquals(AstraFeature.DRIFT_HORIZONTAL_SPEED, fwd.length(), 1e-9);
+        assertTrue(fwd.length() > 0.4, "Ghost horse speed must exceed vanilla sprint speed");
+        org.bukkit.util.Vector diag = AstraFeature.computeDriftHorizontalVelocity(45f, true, false, true, false);
+        assertEquals(AstraFeature.DRIFT_HORIZONTAL_SPEED, diag.length(), 1e-9);
+
+        String astraSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/astra/AstraFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(astraSrc.contains("horse.setAdult()"),
+                "summonDriftHorse must force adult horse so addPassenger never fails on baby spawns");
+        assertTrue(astraSrc.contains("Bukkit.getMobGoals().removeAllGoals(horse)"),
+                "summonDriftHorse must clear horse AI goals");
+        assertTrue(astraSrc.contains("Attribute.STEP_HEIGHT"),
+                "summonDriftHorse must raise STEP_HEIGHT for smooth block climbing");
+        assertTrue(astraSrc.contains("public void onEntityDismount(EntityDismountEvent event)"),
+                "AstraFeature must listen to EntityDismountEvent for Shift cancel on Paper 1.21+");
+        assertTrue(astraSrc.contains("removeDriftHorse(") && astraSrc.contains("\"-driftSession::\""),
+                "AstraFeature must silently remove drift horses and guard timers with session tokens");
+
+        String fluxSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/flux/FluxFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(fluxSrc.contains("-FluxKineticDblClick::"),
+                "FluxFeature Kinetic Burst must use a timed double-click window");
+    }
 }

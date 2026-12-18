@@ -19,11 +19,13 @@ import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.AbstractWindCharge;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Fireball;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.LargeFireball;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.ArmorStand;
@@ -103,14 +105,40 @@ public class FireGemFeature implements Feature {
     static final Set<UUID> FIREBALL_CHARGING = ConcurrentHashMap.newKeySet();
     static final Set<UUID> INVULN_PLAYERS = ConcurrentHashMap.newKeySet();
     static final Map<UUID, BossBar> FIREBALL_BARS = new ConcurrentHashMap<>();
+    static final Map<UUID, Double> LAUNCHED_FIREBALLS = new ConcurrentHashMap<>();
+    static final Set<UUID> METEOR_FIREBALLS = ConcurrentHashMap.newKeySet();
     static final Map<UUID, ItemDisplay> FIRE_DISPLAYS = new ConcurrentHashMap<>();
     static final Map<UUID, Integer> FIRE_CD = new ConcurrentHashMap<>();
     static final Map<UUID, Long> FIRE_DBC = new ConcurrentHashMap<>();
     static final Set<UUID> FIRE_HIT_COOLDOWN = ConcurrentHashMap.newKeySet();
     static volatile Player fireballOwner;
+    static volatile double activeFireballPct;
     static final Set<UUID> METEOR_VICTIMS = ConcurrentHashMap.newKeySet();
     static volatile Player meteorCaster;
     static final Map<UUID, Location> METEOR_LOC = new ConcurrentHashMap<>();
+
+    /**
+     * Returns {@code true} only for real {@link LargeFireball} entities and
+     * strictly {@code false} for {@link AbstractWindCharge} (including player
+     * {@code WindCharge} and {@code BreezeWindCharge}, which extend
+     * {@link Fireball} in Paper 1.21+).
+     */
+    public static boolean isBlissFireballEntity(Entity entity) {
+        return entity instanceof LargeFireball && !(entity instanceof AbstractWindCharge);
+    }
+
+    /** Maps a Fireball charge percentage (0..100) to explosion power. */
+    public static float fireballExplosionForce(double pct) {
+        if (pct < 10) return 3.0f;
+        if (pct < 20) return 3.5f;
+        if (pct < 30) return 4.0f;
+        if (pct < 40) return 4.5f;
+        if (pct < 50) return 5.0f;
+        if (pct < 60) return 5.5f;
+        if (pct < 70) return 6.0f;
+        if (pct < 80) return 7.5f;
+        return 8.0f;
+    }
 
     /* ---------------- Campfire ---------------- */
     static final Map<UUID, ArmorStand> CAMP_STAND = new ConcurrentHashMap<>();
@@ -302,6 +330,8 @@ public class FireGemFeature implements Feature {
             for (Player v : Bukkit.getOnlinePlayers()) b.removeViewer(v);
         }
         FIREBALL_BARS.clear();
+        LAUNCHED_FIREBALLS.clear();
+        METEOR_FIREBALLS.clear();
         FIREBALL_CHARGING.clear();
         FIRE_CD.clear();
         FIRE_DBC.clear();
@@ -321,6 +351,7 @@ public class FireGemFeature implements Feature {
         crisper = null;
         meteorCaster = null;
         fireballOwner = null;
+        activeFireballPct = 0.0;
         crispActiveGlobal = false;
     }
 
@@ -487,6 +518,7 @@ public class FireGemFeature implements Feature {
                 killDisplay(uuid);
                 Vars.setTemp("-ChargingFireball::" + uuid, false);
                 bar.removeViewer(p);
+                FIREBALL_BARS.remove(uuid);
                 FIREBALL_CHARGING.remove(uuid);
                 Bliss.blissSetCooldown("Fireball::" + uuid, 60_000L, p);
             }
@@ -698,8 +730,7 @@ public class FireGemFeature implements Feature {
             if (Bliss.isTrusted(owner, victim)) return;
             UUID vuuid = victim.getUniqueId();
             if (FIRE_HIT_COOLDOWN.contains(vuuid)) return;
-            BossBar bar = FIREBALL_BARS.get(owner.getUniqueId());
-            double barPct = bar != null ? pct(bar) : 0;
+            double barPct = activeFireballPct;
             double dmg;
             if (barPct < 10) dmg = 0.5;
             else if (barPct < 20) dmg = 1;
@@ -792,11 +823,20 @@ public class FireGemFeature implements Feature {
                             .add(right.multiply(r2))
                             .add(dir.clone().multiply(r3))
                             .add(dir.clone().multiply(-r4));
-                    Fireball fb = spawnAt.getWorld().spawn(spawnAt, Fireball.class);
+                    LargeFireball fb = spawnAt.getWorld().spawn(spawnAt, LargeFireball.class);
+                    fb.setShooter(attacker);
+                    fb.setSilent(true);
                     fb.setIsIncendiary(false);
                     Vector down = new Vector(0, -1, 0);
                     fb.setDirection(down);
                     fb.setVelocity(down.clone());
+                    UUID fbId = fb.getUniqueId();
+                    METEOR_FIREBALLS.add(fbId);
+                    Vars.setTemp("-MeteorProjectileVictim::" + fbId, victim);
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                        METEOR_FIREBALLS.remove(fbId);
+                        Vars.deleteTemp("-MeteorProjectileVictim::" + fbId);
+                    }, 200L);
                 }
             }.runTaskTimer(plugin, 10L, 10L);
         }
@@ -818,47 +858,49 @@ public class FireGemFeature implements Feature {
             }
         }
 
-        /* --- silent large fireballs --- */
+        /* --- silent large fireballs (never silence WindCharge / BreezeWindCharge!) --- */
         @EventHandler(priority = EventPriority.MONITOR)
         public void onShootFireball(ProjectileLaunchEvent e) {
-            if (e.getEntity() instanceof Fireball fb) fb.setSilent(true);
+            if (isBlissFireballEntity(e.getEntity())) {
+                ((LargeFireball) e.getEntity()).setSilent(true);
+            }
         }
 
-        /* --- fireball explosion force by charge --- */
+        /* --- fireball explosion force by charge (tracked Fire Gem LargeFireballs ONLY) --- */
         @EventHandler(priority = EventPriority.HIGH)
         public void onFireballHit(ProjectileHitEvent e) {
-            if (!(e.getEntity() instanceof Fireball)) return;
+            if (!isBlissFireballEntity(e.getEntity())) return;
+            UUID projId = e.getEntity().getUniqueId();
+            Double chargedPct = LAUNCHED_FIREBALLS.remove(projId);
+            if (chargedPct == null) return;
             if (!(e.getEntity().getShooter() instanceof Player shooter)) return;
-            BossBar bar = FIREBALL_BARS.get(shooter.getUniqueId());
-            if (bar == null) return;
-            double p = pct(bar);
-            double force;
-            if (p < 10) force = 3;
-            else if (p < 20) force = 3.5;
-            else if (p < 30) force = 4;
-            else if (p < 40) force = 4.5;
-            else if (p < 50) force = 5;
-            else if (p < 60) force = 5.5;
-            else if (p < 70) force = 6;
-            else if (p < 80) force = 7.5;
-            else force = 8;
+            float force = fireballExplosionForce(chargedPct);
+            boolean breakBlocks = !Boolean.FALSE.equals(Vars.getTemp("-Options::Fireball::BreakBlocks"));
             Location at = e.getEntity().getLocation();
-            at.getWorld().createExplosion(at, (float) force);
+            fireballOwner = shooter;
+            activeFireballPct = chargedPct;
+            try {
+                at.getWorld().createExplosion(at, force, breakBlocks, breakBlocks);
+            } finally {
+                fireballOwner = null;
+                activeFireballPct = 0.0;
+            }
         }
 
-        /* --- meteor shower safe explosion when a shower is running --- */
+        /* --- meteor shower safe explosion (tracked Meteor LargeFireballs ONLY) --- */
         @EventHandler(priority = EventPriority.HIGH)
         public void onFireballSafeHit(ProjectileHitEvent e) {
-            if (!(e.getEntity() instanceof Fireball)) return;
-            if (meteorCaster == null) return;
+            if (!isBlissFireballEntity(e.getEntity())) return;
+            UUID projectileId = e.getEntity().getUniqueId();
+            if (!METEOR_FIREBALLS.remove(projectileId)) return;
             Location at = e.getEntity().getLocation();
             at.getWorld().createExplosion(at, 1.21f, false, false);
         }
 
-        /* --- meteor victim damage on hit --- */
+        /* --- meteor victim damage on hit (tracked Meteor LargeFireballs ONLY) --- */
         @EventHandler(priority = EventPriority.HIGH)
         public void onMeteorHit(ProjectileHitEvent e) {
-            if (!(e.getEntity() instanceof Fireball)) return;
+            if (!isBlissFireballEntity(e.getEntity())) return;
             UUID projectileId = e.getEntity().getUniqueId();
             Object targetObj = Vars.getTemp("-MeteorProjectileVictim::" + projectileId);
             if (!(targetObj instanceof Entity target)) return;
@@ -1002,29 +1044,28 @@ public class FireGemFeature implements Feature {
                 p.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>You have launched a <##FE8120>fireball!"));
                 Vars.setTemp("-ChargingFireball::" + uuid, false);
                 FIREBALL_CHARGING.remove(uuid);
-                BossBar bar = FIREBALL_BARS.get(uuid);
+                BossBar bar = FIREBALL_BARS.remove(uuid);
+                double chargedPct = bar != null ? pct(bar) : 0.0;
                 if (bar != null) bar.removeViewer(p);
                 p.setInvulnerable(true);
                 INVULN_PLAYERS.add(uuid);
-                // shoot a fireball at speed 4
+                // shoot a LargeFireball at speed 4 and track its UUID explicitly
                 Location eye = p.getEyeLocation();
                 Vector dir = eye.getDirection();
-                Fireball fb = eye.getWorld().spawn(eye, Fireball.class);
+                LargeFireball fb = eye.getWorld().spawn(eye, LargeFireball.class);
                 fb.setShooter(p);
                 fb.setSilent(true);
                 fb.setDirection(dir);
                 fb.setVelocity(dir.clone().multiply(4));
+                UUID fbId = fb.getUniqueId();
+                LAUNCHED_FIREBALLS.put(fbId, chargedPct);
                 killDisplay(uuid);
-                fireballOwner = p;
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
                     INVULN_PLAYERS.remove(uuid);
                     if (p.isOnline()) p.setInvulnerable(false);
                 }, 2L);
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (fireballOwner != null && fireballOwner.getUniqueId().equals(uuid)) {
-                        fireballOwner = null;
-                    }
-                }, 100L);
+                Bukkit.getScheduler().runTaskLater(plugin,
+                        () -> LAUNCHED_FIREBALLS.remove(fbId), 200L);
             } else {
                 // start charging
                 p.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>Charging &f🧨<##FE8120>fireball"));
@@ -1111,7 +1152,8 @@ public class FireGemFeature implements Feature {
                     UUID uuid = p.getUniqueId();
                     Long last = FIRE_DBC.get(uuid);
                     long now = System.currentTimeMillis();
-                    if (last != null && now - last < 200) {
+                    if (last != null && now - last < 500) {
+                        FIRE_DBC.remove(uuid);
                         startCrisp(p);
                     } else {
                         FIRE_DBC.put(uuid, now);
