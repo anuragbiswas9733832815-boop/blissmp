@@ -3012,23 +3012,68 @@ public final class AstraFeature implements Feature {
                     .invoke(null, team, entry, action);
         }
 
+        private static boolean hasRealScoreboardTeam(Player viewer, String entry) {
+            if (entry == null || entry.isEmpty()) {
+                return false;
+            }
+            org.bukkit.scoreboard.Scoreboard viewerBoard = viewer.getScoreboard();
+            if (viewerBoard != null && viewerBoard.getEntryTeam(entry) != null) {
+                return true;
+            }
+            org.bukkit.scoreboard.ScoreboardManager mgr = Bukkit.getScoreboardManager();
+            return mgr != null && mgr.getMainScoreboard().getEntryTeam(entry) != null;
+        }
+
+        private static Object resolveRealNmsTeam(Player viewer, String entry) {
+            if (entry == null || entry.isEmpty()) {
+                return null;
+            }
+            org.bukkit.scoreboard.Scoreboard sb = viewer.getScoreboard();
+            if (sb == null || sb.getEntryTeam(entry) == null) {
+                org.bukkit.scoreboard.ScoreboardManager mgr = Bukkit.getScoreboardManager();
+                if (mgr != null) {
+                    sb = mgr.getMainScoreboard();
+                }
+            }
+            if (sb == null || sb.getEntryTeam(entry) == null) {
+                return null;
+            }
+            try {
+                Object nmsBoard = sb.getClass().getMethod("getHandle").invoke(sb);
+                return nmsBoard.getClass()
+                        .getMethod("getPlayersTeam", String.class)
+                        .invoke(nmsBoard, entry);
+            } catch (ReflectiveOperationException ignored) {
+                return null;
+            }
+        }
+
         static void applyViewerGlow(Entity target, Player viewer) {
             String targetUuid = target.getUniqueId().toString();
             UUID viewerUuid = viewer.getUniqueId();
             try {
                 String entry = glowEntry(target);
-                Object team = ensureViewerGlowTeam(viewer);
-                if (!Boolean.TRUE.equals(
-                        Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
-                    sendViewerGlowTeam(viewer);
-                }
-                if (Boolean.TRUE.equals(
-                        Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
-                    String memKey = "-AstraGlowMembership::" + viewerUuid
-                            + "::" + targetUuid;
-                    if (!Boolean.TRUE.equals(Vars.getTemp(memKey))) {
-                        sendPacket(viewer, buildMembershipPacket(team, entry, "ADD"));
-                        Vars.setTemp(memKey, true);
+                // Never steal a player out of their real scoreboard team (e.g. a
+                // clan/teams plugin team) via a raw AGV team packet: doing so
+                // desyncs the client's Scoreboard from ServerScoreboard and causes
+                // MC 1.21 clients to disconnect with "Player '...' is not on any
+                // team. Cannot remove from team '...'" when the real team updates.
+                boolean preserveRealTeam = (target instanceof Player)
+                        && hasRealScoreboardTeam(viewer, entry);
+                if (!preserveRealTeam) {
+                    Object team = ensureViewerGlowTeam(viewer);
+                    if (!Boolean.TRUE.equals(
+                            Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
+                        sendViewerGlowTeam(viewer);
+                    }
+                    if (Boolean.TRUE.equals(
+                            Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
+                        String memKey = "-AstraGlowMembership::" + viewerUuid
+                                + "::" + targetUuid;
+                        if (!Boolean.TRUE.equals(Vars.getTemp(memKey))) {
+                            sendPacket(viewer, buildMembershipPacket(team, entry, "ADD"));
+                            Vars.setTemp(memKey, true);
+                        }
                     }
                 }
                 sendPacket(viewer, buildGlowPacket(target, true));
@@ -3050,8 +3095,16 @@ public final class AstraFeature implements Feature {
                 if (team != null && teamSent
                         && Boolean.TRUE.equals(Vars.getTemp(memKey))) {
                     String entry = glowEntry(target);
-                    sendPacket(viewer,
-                            buildMembershipPacket(team, entry, "REMOVE"));
+                    Object realNmsTeam = resolveRealNmsTeam(viewer, entry);
+                    if (realNmsTeam != null) {
+                        // Restore real scoreboard team atomically via ADD (never
+                        // send REMOVE from AGV if the player moved to a real team).
+                        sendPacket(viewer,
+                                buildMembershipPacket(realNmsTeam, entry, "ADD"));
+                    } else if (!hasRealScoreboardTeam(viewer, entry)) {
+                        sendPacket(viewer,
+                                buildMembershipPacket(team, entry, "REMOVE"));
+                    }
                 }
                 Vars.deleteTemp(memKey);
                 sendPacket(viewer, buildGlowPacket(target, false));

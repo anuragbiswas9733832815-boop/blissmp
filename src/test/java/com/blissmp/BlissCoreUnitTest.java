@@ -1951,6 +1951,10 @@ class BlissCoreUnitTest {
                 "removeViewerGlow must not allocate a fresh unsent team");
         assertTrue(removeGlowBody.contains("team != null && teamSent"),
                 "removeViewerGlow must only send REMOVE when the client already has the team");
+        assertTrue(astraSrc.contains("hasRealScoreboardTeam(")
+                        && astraSrc.contains("resolveRealNmsTeam(")
+                        && removeGlowBody.contains("buildMembershipPacket(realNmsTeam, entry, \"ADD\")"),
+                "AstraFeature.NmsGlowBridge must preserve and restore real scoreboard teams to prevent IllegalStateException team-remove disconnects");
 
         // 3) ShakeDebugFeature: finite check, Mojang 1.21.11 Vec3 & Set<Relative>, positive tpId
         String shakeSrc = java.nio.file.Files.readString(
