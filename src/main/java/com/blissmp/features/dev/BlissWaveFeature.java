@@ -381,18 +381,18 @@ public class BlissWaveFeature implements Feature {
         return null;
     }
 
-    /** {@code bwTeamSetup()} — console team commands, verbatim. */
+    /** {@code bwTeamSetup()} — namespaced console team commands to avoid plugin overrides. */
     private static void bwTeamSetup() {
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "team remove " + TEAM_NAME);
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "team add " + TEAM_NAME);
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "minecraft:team remove " + TEAM_NAME);
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "minecraft:team add " + TEAM_NAME);
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                "team modify " + TEAM_NAME + " friendlyFire false");
+                "minecraft:team modify " + TEAM_NAME + " friendlyFire false");
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                "team modify " + TEAM_NAME + " color light_purple");
+                "minecraft:team modify " + TEAM_NAME + " color light_purple");
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                "team modify " + TEAM_NAME + " prefix \"[Wave] \"");
+                "minecraft:team modify " + TEAM_NAME + " prefix \"[Wave] \"");
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                "team modify " + TEAM_NAME + " collisionRule pushOtherTeams");
+                "minecraft:team modify " + TEAM_NAME + " collisionRule pushOtherTeams");
     }
 
     /** {@code bwSetTarget(b, t)} — prog.sk target var (+ optional command). */
@@ -1051,7 +1051,7 @@ public class BlissWaveFeature implements Feature {
     private void finishSummon(Player bot, Location spot, String g) {
         bot.teleport(spot);
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                "team join " + TEAM_NAME + " " + bot.getName());
+                "minecraft:team join " + TEAM_NAME + " " + bot.getName());
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
                 KIT_COMMAND.replace("%{_bn}%", bot.getName()));
         String u = bot.getUniqueId().toString();
@@ -1194,7 +1194,7 @@ public class BlissWaveFeature implements Feature {
         tset("-BW::phase", "ending");
         bwClearBots();
         bwHardReset();
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "team remove " + TEAM_NAME);
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "minecraft:team remove " + TEAM_NAME);
     }
 
     private void bwClearBots() {

@@ -2382,12 +2382,14 @@ public final class AstraFeature implements Feature {
             Player player = event.getPlayer();
             UUID uuid = player.getUniqueId();
 
-            // (1) Glow team re-send
+            // (1) Glow team re-send (fresh client connection has an empty scoreboard)
             Vars.deleteTemp("-AstraGlowViewerTeamSent::" + uuid);
             Vars.deleteTemp("-AstraGlowMembership::" + uuid + "::*");
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (player.isOnline()
-                        && Vars.isTempSet("-AstraGlowViewerTeam::" + uuid)) {
+                        && Vars.isTempSet("-AstraGlowViewerTeam::" + uuid)
+                        && !Boolean.TRUE.equals(
+                                Vars.getTemp("-AstraGlowViewerTeamSent::" + uuid))) {
                     NmsGlowBridge.sendViewerGlowTeam(player);
                 }
             }, 2L);
@@ -2419,16 +2421,22 @@ public final class AstraFeature implements Feature {
             revealPlayerToAll(player);
         }
 
-        /** Skript {@code on respawn} — re-send per-viewer glow team packet. */
+        /**
+         * Minecraft 1.21 clients preserve scoreboard teams across respawn.
+         * Re-sending {@code ClientboundSetPlayerTeamPacket} with {@code METHOD_ADD}
+         * for an already-registered {@code AGV<n>} team disconnects the client with
+         * {@code Network Protocol Error ("A team with the name '...' already exists!")},
+         * so respawn leaves the already-sent viewer team intact.
+         */
         @EventHandler
         public void onRespawn(PlayerRespawnEvent event) {
             Player player = event.getPlayer();
             UUID uuid = player.getUniqueId();
-            Vars.deleteTemp("-AstraGlowViewerTeamSent::" + uuid);
-            Vars.deleteTemp("-AstraGlowMembership::" + uuid + "::*");
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (player.isOnline()
-                        && Vars.isTempSet("-AstraGlowViewerTeam::" + uuid)) {
+                        && Vars.isTempSet("-AstraGlowViewerTeam::" + uuid)
+                        && !Boolean.TRUE.equals(
+                                Vars.getTemp("-AstraGlowViewerTeamSent::" + uuid))) {
                     NmsGlowBridge.sendViewerGlowTeam(player);
                 }
             }, 2L);
@@ -2439,6 +2447,9 @@ public final class AstraFeature implements Feature {
         public void onQuit(PlayerQuitEvent event) {
             Player player = event.getPlayer();
             UUID uuid = player.getUniqueId();
+
+            Vars.deleteTemp("-AstraGlowViewerTeamSent::" + uuid);
+            Vars.deleteTemp("-AstraGlowMembership::" + uuid + "::*");
 
             if (Boolean.TRUE.equals(Vars.getTemp("-AstralProjection::" + uuid))) {
                 astraReturnProjectionNpc(player);
@@ -2878,8 +2889,17 @@ public final class AstraFeature implements Feature {
         }
 
         static void sendViewerGlowTeam(Player viewer) {
+            UUID viewerUuid = viewer.getUniqueId();
+            if (Boolean.TRUE.equals(
+                    Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
+                return;
+            }
             try {
                 Object team = ensureViewerGlowTeam(viewer);
+                if (Boolean.TRUE.equals(
+                        Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
+                    return;
+                }
                 Class<?> teamPacketClass = Class.forName(
                         "net.minecraft.network.protocol.game."
                                 + "ClientboundSetPlayerTeamPacket");
@@ -2890,8 +2910,7 @@ public final class AstraFeature implements Feature {
                                 playerTeamClass, boolean.class)
                         .invoke(null, team, true);
                 sendPacket(viewer, packet);
-                Vars.setTemp("-AstraGlowViewerTeamSent::"
-                        + viewer.getUniqueId(), true);
+                Vars.setTemp("-AstraGlowViewerTeamSent::" + viewerUuid, true);
             } catch (ReflectiveOperationException ex) {
                 warnOnce(ex);
             }
@@ -2996,11 +3015,14 @@ public final class AstraFeature implements Feature {
                         Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
                     sendViewerGlowTeam(viewer);
                 }
-                String memKey = "-AstraGlowMembership::" + viewerUuid
-                        + "::" + targetUuid;
-                if (!Boolean.TRUE.equals(Vars.getTemp(memKey))) {
-                    sendPacket(viewer, buildMembershipPacket(team, entry, "ADD"));
-                    Vars.setTemp(memKey, true);
+                if (Boolean.TRUE.equals(
+                        Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
+                    String memKey = "-AstraGlowMembership::" + viewerUuid
+                            + "::" + targetUuid;
+                    if (!Boolean.TRUE.equals(Vars.getTemp(memKey))) {
+                        sendPacket(viewer, buildMembershipPacket(team, entry, "ADD"));
+                        Vars.setTemp(memKey, true);
+                    }
                 }
                 sendPacket(viewer, buildGlowPacket(target, true));
             } catch (ReflectiveOperationException ex) {
@@ -3012,18 +3034,22 @@ public final class AstraFeature implements Feature {
         static void removeViewerGlow(Entity target, Player viewer) {
             String targetUuid = target.getUniqueId().toString();
             UUID viewerUuid = viewer.getUniqueId();
+            String memKey = "-AstraGlowMembership::" + viewerUuid
+                    + "::" + targetUuid;
             try {
-                Object team = ensureViewerGlowTeam(viewer);
-                String entry = glowEntry(target);
-                String memKey = "-AstraGlowMembership::" + viewerUuid
-                        + "::" + targetUuid;
-                if (Boolean.TRUE.equals(Vars.getTemp(memKey))) {
+                Object team = Vars.getTemp("-AstraGlowViewerTeam::" + viewerUuid);
+                boolean teamSent = Boolean.TRUE.equals(
+                        Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid));
+                if (team != null && teamSent
+                        && Boolean.TRUE.equals(Vars.getTemp(memKey))) {
+                    String entry = glowEntry(target);
                     sendPacket(viewer,
                             buildMembershipPacket(team, entry, "REMOVE"));
-                    Vars.deleteTemp(memKey);
                 }
+                Vars.deleteTemp(memKey);
                 sendPacket(viewer, buildGlowPacket(target, false));
             } catch (ReflectiveOperationException ex) {
+                Vars.deleteTemp(memKey);
                 warnOnce(ex);
                 GlowingLib.unsetGlowing(target, viewer);
             }

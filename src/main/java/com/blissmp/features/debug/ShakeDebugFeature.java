@@ -137,6 +137,10 @@ public final class ShakeDebugFeature implements Feature {
 
     private void sendRelativePosition(Player p, double vx, double vy, double vz,
                                       float yaw, float pitch) {
+        if (!Double.isFinite(vx) || !Double.isFinite(vy) || !Double.isFinite(vz)
+                || !Float.isFinite(yaw) || !Float.isFinite(pitch)) {
+            return;
+        }
         try {
             Object handle = p.getClass().getMethod("getHandle").invoke(p);
             Field connField;
@@ -147,7 +151,9 @@ public final class ShakeDebugFeature implements Feature {
             }
             Object connection = connField.get(handle);
 
-            Class<?> vec3 = Class.forName("net.minecraft.world.math.Vec3");
+            Class<?> vec3 = firstClass(
+                    "net.minecraft.world.phys.Vec3",
+                    "net.minecraft.world.math.Vec3");
             Class<?> pmr = firstClass(
                     "net.minecraft.world.entity.PositionMoveRotation",
                     "net.minecraft.network.protocol.game.PositionMoveRotation",
@@ -167,14 +173,27 @@ public final class ShakeDebugFeature implements Feature {
             if (of == null) {
                 throw new NoSuchMethodException(pkt.getName() + ".of");
             }
-            Class<?> flagArray = of.getParameterTypes()[2];
-            Class<?> flagComponent = flagArray.getComponentType();
-            Object all = staticField(flagComponent, "ALL");
-            if (all == null && flagComponent.getEnclosingClass() != null) {
-                all = staticField(flagComponent.getEnclosingClass(), "ALL");
-            }
-            if (all == null) {
-                throw new NoSuchFieldException(flagComponent.getName() + ".ALL");
+            Class<?> flagParam = of.getParameterTypes()[2];
+            Object all;
+            if (flagParam.isArray()) {
+                Class<?> flagComponent = flagParam.getComponentType();
+                all = staticField(flagComponent, "ALL");
+                if (all == null && flagComponent.getEnclosingClass() != null) {
+                    all = staticField(flagComponent.getEnclosingClass(), "ALL");
+                }
+                if (all == null) {
+                    throw new NoSuchFieldException(flagComponent.getName() + ".ALL");
+                }
+            } else {
+                // MC 1.21.2+ takes Set<Relative>; resolve Relative.ALL
+                Class<?> relativeClass = firstClass(
+                        "net.minecraft.world.entity.Relative",
+                        "net.minecraft.network.protocol.game.Relative",
+                        "net.minecraft.network.protocol.common.Relative");
+                all = staticField(relativeClass, "ALL");
+                if (all == null) {
+                    throw new NoSuchFieldException(relativeClass.getName() + ".ALL");
+                }
             }
 
             Object zero = vec3.getField("ZERO").get(null);
@@ -201,8 +220,7 @@ public final class ShakeDebugFeature implements Feature {
                 posMoveRot = factory.invoke(null, zero, vel, yaw, -pitch);
             }
 
-            int tpId = ThreadLocalRandom.current().nextInt(Integer.MIN_VALUE,
-                    Integer.MAX_VALUE); // Skript bound 2147483648 is not an int
+            int tpId = ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE);
             Object packet = of.invoke(null, tpId, posMoveRot, all);
 
             for (Method m : connection.getClass().getMethods()) {

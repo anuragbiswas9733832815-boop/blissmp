@@ -280,7 +280,7 @@ public final class PrismaticFeature implements Feature {
     private static void prismParticle(Player player, String kind,
                                       Location l, double spread,
                                       double speed, int count) {
-        String cmd = "execute as " + player.getUniqueId()
+        String cmd = "minecraft:execute as " + player.getUniqueId()
                 + " at @s run particle " + kind + " "
                 + l.getX() + " " + l.getY() + " " + l.getZ() + " "
                 + spread + " " + spread + " " + spread + " "
