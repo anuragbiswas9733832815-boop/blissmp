@@ -5,6 +5,7 @@ import com.blissmp.features.BlissCommands;
 import com.blissmp.features.BlissPedestalData;
 import com.blissmp.features.FunctionsFeature;
 import com.blissmp.features.dev.HonoredControlRoom;
+import com.blissmp.features.dev.SkyFeature;
 import com.blissmp.features.events.RevivalFeature;
 import com.blissmp.features.gems.GoldGemFeature;
 import com.blissmp.features.gems.StrengthFeature;
@@ -1839,5 +1840,67 @@ class BlissCoreUnitTest {
         assertFalse(HonoredControlRoom.isWindChargeDispenseBlocked("ALLOWED"));
         assertTrue(HonoredControlRoom.isWindChargeDispenseBlocked("BANNED"));
         assertTrue(HonoredControlRoom.isWindChargeDispenseBlocked("CAPPED"));
+    }
+
+    @Test
+    void skyAndDebugDisplayCleanupNeverDispatchesConsoleKill() throws Exception {
+        UUID uid = UUID.fromString("de03cb3d-76fc-3a2f-81ce-0937c5a3eeed");
+        String tag = SkyFeature.skyTag(uid);
+        assertEquals("bliss_sky_de03cb3d-76fc-3a2f-81ce-0937c5a3eeed", tag);
+
+        ClassLoader cl = org.bukkit.entity.Entity.class.getClassLoader();
+        org.bukkit.entity.Entity matchingDisplay = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.ItemDisplay.class},
+                        (p, m, a) -> switch (m.getName()) {
+                            case "getScoreboardTags" -> java.util.Set.of("bliss_sky", tag);
+                            case "customName" -> null;
+                            default -> null;
+                        });
+        org.bukkit.entity.Entity namedDisplay = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.ItemDisplay.class},
+                        (p, m, a) -> switch (m.getName()) {
+                            case "getScoreboardTags" -> java.util.Set.of();
+                            case "customName" -> Component.text(tag);
+                            default -> null;
+                        });
+        org.bukkit.entity.Entity otherDisplay = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.ItemDisplay.class},
+                        (p, m, a) -> switch (m.getName()) {
+                            case "getScoreboardTags" -> java.util.Set.of("bliss_sky", "bliss_sky_other");
+                            case "customName" -> Component.text("other");
+                            default -> null;
+                        });
+        org.bukkit.entity.Entity player = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.Player.class},
+                        (p, m, a) -> switch (m.getName()) {
+                            case "getScoreboardTags" -> java.util.Set.of(tag);
+                            case "customName" -> Component.text(tag);
+                            default -> null;
+                        });
+
+        assertTrue(SkyFeature.isSkyEntityFor(matchingDisplay, tag),
+                "Tagged ItemDisplay must match player's sky tag");
+        assertTrue(SkyFeature.isSkyEntityFor(namedDisplay, tag),
+                "Custom-named ItemDisplay must match player's sky tag");
+        assertFalse(SkyFeature.isSkyEntityFor(otherDisplay, tag),
+                "Another player's ItemDisplay must not match");
+        assertFalse(SkyFeature.isSkyEntityFor(player, tag),
+                "Non-ItemDisplay entities (especially Players!) must never match sky cleanup");
+        assertFalse(SkyFeature.isSkyEntityFor(null, tag));
+        assertFalse(SkyFeature.isSkyEntityFor(matchingDisplay, ""));
+
+        // Regression guard across entire src/main/java: never dispatch console /kill @e[...]
+        // (Essentials overrides /kill and breaks/kicks players when BlissMP runs it on join/quit).
+        try (var stream = java.nio.file.Files.walk(java.nio.file.Path.of("src/main/java"))) {
+            for (java.nio.file.Path file : stream.filter(p -> p.toString().endsWith(".java")).toList()) {
+                String src = java.nio.file.Files.readString(file, StandardCharsets.UTF_8);
+                assertFalse(src.contains("\"kill @e") || src.contains("run kill @e"),
+                        file + " must never dispatch console '/kill @e[...]' (use native Entity#remove)");
+            }
+        }
     }
 }
