@@ -52,10 +52,9 @@ public final class ShaderDebugFeature implements Feature {
         public boolean execute(org.bukkit.command.CommandSender sender, String label,
                                String[] args) {
             if (sender instanceof Player p) {
-                // Faithful: the original runs the console `title` command with
-                // this exact JSON component.
+                // Prefix with minecraft: so command-overriding plugins cannot hijack vanilla title.
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                        "title " + p.getName() + " title " + json);
+                        "minecraft:title " + p.getName() + " title " + json);
             }
             return true;
         }

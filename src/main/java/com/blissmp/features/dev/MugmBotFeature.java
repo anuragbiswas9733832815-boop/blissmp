@@ -3,6 +3,7 @@ package com.blissmp.features.dev;
 import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import io.papermc.paper.event.player.PlayerItemCooldownEvent;
 import net.kyori.adventure.bossbar.BossBar;
@@ -791,11 +792,15 @@ public class MugmBotFeature implements Feature, Listener {
         f.addScoreboardTag("mgdash");
         repeat(10, 1, i -> {
             if (f.isValid() && t != null) {
-                f.teleport(t.getLocation().add(0, 1.5, 0));
-                Vector v = f.getLocation().toVector()
-                        .subtract(f.getLocation().toVector()).normalize();
-                if (v.length() < 0.1) return;
-                f.setVelocity(v);
+                Location prevLoc = f.getLocation();
+                Location targetLoc = t.getLocation().add(0, 1.5, 0);
+                f.teleport(targetLoc);
+                if (Bliss.sameWorld(prevLoc, targetLoc)) {
+                    Vector v = targetLoc.toVector().subtract(prevLoc.toVector());
+                    if (v.lengthSquared() >= 0.01) {
+                        f.setVelocity(Bliss.safeNormalize(v));
+                    }
+                }
                 Location at = f.getLocation();
                 at.getWorld().spawnParticle(Particle.FLAME, at, 1, 0.1, 0.1, 0.1, 0);
             }

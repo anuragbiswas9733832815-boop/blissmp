@@ -5,6 +5,7 @@ import com.blissmp.features.BlissCommands;
 import com.blissmp.features.BlissPedestalData;
 import com.blissmp.features.FunctionsFeature;
 import com.blissmp.features.dev.HonoredControlRoom;
+import com.blissmp.features.dev.SkyFeature;
 import com.blissmp.features.events.RevivalFeature;
 import com.blissmp.features.gems.GoldGemFeature;
 import com.blissmp.features.gems.StrengthFeature;
@@ -1839,5 +1840,165 @@ class BlissCoreUnitTest {
         assertFalse(HonoredControlRoom.isWindChargeDispenseBlocked("ALLOWED"));
         assertTrue(HonoredControlRoom.isWindChargeDispenseBlocked("BANNED"));
         assertTrue(HonoredControlRoom.isWindChargeDispenseBlocked("CAPPED"));
+    }
+
+    @Test
+    void skyAndDebugDisplayCleanupNeverDispatchesConsoleKill() throws Exception {
+        UUID uid = UUID.fromString("de03cb3d-76fc-3a2f-81ce-0937c5a3eeed");
+        String tag = SkyFeature.skyTag(uid);
+        assertEquals("bliss_sky_de03cb3d-76fc-3a2f-81ce-0937c5a3eeed", tag);
+
+        ClassLoader cl = org.bukkit.entity.Entity.class.getClassLoader();
+        org.bukkit.entity.Entity matchingDisplay = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.ItemDisplay.class},
+                        (p, m, a) -> switch (m.getName()) {
+                            case "getScoreboardTags" -> java.util.Set.of("bliss_sky", tag);
+                            case "customName" -> null;
+                            default -> null;
+                        });
+        org.bukkit.entity.Entity namedDisplay = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.ItemDisplay.class},
+                        (p, m, a) -> switch (m.getName()) {
+                            case "getScoreboardTags" -> java.util.Set.of();
+                            case "customName" -> Component.text(tag);
+                            default -> null;
+                        });
+        org.bukkit.entity.Entity otherDisplay = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.ItemDisplay.class},
+                        (p, m, a) -> switch (m.getName()) {
+                            case "getScoreboardTags" -> java.util.Set.of("bliss_sky", "bliss_sky_other");
+                            case "customName" -> Component.text("other");
+                            default -> null;
+                        });
+        org.bukkit.entity.Entity player = (org.bukkit.entity.Entity)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        cl, new Class<?>[]{org.bukkit.entity.Player.class},
+                        (p, m, a) -> switch (m.getName()) {
+                            case "getScoreboardTags" -> java.util.Set.of(tag);
+                            case "customName" -> Component.text(tag);
+                            default -> null;
+                        });
+
+        assertTrue(SkyFeature.isSkyEntityFor(matchingDisplay, tag),
+                "Tagged ItemDisplay must match player's sky tag");
+        assertTrue(SkyFeature.isSkyEntityFor(namedDisplay, tag),
+                "Custom-named ItemDisplay must match player's sky tag");
+        assertFalse(SkyFeature.isSkyEntityFor(otherDisplay, tag),
+                "Another player's ItemDisplay must not match");
+        assertFalse(SkyFeature.isSkyEntityFor(player, tag),
+                "Non-ItemDisplay entities (especially Players!) must never match sky cleanup");
+        assertFalse(SkyFeature.isSkyEntityFor(null, tag));
+        assertFalse(SkyFeature.isSkyEntityFor(matchingDisplay, ""));
+
+        // Regression guard across entire src/main/java: never dispatch console /kill @e[...]
+        // (Essentials overrides /kill and breaks/kicks players when BlissMP runs it on join/quit).
+        try (var stream = java.nio.file.Files.walk(java.nio.file.Path.of("src/main/java"))) {
+            for (java.nio.file.Path file : stream.filter(p -> p.toString().endsWith(".java")).toList()) {
+                String src = java.nio.file.Files.readString(file, StandardCharsets.UTF_8);
+                assertFalse(src.contains("\"kill @e") || src.contains("run kill @e"),
+                        file + " must never dispatch console '/kill @e[...]' (use native Entity#remove)");
+            }
+        }
+    }
+
+    @Test
+    void protocolSafetyAndNoAutoKickVectors() throws Exception {
+        // 1) Entire plugin must have zero explicit player kicks or server shutdowns
+        try (var stream = java.nio.file.Files.walk(java.nio.file.Path.of("src/main/java"))) {
+            for (java.nio.file.Path file : stream.filter(p -> p.toString().endsWith(".java")).toList()) {
+                String src = java.nio.file.Files.readString(file, StandardCharsets.UTF_8);
+                assertFalse(src.contains(".kick(") || src.contains(".kickPlayer(")
+                                || src.contains("Bukkit.shutdown(") || src.contains("System.exit("),
+                        file + " must not contain explicit kick/shutdown calls");
+            }
+        }
+
+        // 2) AstraFeature NmsGlowBridge: never re-send METHOD_ADD on respawn or double-add on join;
+        //    always clean up on quit and guard REMOVE against unsent teams.
+        String astraSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/astra/AstraFeature.java"),
+                StandardCharsets.UTF_8);
+        int respawnStart = astraSrc.indexOf("public void onRespawn(PlayerRespawnEvent");
+        int quitStart = astraSrc.indexOf("public void onQuit(PlayerQuitEvent");
+        assertTrue(respawnStart > 0 && quitStart > respawnStart);
+        String respawnBody = astraSrc.substring(respawnStart, quitStart);
+        assertFalse(respawnBody.contains("deleteTemp(\"-AstraGlowViewerTeamSent::"),
+                "onRespawn must never wipe -AstraGlowViewerTeamSent (MC 1.21 clients keep teams across respawn and disconnect on duplicate METHOD_ADD)");
+        assertTrue(respawnBody.contains("!Boolean.TRUE.equals(")
+                        && respawnBody.contains("-AstraGlowViewerTeamSent::"),
+                "onRespawn must only send the team packet if it was never sent on this connection");
+
+        String quitBody = astraSrc.substring(quitStart, astraSrc.indexOf("Utility helpers", quitStart));
+        assertTrue(quitBody.contains("deleteTemp(\"-AstraGlowViewerTeamSent::")
+                        && quitBody.contains("deleteTemp(\"-AstraGlowMembership::"),
+                "onQuit must clean up per-connection glow team and membership flags");
+
+        int sendTeamStart = astraSrc.indexOf("static void sendViewerGlowTeam(Player viewer)");
+        int buildGlowStart = astraSrc.indexOf("private static Object buildGlowPacket(");
+        assertTrue(sendTeamStart > 0 && buildGlowStart > sendTeamStart);
+        String sendTeamBody = astraSrc.substring(sendTeamStart, buildGlowStart);
+        assertTrue(sendTeamBody.indexOf("-AstraGlowViewerTeamSent::")
+                        < sendTeamBody.indexOf("createAddOrModifyPacket"),
+                "sendViewerGlowTeam must guard against duplicate METHOD_ADD before sending the packet");
+
+        int removeGlowStart = astraSrc.indexOf("static void removeViewerGlow(Entity target, Player viewer)");
+        assertTrue(removeGlowStart > 0);
+        String removeGlowBody = astraSrc.substring(removeGlowStart);
+        assertFalse(removeGlowBody.contains("ensureViewerGlowTeam("),
+                "removeViewerGlow must not allocate a fresh unsent team");
+        assertTrue(removeGlowBody.contains("team != null && teamSent"),
+                "removeViewerGlow must only send REMOVE when the client already has the team");
+
+        // 3) ShakeDebugFeature: finite check, Mojang 1.21.11 Vec3 & Set<Relative>, positive tpId
+        String shakeSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/debug/ShakeDebugFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(shakeSrc.contains("Double.isFinite(vx)") && shakeSrc.contains("Float.isFinite(pitch)"));
+        assertTrue(shakeSrc.contains("net.minecraft.world.phys.Vec3"));
+        assertTrue(shakeSrc.contains("net.minecraft.world.entity.Relative"));
+        assertFalse(shakeSrc.contains("Integer.MIN_VALUE"));
+
+        // 4) FireGemFeature armor durability guard & LifeGemFeature max-health finite/range clamp
+        String fireSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/FireGemFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(fireSrc.contains("getMaxDurability()") && fireSrc.contains("Math.min(maxDur,"),
+                "FireGemFeature.buffArmor must skip non-damageable items and clamp DAMAGE to maxDurability");
+
+        String lifeSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/LifeGemFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(lifeSrc.contains("Double.isFinite(hearts)") && lifeSrc.contains("Math.max(1.0,"),
+                "LifeGemFeature.setMaxHealthHearts must clamp hearts to a positive finite value");
+
+        // 5) MugmBotFeature: no self-subtract zero-vector normalize() -> NaN velocity
+        String mugmSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/dev/MugmBotFeature.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(mugmSrc.contains("f.getLocation().toVector()\n                        .subtract(f.getLocation().toVector())"),
+                "MugmBotFeature must never normalize a zero self-difference vector into NaN velocity");
+        assertTrue(mugmSrc.contains("Bliss.safeNormalize(v)"));
+
+        // 6) Remaining console vanilla commands are minecraft:-namespaced against Essentials overrides
+        String shaderSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/debug/ShaderDebugFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(shaderSrc.contains("\"minecraft:title "));
+
+        String prismSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/mythical/PrismaticFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(prismSrc.contains("\"minecraft:execute as "));
+
+        String waveSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/dev/BlissWaveFeature.java"),
+                StandardCharsets.UTF_8);
+        assertFalse(waveSrc.contains("\"team remove ") || waveSrc.contains("\"team add ")
+                || waveSrc.contains("\"team modify ") || waveSrc.contains("\"team join "));
+        assertTrue(waveSrc.contains("\"minecraft:team remove ")
+                && waveSrc.contains("\"minecraft:team join "));
     }
 }

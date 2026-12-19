@@ -330,11 +330,13 @@ public class LifeGemFeature implements Feature {
         return inst != null ? inst.getBaseValue() / 2.0 : 10.0;
     }
 
-    /** Sets base max health from Skript hearts (1 heart = 2.0 Bukkit HP). */
+    /** Sets base max health from Skript hearts (1 heart = 2.0 Bukkit HP), clamped safely. */
     static void setMaxHealthHearts(Player p, double hearts) {
+        double safeHearts = Double.isFinite(hearts)
+                ? Math.max(1.0, Math.min(1024.0, hearts)) : 10.0;
         AttributeInstance inst = p.getAttribute(Attribute.MAX_HEALTH);
         if (inst != null) {
-            inst.setBaseValue(hearts * 2.0);
+            inst.setBaseValue(safeHearts * 2.0);
             double effectiveMax = inst.getValue();
             if (!p.isDead() && p.getHealth() > effectiveMax) {
                 p.setHealth(effectiveMax);

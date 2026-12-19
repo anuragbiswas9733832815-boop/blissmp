@@ -939,11 +939,14 @@ public class FireGemFeature implements Feature {
             Vars.deleteTemp("-MeteorShowerProjectile::" + projectileId);
         }
 
-        /** add 1 to damage value of armor (damage component += 1). */
+        /** add 1 to damage value of armor (damage component += 1), clamped safely. */
         static void buffArmor(ItemStack armor) {
             if (armor == null || armor.getType() == Material.AIR) return;
+            int maxDur = armor.getType().getMaxDurability();
+            if (maxDur <= 0) return;
             Integer dmg = armor.getData(DataComponentTypes.DAMAGE);
-            armor.setData(DataComponentTypes.DAMAGE, (dmg == null ? 0 : dmg) + 1);
+            armor.setData(DataComponentTypes.DAMAGE,
+                    Math.min(maxDur, (dmg == null ? 0 : dmg) + 1));
         }
 
         /* --- death handlers (source order) --- */

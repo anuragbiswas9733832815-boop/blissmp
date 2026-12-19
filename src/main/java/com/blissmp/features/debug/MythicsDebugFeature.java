@@ -5,6 +5,8 @@ import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -13,19 +15,14 @@ import org.bukkit.inventory.meta.ItemMeta;
  * Conversion of {@code Debug/mythics.sk} — six debug commands:
  * {@code /modeldata|modeldata2|modeldata3 <n>} give one item with the given
  * custom model data, {@code /shade4} summons the skybox shader display via the
- * console {@code summon} command (exact NBT, including the {@code -92} scale
+ * console {@code minecraft:summon} command (exact NBT, including the {@code -92} scale
  * and {@code skyboxengine:model_shader_1} item model), and {@code /shadeoff}
- * kills all item displays. The commented-out {@code blissPoint} function at
- * the end of the script is not ported (it was disabled in the original).
- *
- * <p>As in the Skript source, {@code /modeldata*} require op (registered via
- * {@code permission: op} in plugin.yml) while {@code /shade4} is unrestricted;
- * console commands are dispatched verbatim.</p>
+ * removes all {@link ItemDisplay} entities natively without dispatching {@code /kill}.
  */
 public final class MythicsDebugFeature implements Feature {
 
     private static final String SHADE4_COMMAND =
-            "summon item_display ~ ~ ~ {transformation:"
+            "minecraft:summon item_display ~ ~ ~ {transformation:"
                     + "{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
                     + "translation:[0f,0f,0f],scale:[-92f,-92f,-92f]},"
                     + "item:{id:\"minecraft:leather_horse_armor\",count:1,"
@@ -46,13 +43,25 @@ public final class MythicsDebugFeature implements Feature {
         plugin.getCommands().register(
                 new ModelDataCommand(Material.ECHO_SHARD), "modeldata3");
         plugin.getCommands().register(new ConsoleCommand(SHADE4_COMMAND), "shade4");
-        plugin.getCommands().register(
-                new ConsoleCommand("kill @e[type=item_display]"), "shadeoff");
+        plugin.getCommands().register(new ShadeOffCommand(), "shadeoff");
     }
 
     @Override
     public void disable() {
         // commands only
+    }
+
+    private static final class ShadeOffCommand implements CommandManager.CommandHandler {
+        @Override
+        public boolean execute(org.bukkit.command.CommandSender sender, String label,
+                               String[] args) {
+            for (World world : Bukkit.getWorlds()) {
+                for (ItemDisplay display : world.getEntitiesByClass(ItemDisplay.class)) {
+                    display.remove();
+                }
+            }
+            return true;
+        }
     }
 
     private static final class ModelDataCommand implements CommandManager.CommandHandler {

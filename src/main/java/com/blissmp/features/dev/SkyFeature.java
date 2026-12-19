@@ -7,8 +7,10 @@ import com.blissmp.managers.Vars;
 import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
@@ -94,22 +96,84 @@ public final class SkyFeature implements Feature {
     // killSky / grabSky / giveSky / backSky
     // ------------------------------------------------------------------
 
-    public static void killSky(Player p) {
+    /** Returns the per-player scoreboard tag / custom name for a sky display entity. */
+    public static String skyTag(UUID uuid) {
+        return "bliss_sky_" + uuid;
+    }
+
+    /** Returns {@code true} only for a sky {@link ItemDisplay} belonging to {@code tag}. */
+    public static boolean isSkyEntityFor(Entity entity, String tag) {
+        if (!(entity instanceof ItemDisplay) || tag == null || tag.isEmpty()) {
+            return false;
+        }
+        if (entity.getScoreboardTags().contains(tag)) {
+            return true;
+        }
+        return entity.customName() != null && Text.plain(entity.customName()).equals(tag);
+    }
+
+    /**
+     * Removes a player's sky {@link ItemDisplay} entities natively via the Bukkit API.
+     * Never dispatches console {@code /kill @e[...]} (which conflicts with Essentials'
+     * {@code /kill} override and can disconnect/kick players on join/quit).
+     */
+    public static int removeSkyEntities(Player p) {
+        if (p == null) {
+            return 0;
+        }
         UUID u = p.getUniqueId();
-        console("kill @e[type=minecraft:item_display,tag=bliss_sky_" + u + "]");
+        String tag = skyTag(u);
+        int removed = 0;
+
+        Object stored = Vars.getTemp("-skyent::" + u);
+        if (stored instanceof Entity storedEnt && storedEnt.isValid()) {
+            storedEnt.remove();
+            removed++;
+        }
         Vars.deleteTemp("-skyent::" + u);
+
+        for (World world : Bukkit.getWorlds()) {
+            for (ItemDisplay display : world.getEntitiesByClass(ItemDisplay.class)) {
+                if (isSkyEntityFor(display, tag)) {
+                    display.remove();
+                    removed++;
+                }
+            }
+        }
+        return removed;
+    }
+
+    public static void killSky(Player p) {
+        removeSkyEntities(p);
+    }
+
+    public static int clearNearbyDisplays(Player p, String tag, double radius) {
+        if (p == null || p.getWorld() == null || tag == null || tag.isEmpty() || radius <= 0) {
+            return 0;
+        }
+        Location origin = p.getLocation();
+        double rSq = radius * radius;
+        int removed = 0;
+        for (Entity e : p.getWorld().getNearbyEntities(origin, radius, radius, radius)) {
+            if (e instanceof ItemDisplay
+                    && e.getScoreboardTags().contains(tag)
+                    && e.getLocation().distanceSquared(origin) <= rSq) {
+                e.remove();
+                removed++;
+            }
+        }
+        return removed;
     }
 
     public static void grabSky(Player p) {
         UUID u = p.getUniqueId();
+        String tag = skyTag(u);
         Location origin = p.getLocation();
         for (Entity e : p.getWorld().getNearbyEntities(origin, 8, 8, 8)) {
             if (e.getLocation().distance(origin) > 8) {
                 continue; // Skript `in radius` is a sphere
             }
-            // bare condition guards the set + exit below
-            if (e.customName() != null
-                    && Text.plain(e.customName()).equals("bliss_sky_" + u)) {
+            if (isSkyEntityFor(e, tag)) {
                 Vars.setTemp("-skyent::" + u, e);
                 return;
             }
@@ -120,7 +184,7 @@ public final class SkyFeature implements Feature {
         killSky(p);
         UUID u = p.getUniqueId();
         long col = 16776960L + 255 - variant; // 0xFFFFFF - variant
-        console("execute at " + p.getName() + " run summon minecraft:item_display ~ ~ ~ "
+        console("minecraft:execute at " + p.getName() + " run summon minecraft:item_display ~ ~ ~ "
                 + "{CustomName:\"bliss_sky_" + u + "\","
                 + "Tags:[\"bliss_sky\",\"bliss_sky_" + u + "\"],"
                 + "item:{id:\"minecraft:paper\",count:1,"
@@ -136,7 +200,7 @@ public final class SkyFeature implements Feature {
         // starts turned 40 degrees on its diagonal and rotates straight; the
         // vessel skies read that turn as their intro
         Bukkit.getScheduler().runTaskLater(plugin, () ->
-                console("execute as @e[type=minecraft:item_display,tag=bliss_sky_" + u
+                console("minecraft:execute as @e[type=minecraft:item_display,tag=bliss_sky_" + u
                         + "] run data merge entity @s {transformation:"
                         + "{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
                         + "translation:[0f,0f,0f],scale:[-500f,-500f,-500f]},"
@@ -281,8 +345,7 @@ public final class SkyFeature implements Feature {
             return true; // bare condition: sender is a player
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("clear")) {
-            console("execute at " + p.getName() + " run kill @e[type=minecraft:item_display,"
-                    + "tag=" + tag + ",distance=.." + clearRadius + "]");
+            clearNearbyDisplays(p, tag, clearRadius);
             Text.send(sender, PREFIX + " " + clearMessage);
             return true;
         }
@@ -302,7 +365,7 @@ public final class SkyFeature implements Feature {
         }
         Location eye = p.getEyeLocation();
         Location l = eye.clone().add(eye.getDirection().multiply(distance));
-        console("execute at " + p.getName() + " run summon minecraft:item_display "
+        console("minecraft:execute at " + p.getName() + " run summon minecraft:item_display "
                 + l.getX() + " " + l.getY() + " " + l.getZ()
                 + " {Tags:[\"" + tag + "\"],"
                 + "item:{id:\"minecraft:paper\",count:1,"
