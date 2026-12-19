@@ -866,12 +866,32 @@ public final class NemAstraFeature implements Feature {
     static final class CitizensBridge {
 
         private static boolean warned;
+        private static Object cachedRegistry;
+
+        private static Object inMemoryRegistry() throws ReflectiveOperationException {
+            if (cachedRegistry != null) {
+                return cachedRegistry;
+            }
+            Class<?> api = Class.forName("net.citizensnpcs.api.CitizensAPI");
+            Object reg = null;
+            try {
+                reg = api.getMethod("getNamedNPCRegistry", String.class)
+                        .invoke(null, "BlissNemAstra");
+                if (reg == null) {
+                    reg = api.getMethod("createInMemoryNPCRegistry", String.class)
+                            .invoke(null, "BlissNemAstra");
+                }
+            } catch (NoSuchMethodException fallback) {
+                reg = api.getMethod("getNPCRegistry").invoke(null);
+            }
+            cachedRegistry = reg;
+            return reg;
+        }
 
         /** {@code spawn a citizen named X at loc} → an NPC or null. */
         static Object spawnNpc(Location loc, String name) {
             try {
-                Class<?> api = Class.forName("net.citizensnpcs.api.CitizensAPI");
-                Object registry = api.getMethod("getNPCRegistry").invoke(null);
+                Object registry = inMemoryRegistry();
                 Object npc = null;
                 for (Method m : registry.getClass().getMethods()) {
                     if (!m.getName().equals("createNPC")) {

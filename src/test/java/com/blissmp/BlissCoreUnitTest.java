@@ -1951,6 +1951,10 @@ class BlissCoreUnitTest {
                 "removeViewerGlow must not allocate a fresh unsent team");
         assertTrue(removeGlowBody.contains("team != null && teamSent"),
                 "removeViewerGlow must only send REMOVE when the client already has the team");
+        assertTrue(astraSrc.contains("hasRealScoreboardTeam(")
+                        && astraSrc.contains("resolveRealNmsTeam(")
+                        && removeGlowBody.contains("buildMembershipPacket(realNmsTeam, entry, \"ADD\")"),
+                "AstraFeature.NmsGlowBridge must preserve and restore real scoreboard teams to prevent IllegalStateException team-remove disconnects");
 
         // 3) ShakeDebugFeature: finite check, Mojang 1.21.11 Vec3 & Set<Relative>, positive tpId
         String shakeSrc = java.nio.file.Files.readString(
@@ -2000,5 +2004,26 @@ class BlissCoreUnitTest {
                 || waveSrc.contains("\"team modify ") || waveSrc.contains("\"team join "));
         assertTrue(waveSrc.contains("\"minecraft:team remove ")
                 && waveSrc.contains("\"minecraft:team join "));
+
+        // 7) AstraFeature must never create/spawn Citizens PLAYER NPCs on PlayerJoinEvent
+        //    or park persistent NPCs at world-border coordinates (29000000, 200, 29000000)
+        int joinStart = astraSrc.indexOf("public void onJoin(PlayerJoinEvent");
+        assertTrue(joinStart > 0 && respawnStart > joinStart);
+        String joinBody = astraSrc.substring(joinStart, respawnStart);
+        assertFalse(joinBody.contains("astraEnsureNpcCache("),
+                "AstraFeature.onJoin must not create/spawn Citizens PLAYER NPCs during PlayerJoinEvent");
+        assertFalse(astraSrc.contains("29000000"),
+                "AstraFeature must despawn temporary in-memory NPCs instead of spawning at 29,000,000");
+        assertFalse(astraSrc.contains("saveToStore"),
+                "AstraFeature must use an in-memory Citizens registry instead of leaking into saves.yml");
+        assertTrue(astraSrc.contains("createInMemoryNPCRegistry") && astraSrc.contains("\"BlissAstra\"")
+                        && astraSrc.contains("!tex.isBlank()") && astraSrc.contains("!sig.isBlank()"),
+                "AstraFeature must use in-memory BlissAstra registry and reject blank SkinsRestorer textures/signatures");
+
+        String nemAstraSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/NemAstraFeature.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(nemAstraSrc.contains("createInMemoryNPCRegistry") && nemAstraSrc.contains("\"BlissNemAstra\""),
+                "NemAstraFeature must use an in-memory Citizens registry");
     }
 }

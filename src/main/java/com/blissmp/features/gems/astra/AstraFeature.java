@@ -150,6 +150,7 @@ public final class AstraFeature implements Feature {
             task.cancel();
         }
         tasks.clear();
+        CitizensSkinsBridge.resetRegistry();
     }
 
     // ------------------------------------------------------------------
@@ -171,8 +172,6 @@ public final class AstraFeature implements Feature {
         Vars.deleteTemp("-AstraDaggerHit::*");
         Vars.deleteTemp("-AstraDaggerProcessing::*");
 
-        ensureCacheLocation();
-
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID uuid = p.getUniqueId();
             Object raw = Vars.getTemp("-Disabled::" + uuid);
@@ -187,26 +186,8 @@ public final class AstraFeature implements Feature {
         }
     }
 
-    private static Location ensureCacheLocation() {
-        Object existing = Vars.getTemp("-astraCacheLocation");
-        if (existing instanceof Location loc && loc.getWorld() != null) {
-            return loc;
-        }
-        List<World> worlds = Bukkit.getWorlds();
-        if (worlds.isEmpty()) {
-            return null;
-        }
-        World cacheWorld = worlds.get(0);
-        Location cacheLocation = cacheWorld.getSpawnLocation().clone();
-        cacheLocation.setX(29000000);
-        cacheLocation.setY(200);
-        cacheLocation.setZ(29000000);
-        Vars.setTemp("-astraCacheLocation", cacheLocation);
-        return cacheLocation;
-    }
-
     // ------------------------------------------------------------------
-    // Citizens + SkinsRestorer NPC cache helpers
+    // Citizens + SkinsRestorer NPC cache helpers (in-memory, lazy only)
     // ------------------------------------------------------------------
 
     /** Skript {@code astraApplyPlayerSkin(npc, p)}. */
@@ -217,14 +198,18 @@ public final class AstraFeature implements Feature {
         CitizensSkinsBridge.applyPlayerSkin(npc, p);
     }
 
-    /** Skript {@code astraEnsureNpcCache(p)}. */
+    /**
+     * Lazily prepares an in-memory Citizens decoy NPC for Astral Projection.
+     * Never called on {@code PlayerJoinEvent} and never spawns at world-border
+     * cache coordinates, avoiding Citizens {@code PLAYER} NPC packet broadcasts
+     * during join and persistent {@code saves.yml} leaks.
+     */
     public static void astraEnsureNpcCache(Player p) {
         if (p == null) {
             return;
         }
         UUID uuid = p.getUniqueId();
         Object npc = null;
-        boolean npcCreated = false;
         Object cachedId = Vars.getTemp("-astraCacheNpcId::" + uuid);
         if (cachedId instanceof Number n) {
             npc = CitizensSkinsBridge.getNpcById(n.intValue());
@@ -238,7 +223,6 @@ public final class AstraFeature implements Feature {
             if (id != null) {
                 Vars.setTemp("-astraCacheNpcId::" + uuid, id);
             }
-            npcCreated = true;
         }
         String currentName = CitizensSkinsBridge.getNpcName(npc);
         if (!p.getName().equals(currentName)) {
@@ -246,18 +230,9 @@ public final class AstraFeature implements Feature {
         }
         astraApplyPlayerSkin(npc, p);
         Vars.setTemp("-astraSkinCacheNpc::" + uuid, npc);
-
-        Location cacheLoc = ensureCacheLocation();
-        if (cacheLoc != null) {
-            teleportOrSpawnNpcAt(npc, cacheLoc);
-            CitizensSkinsBridge.setNpcGravity(npc, false);
-        }
-        if (npcCreated) {
-            CitizensSkinsBridge.saveToStore();
-        }
     }
 
-    /** Skript {@code astraReturnProjectionNpc(p)}. */
+    /** Skript {@code astraReturnProjectionNpc(p)} — despawns the decoy NPC cleanly. */
     public static void astraReturnProjectionNpc(Player p) {
         if (p == null) {
             return;
@@ -268,40 +243,25 @@ public final class AstraFeature implements Feature {
             npc = Vars.getTemp("-npc::" + uuid);
         }
         if (npc != null) {
-            Location cacheLoc = ensureCacheLocation();
-            if (cacheLoc != null) {
-                teleportOrSpawnNpcAt(npc, cacheLoc);
-            }
-            String currentName = CitizensSkinsBridge.getNpcName(npc);
-            if (!p.getName().equals(currentName)) {
-                CitizensSkinsBridge.setNpcName(npc, p.getName());
-            }
-            if (p.isOnline()) {
-                astraApplyPlayerSkin(npc, p);
-            } else {
-                CitizensSkinsBridge.setSkinName(npc, p.getName(), false);
-            }
-            CitizensSkinsBridge.setNpcGravity(npc, false);
+            CitizensSkinsBridge.despawnNpc(npc);
             Vars.setTemp("-astraSkinCacheNpc::" + uuid, npc);
             Vars.deleteTemp("-npc::" + uuid);
         }
     }
 
-    private static void teleportOrSpawnNpcAt(Object npc, Location target) {
-        if (CitizensSkinsBridge.isNpcSpawned(npc)) {
-            Entity cacheEntity = CitizensSkinsBridge.getNpcEntity(npc);
-            if (cacheEntity != null) {
-                if (cacheEntity.getWorld().equals(target.getWorld())) {
-                    if (cacheEntity.getLocation().distance(target) > 0.5) {
-                        cacheEntity.teleport(target);
-                    }
-                } else {
-                    cacheEntity.teleport(target);
-                }
-            }
-        } else {
-            CitizensSkinsBridge.spawnNpc(npc, target);
+    /** Destroys any temporary in-memory Astra decoy NPC on disconnect. */
+    private static void astraDestroyNpcOnQuit(UUID uuid) {
+        Object npc = Vars.getTemp("-astraSkinCacheNpc::" + uuid);
+        if (npc == null) {
+            npc = Vars.getTemp("-npc::" + uuid);
         }
+        if (npc != null) {
+            CitizensSkinsBridge.despawnNpc(npc);
+            CitizensSkinsBridge.destroyNpc(npc);
+        }
+        Vars.deleteTemp("-astraSkinCacheNpc::" + uuid);
+        Vars.deleteTemp("-astraCacheNpcId::" + uuid);
+        Vars.deleteTemp("-npc::" + uuid);
     }
 
     /** Skript {@code astraEquip(n, p)}. */
@@ -2394,8 +2354,7 @@ public final class AstraFeature implements Feature {
                 }
             }, 2L);
 
-            // (2) Ensure Citizens NPC cache & restore stuck Astral Projection
-            astraEnsureNpcCache(player);
+            // (2) Restore stuck Astral Projection (never spawn Citizens PLAYER NPCs on join)
             if (Boolean.TRUE.equals(Vars.getTemp("-AstralProjection::" + uuid))
                     && player.getGameMode() == GameMode.SPECTATOR) {
                 player.setGameMode(GameMode.SURVIVAL);
@@ -2454,6 +2413,7 @@ public final class AstraFeature implements Feature {
             if (Boolean.TRUE.equals(Vars.getTemp("-AstralProjection::" + uuid))) {
                 astraReturnProjectionNpc(player);
             }
+            astraDestroyNpcOnQuit(uuid);
             removeFromTempList("-AstraProjectionPlayers::*", player);
             removeFromTempList("-AstraVoidPlayers::*", player);
             removeFromTempList("-AstraDriftPlayers::*", player);
@@ -2605,10 +2565,26 @@ public final class AstraFeature implements Feature {
     private static final class CitizensSkinsBridge {
 
         private static boolean citizensWarned;
+        private static Object cachedRegistry;
 
         private static Object registry() throws ReflectiveOperationException {
+            if (cachedRegistry != null) {
+                return cachedRegistry;
+            }
             Class<?> api = Class.forName("net.citizensnpcs.api.CitizensAPI");
-            return api.getMethod("getNPCRegistry").invoke(null);
+            Object reg = null;
+            try {
+                reg = api.getMethod("getNamedNPCRegistry", String.class)
+                        .invoke(null, "BlissAstra");
+                if (reg == null) {
+                    reg = api.getMethod("createInMemoryNPCRegistry", String.class)
+                            .invoke(null, "BlissAstra");
+                }
+            } catch (NoSuchMethodException fallback) {
+                reg = api.getMethod("getNPCRegistry").invoke(null);
+            }
+            cachedRegistry = reg;
+            return reg;
         }
 
         static Object getNpcById(int id) {
@@ -2707,10 +2683,41 @@ public final class AstraFeature implements Feature {
             }
         }
 
-        static void saveToStore() {
+        static void despawnNpc(Object npc) {
             try {
-                Object reg = registry();
-                reg.getClass().getMethod("saveToStore").invoke(reg);
+                if (isNpcSpawned(npc)) {
+                    npc.getClass().getMethod("despawn").invoke(npc);
+                }
+            } catch (ReflectiveOperationException ignored) {
+                // ignore
+            }
+        }
+
+        static void destroyNpc(Object npc) {
+            try {
+                npc.getClass().getMethod("destroy").invoke(npc);
+            } catch (ReflectiveOperationException ignored) {
+                // ignore
+            }
+        }
+
+        static void resetRegistry() {
+            Object reg = cachedRegistry;
+            if (reg == null) {
+                return;
+            }
+            try {
+                Object it = reg.getClass().getMethod("iterator").invoke(reg);
+                Method hasNext = it.getClass().getMethod("hasNext");
+                Method next = it.getClass().getMethod("next");
+                List<Object> all = new ArrayList<>();
+                while (Boolean.TRUE.equals(hasNext.invoke(it))) {
+                    all.add(next.invoke(it));
+                }
+                for (Object npc : all) {
+                    despawnNpc(npc);
+                    destroyNpc(npc);
+                }
             } catch (ReflectiveOperationException ignored) {
                 // ignore
             }
@@ -2806,8 +2813,8 @@ public final class AstraFeature implements Feature {
                             .invoke(prop);
                     Object signature = prop.getClass().getMethod("getSignature")
                             .invoke(prop);
-                    if (texture instanceof String tex
-                            && signature instanceof String sig) {
+                    if (texture instanceof String tex && !tex.isBlank()
+                            && signature instanceof String sig && !sig.isBlank()) {
                         skinTrait.getClass()
                                 .getMethod("setSkinPersistent",
                                         String.class, String.class, String.class)
@@ -3005,23 +3012,68 @@ public final class AstraFeature implements Feature {
                     .invoke(null, team, entry, action);
         }
 
+        private static boolean hasRealScoreboardTeam(Player viewer, String entry) {
+            if (entry == null || entry.isEmpty()) {
+                return false;
+            }
+            org.bukkit.scoreboard.Scoreboard viewerBoard = viewer.getScoreboard();
+            if (viewerBoard != null && viewerBoard.getEntryTeam(entry) != null) {
+                return true;
+            }
+            org.bukkit.scoreboard.ScoreboardManager mgr = Bukkit.getScoreboardManager();
+            return mgr != null && mgr.getMainScoreboard().getEntryTeam(entry) != null;
+        }
+
+        private static Object resolveRealNmsTeam(Player viewer, String entry) {
+            if (entry == null || entry.isEmpty()) {
+                return null;
+            }
+            org.bukkit.scoreboard.Scoreboard sb = viewer.getScoreboard();
+            if (sb == null || sb.getEntryTeam(entry) == null) {
+                org.bukkit.scoreboard.ScoreboardManager mgr = Bukkit.getScoreboardManager();
+                if (mgr != null) {
+                    sb = mgr.getMainScoreboard();
+                }
+            }
+            if (sb == null || sb.getEntryTeam(entry) == null) {
+                return null;
+            }
+            try {
+                Object nmsBoard = sb.getClass().getMethod("getHandle").invoke(sb);
+                return nmsBoard.getClass()
+                        .getMethod("getPlayersTeam", String.class)
+                        .invoke(nmsBoard, entry);
+            } catch (ReflectiveOperationException ignored) {
+                return null;
+            }
+        }
+
         static void applyViewerGlow(Entity target, Player viewer) {
             String targetUuid = target.getUniqueId().toString();
             UUID viewerUuid = viewer.getUniqueId();
             try {
                 String entry = glowEntry(target);
-                Object team = ensureViewerGlowTeam(viewer);
-                if (!Boolean.TRUE.equals(
-                        Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
-                    sendViewerGlowTeam(viewer);
-                }
-                if (Boolean.TRUE.equals(
-                        Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
-                    String memKey = "-AstraGlowMembership::" + viewerUuid
-                            + "::" + targetUuid;
-                    if (!Boolean.TRUE.equals(Vars.getTemp(memKey))) {
-                        sendPacket(viewer, buildMembershipPacket(team, entry, "ADD"));
-                        Vars.setTemp(memKey, true);
+                // Never steal a player out of their real scoreboard team (e.g. a
+                // clan/teams plugin team) via a raw AGV team packet: doing so
+                // desyncs the client's Scoreboard from ServerScoreboard and causes
+                // MC 1.21 clients to disconnect with "Player '...' is not on any
+                // team. Cannot remove from team '...'" when the real team updates.
+                boolean preserveRealTeam = (target instanceof Player)
+                        && hasRealScoreboardTeam(viewer, entry);
+                if (!preserveRealTeam) {
+                    Object team = ensureViewerGlowTeam(viewer);
+                    if (!Boolean.TRUE.equals(
+                            Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
+                        sendViewerGlowTeam(viewer);
+                    }
+                    if (Boolean.TRUE.equals(
+                            Vars.getTemp("-AstraGlowViewerTeamSent::" + viewerUuid))) {
+                        String memKey = "-AstraGlowMembership::" + viewerUuid
+                                + "::" + targetUuid;
+                        if (!Boolean.TRUE.equals(Vars.getTemp(memKey))) {
+                            sendPacket(viewer, buildMembershipPacket(team, entry, "ADD"));
+                            Vars.setTemp(memKey, true);
+                        }
                     }
                 }
                 sendPacket(viewer, buildGlowPacket(target, true));
@@ -3043,8 +3095,16 @@ public final class AstraFeature implements Feature {
                 if (team != null && teamSent
                         && Boolean.TRUE.equals(Vars.getTemp(memKey))) {
                     String entry = glowEntry(target);
-                    sendPacket(viewer,
-                            buildMembershipPacket(team, entry, "REMOVE"));
+                    Object realNmsTeam = resolveRealNmsTeam(viewer, entry);
+                    if (realNmsTeam != null) {
+                        // Restore real scoreboard team atomically via ADD (never
+                        // send REMOVE from AGV if the player moved to a real team).
+                        sendPacket(viewer,
+                                buildMembershipPacket(realNmsTeam, entry, "ADD"));
+                    } else if (!hasRealScoreboardTeam(viewer, entry)) {
+                        sendPacket(viewer,
+                                buildMembershipPacket(team, entry, "REMOVE"));
+                    }
                 }
                 Vars.deleteTemp(memKey);
                 sendPacket(viewer, buildGlowPacket(target, false));
