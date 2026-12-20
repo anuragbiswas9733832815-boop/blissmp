@@ -482,12 +482,10 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             case "info": {
                 send(sender, "<##FFD773>🔮 &f&lBliss Info Menu");
                 send(sender, "<##FFD773>🔮 &f&lVersion: <##B8FFFB>1.21.11");
-                send(sender, "<##FFD773>🔮 &f&lAuthor: <##B8FFFB>Syntax Studios and Smp Remakers");
-                send(sender, "<##FFD773>🔮 &f&lDiscord: <##B8FFFB>discord.gg/syntaxstudios");
-                send(sender, "<##FFD773>🔮 &f&lImportant Info: <##B8FFFB>Smp Remakers &7Closed "
-                        + "<##B8FFFB>continued by EvokerCord");
-                send(sender, "<##FFD773>🔮 &f&lInfo: <##B8FFFB>Initial Version by:Hyperdondon , "
-                        + "BountyBear, Targent , Axolotl , Suprr");
+                send(sender, "<##FFD773>🔮 &f&lAuthor: <##B8FFFB>ShadowGamerIND");
+                send(sender, "<##FFD773>🔮 &f&lDiscord: <##B8FFFB>discord.gg");
+                send(sender, "<##FFD773>🔮 &f&lImportant Info: <##B8FFFB>This Is A Private Plugin Sharing This In Result Ban");
+                send(sender, "<##FFD773>🔮 &f&lInfo: <##B8FFFB>Initial Version by: ShadowGamerIND");
                 return true;
             }
             case "spawn-disable": {
