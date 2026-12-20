@@ -47,7 +47,7 @@ on left click:
 					set slot 16 of player's current inventory to {-tradegui::astra2::14}
 					set slot 17 of player's current inventory to {-tradegui::puff2::02}
 
-				#Coded by HyperDondon
+				#Coded by ShadowGamerIND
 				if getGem(loop-item) is "speed":
 					remove "speed" from {gemnames::%player's uuid%::*}
 					loop 27 times:
@@ -140,7 +140,7 @@ on left click:
 			
 
 #Set a list of gemnames as strings and remove names from list as clicked
-#done by hyperdondonreal on discord
+#done by shadowgamerz__ on discord
 function TradeGUIChance(p: player):
 	set {_numgemleft} to size of {gemnames::%{_p}'s uuid%::*}
 	set {-numgemchance::%{_p}'s uuid%} to floor(100 / {_numgemleft})

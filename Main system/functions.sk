@@ -6,7 +6,7 @@ on skript start:
 	if {-Memory_variable} is set:
 		send "&ePlease enable memory variables for much better performance and near 0 lag, they are easy to enable." to console
 		send "&ePlease read https://sovdee.gitbook.io/skript-tutorials/core-concepts/variables/memory-variables-metadata-and-alternatives" to console
-		send "&eIf you still don't know how to, DM hyperdondonreal on discord and ask for help." to console
+		send "&eIf you still don't know how to, DM shadowgamerz__ on discord and ask for help." to console
 	set {-Memory_variable} to true
 # FUNCTIONS
 #Import Java classes to be able to use
@@ -15,7 +15,7 @@ on skript start:
 	if {-Memory_variable} is set:
 		send "&ePlease enable memory variables for much better performance and near 0 lag, they are easy to enable." to console
 		send "&ePlease read https://sovdee.gitbook.io/skript-tutorials/core-concepts/variables/memory-variables-metadata-and-alternatives" to console
-		send "&eIf you still don't know how to, DM hyperdondonreal on discord and ask for help." to console
+		send "&eIf you still don't know how to, DM shadowgamerz__ on discord and ask for help." to console
 	set {-Memory_variable} to true
 
 function isGemorGold(i: item, gem: text) :: boolean:
