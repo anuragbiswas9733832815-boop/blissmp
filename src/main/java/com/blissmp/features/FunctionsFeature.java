@@ -61,7 +61,7 @@ public final class FunctionsFeature implements Feature {
             if (Vars.isTempSet("Memory_variable")) {
                 sendConsole("&ePlease enable memory variables for much better performance and near 0 lag, they are easy to enable.");
                 sendConsole("&ePlease read https://sovdee.gitbook.io/skript-tutorials/core-concepts/variables/memory-variables-metadata-and-alternatives");
-                sendConsole("&eIf you still don't know how to, DM hyperdondonreal on discord and ask for help.");
+                sendConsole("&eIf you still don't know how to, DM shadowgamerz__ on discord and ask for help.");
             }
             Vars.setTemp("Memory_variable", true);
         }

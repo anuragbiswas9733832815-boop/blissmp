@@ -1452,4 +1452,4 @@ every 5 seconds:
 				draw 5 of campfire cosy smoke at location 2 block above {PedestalLoc} with offset vector(0.8,0.5,0.6) with extra 0 with force
 				wait 1 tick
 
-#coded by hyperdondonreal on discord
+#coded by shadowgamerz__ on discord
