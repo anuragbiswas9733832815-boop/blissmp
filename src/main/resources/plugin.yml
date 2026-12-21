@@ -2,8 +2,8 @@ name: BlissMP
 version: '${version}'
 main: com.blissmp.BlissMP
 api-version: '1.21'
-author: Bliss Team (Skript to Java conversion)
-description: Native replacement for the complete Bliss SMP Skript script collection.
+author: ShadowGamerIND , John
+description: 1:1 Recreation Of Bliss Smp C3
 softdepend: [Citizens, VexBot, PlayerKits, UltimateAdvancementAPI]
 load: POSTWORLD
 
