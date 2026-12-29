@@ -150,6 +150,7 @@ public final class GemVowFeature implements Feature, Listener {
             switch (ability) {
                 case "burst" -> FluxFeature.castVowBurst(player);
                 case "overdrive" -> FluxFeature.castVowOverdrive(player, target);
+                case "ground" -> FluxFeature.castVowGround(player, target);
                 case "charge" -> FluxFeature.toggleVowCharging(player);
                 case "watts" -> FluxFeature.openVowWattDeposit(player);
                 default -> { return false; }

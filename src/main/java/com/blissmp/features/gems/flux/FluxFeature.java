@@ -445,6 +445,56 @@ public final class FluxFeature implements Feature {
         step[0].run();
     }
 
+    /** Protection-conscious Ground: one target, no inventory shuffle or area stun. */
+    public static void castVowGround(Player caster, Entity target) {
+        if (!(target instanceof LivingEntity victim) || target.equals(caster)
+                || target.isDead() || !target.isValid() || target.getWorld() != caster.getWorld()
+                || (!(target instanceof Player) && Boolean.FALSE.equals(Vars.getTemp("-Options::FluxGroundForNonPlayers")))) {
+            Text.send(caster, "&cLook at a valid living target or bind Ground to a hit.");
+            return;
+        }
+        if (isTrusted(caster, target)) {
+            Text.send(caster, "&cYou cannot cast Ground on allies.");
+            return;
+        }
+        String uuid = caster.getUniqueId().toString();
+        String cooldown = "EnergyBeam::" + uuid;
+        if (!Bliss.canUsePower(cooldown)) {
+            Text.send(caster, "<#03eaff>🔮 &cGround is on cooldown for " + Bliss.getActionBarCooldown(cooldown));
+            return;
+        }
+        String chargeKey = "fluxKinetic::" + uuid;
+        double charge = VowGroundRules.charge(Vars.getDouble(chargeKey, 0.0));
+        if (charge <= 0) {
+            Text.send(caster, "&cGround requires stored kinetic charge.");
+            return;
+        }
+        Bliss.blissSetCooldown(cooldown, VowGroundRules.COOLDOWN_MS, caster);
+        Text.send(caster, "<#03eaff>🔮 You used Ground (single target).");
+        later(5L, () -> {
+            if (!caster.isOnline() || caster.isDead() || !victim.isValid() || victim.isDead()
+                    || caster.getWorld() != victim.getWorld() || isTrusted(caster, victim)
+                    || !FluxVowRules.active(Vars.getString("vow::of::" + uuid, ""), Bliss.isDisabled(caster))) return;
+            double current = Vars.getDouble(chargeKey, 0.0);
+            if (!VowGroundRules.canReserve(current, charge)) {
+                Text.send(caster, "&cGround was interrupted because its kinetic charge changed.");
+                return;
+            }
+            // Reserve only the captured charge, preserving energy gained during the delay.
+            Vars.set(chargeKey, current - charge);
+            double before = victim.getHealth() + victim.getAbsorptionAmount();
+            victim.damage(VowGroundRules.damage(charge, victim.getHealth()), caster);
+            boolean damaged = victim.isDead() || victim.getHealth() + victim.getAbsorptionAmount() < before;
+            if (!damaged) {
+                double balance = Vars.getDouble(chargeKey, 0.0);
+                if (Double.isFinite(balance)) Vars.set(chargeKey, balance + charge);
+                return;
+            }
+            fluxGroundPulse(victim.getLocation(), VowGroundRules.radius(charge));
+            if (victim.isValid() && !victim.isDead()) stun(victim, 4.0);
+        });
+    }
+
     /** Vow Overdrive: ally Flow without a target; isolated enemy links with one. */
     public static void castVowOverdrive(Player caster, Entity target) {
         boolean targeted = target != null && !target.equals(caster);
