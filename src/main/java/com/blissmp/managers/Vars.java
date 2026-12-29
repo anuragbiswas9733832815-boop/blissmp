@@ -208,6 +208,16 @@ public final class Vars {
         return children != null && !children.isEmpty();
     }
 
+    /** Rare administrative scan for a value under a temporary subtree. */
+    public static boolean hasTempDescendantValue(String prefix, Object value) {
+        String normalized = normTemp(prefix);
+        if (normalized.isEmpty() || value == null) return false;
+        for (Map.Entry<String, Object> entry : temporary.entrySet()) {
+            if (entry.getKey().startsWith(normalized) && value.equals(entry.getValue())) return true;
+        }
+        return false;
+    }
+
     public static boolean isTempSet(String path) {
         String key = normTemp(path);
         if (isListKey(key)) {

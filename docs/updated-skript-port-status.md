@@ -134,7 +134,13 @@ features remain active unless explicitly changed below.
   provides operator controls; `stop`/`end` cancels all Gold ritual and assembly
   sessions, including from console. Unlike the source's admin test commands,
   `start` still requires actual inventory ingredients and `drop` requires seven
-  available dropped fragments; neither is a free test animation. Right-clicking a core with seven distinct fragments and
+  available dropped fragments; neither is a free test animation. `/restoregem
+  <username>` restores or queues this Java plugin's tracked stolen-item snapshots
+  for that victim, retaining item metadata and energy rather than applying the
+  source's energy penalty; records with missing items or colliding pending
+  returns are left untouched. It does not import Skript-only temporary harvest
+  state and is subject to the existing asynchronous persistence limitations.
+  Right-clicking a core with seven distinct fragments and
   a standard gem starts the wheel; right-click again nearby to lodge the core and
   begin a simplified 31-second creation sequence. Seven fragment displays orbit
   a Gold frame and fly into it in source impact order, changing the frame models

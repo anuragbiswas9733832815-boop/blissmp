@@ -150,6 +150,7 @@ public final class GoldGemFeature implements Feature {
         commands.register(mugmSwitchHandler(), "mugmswitch");
         commands.register(goldGuiHandler(), "goldgemgui");
         commands.register(goldHarvestHandler(), "goldharvest");
+        commands.register(restoreGemHandler(), "restoregem", "goldgem_ritual:restoregem");
         commands.register(testSkyHandler(), "testsky");
 
         // every3 seconds — passive buffs from harvested fragments
@@ -909,6 +910,87 @@ public final class GoldGemFeature implements Feature {
             }
         }
         return count;
+    }
+
+    private record VictimRestoreResult(int restored, int skipped) { }
+
+    /** Restores only tracked Java snapshots for one victim; ambiguous/colliding records remain untouched. */
+    private static VictimRestoreResult restoreStolenGemsForVictim(UUID victimUuid) {
+        String victimKey = victimUuid.toString();
+        List<Object> harvesters = Vars.getList("GoldHarvestersWithStolen::*");
+        if (harvesters == null || harvesters.isEmpty()) return new VictimRestoreResult(0, 0);
+        List<Object> remainingHarvesters = new ArrayList<>(harvesters);
+        int restored = 0, skipped = 0;
+        for (Object rawHarvester : new ArrayList<>(harvesters)) {
+            String hKey = String.valueOf(rawHarvester);
+            try { UUID.fromString(hKey); } catch (IllegalArgumentException ex) { continue; }
+            String indexKey = "GoldStolenIndex::" + hKey + "::*";
+            List<Object> entries = Vars.getList(indexKey);
+            if (entries == null || entries.isEmpty()) continue;
+            List<Object> remaining = new ArrayList<>(entries);
+            boolean handled = false;
+            for (Object rawEntry : new ArrayList<>(entries)) {
+                String fragment = GoldRestoreRules.fragment(rawEntry, victimUuid);
+                if (fragment == null) continue;
+                String itemKey = "GoldStolenItem::" + hKey + "::" + victimKey + "::" + fragment;
+                ItemStack item = Vars.getItem(itemKey);
+                if (item == null || item.getType().isAir()) { skipped++; continue; }
+                Player player = Bukkit.getPlayer(victimUuid);
+                if (player != null && player.isOnline() && !player.isDead() && player.getInventory().firstEmpty() >= 0) {
+                    deliverReturnedGem(player, item, fragment, null);
+                } else {
+                    // The existing pending-return store is keyed by fragment; do not overwrite one.
+                    String pendingKey = "GoldPendingReturnItem::" + victimKey + "::" + fragment;
+                    if (Vars.isSet(pendingKey)) { skipped++; continue; }
+                    queuePendingReturnedGem(victimUuid, fragment, item);
+                }
+                Vars.delete(itemKey);
+                remaining.remove(rawEntry);
+                restored++;
+                handled = true;
+            }
+            if (!handled) continue;
+            if (remaining.isEmpty()) {
+                Vars.delete(indexKey);
+                remainingHarvesters.removeIf(value -> hKey.equals(String.valueOf(value)));
+            } else Vars.set(indexKey, remaining);
+            boolean stillHeldByHarvester = remaining.stream().anyMatch(entry -> GoldRestoreRules.fragment(entry, victimUuid) != null);
+            if (!stillHeldByHarvester) {
+                String lockKey = "-GoldLockedBy::" + hKey + "::*";
+                List<Object> locked = Vars.getTempList(lockKey);
+                if (locked != null) {
+                    List<Object> copy = new ArrayList<>(locked);
+                    copy.removeIf(value -> victimKey.equals(String.valueOf(value)));
+                    if (copy.isEmpty()) Vars.deleteTemp(lockKey); else Vars.setTemp(lockKey, copy);
+                }
+            }
+        }
+        if (remainingHarvesters.isEmpty()) Vars.delete("GoldHarvestersWithStolen::*");
+        else Vars.set("GoldHarvestersWithStolen::*", remainingHarvesters);
+        if (restored > 0 && !Vars.hasTempDescendantValue("-GoldLockedBy::", victimKey))
+            Vars.deleteTemp("-GoldLocked::" + victimKey);
+        return new VictimRestoreResult(restored, skipped);
+    }
+
+    private CommandManager.CommandHandler restoreGemHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override public boolean execute(CommandSender sender, String label, String[] args) {
+                if (!sender.hasPermission("ritual.admin")) { Text.send(sender, "&cYou do not have permission."); return true; }
+                if (args.length != 1) { Text.send(sender, "&cUsage: /" + label + " <username>"); return true; }
+                OfflinePlayer target = Bukkit.getPlayerExact(args[0]);
+                if (target == null) target = Bukkit.getOfflinePlayerIfCached(args[0]);
+                if (target == null) { Text.send(sender, "&cPlayer not found in the server cache."); return true; }
+                VictimRestoreResult result = restoreStolenGemsForVictim(target.getUniqueId());
+                if (result.restored() == 0) Text.send(sender, "&eNo tracked stolen gem was restored for " + args[0] + ".");
+                else Text.send(sender, "&aRestored or queued " + result.restored() + " tracked gem(s) for " + args[0] + ".");
+                if (result.skipped() > 0) Text.send(sender, "&c" + result.skipped() + " record(s) were left untouched (missing item or pending-return collision).");
+                return true;
+            }
+            @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
+                return sender.hasPermission("ritual.admin") && args.length == 1
+                        ? CommandManager.filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args[0]) : List.of();
+            }
+        };
     }
 
     /** Returns stolen gems held by ALL harvesters across the server. */

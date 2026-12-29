@@ -144,6 +144,10 @@ commands:
     description: Give Gold ritual wire fragments.
     usage: /wirefragments [1-7|all]
     permission: ritual.admin
+  restoregem:
+    description: Restore tracked stolen Gold-harvest gems for a victim.
+    usage: /restoregem <username>
+    permission: ritual.admin
   goldritual:
     description: Administer Gold creation rituals.
     usage: /goldritual <start|drop|dropstop|stop|end|status>
