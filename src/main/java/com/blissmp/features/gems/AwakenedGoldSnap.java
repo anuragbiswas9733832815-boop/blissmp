@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Entity;
 import org.bukkit.command.CommandSender;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -132,7 +133,7 @@ final class AwakenedGoldSnap implements Listener {
         if (event.getHand() != EquipmentSlot.HAND) return;
         if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         // Bukkit can pre-cancel air interactions when vanilla predicts no action.
-        if (event.isCancelled() && event.getAction() == Action.RIGHT_CLICK_BLOCK) return;
+        if (event.useInteractedBlock() == Event.Result.DENY && event.getAction() == Action.RIGHT_CLICK_BLOCK) return;
         Player caster = event.getPlayer();
         ItemStack item = heldAwakened(caster);
         if (item == null) return;
