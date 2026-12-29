@@ -1404,7 +1404,7 @@ public final class GoldGemFeature implements Feature {
         if (!Bliss.isAwakenedGoldGem(existing)) return;
         String key = "agg::set::" + player.getUniqueId();
         int current = Vars.getInt(key, 1);
-        String harvested = Bliss.goldGemField(existing, "agh");
+        String harvested = Bliss.awakenedGoldHarvests(existing);
         String selected = Bliss.goldGemField(existing, "selected");
         String target = args.length == 0
                 ? AwakenedGoldRules.nextSelection(harvested, selected, current)

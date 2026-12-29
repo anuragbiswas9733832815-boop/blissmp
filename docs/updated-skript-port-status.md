@@ -146,7 +146,10 @@ The reference scripts include a hard-coded Discord invitation and teleport
 coordinates, and outdated contact/attribution text. Do not silently import them
 without resolving server-specific settings and prior branding changes.
 
-- Awakened Gold: recognized by its updated crystal model or Awakened lore; carrying
+- Awakened Gold: recognized by its updated crystal model, Awakened lore or the
+  source ritual's `bliss:awakened_gold_gem` byte marker on prismarine crystals.
+  Marked original-ritual rewards without `agh:` reuse their `harvested:` field;
+  an explicit `agh:` field takes precedence, even when empty. Carrying
   one grants the source's +20 max-health modifier, removed when no longer carried
   or when the feature is disabled. Ordinary Gold selection and death reset skip
   awakened items to avoid rebuilding them as ordinary Gold. This is only a partial

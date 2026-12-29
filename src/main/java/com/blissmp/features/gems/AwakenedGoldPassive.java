@@ -55,13 +55,13 @@ final class AwakenedGoldPassive implements Listener {
     static boolean hasFragment(Player player, String gem) {
         if (Bliss.goldGemOf(player) != null) return false;
         ItemStack item = awakenedOf(player);
-        return item != null && AwakenedGoldRules.harvests(Bliss.goldGemField(item, "agh")).contains(gem);
+        return item != null && AwakenedGoldRules.harvests(Bliss.awakenedGoldHarvests(item)).contains(gem);
     }
 
     private static void applyFragmentBuffs(Player player) {
         ItemStack item = awakenedOf(player);
         if (item == null || Bliss.goldGemOf(player) != null) return;
-        Set<String> gems = AwakenedGoldRules.harvests(Bliss.goldGemField(item, "agh"));
+        Set<String> gems = AwakenedGoldRules.harvests(Bliss.awakenedGoldHarvests(item));
         if (gems.contains("fire")) buff(player, PotionEffectType.FIRE_RESISTANCE, 0);
         if (gems.contains("speed")) buff(player, PotionEffectType.SPEED, 0);
         if (gems.contains("strength")) buff(player, PotionEffectType.STRENGTH, 0);

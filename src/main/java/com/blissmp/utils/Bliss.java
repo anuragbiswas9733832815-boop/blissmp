@@ -7,6 +7,8 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.Sound;
 import org.bukkit.command.CommandSender;
 import org.bukkit.enchantments.Enchantment;
@@ -38,6 +40,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * {@link #IFRAME_TICKS}).
  */
 public final class Bliss {
+
+    private static final NamespacedKey AWAKENED_GOLD_MARKER = new NamespacedKey("bliss", "awakened_gold_gem");
 
     /** Skript option {@code armor_dura_mult: 4}. */
     public static final int ARMOR_DURA_MULT = 4;
@@ -463,8 +467,22 @@ public final class Bliss {
         if (item == null || item.getType() != Material.PRISMARINE_CRYSTALS || !item.hasItemMeta()) return false;
         ItemMeta meta = item.getItemMeta();
         List<Component> lore = meta.lore();
-        return AwakenedGoldIdentity.matches(true, getCustomModelData(meta),
-                lore == null ? null : lore.stream().map(line -> line == null ? "" : Text.plain(line)).toList());
+        return AwakenedGoldIdentity.matches(true, getCustomModelData(meta), plainLore(lore), hasAwakeningMarker(meta));
+    }
+
+    private static boolean hasAwakeningMarker(ItemMeta meta) {
+        return Byte.valueOf((byte) 1).equals(meta.getPersistentDataContainer().get(AWAKENED_GOLD_MARKER, PersistentDataType.BYTE));
+    }
+
+    private static List<String> plainLore(List<Component> lore) {
+        return lore == null ? null : lore.stream().map(line -> line == null ? "" : Text.plain(line)).toList();
+    }
+
+    /** Read original ritual rewards without changing their item metadata. */
+    public static String awakenedGoldHarvests(ItemStack item) {
+        if (!isAwakenedGoldGem(item)) return "";
+        ItemMeta meta = item.getItemMeta();
+        return AwakenedGoldIdentity.harvests(plainLore(meta.lore()), hasAwakeningMarker(meta));
     }
 
     /** First ordinary Gold Gem; Awakened Gold has its own separate mechanics. */
@@ -556,7 +574,7 @@ public final class Bliss {
         }
         if (isAwakenedGoldGem(item)) {
             String selected = goldGemFieldMeta(meta, "selected");
-            String harvested = goldGemFieldMeta(meta, "agh");
+            String harvested = awakenedGoldHarvests(item);
             return selected.equals(gem) && java.util.Arrays.asList(harvested.split(",")).contains(gem);
         }
         return isGoldMeta(meta) && goldGemFieldMeta(meta, "selected").equals(gem);
