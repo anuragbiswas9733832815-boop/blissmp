@@ -1,0 +1,294 @@
+function wispBasis(y: number, pi: number) :: numbers:
+    set {_rx} to 0 - cos({_y})
+    set {_rz} to 0 - sin({_y})
+    set {_ux} to 0 - (sin({_y}) * sin({_pi}))
+    set {_uy} to cos({_pi})
+    set {_uz} to cos({_y}) * sin({_pi})
+    set {_fx} to 0 - (sin({_y}) * cos({_pi}))
+    set {_fy} to 0 - sin({_pi})
+    set {_fz} to cos({_y}) * cos({_pi})
+    return {_rx}, 0, {_rz}, {_ux}, {_uy}, {_uz}, {_fx}, {_fy} and {_fz}
+
+function wispPoint(l: location, b: numbers, r: number, u: number, f: number) :: location:
+    set {_x} to (x-coordinate of {_l}) + ({_b::1} * {_r}) + ({_b::4} * {_u}) + ({_b::7} * {_f})
+    set {_y} to (y-coordinate of {_l}) + ({_b::2} * {_r}) + ({_b::5} * {_u}) + ({_b::8} * {_f})
+    set {_z} to (z-coordinate of {_l}) + ({_b::3} * {_r}) + ({_b::6} * {_u}) + ({_b::9} * {_f})
+    return location({_x}, {_y}, {_z}, world of {_l})
+
+function wispDir(b: numbers, r: number, u: number, f: number) :: vector:
+    set {_x} to ({_b::1} * {_r}) + ({_b::4} * {_u}) + ({_b::7} * {_f})
+    set {_y} to ({_b::2} * {_r}) + ({_b::5} * {_u}) + ({_b::8} * {_f})
+    set {_z} to ({_b::3} * {_r}) + ({_b::6} * {_u}) + ({_b::9} * {_f})
+    return vector({_x}, {_y}, {_z})
+
+function manifestationSculk(b: numbers, t: number, l: location, len: number, v: players):
+    loop 8 times:
+        set {_a} to {_t} + (loop-number * 45)
+        set {_d} to wispDir({_b::*}, cos({_a}) * {_len}, sin({_a}) * {_len}, -0.15 * {_len})
+        draw 0 of sculk_soul at {_l} with delta {_d} with extra 0.055 with force for {_v::*}
+
+function manifestationEndRod(b: numbers, t: number, l: location, v: players):
+    loop 6 times:
+        set {_ea} to {_t} + (loop-number * 60)
+        set {_d1} to wispDir({_b::*}, cos({_ea}), sin({_ea}), -0.1)
+        draw 0 of end_rod at {_l} with delta {_d1} with extra 0.145 with force for {_v::*}
+        set {_eca} to (360 - {_t}) + 30 + (loop-number * 60)
+        set {_d2} to wispDir({_b::*}, cos({_eca}), sin({_eca}), -0.1)
+        draw 0 of end_rod at {_l} with delta {_d2} with extra 0.145 with force for {_v::*}
+
+function manifestationSparks(b: numbers, t: number, l: location, v: players):
+    loop 3 times:
+        set {_ha} to ({_t} * 1.5) + (loop-number * 120)
+        set {_c} to cos({_ha})
+        set {_s} to sin({_ha})
+        set {_wob} to sin({_ha} * 2) * 0.35
+        draw 1 of electric_spark at wispPoint({_l}, {_b::*}, {_c} * 2.2, {_wob}, {_s} * 2.2) with extra 0 with force for {_v::*}
+        draw 1 of electric_spark at wispPoint({_l}, {_b::*}, {_c} * 2.2, 0 - {_wob}, {_s} * 2.2) with extra 0 with force for {_v::*}
+
+
+
+function manifestationProphet(b: numbers, t: number, l: location, sl: number, v: players):
+    manifestationSculk({_b::*}, {_t}, {_l}, {_sl}, {_v::*})
+    set {_n} to 0
+    loop 7 times:
+        set {_ea} to {_t} + ({_n} * 51.43)
+        set {_d1} to wispDir({_b::*}, cos({_ea}), sin({_ea}), -0.08)
+        draw 0 of end_rod at {_l} with delta {_d1} with extra 0.13 with force for {_v::*}
+        set {_eca} to (360 - {_t}) + 25.7 + ({_n} * 51.43)
+        set {_d2} to wispDir({_b::*}, cos({_eca}), sin({_eca}), -0.08)
+        draw 0 of end_rod at {_l} with delta {_d2} with extra 0.13 with force for {_v::*}
+        add 1 to {_n}
+    if mod({_t}, 2) is 0:
+        manifestationSparks({_b::*}, {_t}, {_l}, {_v::*})
+
+function manifestation(p: player):
+    set {_t} to 0
+    set {_sway} to 0
+    set {_lastYaw} to yaw of {_p}
+    add 1 to {-wisp::run}
+    set {_id} to {-wisp::run}
+    while "%{manifestation}%" is "%{_p}'s uuid%":
+        wait 1 tick
+        if {-wisp::run} is not {_id}:
+            stop
+        if {_p} is offline:
+            stop
+        set {-wisp::beat} to now
+        add 3 to {_t}
+        if {_t} >= 360:
+            subtract 360 from {_t}
+        if {_p} is dead:
+            continue
+        set {_viewers::*} to all players within 20 blocks of {_p}
+        if {_viewers::*} is not set:
+            continue
+
+        set {_h} to 1.35
+        if {_p} is sneaking:
+            set {_h} to 1.1
+        if {_p} is gliding:
+            set {_h} to 0.4
+        if {_p} is swimming:
+            set {_h} to 0.4
+
+        set {_yaw} to yaw of {_p}
+        set {_dy} to {_yaw} - {_lastYaw}
+        if {_dy} > 180:
+            subtract 360 from {_dy}
+        if {_dy} < -180:
+            add 360 to {_dy}
+        set {_lastYaw} to {_yaw}
+        set {_sway} to ({_sway} * 0.8) + ({_dy} * 1.2)
+        set {_sway} to min(max({_sway}, -40), 40)
+        set {_mode2} to {manifestation::mode} ? "prophet"
+        set {_pt} to min(max((pitch of {_p}) * 1.4, -89), 89)
+        set {_b::*} to wispBasis({_yaw} + {_sway}, {_pt})
+        set {_bd} to 0.3
+        if {_mode2} is "prophet":
+            set {_bd} to 0.55
+        set {_back} to location((x-coordinate of {_p}) + (sin({_yaw}) * {_bd}), (y-coordinate of {_p}) + {_h}, (z-coordinate of {_p}) - (cos({_yaw}) * {_bd}), world of {_p})
+
+        set {_sl} to {manifestation::sculklen} ? 2.4
+        set {_mode} to {manifestation::mode} ? "prophet"
+
+        if {_mode} is "prophet":
+            manifestationProphet({_b::*}, {_t}, {_back}, {_sl}, {_viewers::*})
+        if {_mode} is "manifestation":
+            manifestationSculk({_b::*}, {_t}, {_back}, {_sl}, {_viewers::*})
+        if {_mode} is "balance":
+            manifestationEndRod({_b::*}, {_t}, {_back}, {_viewers::*})
+
+command /prophet [<player>]:
+    permission: op
+    trigger:
+        if arg-1 is set:
+            set {_target} to arg-1
+        else if sender is a player:
+            set {_target} to player
+        else:
+            send "&cUsage: /prophet <player>"
+            stop
+
+        if {manifestation} is {_target}'s uuid:
+            delete {manifestation}
+            send "&cDisabled Manifestation for &e%{_target}%&c."
+        else:
+            set {manifestation} to {_target}'s uuid
+            send "&aEnabled Manifestation for &e%{_target}%&a."
+            wispTitle({_target})
+            manifestation({_target})
+
+command /delprophet:
+    permission: op
+    trigger:
+        if {manifestation} is set:
+            delete {manifestation}
+            send "&cManifestation disabled."
+        else:
+            send "&eNo manifestation is currently active."
+
+function wispSet(mode: text, t: player) :: text:
+    set {_mode} to {_mode} in lowercase
+    set {_ok} to false
+    if {_mode} is "balance":
+        set {_ok} to true
+    if {_mode} is "manifestation":
+        set {_ok} to true
+    if {_mode} is "prophet":
+        set {_ok} to true
+    if {_ok} is false:
+        return "&cUnknown mode. Use balance, manifestation or prophet."
+    set {manifestation::mode} to {_mode}
+    wispTitle({_t})
+    set {manifestation} to {_t}'s uuid
+    set {-wisp::start} to true
+    return "&aWisp set to &e%{_mode}%&a for &e%{_t}%&a."
+
+function wispStart(t: player):
+    if {-wisp::start} is true:
+        delete {-wisp::start}
+        manifestation({_t})
+
+function wispTitle(p: player):
+    set {_mode} to {manifestation::mode} ? "prophet"
+    if {_mode} is not "prophet":
+        stop
+    execute console command "title %name of {_p}% times 5 15 30"
+    execute console command "title %name of {_p}% title {text:"""",font:""bliss:overlay"",color:""white"",shadow_color:0}"
+    play sound "item.trident.thunder" with volume 1 and pitch 2 to {_p}
+    play sound "entity.allay.ambient_with_item" with volume 1 and pitch 1 to {_p}
+
+
+function wispOff() :: text:
+    if {manifestation} is not set:
+        return "&eNo wisp is active."
+    delete {manifestation}
+    return "&cWisp disabled."
+
+function wispLength(n: number) :: text:
+    if {_n} < 0.5:
+        return "&cLength must be at least 0.5."
+    if {_n} > 10:
+        return "&cLength can't be more than 10."
+    set {manifestation::sculklen} to {_n}
+    return "&aSculk arm length set to &e%{_n}%&a."
+
+command /wisp <text> [<text>] [<player>]:
+    permission: op
+    trigger:
+        if arg-1 is "off":
+            send wispOff()
+            stop
+        if arg-1 is "set":
+            if arg-2 is not set:
+                send "&cUsage: /wisp set <balance|manifestation|prophet> [player]"
+                stop
+            if arg-3 is set:
+                set {_target} to arg-3
+            else if sender is a player:
+                set {_target} to player
+            else:
+                send "&cUsage: /wisp set <balance|manifestation|prophet> <player>"
+                stop
+            send wispSet(arg-2, {_target})
+            wispStart({_target})
+            stop
+        send "&cUsage: /wisp set <balance|manifestation|prophet> [player] &7| &c/wisp off"
+
+on tab complete for "/wisp":
+    set tab completions for position 1 to "set" and "off"
+    if tab arg-1 is "set":
+        set tab completions for position 2 to "balance", "manifestation" and "prophet"
+        set tab completions for position 3 to all players
+
+command /manifestation <text> [<number>]:
+    permission: op
+    trigger:
+        if arg-1 is "reset":
+            delete {manifestation::sculklen}
+            send "&aSculk arm length reset."
+            stop
+        if arg-1 is "length":
+            if arg-2 is not set:
+                send "&cUsage: /manifestation length <number>"
+                stop
+            send wispLength(arg-2)
+            stop
+        send "&cUsage: /manifestation length <number> &7| &c/manifestation reset"
+
+on command:
+    if sender is a player:
+        if {manifestation} is player's uuid:
+            set {_cmd} to command in lowercase
+            replace all "minecraft:" with "" in {_cmd}
+            replace all "essentials:" with "" in {_cmd}
+            set {_isMsg} to false
+            if {_cmd} is "msg":
+                set {_isMsg} to true
+            if {_cmd} is "tell":
+                set {_isMsg} to true
+            if {_cmd} is "w":
+                set {_isMsg} to true
+            if {_cmd} is "whisper":
+                set {_isMsg} to true
+            if {_isMsg} is true:
+                set {_full} to full command
+                set {_parts::*} to {_full} split at " "
+                if size of {_parts::*} >= 3:
+                    set {_to} to {_parts::2} parsed as player
+                    if {_to} is set:
+                        if {_to} is online:
+                            set {_start} to (length of {_parts::1}) + (length of {_parts::2}) + 3
+                            if {_start} <= length of {_full}:
+                                cancel event
+                                set {_msg} to subtext of {_full} from characters {_start} to length of {_full}
+                                send "&7(to &f%{_to}%&7) &f%{_msg}%" to player
+                                Dialogue({_to}, {_msg}, 10 seconds)
+
+on join:
+    if "%{manifestation}%" is "%player's uuid%":
+        manifestation(player)
+
+on load:
+    wait 2 ticks
+    if {manifestation} is set:
+        loop all players:
+            if "%loop-player's uuid%" is "%{manifestation}%":
+                manifestation(loop-player)
+
+function Dialogue(p: player, message: text, delay: timespan, from: text = "#ffd400", to: text = "#fcfff7", style: text = ""):
+    set {_total} to length of {_message}
+
+    loop {_total} times:
+        set {_shown} to subtext of {_message} from characters 1 to loop-number
+
+        set {_mm} to "%{_style}%<gradient:%{_from}%:%{_to}%>%{_shown}%</gradient>"
+        send action bar (mini message from {_mm}) to {_p}
+
+
+        play sound "ui.button.click" with volume 0.35 and pitch 1.6 to {_p}
+
+        wait 1 ticks
+
+    wait {_delay}
+    send action bar "" to {_p}

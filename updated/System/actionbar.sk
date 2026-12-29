@@ -1,0 +1,875 @@
+function actionbarIsAuratusGem(i: item) :: boolean:
+	if {_i} is air:
+		return false
+	if isAuratus({_i}) is true:
+		return true
+	set {_name} to name of {_i}
+	if {_name} is not set:
+		return false
+
+	if {_name} contains "ᴀᴜʀᴀᴛᴜѕ ɢᴇᴍ":
+		return true
+	if {_name} contains "ᴀᴜʀᴀᴛᴜꜱ ɢᴇᴍ":
+		return true
+
+	set {_plainName} to uncolored {_name}
+	if {_plainName} contains "ᴀᴜʀᴀᴛᴜѕ ɢᴇᴍ":
+		return true
+	if {_plainName} contains "ᴀᴜʀᴀᴛᴜꜱ ɢᴇᴍ":
+		return true
+	return false
+
+function ActionBarAuratusColor(remainingTicks: number, maximumTicks: number) :: text:
+	if {_maximumTicks} <= 0:
+		return "<##25FF55>"
+	if {_remainingTicks} <= 0:
+		return "<##25FF55>"
+	if {_remainingTicks} > {_maximumTicks}:
+		set {_remainingTicks} to {_maximumTicks}
+	set {_progress} to ({_maximumTicks} - {_remainingTicks}) / {_maximumTicks}
+	if {_progress} < 0:
+		set {_progress} to 0
+	if {_progress} > 1:
+		set {_progress} to 1
+	set {_smooth} to {_progress} * {_progress} * {_progress} * ({_progress} * ({_progress} * 6 - 15) + 10)
+	set {_r} to round(255 - (218 * {_smooth}))
+	set {_g} to round(34 + (221 * {_smooth}))
+	set {_b} to round(34 + (51 * {_smooth}))
+	return "<##%hex code of rgb({_r}, {_g}, {_b})%>"
+
+function ActionBarAuratusCooldownColor(remainingTicks: number, maximumTicks: number) :: text:
+	if {_maximumTicks} <= 0:
+		return "<##25FF55>"
+	if {_remainingTicks} <= 0:
+		return "<##25FF55>"
+	if {_remainingTicks} > {_maximumTicks}:
+		set {_remainingTicks} to {_maximumTicks}
+	set {_elapsedTicks} to {_maximumTicks} - {_remainingTicks}
+	if {_elapsedTicks} < 0:
+		set {_elapsedTicks} to 0
+	set {_progress} to {_elapsedTicks} / {_maximumTicks}
+	if {_progress} < 0:
+		set {_progress} to 0
+	if {_progress} > 1:
+		set {_progress} to 1
+	# Auratus uses a steady tick-based gradient and stays just short of green until Ready.
+	set {_smooth} to {_progress} * 0.90
+	if {_smooth} > 0.90:
+		set {_smooth} to 0.90
+	set {_r} to round(255 - (218 * {_smooth}))
+	set {_g} to round(34 + (221 * {_smooth}))
+	set {_b} to round(34 + (51 * {_smooth}))
+	return "<##%hex code of rgb({_r}, {_g}, {_b})%>"
+
+function ActionBarHereticRechargeColor(remainingTicks: number, maximumTicks: number) :: text:
+	if {_maximumTicks} <= 0:
+		return "<##25FF55>"
+	if {_remainingTicks} <= 0:
+		return "<##25FF55>"
+	if {_remainingTicks} > {_maximumTicks}:
+		set {_remainingTicks} to {_maximumTicks}
+	set {_elapsedTicks} to {_maximumTicks} - {_remainingTicks}
+	if {_elapsedTicks} < 0:
+		set {_elapsedTicks} to 0
+	set {_cycle} to floor({_elapsedTicks} / 100)
+	set {_phaseTicks} to {_elapsedTicks} - ({_cycle} * 100)
+	set {_progress} to {_phaseTicks} / 100
+	# Start shifting immediately, but cap the color just short of green before each five-second reset.
+	set {_smooth} to {_progress} * 0.92
+	if {_smooth} > 0.92:
+		set {_smooth} to 0.92
+	set {_r} to round(255 - (218 * {_smooth}))
+	set {_g} to round(34 + (221 * {_smooth}))
+	set {_b} to round(34 + (51 * {_smooth}))
+	return "<##%hex code of rgb({_r}, {_g}, {_b})%>"
+
+function actionbarHereticCooldownColor(remainingSeconds: number, maximumSeconds: number) :: text:
+	return ActionBarAuratusColor({_remainingSeconds} * 20, {_maximumSeconds} * 20)
+
+function actionbarCooldownReset(p: player, key: number):
+	delete {MythicCooldownGradient::%{_p}'s uuid%::%{_key}%::*}
+
+
+function actionbarHereticSetDeadline(p: player, slot: number, seconds: number):
+	set {_expiry} to now
+	set {_expiry} to unix date of ((unix timestamp of now) + {_seconds})
+	set {ActionBarHereticExpiry::%{_p}'s uuid%::%{_slot}%} to {_expiry}
+
+function actionbarHereticGetTicks(p: player, slot: number, seconds: number) :: number:
+	set {_id} to {_p}'s uuid
+	set {_expiry} to {ActionBarHereticExpiry::%{_id}%::%{_slot}%}
+	set {_last} to {ActionBarHereticLastSec::%{_id}%::%{_slot}%}
+
+	if {_seconds} > 0:
+		if {_last} is not set:
+			actionbarHereticSetDeadline({_p}, {_slot}, {_seconds})
+			set {ActionBarHereticMaxSec::%{_id}%::%{_slot}%} to {_seconds}
+			set {_expiry} to {ActionBarHereticExpiry::%{_id}%::%{_slot}%}
+		else if {_seconds} > {_last}:
+			actionbarHereticSetDeadline({_p}, {_slot}, {_seconds})
+			set {ActionBarHereticMaxSec::%{_id}%::%{_slot}%} to {_seconds}
+			set {_expiry} to {ActionBarHereticExpiry::%{_id}%::%{_slot}%}
+		set {ActionBarHereticLastSec::%{_id}%::%{_slot}%} to {_seconds}
+	else:
+		if {_expiry} is not set:
+			delete {ActionBarHereticLastSec::%{_id}%::%{_slot}%}
+			delete {ActionBarHereticMaxSec::%{_id}%::%{_slot}%}
+			return 0
+
+	if {_expiry} is not set:
+		return 0
+	set {_ticks} to ticks of time until {_expiry}
+	if {_ticks} <= 0:
+		delete {ActionBarHereticExpiry::%{_id}%::%{_slot}%}
+		delete {ActionBarHereticLastSec::%{_id}%::%{_slot}%}
+		delete {ActionBarHereticMaxSec::%{_id}%::%{_slot}%}
+		return 0
+	return {_ticks}
+
+function actionbarHereticTimerText(p: player, slot: number, seconds: number, fallbackMaximum: number, rechargeColor: boolean) :: text:
+	set {_ticks} to actionbarHereticGetTicks({_p}, {_slot}, {_seconds})
+	if {_ticks} <= 0:
+		return "<##25FF55>Ready!"
+
+	set {_maximum} to {ActionBarHereticMaxSec::%{_p}'s uuid%::%{_slot}%}
+	if {_maximum} is not set:
+		set {_maximum} to {_fallbackMaximum}
+	if {_maximum} <= 0:
+		set {_maximum} to {_seconds}
+
+	set {_shownSeconds} to ceil({_ticks} / 20)
+	if {_shownSeconds} < 1:
+		set {_shownSeconds} to 1
+
+	set {_maxTicks} to {_maximum} * 20
+	if {_maxTicks} < 20:
+		set {_maxTicks} to 20
+	if {_rechargeColor} is true:
+		set {_color} to ActionBarHereticRechargeColor({_ticks}, {_maxTicks})
+	else:
+		set {_color} to ActionBarAuratusColor({_ticks}, {_maxTicks})
+
+	if {_shownSeconds} >= 60:
+		set {_minutes} to floor({_shownSeconds} / 60)
+		set {_secondsPart} to {_shownSeconds} - ({_minutes} * 60)
+		if {_secondsPart} is 0:
+			return "%{_color}%%{_minutes}%m"
+		return "%{_color}%%{_minutes}%m %{_secondsPart}%s"
+	return "%{_color}%%{_shownSeconds}%s"
+
+
+function HereticAction(p: player):
+	if getMythical({_p}'s held item) is not "heretic":
+		if getMythical({_p}'s offhand item) is not "heretic":
+			stop
+
+	set {_charges} to {HereticCharges::%{_p}%}
+	if {_charges} is not set:
+		set {_charges} to 2
+
+	if {_charges} >= 2:
+		set {_sawText} to "<##25FF55>Ready!"
+		delete {ActionBarHereticExpiry::%{_p}'s uuid%::1}
+		delete {ActionBarHereticLastSec::%{_p}'s uuid%::1}
+	else:
+		set {_sawSec} to {HereticSec1.%{_p}%}
+		if {_sawSec} is not set:
+			set {_sawSec} to 0
+		set {_sawText} to actionbarHereticTimerText({_p}, 1, {_sawSec}, 15, true)
+
+	set {_linkSec} to {HereticSec2.%{_p}%}
+	set {_linkMin} to {HereticMin2.%{_p}%}
+	if {_linkSec} is not set:
+		set {_linkSec} to 0
+	if {_linkMin} is not set:
+		set {_linkMin} to 0
+
+	if {HereticBloodLinkState::%uuid of {_p}%} is "active":
+		set {_linkText} to "&cActive..."
+	else if {HereticBloodLinkState::%uuid of {_p}%} is "linked":
+		set {_linkText} to "&4Blood linked"
+	else:
+		set {_linkTotal} to ({_linkMin} * 60) + {_linkSec}
+		if {_linkTotal} > 0:
+			set {_linkText} to actionbarHereticTimerText({_p}, 2, {_linkTotal}, {_linkTotal}, false)
+		else:
+			set {_linkText} to "<##25FF55>Ready!"
+
+	set {_fountainSec} to {HereticSec3.%{_p}%}
+	set {_fountainMin} to {HereticMin3.%{_p}%}
+	if {_fountainSec} is not set:
+		set {_fountainSec} to 0
+	if {_fountainMin} is not set:
+		set {_fountainMin} to 0
+	set {_fountainTotal} to ({_fountainMin} * 60) + {_fountainSec}
+
+	if {_fountainTotal} > 0:
+		set {_fountainText} to actionbarHereticTimerText({_p}, 3, {_fountainTotal}, {_fountainTotal}, false)
+	else if {HereticFountainPreCooldown::%{_p}%} is set:
+		set {_pre} to {HereticFountainPreCooldown::%{_p}%}
+		if {_pre} > 0:
+			set {_fountainText} to actionbarHereticTimerText({_p}, 4, {_pre}, 5, false)
+		else:
+			set {_fountainText} to "<##25FF55>Ready!"
+	else:
+		set {_fountainText} to "<##25FF55>Ready!"
+
+	set {ActionBarSent::%{_p}'s uuid%} to true
+	send action bar "󏿿󏿿󏿿󏿿󏿿󏿿󏿿󏿿%{_charges}% %{_sawText}% &f| &f%{_fountainText}% &f &f%{_linkText}%" to {_p}
+
+function NemAstraAction(p: player):
+	set {_uuid} to {_p}'s uuid
+	if {AstraNemGem::%{_uuid}%} is true:
+		if canUsePower("Drift::%{_uuid}%") is true:
+			set {_c} to "<##8C29DE>Ready!"
+		else:
+			set {_cs} to getCooldownSeconds("Drift::%{_uuid}%")
+			set {_cm} to getCooldownMinutes("Drift::%{_uuid}%")
+
+			if {_cm} > 0:
+				if {_cs} < 1:
+					set {_c} to "<##C7C7C7>%{_cm}%m"
+				else:
+					set {_c} to "<##C7C7C7>%{_cm}%m %{_cs}%s"
+
+			if {_cm} < 1:
+				if {_cs} > 0:
+					if {_cs} > 34:
+						set {_c} to "<##C7C7C7>Active..."
+					if {_cs} < 35:
+						set {_c} to "<##C7C7C7>%{_cs}%s"
+
+			if {_c} is not set:
+				set {_c} to "<##8C29DE>Ready!"
+
+		set {_fb} to getActionBarCooldown("Daggers::%{_uuid}%")
+		set {_cf} to getActionBarCooldown("Astral::%{_uuid}%")
+
+		replace all "&a" with "<##8C29DE>" in {_fb}
+		replace all "&a" with "<##8C29DE>" in {_cf}
+		replace all "&b" with "<##C7C7C7>" in {_fb}
+		replace all "&b" with "<##C7C7C7>" in {_cf}
+		replace all "&c" with "<##C7C7C7>" in {_fb}
+		replace all "&c" with "<##C7C7C7>" in {_cf}
+
+		if {-Daggers::%{_uuid}%} is true:
+			set {_fb} to "<##C7C7C7>Active..."
+
+		if {-AstralProjection::%{_uuid}%} is true:
+			set {_cf} to "<##C7C7C7>Active..."
+
+		if {-Unbounded::%{_uuid}%} is true:
+			set {_cf} to "<##C7C7C7>Active..."
+
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "&f🔪 %{_fb}%  <##A01FFF>🔮 %{_c}%  &f👻 %{_cf}%" to {_p}
+
+
+function AstraAction(itext: text, p: player):
+	if {_itext} is "held":
+		set {_i} to {_p}'s held item
+
+	if {_itext} is "offhand":
+		set {_i} to {_p}'s offhand item
+
+
+	if canUsePower("Drift::%uuid of {_p}%") is true:
+		set {_c} to "&aReady!"
+	else:
+		set {_cs} to getCooldownSeconds("Drift::%uuid of {_p}%")
+
+		set {_cm} to getCooldownMinutes("Drift::%uuid of {_p}%")
+
+		if {_cm} > 0:
+			if {_cs} < 1:
+				set {_c} to "&b%{_cm}%m"
+			else:
+				set {_c} to "&b%{_cm}%m %{_cs}%s"
+		if {_cm} < 1:
+			if {_cs} > 0:
+				if {_cs} > 30:
+					set {_c} to "&cActive..."
+				if {_cs} < 31:
+					set {_c} to "&b%{_cs}%s"
+
+		if {_c} is not set:
+			set {_c} to "&aReady!"
+
+	if {ActionBarTier::%uuid of {_p}%} is 2:
+		set {_fb} to getActionBarCooldown("Daggers::%uuid of {_p}%")
+
+		set {_cf} to getActionBarCooldown("Astral::%uuid of {_p}%")
+
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "&f🔪 %{_fb}%  <##A01FFF>🔮 %{_c}%  &f👻 %{_cf}%" to {_p}
+
+	else:
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "<##A01FFF>🔺 %{_c}%" to {_p}
+
+function FireAction(itext: text, p: player):
+	if {_itext} is "held":
+		set {_i} to {_p}'s held item
+
+	if {_itext} is "offhand":
+		set {_i} to {_p}'s offhand item
+
+
+	if canUsePower("Crisp::%uuid of {_p}%") is true:
+		set {_c} to "&aReady!"
+	else:
+		set {_cs} to getCooldownSeconds("Crisp::%uuid of {_p}%")
+
+		set {_cm} to getCooldownMinutes("Crisp::%uuid of {_p}%")
+
+		if {_cm} > 0:
+			if {_cs} < 1:
+				set {_c} to "&b%{_cm}%m"
+			else:
+				set {_c} to "&b%{_cm}%m %{_cs}%s"
+		if {_cm} < 1:
+			if {_cs} > 0:
+				if {_cs} > 30:
+					set {_c} to "&cActive..."
+				if {_cs} < 31:
+					set {_c} to "&b%{_cs}%s"
+
+		if {_c} is not set:
+			set {_c} to "&aReady!"
+
+	if {ActionBarTier::%uuid of {_p}%} is 2:
+		set {_fb} to getActionBarCooldown("Fireball::%uuid of {_p}%")
+
+		set {_cf} to getActionBarCooldown("Campfire::%uuid of {_p}%")
+
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "&f🧨 %{_fb}%  <##FE8120>🔮 %{_c}%  &f🥾 %{_cf}%" to {_p}
+
+	else:
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "<##FE8120>🔺 %{_c}%" to {_p}
+
+
+function BindingVowFireAction(itext: text, p: player):
+	if {_itext} is "held":
+		set {_i} to {_p}'s held item
+
+	if {_itext} is "offhand":
+		set {_i} to {_p}'s offhand item
+
+	set {_fb} to getActionBarCd("Fireball::%uuid of {_p}%")
+
+	set {ActionBarSent::%{_p}'s uuid%} to true
+	send action bar "&f🧨 %{_fb}%" to {_p}
+
+
+function LifeAction(itext: text, p: player):
+	if {_itext} is "held":
+		set {_i} to {_p}'s held item
+
+	if {_itext} is "offhand":
+		set {_i} to {_p}'s offhand item
+
+	if canUsePower("Vitality::%uuid of {_p}%") is true:
+		set {_v} to "&aReady!"
+	else:
+		set {_vs} to getCooldownSeconds("Vitality::%uuid of {_p}%")
+
+		set {_vm} to getCooldownMinutes("Vitality::%uuid of {_p}%")
+
+		if {_vm} < 1:
+			if {_vs} > 0:
+				if {_vs} > 30:
+					set {_v} to "&cActive..."
+				else:
+					set {_v} to "&b%{_vs}%s"
+
+		if {_v} is not set:
+			set {_v} to "&aReady!"
+
+	if {ActionBarTier::%uuid of {_p}%} is 2:
+
+		set {_lc} to getActionBarCooldown("LifeCircle::%uuid of {_p}%")
+
+		set {_hp} to getActionBarCooldown("HeartPrecinct::%uuid of {_p}%")
+		set {_hpM} to getCooldownMinutes("HeartPrecinct::%uuid of {_p}%")
+		if {_hpM} is 0:
+			set {_hpS} to getCooldownSeconds("HeartPrecinct::%uuid of {_p}%")
+			set {_hp} to "&b%{_hpS}%s"
+		else:
+			set {_hpS} to getCooldownSeconds("HeartPrecinct::%uuid of {_p}%")
+			set {_hp} to "&b%{_hpM}%m %{_hpS}%s"
+
+		if canUsePower("HeartPrecinct::%uuid of {_p}%") is false:
+			set {_lc} to {_hp}
+
+		set {_hl} to getActionBarCooldown("HeartLock::%uuid of {_p}%")
+
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "&f💘 %{_hl}%  <##FE04B4>🔮 %{_v}%  &f💖 %{_lc}%" to {_p}
+
+	else:
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "<##FE04B4>🔺 %{_v}%" to {_p}
+
+
+function StrengthAction(itext: text, p: player):
+	if {_itext} is "held":
+		set {_i} to {_p}'s held item
+
+	if {_itext} is "offhand":
+		set {_i} to {_p}'s offhand item
+
+
+	if {-StrengthBountyVictimOf::%uuid of {_p}%} is set:
+		set {_hunter} to {-StrengthBountyVictimOf::%uuid of {_p}%}
+		if {_hunter} is a player:
+			if distance between {_hunter} and {_p} is less than or equal to 100:
+				if {-StrengthBountyWatchedMessage::%uuid of {_p}%} is set:
+					set {ActionBarSent::%{_p}'s uuid%} to true
+					send action bar {-StrengthBountyWatchedMessage::%uuid of {_p}%} to {_p}
+					stop
+
+	if {StrengthBountyActive::%uuid of {_p}%} is true:
+		set {_target} to {-Tplayer::%uuid of {_p}%}
+		if {_target} is a player:
+			if distance between {_p} and {_target} is less than or equal to 100:
+				if {-StrengthBountyNearbyMessage::%uuid of {_p}%} is set:
+					set {ActionBarSent::%{_p}'s uuid%} to true
+					send action bar {-StrengthBountyNearbyMessage::%uuid of {_p}%} to {_p}
+					stop
+
+	set {_b} to getActionBarCooldown("Bounty::%uuid of {_p}%")
+	if {StrengthBountyActive::%uuid of {_p}%} is true:
+		set {_b} to "&cActive..."
+
+	if {ActionBarTier::%uuid of {_p}%} is 2:
+		set {_fr} to getActionBarCooldown("Frailer::%uuid of {_p}%")
+
+
+		set {_cs} to getActionBarCooldown("ChadStrength::%uuid of {_p}%")
+
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "&f🤺 %{_fr}%  <##F10303>🔮 %{_b}%  &f⚔ %{_cs}%" to {_p}
+
+	else:
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "<##F10303>🔺 %{_b}%" to {_p}
+
+
+function PuffAction(itext: text, p: player):
+	if {_itext} is "held":
+		set {_i} to {_p}'s held item
+
+	if {_itext} is "offhand":
+		set {_i} to {_p}'s offhand item
+
+	if canUsePower("DoubleJump::%uuid of {_p}%") is true:
+		set {_d} to "&aReady!"
+	else:
+		set {_ds} to getCooldownSeconds("DoubleJump::%uuid of {_p}%")
+
+		set {_dm} to getCooldownMinutes("DoubleJump::%uuid of {_p}%")
+
+		if {_dm} > 0:
+			if {_ds} < 1:
+				set {_d} to "&b%{_dm}%m"
+			else:
+				set {_d} to "&b%{_dm}%m %{_ds}%s"
+
+		if {_dm} < 1:
+			if {_ds} > 0:
+				if {_ds} > 5:
+					set {_d} to "&cActive..."
+				if {_ds} < 6:
+					set {_d} to "&b%{_ds}%s"
+
+		if {_d} is not set:
+			set {_d} to "&aReady!"
+
+
+	if {ActionBarTier::%uuid of {_p}%} is 2:
+
+		set {_bb} to getActionBarCooldown("BreezyBash::%uuid of {_p}%")
+
+		set {_dash} to getActionBarCooldown("Dash::%uuid of {_p}%")
+
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "&f☁ %{_bb}%  &f🔮 %{_d}%  &f⏫ %{_dash}%" to {_p}
+
+	else:
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "&f🔺 %{_d}%" to {_p}
+
+
+function FluxAction(itext: text, p: player):
+	if {_itext} is "held":
+		set {_i} to {_p}'s held item
+
+	if {_itext} is "offhand":
+		set {_i} to {_p}'s offhand item
+
+	if canUsePower("KineticBurst::%uuid of {_p}%") is true:
+		set {_k} to Format({damage::%{_p}'s uuid%})
+	else:
+		set {_k} to getActionBarCooldown("KineticBurst::%uuid of {_p}%")
+
+	if {ActionBarTier::%uuid of {_p}%} is 2:
+		set {_eb} to getActionBarCooldown("EnergyBeam::%uuid of {_p}%")
+
+		set {_kin} to getActionBarCooldown("KineticOverdrive::%uuid of {_p}%")
+
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "&f☄ %{_eb}% <##5ED7FF>🔮 &b%{_k}% <##5ED7FF>🔮 &b%Format({fluxKinetic::%{_p}'s uuid%})% &f🌀 %{_kin}%" to {_p}
+
+	else:
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "<##5ED7FF>🔺 %{_k}%" to {_p}
+		
+function SpeedAction(itext: text, p: player):
+	if {_itext} is "held":
+		set {_i} to {_p}'s held item
+
+	if {_itext} is "offhand":
+		set {_i} to {_p}'s offhand item
+
+
+	if canUsePower("Thunder::%uuid of {_p}%") is true:
+		set {_v} to "&aReady!"
+	else:
+		set {_vs} to getCooldownSeconds("Thunder::%uuid of {_p}%")
+		set {_vm} to getCooldownMinutes("Thunder::%uuid of {_p}%")
+
+		if {_vm} > 0:
+			if {_vs} < 1:
+				set {_v} to "&b%{_vm}%m"
+			else:
+				set {_v} to "&b%{_vm}%m %{_vs}%s"
+
+		if {_vm} < 1:
+			if {_vs} > 0:
+				if {_vs} > 30:
+					set {_v} to "&cActive..."
+				else:
+					set {_v} to "&b%{_vs}%s"
+
+		if {_v} is not set:
+			set {_v} to "&aReady!"
+
+
+	if {ActionBarTier::%uuid of {_p}%} is 2:
+
+		set {_bl} to getActionBarCooldown("Blur::%uuid of {_p}%")
+
+		set {_clouds} to {-Clouds::%uuid of {_p}%}
+
+		if {_clouds} is not set:
+			set {_clouds} to 3
+
+
+		if {_clouds} >= 3:
+			set {_pt} to "&aReady!"
+		else:
+			set {_time} to {-CloudRecharge::%uuid of {_p}%}
+
+			if {_time} is not set:
+				set {_time} to 20
+
+			set {_pt} to "&b%{_clouds}%/3 &b(%{_time}%s)"
+
+
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "&f🎯 %{_bl}%  <##E5EE2C>🔮 %{_v}%  &f🌩 %{_pt}%" to {_p}
+
+	else:
+		set {ActionBarSent::%{_p}'s uuid%} to true
+		send action bar "<##E5EE2C>🔺 %{_v}%" to {_p}
+
+
+function actionbarAuratusTimer(key: text, maxSeconds: number) :: text:
+	set {_end} to {-Cooldown::%{_key}%}
+	if {_end} is not set:
+		return "&aReady!"
+	set {_leftMs} to {_end} - ((unix timestamp of now) * 1000)
+	if {_leftMs} <= 0:
+		return "&aReady!"
+	set {_ticks} to {_leftMs} / 50
+	set {_shown} to ceil({_leftMs} / 1000)
+	if {_shown} < 1:
+		set {_shown} to 1
+	set {_maxTicks} to {_maxSeconds} * 20
+	if {_maxTicks} < 20:
+		set {_maxTicks} to 20
+	return "%ActionBarAuratusCooldownColor({_ticks}, {_maxTicks})%%{_shown}%s"
+
+function AuratusAction(p: player):
+	set {_item} to {_p}'s held item
+	if actionbarIsAuratusGem({_item}) is not true:
+		set {_item} to {_p}'s offhand item
+	if actionbarIsAuratusGem({_item}) is not true:
+		stop
+
+	set {_uuid} to "%{_p}'s uuid%"
+
+	set {_k1} to "AuratusChain1::%{_uuid}%"
+	set {_k2} to "AuratusChain2::%{_uuid}%"
+	set {_c} to 0
+	if aurReady({_k1}) is true:
+		add 1 to {_c}
+	if aurReady({_k2}) is true:
+		add 1 to {_c}
+	if {_c} >= 2:
+		set {_chain} to "&aReady!"
+	else:
+		set {_e1} to {-Cooldown::%{_k1}%} ? 0
+		set {_e2} to {-Cooldown::%{_k2}%} ? 0
+		set {_next} to {_k1}
+		set {_nextMax} to aurSecs({bcfg::auratus::cd-AuratusChain1-1}, 8)
+		if aurReady({_k1}) is true:
+			set {_next} to {_k2}
+			set {_nextMax} to aurSecs({bcfg::auratus::cd-AuratusChain2-1}, 8)
+		else if aurReady({_k2}) is false:
+			if {_e2} < {_e1}:
+				set {_next} to {_k2}
+				set {_nextMax} to aurSecs({bcfg::auratus::cd-AuratusChain2-1}, 8)
+		set {_chain} to actionbarAuratusTimer({_next}, {_nextMax})
+
+	set {_sky} to "&aReady!"
+
+	if {-AuratusParry::%{_uuid}%} is true:
+		set {_par} to "<##7CFFB2>Parry"
+	else:
+		set {_par} to actionbarAuratusTimer("AuratusParry::%{_uuid}%", aurSecs({bcfg::auratus::cd-AuratusParry-1}, 20))
+
+	set {ActionBarSent::%{_p}'s uuid%} to true
+	send action bar "󏿿󏿿󏿿󏿿󏿿󏿿󏿿󏿿%{_c}% %{_chain}%&f | %{_sky}%&f  %{_par}%" to {_p}
+
+
+function actionbarItemKey(i: item) :: text:
+	if {_i} is air:
+		return "air"
+	set {_type} to "%type of {_i}%"
+	set {_name} to name of {_i}
+	set {_name} to uncolored {_name}
+	return "%{_type}%|%{_name}%"
+
+# Resolves one item to a gem key ("fire", "vow", "heretic", "auratus", ...) or "".
+# A Gold Gem resolves to its selected gem, read from the cache (no lore parsing).
+function actionbarModeForItem(i: item, p: player) :: text:
+	if {_i} is air:
+		return ""
+
+	if {_i} is prismarine crystals:
+		if IsAgg({_i}) is true:
+			return goldGemField({_i}, "selected")
+		if isGoldGem({_i}) is true:
+			set {_sel} to {-GoldCache::%uuid of {_p}%::selected}
+			if {_sel} is not set:
+				set {_sel} to goldGemField({_i}, "selected")
+			return {_sel}
+
+	set {_g} to getGem({_i})
+	if {_g} is "VowGem":
+		return "vow"
+	if {_g} is "speed" or "flux" or "wealth" or "strength" or "life" or "puff" or "fire" or "astra":
+		return {_g}
+
+	if getMythical({_i}) is "heretic":
+		return "heretic"
+	if actionbarIsAuratusGem({_i}) is true:
+		return "auratus"
+	return ""
+
+function actionbarResolveMode(p: player) :: text:
+	set {_k} to actionbarModeForItem({_p}'s held item, {_p})
+	if {_k} is not "":
+		return "%{_k}%-held"
+	set {_k} to actionbarModeForItem({_p}'s offhand item, {_p})
+	if {_k} is not "":
+		return "%{_k}%-offhand"
+	if {AstraNemGem::%{_p}'s uuid%} is true:
+		return "nem-astra"
+	# merged gem: not holding a real gem, so show the merged gem with the normal tier 2 bar
+	set {_mg} to {MergedGem::%{_p}'s uuid%}
+	if {_mg} is set:
+		return "%{_mg}%-merged"
+	return "none"
+
+function actionbarRunMode(p: player, mode: text):
+	if {_mode} ends with "-merged":
+		set {_g} to first (length of {_mode} - 7) characters of {_mode}
+		actionbarRunMode({_p}, "%{_g}%-held")
+		stop
+
+	if {_mode} is "auratus-held":
+		if getEnergy({_p}'s held item) is 0:
+			set {ActionBarSent::%{_p}'s uuid%} to true
+			send action bar "&cBROKEN" to {_p}
+		else:
+			AuratusAction({_p})
+		stop
+
+	if {_mode} is "auratus-offhand":
+		if getEnergy({_p}'s offhand item) is 0:
+			set {ActionBarSent::%{_p}'s uuid%} to true
+			send action bar "&cBROKEN" to {_p}
+		else:
+			AuratusAction({_p})
+		stop
+
+	if {_mode} is "nem-astra":
+		NemAstraAction({_p})
+		stop
+
+	if {_mode} is "heretic-held":
+		HereticAction({_p})
+		stop
+	if {_mode} is "heretic-offhand":
+		HereticAction({_p})
+		stop
+
+	if {_mode} is "astra-held":
+		if {-AstralProjection::%{_p}'s uuid%} is not true:
+			AstraAction("held", {_p})
+		else:
+			set {ActionBarSent::%{_p}'s uuid%} to true
+			send action bar "&f🧊 &bSPOOK  <##A01FFF>🔮  &f🌟&bTAG" to {_p}
+		stop
+
+	if {_mode} is "astra-offhand":
+		if {-AstralProjection::%{_p}'s uuid%} is not true:
+			AstraAction("offhand", {_p})
+		else:
+			set {ActionBarSent::%{_p}'s uuid%} to true
+			send action bar "&f🧊 &bSPOOK  <##A01FFF>🔮  &f🌟&bTAG" to {_p}
+		stop
+
+	if {_mode} is "fire-held":
+		FireAction("held", {_p})
+		stop
+	if {_mode} is "fire-offhand":
+		FireAction("offhand", {_p})
+		stop
+
+	if {_mode} is "puff-held":
+		PuffAction("held", {_p})
+		stop
+	if {_mode} is "puff-offhand":
+		PuffAction("offhand", {_p})
+		stop
+
+	if {_mode} is "life-held":
+		LifeAction("held", {_p})
+		stop
+	if {_mode} is "life-offhand":
+		LifeAction("offhand", {_p})
+		stop
+
+	if {_mode} is "strength-held":
+		StrengthAction("held", {_p})
+		stop
+	if {_mode} is "strength-offhand":
+		StrengthAction("offhand", {_p})
+		stop
+
+	if {_mode} is "wealth-held":
+		WealthAction("held", {_p})
+		stop
+	if {_mode} is "wealth-offhand":
+		WealthAction("offhand", {_p})
+		stop
+
+	if {_mode} is "flux-held":
+		FluxAction("held", {_p})
+		stop
+	if {_mode} is "flux-offhand":
+		FluxAction("offhand", {_p})
+		stop
+
+	if {_mode} is "speed-held":
+		SpeedAction("held", {_p})
+		stop
+	if {_mode} is "speed-offhand":
+		SpeedAction("offhand", {_p})
+		stop
+
+	if {_mode} is "vow-held":
+		BindingVowFireAction("held", {_p})
+		stop
+	if {_mode} is "vow-offhand":
+		BindingVowFireAction("offhand", {_p})
+		stop
+
+function actionbarRefreshPlayer(p: player):
+	if {_p} is not online:
+		stop
+
+	set {_uuid} to {_p}'s uuid
+	set {_mode} to actionbarResolveMode({_p})
+
+	if {_mode} is "none":
+		if {ActionBarVisible::%{_uuid}%} is true:
+			delete {ActionBarVisible::%{_uuid}%}
+		delete {ActionBarMode::%{_uuid}%}
+		delete {ActionBarTier::%{_uuid}%}
+		delete {ActionBarLastText::%{_uuid}%}
+		delete {ActionBarSent::%{_uuid}%}
+		stop
+
+	set {ActionBarMode::%{_uuid}%} to {_mode}
+	delete {ActionBarTier::%{_uuid}%}
+
+	if {_mode} ends with "-merged":
+		# merged gems always act like a tier 2 gem, energy comes from the player
+		set {ActionBarTier::%{_uuid}%} to 2
+	else if {_mode} is not "nem-astra":
+		if {_mode} contains "-held":
+			set {_selectedItem} to {_p}'s held item
+		else:
+			set {_selectedItem} to {_p}'s offhand item
+
+		# Gold Gem: use its own tier like every other gem, default to the full bar if it has none.
+		if isGoldGem({_selectedItem}) is true:
+			set {_tier} to getTier({_selectedItem})
+			if {_tier} is not set:
+				set {_tier} to 2
+			set {ActionBarTier::%{_uuid}%} to {_tier}
+		else:
+			set {ActionBarTier::%{_uuid}%} to getTier({_selectedItem})
+			if getGem({_selectedItem}) is set:
+				if getEnergy({_selectedItem}) is 0:
+					set {ActionBarVisible::%{_uuid}%} to true
+					if {ActionBarLastText::%{_uuid}%} is not "&cBROKEN":
+						set {ActionBarLastText::%{_uuid}%} to "&cBROKEN"
+						set {ActionBarSent::%{_uuid}%} to true
+						send action bar "&cBROKEN" to {_p}
+					stop
+
+	if isDisabled({_p}) is true:
+		set {_disabledText} to {-Disabled::%{_uuid}%}
+		if {_disabledText} is not set:
+			set {_disabledText} to ""
+		set {_disabledBar} to "&f&l🔒 &8&lᴅɪsᴀʙʟᴇᴅ: &8&l%{_disabledText}%"
+		set {ActionBarVisible::%{_uuid}%} to true
+		set {ActionBarLastText::%{_uuid}%} to {_disabledBar}
+		set {ActionBarSent::%{_uuid}%} to true
+		send action bar {_disabledBar} to {_p}
+		stop
+
+	set {ActionBarVisible::%{_uuid}%} to true
+	delete {ActionBarLastText::%{_uuid}%}
+	delete {ActionBarSent::%{_uuid}%}
+	actionbarRunMode({_p}, {_mode})
+	delete {ActionBarSent::%{_uuid}%}
+
+function actionbarClearPlayer(p: player):
+	set {_uuid} to {_p}'s uuid
+	delete {ActionBarMode::%{_uuid}%}
+	delete {ActionBarTier::%{_uuid}%}
+	delete {ActionBarLastText::%{_uuid}%}
+	delete {ActionBarSent::%{_uuid}%}
+	delete {ActionBarSignature::%{_uuid}%}
+	delete {ActionBarVisible::%{_uuid}%}
+
+on drop:
+	actionbarRefreshPlayer(player)

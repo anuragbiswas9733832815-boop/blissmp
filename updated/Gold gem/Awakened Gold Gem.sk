@@ -1,0 +1,1189 @@
+import:
+	org.bukkit.potion.PotionEffect
+	org.bukkit.potion.PotionEffectType
+	org.bukkit.attribute.Attribute
+	org.bukkit.attribute.AttributeModifier
+	org.bukkit.attribute.AttributeModifier$Operation as AggOp
+	com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent
+	org.bukkit.event.player.PlayerDropItemEvent
+	org.bukkit.Bukkit
+	java.time.Duration
+	net.kyori.adventure.text.Component
+	net.kyori.adventure.text.format.TextColor
+	net.kyori.adventure.key.Key
+	net.kyori.adventure.title.Title
+	net.kyori.adventure.title.Title$Times as AggTimes
+	org.bukkit.entity.BlockDisplay
+	org.bukkit.Material
+	org.bukkit.util.Transformation
+	org.joml.Vector3f
+	org.joml.AxisAngle4f
+	org.bukkit.entity.ItemDisplay
+	org.bukkit.inventory.EquipmentSlot
+	org.bukkit.entity.Display$Billboard as AggBillboard
+	org.bukkit.entity.Display$Brightness as AggBright
+	org.bukkit.inventory.ItemStack
+	org.bukkit.NamespacedKey
+	org.bukkit.Color
+	java.util.Arrays
+
+on load:
+	set {-agg::i::gold} to "<##FFC23A>🔮"
+	set {-agg::i::goldchat} to "🔮"
+	set {-agg::i::snap} to ""
+	set {-agg::i::ladder} to ""
+	set {-agg::i::rayler} to ""
+	set {-agg::i::raylerbar} to ""
+	set {-agg::i::beast} to ""
+	set {-agg::i::raylerico} to ""
+	set {-agg::i::snapico} to ""
+
+function AggItem() :: item:
+	return AggItemH("strength,fire,speed,wealth,flux,astra,life,puff", "")
+
+function AggItemH(h: text, sel: text) :: item:
+	set {_g} to "%{-agg::i::gold}% "
+	set {_i} to prismarine crystals named "<##F1AF48>&lɢᴏʟᴅ&r <##FFD998>ɢᴇᴍ"
+	set lore of {_i} to "&f&lᴛʜᴇ ᴘɪɴɴᴀᴄʟᴇ ᴏꜰ ʙʟɪꜱꜱ", "<##E7D38F>(Awakened)", "", "%{_g}%<##FFECB9>ᴘᴀꜱꜱɪᴠᴇꜱ", "&7- <##FFECB9>ɪᴄʜᴏʀ", "&7- <##FFECB9>ᴍɪᴅᴀꜱ ᴛᴏᴜᴄʜ", "&7- <##FFECB9>ᴘʀᴏᴘʜᴇᴄʏ", "", "%{_g}%<##FF8057>ᴀʙɪʟɪᴛʏ", "&7- <##F89E3B>ɢɪʟᴅᴇᴅ ᴡʀᴀᴛʜ", "", "%{_g}%<##F6A849>ᴘᴏᴡᴇʀꜱ", "&7- &f%{-agg::i::snap}% <##F7E38A>ꜱɴᴀᴘ", "&7- <##F7E38A>ɢᴏʟᴅᴇɴ ᴅʀɪʟʟ", "&7- &f%{-agg::i::ladder}% <##F7E38A>ᴘʀᴏᴘʜᴇᴛ'ꜱ ʟᴀᴅᴅᴇʀ", "", "&7- <##F6A849>ɢɪʟᴅᴇᴅ ʙʟɪᴛᴢ", "&7- &f%{-agg::i::rayler}% <##F6A849>ʀᴀʏʟᴇʀ", "&7- <##F6A849>ɢɪʟᴅᴇᴅ ᴠɪᴏʟᴀ" and "&7- &f%{-agg::i::beast}% <##F6A849>ᴍᴀʀᴋ ᴏꜰ ᴛʜᴇ ʙᴇᴀꜱᴛ"
+	set {_l::*} to lore of {_i}
+	add "" to {_l::*}
+	delete {_names::*}
+	if {_h} is not "":
+		loop {_h} split at ",":
+			add goldGemDisplayName(loop-value) to {_names::*}
+	if size of {_names::*} > 0:
+		add "<##F6A849>ʜᴀʀᴠᴇꜱᴛᴇᴅ: %join {_names::*} with "&7, "%" to {_l::*}
+	else:
+		add "<##F6A849>ʜᴀʀᴠᴇꜱᴛᴇᴅ: &7ɴᴏɴᴇ" to {_l::*}
+	add "&8agh:%{_h}%" to {_l::*}
+	add "&8selected:%{_sel}%" to {_l::*}
+	set lore of {_i} to {_l::*}
+	set custom model data of {_i} to 4256
+	return {_i}
+
+function AggHarvestOf(i: item) :: text:
+	loop lore of {_i}:
+		set {_u} to uncolored loop-value
+		if {_u} starts with "agh:":
+			return subtext of {_u} from character 5 to (length of {_u})
+	return ""
+
+function IsAgg(i: item) :: boolean:
+	if {_i} is not prismarine crystals:
+		return false
+	if name of {_i} is not "<##F1AF48>&lɢᴏʟᴅ&r <##FFD998>ɢᴇᴍ":
+		if "%lore of {_i}%" does not contain "Awakened":
+			return false
+	return true
+
+function AggCarry(p: player) :: boolean:
+	return {-agg::has::%uuid of {_p}%} ? false
+
+function AggHolding(p: player) :: boolean:
+	if IsAgg({_p}'s tool) is true:
+		return true
+	if IsAgg({_p}'s offhand tool) is true:
+		return true
+	return false
+
+function AggGemSelected(p: player) :: boolean:
+	if IsAgg({_p}'s tool) is true:
+		set {_sel} to goldGemField({_p}'s tool, "selected")
+	else if IsAgg({_p}'s offhand tool) is true:
+		set {_sel} to goldGemField({_p}'s offhand tool, "selected")
+	else:
+		return false
+	if {_sel} is "":
+		return false
+	return true
+
+command /awakenedgold [<player>] [<text>]:
+	permission: op
+	trigger:
+		set {_t} to arg-1 ? player
+		set {_h} to arg-2 ? "strength,fire,speed,wealth,flux,astra,life,puff"
+		replace all " " with "" in {_h}
+		set {_h} to lowercase {_h}
+		give or drop AggItemH({_h}, "") to {_t}
+		send "&6Gave %{_t}% the Awakened Gold Gem &7(harvested: %{_h}%)" to sender
+
+command /aggreset [<player>] [<text>]:
+	permission: op
+	trigger:
+		set {_t} to arg-1 ? player
+		set {_w} to arg-2 ? "all"
+		if {_w} is "rayler" or "all":
+			delete {-agg::cd::%uuid of {_t}%::rayler}
+			delete {-agg::wasCd::%uuid of {_t}%::rayler}
+		if {_w} is "ladder" or "all":
+			delete {-agg::cd::%uuid of {_t}%::ladder}
+			delete {-agg::wasCd::%uuid of {_t}%::ladder}
+		if {_w} is "beast" or "all":
+			delete {-agg::cd::%uuid of {_t}%::beast}
+			delete {-agg::wasCd::%uuid of {_t}%::beast}
+		if {_w} is "snap" or "all":
+			delete {-agg::cd::%uuid of {_t}%::snap}
+			delete {-agg::wasCd::%uuid of {_t}%::snap}
+		if {_w} is "wrath" or "all":
+			delete {-agg::cd::%uuid of {_t}%::wrath}
+			delete {-agg::wasCd::%uuid of {_t}%::wrath}
+		send "&6Reset %{_w}% cooldowns for %{_t}%." to sender
+
+function AggLeft(p: player, k: text) :: number:
+	set {_t} to {-agg::cd::%uuid of {_p}%::%{_k}%}
+	if {_t} is not set:
+		return 0
+	set {_l} to {_t} - (unix timestamp of now)
+	if {_l} <= 0:
+		return 0
+	return ceil({_l})
+
+function AggFmt(s: number) :: text:
+	if {_s} >= 60:
+		return "%floor({_s} / 60)%m %mod({_s}, 60)%s"
+	return "%{_s}%s"
+
+function AggStartCd(p: player, k: text, s: number):
+	set {-agg::cd::%uuid of {_p}%::%{_k}%} to (unix timestamp of now) + {_s}
+	set {-agg::wasCd::%uuid of {_p}%::%{_k}%} to true
+
+function AggSlot(p: player, k: text) :: text:
+	set {_s} to AggLeft({_p}, {_k})
+	if {_s} > 0:
+		return "<##FFE9B0>%AggFmt({_s})%"
+	return "&aReady!"
+
+every 10 ticks:
+	loop all players:
+		set {_h} to AggHas(loop-player)
+		if {_h} is true:
+			set {-agg::has::%uuid of loop-player%} to true
+		else:
+			delete {-agg::has::%uuid of loop-player%}
+		AggPassive(loop-player, {_h})
+		AggBar(loop-player)
+
+function AggBar(p: player):
+	if {-agg::wasCd::%uuid of {_p}%::rayler} is true:
+		if AggLeft({_p}, "rayler") <= 0:
+			delete {-agg::wasCd::%uuid of {_p}%::rayler}
+			send "&f%{-agg::i::raylerico}% <##E7D38F>Rayler is Ready" to {_p}
+	if {-agg::wasCd::%uuid of {_p}%::wrath} is true:
+		if AggLeft({_p}, "wrath") <= 0:
+			delete {-agg::wasCd::%uuid of {_p}%::wrath}
+			send "&6%{-agg::i::goldchat}% <##E7D38F>Gilded Wrath is Ready" to {_p}
+	if {-agg::wasCd::%uuid of {_p}%::snap} is true:
+		if AggLeft({_p}, "snap") <= 0:
+			delete {-agg::wasCd::%uuid of {_p}%::snap}
+			send "&f%{-agg::i::snapico}% <##E7D38F>Snap is Ready" to {_p}
+	loop "ladder" and "beast":
+		if {-agg::wasCd::%uuid of {_p}%::%loop-value%} is true:
+			if AggLeft({_p}, loop-value) <= 0:
+				delete {-agg::wasCd::%uuid of {_p}%::%loop-value%}
+				if loop-value is "ladder":
+					send "&f%{-agg::i::ladder}% <##E7D38F>Prophet's Ladder is Ready" to {_p}
+				else:
+					send "&f%{-agg::i::beast}% <##E7D38F>Mark of the Beast is Ready" to {_p}
+	if AggHolding({_p}) is not true:
+		stop
+	set {_rs} to AggSlot({_p}, "rayler")
+	set {_ws} to AggSlot({_p}, "wrath")
+	if AggSet({_p}) is 2:
+		set {_ls} to AggSlot({_p}, "ladder")
+		set {_bs} to AggSlot({_p}, "beast")
+		send action bar "&f%{-agg::i::ladder}% %{_ls}%  %{-agg::i::gold}% %{_ws}%  &f%{-agg::i::beast}% %{_bs}%" to {_p}
+		stop
+	set {_ss} to AggSlot({_p}, "snap")
+	send action bar "&f%{-agg::i::raylerico}% %{_rs}%  %{-agg::i::gold}% %{_ws}%  &f%{-agg::i::snapico}% %{_ss}%" to {_p}
+
+function AggSet(p: player) :: number:
+	return {agg::set::%uuid of {_p}%} ? 1
+
+function AggSwapRestore(p: player) :: boolean:
+	set {_u} to uuid of {_p}
+	if {agg::swap::%{_u}%} is not set:
+		return false
+	set {_g} to {agg::swapgem::%{_u}%}
+	set {_done} to false
+	if IsGem({_p}'s offhand tool) is true:
+		if getGem({_p}'s offhand tool) is {_g}:
+			set {_p}'s offhand tool to {agg::swap::%{_u}%}
+			set {_done} to true
+	if {_done} is false:
+		loop items in {_p}'s inventory:
+			if IsGem(loop-item) is true:
+				if getGem(loop-item) is {_g}:
+					set loop-item to {agg::swap::%{_u}%}
+					set {_done} to true
+					exit loop
+	if {_done} is false:
+		give or drop {agg::swap::%{_u}%} to {_p}
+	delete {agg::swap::%{_u}%}
+	delete {agg::swapgem::%{_u}%}
+	return true
+
+function AggGemStack(g: text) :: item:
+	set {_e} to {bcfg::goldgem::goldgem-energy} ? 5
+	set {_i} to {-gem::%{_g}%::2::%{_e}%}
+	if {_i} is not set:
+		set {_i} to {-gem::%{_g}%::2::5}
+	if {_i} is not set:
+		return {_i}
+	set {_is} to new ItemStack({_i})
+	set {_m} to {_is}.getItemMeta()
+	{_m}.setItemModel(NamespacedKey.fromString("awkfx:awakened_gem"))
+	{_is}.setItemMeta({_m})
+	return {_is}
+
+on left click:
+	AggHolding(player) is true
+	AggSnapped(player) is not true
+	AggGemSelected(player) is not true
+	if AggSet(player) is 2:
+		AggLadder(player)
+	else:
+		AggRayler(player)
+
+on right click:
+	AggHolding(player) is true
+	if IsAgg(player's tool) is true:
+		cancel event
+	AggSnapped(player) is not true
+	AggGemSelected(player) is not true
+	if player is sneaking:
+		AggWrath(player)
+	else if AggSet(player) is 2:
+		AggBeast(player)
+	else:
+		AggSnap(player)
+
+function AggActivated(p: player, n: text):
+	send "&6%{-agg::i::goldchat}% &6You have activated%nl%<##F6A849>%{_n}%" to {_p}
+
+function AggDust(l: location, r: number, g: number, b: number, sz: number, n: number, off: number):
+	draw {_n} of dust using dustOption(rgb({_r}, {_g}, {_b}), {_sz}) at {_l} with offset vector({_off}, {_off}, {_off}) with extra 0 with force
+
+function AggRayler(p: player):
+	if AggLeft({_p}, "rayler") > 0:
+		stop
+	AggStartCd({_p}, "rayler", 90)
+	AggActivated({_p}, "Rayler")
+	set {_o} to {_p}'s eye location
+	set {_d} to normalized ({_o}.getDirection())
+	set {_up} to vector(0, 1, 0)
+	if abs(y component of {_d}) > 0.95:
+		set {_up} to vector(1, 0, 0)
+	set {_r1} to normalized ({_d} cross {_up})
+	set {_r2} to normalized ({_r1} cross {_d})
+	play sound "block.beacon.power_select" with volume 1.5 and pitch 1.4 at {_o}
+	play sound "entity.illusioner.cast_spell" with volume 1.2 and pitch 0.8 at {_o}
+	play sound "block.amethyst_block.resonate" with volume 1.5 and pitch 0.6 at {_o}
+	set {_bc::*} to "184,168,208", "200,190,222", "154,154,168", "136,144,168", "200,160,112", "216,192,160", "168,184,144", "224,220,232", "176,136,104" and "150,170,180"
+	set {_cols::*} to "215,20,30", "205,30,170", "225,110,25", "30,185,40", "40,180,215", "225,210,35", "130,40,210" and "60,70,225"
+	set {_gc::*} to "200,152,56", "184,136,44", "216,168,72", "224,184,88", "168,120,40", "240,200,104" and "208,160,64"
+	set {_max} to 36
+	set {_hit::*} to {_p}
+	set {_head} to 1.5
+	set {_tk} to 0
+	loop 40 times:
+		add 1 to {_tk}
+		if {_head} >= {_max}:
+			exit loop
+		set {_prev} to {_head}
+		add 1.1 to {_head}
+		if block at ({_o} ~ ({_d} * {_head})) is solid:
+			set {_max} to {_head}
+		AggCast({_o}, {_d}, {_r1}, {_r2}, {_tk}, {_head}, {_bc::*})
+		AggSeg({_o}, {_d}, {_r1}, {_r2}, {_prev}, {_head}, {_cols::*})
+		set {_hp} to {_o} ~ ({_d} * {_head})
+		AggFront({_hp}, {_d}, {_r1}, {_r2}, {_gc::*}, 1 + ({_tk} * 0.06))
+		loop all living entities in radius 3 around {_hp}:
+			if {_hit::*} does not contain loop-entity:
+				add loop-entity to {_hit::*}
+				damage loop-entity by 4 hearts
+				set velocity of loop-entity to ({_d} * 0.8) + vector(0, 0.3, 0)
+				play sound "entity.firework_rocket.blast" with volume 1 and pitch 1.2 at loop-entity
+		if mod({_tk}, 3) is 0:
+			play sound "block.amethyst_block.chime" with volume 1 and pitch (0.6 + ({_tk} * 0.04)) at {_hp}
+			play sound "entity.firework_rocket.twinkle_far" with volume 0.6 and pitch 1.4 at {_hp}
+		wait 1 tick
+	set {_end} to {_o} ~ ({_d} * {_head})
+	play sound "entity.generic.explode" with volume 1.2 and pitch 1.3 at {_end}
+	play sound "entity.firework_rocket.large_blast" with volume 1.5 and pitch 0.9 at {_end}
+	play sound "block.amethyst_block.resonate" with volume 1.5 and pitch 1.6 at {_end}
+	loop all living entities in radius 4 around {_end}:
+		if {_hit::*} does not contain loop-entity:
+			add loop-entity to {_hit::*}
+			damage loop-entity by 4 hearts
+	set {_e} to 0
+	loop 30 times:
+		add 1 to {_e}
+		if mod({_e}, 10) is 1:
+			AggEnd({_end}, {_d}, {_gc::*})
+		if mod({_e}, 12) is 0:
+			AggSeg({_o}, {_d}, {_r1}, {_r2}, 1, {_head}, {_cols::*})
+		wait 1 tick
+
+function AggCast(o: location, d: vector, r1: vector, r2: vector, tk: number, head: number, bc: texts):
+	set {_cf} to {_o} ~ ({_d} * 2.6)
+	if {_tk} <= 3:
+		loop 22 times:
+			set {_c::*} to (random element out of {_bc::*}) split at ","
+			AggDust({_cf} ~ ({_r1} * (random number between -2 and 2)) ~ ({_r2} * (random number between -1.8 and 1.8)) ~ ({_d} * (random number between -0.8 and 0.8)), {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number, random number between 3.2 and 4, 1, 0)
+		set {_ga} to random number between 0 and 10
+		loop 40 times:
+			add 9 to {_ga}
+			AggDust({_cf} ~ ({_r1} * (cos({_ga}) * 2.7)) ~ ({_r2} * (sin({_ga}) * 2.7)), 164, 144, 60, 1.5, 1, 0.04)
+	if {_tk} >= 2:
+		if {_tk} <= 9:
+			set {_sp} to 1.2 + ({_tk} * 0.6)
+			loop 14 times:
+				set {_c::*} to (random element out of {_bc::*}) split at ","
+				AggDust({_cf} ~ ({_d} * ({_tk} * 0.35)) ~ ({_r1} * (random number between (0 - {_sp}) and {_sp})) ~ ({_r2} * (random number between -0.5 and 0.5)), {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number, 4 - ({_tk} * 0.3), 1, 0)
+	if {_tk} <= 14:
+		set {_f} to {_tk} / 14
+		set {_k} to 0
+		loop 7 times:
+			add 1 to {_k}
+			set {_ang} to ({_k} * 51) + 20
+			set {_arc} to 0.6 + (sin({_f} * 180) * 3.4)
+			set {_ap} to {_o} ~ ({_d} * (2.5 + ({_f} * 12))) ~ ({_r1} * (cos({_ang}) * {_arc})) ~ ({_r2} * (sin({_ang}) * {_arc}))
+			AggDust({_ap}, 172, 150, 58, 1.3, 2, 0.06)
+			AggDust({_ap} ~ ({_d} * -0.35), 128, 108, 40, 1.1, 1, 0.06)
+	if {_tk} <= 24:
+		if {_head} > 3:
+			loop 5 times:
+				set {_c::*} to (random element out of {_bc::*}) split at ","
+				AggDust({_o} ~ ({_d} * (random number between 3 and {_head})) ~ ({_r2} * (random number between -0.6 and 0.3)), {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number, random number between 1.6 and 2.6, 1, 0.25)
+
+function AggFront(h: location, d: vector, r1: vector, r2: vector, gc: texts, sc: number):
+	loop 18 times:
+		set {_c::*} to (random element out of {_gc::*}) split at ","
+		AggDust({_h} ~ vector(random number between -1.3 and 1.3, random number between -1.3 and 1.3, random number between -1.3 and 1.3), {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number, random number between 1.3 and 1.9, 1, 0)
+	draw 1 of end rod at {_h} with offset vector(0.6, 0.6, 0.6) with extra 0.02 with force
+
+function AggEnd(h: location, d: vector, gc: texts):
+	loop 260 times:
+		set {_c::*} to (random element out of {_gc::*}) split at ","
+		set {_rv} to vector(random number between -1 and 1, random number between -1 and 1, random number between -1 and 1)
+		if vector length of {_rv} > 0.05:
+			set {_rv} to normalized {_rv}
+			set {_pt} to {_h} ~ ({_rv} * ((random number between 0 and 1) ^ 0.5 * 3.6))
+			set {_dy} to (y coordinate of {_pt}) - (y coordinate of {_h})
+			if {_dy} < 0:
+				set {_pt} to {_pt} ~ vector(0, {_dy} * 0.35, 0)
+			AggDust({_pt}, {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number, random number between 1.3 and 2, 1, 0)
+	loop 12 times:
+		set {_wg} to random number between 195 and 230
+		AggDust({_h} ~ vector(random number between -2.4 and 2.4, random number between -2.6 and 1.8, random number between -2.4 and 2.4), {_wg}, {_wg}, {_wg} + 8, random number between 2.2 and 3, 1, 0.15)
+	loop 25 times:
+		AggDust({_h} ~ vector(random number between -3 and 3, random number between -3 and 3, random number between -3 and 3), 255, 255, 255, 0.7, 1, 0)
+	draw 8 of end rod at {_h} with offset vector(1.8, 1.8, 1.8) with extra 0.01 with force
+	loop 8 times:
+		set {_sv} to normalized (vector(random number between -1 and 1, random number between 0.4 and 1.6, random number between -1 and 1) + ({_d} * 0.6))
+		set {_k} to 0
+		loop 9 times:
+			add 1 to {_k}
+			set {_sp} to {_h} ~ ({_sv} * (3 + ({_k} * 0.6)))
+			if mod({_k}, 3) is 0:
+				AggDust({_sp}, 220, 220, 228, 1.6, 1, 0.05)
+			else:
+				set {_c::*} to (random element out of {_gc::*}) split at ","
+				AggDust({_sp}, {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number, 1.6, 1, 0.05)
+		chance of 50%:
+			draw 1 of end rod at ({_h} ~ ({_sv} * 8.6)) with extra 0 with force
+	set {_pc::*} to "184,168,208", "200,190,222", "154,154,168", "136,144,168" and "216,192,160"
+	loop 14 times:
+		set {_c::*} to (random element out of {_pc::*}) split at ","
+		AggDust({_h} ~ vector(random number between -3 and 3, random number between -2.5 and 2, random number between -3 and 3), {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number, random number between 2.4 and 3.4, 1, 0)
+	set {_wc} to {_h} ~ ({_d} * 5.5)
+	loop 14 times:
+		set {_wg} to random number between 200 and 235
+		AggDust({_wc}, {_wg}, {_wg}, {_wg} + 6, random number between 1.6 and 2.4, 1, 0.45)
+
+function AggSeg(o: location, d: vector, r1: vector, r2: vector, a: number, b: number, cols: texts):
+	set {_core::*} to {_cols::*}
+	add "235,120,170", "220,220,228" and "200,40,200" to {_core::*}
+	set {_x} to max(0.8, {_a})
+	while {_x} < {_b}:
+		loop 2 times:
+			set {_c::*} to (random element out of {_core::*}) split at ","
+			AggDust({_o} ~ ({_d} * ({_x} + (random number between 0 and 0.15))) ~ ({_r2} * (random number between -0.3 and 0.3)) ~ ({_r1} * (random number between -0.3 and 0.3)), {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number, 1.4, 1, 0)
+		add 0.15 to {_x}
+	set {_hc::*} to "200,186,112", "210,190,120", "176,160,100", "190,172,104" and "222,204,140"
+	set {_x} to max(1.2, {_a})
+	while {_x} < {_b}:
+		set {_s} to 0
+		loop 2 times:
+			add 1 to {_s}
+			set {_aa} to ({_x} * 40) + ({_s} * 180)
+			set {_hp} to {_o} ~ ({_d} * {_x}) ~ ({_r1} * (cos({_aa}) * 2.8)) ~ ({_r2} * (sin({_aa}) * 2.8))
+			set {_c::*} to (random element out of {_hc::*}) split at ","
+			AggDust({_hp}, {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number, 1.8, 1, 0.05)
+			AggDust({_hp} ~ vector(0.12, 0.12, 0), {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number, 1.4, 1, 0.03)
+		chance of 60%:
+			set {_c::*} to (random element out of {_hc::*}) split at ","
+			AggDust({_o} ~ ({_d} * {_x}) ~ ({_r1} * (random number between -3.2 and 3.2)) ~ ({_r2} * (random number between -2.5 and 3.2)), {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number, random number between 0.8 and 1.3, 1, 0)
+		chance of 20%:
+			AggDust({_o} ~ ({_d} * {_x}) ~ ({_r1} * (random number between -3 and 3)) ~ ({_r2} * (random number between -2 and 3)), 255, 255, 255, 0.7, 1, 0)
+		add 0.45 to {_x}
+	set {_k} to ceil(({_a} - 6) / 5)
+	if {_k} < 0:
+		set {_k} to 0
+	set {_rx} to 6 + ({_k} * 5)
+	while {_rx} < {_b}:
+		AggRing({_o} ~ ({_d} * {_rx}), {_r1}, {_r2}, {_cols::%mod({_k}, size of {_cols::*}) + 1%}, 1.6)
+		add 1 to {_k}
+		add 5 to {_rx}
+
+function AggRing(c: location, r1: vector, r2: vector, col: text, rad: number):
+	set {_cc::*} to {_col} split at ","
+	set {_rr} to {_cc::1} parsed as number
+	set {_gg} to {_cc::2} parsed as number
+	set {_bb} to {_cc::3} parsed as number
+	set {_vx::*} to 0, 0.55, 0.55, 0, -0.55, -0.55 and 0
+	set {_vy::*} to 1, 0.45, -0.45, -1, -0.45, 0.45 and 1
+	set {_l} to 0
+	loop 3 times:
+		add 1 to {_l}
+		set {_sc} to {_rad} * (0.5 + ({_l} * 0.17))
+		set {_i} to 0
+		loop 6 times:
+			add 1 to {_i}
+			set {_i2} to {_i} + 1
+			set {_e} to 0
+			loop 6 times:
+				set {_f} to {_e} / 6
+				add 1 to {_e}
+				set {_lx} to ({_vx::%{_i}%} + (({_vx::%{_i2}%} - {_vx::%{_i}%}) * {_f})) * {_sc}
+				set {_ly} to ({_vy::%{_i}%} + (({_vy::%{_i2}%} - {_vy::%{_i}%}) * {_f})) * {_sc}
+				draw 1 of dust using dustOption(rgb({_rr}, {_gg}, {_bb}), 1.8) at ({_c} ~ ({_r1} * {_lx}) ~ ({_r2} * {_ly})) with offset vector(0.06, 0.06, 0.06) with extra 0 with force
+
+function AggFlash(p: player, rgb: number, inms: number, stayms: number, outms: number):
+	set {_c} to Component.text("").font(Key.key("skyboxes", "fullscreen_front")).color(TextColor.color({_rgb}))
+	set {_t} to Title.title({_c}, Component.empty(), AggTimes.times(Duration.ofMillis({_inms}), Duration.ofMillis({_stayms}), Duration.ofMillis({_outms})))
+	{_p}.showTitle({_t})
+
+function AggSmall(t: text) :: text:
+	set {_t} to lowercase {_t}
+	set {_from::*} to "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y" and "z"
+	set {_to::*} to "ᴀ", "ʙ", "ᴄ", "ᴅ", "ᴇ", "ꜰ", "ɢ", "ʜ", "ɪ", "ᴊ", "ᴋ", "ʟ", "ᴍ", "ɴ", "ᴏ", "ᴘ", "ǫ", "ʀ", "ꜱ", "ᴛ", "ᴜ", "ᴠ", "ᴡ", "x", "ʏ" and "ᴢ"
+	set {_i} to 0
+	loop 26 times:
+		add 1 to {_i}
+		replace all {_from::%{_i}%} with {_to::%{_i}%} in {_t}
+	return {_t}
+
+function AggIsGemItem(i: item) :: boolean:
+	if {_i} is not set:
+		return false
+	if {_i} is air:
+		return false
+	set {_n} to uncolored name of {_i}
+	if {_n} is not set:
+		return false
+	set {_n} to lowercase {_n}
+	if {_n} contains "ɢᴇᴍ":
+		return true
+	if {_n} contains "gem":
+		return true
+	return false
+
+function AggSnapped(p: player) :: boolean:
+	set {_t} to {-agg::snapped::%uuid of {_p}%}
+	if {_t} is not set:
+		return false
+	if {_t} <= unix timestamp of now:
+		delete {-agg::snapped::%uuid of {_p}%}
+		return false
+	return true
+
+function AggSnapBlock(p: player) :: boolean:
+	if AggSnapped({_p}) is not true:
+		return false
+	if AggIsGemItem({_p}'s tool) is true:
+		send action bar "&f%{-agg::i::snapico}% <##F6A849>ʏᴏᴜʀ ɢᴇᴍꜱ ᴀʀᴇ ꜱɴᴀᴘᴘᴇᴅ" to {_p}
+		return true
+	if AggIsGemItem({_p}'s offhand tool) is true:
+		send action bar "&f%{-agg::i::snapico}% <##F6A849>ʏᴏᴜʀ ɢᴇᴍꜱ ᴀʀᴇ ꜱɴᴀᴘᴘᴇᴅ" to {_p}
+		return true
+	return false
+
+on right click with priority lowest:
+	AggSnapBlock(player) is true
+	cancel event
+
+on left click with priority lowest:
+	AggSnapBlock(player) is true
+	cancel event
+
+on swap hand items with priority lowest:
+	AggSnapped(player) is true
+	cancel event
+
+function AggSnap(p: player):
+	if AggLeft({_p}, "snap") > 0:
+		stop
+	AggStartCd({_p}, "snap", 120)
+	loop all players in radius 12 around {_p}:
+		if loop-player is not {_p}:
+			add loop-player to {_tgs::*}
+	set {_types::*} to "wealth", "puff", "astra", "fire", "flux", "life", "speed" and "strength"
+	set {_small::*} to "ᴡᴇᴀʟᴛʜ", "ᴘᴜꜰꜰ", "ᴀꜱᴛʀᴀ", "ꜰɪʀᴇ", "ꜰʟᴜx", "ʟɪꜰᴇ", "ꜱᴘᴇᴇᴅ" and "ꜱᴛʀᴇɴɢᴛʜ"
+	set {_hex::*} to "<##2EE85A>&l", "<##FFFFFF>&l", "<##A64DFF>&l", "<##FF7A1A>&l", "<##3FD0FF>&l", "<##FF5FA8>&l", "<##FFE13A>&l" and "<##E0242A>&l"
+	loop {_tgs::*}:
+		set {-agg::snapped::%uuid of loop-value%} to (unix timestamp of now) + 30
+		add items in loop-value's inventory to {_items::*}
+		add loop-value's offhand tool to {_items::*}
+	loop {_items::*}:
+		if AggIsGemItem(loop-value) is true:
+			set {_nm} to lowercase (uncolored name of loop-value)
+			set {_i} to 0
+			loop 8 times:
+				add 1 to {_i}
+				if {_nm} contains {_types::%{_i}%}:
+					set {_found::%{_i}%} to true
+				else if {_nm} contains {_small::%{_i}%}:
+					set {_found::%{_i}%} to true
+	set {_i} to 0
+	loop 8 times:
+		add 1 to {_i}
+		if {_found::%{_i}%} is true:
+			set {_up} to uppercase {_types::%{_i}%}
+			set {_hx} to {_hex::%{_i}%}
+			add "%{_hx}%%{_up}%" to {_parts::*}
+	set {_list} to join {_parts::*} with "&f, "
+	if size of {_parts::*} is 0:
+		set {_list} to "&7&lɴᴏ ɢᴇᴍꜱ"
+	send "&f%{-agg::i::snapico}% &fSnap disabled %{_list}%" to {_p}
+	send "&f%{-agg::i::snapico}% &fSnap disabled %{_list}%" to {_tgs::*}
+	AggFlash({_p}, 16111502, 0, 250, 900)
+	loop {_tgs::*}:
+		AggFlash(loop-value, 16111502, 0, 250, 900)
+	play sound "block.amethyst_block.break" with volume 1.2 and pitch 1.6 at {_p}
+	play sound "block.bell.use" with volume 1 and pitch 1.8 at {_p}
+	play sound "entity.zombie_villager.cure" with volume 0.6 and pitch 2 at {_p}
+	loop {_tgs::*}:
+		AggDust(location of loop-value ~ vector(0, 1, 0), 242, 200, 110, 2, 25, 0.5)
+		draw 12 of end rod at (location of loop-value ~ vector(0, 1, 0)) with offset vector(0.4, 0.6, 0.4) with extra 0.05 with force
+
+function AggWrath(p: player):
+	if AggLeft({_p}, "wrath") > 0:
+		stop
+	AggStartCd({_p}, "wrath", 50)
+	AggActivated({_p}, "Gilded Wrath")
+	set {_c} to location of {_p}
+	play sound "block.beacon.activate" with volume 1.5 and pitch 1.5 at {_c}
+	play sound "block.amethyst_block.resonate" with volume 1.5 and pitch 0.8 at {_c}
+	play sound "block.respawn_anchor.charge" with volume 1.2 and pitch 0.7 at {_c}
+	set {_kc::*} to "142,127,74", "168,152,80", "110,96,48", "190,170,96" and "126,112,60"
+	set {_tk} to 0
+	loop 12 times:
+		add 1 to {_tk}
+		set {_c} to location of {_p}
+		loop 30 times:
+			set {_a} to random number between 0 and 360
+			set {_r} to (random number between 0 and 1) ^ 0.5 * 10
+			draw 1 of end rod at ({_c} ~ vector(cos({_a}) * {_r}, random number between 0.1 and 0.7, sin({_a}) * {_r})) with extra 0 with force
+		loop 16 times:
+			set {_a} to random number between 0 and 360
+			set {_r} to (random number between 0 and 1) ^ 0.5 * 9
+			set {_cc::*} to (random element out of {_kc::*}) split at ","
+			AggDust({_c} ~ vector(cos({_a}) * {_r}, random number between 0.1 and 0.5, sin({_a}) * {_r}), {_cc::1} parsed as number, {_cc::2} parsed as number, {_cc::3} parsed as number, random number between 0.9 and 1.4, 1, 0)
+		chance of 60%:
+			set {_a} to random number between 0 and 360
+			set {_r} to random number between 2 and 8
+			AggDust({_c} ~ vector(cos({_a}) * {_r}, random number between 0.3 and 1.5, sin({_a}) * {_r}), 216, 184, 104, random number between 2.6 and 3.4, 1, 0)
+		draw 3 of end rod at ({_c} ~ vector(0, 0.4, 0)) with offset vector(4, 0.2, 4) with extra 0 with force
+		if mod({_tk}, 4) is 0:
+			play sound "block.amethyst_block.chime" with volume 1 and pitch (0.8 + ({_tk} * 0.06)) at {_c}
+		wait 1 tick
+	play sound "entity.illusioner.prepare_mirror" with volume 1.2 and pitch 0.8 at {_c}
+	set {_tk} to 0
+	loop 9 times:
+		add 1 to {_tk}
+		set {_c} to location of {_p}
+		set {_vr} to 7.5 - ({_tk} * 0.65)
+		set {_arm} to 0
+		loop 4 times:
+			add 1 to {_arm}
+			set {_s} to 0
+			loop 10 times:
+				add 1 to {_s}
+				set {_rr} to {_vr} - ({_s} * 0.45)
+				if {_rr} > 0.4:
+					set {_aa} to ({_arm} * 90) + ({_tk} * 28) + ({_s} * 20)
+					set {_cc::*} to (random element out of {_kc::*}) split at ","
+					AggDust({_c} ~ vector(cos({_aa}) * {_rr}, 0.25, sin({_aa}) * {_rr}), {_cc::1} parsed as number, {_cc::2} parsed as number, {_cc::3} parsed as number, 1.3, 1, 0.08)
+					chance of 25%:
+						AggDust({_c} ~ vector(cos({_aa}) * {_rr}, 0.4, sin({_aa}) * {_rr}), 216, 184, 104, 1.6, 1, 0.1)
+		loop 22 times:
+			set {_a} to random number between 0 and 360
+			set {_r} to random number between 0 and 2.6
+			AggDust({_c} ~ vector(cos({_a}) * {_r}, random number between 0.1 and 1.4, sin({_a}) * {_r}), 255, 255, 255, random number between 0.8 and 1.4, 1, 0)
+		wait 1 tick
+	set {_c} to location of {_p}
+	play sound "entity.warden.sonic_boom" with volume 1 and pitch 1.6 at {_c}
+	play sound "item.mace.smash_ground_heavy" with volume 1.2 and pitch 0.7 at {_c}
+	play sound "block.bell.resonate" with volume 1.2 and pitch 1.3 at {_c}
+	play sound "entity.firework_rocket.large_blast" with volume 1.2 and pitch 0.8 at {_c}
+	set {_bc::*} to "246,244,236", "230,218,182", "203,185,138", "122,120,116", "60,58,56", "216,184,104" and "15,12,10"
+	loop 110 times:
+		set {_cc::*} to (random element out of {_bc::*}) split at ","
+		set {_rv} to normalized vector(random number between -1 and 1, random number between -0.2 and 1, random number between -1 and 1)
+		AggDust({_c} ~ vector(0, 1, 0) ~ ({_rv} * (random number between 0.3 and 3)), {_cc::1} parsed as number, {_cc::2} parsed as number, {_cc::3} parsed as number, random number between 2.8 and 4, 1, 0)
+	draw 40 of end rod at ({_c} ~ vector(0, 1, 0)) with offset vector(0.5, 0.5, 0.5) with extra 0.35 with force
+	draw 20 of wax on at ({_c} ~ vector(0, 1.5, 0)) with offset vector(2.5, 1.2, 2.5) with extra 0 with force
+	loop all living entities in radius 7 around {_c}:
+		if loop-entity is not {_p}:
+			damage loop-entity by 3 hearts
+			set {_kb} to vector from {_c} to (location of loop-entity)
+			set y component of {_kb} to 0
+			if vector length of {_kb} > 0.01:
+				set {_kb} to normalized {_kb}
+				set velocity of loop-entity to ({_kb} * 1.3) + vector(0, 0.6, 0)
+	set {_gc::*} to "176,176,180", "150,150,154", "128,128,132", "104,104,108", "84,84,88" and "62,62,66"
+	set {_tk} to 0
+	while {_tk} < 40:
+		add 1 to {_tk}
+		if mod({_tk}, 8) is 1:
+			set {_sp} to 0
+			loop 10 times:
+				add 1 to {_sp}
+				set {_sa} to ({_sp} * 36) + (mod({_sp} * 17, 13) - 6)
+				set {_k} to 0
+				loop 13 times:
+					add 1 to {_k}
+					set {_rr} to 1.2 + ({_k} * 0.62)
+					set {_ja} to {_sa} + (random number between -12 and 12)
+					set {_cc::*} to (random element out of {_gc::*}) split at ","
+					AggDust({_c} ~ vector(cos({_ja}) * {_rr}, 0.1, sin({_ja}) * {_rr}), {_cc::1} parsed as number, {_cc::2} parsed as number, {_cc::3} parsed as number, random number between 3 and 4, 1, 0.12)
+					chance of 40%:
+						AggDust({_c} ~ vector(cos({_ja}) * ({_rr} + 0.3), 0.1, sin({_ja}) * ({_rr} + 0.3)), {_cc::1} parsed as number, {_cc::2} parsed as number, {_cc::3} parsed as number, random number between 2.4 and 3.4, 1, 0.12)
+		if {_tk} <= 20:
+			loop 3 times:
+				set {_cc::*} to (random element out of {_kc::*}) split at ","
+				AggDust({_c} ~ vector(random number between -1.5 and 1.5, random number between 0.5 and ({_tk} * 0.25 + 1), random number between -1.5 and 1.5), {_cc::1} parsed as number, {_cc::2} parsed as number, {_cc::3} parsed as number, random number between 0.8 and 1.4, 1, 0)
+		wait 1 tick
+
+function AggFxItem(model: text, rgb: number) :: object:
+	set {_is} to new ItemStack(Material.PAPER)
+	set {_m} to {_is}.getItemMeta()
+	{_m}.setItemModel(NamespacedKey.fromString({_model}))
+	set {_cmd} to {_m}.getCustomModelDataComponent()
+	{_cmd}.setColors(Arrays.asList(Color.fromRGB({_rgb})))
+	{_m}.setCustomModelDataComponent({_cmd})
+	{_is}.setItemMeta({_m})
+	return {_is}
+
+function AggShaderFlash(v: player):
+	set {_l} to {_v}'s eye location
+	set {_e} to {_l}.getWorld().spawn({_l}, ItemDisplay)
+	{_e}.setPersistent(false)
+	{_e}.setVisibleByDefault(false)
+	{_v}.showEntity(Bukkit.getPluginManager().getPlugin("Skript"), {_e})
+	{_e}.setBrightness(new AggBright(15, 15))
+	{_e}.setTeleportDuration(1)
+	{_e}.setTransformation(new Transformation(new Vector3f(0, 0, 0), new AxisAngle4f(), new Vector3f(-6, -6, -6), new AxisAngle4f()))
+	set {_str::*} to 255, 255, 250, 235, 210, 180, 150, 120, 90, 60, 35, 15 and 0
+	set {_wrm::*} to 0, 0, 20, 60, 110, 150, 185, 210, 225, 235, 240, 245 and 250
+	set {_i} to 0
+	while {_i} < 13:
+		add 1 to {_i}
+		set {_rgb} to ({_str::%{_i}%} * 65536) + ({_wrm::%{_i}%} * 256)
+		{_e}.setItemStack(AggFxItem("astral:fx/vfx_flash", {_rgb}))
+		{_e}.teleport({_v}'s eye location)
+		wait 1 tick
+	{_e}.remove()
+
+command /blackflash [<entity>]:
+	permission: op
+	trigger:
+		set {_t} to arg-1
+		if {_t} is not set:
+			set {_t} to target entity of player
+		if {_t} is not set:
+			set {_t} to player
+		AggBlackFlash(player, {_t})
+
+function AggBlackFlash(p: player, t: entity):
+	set {_c} to (location of {_t}) ~ vector(0, 1.1, 0)
+	loop all players in radius 30 around {_c}:
+		AggShaderFlash(loop-player)
+	play sound "entity.generic.explode" with volume 1.3 and pitch 1.5 at {_c}
+	play sound "entity.player.attack.crit" with volume 1.5 and pitch 0.6 at {_c}
+	play sound "block.beacon.power_select" with volume 1.5 and pitch 2 at {_c}
+	play sound "entity.lightning_bolt.thunder" with volume 0.6 and pitch 1.8 at {_c}
+	wait 3 ticks
+	play sound "block.amethyst_block.resonate" with volume 1.5 and pitch 1.4 at {_c}
+	play sound "entity.firework_rocket.twinkle" with volume 1.2 and pitch 1.2 at {_c}
+	set {_f} to vector from (location of {_p}) to (location of {_t})
+	set y component of {_f} to 0
+	if vector length of {_f} < 0.05:
+		set {_f} to vector(0, 0, 1)
+	set {_f} to normalized {_f}
+	set {_side} to normalized ({_f} cross vector(0, 1, 0))
+	set {_sc} to {_c} ~ ({_f} * 1.2) ~ vector(0, 0.8, 0)
+	set {_tk} to 0
+	while {_tk} < 26:
+		add 1 to {_tk}
+		set {_c} to (location of {_t}) ~ vector(0, 1.1, 0)
+		set {_sc} to {_c} ~ ({_f} * 1.2) ~ vector(0, 0.8, 0)
+		if {_tk} <= 20:
+			if mod({_tk}, 2) is 1:
+				set {_sr} to min(3.4, 1 + ({_tk} * 0.6))
+				AggStar({_sc}, {_side}, {_sr}, {_tk} * 1.5)
+		if {_tk} <= 8:
+			set {_ff} to {_tk} / 8
+			set {_k} to 0
+			loop 6 times:
+				add 1 to {_k}
+				set {_ang} to ({_k} * 60) + 15
+				set {_s} to 0
+				loop 3 times:
+					add 1 to {_s}
+					set {_g} to {_ff} - ({_s} * 0.04)
+					AggDust({_c} ~ vector(cos({_ang}) * ({_g} * 3.2), (sin({_g} * 140) * 4.5) - 1, sin({_ang}) * ({_g} * 3.2)), 255, 255, 255, 1.6, 1, 0)
+			set {_k} to 0
+			loop 2 times:
+				add 1 to {_k}
+				set {_dir} to {_side}
+				if {_k} is 2:
+					set {_dir} to {_side} * -1
+				AggDust({_c} ~ ({_dir} * ({_tk} * 1.1)) ~ vector(0, 0.6, 0), 255, 255, 255, 1.6, 1, 0)
+				AggDust({_c} ~ ({_dir} * ({_tk} * 1.1 - 0.5)) ~ vector(0, 0.6, 0), 255, 214, 120, 1.2, 1, 0)
+		if {_tk} <= 18:
+			draw 3 of wax on at {_c} with offset vector(2, 2, 2) with extra 0 with force
+			draw 2 of end rod at {_c} with offset vector(1.2, 1.5, 1.2) with extra 0.04 with force
+		wait 1 tick
+
+function AggStar(c: location, side: vector, sr: number, rot: number):
+	set {_up} to vector(0, 1, 0)
+	set {_i} to 0
+	loop 10 times:
+		add 1 to {_i}
+		set {_ang} to 90 + ({_i} * 36) + {_rot}
+		set {_rad} to {_sr}
+		if mod({_i}, 2) is 0:
+			set {_rad} to {_sr} * 0.42
+		set {_px::%{_i}%} to cos({_ang}) * {_rad}
+		set {_py::%{_i}%} to sin({_ang}) * {_rad}
+	set {_px::11} to {_px::1}
+	set {_py::11} to {_py::1}
+	set {_i} to 0
+	loop 10 times:
+		add 1 to {_i}
+		set {_i2} to {_i} + 1
+		set {_e} to 0
+		loop 9 times:
+			set {_t} to {_e} / 9
+			add 1 to {_e}
+			set {_x} to {_px::%{_i}%} + (({_px::%{_i2}%} - {_px::%{_i}%}) * {_t})
+			set {_y} to {_py::%{_i}%} + (({_py::%{_i2}%} - {_py::%{_i}%}) * {_t})
+			set {_pt} to {_c} ~ ({_side} * {_x}) ~ ({_up} * {_y})
+			if chance of 75%:
+				AggDust({_pt}, 255, 205, 70, 1.4, 1, 0.04)
+			else:
+				AggDust({_pt}, 255, 246, 210, 1.2, 1, 0.04)
+	loop 14 times:
+		set {_a} to random number between 0 and 360
+		set {_rq} to random number between 0 and ({_sr} * 0.5)
+		AggDust({_c} ~ ({_side} * (cos({_a}) * {_rq})) ~ ({_up} * (sin({_a}) * {_rq})), 240, 170, 40, random number between 0.9 and 1.5, 1, 0)
+
+function AggPickTarget(p: player, r: number) :: entity:
+	set {_m} to {-agg::mark::%uuid of {_p}%}
+	if {_m} is set:
+		if {_m} is alive:
+			if {-agg::markEnd::%uuid of {_p}%} > unix timestamp of now:
+				return {_m}
+	set {_tg} to target entity of {_p}
+	if {_tg} is set:
+		if {_tg} is a living entity:
+			return {_tg}
+	set {_best} to {_r} + 1
+	loop all living entities in radius {_r} around {_p}:
+		if loop-entity is not {_p}:
+			set {_dd} to distance between loop-entity and {_p}
+			if {_dd} < {_best}:
+				set {_best} to {_dd}
+				set {_tg} to loop-entity
+	return {_tg}
+
+function AggBeast(p: player):
+	if AggLeft({_p}, "beast") > 0:
+		stop
+	delete {-agg::mark::%uuid of {_p}%}
+	set {_t} to AggPickTarget({_p}, 25)
+	if {_t} is not set:
+		send action bar "&cNo one to mark." to {_p}
+		stop
+	AggStartCd({_p}, "beast", 45)
+	AggActivated({_p}, "Mark of the Beast")
+	set {-agg::mark::%uuid of {_p}%} to {_t}
+	set {-agg::markEnd::%uuid of {_p}%} to (unix timestamp of now) + 6
+	play sound "entity.wither.ambient" with volume 0.8 and pitch 1.6 at {_t}
+	play sound "block.respawn_anchor.charge" with volume 1.2 and pitch 0.6 at {_t}
+	set {_tk} to 0
+	while {_tk} < 120:
+		add 1 to {_tk}
+		if {_t} is not alive:
+			stop
+		set {_c} to location of {_t}
+		set {_s} to 0
+		loop 3 times:
+			add 1 to {_s}
+			set {_rr} to 2.2 + ({_s} * 1.1) + (sin({_tk} * 9 + {_s} * 60) * 0.35)
+			set {_k} to 0
+			loop 8 times:
+				add 1 to {_k}
+				set {_a} to ({_tk} * (9 - {_s} * 2)) + ({_k} * 6) + ({_s} * 120)
+				AggDust({_c} ~ vector(cos({_a}) * {_rr}, 0.15 + ({_s} * 0.12), sin({_a}) * {_rr}), 205, 20, 160, 1.4, 1, 0.04)
+		if mod({_tk}, 2) is 0:
+			set {_a} to 0
+			loop 24 times:
+				add 15 to {_a}
+				AggDust({_c} ~ vector(cos({_a} - {_tk} * 4) * 1.7, 0.2, sin({_a} - {_tk} * 4) * 1.7), 255, 255, 255, 0.9, 1, 0)
+			set {_a} to 0
+			loop 14 times:
+				add 26 to {_a}
+				AggDust({_c} ~ vector(cos({_a} + {_tk} * 6) * 0.9, 0.12, sin({_a} + {_tk} * 6) * 0.9), 230, 185, 60, 1.1, 1, 0.03)
+		if mod({_tk}, 20) is 0:
+			play sound "block.beacon.ambient" with volume 0.8 and pitch 1.8 at {_c}
+		wait 1 tick
+
+function AggConeSize(e: object, w: number, h: number, ticks: number):
+	{_e}.setInterpolationDelay(0)
+	{_e}.setInterpolationDuration({_ticks})
+	{_e}.setTransformation(new Transformation(new Vector3f(0, {_h} * 1.5, 0), new AxisAngle4f(), new Vector3f({_w}, {_h}, {_w}), new AxisAngle4f()))
+
+function AggLadder(p: player):
+	if AggLeft({_p}, "ladder") > 0:
+		stop
+	set {_t} to AggPickTarget({_p}, 30)
+	if {_t} is not set:
+		send action bar "&cNo one to judge." to {_p}
+		stop
+	AggStartCd({_p}, "ladder", 120)
+	AggActivated({_p}, "Prophet's Ladder")
+	set {_c} to location of {_t}
+	play sound "block.bell.resonate" with volume 1.5 and pitch 1 at {_c}
+	play sound "block.beacon.power_select" with volume 1.5 and pitch 1 at {_c}
+	play sound "entity.lightning_bolt.thunder" with volume 1 and pitch 1.4 at {_c}
+	play sound "block.beacon.activate" with volume 1.5 and pitch 0.8 at {_c}
+	play sound "entity.generic.explode" with volume 1 and pitch 1.2 at {_c}
+	set {_a} to 0
+	loop 24 times:
+		add 15 to {_a}
+		set {_k} to 0
+		loop 5 times:
+			add 1 to {_k}
+			AggDust({_c} ~ vector(cos({_a} + {_k} * 8) * ({_k} * 1.2), 0.15, sin({_a} + {_k} * 8) * ({_k} * 1.2)), 250, 200, 40, 1.3, 1, 0)
+	set {_flat} to location(x coordinate of {_c}, y coordinate of {_c}, z coordinate of {_c}, world of {_c})
+	set {_py} to {_c}.getWorld().spawn({_flat}, ItemDisplay)
+	{_py}.setPersistent(false)
+	{_py}.setItemStack(AggFxItem("awkfx:prophet_column", 16777215))
+	{_py}.setBrightness(new AggBright(15, 15))
+	{_py}.setViewRange(8)
+	{_py}.setTeleportDuration(1)
+	{_py}.setRotation(0, 0)
+	{_py}.setTransformation(new Transformation(new Vector3f(0, 0, 0), new AxisAngle4f(), new Vector3f(0.3, 0, 0.3), new AxisAngle4f()))
+	set {_in} to {_c}.getWorld().spawn({_flat}, ItemDisplay)
+	{_in}.setPersistent(false)
+	{_in}.setVisibleByDefault(false)
+	if {_t} is a player:
+		{_t}.showEntity(Bukkit.getPluginManager().getPlugin("Skript"), {_in})
+	{_in}.setItemStack(AggFxItem("awkfx:prophet_column", 16777214))
+	{_in}.setBrightness(new AggBright(15, 15))
+	{_in}.setTeleportDuration(1)
+	{_in}.setRotation(0, 0)
+	{_in}.setTransformation(new Transformation(new Vector3f(0, 0, 0), new AxisAngle4f(), new Vector3f(-0.3, 0, -0.3), new AxisAngle4f()))
+	wait 1 tick
+	AggConeSize({_py}, 7, 7, 4)
+	{_in}.setInterpolationDelay(0)
+	{_in}.setInterpolationDuration(4)
+	{_in}.setTransformation(new Transformation(new Vector3f(0, 10.5, 0), new AxisAngle4f(), new Vector3f(-6.4, -7, -6.4), new AxisAngle4f()))
+	set {_tk} to 0
+	while {_tk} < 60:
+		add 1 to {_tk}
+		if {_t} is alive:
+			set {_c} to location of {_t}
+			{_py}.teleport(location(x coordinate of {_c}, y coordinate of {_c}, z coordinate of {_c}, world of {_c}))
+			{_py}.setRotation(0, 0)
+			{_in}.teleport(location(x coordinate of {_c}, y coordinate of {_c}, z coordinate of {_c}, world of {_c}))
+			{_in}.setRotation(0, 0)
+			if mod({_tk}, 20) is 0:
+				loop EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS and EquipmentSlot.FEET:
+					{_t}.damageItemStack(loop-value, 100)
+				damage {_t} by 1 heart
+				play sound "entity.item.break" with volume 1 and pitch 0.9 at {_c}
+				play sound "block.bell.use" with volume 1 and pitch 0.7 at {_c}
+		if mod({_tk}, 2) is 0:
+			loop 4 times:
+				set {_ra} to random number between 0 and 360
+				AggDust({_c} ~ vector(cos({_ra}) * 1.8, random number between 0 and 6, sin({_ra}) * 1.8), 255, 236, 170, random number between 0.7 and 1.2, 1, 0)
+		wait 1 tick
+	AggConeSize({_py}, 0.8, 8, 6)
+	{_in}.remove()
+	play sound "block.beacon.deactivate" with volume 1.4 and pitch 1 at {_c}
+	wait 8 ticks
+	{_py}.remove()
+
+function AggHas(p: player) :: boolean:
+	if {agg::swap::%uuid of {_p}%} is set:
+		set {-agg::h::%uuid of {_p}%} to AggHarvestOf({agg::swap::%uuid of {_p}%})
+		return true
+	if IsAgg({_p}'s offhand tool) is true:
+		set {-agg::h::%uuid of {_p}%} to AggHarvestOf({_p}'s offhand tool)
+		return true
+	loop items in {_p}'s inventory:
+		if IsAgg(loop-item) is true:
+			set {-agg::h::%uuid of {_p}%} to AggHarvestOf(loop-item)
+			return true
+	delete {-agg::h::%uuid of {_p}%}
+	return false
+
+function AggHasGem(p: player, g: text) :: boolean:
+	if AggCarry({_p}) is not true:
+		return false
+	if goldGemOf({_p}) is set:
+		return false
+	set {_h} to {-agg::h::%uuid of {_p}%} ? ""
+	if "%{_h}%," contains "%{_g}%,":
+		return true
+	return false
+
+function AggPassive(p: player, has: boolean):
+	set {_key} to NamespacedKey.fromString("bliss:agg_hearts")
+	set {_at} to {_p}.getAttribute(Attribute.MAX_HEALTH)
+	if {_at} is not set:
+		stop
+	set {_mod} to {_at}.getModifier({_key})
+	if {_has} is true:
+		if {_mod} is not set:
+			{_at}.addModifier(new AttributeModifier({_key}, 20, AggOp.ADD_NUMBER))
+	else if {_mod} is set:
+		{_at}.removeModifier({_key})
+		if {_p}.getHealth() > {_at}.getValue():
+			{_p}.setHealth({_at}.getValue())
+
+on quit:
+	delete {-agg::has::%uuid of player%}
+
+on drop:
+	if {agg::swap::%uuid of player%} is set:
+		if IsGem(event-item) is true:
+			if getGem(event-item) is {agg::swapgem::%uuid of player%}:
+				cancel event
+				send action bar "<##F6A849>You can't drop your gem." to player
+				stop
+	IsAgg(event-item) is true
+	cancel event
+	send action bar "<##F6A849>You can't drop your gem." to player
+
+on inventory click:
+	"%event.getView().getTopInventory().getType()%" is not "CRAFTING"
+	if IsAgg(event-item) is true:
+		cancel event
+	else if IsAgg(player's cursor slot) is true:
+		cancel event
+
+on death of player:
+	set {_u} to uuid of victim
+	if {agg::swap::%{_u}%} is set:
+		loop drops:
+			if IsGem(loop-value) is true:
+				if getGem(loop-value) is {agg::swapgem::%{_u}%}:
+					remove loop-value from drops
+					exit loop
+		add {agg::swap::%{_u}%} to {agg::keep::%{_u}%::*}
+		delete {agg::swap::%{_u}%}
+		delete {agg::swapgem::%{_u}%}
+	loop drops:
+		if IsAgg(loop-value) is true:
+			add loop-value to {agg::keep::%uuid of victim%::*}
+			remove loop-value from drops
+
+on respawn:
+	loop {agg::keep::%uuid of player%::*}:
+		give or drop loop-value to player
+	delete {agg::keep::%uuid of player%::*}
+
+on PlayerDropItemEvent:
+	set {_p} to event.getPlayer()
+	AggCarry({_p}) is true
+	set {_e} to event.getItemDrop()
+	set {_cur} to {_e}.getItemStack()
+	set {_m} to "%{_cur}.getType()%"
+	set {_to} to ""
+	if {_m} is "APPLE":
+		set {_to} to "GOLDEN_APPLE"
+	else if {_m} is "GOLDEN_APPLE":
+		set {_to} to "ENCHANTED_GOLDEN_APPLE"
+	else if {_m} is "CARROT":
+		set {_to} to "GOLDEN_CARROT"
+	if {_to} is "":
+		stop
+	{_e}.setItemStack(new ItemStack(Material.valueOf({_to}), {_cur}.getAmount()))
+
+every 2 ticks:
+	loop all players:
+		if {-agg::has::%uuid of loop-player%} is true:
+			AggIchor(loop-player)
+	loop {-agg::ichor::*}:
+		set {_e} to loop-value
+		set {_keep} to false
+		if {_e}.isValid() is true:
+			set {_o} to {-agg::ichorOwner::%loop-index%}
+			if {_o} is online:
+				if AggCarry({_o}) is true:
+					if distance between {_e} and {_o} <= 4.5:
+						set {_keep} to true
+		if {_keep} is false:
+			if {_e}.isValid() is true:
+				{_e}.setGravity(true)
+			delete {-agg::ichor::%loop-index%}
+			delete {-agg::ichorOwner::%loop-index%}
+
+function AggIchor(p: player):
+	loop all entities in radius 4 around {_p}:
+		set {_ty} to "%loop-entity.getType()%"
+		if {_ty} is "ENDER_PEARL" or "WIND_CHARGE":
+			if shooter of loop-entity is not {_p}:
+				set {_id} to "%uuid of loop-entity%"
+				if {-agg::ichor::%{_id}%} is not set:
+					set {-agg::ichor::%{_id}%} to loop-entity
+					set {-agg::ichorOwner::%{_id}%} to {_p}
+					play sound "block.amethyst_block.resonate" with volume 0.6 and pitch 2 at loop-entity
+				loop-entity.setGravity(false)
+				set velocity of loop-entity to (velocity of loop-entity) * 0.08
+				AggDust(location of loop-entity, 255, 215, 120, 0.8, 2, 0.15)
+
+on damage of living entity:
+	attacker is a player
+	damage cause is entity attack
+	AggCarry(attacker) is true
+	{-agg::bf::%uuid of attacker%} is not set
+	chance of 10%:
+		set {-agg::bf::%uuid of attacker%} to true
+		increase the damage by 3
+		send "&f%{-agg::i::gold}% &0&lʙʟᴀᴄᴋ ꜰʟᴀꜱʜ" to attacker
+		AggBlackFlash(attacker, victim)
+		wait 10 seconds
+		delete {-agg::bf::%uuid of attacker%}
+
+every 3 seconds:
+	loop all players:
+		if AggCarry(loop-player) is true:
+			AggGemBuffs(loop-player)
+
+function AggGemBuffs(p: player):
+	if AggHasGem({_p}, "fire") is true:
+		{_p}.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 80, 0, true, false, true), true)
+	if AggHasGem({_p}, "speed") is true:
+		{_p}.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, 0, true, false, true), true)
+	if AggHasGem({_p}, "strength") is true:
+		{_p}.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 80, 0, true, false, true), true)
+	if AggHasGem({_p}, "wealth") is true:
+		{_p}.addPotionEffect(new PotionEffect(PotionEffectType.LUCK, 80, 0, true, false, true), true)
+		{_p}.addPotionEffect(new PotionEffect(PotionEffectType.HERO_OF_THE_VILLAGE, 80, 1, true, false, true), true)
+	if AggHasGem({_p}, "flux") is true:
+		remove slowness from potion effects of {_p}
+		remove hunger from potion effects of {_p}
+		remove weakness from potion effects of {_p}
+
+on damage:
+	victim is a player
+	if damage cause is fall:
+		if AggHasGem(victim, "puff") is true:
+			cancel event
+			stop
+	if damage was caused by wither effect or wither potion effect:
+		if AggHasGem(victim, "life") is true:
+			cancel event
+			stop
+	if attacker is a charged creeper:
+		if AggHasGem(victim, "flux") is true:
+			cancel event
+			stop
+	attacker is set
+	attacker is not victim
+	AggHasGem(victim, "astra") is true
+	{-phasing::%victim's uuid%} is not true
+	chance of 10%:
+		cancel event
+		set {-phasing::%victim's uuid%} to true
+		hide victim
+		wait 10 ticks
+		reveal victim
+		set {-phasing::%victim's uuid%} to false
+
+on block trample:
+	event-entity is a player
+	AggHasGem(event-entity, "puff") is true
+	cancel event
+
+on game event sculk_sensor_tendrils_clicking:
+	AggHasGem(player, "puff") is true
+	cancel event
+
+on damage:
+	attacker is a player
+	attacker is not victim
+	damage cause is attack
+	if AggHasGem(attacker, "fire") is true:
+		chance of 15%:
+			ignite the victim
+	if AggHasGem(attacker, "life") is true:
+		if victim is a wither skeleton or a wither or a zombie or a stray or a husk or a drowned or a phantom or a skeleton or a zoglin or a zombie villager or a zombified piglin:
+			add damage * ({bcfg::goldgem::goldgem-life-undead-bonus} ? 0.5) to damage
+	if AggHasGem(attacker, "flux") is true:
+		set {_u} to uuid of attacker
+		set {_step} to {bcfg::goldgem::goldgem-flux-conduction-step} ? 0.5
+		set {_max} to {bcfg::goldgem::goldgem-flux-conduction-max} ? 4
+		if {-AggFlowTarget::%{_u}%} is victim:
+			set {-AggFlowStack::%{_u}%} to min({_max}, ({-AggFlowStack::%{_u}%} ? 0) + {_step})
+		else:
+			set {-AggFlowTarget::%{_u}%} to victim
+			set {-AggFlowStack::%{_u}%} to {_step}
+		add {-AggFlowStack::%{_u}%} to damage
+
+on shoot:
+	shooter is a player
+	projectile is an arrow
+	AggHasGem(shooter, "fire") is true
+	chance of 15%:
+		ignite the event-projectile
+
+on damage:
+	attacker is a player
+	victim is a player
+	attacker is not victim
+	victim's gamemode is survival or adventure
+	AggCarry(attacker) is true
+	goldGemOf(attacker) is not set
+	final damage > health of victim
+	set {_have} to {-agg::h::%uuid of attacker%} ? ""
+	loop items in victim's inventory:
+		if IsGem(loop-item) is true:
+			set {_t} to getGem(loop-item)
+			if {_t} is set:
+				if "%{_have}%," does not contain "%{_t}%,":
+					set {_vg} to loop-item
+					set {_vt} to {_t}
+					exit loop
+	{_vg} is set
+	cancel event
+	remove {_vg} from victim's inventory
+	if {_have} is "":
+		set {_new} to {_vt}
+	else:
+		set {_new} to "%{_have}%,%{_vt}%"
+	loop items in attacker's inventory:
+		if IsAgg(loop-item) is true:
+			set loop-item to AggItemH({_new}, goldGemField(loop-item, "selected"))
+			exit loop
+	if IsAgg(attacker's offhand tool) is true:
+		set attacker's offhand tool to AggItemH({_new}, goldGemField(attacker's offhand tool, "selected"))
+	set {-agg::h::%uuid of attacker%} to {_new}
+	send "%{-agg::i::gold}% &6&lHARVEST! &7You harvested the %goldGemDisplayName({_vt})%&7 gem from &f%victim%" to attacker
+	broadcast "%{-agg::i::gold}% &6&l%attacker% &7harvested the %goldGemDisplayName({_vt})%&7 gem from &f%victim%&7!"

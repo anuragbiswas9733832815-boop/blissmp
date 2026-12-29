@@ -1,0 +1,563 @@
+on game event:
+	if any:
+		event-game event is sculk_sensor_tendrils_clicking
+		event-game event is shriek
+	then:
+		if any:
+			isWieldingGemOrGold(event-player's held item, "puff") is true
+			isWieldingGemOrGold(event-player's offhand item, "puff") is true
+		then:
+			if any:
+				getEnergy(event-player's held item) > 1
+				getEnergy(event-player's offhand item) > 1
+			then:
+				cancel event
+
+on right click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "puff") is true:
+			if gemNotBroken(player's held item) is not true:
+				stop
+			if getTier(player's held item) is 2:
+				if canUsePower("Dash::%uuid of player%") is true:
+					if getEnergy(player's held item) is 1:
+						blissSetcooldown("Dash::%uuid of player%", toMilliseconds(1, 5), player)
+					else if getEnergy(player's held item) is 2:
+						blissSetcooldown("Dash::%uuid of player%", toMilliseconds(1, 0), player)
+					else if getEnergy(player's held item) is 3:
+						blissSetcooldown("Dash::%uuid of player%", toMilliseconds(0, 55), player)
+					else if getEnergy(player's held item) is 4:
+						blissSetcooldown("Dash::%uuid of player%", toMilliseconds(0, 50), player)
+					else if getEnergy(player's held item) > 4:
+						blissSetcooldown("Dash::%uuid of player%", toMilliseconds(0, 45), player)
+					getEnergy(player's held item) is not 0
+					set {_vector} to player.getEyeLocation().getDirection().multiply(1.8)
+					set {_block} to block at location of player
+					if all:
+						pitch of player > -15
+						block below player is solid
+					then:
+						{_vector}.setY(0.15)
+					player.setVelocity({_vector})
+					push player forward at speed 1.48
+					push player up at speed 0.18
+					play sound "entity.happy_ghast.ridingambient" at player
+					play sound "entity.breeze.idle_air" at player
+					play sound "entity.happy_ghast.ridingambient" at player
+					send "<#EFEFEF>🔮 <##B8FFFB>You have activated &f⏫<##EFEFEF>Dash <##B8FFFB>skill" to player
+					set {_puffholder} to player
+					set {dashattack::%uuid of {_puffholder}%} to true
+					delete {_dashhit::*}
+					wait 1 tick
+					set {_tick} to 0
+					set {_dir} to {_vector}.clone().normalize()
+					if abs({_dir}.getY()) > 0.95:
+						set {_side} to vector(1, 0, 0)
+					else:
+						set {_side} to {_dir}.getCrossProduct(vector(0, 1, 0)).normalize()
+					set {_upv} to {_side}.clone().getCrossProduct({_dir}).normalize()
+					while {dashattack::%uuid of {_puffholder}%} is set:
+						add 1 to {_tick}
+						if player is not online:
+							delete {dashattack::%uuid of {_puffholder}%}
+						else if {_tick} > 100:
+							delete {dashattack::%uuid of {_puffholder}%}
+						else:
+							if {_tick} <= 1:
+								set {_a} to {_tick} * 55
+								loop 10 times:
+									set {_ang} to {_a} + (loop-value * 180)
+									set {_off} to {_side}.clone().multiply(cos({_ang}) * 2.6).add({_upv}.clone().multiply(sin({_ang}) * 2.6))
+									draw 2 of dust using dustOption(white, 2) at (location 1 block above player) ~ {_off} with offset vector(0.1, 0.1, 0.1) with extra 0 with force
+							set {_impact} to false
+							if player is not on ground:
+								set {_airborne} to true
+								draw 3 of cloud at location 0.5 blocks above player with offset vector(0.1, 0.8, 0.1) with extra 0 with force
+								draw 2 of cloud at location 1.8 blocks above player with offset vector(0.1, 0.6, 0.1) with extra 0 with force
+								if mod({_tick}, 5) is 0:
+									PuffDashSwirl(player)
+								if mod({_tick}, 3) is 0:
+									draw 2 of snowflake at location 1 block above player with offset vector(0.5, 1, 0.5) with extra 0 with force
+								loop all entities within 2.5 blocks of {_puffholder}:
+									if loop-entity is not {_puffholder}:
+										if IsTrusted({_puffholder}, loop-entity) is not true:
+											if {_airdamaged::%loop-entity's uuid%} is not set:
+												set {_airdamaged::%loop-entity's uuid%} to true
+												TDamage({_puffholder}, loop-entity, 1, "bypass")
+							else if {_airborne} is set:
+								set {_impact} to true
+							else if {_tick} >= 8:
+								set {_impact} to true
+							if {_impact} is true:
+								delete {dashattack::%uuid of {_puffholder}%}
+								set {_land} to location of player
+								play sound "entity.wither.break_block" at pitch 1.3 at player
+								draw 100 of block using dirt[] at {_land} with offset vector(1.5, 10, 1.5)
+								draw 100 of cloud at location 0.3 blocks above {_land} with offset vector(1.2, 0.3, 1.2) with extra 0.15 with force
+								draw 10 of explosion at location 0.5 blocks above {_land} with offset vector(1, 0.4, 1) with extra 0 with force
+								loop 24 times:
+									set {_sv} to spherical vector with radius (sqrt(random number between 0 and 1) * 2.5), yaw (random number between 0 and 360) and pitch 0
+									draw 1 of dust using dustOption(white, 2) at {_land} ~ {_sv} with offset vector(0, 0.1, 0) with extra 0.08 with force
+								PuffGroundDistort({_land}, 2)
+								set {_gb} to block 0.2 blocks below {_land}
+								if {_gb} is solid:
+									draw 45 of block using {_gb}.getBlockData() at location 0.2 blocks above {_land} with offset vector(1.1, 0.3, 1.1) with extra 0.3 with force
+									PuffGroundRing({_land}, 3, 2)
+								set {_ri} to 0
+								loop 20 times:
+									set {_ra} to (360 * {_ri} / 20) + (mod({_ri}, 2) * 9)
+									if {_gb} is solid:
+										draw 0 of block using {_gb}.getBlockData() at location 0.15 blocks above {_land} with delta vector(cos({_ra}), 0.55, sin({_ra})) with extra 0.6 with force
+									if mod({_ri}, 2) is 0:
+										draw 0 of cloud at location 0.2 blocks above {_land} with delta vector(cos({_ra}), 0.25, sin({_ra})) with extra 0.34 with force
+									add 1 to {_ri}
+
+								loop all entities within 2.5 blocks of {_puffholder}:
+									if loop-entity is not {_puffholder}:
+										if IsTrusted({_puffholder}, loop-entity) is not true:
+											push loop-entity up at speed 0.4
+											set {_direction} to vector between loop-entity and player
+											push loop-entity {_direction} at speed 1
+											set {_randomDamage} to random number between 2 and 3
+											TDamage({_puffholder}, loop-entity, {_randomDamage}, "bypass")
+										else:
+											send "<##FFD773>🔮 &fYou cannot cast negative skills on allies!" to {_puffholder}
+						wait 1 tick
+				else:
+					set {_dash} to getActionBarCooldown("Dash::%uuid of player%")
+					send "<#EFEFEF>🔮 &cYour &f⏫<##EFEFEF>Dash &cskill is on cooldown for <##EFEFEF>%{_dash}%" to player
+			else:
+				send "<#EFEFEF>🔺 <#ff8a8a>You need tier 2 gem to cast this skill!" to player
+
+function PuffDashSwirl(player: player):
+	set {_l} to {_player}'s location
+	add -0.6 to y-coords of {_l}
+	set {_angle} to 0
+	set {_step} to 1
+	while {_angle} < 360:
+		add {_step} to {_angle}
+		set {_v} to spherical vector with radius 0.1, yaw {_angle} and pitch 0
+		set {_v2} to spherical vector with radius 2.5, yaw {_angle} and pitch 0
+		draw 0 of cloud at {_l} ~ {_v} with offset {_v2} with extra 0.1
+
+on damage:
+	if damage cause is not attack:
+		stop
+	if attacker is victim:
+		stop
+	if isWieldingGemOrGold(attacker's held item, "puff") is true:
+		if gemNotBroken(attacker's held item) is true:
+			if isDisabled(attacker) is not true:
+				if getTier(attacker's held item) is 2:
+					if canUsePower("BreezyBash::%uuid of attacker%") is true:
+						if IsTrusted(attacker, victim) is not true:
+							if getEnergy(attacker's held item) > 4:
+								blissSetcooldown("BreezyBash::%uuid of attacker%", toMilliseconds(1, 15), attacker)
+							else if getEnergy(attacker's held item) is 4:
+								blissSetcooldown("BreezyBash::%uuid of attacker%", toMilliseconds(1, 20), attacker)
+							else if getEnergy(attacker's held item) is 3:
+								blissSetcooldown("BreezyBash::%uuid of attacker%", toMilliseconds(1, 25), attacker)
+							else if getEnergy(attacker's held item) is 2:
+								blissSetcooldown("BreezyBash::%uuid of attacker%", toMilliseconds(1, 30), attacker)
+							else if getEnergy(attacker's held item) is 1:
+								blissSetcooldown("BreezyBash::%uuid of attacker%", toMilliseconds(1, 35), attacker)
+
+							send "<#EFEFEF>🔮 <##B8FFFB>You have been affected with &f☁<##EFEFEF>Breazy bash <##B8FFFB>by <##EFEFEF>%attacker%" to victim
+							send "<#EFEFEF>🔮 <##B8FFFB>You have activated &f☁<##EFEFEF>Breazy bash <##B8FFFB>skill on <##EFEFEF>%victim.getName()%" to attacker
+							wait 1 ticks
+							push victim up at speed 6
+							wait 0.95 seconds
+							push victim down at speed 9
+
+						else:
+							send "<##FFD773>🔮 &fYou cannot cast negative powers on allies!" to attacker
+
+					else:
+						set {_bb} to getActionBarCooldown("BreezyBash::%uuid of attacker%")
+						send "<#EFEFEF>🔮 &cYour &f☁<##EFEFEF>Breazy bash &cskill is on cooldown for <##EFEFEF>%{_bb}%" to attacker
+
+left click:
+	if player's held item is not a prismarine shard or an amethyst shard:
+		if isGoldGem(player's held item) is not true:
+			stop
+	if isDisabled(player) is not true:
+		if gemNotBroken(player's held item) is true:
+			if isWieldingGemOrGold(player's held item, "puff") is true:
+				if getTier(player's held item) is 2:
+					if canUsePower("BreezyBash::%uuid of player%") is true:
+						if getEnergy(player's held item) > 4:
+							blissSetcooldown("BreezyBash::%uuid of player%", toMilliseconds(1, 15), player)
+							set {_num} to 4
+						else if getEnergy(player's held item) is 4:
+							blissSetcooldown("BreezyBash::%uuid of player%", toMilliseconds(1, 20), player)
+							set {_num} to 3.5
+						else if getEnergy(player's held item) is 3:
+							blissSetcooldown("BreezyBash::%uuid of player%", toMilliseconds(1, 25), player)
+							set {_num} to 2.5
+						else if getEnergy(player's held item) is 2:
+							blissSetcooldown("BreezyBash::%uuid of player%", toMilliseconds(1, 30), player)
+							set {_num} to 2.5
+						else if getEnergy(player's held item) is 1:
+							blissSetcooldown("BreezyBash::%uuid of player%", toMilliseconds(1, 35), player)
+							set {_num} to 1.5
+
+						send "<#EFEFEF>🔮 <##B8FFFB>You have activated group &f☁<##EFEFEF>Breazy Bash <##B8FFFB>skill &7(radius %{_num}%)" to player
+						set {_loc} to location of player
+						set {_s} to 0.5
+						loop {_num} + {_num} times:
+							PuffCircle({_s}, {_loc})
+							add 0.5 to {_s}
+							wait 1 tick
+						PuffCirclelast({_s}, {_loc})
+						loop all entities within {_num} blocks of the player:
+							if loop-entity is not player:
+								if IsTrusted(player, loop-entity) is not true:
+
+									send "<#EFEFEF>🔮 <##B8FFFB>You have been affected with &f☁<##EFEFEF>Breazy Bash <##B8FFFB>by <##EFEFEF>%player%" to loop-entity
+									set {_p} to loop-entity
+									set {_direction} to vector between player and {_p}
+
+									push {_p} up at speed 1
+									push {_p} {_direction} at speed 3
+								else:
+									send "<##FFD773>🔮 &fYou cannout cast negative skills on allies!" to player
+
+				else:
+					send "<#EFEFEF>🔺 <#ff8a8a>You need tier 2 gem to cast this skill!" to player
+
+function PuffCircle(s: number, p: location):
+	set {_pl} to location of {_p}
+
+	loop all players:
+		if {particlelvl::%loop-player's uuid%} is "default":
+
+			set {_spacing} to 0.1
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(239, 239, 239), 1) at {_pl} ~ {_v} for loop-player
+				draw 1 of smoke at {_pl} ~ {_v} with extra 0 with force for loop-player
+
+		else if {particlelvl::%loop-player's uuid%} is "less":
+
+			set {_spacing} to 0.15
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(239, 239, 239), 1) at {_pl} ~ {_v} for loop-player
+
+		else if {particlelvl::%loop-player's uuid%} is "none":
+
+			set {_spacing} to 0.5
+			set {_circumference} to 2 * pi * {_s}
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(239, 239, 239), 1) at {_pl} ~ {_v} for loop-player
+
+function PuffCirclelast(s: number, p: location):
+	set {_pl} to location of {_p}
+	loop 7 times:
+		PuffCircle({_s}, {_pl})
+		wait 0.3 seconds
+
+import:
+	org.bukkit.block.BlockFace
+
+function haspuff(p: player) :: boolean:
+	if isWieldingGemOrGold({_p}'s held item, "puff") is true:
+		return true
+	else if isWieldingGemOrGold({_p}'s offhand item, "puff") is true:
+		return true
+	else:
+		return false
+
+function setjumpstrength(player: player, item: item) :: number:
+	if isGoldGem({_item}) is true:
+		return 1
+	if getGem({_item}) is "puff":
+		if getEnergy({_item}) > 4:
+			return 1
+		else if getEnergy({_item}) is 4:
+			return 0.7
+		else if getEnergy({_item}) is 3:
+			return 0.6
+		else if getEnergy({_item}) is 2:
+			return 0.5
+		else if getEnergy({_item}) is 1:
+			return 0.4
+
+function puffDJGem(p: player) :: item:
+	if isWieldingGemOrGold({_p}'s held item, "puff") is true:
+		return {_p}'s held item
+	if isWieldingGemOrGold({_p}'s off hand item, "puff") is true:
+		return {_p}'s off hand item
+
+function puffDJReady(p: player) :: boolean:
+	if {_p} is not online:
+		return false
+	if {_p}'s gamemode is not survival:
+		return false
+	if isDisabled({_p}) is true:
+		return false
+	if {-DoubleJumping::%{_p}'s uuid%} is set:
+		return false
+	set {_gem} to puffDJGem({_p})
+	if {_gem} is not set:
+		return false
+	if gemNotBroken({_gem}) is not true:
+		return false
+	if getEnergy({_gem}) is 0:
+		return false
+	if canUsePower("DoubleJump::%uuid of {_p}%") is not true:
+		return false
+	return true
+
+function puffDJArm(p: player):
+	set fly mode of {_p} to true
+	set {-dj::%{_p}'s uuid%} to true
+	set {-djArm::%{_p}'s uuid%} to now
+
+function puffDJDisarm(p: player):
+	delete {-dj::%{_p}'s uuid%}
+	delete {-djArm::%{_p}'s uuid%}
+	if {_p}'s gamemode is survival:
+		set fly mode of {_p} to false
+
+on jump:
+	player's gamemode is survival
+	if puffDJReady(player) is true:
+		puffDJArm(player)
+	else if {-dj::%player's uuid%} is set:
+		puffDJDisarm(player)
+
+function doublejumpfix(p: player):
+	if {_p} is not online:
+		stop
+	if {_p}'s gamemode is not survival:
+		stop
+	set {_u} to "%{_p}'s uuid%"
+	if {-djArm::%{_u}%} is set:
+		if difference between now and {-djArm::%{_u}%} > 3 seconds:
+			puffDJDisarm({_p})
+			blissSetcooldown("DoubleJump::%uuid of {_p}%", toMilliseconds(0, 5), {_p})
+			stop
+	if {_p} is on ground:
+		if {-dj::%{_u}%} is set:
+			puffDJDisarm({_p})
+		stop
+	if {-dj::%{_u}%} is set:
+		if haspuff({_p}) is not true:
+			puffDJDisarm({_p})
+		stop
+	if {_p} is in water:
+		stop
+	if puffDJReady({_p}) is true:
+		puffDJArm({_p})
+
+every 5 ticks:
+	loop all players:
+		doublejumpfix(loop-player)
+
+on flight toggle:
+	{-dj::%player's uuid%} is set
+	cancel event
+	puffDJDisarm(player)
+	puffDJReady(player) is true
+	set {_gem} to puffDJGem(player)
+	set {_power} to setjumpstrength(player, {_gem})
+	if {_power} is not set:
+		stop
+	set {_vector} to player.getEyeLocation().getDirection()
+	if player is gliding:
+		set velocity of player to vector((x of {_vector}) * 1.9, ((y of {_vector}) * 1.3) + 0.18, (z of {_vector}) * 1.9)
+		player.setGliding(true)
+	else:
+		set velocity of player to vector(x of {_vector}, {_power}, z of {_vector})
+	draw 20 of dust using dustOption(white, 2) at player with offset vector(0.5, 0.5, 0.5) with extra 0
+	draw 2 of gust at player with extra 0
+	set {-DoubleJumping::%player's uuid%} to true
+	play sound "minecraft:entity.breeze.jump" with volume 2 and pitch 1 to player
+	send "<#EFEFEF>🔮 <##B8FFFB>You have used <##EFEFEF>Double Jump&f! <##B8FFFB>Now on cooldown for <##EFEFEF>5 seconds" to player
+	set {_act} to 0
+	while {-DoubleJumping::%player's uuid%} is set:
+		if player is not online:
+			delete {-DoubleJumping::%player's uuid%}
+			blissSetcooldown("DoubleJump::%uuid of player%", toMilliseconds(0, 5), player)
+			stop
+		if player is on ground:
+			delete {-DoubleJumping::%player's uuid%}
+			blissSetcooldown("DoubleJump::%uuid of player%", toMilliseconds(0, 5), player)
+		else:
+			add 1 to {_act}
+			if {_act} >= 40:
+				delete {-DoubleJumping::%player's uuid%}
+				blissSetcooldown("DoubleJump::%uuid of player%", toMilliseconds(0, 5), player)
+			else:
+				draw 2 of cloud at location 0.1 blocks above player with offset vector(0.35, 0.05, 0.35) with extra 0
+		wait 1 tick
+
+on damage:
+	if isDisabled(victim) is not true:
+		if damage cause is fall:
+			if isWieldingGemOrGold(victim's offhand item, "puff") is true:
+				if getEnergy(victim's offhand item) > 1:
+					set {_d} to damage
+					add {_d} to progress of the custom advancement "bliss/puff" for victim
+					cancel event
+			if isWieldingGemOrGold(victim's held item, "puff") is true:
+				if getEnergy(victim's held item) > 1:
+					set {_d} to damage
+					add {_d} to progress of the custom advancement "bliss/puff" for victim
+					cancel event
+
+on block trample:
+	if isDisabled(event-entity) is not true:
+		if event-entity is a player:
+			if isWieldingGemOrGold(player's held item, "puff") is true:
+				if getEnergy(player's offhand item) > 1:
+					cancel event
+
+			if isWieldingGemOrGold(player's held item, "puff") is true:
+				if getEnergy(player's held item) > 1:
+					cancel event
+
+function PuffGroundRing(l: location, r: integer, power: number):
+	set {_w} to world of {_l}
+	set {_bx} to floor(x coordinate of {_l})
+	set {_by} to floor(y coordinate of {_l})
+	set {_bz} to floor(z coordinate of {_l})
+	loop integers from (0 - {_r}) to {_r}:
+		set {_dx} to loop-value
+		loop integers from (0 - {_r}) to {_r}:
+			set {_dz} to loop-value-2
+			set {_d2} to ({_dx} * {_dx}) + ({_dz} * {_dz})
+			if {_d2} <= ({_r} * {_r}):
+				delete {_b}
+				loop integers from 0 to 2:
+					if {_b} is not set:
+						set {_cand} to block at location({_bx} + {_dx}, {_by} - loop-value-3, {_bz} + {_dz}, {_w})
+						if {_cand} is solid:
+							if {_cand} is not air:
+								if block above {_cand} is air:
+									set {_b} to {_cand}
+				if {_b} is set:
+					set {_dist} to sqrt({_d2})
+					set {_spd} to (0.18 + (0.55 * (1 - ({_dist} / {_r})))) * {_power}
+					set {_c} to location((x coordinate of {_b}) + 0.5, (y coordinate of {_b}) + 1.02, (z coordinate of {_b}) + 0.5, {_w})
+					set {_n} to 2
+					if {_dist} < 2:
+						set {_n} to 4
+					loop {_n} times:
+						set {_ox} to (random number between -0.35 and 0.35)
+						set {_oz} to (random number between -0.35 and 0.35)
+						draw 0 of block using {_b}.getBlockData() at ({_c} ~ vector({_ox}, 0, {_oz})) with delta vector({_ox} * 0.35, 1, {_oz} * 0.35) with extra {_spd} with force
+					draw 0 of cloud at {_c} with delta vector(random number between -0.15 and 0.15, 1, random number between -0.15 and 0.15) with extra ({_spd} * 0.7) with force
+
+function PuffRotate(k: vector, v: vector, deg: number) :: vector:
+	set {_c} to cos({_deg})
+	set {_s} to sin({_deg})
+	set {_cross} to {_k} cross {_v}
+	set {_dot} to {_k} dot {_v}
+	return ({_v} * {_c}) + ({_cross} * {_s}) + ({_k} * ({_dot} * (1 - {_c})))
+
+function PuffGroundDistort(l: location, r: integer):
+	set {_w} to world of {_l}
+	set {_bx} to floor(x coordinate of {_l})
+	set {_by} to floor(y coordinate of {_l})
+	set {_bz} to floor(z coordinate of {_l})
+	set {_flat} to vector(-0.001, 0.02, -0.001)
+	set {_pv::1} to vector(0.5, 0, 0)
+	set {_pd::1} to vector(0, 0, 1)
+	set {_pv::2} to vector(0.5, 0, 1)
+	set {_pd::2} to vector(0, 0, -1)
+	set {_pv::3} to vector(0, 0, 0.5)
+	set {_pd::3} to vector(1, 0, 0)
+	set {_pv::4} to vector(1, 0, 0.5)
+	set {_pd::4} to vector(-1, 0, 0)
+	set {_pv::5} to vector(0, 0, 0)
+	set {_pd::5} to vector(0.7071, 0, 0.7071)
+	set {_pv::6} to vector(1, 0, 0)
+	set {_pd::6} to vector(-0.7071, 0, 0.7071)
+	set {_pv::7} to vector(0, 0, 1)
+	set {_pd::7} to vector(0.7071, 0, -0.7071)
+	set {_pv::8} to vector(1, 0, 1)
+	set {_pd::8} to vector(-0.7071, 0, -0.7071)
+	set {_n} to 0
+	loop integers from (0 - {_r}) to {_r}:
+		set {_dx} to loop-value
+		loop integers from (0 - {_r}) to {_r}:
+			set {_dz} to loop-value-2
+			set {_d2} to ({_dx} * {_dx}) + ({_dz} * {_dz})
+			if {_d2} <= ({_r} * {_r}):
+				delete {_b}
+				loop integers from 0 to 2:
+					if {_b} is not set:
+						set {_cand} to block at location({_bx} + {_dx}, {_by} - loop-value-3, {_bz} + {_dz}, {_w})
+						if {_cand} is solid:
+							if {_cand} is not air:
+								if block above {_cand} is air:
+									set {_b} to {_cand}
+									set {_bl} to location({_bx} + {_dx}, {_by} - loop-value-3, {_bz} + {_dz}, {_w})
+				if {_b} is set:
+					if (random number between 0 and 1) > 0.85:
+						delete {_b}
+				if {_b} is set:
+					add 1 to {_n}
+					spawn a block display at {_bl}
+					set {_e} to last spawned block display
+					{_e}.setBlock({_b}.getBlockData())
+					{_e}.setPersistent(false)
+					set display scale of {_e} to vector(1.002, 1.002, 1.002)
+					set display translation of {_e} to {_flat}
+					add "puffdistort" to scoreboard tags of {_e}
+					set {_ds::%{_n}%} to {_e}
+					set {_dist} to sqrt({_d2})
+					set {_dd::%{_n}%} to {_dist}
+					set {_pi} to random integer between 1 and 8
+					set {_pivot::%{_n}%} to {_pv::%{_pi}%}
+					set {_d} to {_pd::%{_pi}%}
+					set {_k::%{_n}%} to vector(0 - (z of {_d}), 0, x of {_d})
+					set {_start::%{_n}%} to floor({_dist} * 1.5) + (random integer between 0 and 3)
+					set {_deg::%{_n}%} to (5 + (9 * (1 - ({_dist} / {_r})))) * (random number between 0.4 and 1.6)
+					set {_hold::%{_n}%} to random integer between 20 and 34
+	if {_n} is 0:
+		stop
+	set {_t} to -1
+	loop 56 times:
+		add 1 to {_t}
+		set {_i} to 0
+		loop {_n} times:
+			add 1 to {_i}
+			set {_e} to {_ds::%{_i}%}
+			if {_e} is alive:
+				set {_st} to {_start::%{_i}%}
+				if {_t} is {_st}:
+					set interpolation delay of {_e} to 0 ticks
+					set interpolation duration of {_e} to 6 ticks
+					set {_rp} to PuffRotate({_k::%{_i}%}, {_pivot::%{_i}%}, {_deg::%{_i}%})
+					set left transformation rotation of {_e} to axisAngle({_deg::%{_i}%}, {_k::%{_i}%})
+					set display translation of {_e} to ({_pivot::%{_i}%} - {_rp}) + {_flat}
+				else if {_t} is {_st} + {_hold::%{_i}%}:
+					set interpolation delay of {_e} to 0 ticks
+					set interpolation duration of {_e} to 6 ticks
+					set left transformation rotation of {_e} to axisAngle(0, {_k::%{_i}%})
+					set display translation of {_e} to {_flat}
+				else if {_t} is {_st} + {_hold::%{_i}%} + 8:
+					kill {_e}
+		wait 1 tick
+	loop {_n} times:
+		set {_e} to {_ds::%loop-value%}
+		if {_e} is alive:
+			kill {_e}

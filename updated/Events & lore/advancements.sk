@@ -1,0 +1,135 @@
+import:
+    com.fren_gor.ultimateAdvancementAPI.advancement.display.AdvancementDisplay
+    com.fren_gor.ultimateAdvancementAPI.advancement.display.AdvancementFrameType
+    com.fren_gor.ultimateAdvancementAPI.advancement.RootAdvancement 
+    com.fren_gor.ultimateAdvancementAPI.advancement.BaseAdvancement
+    com.fren_gor.ultimateAdvancementAPI.UltimateAdvancementAPI
+    com.fren_gor.ultimateAdvancementAPI.advancement.Advancement
+    org.bukkit.event.entity.PotionSplashEvent
+    org.bukkit.potion.PotionEffectType
+    org.bukkit.Bukkit
+    java.util.HashSet
+    java.util.Set
+
+on load:
+    set {_skriptPlugin} to Bukkit.getPluginManager().getPlugin("Skript")
+    set {-AdvancementAPI} to UltimateAdvancementAPI.getInstance({_skriptPlugin})
+    set {-dag} to nautilus shell with custom model data 230
+    
+    wait 1 second
+    
+    if {-AdvancementAPI}.isAdvancementTabRegistered("bliss") is true:
+        set {_advancementTab_setupblisstab} to {-AdvancementAPI}.unregisterAdvancementTab("bliss")
+    set {_advancementTab_setupblisstab} to {-AdvancementAPI}.createAdvancementTab("bliss")
+
+    set {_name_setupblisstab} to "§dBliss Smp"
+    set {_desc_setupblisstab} to minimessage from "<gray>Minecraft's most peacefull smp"
+    set {_rootDisplay_setupblisstab} to new AdvancementDisplay((prismarine shard with custom model data 4).getRandom(), {_name_setupblisstab}, AdvancementFrameType.TASK, true, true, 0, 7, ({_desc_setupblisstab} split at nl))
+    set {_root_setupblisstab} to new RootAdvancement({_advancementTab_setupblisstab}, "my_root", {_rootDisplay_setupblisstab}, "textures/block/deepslate_tiles.png")
+
+    set {_desc_setupblisstab} to minimessage from "<gray>Reach the broken gem status"
+    set {_display_setupblisstab} to new AdvancementDisplay((amethyst shard with custom model data 99).getRandom(), "Shattered", AdvancementFrameType.TASK, true, true, 1, 5, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::shattered} to new BaseAdvancement("shattered", {_display_setupblisstab}, {_root_setupblisstab}, 1)
+
+    set {_desc_setupblisstab} to minimessage from "<green>Upgrade your gem with a upgrade item"
+    set {_display_setupblisstab} to new AdvancementDisplay({-upgrader}, "The next level", AdvancementFrameType.TASK, true, true, 2, 6, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::next_level} to new BaseAdvancement("next_level", {_display_setupblisstab}, {_root_setupblisstab}, 1)
+
+    set {_desc_setupblisstab} to minimessage from "<green>Switch your gem with a trader"
+    set {_display_setupblisstab} to new AdvancementDisplay({-trader}, "Time for a change", AdvancementFrameType.TASK, true, true, 1, 6, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::trader} to new BaseAdvancement("trader", {_display_setupblisstab}, {_root_setupblisstab}, 1)
+
+    set {_desc_setupblisstab} to minimessage from "<green>Sucessfully complete a restoration ritual"
+    set {_display_setupblisstab} to new AdvancementDisplay((nautilus shell with custom model data 210).getRandom(), "Reawakening", AdvancementFrameType.TASK, true, true, 2, 5, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::restoration} to new BaseAdvancement("restoration", {_display_setupblisstab}, {_root_setupblisstab}, 1)
+
+    set {_desc_setupblisstab} to minimessage from "<green>Achieve pristine +5 energy status"
+    set {_display_setupblisstab} to new AdvancementDisplay((nautilus shell with custom model data 300).getRandom(), "Overflowing", AdvancementFrameType.TASK, true, true, 1, 4, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::overflowing} to new BaseAdvancement("overflowing", {_display_setupblisstab}, {_root_setupblisstab}, 1)
+
+    set {_desc_setupblisstab} to minimessage from "<green>Fully use a Repair Kit"
+    set {_display_setupblisstab} to new AdvancementDisplay((nautilus shell with custom model data 200).getRandom(), "Good As New", AdvancementFrameType.TASK, true, true, 1, 3, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::repair} to new BaseAdvancement("repair", {_display_setupblisstab}, {_root_setupblisstab}, 1)
+
+    set {_desc_setupblisstab} to minimessage from "<green>Avoid death with an astra phase"
+    set {_display_setupblisstab} to new AdvancementDisplay((totem of undying).getRandom(), "Saved by the dice", AdvancementFrameType.TASK, true, true, 1, 8, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::phase} to new BaseAdvancement("phase", {_display_setupblisstab}, {_root_setupblisstab}, 1)
+
+    set {_desc_setupblisstab} to minimessage from "<green>Hit a player with 5 consecutive daggers"
+    set {_display_setupblisstab} to new AdvancementDisplay({-dag}, "Piercing precesion", AdvancementFrameType.TASK, true, true, 2, 8, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::dagger} to new BaseAdvancement("dagger", {_display_setupblisstab}, {_root_setupblisstab}, 5)
+
+    set {_desc_setupblisstab} to minimessage from "<dark_purple>Travel across 1000 copper block"
+    set {_display_setupblisstab} to new AdvancementDisplay((copper block).getRandom(), "Zip Away", AdvancementFrameType.CHALLENGE, true, true, 1, 9, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::zip_away} to new BaseAdvancement("zip_away", {_display_setupblisstab}, {_root_setupblisstab}, 1000)
+
+    set {_desc_setupblisstab} to minimessage from "<dark_purple>Fill 100%% capacity of your watt cell"
+    set {_display_setupblisstab} to new AdvancementDisplay((lightning rod).getRandom(), "Overcharged", AdvancementFrameType.CHALLENGE, true, true, 2, 9, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::flux} to new BaseAdvancement("flux", {_display_setupblisstab}, {_root_setupblisstab}, 100)
+
+    set {_desc_setupblisstab} to minimessage from "<dark_purple>Prevent 30,000 points of fall damage because of a Puff Gem"
+    set {_display_setupblisstab} to new AdvancementDisplay((amethyst shard with custom model data 5).getRandom(), "Almost Fell From Grace", AdvancementFrameType.CHALLENGE, true, true, 1, 10, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::puff} to new BaseAdvancement("puff", {_display_setupblisstab}, {_root_setupblisstab}, 30000)
+
+    set {_desc_setupblisstab} to minimessage from "<green>Track a player with strength ability 17 times"
+    set {_display_setupblisstab} to new AdvancementDisplay((rabbit stew).getRandom(), "It's Rabbit Season", AdvancementFrameType.GOAL, true, true, 1, 11, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::track} to new BaseAdvancement("track", {_display_setupblisstab}, {_root_setupblisstab}, 17)
+
+    set {_desc_setupblisstab} to minimessage from "<green>Use Wealth Gem's Amplification power to break enchantment limit"
+    set {_display_setupblisstab} to new AdvancementDisplay((enchanting table).getRandom(), "Boundry Break", AdvancementFrameType.GOAL, true, true, 1, 12, ({_desc_setupblisstab} split at nl))
+    set {_advancements_setupblisstab::wealth} to new BaseAdvancement("wealth", {_display_setupblisstab}, {_root_setupblisstab}, 1)
+
+    set {_advancementSet_setupblisstab} to new HashSet(Set.of({_advancements_setupblisstab::*}))
+    {_advancementTab_setupblisstab}.registerAdvancements({_root_setupblisstab}, {_advancementSet_setupblisstab})
+
+    loop all players:
+        {_root_setupblisstab}.grant(loop-player)
+
+    {_advancementTab_setupblisstab}.showTab(all players)
+
+
+effect set [the] progress of [the] custom advancement %string% for %player% to %integer%:
+    trigger:
+        set {_name} to expr-1
+        replace all "/" in {_name} with ":"
+        set {_advancement} to {-AdvancementAPI}.getAdvancement({_name})
+        set {_changeValue} to min({_advancement}.getMaxProgression(), expr-3)
+        {_advancement}.setProgression(expr-2, {_changeValue})
+
+effect add %integer% to [the] progress of [the] custom advancement %string% for %player%:
+    trigger:
+        set {_name} to expr-2
+        replace all "/" in {_name} with ":"
+        set {_advancement} to {-AdvancementAPI}.getAdvancement({_name})
+        set {_current} to {_advancement}.getProgression(expr-3)
+        set {_changeValue} to min({_advancement}.getMaxProgression(), ({_current} + expr-1))
+        {_advancement}.setProgression(expr-3, {_changeValue})
+
+
+on advancement done:
+    if "%event-advancement%" contains "bliss/dagger":
+        set {dagg::%player's uuid%} to true
+
+on join:
+    wait 2 seconds
+    add 1 to progress of the custom advancement "bliss/my_root" for player
+
+on right click:
+	if target block of player is set:
+		set {_t} to target block of player
+		if all:
+			player is sneaking
+			handCheck(player's held item) is true
+			getEnergy(player's offhand item) > 3
+			getGem(player's offhand item) is "flux"
+			"%block below player%" contains "copper"
+			"%target block of player%" contains "copper"
+		then:
+			set {_loc} to {_t}'s location
+			add 1 to y-coords of {_loc}
+			set {_y} to yaw of player
+			set {_p} to pitch of player
+			set {_loc}'s yaw to {_y}
+			set {_loc}'s pitch to {_p}
+			teleport player at {_loc}
+			add 1 to progress of the custom advancement "bliss/zip_away" for player

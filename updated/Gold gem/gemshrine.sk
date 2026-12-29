@@ -1,0 +1,138 @@
+import:
+	java.lang.Integer
+	org.bukkit.Particle
+
+function GSColor(c: text) :: text:
+	set {_c} to lowercase {_c}
+	if {_c} is "auratus" or "gold" or "yellow":
+		return "255,215,60"
+	if {_c} is "red":
+		return "200,20,30"
+	if {_c} is "orange":
+		return "235,110,30"
+	if {_c} is "green":
+		return "40,170,50"
+	if {_c} is "cyan" or "aqua":
+		return "40,170,230"
+	if {_c} is "blue":
+		return "40,70,220"
+	if {_c} is "purple":
+		return "120,40,210"
+	if {_c} is "magenta" or "pink":
+		return "200,30,150"
+	if {_c} is "white":
+		return "240,240,250"
+	replace all "#" with "" in {_c}
+	if length of {_c} is not 6:
+		return ""
+	set {_n} to Integer.parseInt({_c}, 16)
+	set {_r} to floor({_n} / 65536)
+	set {_g} to floor(mod({_n}, 65536) / 256)
+	set {_b} to mod({_n}, 256)
+	return "%{_r}%,%{_g}%,%{_b}%"
+
+function GSDraw(base: location, col: text, t: number, viewer: location, ry: number = -4.85):
+	set {_cc::*} to {_col} split at ","
+	set {_cr} to {_cc::1} parsed as number
+	set {_cg} to {_cc::2} parsed as number
+	set {_cb} to {_cc::3} parsed as number
+	set {_w} to world of {_base}
+
+	set {_gy} to 3.0
+	set {_yw} to yaw of {_base}
+	set {_dx} to 0 - sin({_yw})
+	set {_dz} to cos({_yw})
+	set {_face} to atan2({_dx}, {_dz}) + 90
+	set {_vx::*} to 0, 0.55, 0.55, 0, -0.55, -0.55 and 0
+	set {_vy::*} to 1.0, 0.45, -0.45, -1.0, -0.45, 0.45 and 1.0
+	set {_i} to 0
+	loop 6 times:
+		add 1 to {_i}
+		set {_i2} to {_i} + 1
+		set {_x1} to {_vx::%{_i}%}
+		set {_y1} to {_vy::%{_i}%}
+		set {_x2} to {_vx::%{_i2}%}
+		set {_y2} to {_vy::%{_i2}%}
+		set {_e} to 0
+		loop 7 times:
+			set {_f} to {_e} / 7
+			add 1 to {_e}
+			set {_lx} to {_x1} + (({_x2} - {_x1}) * {_f})
+			set {_ly} to {_y1} + (({_y2} - {_y1}) * {_f})
+			set {_pt} to {_base} ~ vector({_lx} * cos({_face}), {_gy} + {_ly}, {_lx} * sin({_face}))
+			draw 1 of dust using dustOption(rgb({_cr}, {_cg}, {_cb}), 0.9) at {_pt} with extra 0 with force
+
+	set {_da} to {_t} * 2
+	loop 40 times:
+		add 9 to {_da}
+		draw 1 of dust using dustOption(rgb({_cr}, {_cg}, {_cb}), 1.1) at ({_base} ~ vector(cos({_da}) * 3, {_ry}, sin({_da}) * 3)) with offset vector(0.05, 0.01, 0.05) with extra 0 with force
+	if mod({_t}, 20) is 0:
+		GSRing({_base} ~ vector(0, {_ry}, 0), {_t})
+
+function GSRing(l: location, t: number):
+	set {_angle} to {_t} * 2
+	loop 45 times:
+		add 8 to {_angle}
+		draw 0 of cloud at ({_l} ~ vector(cos({_angle}) * 3, 0, sin({_angle}) * 3)) with offset vector(0, 1, 0) with extra 0.3 with force
+
+every 2 ticks:
+	add 1 to {-gemshrine.t}
+	set {_t} to {-gemshrine.t}
+	loop {gemshrine.loc::*}:
+		set {_l} to loop-value
+		set {_nm} to loop-index
+		delete {_vw}
+		loop all players in radius 48 around {_l}:
+			if {_vw} is not set:
+				set {_vw} to location of loop-player
+		if {_vw} is set:
+			GSDraw({_l}, {gemshrine.col::%{_nm}%}, {_t}, {_vw}, {gemshrine.ringy::%{_nm}%} ? -4.85)
+
+command /gemshrine [<text>] [<text>] [<text>]:
+	permission: op
+	trigger:
+		if arg-1 is "create":
+			if arg-2 is not set:
+				send "&cUsage: /gemshrine create <name> <colour>"
+				stop
+			set {_c} to GSColor(arg-3 ? "white")
+			if {_c} is "":
+				send "&cUnknown colour. Use a preset (gold, red, orange, green, cyan, blue, purple, magenta, white) or hex like #FFD773."
+				stop
+			set {gemshrine.loc::%arg-2%} to location of player
+			set {gemshrine.col::%arg-2%} to {_c}
+			send "&aShrine &f%arg-2% &acreated here."
+		else if arg-1 is "color" or "colour":
+			if {gemshrine.loc::%arg-2%} is not set:
+				send "&cNo shrine called %arg-2%."
+				stop
+			set {_c} to GSColor(arg-3 ? "")
+			if {_c} is "":
+				send "&cUnknown colour."
+				stop
+			set {gemshrine.col::%arg-2%} to {_c}
+			send "&aShrine &f%arg-2% &acolour updated."
+		else if arg-1 is "move":
+			if {gemshrine.loc::%arg-2%} is not set:
+				send "&cNo shrine called %arg-2%."
+				stop
+			set {gemshrine.loc::%arg-2%} to location of player
+			send "&aShrine &f%arg-2% &amoved here."
+		else if arg-1 is "remove":
+			if {gemshrine.loc::%arg-2%} is not set:
+				send "&cNo shrine called %arg-2%."
+				stop
+			delete {gemshrine.loc::%arg-2%}
+			delete {gemshrine.col::%arg-2%}
+			delete {gemshrine.ringy::%arg-2%}
+			send "&aShrine &f%arg-2% &aremoved."
+		else if arg-1 is "list":
+			send "&6Gem shrines:"
+			loop {gemshrine.loc::*}:
+				send "&7- &f%loop-index% &7(%{gemshrine.col::%loop-index%}%)"
+		else:
+			send "&6/gemshrine create <name> <colour>"
+			send "&6/gemshrine color <name> <colour>"
+			send "&6/gemshrine move <name>"
+			send "&6/gemshrine remove <name>"
+			send "&6/gemshrine list"

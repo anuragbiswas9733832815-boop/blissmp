@@ -1,0 +1,284 @@
+options:
+    p: &8[&dsky&8]&7
+    perm: sky.admin
+
+function killSky(p: player):
+    set {_u} to uuid of {_p}
+    make console execute command "kill @e[type=minecraft:item_display,tag=bliss_sky_%{_u}%]"
+    delete {-skyent::%{_u}%}
+
+function grabSky(p: player):
+    set {_u} to uuid of {_p}
+    loop entities in radius 8 of {_p}:
+        name of loop-entity is "bliss_sky_%{_u}%"
+        set {-skyent::%{_u}%} to loop-entity
+        exit loop
+
+function giveSky(p: player, sky: integer, v: integer):
+    killSky({_p})
+    set {_u} to uuid of {_p}
+    set {_col} to 16776960 + 255 - {_v}
+    make console execute command "execute at %{_p}% run summon minecraft:item_display ~ ~ ~ {CustomName:""bliss_sky_%{_u}%"",Tags:[""bliss_sky"",""bliss_sky_%{_u}%""],item:{id:""minecraft:paper"",count:1,components:{""minecraft:item_model"":""skyboxes:sky_%{_sky}%"",""minecraft:custom_model_data"":{colors:[%{_col}%]}}},transformation:{left_rotation:[0.19747f,0.19747f,0.19747f,0.93969f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[-500f,-500f,-500f]},brightness:{sky:15,block:15},view_range:16f,width:0f,height:0f,teleport_duration:5}"
+    grabSky({_p})
+    set {skyon::%{_u}%} to "%{_sky}%:%{_v}%"
+    # starts turned 40 degrees on its diagonal and rotates straight, the vessel skies read that turn as their intro
+    wait 2 ticks
+    make console execute command "execute as @e[type=minecraft:item_display,tag=bliss_sky_%{_u}%] run data merge entity @s {transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[-500f,-500f,-500f]},start_interpolation:0,interpolation_duration:100}"
+
+function backSky(p: player):
+    set {_u} to uuid of {_p}
+    {skyon::%{_u}%} is set
+    set {_d::*} to {skyon::%{_u}%} split at ":"
+    giveSky({_p}, {_d::1} parsed as integer, {_d::2} parsed as integer)
+
+every 5 ticks:
+    loop all players:
+        set {_u} to uuid of loop-player
+        {skyon::%{_u}%} is set
+        if {-skyent::%{_u}%} is not set:
+            grabSky(loop-player)
+        set {_e} to {-skyent::%{_u}%}
+        {_e} is set
+        if {_e} is alive:
+            set {_l} to location of loop-player
+            set yaw of {_l} to 0
+            set pitch of {_l} to 0
+            teleport {_e} to {_l}
+        else:
+            delete {-skyent::%{_u}%}
+
+command /sky [<text>] [<text>] [<integer>]:
+    permission: {@perm}
+    usage: /sky <1-9|off> [player|all] [0-9]
+    trigger:
+        if arg-1 isn't set:
+            send "{@p} /sky <1-9> [player|all] [0-9] &8- &7puts someone in a sky"
+            send "{@p} /sky off [player|all]"
+            stop
+        if arg-2 is "all":
+            set {_ps::*} to all players
+        else if arg-2 is set:
+            set {_t} to arg-2 parsed as player
+            if {_t} isn't set:
+                send "{@p} &ccant find %arg-2%"
+                stop
+            add {_t} to {_ps::*}
+        else if sender is a player:
+            add player to {_ps::*}
+        else:
+            send "{@p} &cyou need to put a player name"
+            stop
+        if arg-1 is "off":
+            loop {_ps::*}:
+                killSky(loop-value)
+                delete {skyon::%uuid of loop-value%}
+            send "{@p} sky off for &f%size of {_ps::*}% &7player(s)"
+            stop
+        set {_n} to arg-1 parsed as integer
+        if {_n} isn't set:
+            send "{@p} &cthats not a number, use 1-9 or off"
+            stop
+        if {_n} is not between 1 and 9:
+            send "{@p} &conly 1-9"
+            stop
+        set {_v} to arg-3 ? 0
+        if {_v} is not between 0 and 9:
+            send "{@p} &cvariant goes from 0 to 9"
+            stop
+        set {_real::*} to 1, 3, 5, 6, 7, 8, 9, 10 and 11
+        loop {_ps::*}:
+            giveSky(loop-value, {_real::%{_n}%}, {_v})
+        send "{@p} sky &f%{_n}% &7on for &f%size of {_ps::*}% &7player(s)"
+
+command /globe [<text>]:
+    permission: {@perm}
+    usage: /globe [size|clear]
+    trigger:
+        sender is a player
+        if arg-1 is "clear":
+            make console execute command "execute at %player% run kill @e[type=minecraft:item_display,tag=bliss_globe,distance=..10]"
+            send "{@p} cleared the globes near you"
+            stop
+        set {_size} to 1
+        if arg-1 is set:
+            set {_size} to arg-1 parsed as number
+            if {_size} isn't set:
+                send "{@p} &c/globe [size] or /globe clear"
+                stop
+        if {_size} is not between 0.25 and 10:
+            send "{@p} &csize has to be 0.25-10"
+            stop
+        set {_l} to location 2.5 meters in front of eye location of player
+        make console execute command "execute at %player% run summon minecraft:item_display %x-coord of {_l}% %y-coord of {_l}% %z-coord of {_l}% {Tags:[""bliss_globe""],item:{id:""minecraft:paper"",count:1,components:{""minecraft:item_model"":""skyboxes:globe""}},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%{_size}%f,%{_size}%f,%{_size}%f]},brightness:{sky:15,block:15},view_range:4f}"
+        send "{@p} globe placed"
+
+command /blisspoint [<text>]:
+    permission: {@perm}
+    usage: /blisspoint [size|clear]
+    trigger:
+        sender is a player
+        if arg-1 is "clear":
+            make console execute command "execute at %player% run kill @e[type=minecraft:item_display,tag=bliss_point,distance=..15]"
+            send "{@p} cleared the bliss points near you"
+            stop
+        set {_size} to 1.7
+        if arg-1 is set:
+            set {_size} to arg-1 parsed as number
+            if {_size} isn't set:
+                send "{@p} &c/blisspoint [size] or /blisspoint clear"
+                stop
+        if {_size} is not between 0.25 and 10:
+            send "{@p} &csize has to be 0.25-10"
+            stop
+        # the orb sits small in its box to leave room for the glow, so it starts at 1.7 and goes further out than the globe
+        set {_l} to location 6 meters in front of eye location of player
+        make console execute command "execute at %player% run summon minecraft:item_display %x-coord of {_l}% %y-coord of {_l}% %z-coord of {_l}% {Tags:[""bliss_point""],item:{id:""minecraft:paper"",count:1,components:{""minecraft:item_model"":""skyboxes:bliss_point""}},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%{_size}%f,%{_size}%f,%{_size}%f]},brightness:{sky:15,block:15},view_range:4f}"
+        send "{@p} bliss point placed"
+
+command /emp [<text>]:
+    permission: {@perm}
+    usage: /emp [size|clear]
+    trigger:
+        sender is a player
+        if arg-1 is "clear":
+            # turning them back on the diagonal runs the pop in backwards before they go
+            set {_at} to location of player
+            make console execute command "execute positioned %x-coord of {_at}% %y-coord of {_at}% %z-coord of {_at}% as @e[type=minecraft:item_display,tag=bliss_emp,distance=..120] run tag @s add bliss_emp_ending"
+            make console execute command "execute as @e[type=minecraft:item_display,tag=bliss_emp_ending] run data merge entity @s {transformation:{left_rotation:[0.19747f,0.19747f,0.19747f,0.93969f]},start_interpolation:0,interpolation_duration:8}"
+            make console execute command "execute positioned %x-coord of {_at}% %y-coord of {_at}% %z-coord of {_at}% run kill @e[type=minecraft:item_display,tag=bliss_emp_ring,distance=..150]"
+            send "{@p} clearing the emps near you"
+            wait 10 ticks
+            make console execute command "kill @e[type=minecraft:item_display,tag=bliss_emp_ending]"
+            make console execute command "execute positioned %x-coord of {_at}% %y-coord of {_at}% %z-coord of {_at}% run kill @e[type=minecraft:item_display,tag=bliss_emp,distance=..120]"
+            loop {-emps::*}:
+                if distance between loop-value and {_at} < 120:
+                    delete {-empsize::%loop-index%}
+                    delete {-emps::%loop-index%}
+            stop
+        set {_size} to 1
+        if arg-1 is set:
+            set {_size} to arg-1 parsed as number
+            if {_size} isn't set:
+                send "{@p} &c/emp [size] or /emp clear"
+                stop
+        if {_size} is not between 0.25 and 10:
+            send "{@p} &csize has to be 0.25-10"
+            stop
+        # it sits on the ground where you're looking, or under you if you aren't looking at a block
+        set {_b} to targeted block of player
+        if {_b} is set:
+            set {_l} to location of {_b}
+        else:
+            set {_l} to location of player
+        set x-coord of {_l} to (floor(x-coord of {_l})) + 0.5
+        set y-coord of {_l} to floor(y-coord of {_l})
+        set z-coord of {_l} to (floor(z-coord of {_l})) + 0.5
+        # grass, flowers and snow aren't the ground, so go down to the first solid block and sit on top of it
+        set {_n} to 0
+        while block at {_l} is not solid:
+            remove 1 from y-coord of {_l}
+            add 1 to {_n}
+            if {_n} >= 30:
+                exit loop
+        add 1 to y-coord of {_l}
+        # it starts turned 40 degrees on its diagonal and rotates straight over 8 ticks,
+        # the shader reads that turn as how far the tiles have popped in
+        make console execute command "summon minecraft:item_display %x-coord of {_l}% %y-coord of {_l}% %z-coord of {_l}% {Tags:[""bliss_emp""],item:{id:""minecraft:paper"",count:1,components:{""minecraft:item_model"":""mom:orb""}},transformation:{left_rotation:[0.19747f,0.19747f,0.19747f,0.93969f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[%{_size}%f,%{_size}%f,%{_size}%f]},brightness:{sky:15,block:15},view_range:8f}"
+        send "{@p} emp placed"
+        wait 2 ticks
+        make console execute command "execute positioned %x-coord of {_l}% %y-coord of {_l}% %z-coord of {_l}% as @e[type=minecraft:item_display,tag=bliss_emp,distance=..0.5] run data merge entity @s {transformation:{left_rotation:[0f,0f,0f,1f]},start_interpolation:0,interpolation_duration:8}"
+
+        # the rings are drawn on thin shells laid over the ground blocks around the dome, so they follow the blocks.
+        # each tile's tint says where it sits from the centre and how big the dome is, the shader does the rest
+        set {-emps::%{_l}%} to {_l}
+        set {-empsize::%{_l}%} to {_size}
+        set {_r} to 1.29 * {_size}
+        set {_max} to empReach({_size})
+        set {_m} to ceil({_max})
+        set {_neg} to 0 - {_m}
+        loop integers between {_neg} and {_m}:
+            set {_dx} to loop-integer-1
+            loop integers between {_neg} and {_m}:
+                set {_dz} to loop-integer-2
+                set {_d} to sqrt({_dx}^2 + {_dz}^2)
+                if {_d} >= {_r} - 1:
+                    if {_d} <= {_max}:
+                        empColumn({_l}, {_dx}, {_dz}, {_size})
+            # one row per tick so the server doesn't lock up placing them all at once
+            wait 1 tick
+
+function empReach(size: number) :: number:
+    set {_r} to 1.29 * {_size}
+    set {_max} to {_r} * 3.5 + 1
+    if {_max} > {_r} + 16:
+        set {_max} to {_r} + 16
+    return {_max}
+
+# one column of wave tiles: clears whatever was there and lays a shell on the top block, plus any open cliff side below it
+function empColumn(l: location, dx: integer, dz: integer, size: number):
+    set {_rb} to round(1.29 * {_size} * 16)
+    if {_rb} > 255:
+        set {_rb} to 255
+    set {_cx} to (x-coord of {_l}) + {_dx}
+    set {_cz} to (z-coord of {_l}) + {_dz}
+    set {_tag} to "bec_%floor({_cx})%_%floor({_cz})%"
+    make console execute command "kill @e[type=minecraft:item_display,tag=%{_tag}%]"
+    set {_c} to location({_cx}, (y-coord of {_l}) + 16, {_cz}, world of {_l})
+    set {_k} to 0
+    while block at {_c} is not solid:
+        remove 1 from y-coord of {_c}
+        add 1 to {_k}
+        if {_k} >= 32:
+            exit loop
+    block at {_c} is solid
+    set {_col} to ({_dx} + 128) * 65536 + ({_dz} + 128) * 256 + {_rb}
+    set {_s} to 0
+    while {_s} < 6:
+        set {_ty} to (floor(y-coord of {_c})) + 0.5
+        make console execute command "summon minecraft:item_display %{_cx}% %{_ty}% %{_cz}% {Tags:[""bliss_emp_ring"",""%{_tag}%""],item:{id:""minecraft:paper"",count:1,components:{""minecraft:item_model"":""mom:ring"",""minecraft:custom_model_data"":{colors:[%{_col}%]}}},brightness:{sky:15,block:15},view_range:4f}"
+        add 1 to {_s}
+        remove 1 from y-coord of {_c}
+        if block at {_c} is not solid:
+            exit loop
+        set {_open} to 0
+        if block at location({_cx} + 1, y-coord of {_c}, {_cz}, world of {_l}) is not solid:
+            set {_open} to 1
+        if block at location({_cx} - 1, y-coord of {_c}, {_cz}, world of {_l}) is not solid:
+            set {_open} to 1
+        if block at location({_cx}, y-coord of {_c}, {_cz} + 1, world of {_l}) is not solid:
+            set {_open} to 1
+        if block at location({_cx}, y-coord of {_c}, {_cz} - 1, world of {_l}) is not solid:
+            set {_open} to 1
+        if {_open} is 0:
+            exit loop
+
+# a block placed or broken inside a wave gets its column laid again, a tick later so the change has happened
+function empTouched(b: location):
+    wait 1 tick
+    loop {-emps::*}:
+        set {_l} to loop-value
+        if world of {_l} is world of {_b}:
+            set {_size} to {-empsize::%loop-index%}
+            set {_dx} to floor(x-coord of {_b}) - floor(x-coord of {_l})
+            set {_dz} to floor(z-coord of {_b}) - floor(z-coord of {_l})
+            set {_d} to sqrt({_dx}^2 + {_dz}^2)
+            if {_d} >= (1.29 * {_size}) - 1:
+                if {_d} <= empReach({_size}):
+                    empColumn({_l}, {_dx}, {_dz}, {_size})
+
+on place:
+    empTouched(location of event-block)
+
+on break:
+    set {_b} to location of event-block
+    make console execute command "execute positioned %(floor(x-coord of {_b})) + 0.5% %(floor(y-coord of {_b})) + 0.5% %(floor(z-coord of {_b})) + 0.5% run kill @e[type=minecraft:item_display,tag=bliss_emp_ring,distance=..0.7]"
+    empTouched({_b})
+
+on join:
+    wait a second
+    player is online
+    killSky(player)
+    backSky(player)
+
+on quit:
+    killSky(player)

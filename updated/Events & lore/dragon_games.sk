@@ -1,0 +1,440 @@
+on load:
+	set {-heart} to nether star named "&cExtra Heart" with lore "&aRight Click to consume" with custom model data 16
+
+
+on right click:
+	if player's held item's lore contains "&aRight Click to consume":
+		if {DragonGames} is true:
+			if {dragongames::%player's uuid%} is true:
+				set {_he} to player's max health
+				add 1 to {_he}
+				set player's max health to {_he}
+				remove 1 of {-heart} from player's inventory
+				add 1 to {hearts::%player's uuid%}
+				if {hearts::%player's uuid%} is not set:
+					set {hearts::%player's uuid%} to 0
+					add 1 to {hearts::%player's uuid%}
+
+
+function DragonGamesBorder(player: player, radius: number = 50, warning: number = 5, buffer: number = 10):
+	set worldborder of {_player} to a virtual worldborder:
+		set worldborder radius to {_radius}
+		set world border center of event-worldborder to location of {PedestalLoc}
+		set worldborder warning distance of event-worldborder to {_warning}
+		set world border damage buffer of event-worldborder to {_buffer}
+
+
+command /shop:
+	aliases: /blissgems:shop
+	trigger:
+		if {DragonGames} is true:
+			if {dragongames::%player's uuid%} is true:
+				set {_s} to 0
+				set {_shop} to a new chest inventory with 6 row with name "&7Shop"
+				open {_shop} to player
+				loop 54 times:
+					set slot {_times} of player's current inventory to gray stained glass pane named "&7 "
+					add 1 to {_times}
+				set slot 0 of player's current inventory to gray stained glass pane named "&7" with lore "", "&8&oDragon Game Only"
+				set slot 11 of player's current inventory to totem of undying named "<#fc1100>$75 | Totem Of Undying" with lore "", "&o&8Dragon Games Only"
+				set slot 12 of player's current inventory to turtle master splash potion named "&a$50 | Turtle Master" with nbt compound from "{HideFlags:-1}"
+				set slot 13 of player's current inventory to cobweb named "&a$30 | Cobwebs"
+				set slot 14 of player's current inventory to golden apple named "<#5DF9CF>15$ | 64 Golden Apples" 
+				set slot 15 of player's current inventory to strength splash potion named "&a$25 | Strength" with nbt compound from "{HideFlags:-1}"
+				set slot 20 of player's current inventory to {-heart} named "<#fc1100>$75 | 2+ Hearts"
+				set slot 22 of player's current inventory to {-trader} named "&a$30 | 2 Traders" with lore ""
+				set slot 23 of player's current inventory to experience bottle named "<#5DF9CF>15$ | 128 Experience Bottles" 
+				set slot 24 of player's current inventory to speed splash potion named "&a$25 | Speed" with nbt compound from "{HideFlags:-1}"
+				set slot 29 of player's current inventory to enchanted golden apple named "<#fc1100>$75 | Enchanted Golden Apple" with nbt compound from "{HideFlags:-1}"
+				set slot 32 of player's current inventory to {-tracker} named "<#5DF9CF>15$ | Player Tracker"
+				set slot 33 of player's current inventory to fire resistance splash potion named "&a$25 | Fire Resistance" with nbt compound from "{HideFlags:-1}"
+				set slot 38 of player's current inventory to shulker box named "<#fc1100>$75 | Restock Shulker Box"
+
+
+on inventory click:
+	if name of player's current inventory is "&7Shop":
+		cancel event
+		if event-item's name contains "<#fc1100>$75 | Totem Of Undying":
+			if {points::%player's uuid%} > 74:
+				give player 1 of totem of undying
+				remove 75 from {points::%player's uuid%}
+				send "&a✓ Purchased Totem Of Undying for &e$75!" to player
+				cancel event
+		if event-item's name contains "&a$50 | Turtle Master":
+			if {points::%player's uuid%} > 49:
+				give player 1 of turtle master splash potion
+				remove 50 from {points::%player's uuid%}
+				send "&a✓ Purchased Turtle Master for &e$50!" to player
+				cancel event
+		if event-item's name contains "&a$30 | Cobwebs":
+			if {points::%player's uuid%} > 29:
+				give 64 cobwebs to player
+				remove 30 from {points::%player's uuid%}
+				send "&a✓ Purchased 64 Cobwebs for &e$30!" to player
+				cancel event
+		if event-item's name contains "<#5DF9CF>15$ | 64 Golden Apples":
+			if {points::%player's uuid%} > 14:
+				give 64 golden apple to player
+				remove 15 from {points::%player's uuid%}
+				send "&a✓ Purchased 64 Golden Apples for &e$15!" to player
+				cancel event
+		if event-item's name contains "&a$25 | Strength":
+			if {points::%player's uuid%} > 24:
+				give 1 strength splash potion to player
+				remove 25 from {points::%player's uuid%}
+				send "&a✓ Purchased Strength for &e$25!" to player
+				cancel event
+		if event-item's name contains "<#fc1100>$75 | 2+ Hearts":
+			if {points::%player's uuid%} > 74:
+				give 2 of {-heart} to player
+				remove 75 from {points::%player's uuid%}
+				send "&a✓ Purchased 2+ Hearts for &e$75!" to player
+				cancel event
+		if event-item's name contains "&a$30 | 2 Traders":
+			if {points::%player's uuid%} > 29:
+				give 2 of {-trader} to player
+				remove 30 from {points::%player's uuid%}
+				send "&a✓ Purchased 2 Traders for &e$30!" to player
+				cancel event
+		if event-item's name contains "<#5DF9CF>15$ | 128 Experience Bottles":
+			if {points::%player's uuid%} > 14:
+				give 64 of experience bottle to player
+				remove 15 from {points::%player's uuid%}
+				send "&a✓ Purchased 128 Experience Bottles for &e$15!" to player
+				cancel event
+		if event-item's name contains "&a$25 | Speed":
+			if {points::%player's uuid%} > 24:
+				give 1 speed splash potion to player
+				remove 25 from {points::%player's uuid%}
+				send "&a✓ Purchased Speed for &e$25!" to player
+				cancel event
+		if event-item's name contains "<#fc1100>$75 | Enchanted Golden Apple":
+			if {points::%player's uuid%} > 74:
+				give 1 of enchanted golden apple to player
+				remove 75 from {points::%player's uuid%}
+				send "&a✓ Purchased Enchanted Golden Apple for &e$75!" to player
+				cancel event
+		if event-item's name contains "<#5DF9CF>15$ | Player Tracker":
+			if {points::%player's uuid%} > 14:
+				give 1 of {-player-tracker} to player
+				remove 15 from {points::%player's uuid%}
+				send "&a✓ Purchased Player Tracker for &e$15!" to player
+				cancel event
+		if event-item's name contains "&a$25 | Fire Resistance":
+			if {points::%player's uuid%} > 24:
+				give 1 fire resistance splash potion to player
+				remove 25 from {points::%player's uuid%}
+				send "&a✓ Purchased Fire Resistance for &e$25!" to player
+				cancel event
+		if event-item's name contains "<#fc1100>$75 | Restock Shulker Box":
+			if {points::%player's uuid%} > 74:
+				give 1 shulker box to player
+				remove 75 from {points::%player's uuid%}
+				send "&a✓ Purchased Restock Shulker Box for &e$75!" to player
+				cancel event
+
+command /points [<text>] [<text>] [<text>]:
+	aliases: /blissgems:points
+	trigger:
+		if {DragonGames} is true:
+			if arg-1 is set:
+				if arg-1 is "Set":
+					if player has permission "op":
+						if arg-2 is set:
+							set {_p} to arg-2 parsed as player
+							if arg-3 is set:
+								set {_i} to arg-3 parsed as integer
+								set {_uuid} to {_p}'s uuid
+								set {points::%{_uuid}%} to {_i}
+				if arg-1 is "Add":
+					if player has permission "op":
+						if arg-2 is set:
+							set {_p} to arg-2 parsed as player
+							if arg-3 is set:
+								set {_i} to arg-3 parsed as integer
+								set {_uuid} to {_p}'s uuid
+								add {_i} to {points::%{_uuid}%}
+				if arg-1 is "Remove":
+					if player has permission "op":
+						if arg-2 is set:
+							set {_p} to arg-2 parsed as player
+							set {_uuid} to {_p}'s uuid
+							if arg-3 is set:
+								set {_i} to arg-3 parsed as integer
+								remove {_i} from {points::%{_uuid}%}
+				if arg-1 is "Check":
+					if arg-2 is not set:
+						set {_uuid} to player's uuid
+						send "&a Your Current Balance is &2%{points::%{_uuid}%}%$" to player
+					if arg-2 is set:
+						if player has permission "op":
+							set {_p} to arg-2 parsed as player
+							set {_uuid} to {_p}'s uuid
+							send "&a%arg-2%'s Current Balacne is &2%{points::%{_uuid}%}%$" to player
+
+
+on tab complete for "/points" or "blissgems:points":
+	set tab completions for position 1 to "Set" and "Add" and "Set" and "Check" and "Remove"
+	if tab arg-1 = "Set":
+		set tab completions for position 2 to all players
+		set tab completions for position 3 to "<number>"
+	if tab arg-1 = "Add":
+		set tab completions for position 2 to all players
+		set tab completions for position 3 to "<number>"
+	if tab arg-1 = "Remove":
+		set tab completions for position 2 to all players
+		set tab completions for position 3 to "<number>"
+	if tab arg-1 = "Check":
+		if player has permission "op":
+			set tab completions for position 2 to all players
+
+on tab complete for "/DragonGames":
+	set tab completions for position 1 to "Start" and "End" and "Revive"
+
+function DragonGamesUpdateTab(p: player):
+	if {DragonGames} is true:
+		set {_uuid} to {_p}'s uuid
+		if {dragongames::%{_uuid}%} is true:
+			set player list name of {_p} to "&a%{_p}%"
+		else:
+			set player list name of {_p} to "&c%{_p}%"
+
+
+function DragonGamesEnd():
+	set {DragonGames} to false
+	loop all players:
+		reset world border of loop-player
+		set player list name of loop-player to "&f%loop-player%"
+		delete {dragongames::%loop-player's uuid%}
+		delete {heart::%loop-player's uuid%}
+		delete {hearts::%loop-player's uuid%}
+		delete {points::%loop-player's uuid%}
+		delete {worth::%loop-player's uuid%}
+		set loop-player's max health to 10
+
+
+command /DragonGames [<text>] [<text>]:
+	aliases: /blissgems:DragonGames
+	permission: op
+	trigger:
+		if arg-1 is not set:
+			send "&f Correct Usage /DragonGames <Start/End>" to player
+		if arg-1 is set:
+			if arg-1 is "Start":
+				set {DragonGames} to true
+				loop all players:
+					set {dragongames::%loop-player's uuid%} to true
+					set {points::%loop-player's uuid%} to 0
+					set {hearts::%loop-player's uuid%} to 0
+					DragonGamesBorder(loop-player, 1000)
+					DragonGamesUpdateTab(loop-player)
+			if arg-1 is "End":
+				DragonGamesEnd()
+			if arg-1 is "Revive":
+				if arg-2 is set:
+					set {_p} to arg-2 parsed as player
+					if {dragongames::%{_p}'s uuid%} is not set:
+						set {dragongames::%{_p}'s uuid%} to true
+						set {_p}'s max health to 10
+						DragonGamesBorder({_p}, 1000)
+
+command /Worth [<text>] [<text>]:
+	aliases: /blissgems:worth
+	permission: op
+	trigger:
+		if {DragonGames} is true:
+			if arg-1 is set:
+				set {_p} to arg-1 parsed as player
+				if arg-2 is set:
+					set {_i} to arg-2 parsed as integer
+					set {_uuid} to {_p}'s uuid
+					set {worth::%{_uuid}%} to {_i}
+					send "&a%arg-1%'s Current Worth is &2%{points::%{_uuid}%}%$" to player
+				else:
+					set {_uuid} to {_p}'s uuid
+					send "&a%arg-1%'s Current Worth is &2%{points::%{_uuid}%}%$" to player
+
+on tab complete for "/Worth" or "blissgems:worth":
+	set tab completions for position 1 to all players
+	if tab arg-1 is set:
+		set tab completions for position 2 to "<number>"
+
+on join:
+	reset world border of player
+	if {dragongames::%player's uuid%} is true:
+		DragonGamesBorder(player, 1000)
+		
+
+on join:
+	if {DragonGames} is true:
+		if {dragongames::%player's uuid%} is not set:
+			delete {heart::%player's uuid%}
+			reset world border of player
+	else:
+		set {dragongames::%player's uuid%} to false
+		reset world border of player
+
+on death of player:
+	if {DragonGames} is true:
+		if {dragongames::%victim's uuid%} is true:
+			if attacker is a player:
+				if {dragongames::%attacker's uuid%} is true:
+					set {_I} to {heart::%victim's uuid%}
+					drop {_I} of {-heart} at victim's location
+					delete {dragongames::%victim's uuid%}
+					delete {heart::%victim's uuid%}
+					delete {points::%victim's uuid%}
+					reset world border of victim
+					if {worth::%victim's uuid%} is set:
+						add {worth::%victim's uuid%} to {points::%attacker's uuid%}
+						delete {worth::%victim's uuid%}
+					else:
+						add 35 to {points::%attacker's uuid%}
+					send "&c🗡 You killed %victim% and gained &e$35!" to attacker
+			else:
+				delete {dragongames::%victim's uuid%}
+				delete {heart::%victim's uuid%}
+				delete {points::%victim's uuid%}
+				reset world border of victim
+				delete {worth::%victim's uuid%}
+				
+on right click:
+	if player's held item's lore contains "&2Lasts for 1 hours":
+		if {dragongames::%player's uuid%} is true:
+			if item cooldown of player's held item for player is 0 ticks:
+				set {_l} to player
+				set {_s} to 0
+				set {_Tracking} to a new chest inventory with 4 row with name "&cSelect Target"
+				loop all players:
+					if loop-player is not {_l}:
+						set {_p} to loop-player
+						set {_sk} to skull of loop-player
+						set slot {_s} of {_Tracking} to {_sk} named "%loop-player%"
+						add 1 to {_s}
+					wait 1 tick
+					open {_Tracking} to player
+
+on inventory click:
+	if player's open inventory = event-inventory:
+		if any:
+			click action is lmb
+			click action is rmb
+		then:
+			if player's cursor slot is a compass:
+				cancel event
+		if click action is swap offhand:
+			if player's offhand item is a compass:
+				cancel event
+		if click action is number key:
+			if player's inventory.getItem(event.getHotbarButton()) is a compass:
+				cancel event
+	if event-inventory = player's inventory:
+		if any:
+			click action is shift+lmb
+			click action is shift+rmb
+		then:
+			if event-item is a compass:
+				cancel event
+
+function startCooldownBar(p: player, t: text, v: text, l: integer, c: color):
+	set {cooldown.bar::%{_v}%::%uuid of {_p}%} to new bossbar with title {_t} with color {_c} with style solid_bar with progress 100
+	add {_p} to bar players of {cooldown.bar::%{_v}%::%uuid of {_p}%}
+
+	set {_total} to {_l} * 20
+	loop {_total} times:
+		wait 1 tick
+
+		if {_p} is not online:
+			delete bossbar of {cooldown.bar::%{_v}%::%uuid of {_p}%}
+			delete {cooldown.bar::%{_v}%::%uuid of {_p}%}
+			stop
+
+		set {_progress} to (({_total} - loop-iteration) / {_total}) * 100
+		set bar progress of {cooldown.bar::%{_v}%::%uuid of {_p}%} to {_progress}
+
+	remove {_p} from bar players of {cooldown.bar::%{_v}%::%uuid of {_p}%}
+	delete bossbar of {cooldown.bar::%{_v}%::%uuid of {_p}%}
+	delete {cooldown.bar::%{_v}%::%uuid of {_p}%}
+
+command /idkdidk:
+	permission: op
+	trigger:
+		startCooldownBar(player, "Skibidi Cooldown", "skib", 3, purple)
+
+
+function startBloodMoonBar(p: player):
+	set {cooldown.bar::bloodmoon::%uuid of {_p}%} to new bossbar with title "§x§F§F§0§0§0§0§lʙʟᴏᴏᴅ ᴍᴏᴏɴ" with color red with style solid_bar with progress 100
+	add {_p} to bar players of {cooldown.bar::bloodmoon::%uuid of {_p}%}
+
+	while {BloodMoon} is true:
+		wait 1 tick
+
+		if {_p} is not online:
+			stop
+
+		if {dragongames::%uuid of {_p}%} is not true:
+			stop
+
+	remove {_p} from bar players of {cooldown.bar::bloodmoon::%uuid of {_p}%}
+	delete bossbar of {cooldown.bar::bloodmoon::%uuid of {_p}%}
+	delete {cooldown.bar::bloodmoon::%uuid of {_p}%}
+
+on spawn of zombie:
+	if {DragonGames} is true:
+		if {BloodMoon} is true:
+			apply strength 2 to event-entity for 999999 seconds
+			apply speed 1 to event-entity for 999999 seconds
+			set event-entity's tool to diamond axe of sharpness 5
+			equip event-entity with diamond helmet of protection 4, diamond chestplate of protection 4, diamond leggings of protection 4, and diamond boots of protection 4
+
+#on spawn of creeper:
+	#if {DragonGames} is true:
+	#	if {BloodMoon} is true:
+	#		set {_l} to location of event-entity
+	#		delete event-entity
+	#		spawn a creeper at {_l}
+	#		strike lightning at {_l}
+	#		apply regeneration 2 to last spawned entity for 5 seconds
+	#		apply speed 1 to last spawned entity for 999999 seconds
+
+
+every 10 seconds:
+	if {DragonGames} is true:
+		if {BloodMoon} is true:
+			loop all worlds:
+				set time of loop-world to 0:00
+
+
+command /bloodmoonstart:
+	aliases: /dragongames:BloodMoonStart
+	permission: op
+	trigger:
+		if {DragonGames} is true:
+			if {BloodMoon} is not true:
+				set {BloodMoon} to true
+				set {BloodMoonMobCount} to 0
+				loop all worlds:
+					set time of loop-world to 0:00
+				loop all players:
+					if {dragongames::%loop-player's uuid%} is true:
+						startBloodMoonBar(loop-player)
+			else:
+				send "&cA Blood Moon is already active." to player
+		else:
+			send "&cDragon Games isn't running." to player
+
+command /bloodmoonend:
+	aliases: /dragongames:BloodMoonEnd
+	permission: op
+	trigger:
+		if {DragonGames} is true:
+			if {BloodMoon} is true:
+				set {BloodMoon} to false
+				delete {BloodMoonMobCount}
+				loop all worlds:
+					set time of loop-world to 7:00
+				broadcast "&e&lThe Blood Moon has ended."
+			else:
+				send "&cThere is no active Blood Moon." to player
+		else:
+			send "&cDragon Games isn't running." to player 

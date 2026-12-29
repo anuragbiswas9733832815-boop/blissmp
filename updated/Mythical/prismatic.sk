@@ -1,0 +1,1454 @@
+import:
+	org.bukkit.Color
+	org.bukkit.NamespacedKey
+	org.bukkit.Bukkit
+	org.bukkit.Location
+	org.bukkit.Material
+	org.bukkit.Particle
+	org.bukkit.Particle$Trail as PTrail
+	org.bukkit.SoundCategory
+	org.bukkit.entity.Display$Brightness as DBright
+	org.bukkit.inventory.ItemStack
+	org.bukkit.event.world.EntitiesLoadEvent
+	java.time.Duration
+	net.kyori.adventure.key.Key
+	net.kyori.adventure.text.Component
+	net.kyori.adventure.text.format.TextColor
+	net.kyori.adventure.title.Title
+	net.kyori.adventure.title.Title$Times as TitleTimes
+	net.kyori.adventure.bossbar.BossBar
+	net.kyori.adventure.bossbar.BossBar$Color as BBColor
+	net.kyori.adventure.bossbar.BossBar$Overlay as BBOverlay
+	net.kyori.adventure.text.format.ShadowColor
+
+function PEdgeDef(key: text, value: object):
+	if {bcfg::prismaticedge::%{_key}%} is not set:
+		set {bcfg::prismaticedge::%{_key}%} to {_value}
+
+function PEdgeCfgDefaults():
+	PEdgeDef("longDamage", 3.5)
+	PEdgeDef("longRadius", 7)
+	PEdgeDef("longDblWindow", 12)
+	PEdgeDef("longCd", 0)
+	PEdgeDef("en-PEdgeLong", true)
+	PEdgeDef("hitSlashCd", 0.4)
+	PEdgeDef("hitSlashPlayersOnly", true)
+	PEdgeDef("reachEnabled", true)
+	PEdgeDef("reachBase", 3)
+	PEdgeDef("reachStep", 0.25)
+	PEdgeDef("reachMax", 5)
+	PEdgeDef("comboWindow", 40)
+	PEdgeDef("hudPrivate", true)
+	PEdgeDef("parryCd", 7)
+	PEdgeDef("dashCd", 10)
+	PEdgeDef("miniCd", 1.5)
+	PEdgeDef("spinCd", 0)
+	PEdgeDef("cdMult", 1)
+	PEdgeDef("parryItemCd", 15)
+	PEdgeDef("parryPerfect", 8)
+	PEdgeDef("parryWindow", 18)
+	PEdgeDef("parryWeakMult", 0.5)
+	PEdgeDef("slashDamage", 6)
+	PEdgeDef("slashRange", 16)
+	PEdgeDef("riposteTicks", 40)
+	PEdgeDef("miniDamage", 2.5)
+	PEdgeDef("miniHitRadius", 5)
+	PEdgeDef("decayTicks", 40)
+	PEdgeDef("dashCharge", 0.25)
+	PEdgeDef("spinCharge", 1)
+	PEdgeDef("dashesForSpin", 3)
+	PEdgeDef("dashChainTicks", 50)
+	PEdgeDef("dashCost", 1)
+	PEdgeDef("dashSpeed", 1.25)
+	PEdgeDef("dashUp", 0.22)
+	PEdgeDef("dashTapTicks", 7)
+	PEdgeDef("spinNeed", 3)
+	PEdgeDef("spinCost", 3)
+	PEdgeDef("spinWindow", 30)
+	PEdgeDef("spinSpeed", 2)
+	PEdgeDef("spinTicks", 12)
+	PEdgeDef("carve", true)
+	PEdgeDef("carvelen", 6)
+	PEdgeDef("regen", 200)
+	PEdgeDef("sparkModel", "")
+	PEdgeDef("manaPerHit", 1)
+	PEdgeDef("parryCost", 1)
+	PEdgeDef("riposteLaunch", 1.6)
+	PEdgeDef("riposteTrailTicks", 30)
+	PEdgeDef("hudBar", true)
+	PEdgeDef("hudCrosshair", true)
+	PEdgeDef("hudDisplays", false)
+
+on load:
+	PEdgeCfgDefaults()
+	set {-pedge::gem::*} to "241 1 3", "254 253 23", "254 129 32", "254 4 180", "239 239 239", "14 201 18", "160 31 255", "94 215 255"
+	set {-pedge::barSize} to 9
+	set {-pedge::barPx} to 1
+	set {-pedge::barFwd} to 1.2
+	set {-pedge::barRight} to 0.45
+	set {-pedge::barUp} to -0.28
+	set {-pedge::barStep} to 0.055
+	set {-pedge::barRise} to 0.02
+	set {-pedge::cycleSteps} to 6
+	set {-pedge::ringDensity} to 20
+	set {-pedge::ringRadius} to 1.5
+	set {-pedge::ringCount} to ceil(2 * pi * {-pedge::ringRadius} * {-pedge::ringDensity})
+	set {-pedge::ringEvery} to 2
+	delete {-pedge::ringX::*}
+	delete {-pedge::ringZ::*}
+	delete {-pedge::ringDirty::*}
+	loop {-pedge::ringCount} times:
+		set {-pedge::ringX::%loop-number%} to {-pedge::ringRadius} * cos((loop-number - 1) * 360 / {-pedge::ringCount})
+		set {-pedge::ringZ::%loop-number%} to {-pedge::ringRadius} * sin((loop-number - 1) * 360 / {-pedge::ringCount})
+	set {-pedge::ringPx} to 1
+	set {-pedge::ringScan} to 4
+	set {-pedge::ringSpin} to 0
+	set {-pedge::flickChance} to 1.5
+	set {-pedge::flickSteps} to 8
+	set {-pedge::lead} to 1.5
+	set {-pedge::smooth} to 2
+	set {-pedge::dashBreakTicks} to 6
+	set {-pedge::spinUp} to 0.12
+	set {-pedge::spinRiptide} to 16
+	set {-pedge::spinBreak} to 1.6
+	set {-pedge::spinConeLen} to 20
+	set {-pedge::spinConeRadius} to 1.6
+	set {-pedge::spinSpiralTurns} to 6
+	set {-pedge::spinRibbons} to 2
+	set {-pedge::spinSpiralStep} to 0.25
+	set {-pedge::spinPxStep} to 0.5
+	set {-pedge::spinConeTicks} to 40
+	set {-pedge::spinPxSize} to 2
+	set {_pal::*} to "241 3 3", "14 201 18", "254 253 23", "160 31 255", "254 129 32", "255 229 125", "254 4 180", "239 239 239" and "94 215 255"
+	loop {_pal::*}:
+		set {_c::*} to loop-value split at " "
+		set {-pedge::pal::%loop-index%} to Color.fromRGB({_c::1} parsed as integer, {_c::2} parsed as integer, {_c::3} parsed as integer)
+		set {-pedge::palrgb::%loop-index%} to rgb({_c::1} parsed as integer, {_c::2} parsed as integer, {_c::3} parsed as integer)
+	set {-pedge::flashData} to false
+	if Particle.FLASH.getDataType().getSimpleName() is "Color":
+		set {-pedge::flashData} to true
+	set {-pedge::slashLayers::*} to 4, 3.6 and 3.2
+	set {-pedge::wsLayers::*} to 8, 7.2 and 6.4
+	set {-pedge::wsTrailStep} to 0.3
+	set {-pedge::flashFont} to "skyboxes:fullscreen_title"
+	set {-pedge::flashGlyph} to ""
+	set {-pedge::flashColor} to "#FF8AE6"
+	set {-pedge::flashRange} to 24
+	PEdgeHudGlyphs()
+	if {-pedge::sid} is not set:
+		set {-pedge::sid} to 0
+	delete {-pedge::cc::*}
+	PEdgeClear()
+	set {-pedge::gt} to 0
+	delete {-pedge::fxq::*}
+	delete {-pedge::cd::*}
+	delete {-pedge::active::*}
+	delete {-pedge::bar::*}
+	delete {-pedge::ring::*}
+	delete {-pedge::last::*}
+	delete {-pedge::flick::*}
+	delete {-pedge::lastPos::*}
+	delete {-pedge::lastLook::*}
+	delete {-pedge::decay::*}
+	delete {-pedge::lx::*}
+	delete {-pedge::ly::*}
+	delete {-pedge::lz::*}
+	delete {-pedge::parryAt::*}
+	delete {-pedge::riposteAt::*}
+	delete {-pedge::rcAt::*}
+	delete {-pedge::own::*}
+	delete {-pedge::dashN::*}
+	delete {-pedge::dashLast::*}
+	delete {-pedge::dashAt::*}
+	delete {-pedge::wTap::*}
+	delete {-pedge::lc::*}
+	delete {-pedge::hitSlashAt::*}
+	delete {-pedge::combo::*}
+	delete {-pedge::comboAt::*}
+	delete {-pedge::sh::*}
+	delete {-pedge::shard::*}
+	delete {-pedge::sth::*}
+	delete {-pedge::spm::*}
+	delete {-pedge::on::*}
+	delete {-pedge::bb::*}
+	delete {-pedge::bbsp::*}
+	delete {-pedge::bbs::*}
+
+on unload:
+	loop all players:
+		PEdgeBarsHide(loop-player)
+	PEdgeRestoreAll()
+	PEdgeClear()
+
+function isPrismaticEdge(i: item) :: boolean:
+	if {_i} is not a netherite sword:
+		return false
+	if custom model data of {_i} is 13:
+		return true
+	return false
+
+function PEdgeRemove(e: entity):
+	{_e}.remove()
+
+function PEdgeMark(e: entity):
+	add "pedge" to scoreboard tags of {_e}
+	{_e}.setPersistent(false)
+
+function PEdgeFx(e: entity, life: number):
+	set {_at} to {-pedge::gt} + {_life}
+	add {_e} to {-pedge::fxq::%{_at}%::*}
+
+function PEdgeSweep(e: entity):
+	if scoreboard tags of {_e} contains "pedge":
+		PEdgeRemove({_e})
+
+function PEdgeClear():
+	loop all entities:
+		PEdgeSweep(loop-entity)
+
+on EntitiesLoadEvent:
+	loop ...event.getEntities():
+		PEdgeSweep(loop-value)
+
+function PEdgeParticle(loc: location, a: number, r: number, g: number, b: number, px: number) :: entity:
+	set {_size} to {_px} / 16
+	set {_sx} to {_size} / 0.124
+	set {_sy} to {_size} / 0.25
+	spawn a text display at {_loc}
+	set {_e} to last spawned text display
+	PEdgeMark({_e})
+	set text of {_e} to " "
+	{_e}.setBackgroundColor(Color.fromARGB({_a}, {_r}, {_g}, {_b}))
+	{_e}.setShadowed(false)
+	{_e}.setSeeThrough(false)
+	{_e}.setTeleportDuration({-pedge::smooth})
+	set billboard of {_e} to center
+	set display scale of {_e} to vector({_sx}, {_sy}, 1)
+	return {_e}
+
+function PEdgeOwnParticle(loc: location, a: number, r: number, g: number, b: number, px: number, owner: player) :: entity:
+	set {_e} to PEdgeParticle({_loc}, {_a}, {_r}, {_g}, {_b}, {_px})
+	if {bcfg::prismaticedge::hudPrivate} is not false:
+		{_e}.setVisibleByDefault(false)
+		{_owner}.showEntity(Bukkit.getPluginManager().getPlugin("Skript"), {_e})
+	return {_e}
+
+function PEdgeColor(e: entity, r: number, g: number, b: number):
+	{_e}.setBackgroundColor(Color.fromARGB(255, {_r}, {_g}, {_b}))
+
+function PEdgeGem(e: entity, i: number):
+	set {_c::*} to {-pedge::gem::%{_i}%} split at " "
+	PEdgeColor({_e}, {_c::1} parsed as number, {_c::2} parsed as number, {_c::3} parsed as number)
+
+function PEdgeFlat(p: player) :: vector:
+	set {_o} to location of {_p}
+	return vector(0 - sin(yaw of {_o}), 0, cos(yaw of {_o}))
+
+function PEdgeView(o: location, h: number, fwd: number, side: number, rise: number) :: location:
+	set {_yaw} to yaw of {_o}
+	set {_pit} to pitch of {_o}
+	set {_x} to (x-coordinate of {_o}) + (0 - sin({_yaw})) * cos({_pit}) * {_fwd} + (0 - cos({_yaw})) * {_side} + (0 - sin({_yaw})) * sin({_pit}) * {_rise}
+	set {_y} to (y-coordinate of {_o}) + {_h} + (0 - sin({_pit})) * {_fwd} + cos({_pit}) * {_rise}
+	set {_z} to (z-coordinate of {_o}) + cos({_yaw}) * cos({_pit}) * {_fwd} + (0 - sin({_yaw})) * {_side} + cos({_yaw}) * sin({_pit}) * {_rise}
+	return location({_x}, {_y}, {_z}, world of {_o})
+
+function PEdgeHue(h: number) :: color:
+	return rgb(round(190 + 65 * sin({_h})), round(190 + 65 * sin({_h} + 120)), round(190 + 65 * sin({_h} + 240)))
+
+function PEdgeSurfaceY(l: location, scan: number) :: number:
+	set {_b} to block at {_l}
+	set {_by} to floor(y coordinate of {_l})
+	if "%{_b}.isPassable()%" is "true":
+		loop {_scan} times:
+			set {_b} to block below {_b}
+			remove 1 from {_by}
+			if "%{_b}.isPassable()%" is "false":
+				return {_by} + 1.03
+		return y coordinate of {_l}
+	loop {_scan} times:
+		set {_b} to block above {_b}
+		add 1 to {_by}
+		if "%{_b}.isPassable()%" is "true":
+			return {_by} + 0.03
+	return y coordinate of {_l}
+
+function PEdgeProtected(b: block) :: boolean:
+	set {_n} to "%type of {_b}%"
+	loop "bedrock", "obsidian", "reinforced", "chest", "shulker", "spawner", "end portal", "command block", "barrier":
+		if {_n} contains loop-value:
+			return true
+	return false
+
+function PEdgeFragile(b: block) :: boolean:
+	set {_n} to "%type of {_b}%"
+	if {_n} contains "leaves", "glass", "vine", "fern", "dead bush", "cobweb", "hanging roots", "glow lichen", "sapling", "seagrass", "kelp" or "lichen":
+		return true
+	if {_n} is "short grass", "tall grass", "snow", "mangrove roots", "spore blossom" or "moss carpet":
+		return true
+	return false
+
+function PEdgeItemCd(p: player) :: boolean:
+	if PEdgeCdLeft({_p}, "Parry") > 0:
+		return true
+	return false
+
+function PEdgeSetItemCd(p: player, seconds: number):
+	if {_seconds} <= 0:
+		stop
+	PEdgeCdStart({_p}, "Parry", {_seconds})
+
+function PEdgeCdMult() :: number:
+	if {bcfg::prismaticedge::cdMult} is set:
+		return {bcfg::prismaticedge::cdMult}
+	return 1
+
+function PEdgeCdLeft(p: player, name: text) :: number:
+	set {_u} to {_p}'s uuid
+	set {_end} to {-pedge::cd::%{_u}%::%{_name}%}
+	if {_end} is not set:
+		return 0
+	if {_end} <= {-pedge::gt}:
+		delete {-pedge::cd::%{_u}%::%{_name}%}
+		return 0
+	return ({_end} - {-pedge::gt}) / 20
+
+function PEdgeCdStart(p: player, name: text, seconds: number):
+	if {_seconds} <= 0:
+		stop
+	set {_u} to {_p}'s uuid
+	set {_key} to "PEdge%{_name}%::%{_u}%"
+	set {_secs} to {_seconds} * PEdgeCdMult()
+	set {-pedge::cd::%{_u}%::%{_name}%} to {-pedge::gt} + ({_secs} * 20)
+	setDCooldown({_key}, floor({_secs} * 1000))
+
+function PEdgeHudSpawn(p: player):
+	set {_u} to {_p}'s uuid
+	loop {-pedge::barSize} times:
+		set {_e} to PEdgeOwnParticle(location of {_p}, 255, 20, 20, 20, {-pedge::barPx}, {_p})
+		add {_e} to {-pedge::bar::%{_u}%::*}
+	loop {-pedge::ringCount} times:
+		set {_e} to PEdgeOwnParticle(location of {_p}, 255, 255, 255, 255, {-pedge::ringPx}, {_p})
+		add {_e} to {-pedge::ring::%{_u}%::*}
+	set {-pedge::active::%{_u}%} to true
+
+function PEdgeHudRemove(p: player):
+	set {_u} to {_p}'s uuid
+	loop {-pedge::bar::%{_u}%::*}:
+		PEdgeRemove(loop-value)
+	loop {-pedge::ring::%{_u}%::*}:
+		PEdgeRemove(loop-value)
+	delete {-pedge::bar::%{_u}%::*}
+	delete {-pedge::ring::%{_u}%::*}
+	delete {-pedge::last::%{_u}%::*}
+	delete {-pedge::flick::%{_u}%::*}
+	delete {-pedge::lastPos::%{_u}%}
+	delete {-pedge::lastLook::%{_u}%}
+	delete {-pedge::ringDirty::%{_u}%}
+	delete {-pedge::lx::%{_u}%}
+	delete {-pedge::ly::%{_u}%}
+	delete {-pedge::lz::%{_u}%}
+	delete {-pedge::active::%{_u}%}
+
+function PEdgeHudBroken(p: player) :: boolean:
+	set {_u} to {_p}'s uuid
+	loop {-pedge::bar::%{_u}%::1} and {-pedge::ring::%{_u}%::1}:
+		add 1 to {_n}
+		if "%loop-value.isValid()%" is not "true":
+			return true
+		if world of loop-value is not world of {_p}:
+			return true
+	if {_n} is not 2:
+		return true
+	return false
+
+function PEdgeForget(u: text):
+	delete {-pedge::t::%{_u}%}
+	delete {-pedge::charge::%{_u}%}
+	delete {-pedge::decay::%{_u}%}
+	delete {-pedge::hitSlashAt::%{_u}%}
+	delete {-pedge::combo::%{_u}%}
+	delete {-pedge::comboAt::%{_u}%}
+	delete {-pedge::cd::%{_u}%::*}
+	delete {-pedge::own::%{_u}%}
+
+function PEdgeDespawn(p: player):
+	set {_u} to {_p}'s uuid
+	PEdgeComboReset({_p})
+	PEdgeHudRemove({_p})
+	delete {-pedge::lc::%{_u}%}
+	delete {-pedge::parryAt::%{_u}%}
+	delete {-pedge::dashAt::%{_u}%}
+	delete {-pedge::wTap::%{_u}%}
+	delete {-pedge::riposteAt::%{_u}%}
+	delete {-pedge::rcAt::%{_u}%}
+	delete {-pedge::own::%{_u}%}
+	delete {-pedge::dashN::%{_u}%}
+	delete {-pedge::dashLast::%{_u}%}
+	delete {-pedge::on::%{_u}%}
+	PEdgeBarsHide({_p})
+
+function PEdgeTick(p: player):
+	set {_u} to {_p}'s uuid
+	add 1 to {-pedge::t::%{_u}%}
+	set {_t} to {-pedge::t::%{_u}%}
+	if {-pedge::comboAt::%{_u}%} is set:
+		if ({_t} - {-pedge::comboAt::%{_u}%}) > {bcfg::prismaticedge::comboWindow}:
+			PEdgeComboReset({_p})
+	if {-pedge::parryAt::%{_u}%} is set:
+		if ({_t} - {-pedge::parryAt::%{_u}%}) > {bcfg::prismaticedge::parryWindow}:
+			delete {-pedge::parryAt::%{_u}%}
+	set {_loc} to location of {_p}
+	set {_x} to x coordinate of {_loc}
+	set {_y} to y coordinate of {_loc}
+	set {_z} to z coordinate of {_loc}
+	set {_vx} to 0
+	set {_vy} to 0
+	set {_vz} to 0
+	if {-pedge::lx::%{_u}%} is set:
+		set {_vx} to {_x} - {-pedge::lx::%{_u}%}
+		set {_vy} to {_y} - {-pedge::ly::%{_u}%}
+		set {_vz} to {_z} - {-pedge::lz::%{_u}%}
+		if max(max(abs({_vx}), abs({_vy})), abs({_vz})) > 2:
+			set {_vx} to 0
+			set {_vy} to 0
+			set {_vz} to 0
+	set {-pedge::lx::%{_u}%} to {_x}
+	set {-pedge::ly::%{_u}%} to {_y}
+	set {-pedge::lz::%{_u}%} to {_z}
+	set {_lead} to vector({_vx} * {-pedge::lead}, {_vy} * {-pedge::lead}, {_vz} * {-pedge::lead})
+	set {_loc} to {_loc} ~ {_lead}
+	set {_pos} to "%x coordinate of {_loc}%,%y coordinate of {_loc}%,%z coordinate of {_loc}%"
+	set {_look} to "%yaw of {_p}%,%pitch of {_p}%"
+	set {_moved} to false
+	if {-pedge::lastPos::%{_u}%} is not {_pos}:
+		set {_moved} to true
+		set {-pedge::lastPos::%{_u}%} to {_pos}
+	set {_turned} to false
+	if {-pedge::lastLook::%{_u}%} is not {_look}:
+		set {_turned} to true
+		set {-pedge::lastLook::%{_u}%} to {_look}
+	if {-pedge::charge::%{_u}%} > 0:
+		if {bcfg::prismaticedge::decayTicks} > 0:
+			add 1 to {-pedge::decay::%{_u}%}
+			if {-pedge::decay::%{_u}%} >= {bcfg::prismaticedge::decayTicks}:
+				set {-pedge::decay::%{_u}%} to 0
+				set {-pedge::charge::%{_u}%} to max(0, {-pedge::charge::%{_u}%} - 1)
+	set {_charge} to {-pedge::charge::%{_u}%}
+	if {_charge} is not set:
+		set {_charge} to 0
+	if {-pedge::active::%{_u}%} is not set:
+		stop
+	if {_moved} or {_turned} is true:
+		set {_f} to PEdgeFlat({_p})
+		set {_fx} to {_f}.getX()
+		set {_fz} to {_f}.getZ()
+		set {_rx} to 0 - {_fz}
+		set {_rz} to {_fx}
+		set {_base} to ((eye location of {_p}) ~ {_lead}) ~ vector(({_fx} * {-pedge::barFwd}) + ({_rx} * {-pedge::barRight}), {-pedge::barUp}, ({_fz} * {-pedge::barFwd}) + ({_rz} * {-pedge::barRight}))
+	loop {-pedge::bar::%{_u}%::*}:
+		set {_i} to loop-index parsed as number
+		set {_k} to {_i} - 1
+		if {_base} is set:
+			teleport loop-value to {_base} ~ vector({_rx} * {-pedge::barStep} * {_k}, {-pedge::barRise} * {_k}, {_rz} * {-pedge::barStep} * {_k})
+		if {_i} <= {_charge}:
+			set {_want} to "dark"
+		else:
+			set {_ci} to mod(floor({_t} / {-pedge::cycleSteps}) + {_k}, 8) + 1
+			set {_want} to "gem%{_ci}%"
+		if {-pedge::last::%{_u}%::%{_i}%} is not {_want}:
+			set {-pedge::last::%{_u}%::%{_i}%} to {_want}
+			if {_want} is "dark":
+				PEdgeColor(loop-value, 20, 20, 20)
+			else:
+				PEdgeGem(loop-value, {_ci})
+	set {_n} to {-pedge::ringCount}
+	if {-pedge::ringSpin} is not 0:
+		set {_moved} to true
+	if {_moved} is true:
+		set {-pedge::ringDirty::%{_u}%} to true
+	if {-pedge::ringDirty::%{_u}%} is set:
+		if mod({_t}, {-pedge::ringEvery}) is 0:
+			delete {-pedge::ringDirty::%{_u}%}
+			set {_cx} to x coordinate of {_loc}
+			set {_cy} to y coordinate of {_loc}
+			set {_cz} to z coordinate of {_loc}
+			set {_w} to world of {_loc}
+			set {_spin} to {_t} * {-pedge::ringSpin}
+			loop {-pedge::ring::%{_u}%::*}:
+				set {_i} to loop-index
+				if {-pedge::ringSpin} is 0:
+					set {_x} to {_cx} + {-pedge::ringX::%{_i}%}
+					set {_z} to {_cz} + {-pedge::ringZ::%{_i}%}
+				else:
+					set {_ang} to ((({_i} parsed as number) - 1) * 360 / {_n}) + {_spin}
+					set {_x} to {_cx} + ({-pedge::ringRadius} * cos({_ang}))
+					set {_z} to {_cz} + ({-pedge::ringRadius} * sin({_ang}))
+				set {_key} to "%floor({_x})%,%floor({_z})%"
+				if {_sy::%{_key}%} is not set:
+					set {_sy::%{_key}%} to PEdgeSurfaceY(location({_x}, {_cy}, {_z}, {_w}), {-pedge::ringScan})
+				teleport loop-value to location({_x}, {_sy::%{_key}%}, {_z}, {_w})
+	loop {-pedge::flick::%{_u}%::*}:
+		set {_i} to loop-index
+		if loop-value <= 1:
+			delete {-pedge::flick::%{_u}%::%{_i}%}
+			PEdgeColor({-pedge::ring::%{_u}%::%{_i}%}, 255, 255, 255)
+		else:
+			set {-pedge::flick::%{_u}%::%{_i}%} to loop-value - 1
+	set {_k} to {_n} * {-pedge::flickChance} / 100
+	set {_starts} to floor({_k})
+	if (random number between 0 and 1) < ({_k} - {_starts}):
+		add 1 to {_starts}
+	loop {_starts} times:
+		set {_i} to random integer between 1 and {_n}
+		if {-pedge::flick::%{_u}%::%{_i}%} is not set:
+			set {-pedge::flick::%{_u}%::%{_i}%} to {-pedge::flickSteps}
+			PEdgeGem({-pedge::ring::%{_u}%::%{_i}%}, random integer between 1 and 8)
+
+# ---- Screen HUD (pack: mythichud prismatic-layout font) ----
+# hudBar       = the big rainbow mana bar in the top-left corner
+# hudCrosshair = the slash arc above the crosshair
+# hudDisplays  = the old in-world text display bar + ground ring
+# Glyphs below are private-use characters from that font (they look blank).
+# The pack's text shader moves these glyphs into place when they are
+# shown as the 4th boss bar line, so 3 empty boss bars go above it.
+
+function PEdgeHudGlyphs():
+	set {-pedge::hudFont} to "mythichud:layout/prismatic-layout/textures"
+	set {-pedge::hudSpacers} to 3
+	set {-pedge::hg::outline} to ""
+	set {-pedge::hg::fill::1} to ""
+	set {-pedge::hg::fill::2} to ""
+	set {-pedge::hg::fill::3} to ""
+	set {-pedge::hg::fill::4} to ""
+	set {-pedge::hg::fill::5} to ""
+	set {-pedge::hg::fill::6} to ""
+	set {-pedge::hg::fill::7} to ""
+	set {-pedge::hg::fill::8} to ""
+	set {-pedge::hg::fill::9} to ""
+	set {-pedge::hg::fill::10} to ""
+	set {-pedge::hg::fill::11} to ""
+	set {-pedge::hg::fill::12} to ""
+	set {-pedge::hg::fill::13} to ""
+	set {-pedge::hg::fill::14} to ""
+	set {-pedge::hg::fill::15} to ""
+	set {-pedge::hg::fill::16} to ""
+	set {-pedge::hg::fill::17} to ""
+	set {-pedge::hg::fill::18} to ""
+	set {-pedge::hg::fill::19} to ""
+	set {-pedge::hg::fill::20} to ""
+	set {-pedge::hg::mana::1} to ""
+	set {-pedge::hg::mana::2} to ""
+	set {-pedge::hg::mana::3} to ""
+	set {-pedge::hg::mana::4} to ""
+	set {-pedge::hg::mana::5} to ""
+	set {-pedge::hg::mana::6} to ""
+	set {-pedge::hg::mana::7} to ""
+	set {-pedge::hg::mana::8} to ""
+	set {-pedge::hg::mana::9} to ""
+	set {-pedge::hg::mana::10} to ""
+	set {-pedge::hg::slashEmpty} to ""
+	set {-pedge::hg::slashFull} to ""
+
+function PEdgeBarsShow(p: player, s: text):
+	set {_u} to {_p}'s uuid
+	if {-pedge::bb::%{_u}%} is not set:
+		set {_ns} to {-pedge::hudSpacers} ? 3
+		loop {_ns} times:
+			set {_sp} to BossBar.bossBar(Component.empty(), 0, BBColor.YELLOW, BBOverlay.PROGRESS)
+			{_p}.showBossBar({_sp})
+			add {_sp} to {-pedge::bbsp::%{_u}%::*}
+		set {_b} to BossBar.bossBar(Component.empty(), 0, BBColor.YELLOW, BBOverlay.PROGRESS)
+		{_p}.showBossBar({_b})
+		set {-pedge::bb::%{_u}%} to {_b}
+		delete {-pedge::bbs::%{_u}%}
+	if {-pedge::bbs::%{_u}%} is set:
+		if {-pedge::bbs::%{_u}%} is {_s}:
+			stop
+	set {-pedge::bbs::%{_u}%} to {_s}
+	set {_c} to Component.text({_s}).font(Key.key({-pedge::hudFont})).shadowColor(ShadowColor.shadowColor(0))
+	{-pedge::bb::%{_u}%}.name({_c})
+
+function PEdgeBarsHide(p: player):
+	set {_u} to {_p}'s uuid
+	if {-pedge::bb::%{_u}%} is set:
+		{_p}.hideBossBar({-pedge::bb::%{_u}%})
+	loop {-pedge::bbsp::%{_u}%::*}:
+		{_p}.hideBossBar(loop-value)
+	delete {-pedge::bb::%{_u}%}
+	delete {-pedge::bbsp::%{_u}%::*}
+	delete {-pedge::bbs::%{_u}%}
+
+function PEdgeScreenHud(p: player):
+	set {_u} to {_p}'s uuid
+	set {_c} to {-pedge::charge::%{_u}%} ? 0
+	set {_max} to {-pedge::barSize} ? 9
+	set {_s} to ""
+	if {bcfg::prismaticedge::hudBar} is true:
+		set {_s} to {-pedge::hg::outline}
+		set {_f} to min(20, round({_c} * 20 / {_max}))
+		if {_f} >= 1:
+			set {_s} to "%{_s}%%{-pedge::hg::fill::%{_f}%}%"
+	if {bcfg::prismaticedge::hudCrosshair} is true:
+		set {_ready} to false
+		if {_c} >= {_max}:
+			if PEdgeCdLeft({_p}, "Long") <= 0:
+				set {_ready} to true
+		if {_ready} is true:
+			set {_s} to "%{_s}%%{-pedge::hg::slashFull}%"
+		else:
+			set {_s} to "%{_s}%%{-pedge::hg::slashEmpty}%"
+	if {_s} is "":
+		PEdgeBarsHide({_p})
+		stop
+	PEdgeBarsShow({_p}, {_s})
+
+function PEdgeFlash(p: player):
+	set {_c} to Component.text({-pedge::flashGlyph}).font(Key.key({-pedge::flashFont})).color(TextColor.fromHexString({-pedge::flashColor}))
+	set {_times} to TitleTimes.times(Duration.ofMillis(0), Duration.ofMillis(100), Duration.ofMillis(450))
+	set {_title} to Title.title({_c}, Component.empty(), {_times})
+	loop all players in radius {-pedge::flashRange} around {_p}:
+		loop-player.showTitle({_title})
+
+function PEdgeLook(p: player) :: numbers:
+	set {_eye} to {_p}.getEyeLocation()
+	set {_d} to {_eye}.getDirection().normalize()
+	set {_r} to {_d}.clone().crossProduct(vector(0, 1, 0))
+	if {_r}.lengthSquared() < 0.000001:
+		set {_r} to vector(1, 0, 0)
+	{_r}.normalize()
+	set {_u} to {_r}.clone().crossProduct({_d}).normalize()
+	return {_eye}.getX(), {_eye}.getY(), {_eye}.getZ(), {_d}.getX(), {_d}.getY(), {_d}.getZ(), {_r}.getX(), {_r}.getY(), {_r}.getZ(), {_u}.getX(), {_u}.getY() and {_u}.getZ()
+
+function PEdgeStarPow(v: number, pw: number) :: number:
+	if {_v} < 0:
+		return 0 - (abs({_v}) ^ {_pw})
+	return {_v} ^ {_pw}
+
+function PEdgeFlashFx(l: location):
+	if {-pedge::flashData} is true:
+		{_l}.getWorld().spawnParticle(Particle.FLASH, {_l}, 1, 0, 0, 0, 0, Color.WHITE, true)
+	else:
+		{_l}.getWorld().spawnParticle(Particle.FLASH, {_l}, 1, 0, 0, 0, 0, {_none}, true)
+
+function PEdgeStarGold(p: player):
+	set {_a::*} to PEdgeLook({_p})
+	set {_w} to world of {_p}
+	set {_cx} to {_a::1} + {_a::4}
+	set {_cy} to {_a::2} + {_a::5}
+	set {_cz} to {_a::3} + {_a::6}
+	set {_c} to location({_cx}, {_cy}, {_cz}, {_w})
+	play sound "block.amethyst_block.chime" with volume 3 and pitch 0.6 at {_c}
+	play sound "block.amethyst_block.chime" with volume 3 and pitch 0.9 at {_c}
+	loop 64 times:
+		set {_th} to (loop-number - 1) * 5.625
+		set {_sx} to 2 * PEdgeStarPow(cos({_th}), 2.6666667)
+		set {_sy} to 2 * PEdgeStarPow(sin({_th}), 2.6666667)
+		set {_v} to vector(({_a::7} * {_sx}) + ({_a::10} * {_sy}), ({_a::8} * {_sx}) + ({_a::11} * {_sy}), ({_a::9} * {_sx}) + ({_a::12} * {_sy}))
+		draw 0 of electric spark at {_c} with delta {_v} with extra (vector length of {_v}) with force
+	PEdgeStarDiamonds({_c}, {_a::*})
+	set {_rad} to 0.2
+	loop 4 times:
+		set {_th} to -5.625
+		loop 64 times:
+			add 5.625 to {_th}
+			set {_sx} to {_rad} * PEdgeStarPow(cos({_th}), 4)
+			set {_sy} to {_rad} * PEdgeStarPow(sin({_th}), 4)
+			set {_x} to {_cx} + ({_a::7} * {_sx}) + ({_a::10} * {_sy})
+			set {_y} to {_cy} + ({_a::8} * {_sx}) + ({_a::11} * {_sy})
+			set {_z} to {_cz} + ({_a::9} * {_sx}) + ({_a::12} * {_sy})
+			draw 1 of electric spark at location({_x}, {_y}, {_z}, {_w}) with extra 0 with force
+		add 0.75 to {_rad}
+		wait 1 tick
+
+function PEdgeStarDiamonds(c: location, a: numbers):
+	set {_w} to world of {_c}
+	set {_k} to 0
+	loop 40 times:
+		set {_th} to {_k} * 9
+		add 1 to {_k}
+		set {_sx} to 2 * PEdgeStarPow(cos({_th}), 2.6666667)
+		set {_sy} to 2 * PEdgeStarPow(sin({_th}), 2.6666667)
+		set {_vx} to ({_a::7} * {_sx}) + ({_a::10} * {_sy})
+		set {_vy} to ({_a::8} * {_sx}) + ({_a::11} * {_sy})
+		set {_vz} to ({_a::9} * {_sx}) + ({_a::12} * {_sy})
+		set {_e} to PEdgeDiamond({_c} ~ vector({_vx} * 0.4, {_vy} * 0.4, {_vz} * 0.4), random number between 1.6 and 2.8)
+		add {_e} to {_ds::*}
+		add {_c} ~ vector({_vx} * 5, {_vy} * 5, {_vz} * 5) to {_to::*}
+		draw 1 of dust using dustOption({-pedge::palrgb::%random integer between 1 and 9%}, 1.2) at ({_c} ~ vector({_vx} * (random number between 0.8 and 3), {_vy} * (random number between 0.8 and 3), {_vz} * (random number between 0.8 and 3))) with extra 0 with force
+	wait 1 tick
+	set {_j} to 0
+	loop size of {_ds::*} times:
+		add 1 to {_j}
+		set {_e} to {_ds::%{_j}%}
+		{_e}.setTeleportDuration(10)
+		teleport {_e} to {_to::%{_j}%}
+		PEdgeFx({_e}, 14)
+
+function PEdgeStarSpark(p: player):
+	set {_a::*} to PEdgeLook({_p})
+	set {_c} to location({_a::1} + {_a::4}, {_a::2} + {_a::5}, {_a::3} + {_a::6}, world of {_p})
+	loop 64 times:
+		set {_th} to (loop-number - 1) * 5.625
+		set {_sx} to 2 * PEdgeStarPow(cos({_th}), 2.6666667)
+		set {_sy} to 2 * PEdgeStarPow(sin({_th}), 2.6666667)
+		set {_v} to vector(({_a::7} * {_sx}) + ({_a::10} * {_sy}), ({_a::8} * {_sx}) + ({_a::11} * {_sy}), ({_a::9} * {_sx}) + ({_a::12} * {_sy}))
+		draw 0 of electric spark at {_c} with delta {_v} with extra (vector length of {_v}) with force
+
+function PEdgeCarve(o: location, fwd: number, side: number, y0: number, sid: number) :: number:
+	set {_l} to PEdgeView({_o}, 0, {_fwd}, {_side}, 0)
+	set {_x} to x-coordinate of {_l}
+	set {_z} to z-coordinate of {_l}
+	set {_w} to world of {_l}
+	set {_key} to "%floor({_x})%_%floor({_z})%"
+	if {-pedge::cc::%{_sid}%::%{_key}%} is set:
+		return {_y0}
+	set {-pedge::cc::%{_sid}%::%{_key}%} to true
+	set {_fy} to {_y0}
+	set {_found} to false
+	loop 4 times:
+		if {_found} is false:
+			set {_yy} to floor({_y0}) + 2 - loop-number
+			set {_b} to block at location({_x}, {_yy}, {_z}, {_w})
+			set {_up} to block at location({_x}, {_yy} + 1, {_z}, {_w})
+			if {_b} is not air:
+				if {_up} is air:
+					set {_found} to true
+					set {_fy} to {_yy}
+	if {_found} is true:
+		loop 2 times:
+			set {_loc} to location({_x}, {_fy} - (loop-number - 1), {_z}, {_w})
+			set {_cb} to block at {_loc}
+			if {_cb} is not air:
+				if PEdgeProtected({_cb}) is false:
+					if {bcfg::prismaticedge::regen} > 0:
+						add {_loc} to {-pedge::rs::%{_sid}%::l::*}
+						add block data of {_cb} to {-pedge::rs::%{_sid}%::d::*}
+					set block at {_loc} to air
+	return {_fy}
+
+function PEdgeRestore(sid: number):
+	loop {-pedge::rs::%{_sid}%::l::*}:
+		set {_i} to loop-index
+		set block at loop-value to {-pedge::rs::%{_sid}%::d::%{_i}%}
+	delete {-pedge::rs::%{_sid}%::*}
+	remove {_sid} from {-pedge::pending::*}
+
+function PEdgeRestoreAll():
+	loop {-pedge::pending::*}:
+		PEdgeRestore(loop-value)
+
+function PEdgeSlash(p: player):
+	set {_o} to {_p}'s location
+	set pitch of {_o} to 0
+	play sound "prismatic:prismaticblade.slash" with volume 1 and pitch 1 at {_p}
+	set {_carved} to false
+	if {bcfg::prismaticedge::carve} is true:
+		set {_carved} to true
+		add 1 to {-pedge::sid}
+		set {_sid} to {-pedge::sid}
+		if {bcfg::prismaticedge::regen} > 0:
+			add {_sid} to {-pedge::pending::*}
+		set {_fy} to floor(y-coordinate of {_o}) - 1
+		set {_sl} to random number between 20 and 50
+		if random integer between 0 and 1 is 0:
+			set {_sl} to 0 - {_sl}
+		set {_cs} to cos({_sl})
+		set {_sn} to sin({_sl})
+		set {_half} to {bcfg::prismaticedge::carvelen} / 2
+		set {_steps} to ({bcfg::prismaticedge::carvelen} * 2) + 1
+		loop {_steps} times:
+			set {_s} to ((loop-number - 1) / 2) - {_half}
+			set {_bow} to 0.07 * {_s} * {_s}
+			set {_sd2} to ({_s} * {_cs}) - ({_bow} * {_sn})
+			set {_fw2} to 4.5 + ({_s} * {_sn}) + ({_bow} * {_cs})
+			set {_fy} to PEdgeCarve({_o}, {_fw2}, {_sd2}, {_fy}, {_sid})
+			PEdgeCarve({_o}, {_fw2} + {_cs}, {_sd2} - {_sn}, {_fy}, {_sid})
+		delete {-pedge::cc::%{_sid}%::*}
+	set {_a::*} to PEdgeLook({_p})
+	set {_w} to world of {_p}
+	set {_roll} to 180 + (random number between -28 and 28)
+	set {_cr} to cos({_roll})
+	set {_sr} to sin({_roll})
+	set {_ax} to ({_a::7} * {_cr}) + ({_a::10} * {_sr})
+	set {_ay} to ({_a::8} * {_cr}) + ({_a::11} * {_sr})
+	set {_az} to ({_a::9} * {_cr}) + ({_a::12} * {_sr})
+	loop 80 times:
+		set {_col::%loop-number%} to {-pedge::palrgb::%random integer between 1 and 9%}
+	loop {-pedge::slashLayers::*}:
+		set {_layer} to loop-value
+		set {_i} to -1
+		loop 80 times:
+			add 1 to {_i}
+			set {_wd} to 0.5 + (1.5 * min({_i}, 80 - {_i}) / 40)
+			set {_ang} to 180 * {_i} / 80
+			set {_c} to {_layer} * {_wd} * cos({_ang})
+			set {_s} to {_layer} * {_wd} * sin({_ang})
+			set {_l} to location({_a::1} + ({_c} * {_ax}) + ({_s} * {_a::4}), {_a::2} + ({_c} * {_ay}) + ({_s} * {_a::5}), {_a::3} + ({_c} * {_az}) + ({_s} * {_a::6}), {_w})
+			draw 1 of dust color transition using dustTransition(rgb(233, 240, 234), {_col::%{_i} + 1%}, {_wd}) at {_l} with extra 0 with force
+			draw 1 of electric spark at {_l} with extra 0 with force
+			draw 1 of wax off at {_l} with extra 0 with force
+			chance of 0.2%:
+				PEdgeFlashFx({_l})
+	if {_carved} is true:
+		if {bcfg::prismaticedge::regen} > 0:
+			set {_rw} to {bcfg::prismaticedge::regen} * 1 tick
+			wait {_rw}
+			PEdgeRestore({_sid})
+
+function PEdgeWorldSlash(p: player):
+	set {_o} to {_p}'s location
+	set pitch of {_o} to 0
+	play sound "prismatic:prismaticblade.slash" with volume 1 and pitch 0.8 at {_p}
+	PEdgeFlash({_p})
+	if {bcfg::prismaticedge::carve} is true:
+		add 1 to {-pedge::sid}
+		set {_sid} to {-pedge::sid}
+		if {bcfg::prismaticedge::regen} > 0:
+			add {_sid} to {-pedge::pending::*}
+		set {_fy} to floor(y-coordinate of {_o}) - 1
+		set {_steps} to ({bcfg::prismaticedge::carvelen} * 2) + 1
+		loop {_steps} times:
+			set {_fy} to PEdgeCarve({_o}, 1.5 + ((loop-number - 1) / 2), 0, {_fy}, {_sid})
+		delete {-pedge::cc::%{_sid}%::*}
+		if {bcfg::prismaticedge::regen} > 0:
+			PEdgeRestoreLater({_sid}, {bcfg::prismaticedge::regen})
+	set {_a::*} to PEdgeLook({_p})
+	set {_w} to world of {_p}
+	set {_roll} to random number between 82.7 and 84.8
+	set {_cr} to cos({_roll})
+	set {_sr} to sin({_roll})
+	set {_ax} to ({_a::7} * {_cr}) + ({_a::10} * {_sr})
+	set {_ay} to ({_a::8} * {_cr}) + ({_a::11} * {_sr})
+	set {_az} to ({_a::9} * {_cr}) + ({_a::12} * {_sr})
+	set {_step} to {-pedge::wsTrailStep}
+	loop {-pedge::wsLayers::*}:
+		set {_layer} to loop-value
+		set {_i} to -1
+		loop 160 times:
+			add 1 to {_i}
+			set {_wd} to 0.5 + (1.5 * min({_i}, 160 - {_i}) / 80)
+			set {_ang} to 180 * {_i} / 160
+			set {_dist} to {_layer} * {_wd}
+			set {_c} to cos({_ang})
+			set {_s} to sin({_ang})
+			set {_ux} to ({_c} * {_ax}) + ({_s} * {_a::4})
+			set {_uy} to ({_c} * {_ay}) + ({_s} * {_a::5})
+			set {_uz} to ({_c} * {_az}) + ({_s} * {_a::6})
+			set {_l} to location({_a::1} + ({_ux} * {_dist}), {_a::2} + ({_uy} * {_dist}), {_a::3} + ({_uz} * {_dist}), {_w})
+			draw 1 of dust color transition using dustTransition(rgb(233, 240, 234), {-pedge::palrgb::%random integer between 1 and 9%}, min(4, 5 * {_wd})) at {_l} with extra 0 with force
+			draw 1 of electric spark at {_l} with extra 0 with force
+			draw 1 of wax off at {_l} with extra 0 with force
+			chance of 5%:
+				PEdgeFlashFx({_l})
+			if {_step} > 0:
+				set {_n} to ceil(({_dist} / 2) / {_step})
+				set {_k} to 0
+				loop {_n} times:
+					add 1 to {_k}
+					set {_f} to {_dist} * (0.5 + (0.5 * {_k} / {_n}))
+					set {_x} to {_a::1} + ({_ux} * {_f})
+					set {_y} to {_a::2} + ({_uy} * {_f})
+					set {_z} to {_a::3} + ({_uz} * {_f})
+					set {_t} to new Location({_w}, {_x} + ({_ux} * 7) + (random number between -0.6 and 0.6), {_y} + ({_uy} * 7) + (random number between -0.6 and 0.6), {_z} + ({_uz} * 7) + (random number between -0.6 and 0.6))
+					{_w}.spawnParticle(Particle.TRAIL, {_x}, {_y}, {_z}, 1, 0, 0, 0, 0, new PTrail({_t}, {-pedge::pal::%random integer between 1 and 9%}, random integer between 5 and 96), true)
+		wait 1 tick
+
+function PEdgeDiamond(l: location, sc: number) :: entity:
+	set {_m} to "%{bcfg::prismaticedge::sparkModel}%"
+	if {_m} is "<none>":
+		set {_m} to ""
+	if {_m} is not "":
+		spawn an item display at {_l}
+		set {_e} to last spawned item display
+		set {_s} to new ItemStack(Material.PAPER)
+		set {_meta} to {_s}.getItemMeta()
+		{_meta}.setItemModel(NamespacedKey.fromString({_m}))
+		{_s}.setItemMeta({_meta})
+		{_e}.setItemStack({_s})
+		set display scale of {_e} to vector({_sc} * 0.35, {_sc} * 0.35, {_sc} * 0.35)
+	else:
+		spawn a text display at {_l}
+		set {_e} to last spawned text display
+		set text of {_e} to "<##FFF7DC>◆"
+		{_e}.setBackgroundColor(Color.fromARGB(0, 0, 0, 0))
+		{_e}.setShadowed(false)
+		set display scale of {_e} to vector({_sc}, {_sc}, {_sc})
+	PEdgeMark({_e})
+	set billboard of {_e} to center
+	{_e}.setBrightness(new DBright(15, 15))
+	return {_e}
+
+function PEdgeLaunchTrail(e: entity):
+	set {_tk} to 0
+	loop {bcfg::prismaticedge::riposteTrailTicks} times:
+		add 1 to {_tk}
+		if {_e} is not alive:
+			stop
+		set {_c} to (location of {_e}) ~ vector(0, 1, 0)
+		loop 14 times:
+			draw 1 of dust using dustOption({-pedge::palrgb::%random integer between 1 and 9%}, random number between 0.9 and 1.5) at {_c} with offset vector(0.45, 0.9, 0.45) with extra 0 with force
+		draw 3 of dust using dustOption(rgb(215, 215, 222), 1.3) at {_c} with offset vector(0.6, 0.9, 0.6) with extra 0 with force
+		wait 1 tick
+
+function PEdgeRestoreLater(sid: number, ticks: number):
+	set {_rw} to {_ticks} * 1 tick
+	wait {_rw}
+	PEdgeRestore({_sid})
+
+function PEdgeSlashMini(p: player):
+	play sound "prismatic:prismaticblade.slash" with volume 1 and pitch 1 at {_p}
+	set {_a::*} to PEdgeLook({_p})
+	set {_w} to world of {_p}
+	set {_rad} to 3
+	set {_t} to {_p}.getTargetEntity(8)
+	if {_t} is set:
+		set {_rad} to max(0.5, min(8, distance between {_p}.getEyeLocation() and {_t}.getLocation()))
+	set {_n} to floor(32 * {_rad})
+	set {_roll} to 180
+	chance of 58%:
+		set {_roll} to 0
+	add ((random number between 0 and 1) - (random number between 0 and 1)) * 80 to {_roll}
+	set {_cr} to cos({_roll})
+	set {_sr} to sin({_roll})
+	set {_ax} to ({_a::7} * {_cr}) + ({_a::10} * {_sr})
+	set {_ay} to ({_a::8} * {_cr}) + ({_a::11} * {_sr})
+	set {_az} to ({_a::9} * {_cr}) + ({_a::12} * {_sr})
+	set {_hw} to max(1, floor({_n} / 2))
+	loop {_n} times:
+		set {_i} to loop-number - 1
+		set {_ang} to 180 * {_i} / {_n}
+		set {_c} to {_rad} * cos({_ang})
+		set {_s} to {_rad} * sin({_ang})
+		set {_l} to location({_a::1} + ({_c} * {_ax}) + ({_s} * {_a::4}), {_a::2} + ({_c} * {_ay}) + ({_s} * {_a::5}), {_a::3} + ({_c} * {_az}) + ({_s} * {_a::6}), {_w})
+		set {_sz} to 0.2 + (1.8 * min({_i}, {_n} - {_i}) / {_hw})
+		draw 1 of dust using dustOption(rgb(100, 100, 100), {_sz}) at {_l} with extra 0 with force
+		if {_sz} > 0.7:
+			set {_sv} to 0.05 * {_sz}
+			draw 1 of electric spark at {_l} with offset vector({_sv}, {_sv}, {_sv}) with extra 0 with force
+
+function PEdgeTap(p: player):
+	set {_u} to {_p}'s uuid
+	set {_t} to {-pedge::t::%{_u}%}
+	if {-pedge::wTap::%{_u}%} is set:
+		if ({_t} - {-pedge::wTap::%{_u}%}) <= {bcfg::prismaticedge::dashTapTicks}:
+			delete {-pedge::wTap::%{_u}%}
+			PEdgeDash({_p})
+			stop
+	set {-pedge::wTap::%{_u}%} to {_t}
+
+function PEdgeDash(p: player):
+	set {_u} to {_p}'s uuid
+	set {_t} to {-pedge::t::%{_u}%}
+	set {_have} to {-pedge::charge::%{_u}%}
+	if {_have} is not set:
+		set {_have} to 0
+	if {_have} < {bcfg::prismaticedge::dashCharge}:
+		stop
+	remove {bcfg::prismaticedge::dashCharge} from {-pedge::charge::%{_u}%}
+	set {-pedge::decay::%{_u}%} to 0
+	set {_d} to {_p}.getEyeLocation().getDirection()
+	set {_dy} to {_d}.getY()
+	set {_hop} to {bcfg::prismaticedge::dashUp} * (1 - abs({_dy}))
+	set velocity of {_p} to vector({_d}.getX() * {bcfg::prismaticedge::dashSpeed}, ({_dy} * {bcfg::prismaticedge::dashSpeed}) + {_hop}, {_d}.getZ() * {bcfg::prismaticedge::dashSpeed})
+	set {_n} to 1
+	if {-pedge::dashLast::%{_u}%} is set:
+		if ({_t} - {-pedge::dashLast::%{_u}%}) <= {bcfg::prismaticedge::dashChainTicks}:
+			set {_n} to {-pedge::dashN::%{_u}%} + 1
+	set {-pedge::dashN::%{_u}%} to {_n}
+	set {-pedge::dashLast::%{_u}%} to {_t}
+	if {_n} >= {bcfg::prismaticedge::dashesForSpin}:
+		set {-pedge::dashAt::%{_u}%} to {_t}
+	{_p}.playSound({_p}.getLocation(), "minecraft:block.amethyst_block.step", SoundCategory.AMBIENT, 1, 1)
+	loop 12 times:
+		set {_tick} to loop-number
+		wait 1 tick
+		set {_at} to {_p}'s location ~ vector(0, 0.4, 0)
+		if {_tick} <= {-pedge::dashBreakTicks}:
+			loop blocks in radius {-pedge::spinBreak} around ({_at} ~ vector(0, 0.6, 0)):
+				if PEdgeFragile(loop-block) is true:
+					break loop-block naturally
+
+function PEdgeSpin(p: player) :: boolean:
+	set {_u} to {_p}'s uuid
+	if {-pedge::dashAt::%{_u}%} is not set:
+		return false
+	set {_el} to {-pedge::t::%{_u}%} - {-pedge::dashAt::%{_u}%}
+	if {_el} > {bcfg::prismaticedge::spinWindow}:
+		delete {-pedge::dashAt::%{_u}%}
+		return false
+	set {_have} to {-pedge::charge::%{_u}%}
+	if {_have} is not set:
+		set {_have} to 0
+	if {_have} < {bcfg::prismaticedge::spinCharge}:
+		return false
+	if PEdgeCdLeft({_p}, "Spin") > 0:
+		return false
+	PEdgeCdStart({_p}, "Spin", {bcfg::prismaticedge::spinCd})
+	delete {-pedge::dashAt::%{_u}%}
+	delete {-pedge::dashN::%{_u}%}
+	delete {-pedge::dashLast::%{_u}%}
+	remove {bcfg::prismaticedge::spinCharge} from {-pedge::charge::%{_u}%}
+	set {-pedge::decay::%{_u}%} to 0
+	execute console command "/pedgefx spin %{_p}%"
+	return true
+
+function PEdgeSpinRun(p: player):
+	set {_f} to PEdgeFlat({_p})
+	set {_fx} to {_f}.getX()
+	set {_fz} to {_f}.getZ()
+	set {_rx} to 0 - {_fz}
+	set {_rz} to {_fx}
+	{_p}.startRiptideAttack({-pedge::spinRiptide}, 0.0, {_none})
+	play sound "item.trident.riptide_3" with volume 1 at {_p}
+	set {_o} to {_p}'s location ~ vector(0, 1, 0)
+	set {_ox} to x coordinate of {_o}
+	set {_oz} to z coordinate of {_o}
+	set {_L} to {-pedge::spinConeLen}
+	set {_R} to {-pedge::spinConeRadius}
+	set {_deg} to 360 * {-pedge::spinSpiralTurns} / {_L}
+	set {_gap} to 360 / {-pedge::spinRibbons}
+	set {_life} to {-pedge::spinConeTicks} + 20
+	set {_rev} to 0
+	set {_nextPx} to 0
+	set {_i} to 0
+	loop {-pedge::spinConeTicks} times:
+		add 1 to {_i}
+		set {_c} to {_p}'s location ~ vector(0, 1, 0)
+		if {_i} <= {bcfg::prismaticedge::spinTicks}:
+			set velocity of {_p} to vector({_fx} * {bcfg::prismaticedge::spinSpeed}, {-pedge::spinUp}, {_fz} * {bcfg::prismaticedge::spinSpeed})
+			loop blocks in radius {-pedge::spinBreak} around {_c}:
+				if PEdgeFragile(loop-block) is true:
+					break loop-block naturally
+		set {_prog} to (((x coordinate of {_c}) - {_ox}) * {_fx}) + (((z coordinate of {_c}) - {_oz}) * {_fz})
+		if {_prog} > {_L}:
+			set {_prog} to {_L}
+		if {_prog} > {_rev}:
+			set {_rev} to {_prog}
+		while {_nextPx} <= {_rev}:
+			set {_rad} to {_R} * (1 - ({_nextPx} / {_L}))
+			set {_b} to 0
+			loop {-pedge::spinRibbons} times:
+				set {_th} to ({_nextPx} * {_deg}) + {_b}
+				set {_g::*} to {-pedge::gem::%random integer between 1 and 8%} split at " "
+				set {_pt} to {_o} ~ vector(({_fx} * {_nextPx}) + ({_rx} * {_rad} * cos({_th})), {_rad} * sin({_th}), ({_fz} * {_nextPx}) + ({_rz} * {_rad} * cos({_th})))
+				set {_e} to PEdgeParticle({_pt}, 255, {_g::1} parsed as number, {_g::2} parsed as number, {_g::3} parsed as number, random integer between 1 and {-pedge::spinPxSize})
+				PEdgeFx({_e}, {_life})
+				add {_e} to {_all::*}
+				add {_gap} to {_b}
+			add {-pedge::spinPxStep} to {_nextPx}
+		set {_dd} to 0
+		while {_dd} <= {_rev}:
+			set {_rad} to {_R} * (1 - ({_dd} / {_L}))
+			set {_b} to 0
+			loop {-pedge::spinRibbons} times:
+				set {_th} to ({_dd} * {_deg}) + {_b}
+				set {_pt} to {_o} ~ vector(({_fx} * {_dd}) + ({_rx} * {_rad} * cos({_th})), {_rad} * sin({_th}), ({_fz} * {_dd}) + ({_rz} * {_rad} * cos({_th})))
+				draw 1 of electric spark at {_pt} with offset vector(0.05, 0.05, 0.05) with extra 0 with force
+				add {_gap} to {_b}
+			add {-pedge::spinSpiralStep} to {_dd}
+		if {_rev} >= {_L}:
+			draw 2 of electric spark at ({_o} ~ vector({_fx} * {_L}, 0, {_fz} * {_L})) with offset vector(0.1, 0.1, 0.1) with extra 0 with force
+		wait 1 tick
+	loop {_all::*}:
+		PEdgeRemove(loop-value)
+
+function PEdgeLongHit(p: player):
+	set {_u} to {_p}'s uuid
+	set {_o} to {_p}'s location
+	set {_f} to PEdgeFlat({_p})
+	set {_fx} to {_f}.getX()
+	set {_fz} to {_f}.getZ()
+	set {-pedge::own::%{_u}%} to true
+	loop all living entities in radius {bcfg::prismaticedge::longRadius} around {_p}:
+		set {_e} to loop-entity
+		if {_e} is {_p}:
+			continue
+		if "%type of {_e}%" contains "armor stand":
+			continue
+		if {_e} is a player:
+			if IsTrusted({_p}, {_e}) is true:
+				continue
+			if {_e}'s gamemode is spectator or creative:
+				continue
+		set {_el} to location of {_e}
+		set {_dx} to (x-coordinate of {_el}) - (x-coordinate of {_o})
+		set {_dz} to (z-coordinate of {_el}) - (z-coordinate of {_o})
+		set {_dy} to (y-coordinate of {_el}) - (y-coordinate of {_o})
+		set {_dist} to sqrt(({_dx} * {_dx}) + ({_dz} * {_dz}))
+		set {_dot} to 1
+		if {_dist} > 0.1:
+			set {_dot} to (({_dx} * {_fx}) + ({_dz} * {_fz})) / {_dist}
+		if {_dot} >= 0.45:
+			if abs({_dy}) <= 3:
+				TDamage({_p}, {_e}, {bcfg::prismaticedge::longDamage}, "bypass")
+	delete {-pedge::own::%{_u}%}
+
+function PEdgeLongClick(p: player):
+	set {_u} to {_p}'s uuid
+	set {_t} to {-pedge::t::%{_u}%}
+	set {_c} to {-pedge::charge::%{_u}%}
+	if {_c} is not set:
+		set {_c} to 0
+	if {_c} < {-pedge::barSize}:
+		delete {-pedge::lc::%{_u}%}
+		stop
+	if {-pedge::lc::%{_u}%} is set:
+		set {_gap} to {_t} - {-pedge::lc::%{_u}%}
+		if {_gap} >= 1:
+			if {_gap} <= {bcfg::prismaticedge::longDblWindow}:
+				delete {-pedge::lc::%{_u}%}
+				if PEdgeCdLeft({_p}, "Long") > 0:
+					stop
+				PEdgeCdStart({_p}, "Long", {bcfg::prismaticedge::longCd})
+				set {-pedge::charge::%{_u}%} to 0
+				set {-pedge::decay::%{_u}%} to 0
+				PEdgeLongHit({_p})
+				execute console command "/pedgefx long %{_p}%"
+				stop
+	set {-pedge::lc::%{_u}%} to {_t}
+
+function PEdgeRiposte(p: player):
+	set {_u} to {_p}'s uuid
+	if {-pedge::riposteAt::%{_u}%} is not set:
+		stop
+	set {_el} to {-pedge::t::%{_u}%} - {-pedge::riposteAt::%{_u}%}
+	delete {-pedge::riposteAt::%{_u}%}
+	if {_el} > {bcfg::prismaticedge::riposteTicks}:
+		stop
+	execute console command "/pedgefx world %{_p}%"
+	play sound "prismatic:prismaticblade.slash.scraping" with volume 10 and pitch 0.1 at {_p}
+	PEdgeRiposteHit({_p})
+
+function PEdgeRiposteHit(p: player):
+	wait 1 tick
+	if {_p} is not online:
+		stop
+	set {_u} to {_p}'s uuid
+	set {_f} to PEdgeFlat({_p})
+	set {_fx} to {_f}.getX()
+	set {_fz} to {_f}.getZ()
+	set {_pl} to location of {_p}
+	set {-pedge::own::%{_u}%} to true
+	loop all living entities within {bcfg::prismaticedge::slashRange} blocks of {_p}:
+		set {_e} to loop-entity
+		if {_e} is {_p}:
+			continue
+		if {_e} is not alive:
+			continue
+		if "%type of {_e}%" contains "armor stand":
+			continue
+		if {_e} is a player:
+			if IsTrusted({_p}, {_e}) is true:
+				continue
+			if {_e}'s gamemode is spectator or creative:
+				continue
+		set {_el2} to location of {_e}
+		set {_dx} to (x coordinate of {_el2}) - (x coordinate of {_pl})
+		set {_dz} to (z coordinate of {_el2}) - (z coordinate of {_pl})
+		set {_dl} to sqrt(({_dx} * {_dx}) + ({_dz} * {_dz}))
+		if {_dl} < 0.001:
+			set {_dl} to 1
+		if (({_dx} * {_fx}) + ({_dz} * {_fz})) / {_dl} > 0.3:
+			{_e}.setNoDamageTicks(0)
+			delete {-iframeDmg::%uuid of {_e}%}
+			TDamage({_p}, {_e}, {bcfg::prismaticedge::slashDamage}, "bypass")
+			set velocity of {_e} to vector({_fx} * 1.3, {bcfg::prismaticedge::riposteLaunch}, {_fz} * 1.3)
+			PEdgeLaunchTrail({_e})
+	delete {-pedge::own::%{_u}%}
+
+function PEdgeReach(p: player, r: number):
+	set entity interaction range attribute of {_p} to {_r}
+
+function PEdgeComboHit(p: player):
+	if {bcfg::prismaticedge::reachEnabled} is false:
+		stop
+	set {_u} to {_p}'s uuid
+	set {_t} to {-pedge::t::%{_u}%}
+	set {_combo} to 1
+	if {-pedge::comboAt::%{_u}%} is set:
+		if ({_t} - {-pedge::comboAt::%{_u}%}) <= {bcfg::prismaticedge::comboWindow}:
+			set {_combo} to {-pedge::combo::%{_u}%} + 1
+	set {-pedge::combo::%{_u}%} to {_combo}
+	set {-pedge::comboAt::%{_u}%} to {_t}
+	PEdgeReach({_p}, min({bcfg::prismaticedge::reachMax}, {bcfg::prismaticedge::reachBase} + ({_combo} * {bcfg::prismaticedge::reachStep})))
+
+function PEdgeComboReset(p: player):
+	set {_u} to {_p}'s uuid
+	if {-pedge::combo::%{_u}%} is set:
+		delete {-pedge::combo::%{_u}%}
+		delete {-pedge::comboAt::%{_u}%}
+		PEdgeReach({_p}, {bcfg::prismaticedge::reachBase})
+
+every tick:
+	add 1 to {-pedge::gt}
+	set {_gt} to {-pedge::gt}
+	loop {-pedge::fxq::%{_gt}%::*}:
+		PEdgeRemove(loop-value)
+	delete {-pedge::fxq::%{_gt}%::*}
+	loop all players:
+		set {_u} to loop-player's uuid
+		set {_ok} to false
+		if loop-player is alive:
+			if isPrismaticEdge(loop-player's tool) is true:
+				if PEdgeAllowed(loop-player) is true:
+					set {_ok} to true
+				else if mod({_gt}, 40) is 0:
+					send action bar "&cThe Prismatic Edge is banned by the Honored One." to loop-player
+		if {_ok} is true:
+			set {-pedge::on::%{_u}%} to true
+			if {bcfg::prismaticedge::hudDisplays} is true:
+				if {-pedge::active::%{_u}%} is set:
+					if PEdgeHudBroken(loop-player) is true:
+						PEdgeHudRemove(loop-player)
+				if {-pedge::active::%{_u}%} is not set:
+					PEdgeHudSpawn(loop-player)
+			else if {-pedge::active::%{_u}%} is set:
+				PEdgeHudRemove(loop-player)
+			PEdgeTick(loop-player)
+			PEdgeScreenHud(loop-player)
+		else if {-pedge::on::%{_u}%} is set:
+			PEdgeDespawn(loop-player)
+		else if {-pedge::active::%{_u}%} is set:
+			PEdgeDespawn(loop-player)
+
+on damage:
+	attacker is a player
+	isPrismaticEdge(attacker's tool) is true
+	PEdgeAllowed(attacker) is true
+	set {_u} to attacker's uuid
+	if {-pedge::own::%{_u}%} is set:
+		stop
+	if {-pedge::charge::%{_u}%} is not set:
+		set {-pedge::charge::%{_u}%} to 0
+	set {-pedge::charge::%{_u}%} to min({-pedge::barSize}, {-pedge::charge::%{_u}%} + {bcfg::prismaticedge::manaPerHit})
+	set {-pedge::decay::%{_u}%} to 0
+	if victim is a living entity:
+		PEdgeComboHit(attacker)
+	if {-pedge::riposteAt::%{_u}%} is set:
+		PEdgeRiposte(attacker)
+		stop
+	damage cause is attack
+	if {bcfg::prismaticedge::hitSlashPlayersOnly} is not false:
+		victim is a player
+	if {-pedge::hitSlashAt::%{_u}%} is set:
+		if ({-pedge::t::%{_u}%} - {-pedge::hitSlashAt::%{_u}%}) < ({bcfg::prismaticedge::hitSlashCd} * 20):
+			stop
+	set {-pedge::hitSlashAt::%{_u}%} to {-pedge::t::%{_u}%}
+	execute console command "/pedgefx mini %attacker%"
+
+on right click:
+	isPrismaticEdge(player's tool) is true
+	PEdgeAllowed(player) is true
+	set {_u} to player's uuid
+	if {-pedge::rcAt::%{_u}%} is {-pedge::t::%{_u}%}:
+		stop
+	set {-pedge::rcAt::%{_u}%} to {-pedge::t::%{_u}%}
+	if {-pedge::charge::%{_u}%} is not set:
+		stop
+	if {-pedge::charge::%{_u}%} <= 0:
+		stop
+	if PEdgeItemCd(player) is true:
+		stop
+	PEdgeSetItemCd(player, {bcfg::prismaticedge::parryItemCd})
+	set {-pedge::parryAt::%{_u}%} to {-pedge::t::%{_u}%}
+	play sound "prismatic:prismaticblade.unsheathe" with volume 0.6 at player
+
+on damage:
+	victim is a player
+	attacker is set
+	set {_u} to victim's uuid
+	{-pedge::parryAt::%{_u}%} is set
+	set {_el} to {-pedge::t::%{_u}%} - {-pedge::parryAt::%{_u}%}
+	delete {-pedge::parryAt::%{_u}%}
+	isPrismaticEdge(victim's tool) is true
+	if {_el} <= {bcfg::prismaticedge::parryPerfect}:
+		cancel event
+		set {-pedge::charge::%{_u}%} to max(0, {-pedge::charge::%{_u}%} - {bcfg::prismaticedge::parryCost})
+		set {-pedge::decay::%{_u}%} to 0
+		play sound "prismatic:prismaticblade.parry.perfect" with volume 1 at victim
+		PEdgeFlash(victim)
+		execute console command "/pedgefx star %victim%"
+		set {-pedge::riposteAt::%{_u}%} to {-pedge::t::%{_u}%}
+	else if {_el} <= {bcfg::prismaticedge::parryWindow}:
+		set damage to damage * {bcfg::prismaticedge::parryWeakMult}
+		play sound "prismatic:prismaticblade.parry" with volume 1 at victim
+		execute console command "/pedgefx spark %victim%"
+
+on arm swing:
+	isPrismaticEdge(player's tool) is true
+	PEdgeAllowed(player) is true
+	if {-pedge::riposteAt::%player's uuid%} is set:
+		PEdgeRiposte(player)
+	else if PEdgeSpin(player) is not true:
+		PEdgeLongClick(player)
+
+on press of forward movement key:
+	isPrismaticEdge(player's tool) is true
+	PEdgeAllowed(player) is true
+	PEdgeTap(player)
+
+on quit:
+	PEdgeDespawn(player)
+	PEdgeForget("%player's uuid%")
+
+on join:
+	if {bcfg::prismaticedge::reachEnabled} is not false:
+		PEdgeReach(player, {bcfg::prismaticedge::reachBase})
+
+on death of player:
+	PEdgeDespawn(victim)
+
+command /pedgefx <text> <text>:
+	permission: op
+	trigger:
+		set {_p} to arg-2 parsed as player
+		if {_p} is not set:
+			stop
+		if arg-1 is "star":
+			PEdgeStarGold({_p})
+		else if arg-1 is "spark":
+			PEdgeStarSpark({_p})
+		else if arg-1 is "spin":
+			PEdgeSpinRun({_p})
+		else if arg-1 is "mini":
+			PEdgeSlashMini({_p})
+		else if arg-1 is "slash" or "long":
+			PEdgeSlash({_p})
+		else if arg-1 is "world":
+			PEdgeWorldSlash({_p})
+
+command /pedge [<text>] [<text>]:
+	permission: op
+	trigger:
+		if arg-1 is "give":
+			set {_t} to player
+			if arg-2 is set:
+				set {_t} to arg-2 parsed as player
+			give {-item::PEdgeItem} to {_t}
+			send "&7Gave &f%{_t}%&7 a Prismatic Edge." to player
+			stop
+		if arg-1 is "clear":
+			PEdgeClear()
+			delete {-pedge::fxq::*}
+			delete {-pedge::active::*}
+			delete {-pedge::bar::*}
+			delete {-pedge::ring::*}
+			loop all players:
+				PEdgeBarsHide(loop-player)
+			send "&7Cleared Prismatic Edge displays." to player
+			stop
+		if arg-1 is "charge":
+			set {_c} to 0
+			if arg-2 is set:
+				set {_c} to arg-2 parsed as number
+			set {-pedge::charge::%player's uuid%} to {_c}
+			send "&7Charge set to &f%{_c}%&7." to player
+			stop
+		if arg-1 is "cd":
+			delete {-pedge::cd::%player's uuid%::*}
+			player.setCooldown(Material.NETHERITE_SWORD, 0)
+			send "&7Prismatic Edge cooldowns reset." to player
+			stop
+		if arg-1 is "test":
+			set {_px} to 1
+			if arg-2 is set:
+				set {_px} to arg-2 parsed as number
+			set {_e} to PEdgeParticle(location 2 meters in front of player, 255, 255, 0, 0, {_px})
+			PEdgeFx({_e}, 200)
+			send "&7Spawned &f%{_px}%px&7 particle (gone in 10s)." to player
+			stop
+		send "&7/pedge give [player] &8| &7/pedge charge [n] &8| &7/pedge cd &8| &7/pedge test [px] &8| &7/pedge clear" to player
+
+on tab complete for "/pedge":
+	set tab completions for position 1 to "give", "charge", "cd", "test" and "clear"
+	if tab arg-1 = "give":
+		set tab completions for position 2 to all players
+
+on load:
+	set {_i} to unbreakable netherite sword named "<##EFB7EF>ᴘ<##E5BDEC>ʀ<##DBC2E8>ɪ<##D1C8E5>s<##C6CDE1>ᴍ<##BCD3DE>ᴀ<##B2D9DB>ᴛ<##A8DED7>ɪ<##9EE4D4>ᴄ <##94E9D0>ᴇ<##89EFCD>ᴅ<##7FF4C9>ɢ<##75FAC6>ᴇ" with custom model data 13
+	enchant {_i} with sharpness 4, knockback 1, unbreaking 3, looting 3 and mending 1
+	set {_s} to {_i}.getRandom()
+	set {_m} to {_s}.getItemMeta()
+	{_m}.setItemModel(NamespacedKey.fromString("prismatic:weapons/prismatic_edge"))
+	{_m}.setTooltipStyle(NamespacedKey.fromString("prismatic:prismatic"))
+	{_s}.setItemMeta({_m})
+	set {-item::PEdgeItem} to {_s}
+
+function PEdgeSetMana(p: player, n: number):
+	set {-pedge::charge::%{_p}'s uuid%} to max(0, min({-pedge::barSize} ? 9, {_n}))
+	set {-pedge::decay::%{_p}'s uuid%} to 0
+
+function PEdgeGetMana(p: player) :: number:
+	return {-pedge::charge::%{_p}'s uuid%} ? 0
+
+function PEdgeManaRows() :: texts:
+	return "manaPerHit;;ᴍᴀɴᴀ ɢᴀɪɴᴇᴅ ᴘᴇʀ ʜɪᴛ;;0;;3;;0.25;;1", "decayTicks;;ᴛɪᴄᴋꜱ ᴘᴇʀ 1 ᴍᴀɴᴀ ᴅʀᴀɪɴ (0 = ɴᴇᴠᴇʀ);;0;;200;;5;;40", "dashCharge;;ᴅᴀꜱʜ ᴄᴏꜱᴛ;;0;;9;;0.25;;0.25", "spinCharge;;ꜱᴘɪɴ ᴄᴏꜱᴛ;;0;;9;;0.25;;1", "parryCost;;ᴘᴇʀꜰᴇᴄᴛ ᴘᴀʀʀʏ ᴄᴏꜱᴛ;;0;;9;;0.25;;1" and "parryItemCd;;ᴘᴀʀʀʏ ᴄᴏᴏʟᴅᴏᴡɴ (ꜱ);;0;;60;;1;;15"
+
+function PEdgeManaPage(p: player):
+	set {_b} to "ᴘʀɪꜱᴍᴀᴛɪᴄ ᴇᴅɢᴇ ᴍᴀɴᴀ%nl%ʙʟᴀᴄᴋ ᴏɴ ᴛʜᴇ ʙᴀʀ = ᴍᴀɴᴀ, ʀᴀɪɴʙᴏᴡ = ᴇᴍᴘᴛʏ.%nl%ʜɪᴛ ᴘʟᴀʏᴇʀꜱ ᴏʀ ᴍᴏʙꜱ ᴛᴏ ɢᴀɪɴ ɪᴛ. ꜰᴜʟʟ ʙᴀʀ = %{-pedge::barSize} ? 9%.%nl%ʏᴏᴜʀ ᴍᴀɴᴀ: %PEdgeGetMana({_p})%"
+	open multi action dialog to {_p}:
+		title: "ᴘʀɪꜱᴍᴀᴛɪᴄ ᴇᴅɢᴇ ᴍᴀɴᴀ"
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		inputs:
+			set {_i} to 0
+			loop PEdgeManaRows():
+				add 1 to {_i}
+				set {_f::*} to loop-value split at ";;"
+				set {_cur} to {bcfg::prismaticedge::%{_f::1}%} ? ({_f::6} parsed as number)
+				add number range input:
+					key: "pm_n%{_i}%"
+					label: {_f::2}
+					width: 250
+					start: {_f::3} parsed as number
+					end: {_f::4} parsed as number
+					step: {_f::5} parsed as number
+					initial: max({_f::3} parsed as number, min({_f::4} parsed as number, {_cur}))
+		actions:
+			add dynamic action button:
+				label: "ꜱᴀᴠᴇ"
+				tooltip: "ᴀᴘᴘʟʏ ᴛʜᴇꜱᴇ ꜱᴇᴛᴛɪɴɢꜱ"
+				id: "bliss:pedge_save"
+			add dynamic action button:
+				label: "ꜰɪʟʟ ᴍʏ ᴍᴀɴᴀ"
+				id: "bliss:pedge_fill"
+			add dynamic action button:
+				label: "ɢɪᴠᴇ ᴘʀɪꜱᴍᴀᴛɪᴄ ᴇᴅɢᴇ"
+				id: "bliss:pedge_give"
+			add dynamic action button:
+				label: "ʀᴇꜱᴇᴛ ᴅᴇꜰᴀᴜʟᴛꜱ"
+				id: "bliss:pedge_default"
+
+on custom click:
+	set {_k} to "%event-namespacedkey%"
+	if {_k} does not start with "bliss:pedge_":
+		stop
+	set {_p} to player
+	if {_p} is not set:
+		stop
+	if {_p} is not op:
+		stop
+	play sound "ui.button.click" with volume 0.35 and pitch 1.2 to {_p}
+	if {_k} is "bliss:pedge_save":
+		set {_n} to event-nbt
+		set {_i} to 0
+		loop PEdgeManaRows():
+			add 1 to {_i}
+			set {_f::*} to loop-value split at ";;"
+			set {_v} to float tag "pm_n%{_i}%" of {_n}
+			if {_v} is set:
+				set {bcfg::prismaticedge::%{_f::1}%} to {_v}
+		send "&dᴘʀɪꜱᴍᴀᴛɪᴄ ᴇᴅɢᴇ &8» &aᴍᴀɴᴀ ꜱᴇᴛᴛɪɴɢꜱ ꜱᴀᴠᴇᴅ." to {_p}
+	else if {_k} is "bliss:pedge_fill":
+		PEdgeSetMana({_p}, {-pedge::barSize} ? 9)
+		send "&dᴘʀɪꜱᴍᴀᴛɪᴄ ᴇᴅɢᴇ &8» &aᴍᴀɴᴀ ꜰɪʟʟᴇᴅ." to {_p}
+	else if {_k} is "bliss:pedge_give":
+		give {-item::PEdgeItem} to {_p}
+	else if {_k} is "bliss:pedge_default":
+		loop PEdgeManaRows():
+			set {_f::*} to loop-value split at ";;"
+			set {bcfg::prismaticedge::%{_f::1}%} to {_f::6} parsed as number
+		send "&dᴘʀɪꜱᴍᴀᴛɪᴄ ᴇᴅɢᴇ &8» &eᴍᴀɴᴀ ꜱᴇᴛᴛɪɴɢꜱ ʀᴇꜱᴇᴛ." to {_p}
+	PEdgeManaPage({_p})

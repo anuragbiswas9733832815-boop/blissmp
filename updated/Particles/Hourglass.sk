@@ -1,0 +1,206 @@
+function particleLine(a: location, b: location, spacing: number = 0.1):
+    set {_d} to distance between {_a} and {_b}
+    set {_n} to floor({_d} / {_spacing})
+    if {_n} < 1:
+        set {_n} to 1
+    set {_ax} to x-coordinate of {_a}
+    set {_ay} to y-coordinate of {_a}
+    set {_az} to z-coordinate of {_a}
+    set {_dx} to ((x-coordinate of {_b}) - {_ax}) / {_n}
+    set {_dy} to ((y-coordinate of {_b}) - {_ay}) / {_n}
+    set {_dz} to ((z-coordinate of {_b}) - {_az}) / {_n}
+    set {_w} to world of {_a}
+    loop {_n} + 1 times:
+        set {_i} to loop-value - 1
+        set {_p} to location({_ax} + ({_dx} * {_i}), {_ay} + ({_dy} * {_i}), {_az} + ({_dz} * {_i}), {_w})
+        make 30 of end_rod at {_p} with extra 0 with force
+
+function hgPoint(c: location, lx: number, lz: number) :: location:
+    set {_yaw} to yaw of {_c}
+    set {_s} to sin({_yaw})
+    set {_co} to cos({_yaw})
+    set {_cx} to x-coordinate of {_c}
+    set {_cy} to y-coordinate of {_c}
+    set {_cz} to z-coordinate of {_c}
+    set {_wx} to {_cx} + ({_lx} * {_co}) - ({_lz} * {_s})
+    set {_wz} to {_cz} + ({_lx} * {_s}) + ({_lz} * {_co})
+    return location({_wx}, {_cy}, {_wz}, world of {_c})
+
+function hourglassParticles(loc: location, width: number, height: number, spacing: number = 0.15, ringSpacing: number = 0.15, ringScale: number = 1):
+    set {_hw} to {_width} / 2
+    set {_hh} to {_height} / 2
+    set {_TL} to hgPoint({_loc}, 0 - {_hw}, {_hh})
+    set {_TR} to hgPoint({_loc}, {_hw}, {_hh})
+    set {_BL} to hgPoint({_loc}, 0 - {_hw}, 0 - {_hh})
+    set {_BR} to hgPoint({_loc}, {_hw}, 0 - {_hh})
+    particleLine({_TL}, {_TR}, {_spacing})
+    particleLine({_BL}, {_BR}, {_spacing})
+    particleLine({_TL}, {_BR}, {_spacing})
+    particleLine({_TR}, {_BL}, {_spacing})
+    set {_r} to sqrt(({_hw} * {_hw}) + ({_hh} * {_hh})) * {_ringScale}
+    set {_n} to floor((2 * 3.14159265 * {_r}) / {_ringSpacing})
+    loop {_n} times:
+        set {_ang} to 360 * loop-value / {_n}
+        set {_lx} to {_r} * cos({_ang})
+        set {_lz} to {_r} * sin({_ang})
+        set {_p} to hgPoint({_loc}, {_lx}, {_lz})
+        make 30 of end_rod at {_p} with extra 0 with force
+
+function HgSwirl(loc: location, width: number, height: number, t: number, fade: number = 1, arms: number = 3, points: number = 20):
+    set {_hw} to {_width} / 2
+    set {_hh} to {_height} / 2
+    set {_r0} to sqrt(({_hw} * {_hw}) + ({_hh} * {_hh}))
+    set {_inner} to {_r0} * 1.15
+    set {_span} to {_r0} * 2.6
+    loop ({_arms} * {_points}) times:
+        set {_k} to loop-value - 1
+        set {_arm} to floor({_k} / {_points})
+        set {_i} to mod({_k}, {_points})
+        set {_f} to {_i} / ({_points} - 1)
+        if (random number between 0 and 1) < ((1 - ({_f} * 0.6)) * {_fade}):
+            set {_r} to {_inner} + ({_span} * ({_f} ^ 1.3))
+            set {_ang} to ({_t} * 2) + ({_arm} * (360 / {_arms})) + ({_f} * 260)
+            set {_p} to hgPoint({_loc}, {_r} * cos({_ang}), {_r} * sin({_ang}))
+            make 1 of sculk_soul at {_p} with extra 0 with force
+
+function hgSparkles(loc: location, width: number, height: number):
+    set {_hw} to {_width} / 2
+    set {_hh} to {_height} / 2
+    loop 8 times:
+        set {_lx} to (random number between 0 and {_width}) - {_hw}
+        set {_lz} to (random number between 0 and {_height}) - {_hh}
+        set {_p} to hgPoint({_loc}, {_lx}, {_lz})
+        make 1 of crit at {_p} with extra 0 with force
+
+
+function endrodcircle(loc: location, duration: number = 300):
+	set {_tick} to 0
+	while {_tick} < {_duration}:
+		endrodcircletick({_loc}, {_tick})
+		add 1 to {_tick}
+		wait 1 tick
+
+
+
+function endrodring(center: location, radius: number, gap: number, players: players):
+	set {_amount} to ceil((2 * pi * {_radius}) / {_gap})
+	loop {_amount} times:
+		set {_v} to spherical vector with radius {_radius}, yaw (loop-value * 360 / {_amount}) and pitch 0
+		draw 1 of end_rod at {_center} ~ {_v} with extra 0 with force for {_players::*}
+
+function endrodline(center: location, size: number, x1: number, z1: number, x2: number, z2: number, players: players):
+	set {_length} to sqrt((({_x2} - {_x1}) * {_size}) ^ 2 + (({_z2} - {_z1}) * {_size}) ^ 2)
+	set {_amount} to ceil({_length} / 0.2)
+	loop ({_amount} + 1) times:
+		set {_t} to (loop-value - 1) / {_amount}
+		set {_x} to ({_x1} + ({_x2} - {_x1}) * {_t}) * {_size}
+		set {_z} to ({_z1} + ({_z2} - {_z1}) * {_t}) * {_size}
+		draw 1 of end_rod at {_center} ~ vector({_x}, 0, {_z}) with extra 0 with force for {_players::*}
+
+function endrodhourglass(center: location, size: number, players: players):
+	endrodring({_center}, {_size}, 0.2, {_players::*})
+	endrodline({_center}, {_size}, -0.71, -0.7, -0.71, 0.7, {_players::*})
+	endrodline({_center}, {_size}, 0.71, -0.7, 0.71, 0.7, {_players::*})
+	endrodline({_center}, {_size}, -0.71, -0.7, 0.71, 0.7, {_players::*})
+	endrodline({_center}, {_size}, -0.71, 0.7, 0.71, -0.7, {_players::*})
+
+
+
+function endrodcircletick(loc: location, tick: number):
+	set {_players::*} to all players within 120 blocks of {_loc}
+	if {_players::*} is not set:
+		stop
+	set {_radius} to 4.3
+	set {_height} to 4
+	set {_floor} to location 0.1 meters above {_loc}
+	set {_roof} to location {_height} meters above {_loc}
+
+	if mod({_tick}, 10) is 0:
+		endrodring({_floor}, {_radius}, 0.2, {_players::*})
+		endrodhourglass({_floor}, 2.4, {_players::*})
+		endrodring({_roof}, {_radius}, 0.2, {_players::*})
+		endrodhourglass({_roof}, 2.4, {_players::*})
+
+	set {_middle} to {_height} / 2
+	set {_opened} to 1 - 0.91 ^ 15
+	set {_strands} to 2
+	loop {_strands} times:
+		set {_i} to loop-value
+		set {_y} to {_height} * {_i} / ({_strands} + 1)
+		if {_y} > {_middle}:
+			set {_up} to {_height}
+			set {_down} to {_middle}
+		else:
+			set {_up} to {_middle}
+			set {_down} to 0.1
+		set {_upspread} to ({_up} - {_y}) * 0.85
+		set {_downspread} to ({_y} - {_down}) * 0.85
+		set {_turn} to 1
+		if mod({_i}, 2) is 0:
+			set {_turn} to -1
+		set {_side} to 0
+		loop 6 times:
+			set {_yaw} to ({_tick} * 3 + {_side} + {_i} * 70) * {_turn}
+			set {_v} to spherical vector with radius {_radius}, yaw {_yaw} and pitch 0
+			set {_at} to location {_y} meters above {_loc}
+			draw 0 of end_rod at {_at} ~ {_v} with delta vector(0, 1, 0) with extra ({_upspread} * 0.09) with force for {_players::*}
+			draw 0 of end_rod at {_at} ~ {_v} with delta vector(0, -1, 0) with extra ({_downspread} * 0.09) with force for {_players::*}
+
+			if mod({_tick}, 2) is 0:
+				set {_yaw} to (({_tick} - 15) * 3 + {_side} + {_i} * 70) * {_turn}
+				set {_v} to spherical vector with radius {_radius}, yaw {_yaw} and pitch 0
+				set {_top} to {_y} + {_upspread} * {_opened}
+				set {_bottom} to {_y} - {_downspread} * {_opened}
+				set {_at} to location {_top} meters above {_loc}
+				draw 0 of end_rod at {_at} ~ {_v} with delta vector(0, 1, 0) with extra (({_up} - {_top}) * 0.09) with force for {_players::*}
+				set {_at} to location {_bottom} meters above {_loc}
+				draw 0 of end_rod at {_at} ~ {_v} with delta vector(0, -1, 0) with extra (({_bottom} - {_down}) * 0.09) with force for {_players::*}
+			add 360 / 6 to {_side}
+
+	if chance of 50%:
+		set {_yaw} to random number between 0 and 360
+		set {_ring} to {_floor}
+		set {_pitch} to random number between 0 and 30
+		if chance of 50%:
+			set {_ring} to {_roof}
+			set {_pitch} to random number between -30 and 0
+		set {_v} to spherical vector with radius {_radius}, yaw {_yaw} and pitch 0
+		set {_dir} to spherical vector with radius 1, yaw {_yaw} and pitch {_pitch}
+		draw 0 of firework at {_ring} ~ {_v} with delta {_dir} with extra (random number between 0.1 and 0.2) with force for {_players::*}
+
+	set {_chest} to location 1 meter above {_loc}
+	loop 2 times:
+		if chance of 60%:
+			set {_dir} to spherical vector with radius 1, yaw (random number between 0 and 360) and pitch (random number between -30 and 60)
+			draw 0 of firework at {_chest} with delta {_dir} with extra (random number between 0.08 and 0.15) with force for {_players::*}
+	if chance of 40%:
+		set {_dir} to spherical vector with radius 1, yaw (random number between 0 and 360) and pitch (random number between -30 and 60)
+		draw 0 of glow at {_chest} with delta {_dir} with extra (random number between 0.2 and 0.4) with force for {_players::*}
+
+
+
+command /testendrodcircle [<player>]:
+	permission: op
+	executable by: players
+	trigger:
+		set {_target} to arg-1 ? player
+		endrodcircle(location of {_target})
+		send "&fEnd rod circle at %{_target}%" to player
+
+
+command /hourglasstest [<number=4>] [<number=4.4>]:
+    permission: op
+    trigger:
+        set {_loc} to location(x-coordinate of player, (y-coordinate of player) + 0.1, z-coordinate of player, world of player, yaw of player, 0)
+        set {_w} to arg-1
+        set {_h} to arg-2
+        loop 80 times:
+            set {_t} to loop-value
+            if mod({_t}, 5) = 1:
+                hourglassParticles({_loc}, {_w}, {_h}, 0.15, 0.15, 1)
+            if {_t} <= 70:
+                if mod({_t}, 2) = 1:
+                    set {_s} to 1 - ({_t} / 70)
+                    HgSwirl({_loc}, {_w}, {_h}, {_t}, {_s})
+            hgSparkles({_loc}, {_w}, {_h})
+            wait 2 ticks

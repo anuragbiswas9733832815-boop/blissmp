@@ -1,0 +1,276 @@
+options:
+	ritual-seconds: 120
+
+on load:
+	# A reload while a ritual is running cancels it cleanly and gives the item back
+	if {-ritual::active} is true:
+		stopRitual(false)
+	# Server restarted mid ritual: the item was taken from the player, so hand it back
+	if {-ritual::active} is not true:
+		if {ritualbackup::item} is set:
+			if {ritualbackup::loc} is set:
+				drop {ritualbackup::item} at {ritualbackup::loc}
+			delete {ritualbackup::item}
+			delete {ritualbackup::loc}
+	broadcast "&aLoaded Ritual Creator Securely | ʙʏ <#ffaa00>Anemo%nl%&c&l⚠ ᴡᴀʀɴɪɴɢ: ʀᴇʟᴏᴀᴅɪɴɢ ᴡʜɪʟᴇ ʀɪᴛᴜᴀʟ ɪs ᴀᴄᴛɪᴠᴇ ᴡɪʟʟ ᴄᴀɴᴄᴇʟ ɪᴛ"
+
+command /rcreator:
+	aliases: ritualcreator, creator
+	executable by: players
+	trigger:
+		if player is not op:
+			send "&cYou do not have permission to use this command."
+			stop
+		openRitualMenu(player)
+
+# ---------------------------------------------------------------- helpers
+
+function ritualPrefix() :: string:
+	return "<#ff3d00>s<#ff4508>ᴍ<#ff4c10>ᴘ <#ff5216>ᴛ<#ff591c>ᴏ<#ff5e22>ᴏ<#ff6427>ʟ<#ff692c>s &8| "
+
+function ritualItemName(i: item) :: string:
+	if name of {_i} is set:
+		return name of {_i}
+	return "&6%type of {_i}%"
+
+function ritualTime(s: number) :: string:
+	set {_m} to floor({_s} / 60)
+	set {_sec} to mod({_s}, 60)
+	if {_sec} < 10:
+		return "%{_m}%:0%{_sec}%"
+	return "%{_m}%:%{_sec}%"
+
+# ---------------------------------------------------------------- menus
+
+function openRitualMenu(p: player):
+	set {_gui} to new chest inventory with 3 rows named "          <#313a7c>ʀ<#2d377e>ɪ<#2a3380>ᴛ<#263082>ᴜ<#222c83>ᴀ<#1f2885>ʟ <#1b2486>ᴄ<#172088>ʀ<#131b89>ᴇ<#0e168a>ᴀ<#0a108b>ᴛ<#05088b>ᴏ<#02008c>ʀ"
+	loop integers from 0 to 26:
+		set slot loop-value of {_gui} to black stained glass pane named " "
+	set slot 10 of {_gui} to red concrete named "&cᴄᴀɴᴄᴇʟ ʀɪᴛᴜᴀʟs" with lore "&7Click to Cancel All Rituals"
+	set slot 13 of {_gui} to player head named "<#d4d9f7>ʀ<#d1d5f9>ɪ<#ced1fb>ᴛ<#cccdfd>ᴜ<#cbc9fe>ᴀ<#c9c5ff>ʟ <#c9c1ff>ᴄ<#c8bcff>ʀ<#c8b8ff>ᴇ<#c9b3ff>ᴀ<#caaeff>ᴛ<#cba9ff>ɪ<#cda3ff>ᴏ<#ce9eff>ɴ" with lore "&7Click to Open the Creator Gui"
+	set slot 16 of {_gui} to green concrete named "&aʀɪᴛᴜᴀʟ sᴜʙᴍɪᴛᴛᴇʀ" with lore "&7Click to Finish All Active Rituals"
+	set {-ritual::menu::%{_p}'s uuid%} to {_gui}
+	open {_gui} to {_p}
+
+function openRitualSelect(p: player):
+	set {_gui} to new chest inventory with 3 rows named "     <#292f56>ᴘʟᴇᴀsᴇ sᴇʟᴇᴄᴛ ᴀɴ ɪᴛᴇᴍ"
+	loop integers from 0 to 26:
+		set slot loop-value of {_gui} to black stained glass pane named " "
+	set slot 13 of {_gui} to barrier named "&7ɴᴏ ɪᴛᴇᴍ sᴇʟᴇᴄᴛᴇᴅ" with lore "&7Click an item in your inventory"
+	set slot 22 of {_gui} to lime concrete named "&asᴛᴀʀᴛ ʀɪᴛᴜᴀʟ" with lore "&7Click to start the ritual"
+	delete {-ritual::pick::%{_p}'s uuid%}
+	set {-ritual::select::%{_p}'s uuid%} to {_gui}
+	open {_gui} to {_p}
+
+on inventory click:
+	set {_uuid} to player's uuid
+
+	# ---- main menu
+	if {-ritual::menu::%{_uuid}%} is set:
+		cancel event
+		if event-inventory is {-ritual::menu::%{_uuid}%}:
+			if player is not op:
+				close player's inventory
+				stop
+			set {_slot} to index of event-slot
+
+			if {_slot} is 10:
+				if {-ritual::active} is true:
+					stopRitual(true)
+					broadcast "%ritualPrefix()%<#e62727>ᴀʟʟ ʀɪᴛᴜᴀʟs ᴇɴᴅᴇᴅ"
+				else:
+					send "%ritualPrefix()%<#e62727>ᴛʜᴇʀᴇ ɪs ɴᴏ ᴀᴄᴛɪᴠᴇ ʀɪᴛᴜᴀʟs" to player
+				close player's inventory
+
+			else if {_slot} is 13:
+				if {-ritual::active} is true:
+					send "%ritualPrefix()%&cᴘʟᴇᴀsᴇ ᴡᴀɪᴛ ꜰᴏʀ ᴛʜᴇ ᴀᴄᴛɪᴠᴇ ʀɪᴛᴜᴀʟ ᴛᴏ ᴇɴᴅ" to player
+				else:
+					openRitualSelect(player)
+
+			else if {_slot} is 16:
+				if {-ritual::active} is true:
+					finishRitual()
+				else:
+					send "%ritualPrefix()%<#e62727>ᴛʜᴇʀᴇ ɪs ɴᴏ ᴀᴄᴛɪᴠᴇ ʀɪᴛᴜᴀʟs" to player
+				close player's inventory
+
+	# ---- item select menu
+	else if {-ritual::select::%{_uuid}%} is set:
+		cancel event
+		if player is not op:
+			close player's inventory
+			stop
+		if event-inventory is {-ritual::select::%{_uuid}%}:
+			if index of event-slot is 22:
+				set {_pick} to {-ritual::pick::%{_uuid}%}
+				if {_pick} is not set:
+					send "%ritualPrefix()%&cᴘʟᴇᴀsᴇ ᴄʟɪᴄᴋ ᴀɴ ɪᴛᴇᴍ ɪɴ ʏᴏᴜʀ ɪɴᴠᴇɴᴛᴏʀʏ ꜰɪʀsᴛ" to player
+				else if {-ritual::active} is true:
+					send "%ritualPrefix()%&cᴀ ʀɪᴛᴜᴀʟ ɪs ᴀʟʀᴇᴀᴅʏ ᴀᴄᴛɪᴠᴇ" to player
+					close player's inventory
+				else if player's inventory does not contain {_pick}:
+					send "%ritualPrefix()%&cᴛʜᴀᴛ ɪᴛᴇᴍ ɪs ɴᴏ ʟᴏɴɢᴇʀ ɪɴ ʏᴏᴜʀ ɪɴᴠᴇɴᴛᴏʀʏ" to player
+					close player's inventory
+				else:
+					remove {_pick} from player's inventory
+					close player's inventory
+					startRitual(player, {_pick})
+		else:
+			# clicked an item in the player's own inventory: use it as the ritual item
+			if event-item is not air:
+				set {-ritual::pick::%{_uuid}%} to event-item
+				set slot 13 of {-ritual::select::%{_uuid}%} to event-item
+
+on inventory close:
+	if event-inventory is {-ritual::menu::%player's uuid%}:
+		delete {-ritual::menu::%player's uuid%}
+	if event-inventory is {-ritual::select::%player's uuid%}:
+		delete {-ritual::select::%player's uuid%}
+		delete {-ritual::pick::%player's uuid%}
+
+on quit:
+	delete {-ritual::menu::%player's uuid%}
+	delete {-ritual::select::%player's uuid%}
+	delete {-ritual::pick::%player's uuid%}
+
+on join:
+	if {-ritual::active} is true:
+		if {-ritual::bar} is set:
+			add player to bossbar players of {-ritual::bar}
+
+# ---------------------------------------------------------------- ritual
+
+function startRitual(p: player, i: item):
+	set {_loc} to location of {_p}
+	set {_name} to ritualItemName({_i})
+	set {_x} to round(x-coordinate of {_loc})
+	set {_y} to round(y-coordinate of {_loc})
+	set {_z} to round(z-coordinate of {_loc})
+	set {_world} to "%world of {_loc}%"
+
+	add 1 to {-ritual::id}
+	set {_id} to {-ritual::id}
+	set {-ritual::active} to true
+	set {-ritual::item} to {_i}
+	set {-ritual::name} to {_name}
+	set {-ritual::loc} to {_loc}
+	set {-ritual::remaining} to {@ritual-seconds}
+
+	# saved copy so the item is not lost if the server restarts mid ritual
+	set {ritualbackup::item} to {_i}
+	set {ritualbackup::loc} to {_loc}
+
+	# floating item
+	set {_dispLoc} to location 1.5 blocks above {_loc}
+	spawn item display at {_dispLoc}:
+		set {_d} to item display
+		set item of {_d} to {_i}
+		set teleport duration of {_d} to 2 ticks
+	set {-ritual::display} to {_d}
+
+	# name + timer text
+	set {_textLoc} to location 2.4 blocks above {_loc}
+	spawn text display at {_textLoc}:
+		set {_t} to text display
+		set billboard of {_t} to center
+		apply drop shadow to {_t}
+		add nbt from "{background:0}" to nbt of {_t}
+		set text of {_t} to "%{_name}%%nl%&c(%ritualTime({@ritual-seconds})% left)"
+	set {-ritual::text} to {_t}
+
+	# bossbar for everyone
+	execute console command "bossbar remove minecraft:le-bar"
+	set {-ritual::bar} to boss bar with id "le-bar" with title "&f%{_name}% ʀɪᴛᴜᴀʟ ᴀᴛ %{_x}%, %{_y}%, %{_z}%" with color yellow with progress 100
+	add all players to bossbar players of {-ritual::bar}
+
+	send "%ritualPrefix()%&aʀɪᴛᴜᴀʟ sᴛᴀʀᴛᴇᴅ ᴡɪᴛʜ &6%{_name}%" to {_p}
+	play sound "block.end_portal.spawn" with volume 1 and pitch 1 to all players
+	loop all players:
+		send "&7A &6ʀɪᴛᴜᴀʟ &7ᴡᴀs ɪɴɪᴛɪᴀᴛᴇᴅ ʙʏ &l&2%{_p}%&7. ʟᴏᴄᴀᴛɪᴏɴ: %{_world}% [%{_x}%, %{_y}%, %{_z}%]" to loop-player
+		if loop-player is {_p}:
+			send title "%{_name}% &6ᴄʜᴀʀɢɪɴɢ ʀɪᴛᴜᴀʟ" with subtitle "&7ᴅᴇғᴇɴᴅ ᴛʜᴇ ʀɪᴛᴜᴀʟ ᴀs ɪᴛ ᴄʜᴀʀɢᴇs!" to loop-player
+		else:
+			send title "%{_name}% &dʀɪᴛᴜᴀʟ" with subtitle "&7ʟᴏᴄᴀᴛɪᴏɴ: %{_world}% [%{_x}%, %{_y}%, %{_z}%]" to loop-player
+
+	# one loop does the spin, the particles and the countdown
+	set {_tick} to 0
+	set {_yaw} to 0
+	while {-ritual::active} is true:
+		wait 2 ticks
+		if {-ritual::active} is not true:
+			stop
+		if {-ritual::id} is not {_id}:
+			stop
+		add 2 to {_tick}
+
+		# spin
+		add 12 to {_yaw}
+		set {_spin} to location 1.5 blocks above {_loc}
+		set yaw of {_spin} to {_yaw}
+		teleport {-ritual::display} to {_spin}
+
+		# flames around the item
+		if mod({_tick}, 10) is 0:
+			draw 1 of flame at location 2 blocks above {_loc} with offset vector(0.3, 0, 0.3) with extra 0 with force
+			draw 1 of flame at location 1.5 blocks above {_loc} with offset vector(0.3, 0, 0.3) with extra 0 with force
+			draw 1 of flame at location 1 block above {_loc} with offset vector(0.3, 0, 0.3) with extra 0 with force
+
+		# countdown, once per second
+		if mod({_tick}, 20) is 0:
+			remove 1 from {-ritual::remaining}
+			if {-ritual::remaining} <= 0:
+				finishRitual()
+				stop
+			set text of {-ritual::text} to "%{-ritual::name}%%nl%&c(%ritualTime({-ritual::remaining})% left)"
+			set bar progress of {-ritual::bar} to ({-ritual::remaining} / {@ritual-seconds}) * 100
+
+# removes the entities and the bossbar and invalidates the running loop
+function ritualCleanup():
+	set {-ritual::active} to false
+	add 1 to {-ritual::id}
+	set {_e} to {-ritual::display}
+	if {_e} is set:
+		{_e}.remove()
+	set {_e} to {-ritual::text}
+	if {_e} is set:
+		{_e}.remove()
+	delete {-ritual::display}
+	delete {-ritual::text}
+	if {-ritual::bar} is set:
+		loop all players:
+			remove loop-player from bossbar players of {-ritual::bar}
+		delete {-ritual::bar}
+		execute console command "bossbar remove minecraft:le-bar"
+	delete {-ritual::remaining}
+	delete {-ritual::name}
+
+function finishRitual():
+	if {-ritual::active} is not true:
+		stop
+	set {_item} to {-ritual::item}
+	set {_drop} to location 1.5 blocks above {-ritual::loc}
+	ritualCleanup()
+	if {_item} is set:
+		drop {_item} at {_drop}
+	delete {-ritual::item}
+	delete {ritualbackup::item}
+	delete {ritualbackup::loc}
+	play sound "block.beacon.power_select" with volume 1 and pitch 2 to all players
+	send title "<#fae7ac>ᴄʜᴀʀɢɪɴɢ ᴄᴏᴍᴘʟᴇᴛᴇ" with subtitle "&7ʀɪᴛᴜᴀʟ ᴡᴀs ᴘʀᴏᴛᴇᴄᴛᴇᴅ sᴜᴄᴄᴇssғᴜʟʟʏ" to all players
+
+# cancels the ritual and gives the item back at the ritual spot
+function stopRitual(announce: boolean = true):
+	if {-ritual::active} is not true:
+		stop
+	set {_item} to {-ritual::item}
+	set {_drop} to location 1.5 blocks above {-ritual::loc}
+	ritualCleanup()
+	if {_item} is set:
+		drop {_item} at {_drop}
+	delete {-ritual::item}
+	delete {ritualbackup::item}
+	delete {ritualbackup::loc}
+	if {_announce} is true:
+		play sound "block.beacon.deactivate" with volume 0.2 and pitch 2 to all players
+		send title "<#faacbd>ʀɪᴛᴜᴀʟ sᴛᴏᴘᴘᴇᴅ" to all players

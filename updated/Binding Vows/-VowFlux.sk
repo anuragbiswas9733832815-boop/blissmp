@@ -1,0 +1,719 @@
+every 1 second:
+	loop all players:
+		if gvowHas(loop-player, "flux") is true:
+			set {_u} to loop-player's uuid
+			set {-FluxFlowState::%{_u}%} to true
+			set {-FluxFlowStateTime::%{_u}%} to 60
+			if {-FluxFlowPlayers::*} does not contain loop-player:
+				add loop-player to {-FluxFlowPlayers::*}
+			removeDebuffEffects(loop-player)
+			set {fluxDrop.%{_u}%} to true
+			if {fluxKinetic::%{_u}%} is not set:
+				set {fluxKinetic::%{_u}%} to 0
+			updateFluxCharging(loop-player)
+
+on damage:
+	victim is a player
+	attacker is a charged creeper
+	gvowHas(victim, "flux") is true
+	cancel event
+
+on shoot:
+	shooter is a player
+	event-projectile is an arrow
+	gvowHas(shooter, "flux") is true
+	chance of 15%:
+		set {-fluxShot1::%shooter's uuid%} to true
+		set {-fluxShot::%event-projectile%} to true
+		loop 100 times:
+			wait 1 tick
+			if {-fluxShot::%event-projectile%} is true:
+				draw 1 of dust using dustOption(rgb(94, 215, 255), 2) at location of event-projectile with extra 0.000000001 with force
+			else:
+				stop loop
+
+function VowAb_flux_beam(vP: player, vI: item, vV: entity):
+	if canUsePower("EnergyBeam::%uuid of {_vP}%") is not true:
+		set {_cdm} to getActionBarCooldown("EnergyBeam::%uuid of {_vP}%")
+		send "<##5ED7FF>🔮 <##FF686F>Energy Beam is on cooldown for <##5ED7FF>%{_cdm}%" to {_vP}
+		stop
+	set {_beamEnergy} to getEnergy({_vI})
+	if {_beamEnergy} is 1:
+		blissSetcooldown("EnergyBeam::%uuid of {_vP}%", toMilliseconds(0, 50), {_vP})
+	if {_beamEnergy} is 2:
+		blissSetcooldown("EnergyBeam::%uuid of {_vP}%", toMilliseconds(0, 45), {_vP})
+	if {_beamEnergy} is 3:
+		blissSetcooldown("EnergyBeam::%uuid of {_vP}%", toMilliseconds(0, 40), {_vP})
+	if {_beamEnergy} is 4:
+		blissSetcooldown("EnergyBeam::%uuid of {_vP}%", toMilliseconds(0, 35), {_vP})
+	if {_beamEnergy} > 4:
+		blissSetcooldown("EnergyBeam::%uuid of {_vP}%", toMilliseconds(0, 30), {_vP})
+	if {_beamEnergy} = 0:
+		stop
+	set {-fluxCharging::%{_vP}'s uuid%} to false
+	set {fluxchargeHidden::%{_vP}'s uuid%} to 0
+	set {-fluxOvercharging::%{_vP}'s uuid%} to false
+	set {-fluxtrueOvercharging::%{_vP}'s uuid%} to false
+	set {fluxKineticDMG::%{_vP}'s uuid%} to {fluxKinetic::%{_vP}'s uuid%}
+	delete {fluxBeamHit::%{_vP}'s uuid%::*}
+	set {-dura} to {fluxKineticDMG::%{_vP}'s uuid%} + 44
+	set {-fluxKiller} to {_vP}
+	if {fluxKinetic::%{_vP}'s uuid%} is 0:
+		set {_pl2} to location 1.6 above {_vP}
+		play sound "entity.zombie_villager.converted" with volume 20 at {_vP}
+		play sound "block.beacon.power_select" with volume 20 and pitch 1 at {_vP}
+		play sound "block.beacon.activate" with volume 20 and pitch 2 at {_vP}
+		play sound "block.respawn_anchor.deplete" with volume 20 and pitch 1 at {_vP}
+		play sound "block.respawn_anchor.set_spawn" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.lightning_bolt.thunder" with volume 20 and pitch 0.8 at {_vP}
+		energyboom651({_pl2}, {_vP})
+		loop 6 times:
+			energyboom6544844({_pl2})
+			wait 3 ticks
+	if {fluxKinetic::%{_vP}'s uuid%} is between 0.01 and 5:
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.7 seconds
+		set {_pl} to location 3 meters infront and 1.6 above {_vP}
+		set {_pl2} to location 1 meters infront and 1.6 above {_vP}
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.generic.explode" with volume 20 and pitch 0.75 at {_vP}
+		energyboom659({_pl2}, {_vP})
+		loop 6 times:
+			energyboom654444({_pl2})
+			wait 3 ticks
+	if {fluxKinetic::%{_vP}'s uuid%} is 5:
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.7 seconds
+		set {_pl} to location 3 meters infront and 1.6 above {_vP}
+		set {_pl2} to location 1 meters infront and 1.6 above {_vP}
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.generic.explode" with volume 20 and pitch 0.75 at {_vP}
+		energyboom65444({_pl2}, {_vP})
+		loop 6 times:
+			energyboom654444({_pl2})
+			wait 3 ticks
+	if {fluxKinetic::%{_vP}'s uuid%} is between 5 and 11:
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.7 seconds
+		set {_pl} to location 3 meters infront and 1.6 above {_vP}
+		set {_pl2} to location 1 meters infront and 1.6 above {_vP}
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.generic.explode" with volume 20 and pitch 0.75 at {_vP}
+		energyboom654({_pl2}, {_vP})
+		loop 6 times:
+			energyboom6544({_pl2})
+			wait 3 ticks
+	if {fluxKinetic::%{_vP}'s uuid%} is between 11 and 20:
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.7 seconds
+		set {_pl} to location 3 meters infront and 1.6 above {_vP}
+		set {_pl2} to location 1 meters infront and 1.6 above {_vP}
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.generic.explode" with volume 20 and pitch 0.75 at {_vP}
+		energyboom607({_pl2}, {_vP})
+		loop 5 times:
+			energyboom6077({_pl2})
+			wait 5 ticks
+	if {fluxKinetic::%{_vP}'s uuid%} is between 20 and 41:
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.7 seconds
+		set {_pl} to location 3 meters infront and 1.6 above {_vP}
+		set {_pl2} to location 1 meters infront and 1.6 above {_vP}
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.generic.explode" with volume 20 and pitch 0.75 at {_vP}
+		BeamImpact({_pl2}, {_vP})
+		energyboom609999({_pl2}, {_vP})
+		loop 8 times:
+			energyboom60999({_pl2})
+			wait 3 ticks
+	if {fluxKinetic::%{_vP}'s uuid%} is between 41 and 56:
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.25 seconds
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.7 seconds
+		set {_pl} to location 3 meters infront and 1.6 above {_vP}
+		set {_pl2} to location 1 meters infront and 1.6 above {_vP}
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.generic.explode" with volume 20 and pitch 0.75 at {_vP}
+		energyboom609({_pl2}, {_vP})
+		loop 8 times:
+			energyboom6099({_pl2})
+			wait 3 ticks
+	if {fluxKinetic::%{_vP}'s uuid%} is between 56 and 65:
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.25 seconds
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.7 seconds
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.generic.explode" with volume 20 and pitch 0.75 at {_vP}
+		play sound "entity.lightning_bolt.thunder" with volume 20 and pitch 0.8 at {_vP}
+		set {fluxShootingBeam.%{_vP}'s uuid%} to true
+		set {_pl} to location 3 meters infront and 1.6 above {_vP}
+		set {_pl2} to location 1 meters infront and 1.6 above {_vP}
+		set {_pl3} to location 2 meters infront and 1.6 above and 3 right of {_vP}
+		energyboom314dmg({_pl2}, {_vP})
+		energyboom314dmg({_pl2}, {_vP})
+		energyboom315dmg({_pl2}, {_vP})
+		energyboom316({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		wait 0.8 seconds
+		energyboom314dmg({_pl2}, {_vP})
+		energyboom315dmg({_pl2}, {_vP})
+		energyboom317({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		wait 0.2 seconds
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		wait 0.7 seconds
+		energyboom314dmg({_pl2}, {_vP})
+		energyboom315dmg({_pl2}, {_vP})
+		energyboom318({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		wait 0.2 seconds
+		set {fluxShootingBeam.%{_vP}'s uuid%} to false
+
+	if {fluxKinetic::%{_vP}'s uuid%} is between 65 and 76:
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		play sound "entity.warden.sonic_charge" with volume 10 and pitch 1 at {_vP}
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.21 seconds
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.21 seconds
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 1.3 seconds
+		play sound "block.amethyst_block.break" with volume 20 and pitch 1.2 at {_vP}
+		set {_pl} to location 3 meters infront and 1.6 above {_vP}
+		set {_pl2} to location 1 meters infront and 1.6 above {_vP}
+		energyboom314dmg({_pl2}, {_vP})
+		energyboom314dmg({_pl2}, {_vP})
+		energyboom315dmg({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		energyboom500({_pl2}, {_vP})
+		wait 0.5 seconds
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.generic.explode" with volume 20 and pitch 0.75 at {_vP}
+		play sound "entity.lightning_bolt.thunder" with volume 20 and pitch 0.8 at {_vP}
+		set {fluxShootingBeam.%{_vP}'s uuid%} to true
+		energyboom314dmg({_pl2}, {_vP})
+		energyboom315dmg({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		wait 0.8 seconds
+		energyboom314dmg({_pl2}, {_vP})
+		energyboom315dmg({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		wait 0.2 seconds
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		wait 0.7 seconds
+		energyboom314dmg({_pl2}, {_vP})
+		energyboom315dmg({_pl2}, {_vP})
+		energyboom500({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		wait 0.2 seconds
+		set {fluxShootingBeam.%{_vP}'s uuid%} to false
+
+	if {fluxKinetic::%{_vP}'s uuid%} is between 76 and 85:
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		play sound "entity.warden.sonic_charge" with volume 10 and pitch 1 at {_vP}
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.21 seconds
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.21 seconds
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 1.3 seconds
+		play sound "block.amethyst_block.break" with volume 20 and pitch 1.2 at {_vP}
+		set {_pl} to location 3 meters infront and 1.6 above {_vP}
+		set {_pl2} to location 1 meters infront and 1.6 above {_vP}
+		BeamImpact({_pl2}, {_vP})
+		energyboom3144dmg({_pl2}, {_vP})
+		energyboom3155dmg({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+
+		wait 0.5 seconds
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.generic.explode" with volume 20 and pitch 0.75 at {_vP}
+		play sound "entity.lightning_bolt.thunder" with volume 20 and pitch 0.8 at {_vP}
+		set {fluxShootingBeam.%{_vP}'s uuid%} to true
+		energyboom3144dmg({_pl2}, {_vP})
+		energyboom3155dmg({_pl2}, {_vP})
+		energyboom500({_pl2}, {_vP})
+		energyboom503({_pl2}, {_vP})
+		energyboom504({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+
+		wait 0.8 seconds
+		energyboom3144dmg({_pl2}, {_vP})
+		energyboom3155dmg({_pl2}, {_vP})
+		energyboom501({_pl2}, {_vP})
+		energyboom502({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+
+		wait 0.2 seconds
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+
+		wait 0.7 seconds
+		energyboom3144dmg({_pl2}, {_vP})
+		energyboom3155dmg({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+
+		wait 0.4 seconds
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+
+		wait 0.4 seconds
+		energyboom3144dmg({_pl2}, {_vP})
+		energyboom3155dmg({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		wait 0.2 seconds
+		set {fluxShootingBeam.%{_vP}'s uuid%} to false
+
+	if {fluxKinetic::%{_vP}'s uuid%} is between 85 and 100.1:
+		set {fluxBandMode::%{_vP}'s uuid%} to "100"
+		set {fluxDmgOpen::%{_vP}'s uuid%} to false
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		play sound "entity.warden.sonic_charge" with volume 10 and pitch 1 at {_vP}
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.21 seconds
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.21 seconds
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 1.3 seconds
+		play sound "block.amethyst_block.break" with volume 20 and pitch 1.2 at {_vP}
+		set {_pl} to location 3 meters infront and 1.6 above {_vP}
+		set {_pl2} to location 2 meters infront and 1.6 above {_vP}
+		set {_pl3} to location 1.3 meters infront and 1.6 above {_vP}
+		BeamImpact({_pl2}, {_vP})
+		energyboom31444dmg({_pl2}, {_vP})
+		energyboom3155dmg({_pl3}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		energyboom505({_pl2}, {_vP})
+
+		wait 0.5 seconds
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.generic.explode" with volume 20 and pitch 0.75 at {_vP}
+		play sound "entity.lightning_bolt.thunder" with volume 20 and pitch 0.8 at {_vP}
+		set {fluxShootingBeam.%{_vP}'s uuid%} to true
+		energyBeam100Waves({_pl2}, {_vP})
+		delete {fluxDmgHit::%{_vP}'s uuid%::*}
+		set {fluxDmgOpen::%{_vP}'s uuid%} to true
+		energyboom31444dmg({_pl2}, {_vP})
+		energyboom3155dmg({_pl3}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		set {fluxDmgOpen::%{_vP}'s uuid%} to false
+
+		wait 0.8 seconds
+		energyboom31444dmg({_pl2}, {_vP})
+		energyboom3155dmg({_pl3}, {_vP})
+		energyboom505({_pl2}, {_vP})
+		energyboom506({_pl2}, {_vP})
+		energyboom507({_pl2}, {_vP})
+		energyboom508({_pl2}, {_vP})
+		energyboom509({_pl2}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+
+		wait 0.2 seconds
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+
+		wait 0.7 seconds
+		energyboom31444dmg({_pl2}, {_vP})
+		energyboom3155dmg({_pl3}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		energyboom505({_pl2}, {_vP})
+		energyboom506({_pl2}, {_vP})
+		energyboom507({_pl2}, {_vP})
+
+		wait 0.4 seconds
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+
+		wait 0.4 seconds
+		energyboom31444dmg({_pl2}, {_vP})
+		energyboom3155dmg({_pl3}, {_vP})
+		energyboom1002({_pl2}, {_vP})
+		energyboom508({_pl2}, {_vP})
+		energyboom509({_pl2}, {_vP})
+		wait 0.2 seconds
+		set {fluxShootingBeam.%{_vP}'s uuid%} to false
+
+		delete {fluxBandMode::%{_vP}'s uuid%}
+		delete {fluxDmgOpen::%{_vP}'s uuid%}
+		delete {fluxDmgHit::%{_vP}'s uuid%::*}
+	if {fluxKinetic::%{_vP}'s uuid%} is between 100.1 and 199.99:
+		set {_s} to 0.5
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		set {_energy} to getEnergy({_vI}) - 1
+		loop 20 times:
+			add 0.5 to {_s}
+			FluxCircle({_s}, {_vP})
+			wait 1 tick
+	if {fluxKinetic::%{_vP}'s uuid%} is 200:
+		set {-flux200WaveActive::%{_vP}'s uuid%} to true
+		set {fluxShootingBeam.%{_vP}'s uuid%} to true
+		set {fluxKinetic::%{_vP}'s uuid%} to 0
+		play sound "entity.warden.sonic_charge" with volume 10 and pitch 1 at {_vP}
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.21 seconds
+		play sound "item.axe.scrape" with volume 20 and pitch 0.5 at {_vP}
+		wait 0.21 seconds
+		play sound "item.axe.scrape" with volume 20 and pitch 0.75 at {_vP}
+		wait 1.4 seconds
+		damage {_vP} by 0.001 hearts
+		set {_vP}'s health to 0.1
+		play sound "block.amethyst_block.break" with volume 20 and pitch 1.2 at {_vP}
+		set {_pl} to location 3 meters infront and 1.6 above {_vP}
+		set {_pl2} to location 2 meters infront and 1.6 above {_vP}
+		energyboom313({_pl2}, {_vP})
+		energyboom312({_pl}, {_vP})
+		push {_vP} up at speed 2
+		push {_vP} backwards at speed 4
+		wait 0.5 seconds
+		energyboom313({_pl2}, {_vP})
+		energyboom312({_pl}, {_vP})
+		energyboom1001({_pl2}, {_vP})
+		energyboom513({_pl2}, {_vP})
+		energyboom5132({_pl2}, {_vP})
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+		play sound "entity.warden.sonic_boom" with volume 20 and pitch 1 at {_vP}
+		play sound "entity.generic.explode" with volume 20 and pitch 0.75 at {_vP}
+
+		wait 0.7 second
+		energyboom313({_pl2}, {_vP})
+		energyboom312({_pl}, {_vP})
+		energyboom1001({_pl2}, {_vP})
+		energyboom510({_pl2}, {_vP})
+		energyboom5102({_pl2}, {_vP})
+		energyboom513({_pl2}, {_vP})
+		energyboom5132({_pl2}, {_vP})
+
+		wait 0.4 second
+		play sound "block.beacon.power_select" with volume 20 and pitch 1.6 at {_vP}
+		play sound "block.beacon.deactivate" with volume 20 and pitch 2 at {_vP}
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+
+		wait 0.2 seconds
+		energyboom313({_pl2}, {_vP})
+		energyboom312({_pl}, {_vP})
+		energyboom1001({_pl2}, {_vP})
+
+		energyboom510({_pl2}, {_vP})
+		energyboom5102({_pl2}, {_vP})
+		energyboom511({_pl2}, {_vP})
+		energyboom5112({_pl2}, {_vP})
+		energyboom513({_pl2}, {_vP})
+		energyboom5132({_pl2}, {_vP})
+
+		wait 0.7 seconds
+		energyboom313({_pl2}, {_vP})
+		energyboom312({_pl}, {_vP})
+		energyboom1001({_pl2}, {_vP})
+		energyboom510({_pl2}, {_vP})
+		energyboom5102({_pl2}, {_vP})
+		energyboom511({_pl2}, {_vP})
+		energyboom5112({_pl2}, {_vP})
+		energyboom513({_pl2}, {_vP})
+		energyboom5132({_pl2}, {_vP})
+		energyboom5132({_pl2}, {_vP})
+
+		wait 0.2 seconds
+
+		play sound "block.beacon.power_select" with volume 20 and pitch 1.6 at {_vP}
+		play sound "block.beacon.deactivate" with volume 20 and pitch 2 at {_vP}
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+
+		wait 0.4 seconds
+		energyboom313({_pl2}, {_vP})
+		energyboom312({_pl}, {_vP})
+		energyboom1001({_pl2}, {_vP})
+		energyboom510({_pl2}, {_vP})
+		energyboom5102({_pl2}, {_vP})
+		energyboom511({_pl2}, {_vP})
+		energyboom5112({_pl2}, {_vP})
+		energyboom513({_pl2}, {_vP})
+		energyboom5132({_pl2}, {_vP})
+		wait 0.7 seconds
+		energyboom313({_pl2}, {_vP})
+		energyboom312({_pl}, {_vP})
+		energyboom1001({_pl2}, {_vP})
+		energyboom510({_pl2}, {_vP})
+		energyboom5102({_pl2}, {_vP})
+		energyboom511({_pl2}, {_vP})
+		energyboom5112({_pl2}, {_vP})
+		energyboom513({_pl2}, {_vP})
+		energyboom5132({_pl2}, {_vP})
+		play sound "block.beacon.power_select" with volume 20 and pitch 1.6 at {_vP}
+		play sound "block.beacon.deactivate" with volume 20 and pitch 2 at {_vP}
+		play sound "block.beacon.ambient" with volume 50 and pitch 1.6 at {_vP}
+
+		wait 0.2 seconds
+		set {fluxShootingBeam.%{_vP}'s uuid%} to false
+		delete {-flux200WaveActive::%{_vP}'s uuid%}
+
+function VowAb_flux_burst(vP: player, vI: item, vV: entity):
+	if canUsePower("KineticBurst::%uuid of {_vP}%") is true:
+		if getEnergy({_vI}) > 0:
+			blissSetcooldown("KineticBurst::%uuid of {_vP}%", toMilliseconds(0, 31), {_vP})
+
+		send "<#03eaff>🔮 You have activated <##FF686F>Kinetic Burst" to {_vP}
+
+		set {_fluxholder} to {_vP}
+		loop all entities within 5 blocks of {_vP}:
+			if loop-entity is not {_fluxholder}:
+				if IsTrusted({_vP}, loop-entity) is not true:
+					set {_direction} to vector between {_fluxholder} and loop-entity
+					set {_d} to {damage::%{_vP}'s uuid%} * 5 percent of loop-entity's health
+					set {_d1} to {_d} / 2
+					realDamage(loop-entity, {_d1})
+					push loop-entity {_direction} at speed 2
+				else:
+					send "<##FFD773>🔮 &fYou cannot cast negative powers on allies!" to {_fluxholder}
+
+		set {_s} to 1
+		set {_loc} to {_vP}'s location
+
+		loop 10 times:
+			if loop-value is not 10:
+				FluxCircle({_s}, {_loc})
+				wait 1 tick
+				add 0.5 to {_s}
+			else:
+				FluxCirclelast({_s}, {_loc})
+				set {damage::%{_vP}'s uuid%} to 0
+
+	else:
+		set {_message} to getCooldownSeconds("KineticBurst::%uuid of {_vP}%")
+		send "<#03eaff>🔮 <##FF686F> Kinetic Burst is on cooldown for <##0EC912>%{_message}%s" to {_vP}
+
+function VowAb_flux_overdrive(vP: player, vI: item, vV: entity):
+	if target entity of {_vP} is set:
+		VowAb_flux_overdrive2({_vP}, {_vI}, {_vV})
+		stop
+	if canUsePower("KineticOverdrive::%uuid of {_vP}%") is true:
+		set {_energy} to getEnergy({_vI})
+		if gemNotBroken({_vI}) is false:
+			stop
+		if {_energy} is 1:
+			blissSetcooldown("KineticOverdrive::%uuid of {_vP}%", toMilliseconds(2, 40), {_vP})
+			set {_num} to 0
+		else if {_energy} is 2:
+			blissSetcooldown("KineticOverdrive::%uuid of {_vP}%", toMilliseconds(2, 30), {_vP})
+			set {_num} to 0.5
+		else if {_energy} is 3:
+			blissSetcooldown("KineticOverdrive::%uuid of {_vP}%", toMilliseconds(2, 20), {_vP})
+			set {_num} to 0.5
+		else if {_energy} is 4:
+			blissSetcooldown("KineticOverdrive::%uuid of {_vP}%", toMilliseconds(2, 10), {_vP})
+			set {_num} to 1.5
+		else if {_energy} > 4:
+			blissSetcooldown("KineticOverdrive::%uuid of {_vP}%", toMilliseconds(2, 0), {_vP})
+			set {_num} to 1.5
+		set {_loc} to location of {_vP}
+		send "<#03eaff>🔮 You have activated Kinetic Overdrive!" to {_vP}
+		loop 5 times:
+			FluxCircleReal({_num}, {_loc})
+			add 0.5 to {_num}
+			wait 1 tick
+		FluxCircleRealLast({_num}, {_loc})
+		loop all players within {_num} blocks of {_loc}:
+			if loop-player is not {_vP}:
+				if IsTrusted({_vP}, loop-player) is true:
+					set {-FluxFlowState::%loop-player's uuid%} to true
+					if {-FluxFlowPlayers::*} does not contain loop-player:
+						add loop-player to {-FluxFlowPlayers::*}
+					set {-FluxFlowStateTime::%loop-player's uuid%} to 60
+					set {-FluxFlowStateSource::%loop-player's uuid%} to {_vP}
+					set {-fluxMoved::%loop-player's uuid%} to 0
+					set {-fluxDamaged::%loop-player's uuid%} to 0
+					set {-fluxBroken::%loop-player's uuid%} to 0
+					set {-fluxMovedTimer::%loop-player's uuid%} to 0
+					set {-fluxDamagedTimer::%loop-player's uuid%} to 0
+					set {-fluxBrokenTimer::%loop-player's uuid%} to 0
+					set loop-player's walk speed to 0.2
+					set {_currentFlowStats} to sprint_one_cm statistic of loop-player
+					add walk_one_cm statistic of loop-player to {_currentFlowStats}
+					set {oldsprintstats::%loop-player's uuid%} to {_currentFlowStats}
+					send "<#03eaff>🔮 You have been affected with %{_vP}%'s Kinetic Overdrive!" to loop-player
+
+function VowAb_flux_overdrive2(vP: player, vI: item, vV: entity):
+	if canUsePower("KineticOverdrive::%uuid of {_vP}%") is true:
+		set {_energy} to getEnergy({_vI})
+		if gemNotBroken({_vI}) is false:
+			stop
+		if {_energy} is 1:
+			blissSetcooldown("KineticOverdrive::%uuid of {_vP}%", toMilliseconds(2, 40), {_vP})
+			set {_num} to 0
+		else if {_energy} is 2:
+			blissSetcooldown("KineticOverdrive::%uuid of {_vP}%", toMilliseconds(2, 30), {_vP})
+			set {_num} to 0.5
+		else if {_energy} is 3:
+			blissSetcooldown("KineticOverdrive::%uuid of {_vP}%", toMilliseconds(2, 20), {_vP})
+			set {_num} to 0.5
+		else if {_energy} is 4:
+			blissSetcooldown("KineticOverdrive::%uuid of {_vP}%", toMilliseconds(2, 10), {_vP})
+			set {_num} to 1.5
+		else if {_energy} > 4:
+			blissSetcooldown("KineticOverdrive::%uuid of {_vP}%", toMilliseconds(2, 0), {_vP})
+			set {_num} to 1.5
+		set {_loc} to location of {_vP}
+		send "<#03eaff>🔮 You have activated Kinetic Overdrive!" to {_vP}
+		set {-KinOvMAIN::%{_vP}'s uuid%} to true
+		set {-KinOvALT::%target entity of {_vP}'s uuid%} to true
+		set {-KinOvMAINCOUNTER::%{_vP}'s uuid%} to 0
+		send "<#03eaff>🔮 You have been affected with %{_vP}%'s Kinetic Overdrive! &7Radius %{_num}%" to target entity of {_vP}
+		set {_loc} to location of target entity of {_vP}
+		loop 5 times:
+			FluxCircleReal({_num}, {_loc})
+			add 0.5 to {_num}
+			wait 1 tick
+		FluxCircleRealLast({_num}, {_loc})
+		set {_p} to {_vP}
+		loop all players within {_num} blocks of {_vP}:
+			if loop-player is not {_p}:
+				if IsTrusted({_vP}, loop-player) is false:
+					set {-KinOvALT::%loop-player's uuid%} to true
+					send "<#03eaff>🔮 You have been affected with %{_vP}%'s Kinetic Overdrive! &7Radius %{_num}%" to loop-player
+					wait 30 seconds
+					set {-KinOvALT::%loop-player's uuid%} to false
+		wait 30 seconds
+		set {-KinOvALT::%target entity of {_vP}'s uuid%} to false
+		set {-KinOvMAIN::%{_vP}'s uuid%} to false
+		delete {-KinOvMAINCOUNTER::%{_vP}'s uuid%}
+		remove haste from {_vP}
+		set {fluxBroken.%{_vP}'s uuid%} to 0
+
+	else:
+		set {_bb} to getActionBarCooldown("KineticOverdrive::%uuid of {_vP}%")
+		send "<#03eaff>🔮 <##FF686F>Your Kinetic Energy is on cooldown for <##0EC912>%{_bb}%" to {_vP}
+
+function VowAb_flux_ground(vP: player, vI: item, vV: entity):
+	if {_vV} is not set:
+		send "&c🔮 Look at a target (or bind this to a hit) to use it." to {_vP}
+		stop
+	if {_vV} is {_vP}:
+		stop
+	if {_vV} is not a player:
+		if {-Options::FluxGroundForNonPlayers} is false:
+			stop
+	if canUsePower("EnergyBeam::%uuid of {_vP}%") is true:
+		set {_uuid} to uuid of {_vP}
+		if {_vP} is not {_vV}:
+			if IsTrusted({_vP}, {_vV}) is true:
+				send "<##FFD773>🔮 &fYou cannot cast negative powers on allies!" to {_vP}
+			else:
+				if {_vV} is invisible:
+					send "<#03eaff>🔮 You have used Ground on <##0EC912>&k???" to {_vP}
+				else:
+					send "<#03eaff>🔮 You have used Ground on <##0EC912>%{_vV}.getName()%" to {_vP}
+
+				if {_vP} is invisible:
+					send "<#03eaff>🔮 You have been affected with Ground by <##0EC912>&b&k???" to {_vV}
+				else:
+					send "<#03eaff>🔮 You have been affected with Ground by <##0EC912>&b%{_vP}.getName()%" to {_vV}
+				if getEnergy({_vI}) is 1:
+					blissSetcooldown("EnergyBeam::%uuid of {_vP}%", toMilliseconds(0, 50), {_vP})
+				if getEnergy({_vI}) is 2:
+					blissSetcooldown("EnergyBeam::%uuid of {_vP}%", toMilliseconds(0, 45), {_vP})
+				if getEnergy({_vI}) is 3:
+					blissSetcooldown("EnergyBeam::%uuid of {_vP}%", toMilliseconds(0, 40), {_vP})
+				if getEnergy({_vI}) is 4:
+					blissSetcooldown("EnergyBeam::%uuid of {_vP}%", toMilliseconds(0, 35), {_vP})
+				if getEnergy({_vI}) > 4:
+					blissSetcooldown("EnergyBeam::%uuid of {_vP}%", toMilliseconds(0, 30), {_vP})
+
+				set {_groundCharge} to {fluxKinetic::%{_vP}'s uuid%}
+				if {_groundCharge} is not set:
+					set {_groundCharge} to 0
+				if {_groundCharge} > 100:
+					set {_groundCharge} to 100
+				if {_groundCharge} < 0:
+					set {_groundCharge} to 0
+				wait 5 ticks
+				if {_groundCharge} > 0:
+					GroundShuffle({_vV})
+				set {-ground::%{_vV}'s uuid%} to true
+				set {_groundRadius} to floor({_groundCharge} / 20)
+				if {_groundRadius} > 5:
+					set {_groundRadius} to 5
+				fluxGroundPulse(location of {_vV}, {_groundRadius})
+				if {_groundRadius} > 0:
+					loop all living entities within {_groundRadius} blocks of {_vV}:
+						if loop-entity is not {_vP}:
+							if loop-entity is not {_vV}:
+								set {_groundAllowed} to true
+								if loop-entity is a player:
+									if IsTrusted({_vP}, loop-entity) is true:
+										set {_groundAllowed} to false
+								if {_groundAllowed} is true:
+									Stun(loop-entity, 4)
+				set {-fluxKiller} to {_vP}
+				Stun({_vV}, 4)
+				set {_d} to {_groundCharge} percent of {_vV}'s health
+				set {_d1} to {_d} / 2
+				realDamage({_vV}, {_d1})
+				if {-Options::FluxGroundDamage} is true:
+					ticklessDamage({_vV})
+				wait 4 seconds
+				delete {-fluxKiller}
+				delete {-ground::%{_vV}'s uuid%}
+				set {fluxKinetic::%{_vP}'s uuid%} to 0
+				delete {-fluxLine::%{_vV}'s uuid%}
+
+	else:
+		set {_message} to getActionBarCooldown("EnergyBeam::%uuid of {_vP}%")
+		send "<#03eaff>🔮 <##FF686F>Your Ground is on cooldown for <##0EC912>%{_message}%" to {_vP}
+
+function VowAb_flux_charge(vP: player, vI: item, vV: entity):
+	set {_u} to uuid of {_vP}
+	if {fluxchargepercent::%{_u}%} is not set:
+		set {fluxchargepercent::%{_u}%} to 0
+	if {fluxchargepercent::%{_u}%} <= 0:
+		send "&cYou don't have enough energy to charge! Use Watt Deposit first." to {_vP}
+		stop
+	if {-fluxCharging::%{_u}%} is not true:
+		send "&aCharging started!" to {_vP}
+		set {-fluxCharging::%{_u}%} to true
+		set {-fluxOvercharging::%{_u}%} to false
+	else:
+		send "&cCharging paused!" to {_vP}
+		set {-fluxCharging::%{_u}%} to false
+
+function VowAb_flux_watts(vP: player, vI: item, vV: entity):
+	set {_g} to a new chest inventory with 3 row with name "&9Watt Deposit (%{fluxcharge::%{_vP}'s uuid%}% watts)"
+	open {_g} to {_vP}
+
+command /vowab_flux <text>:
+	executable by: console
+	trigger:
+		set {_p} to {-vowcall::p}
+		set {_i} to {-vowcall::i}
+		set {_v} to {-vowcall::v}
+		if {_p} is not set:
+			stop
+		if {_v} is not set:
+			set {_v} to {_p}
+		if arg-1 is "beam":
+			VowAb_flux_beam({_p}, {_i}, {_v})
+		else if arg-1 is "burst":
+			VowAb_flux_burst({_p}, {_i}, {_v})
+		else if arg-1 is "overdrive":
+			VowAb_flux_overdrive({_p}, {_i}, {_v})
+		else if arg-1 is "overdrive2":
+			VowAb_flux_overdrive2({_p}, {_i}, {_v})
+		else if arg-1 is "ground":
+			VowAb_flux_ground({_p}, {_i}, {_v})
+		else if arg-1 is "charge":
+			VowAb_flux_charge({_p}, {_i}, {_v})
+		else if arg-1 is "watts":
+			VowAb_flux_watts({_p}, {_i}, {_v})

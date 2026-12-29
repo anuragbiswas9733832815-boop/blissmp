@@ -1,0 +1,413 @@
+import:
+	org.bukkit.Bukkit
+
+options:
+	gems: "strength", "speed", "fire", "life", "puff", "wealth", "astra" and "flux"
+
+on load:
+	set {-vow::gems::*} to {@gems}
+	delete {-gvow::*}
+	set {-gvow::gemname::fire} to "Fire"
+	set {-gvow::gemcol::fire} to "#FE8120"
+	set {-gvow::ab::fire::*} to "fireball", "campfire", "meteor" and "crisp"
+	set {-gvow::gemname::flux} to "Flux"
+	set {-gvow::gemcol::flux} to "#5ED7FF"
+	set {-gvow::ab::flux::*} to "beam", "burst", "overdrive", "ground", "charge" and "watts"
+	set {-gvow::gemname::life} to "Life"
+	set {-gvow::gemcol::life} to "#FE04B4"
+	set {-gvow::ab::life::*} to "heartdrainer", "heartlock", "lifecircle", "groupcircle" and "vortex"
+	set {-gvow::gemname::puff} to "Puff"
+	set {-gvow::gemcol::puff} to "#EFEFEF"
+	set {-gvow::ab::puff::*} to "dash", "bash" and "groupbash"
+	set {-gvow::gemname::speed} to "Speed"
+	set {-gvow::gemcol::speed} to "#FEFD17"
+	set {-gvow::ab::speed::*} to "terminal", "blur", "storm" and "maxstorm"
+	set {-gvow::gemname::strength} to "Strength"
+	set {-gvow::gemcol::strength} to "#F10303"
+	set {-gvow::ab::strength::*} to "bounty", "frailer", "nullify" and "chad"
+	set {-gvow::gemname::wealth} to "Wealth"
+	set {-gvow::gemcol::wealth} to "#0EC912"
+	set {-gvow::ab::wealth::*} to "itemlock", "unfortunate", "richrush", "amplify" and "pockets"
+	set {-gvow::abname::fireball} to "Fireball"
+	set {-gvow::abdesc::fireball} to "First use charges a fireball (stand on fire blocks to charge faster), next use launches it."
+	set {-gvow::abgem::fireball} to "fire"
+	set {-gvow::abname::campfire} to "Cozy Campfire"
+	set {-gvow::abdesc::campfire} to "Places a soul campfire where you look that heals you and trusted players."
+	set {-gvow::abgem::campfire} to "fire"
+	set {-gvow::abname::meteor} to "Meteor Shower"
+	set {-gvow::abdesc::meteor} to "Rains fireballs on your target."
+	set {-gvow::abgem::meteor} to "fire"
+	set {-gvow::abname::crisp} to "Crisp"
+	set {-gvow::abdesc::crisp} to "Turns the ground around you into nether blocks that burn enemies."
+	set {-gvow::abgem::crisp} to "fire"
+	set {-gvow::abname::heartdrainer} to "Heart Drainer"
+	set {-gvow::abdesc::heartdrainer} to "Takes 2 hearts from enemies around you for 20 seconds."
+	set {-gvow::abgem::heartdrainer} to "life"
+	set {-gvow::abname::heartlock} to "Heart Lock"
+	set {-gvow::abdesc::heartlock} to "Locks the max health of your target at what it is now for 20 seconds."
+	set {-gvow::abgem::heartlock} to "life"
+	set {-gvow::abname::lifecircle} to "Life Circle"
+	set {-gvow::abdesc::lifecircle} to "A circle that gives you and trusted players extra hearts and hurts enemies."
+	set {-gvow::abgem::lifecircle} to "life"
+	set {-gvow::abname::groupcircle} to "Group Life Circle"
+	set {-gvow::abdesc::groupcircle} to "Gives you and trusted players near your target 5 extra hearts."
+	set {-gvow::abgem::groupcircle} to "life"
+	set {-gvow::abname::vortex} to "Vitality Vortex"
+	set {-gvow::abdesc::vortex} to "Turns the area into coral, feeding and buffing you."
+	set {-gvow::abgem::vortex} to "life"
+	set {-gvow::abname::dash} to "Dash"
+	set {-gvow::abdesc::dash} to "Dashes you forward and slams down on landing."
+	set {-gvow::abgem::dash} to "puff"
+	set {-gvow::abname::bash} to "Breezy Bash"
+	set {-gvow::abdesc::bash} to "Launches your target up, then slams them down."
+	set {-gvow::abgem::bash} to "puff"
+	set {-gvow::abname::groupbash} to "Group Breezy Bash"
+	set {-gvow::abdesc::groupbash} to "Knocks every enemy around you away."
+	set {-gvow::abgem::groupbash} to "puff"
+	set {-gvow::abname::bounty} to "Bounty Hunter"
+	set {-gvow::abdesc::bounty} to "Pick a player and feed it their items to track them."
+	set {-gvow::abgem::bounty} to "strength"
+	set {-gvow::abname::frailer} to "Frailer"
+	set {-gvow::abdesc::frailer} to "Weakness and -3 armor on your target."
+	set {-gvow::abgem::frailer} to "strength"
+	set {-gvow::abname::nullify} to "Nullify"
+	set {-gvow::abdesc::nullify} to "Strips potion effects from enemies around you."
+	set {-gvow::abgem::nullify} to "strength"
+	set {-gvow::abname::chad} to "Chad Strength"
+	set {-gvow::abdesc::chad} to "Every 4th hit does 1.5x damage. Look at a player to share it."
+	set {-gvow::abgem::chad} to "strength"
+	set {-gvow::abname::itemlock} to "Item Lock"
+	set {-gvow::abdesc::itemlock} to "Locks the held items of players next to you."
+	set {-gvow::abgem::itemlock} to "wealth"
+	set {-gvow::abname::unfortunate} to "Unfortunate"
+	set {-gvow::abdesc::unfortunate} to "Hits, clicks and shots of your target can randomly fail."
+	set {-gvow::abgem::unfortunate} to "wealth"
+	set {-gvow::abname::richrush} to "Rich Rush"
+	set {-gvow::abdesc::richrush} to "Haste and extra ore and mob drops for 5 minutes."
+	set {-gvow::abgem::richrush} to "wealth"
+	set {-gvow::abname::amplify} to "Amplification"
+	set {-gvow::abdesc::amplify} to "Boosts the enchants of you and trusted players near your target."
+	set {-gvow::abgem::amplify} to "wealth"
+	set {-gvow::abname::pockets} to "Pockets"
+	set {-gvow::abdesc::pockets} to "Opens your 9 slot pocket storage."
+	set {-gvow::abgem::pockets} to "wealth"
+	set {-gvow::abname::beam} to "Energy Beam"
+	set {-gvow::abdesc::beam} to "Fires your stored kinetic charge as a beam."
+	set {-gvow::abgem::beam} to "flux"
+	set {-gvow::abname::burst} to "Kinetic Burst"
+	set {-gvow::abdesc::burst} to "Pushes away and hurts everything around you."
+	set {-gvow::abgem::burst} to "flux"
+	set {-gvow::abname::overdrive} to "Kinetic Overdrive"
+	set {-gvow::abdesc::overdrive} to "Gives you and trusted players flow state. Look at a player to hit enemies instead."
+	set {-gvow::abgem::overdrive} to "flux"
+	set {-gvow::abname::ground} to "Ground"
+	set {-gvow::abdesc::ground} to "Stuns your target, stronger with more kinetic charge."
+	set {-gvow::abgem::ground} to "flux"
+	set {-gvow::abname::charge} to "Charge"
+	set {-gvow::abdesc::charge} to "Starts or pauses charging the beam with your stored watts."
+	set {-gvow::abgem::charge} to "flux"
+	set {-gvow::abname::watts} to "Watt Deposit"
+	set {-gvow::abdesc::watts} to "Opens the watt deposit to turn diamonds and netherite into charge."
+	set {-gvow::abgem::watts} to "flux"
+	set {-gvow::abname::terminal} to "Terminal Velocity"
+	set {-gvow::abdesc::terminal} to "Teleports you forward, or behind the player you look at."
+	set {-gvow::abgem::terminal} to "speed"
+	set {-gvow::abname::blur} to "Blur"
+	set {-gvow::abdesc::blur} to "Your next hit summons afterimages that combo your target."
+	set {-gvow::abgem::blur} to "speed"
+	set {-gvow::abname::storm} to "Speed Storm"
+	set {-gvow::abdesc::storm} to "Throws a storm cloud. You hold up to 3 clouds."
+	set {-gvow::abgem::storm} to "speed"
+	set {-gvow::abname::maxstorm} to "Max Storm"
+	set {-gvow::abdesc::maxstorm} to "At 3 clouds, uses them all on a storm around you."
+	set {-gvow::abgem::maxstorm} to "speed"
+	set {-gvow::trig::*} to "command", "fist", "sword", "shift_hit", "offhand", "shift_offhand" and "shift_right"
+	set {-gvow::trigname::command} to "Command only"
+	set {-gvow::trigname::fist} to "Fist hit"
+	set {-gvow::trigname::sword} to "Sword hit"
+	set {-gvow::trigname::shift_hit} to "Shift + Hit"
+	set {-gvow::trigname::offhand} to "Offhand (F)"
+	set {-gvow::trigname::shift_offhand} to "Shift + Offhand (F)"
+	set {-gvow::trigname::shift_right} to "Shift + Right click"
+
+function VowOf(p: player) :: text:
+	if {vow::of::%uuid of {_p}%} is set:
+		return {vow::of::%uuid of {_p}%}
+	return ""
+
+function VowHas(p: player, v: text) :: boolean:
+	if VowOf({_p}) is {_v}:
+		return true
+	return false
+
+function VowClear(p: player):
+	set {_u} to "%uuid of {_p}%"
+	if {vow::of::%{_u}%} is "link":
+		set {_pu} to {vow::partner::%{_u}%}
+		if {_pu} is set:
+			if {vow::partner::%{_pu}%} is {_u}:
+				delete {vow::of::%{_pu}%}
+				delete {vow::partner::%{_pu}%}
+				loop all players:
+					if "%uuid of loop-player%" is "%{_pu}%":
+						set max health of loop-player to 10
+						send action bar "<##7FD3FF>ʏᴏᴜʀ ʟɪɴᴋ ᴡᴀꜱ ʙʀᴏᴋᴇɴ" to loop-player
+		set max health of {_p} to 10
+	if {vow::of::%{_u}%} is "track":
+		TrackStop({_p})
+	delete {vow::of::%{_u}%}
+	delete {vow::name::%{_u}%}
+	delete {vow::partner::%{_u}%}
+
+function VowGemSlot(p: player) :: number:
+	if IsGem({_p}'s offhand item) is true:
+		return 40
+	set {_i} to 0
+	loop 36 times:
+		set {_it} to slot {_i} of {_p}'s inventory
+		if {_it} is set:
+			if IsGem({_it}) is true:
+				return {_i}
+		add 1 to {_i}
+	return -1
+
+function VowGemInfo(i: item) :: texts:
+	if IsGem({_i}) is not true:
+		stop
+	return "%getGem({_i})%", "%getTier({_i})%" and "%getEnergy({_i})%"
+
+function vowGem(p: player) :: text:
+	if {_p} is not set:
+		return ""
+	set {_v} to VowOf({_p})
+	if {-gvow::gemname::%{_v}%} is set:
+		return {_v}
+	return ""
+
+function gvowHas(p: player, g: text) :: boolean:
+	if {_p} is not set:
+		return false
+	if VowHas({_p}, {_g}) is true:
+		if isDisabled({_p}) is not true:
+			return true
+	return false
+
+function vowItem(g: text) :: item:
+	if {-gem::%{_g}%::2::10} is set:
+		return {-gem::%{_g}%::2::10}
+	return {-Bliss.Gold.Gem}
+
+function vowTag(g: text) :: text:
+	return "<#%{-gvow::gemcol::%{_g}%}%>🔮 "
+
+function vowTarget(p: player) :: entity:
+	set {_t} to target entity of {_p}
+	if {_t} is set:
+		return {_t}
+	return {_p}
+
+function vowCastOn(p: player, ab: text, v: entity):
+	set {_g} to vowGem({_p})
+	if {_g} is "":
+		send "&c🔮 You don't have a gem vow." to {_p}
+		stop
+	if {-gvow::abgem::%{_ab}%} is not {_g}:
+		send "%vowTag({_g})%&cThat isn't a %{-gvow::gemname::%{_g}%}% vow ability." to {_p}
+		stop
+	if isDisabled({_p}) is true:
+		stop
+	if {_p}'s gamemode is spectator:
+		stop
+	set {_i} to vowItem({_g})
+	if {_i} is not set:
+		send "%vowTag({_g})%&cThe %{-gvow::gemname::%{_g}%}% gem item isn't loaded, so the vow can't read its stats." to {_p}
+		stop
+	if {_v} is not set:
+		set {_v} to vowTarget({_p})
+	set {-vowcall::p} to {_p}
+	set {-vowcall::i} to {_i}
+	set {-vowcall::v} to {_v}
+	if Bukkit.getServer().getCommandMap().getCommand("vowab_%{_g}%") is not set:
+		send "%vowTag({_g})%&cThe %{-gvow::gemname::%{_g}%}% vow abilities aren't installed on this server." to {_p}
+		stop
+	execute console command "vowab_%{_g}% %{_ab}%"
+	delete {-vowcall::*}
+
+function vowCast(p: player, ab: text):
+	vowCastOn({_p}, {_ab}, vowTarget({_p}))
+
+function vowGetBind(p: player, a: text) :: text:
+	set {_g} to vowGem({_p})
+	return {VowBind::%{_p}'s uuid%::%{_g}%::%{_a}%} ? "command"
+
+function vowFireBind(p: player, trig: text, v: entity) :: boolean:
+	set {_u} to {_p}'s uuid
+	set {_g} to vowGem({_p})
+	if {_g} is "":
+		return false
+	if {-vowBindLast::%{_u}%} is set:
+		if difference between {-vowBindLast::%{_u}%} and now is less than 4 ticks:
+			return false
+	loop {-gvow::ab::%{_g}%::*}:
+		if vowGetBind({_p}, loop-value) is {_trig}:
+			set {-vowBindLast::%{_u}%} to now
+			vowCastOn({_p}, loop-value, {_v})
+			return true
+	return false
+
+function vowHitBind(p: player, v: entity):
+	if {_p} is sneaking:
+		if vowFireBind({_p}, "shift_hit", {_v}) is true:
+			stop
+	if {_p}'s tool is air:
+		vowFireBind({_p}, "fist", {_v})
+		stop
+	if "%type of {_p}'s tool%" contains "sword":
+		vowFireBind({_p}, "sword", {_v})
+
+on left click:
+	if vowGem(player) is "":
+		stop
+	if event-block is set:
+		if event-block is not air:
+			stop
+	vowHitBind(player, vowTarget(player))
+
+on damage:
+	attacker is a player
+	attacker is not victim
+	if vowGem(attacker) is "":
+		stop
+	if damage cause is not attack:
+		stop
+	vowHitBind(attacker, victim)
+
+on swap hand items:
+	if vowGem(player) is "":
+		stop
+	if player is sneaking:
+		if vowFireBind(player, "shift_offhand", vowTarget(player)) is true:
+			cancel event
+			stop
+	if vowFireBind(player, "offhand", vowTarget(player)) is true:
+		cancel event
+
+on right click:
+	if player is sneaking:
+		if vowGem(player) is not "":
+			if vowFireBind(player, "shift_right", vowTarget(player)) is true:
+				cancel event
+
+function vowOpenBinds(p: player):
+	set {_g} to vowGem({_p})
+	set {_c} to {-gvow::gemcol::%{_g}%}
+	clear {_btn::*}
+	loop {-gvow::ab::%{_g}%::*}:
+		set {_trig} to vowGetBind({_p}, loop-value)
+		set {_col} to "#B8FFFB"
+		if {_trig} is "command":
+			set {_col} to "gray"
+		add "{label:[{text:'%{-gvow::abname::%loop-value%}%',color:'#C7C7C7'},{text:'  »  ',color:'dark_gray'},{text:'%{-gvow::trigname::%{_trig}%}%',color:'%{_col}%'}],tooltip:{text:'%{-gvow::abdesc::%loop-value%}%',color:'gray'},width:280,action:{type:'run_command',command:'/vow pick %loop-value%'}}" to {_btn::*}
+	add "{label:{text:'Reset all binds',color:'#FF686F'},tooltip:{text:'Set every ability back to Command only',color:'gray'},width:280,action:{type:'run_command',command:'/vow reset'}}" to {_btn::*}
+	set {_d} to "{type:'minecraft:multi_action',title:{text:'🔮 %{-gvow::gemname::%{_g}%}% Binding Vow',color:'%{_c}%',bold:true},body:[{type:'minecraft:plain_message',width:300,contents:{text:'Pick an ability, then choose what activates it.',color:'#B8FFFB'}}],columns:1,actions:[%join {_btn::*} with ","%],exit_action:{label:{text:'Done',color:'%{_c}%'}}}"
+	execute console command "minecraft:dialog show %name of {_p}% %{_d}%"
+
+function vowOpenPick(p: player, a: text):
+	set {_u} to {_p}'s uuid
+	set {_g} to vowGem({_p})
+	set {_c} to {-gvow::gemcol::%{_g}%}
+	set {_cur} to vowGetBind({_p}, {_a})
+	clear {_btn::*}
+	loop {-gvow::trig::*}:
+		set {_t} to loop-value-1
+		set {_lbl} to {-gvow::trigname::%{_t}%}
+		set {_col} to "#C7C7C7"
+		if {_t} is {_cur}:
+			set {_lbl} to "✔ %{_lbl}%"
+			set {_col} to {_c}
+		set {_tip} to "Bind %{-gvow::abname::%{_a}%}% to %{-gvow::trigname::%{_t}%}%"
+		if {_t} is not "command":
+			loop {-gvow::ab::%{_g}%::*}:
+				if loop-value-2 is not {_a}:
+					if {VowBind::%{_u}%::%{_g}%::%loop-value-2%} is {_t}:
+						set {_tip} to "%{_tip}%. This replaces %{-gvow::abname::%loop-value-2%}%"
+		add "{label:{text:'%{_lbl}%',color:'%{_col}%'},tooltip:{text:'%{_tip}%',color:'gray'},width:150,action:{type:'run_command',command:'/vow set %{_a}% %{_t}%'}}" to {_btn::*}
+	set {_d} to "{type:'minecraft:multi_action',title:{text:'%{-gvow::abname::%{_a}%}%',color:'%{_c}%',bold:true},body:[{type:'minecraft:plain_message',width:300,contents:{text:'%{-gvow::abdesc::%{_a}%}%',color:'#B8FFFB'}}],columns:2,actions:[%join {_btn::*} with ","%],exit_action:{label:{text:'« Back',color:'gray'},action:{type:'run_command',command:'/vow'}}}"
+	execute console command "minecraft:dialog show %name of {_p}% %{_d}%"
+
+command /vow [<text>]:
+	aliases: /gemvows, /vowbinds
+	trigger:
+		set {_g} to vowGem(player)
+		if {_g} is "":
+			send "&c🔮 You don't have a gem vow." to player
+			stop
+		if arg-1 is not set:
+			vowOpenBinds(player)
+			stop
+		set {_args::*} to arg-1 split at " "
+		if {_args::1} is "cast":
+			if {_args::2} is not set:
+				send "%vowTag({_g})%&7/vow cast <ability>" to player
+				stop
+			vowCast(player, {_args::2})
+			stop
+		if {_args::1} is "pick":
+			if {-gvow::abgem::%{_args::2}%} is not {_g}:
+				vowOpenBinds(player)
+				stop
+			vowOpenPick(player, {_args::2})
+			stop
+		if {_args::1} is "set":
+			set {_a} to {_args::2}
+			set {_t} to {_args::3}
+			if {-gvow::abgem::%{_a}%} is not {_g}:
+				send "%vowTag({_g})%&cUnknown ability." to player
+				stop
+			if {-gvow::trigname::%{_t}%} is not set:
+				send "%vowTag({_g})%&cUnknown bind." to player
+				stop
+			if {_t} is not "command":
+				loop {-gvow::ab::%{_g}%::*}:
+					if {VowBind::%player's uuid%::%{_g}%::%loop-value%} is {_t}:
+						set {VowBind::%player's uuid%::%{_g}%::%loop-value%} to "command"
+			set {VowBind::%player's uuid%::%{_g}%::%{_a}%} to {_t}
+			send "%vowTag({_g})%<##C7C7C7>%{-gvow::abname::%{_a}%}% <##B8FFFB>is now bound to <#%{-gvow::gemcol::%{_g}%}%>%{-gvow::trigname::%{_t}%}%" to player
+			play sound "block.amethyst_block.chime" at player
+			vowOpenBinds(player)
+			stop
+		if {_args::1} is "reset":
+			delete {VowBind::%player's uuid%::%{_g}%::*}
+			send "%vowTag({_g})%<##B8FFFB>All binds reset to <##C7C7C7>Command only" to player
+			vowOpenBinds(player)
+			stop
+		vowCast(player, {_args::1})
+
+on tab complete for "/vow":
+	set {_g} to vowGem(player)
+	set tab completions for position 1 to "cast", "reset" and {-gvow::ab::%{_g}%::*}
+	if tab arg-1 is "cast":
+		set tab completions for position 2 to {-gvow::ab::%{_g}%::*}
+
+command /gemvow <player> <text>:
+	permission: op
+	trigger:
+		set {_t} to arg-1
+		set {_g} to arg-2
+		if {_g} is "none" or "remove":
+			delete {vow::of::%uuid of {_t}%}
+			send "&7Removed the gem vow from &f%arg-1%&7." to sender
+			send "&7🔮 Your gem vow was lifted." to {_t}
+			stop
+		if {-gvow::gemname::%{_g}%} is not set:
+			send "&cUnknown gem. Use fire, flux, life, puff, speed, strength, wealth or none." to sender
+			stop
+		set {vow::of::%uuid of {_t}%} to {_g}
+		send "&7Gave &f%arg-1% &7the %vowTag({_g})%%{-gvow::gemname::%{_g}%}% &7vow." to sender
+		send "%vowTag({_g})%<##B8FFFB>You are now bound by the <#%{-gvow::gemcol::%{_g}%}%>%{-gvow::gemname::%{_g}%}% <##B8FFFB>vow. Use <##C7C7C7>/vow <##B8FFFB>to bind your abilities." to {_t}
+
+on tab complete for "/gemvow":
+	set tab completions for position 2 to "fire", "flux", "life", "puff", "speed", "strength", "wealth" and "none"
+
+on quit:
+	delete {-vowBindLast::%player's uuid%}

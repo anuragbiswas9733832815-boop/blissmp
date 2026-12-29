@@ -1,0 +1,264 @@
+import:
+	org.bukkit.Color as BColor
+	org.bukkit.entity.EntityType
+	org.bukkit.entity.Display$Brightness as TBright
+
+function TrackItem() :: item:
+	set {_i} to recovery compass named "<##7FF0FF>&lꜱᴏᴜʟ ᴄᴏᴍᴘᴀꜱꜱ" with lore "&7Right click to place it." and "&7Shift right click it to pick who to track." and "&7Right click it to pick it up."
+	return {_i}
+
+function IsTrackItem(i: item) :: boolean:
+	if {_i} is not set:
+		return false
+	if {_i} is not recovery compass:
+		return false
+	if name of {_i} contains "ꜱᴏᴜʟ ᴄᴏᴍᴘᴀꜱꜱ":
+		return true
+	return false
+
+command /track:
+	trigger:
+		if VowHas(player, "track") is not true:
+			send "&cOnly the Track Vow can do this." to player
+			stop
+		give or drop TrackItem() to player
+		send action bar "<##7FF0FF>ʏᴏᴜ ɢᴏᴛ ʏᴏᴜʀ ꜱᴏᴜʟ ᴄᴏᴍᴘᴀꜱꜱ" to player
+
+on right click:
+	IsTrackItem(player's tool) is true
+	cancel event
+	if TrackLooking(player) is true:
+		stop
+	if VowHas(player, "track") is not true:
+		stop
+	set {_b} to target block of player
+	if {_b} is set:
+		if distance between {_b} and player > 6:
+			delete {_b}
+	if {_b} is set:
+		if {_b} is air:
+			delete {_b}
+	if {_b} is set:
+		set {_l} to location((x coordinate of {_b}) + 0.5, (y coordinate of {_b}) + 1.6, (z coordinate of {_b}) + 0.5, world of {_b})
+	else:
+		set {_l} to (player's eye location) ~ ((vector of player's eye location) * 2)
+	set {vow::track::cloc::%uuid of player%} to {_l}
+	remove 1 of player's tool from player's inventory
+	TrackSpawn(player)
+	play sound "item.lodestone_compass.lock" with volume 1 and pitch 1 at {_l}
+	play sound "particle.soul_escape" with volume 1 and pitch 1 at {_l}
+
+function TrackKill(u: text):
+	loop "item", "text" and "hit":
+		if {-vow::track::%loop-value%::%{_u}%} is set:
+			kill {-vow::track::%loop-value%::%{_u}%}
+		delete {-vow::track::%loop-value%::%{_u}%}
+
+function TrackStop(p: player):
+	TrackKill("%uuid of {_p}%")
+	delete {vow::track::target::%uuid of {_p}%}
+	delete {vow::track::cloc::%uuid of {_p}%}
+
+function TrackSpawn(p: player):
+	set {_u} to "%uuid of {_p}%"
+	TrackKill({_u})
+	set {_l} to {vow::track::cloc::%{_u}%}
+	if {_l} is not set:
+		stop
+	spawn an item display at {_l}
+	set {_e} to last spawned item display
+	set the item of {_e} to recovery compass
+	set display scale of {_e} to vector(0.9, 0.9, 0.9)
+	{_e}.setBrightness(new TBright(15, 15))
+	{_e}.setTeleportDuration(2)
+	{_e}.setGlowing(true)
+	{_e}.setGlowColorOverride(BColor.fromRGB(127, 240, 255))
+	add "VowTrack" to scoreboard tags of {_e}
+	set {-vow::track::item::%{_u}%} to {_e}
+	spawn a text display at ({_l} ~ vector(0, 0.75, 0))
+	set {_t} to last spawned text display
+	set billboard of {_t} to center
+	set display scale of {_t} to vector(0.7, 0.7, 0.7)
+	{_t}.setBackgroundColor(BColor.fromARGB(0, 0, 0, 0))
+	{_t}.setShadowed(true)
+	{_t}.setBrightness(new TBright(15, 15))
+	add "VowTrack" to scoreboard tags of {_t}
+	set {-vow::track::text::%{_u}%} to {_t}
+	set {_h} to (world of {_l}).spawnEntity({_l} ~ vector(0, -0.45, 0), EntityType.INTERACTION)
+	{_h}.setInteractionWidth(0.9)
+	{_h}.setInteractionHeight(0.9)
+	add "VowTrack" to scoreboard tags of {_h}
+	add "VowTrack:%{_u}%" to scoreboard tags of {_h}
+	set {-vow::track::hit::%{_u}%} to {_h}
+
+on load:
+	loop all entities:
+		if scoreboard tags of loop-entity contains "VowTrack":
+			kill loop-entity
+
+function TrackFind(u: text) :: player:
+	loop all players:
+		if "%uuid of loop-player%" is {_u}:
+			return loop-player
+
+every 2 ticks:
+	loop all players:
+		TrackTick(loop-player)
+
+function TrackTick(p: player):
+	set {_u} to "%uuid of {_p}%"
+	set {_l} to {vow::track::cloc::%{_u}%}
+	if {_l} is not set:
+		stop
+	if VowHas({_p}, "track") is not true:
+		TrackStop({_p})
+		stop
+	set {_e} to {-vow::track::item::%{_u}%}
+	if {_e} is not set:
+		TrackSpawn({_p})
+		stop
+	if {_e} is not alive:
+		TrackSpawn({_p})
+		stop
+	set {_spin} to 6
+	if {-vow::track::spin::%{_u}%} is set:
+		add {-vow::track::spin::%{_u}%} to {_spin}
+	set {-vow::track::spin::%{_u}%} to mod({_spin}, 360)
+	teleport {_e} to location(x coordinate of {_l}, y coordinate of {_l}, z coordinate of {_l}, world of {_l}, {_spin}, 0)
+	set {_t} to {-vow::track::text::%{_u}%}
+	if {vow::track::target::%{_u}%} is not set:
+		set text of {_t} to "<##7FF0FF>ꜱᴏᴜʟ ᴄᴏᴍᴘᴀꜱꜱ%nl%<##8A8A8A>ꜱʜɪꜰᴛ ʀɪɢʜᴛ ᴄʟɪᴄᴋ ᴛᴏ ᴛʀᴀᴄᴋ"
+		stop
+	set {_name} to {vow::track::tname::%{_u}%}
+	set {_tg} to TrackFind({vow::track::target::%{_u}%})
+	if {_tg} is not set:
+		set text of {_t} to "<##FF5555>%{_name}%%nl%<##8A8A8A>ᴏꜰꜰʟɪɴᴇ"
+		stop
+	if "%world of {_tg}%" is not "%world of {_l}%":
+		set text of {_t} to "<##FF5555>%{_name}%%nl%<##B48CFF>ᴅɪꜰꜰᴇʀᴇɴᴛ ᴅɪᴍᴇɴꜱɪᴏɴ"
+		stop
+	set {_dir} to vector from {_l} to ({_tg}'s location ~ vector(0, 1, 0))
+	set {_dist} to vector length of {_dir}
+	set text of {_t} to "<##FF5555>%{_name}%%nl%<##7FF0FF>%round({_dist})%ᴍ"
+	if {_dist} < 0.5:
+		stop
+	set {_dir} to normalized {_dir}
+	set {_k} to 0
+	loop 10 times:
+		add 1 to {_k}
+		draw 1 of end rod at ({_l} ~ ({_dir} * ({_k} * 0.3))) with extra 0
+	set {_pulse} to 1
+	if {-vow::track::pulse::%{_u}%} is set:
+		add {-vow::track::pulse::%{_u}%} to {_pulse}
+	set {-vow::track::pulse::%{_u}%} to {_pulse}
+	if mod({_pulse}, 10) is 0:
+		draw 3 of soul at ({_l} ~ ({_dir} * 3)) with offset vector(0.08, 0.08, 0.08) with extra 0.01
+
+on right click on entity:
+	set {_tags::*} to scoreboard tags of event-entity
+	{_tags::*} contains "VowTrack"
+	cancel event
+	set {_owner} to ""
+	loop {_tags::*}:
+		if loop-value starts with "VowTrack:":
+			set {_owner} to subtext of loop-value from characters 10 to length of loop-value
+	if {_owner} is not "%uuid of player%":
+		send action bar "&cThis isn't your Soul Compass." to player
+		stop
+	if player is sneaking:
+		TrackMenu(player)
+		stop
+	TrackPickup(player)
+
+function TrackPickup(p: player):
+	set {_u} to "%uuid of {_p}%"
+	set {_l} to {vow::track::cloc::%{_u}%}
+	TrackKill({_u})
+	if {_l} is set:
+		loop all entities in radius 2 around {_l}:
+			if scoreboard tags of loop-entity contains "VowTrack":
+				kill loop-entity
+	delete {vow::track::cloc::%{_u}%}
+	give or drop TrackItem() to {_p}
+	play sound "entity.item.pickup" with volume 1 and pitch 1 to {_p}
+	send action bar "<##7FF0FF>ꜱᴏᴜʟ ᴄᴏᴍᴘᴀꜱꜱ ᴘɪᴄᴋᴇᴅ ᴜᴘ" to {_p}
+
+function TrackLooking(p: player) :: boolean:
+	set {_l} to {vow::track::cloc::%uuid of {_p}%}
+	if {_l} is not set:
+		return false
+	if "%world of {_l}%" is not "%world of {_p}%":
+		return false
+	set {_eye} to {_p}'s eye location
+	set {_d} to vector from {_eye} to {_l}
+	if vector length of {_d} > 5:
+		return false
+	if vector length of {_d} < 0.2:
+		return true
+	set {_d} to normalized {_d}
+	set {_v} to vector of {_eye}
+	set {_dot} to ((x of {_d}) * (x of {_v})) + ((y of {_d}) * (y of {_v})) + ((z of {_d}) * (z of {_v}))
+	if {_dot} > 0.93:
+		return true
+	return false
+
+on right click:
+	IsTrackItem(player's tool) is false
+	TrackLooking(player) is true
+	cancel event
+	if player is sneaking:
+		TrackMenu(player)
+		stop
+	TrackPickup(player)
+
+function TrackMenu(p: player):
+	set {_g} to a new chest inventory with 6 rows named "<##7FF0FF>ꜱᴏᴜʟ ᴄᴏᴍᴘᴀꜱꜱ"
+	set {_s} to 0
+	loop all players:
+		if loop-player is not {_p}:
+			if {_s} < 45:
+				set {_h} to skull of loop-player named "<##FF5555>%name of loop-player%" with lore "&7Click to track."
+				set slot {_s} of {_g} to {_h}
+				add 1 to {_s}
+	set slot 49 of {_g} to barrier named "&cStop tracking"
+	open {_g} to {_p}
+
+on inventory click:
+	"%name of event-inventory%" contains "ꜱᴏᴜʟ ᴄᴏᴍᴘᴀꜱꜱ"
+	cancel event
+	if event-item is barrier:
+		delete {vow::track::target::%uuid of player%}
+		close player's inventory
+		send action bar "&7ᴛʀᴀᴄᴋɪɴɢ ꜱᴛᴏᴘᴘᴇᴅ" to player
+		stop
+	event-item is player head
+	set {_n} to uncolored name of event-item
+	set {_t} to {_n} parsed as player
+	{_t} is set
+	set {vow::track::target::%uuid of player%} to "%uuid of {_t}%"
+	set {vow::track::tname::%uuid of player%} to name of {_t}
+	close player's inventory
+	play sound "item.lodestone_compass.lock" with volume 1 and pitch 1.2 to player
+	send action bar "<##7FF0FF>ɴᴏᴡ ᴛʀᴀᴄᴋɪɴɢ <##FF5555>%{_t}%" to player
+
+on quit:
+	TrackKill("%uuid of player%")
+
+on death of player:
+	attacker is a player
+	VowHas(attacker, "track") is true
+	"%uuid of victim%" is "%{vow::track::target::%uuid of attacker%}%"
+	delete {vow::track::target::%uuid of attacker%}
+
+command /trackclear:
+	permission: op
+	trigger:
+		set {_n} to 0
+		loop all entities:
+			if scoreboard tags of loop-entity contains "VowTrack":
+				kill loop-entity
+				add 1 to {_n}
+		clear {-vow::track::item::*}
+		clear {-vow::track::text::*}
+		clear {-vow::track::hit::*}
+		send "&aRemoved %{_n}% Soul Compass entities." to player

@@ -1,0 +1,419 @@
+import:
+	com.hyperdondon.glowingEntitiesLib.GlowingEntitiesLib
+	org.bukkit.ChatColor
+	org.bukkit.Bukkit
+
+on load:
+	set {-enchobi} to obsidian named "&dEnchanted Obsidian"
+	enchant {-enchobi} with mending
+	set max stack size of {-enchobi} to 1
+	set item flags of {-enchobi} to hide enchants
+
+
+# ---------------------------------------------------------------------------
+# Portal system
+# ---------------------------------------------------------------------------
+
+function ppKey(l: location) :: text:
+	return "%world of {_l}%:%floor(x coordinate of {_l})%:%floor(y coordinate of {_l})%:%floor(z coordinate of {_l})%"
+
+function ppDress(l: location, kx: number, ky: number, kz: number):
+	loop vector(1, 0, 0), vector(-1, 0, 0), vector(0, 1, 0), vector(0, -1, 0), vector(0, 0, 1) and vector(0, 0, -1):
+		if x of loop-value is {_kx}:
+			if y of loop-value is {_ky}:
+				if z of loop-value is {_kz}:
+					continue
+		set {_t} to location((floor(x coordinate of {_l})) + (x of loop-value), (floor(y coordinate of {_l})) + (y of loop-value), (floor(z coordinate of {_l})) + (z of loop-value), world of {_l})
+		set block at {_t} to reinforced deepslate
+
+command /progportal <text>:
+	permission: op
+	trigger:
+		if arg-1 is "enable":
+			set {-progportal::active} to true
+			send "&aProg portal event &lENABLED&a - sockets now accept Enchanted Obsidian." to player
+		else if arg-1 is "disable":
+			delete {-progportal::active}
+			send "&cProg portal event &lDISABLED&c." to player
+		else if arg-1 is "wand":
+			give 1 of blaze rod named "&5Portal Wand" with lore "&7Left-click: frame corner 1", "&7Right-click: frame corner 2", "&7Then run &d/progportal scan" to player
+			send "&aPortal Wand given. Select the frame's two opposite outer corners, then run &d/progportal scan" to player
+		else if arg-1 is "scan":
+			if {-progportal::w1} is not set:
+				send "&cSelect both frame corners with the Portal Wand first." to player
+				stop
+			if {-progportal::w2} is not set:
+				send "&cSelect both frame corners with the Portal Wand first." to player
+				stop
+			clear {-progportal::slot::*}
+			clear {-progportal::filled::*}
+			clear {-progportal::order::*}
+			delete {-progportal::lit}
+			set {_x1} to floor(min(x coordinate of {-progportal::w1}, x coordinate of {-progportal::w2}))
+			set {_x2} to floor(max(x coordinate of {-progportal::w1}, x coordinate of {-progportal::w2}))
+			set {_y1} to floor(min(y coordinate of {-progportal::w1}, y coordinate of {-progportal::w2}))
+			set {_y2} to floor(max(y coordinate of {-progportal::w1}, y coordinate of {-progportal::w2}))
+			set {_z1} to floor(min(z coordinate of {-progportal::w1}, z coordinate of {-progportal::w2}))
+			set {_z2} to floor(max(z coordinate of {-progportal::w1}, z coordinate of {-progportal::w2}))
+			set {_w} to world of {-progportal::w1}
+			set {_x} to {_x1}
+			while {_x} <= {_x2}:
+				set {_y} to {_y1}
+				while {_y} <= {_y2}:
+					set {_z} to {_z1}
+					while {_z} <= {_z2}:
+						set {_l} to location({_x}, {_y}, {_z}, {_w})
+						if block at {_l} is redstone block:
+							set {_k} to ppKey({_l})
+							set {-progportal::slot::%{_k}%} to {_l}
+							add {_k} to {-progportal::order::*}
+							set block at {_l} to air
+						add 1 to {_z}
+					add 1 to {_y}
+				add 1 to {_x}
+			if size of {-progportal::slot::*} is 0:
+				send "&cNo redstone markers found in the selection. Place a redstone block on each socket spot, then scan again." to player
+				stop
+			set {-progportal::c1} to location({_x1}, {_y1}, {_z1}, {_w})
+			set {-progportal::c2} to location({_x2}, {_y2}, {_z2}, {_w})
+			set {-progportal::autoBounds} to true
+			loop {-progportal::slot::*}:
+				set {_sy} to floor(y coordinate of loop-value)
+				if ({_x2} - {_x1}) >= ({_z2} - {_z1}):
+					set {_sa} to floor(x coordinate of loop-value)
+					set {_a1} to {_x1}
+					set {_a2} to {_x2}
+				else:
+					set {_sa} to floor(z coordinate of loop-value)
+					set {_a1} to {_z1}
+					set {_a2} to {_z2}
+				set {_dBot} to {_sy} - {_y1}
+				set {_dTop} to {_y2} - {_sy}
+				set {_dMin} to {_sa} - {_a1}
+				set {_dMax} to {_a2} - {_sa}
+				set {_kx} to 0
+				set {_ky} to 0
+				set {_kz} to 0
+				if min({_dBot}, {_dTop}, {_dMin}, {_dMax}) is {_dBot}:
+					set {_ky} to 1
+				else if min({_dTop}, {_dMin}, {_dMax}) is {_dTop}:
+					set {_ky} to -1
+				else if min({_dMin}, {_dMax}) is {_dMin}:
+					if ({_x2} - {_x1}) >= ({_z2} - {_z1}):
+						set {_kx} to 1
+					else:
+						set {_kz} to 1
+				else:
+					if ({_x2} - {_x1}) >= ({_z2} - {_z1}):
+						set {_kx} to -1
+					else:
+						set {_kz} to -1
+				ppDress(loop-value, {_kx}, {_ky}, {_kz})
+			set {_n} to size of {-progportal::slot::*}
+			send "&aScan complete: &e%{_n}% &aslot(s) registered." to player
+			if {_n} is not 8:
+				send "&eHeads up: the reference frame uses 8 slots - you have %{_n}%." to player
+			send "&aThe portal will light inside the frame opening when all slots are filled." to player
+		else if arg-1 is "corner1":
+			set {-progportal::c1} to location of target block
+			delete {-progportal::autoBounds}
+			send "&aPortal corner 1 set to &e%{-progportal::c1}%" to player
+		else if arg-1 is "corner2":
+			set {-progportal::c2} to location of target block
+			delete {-progportal::autoBounds}
+			send "&aPortal corner 2 set to &e%{-progportal::c2}%" to player
+		else if arg-1 is "slot":
+			set {_l} to location of target block
+			set {_k} to ppKey({_l})
+			if {-progportal::slot::%{_k}%} is set:
+				send "&cThat block is already a slot." to player
+				stop
+			set {-progportal::slot::%{_k}%} to {_l}
+			add {_k} to {-progportal::order::*}
+			send "&aSlot &e%size of {-progportal::slot::*}%&a added at &e%{_l}%" to player
+		else if arg-1 is "undo":
+			set {_k} to last element of {-progportal::order::*}
+			if {_k} is not set:
+				send "&cNo slots to remove." to player
+				stop
+			delete {-progportal::slot::%{_k}%}
+			delete {-progportal::filled::%{_k}%}
+			remove {_k} from {-progportal::order::*}
+			send "&aRemoved slot &e%{_k}%&a. &7(%size of {-progportal::slot::*}% left)" to player
+		else if arg-1 is "clear":
+			delete {-progportal::c1}
+			delete {-progportal::autoBounds}
+			delete {-progportal::c2}
+			clear {-progportal::slot::*}
+			clear {-progportal::filled::*}
+			clear {-progportal::order::*}
+			delete {-progportal::lit}
+			loop all shulkers:
+				if scoreboard tags of loop-entity contains "ppglow":
+					delete loop-entity
+			send "&aPortal setup wiped." to player
+		else if arg-1 is "unlight":
+			ppUnlight()
+			send "&aPortal blocks removed and slots re-armed." to player
+		else if arg-1 is "light":
+			ppLight()
+		else if arg-1 is "info":
+			send "&7Corner 1: &e%{-progportal::c1}%" to player
+			send "&7Corner 2: &e%{-progportal::c2}%" to player
+			send "&7Slots: &e%size of {-progportal::slot::*}% &7(filled: &e%size of {-progportal::filled::*}%&7)" to player
+			if {-progportal::active} is set:
+				send "&7Event: &aenabled" to player
+			else:
+				send "&7Event: &cdisabled" to player
+			if {-progportal::lit} is set:
+				send "&7Lit: &etrue" to player
+			else:
+				send "&7Lit: &efalse" to player
+		else:
+			send "&7/progportal enable|disable|wand|scan|corner1|corner2|slot|undo|clear|unlight|info" to player
+
+on tab complete for "/progportal":
+	set tab completions for position 1 to "enable", "disable", "wand", "scan", "corner1", "corner2", "slot", "undo", "clear", "unlight", "light" and "info"
+
+# Portal Wand selection (left = corner 1, right = corner 2)
+on left click:
+	if name of player's tool is "&5Portal Wand":
+		if event-block is set:
+			cancel event
+			set {-progportal::w1} to location of event-block
+			send "&5Frame corner 1 &7-> &e%{-progportal::w1}%" to player
+
+on right click:
+	if name of player's tool is "&5Portal Wand":
+		if event-block is set:
+			cancel event
+			set {-progportal::w2} to location of event-block
+			send "&5Frame corner 2 &7-> &e%{-progportal::w2}%" to player
+
+# Socketing the Enchanted Obsidian
+on place of obsidian:
+	{Prog1} is true
+	set {_k} to ppKey(location of event-block)
+	if {-progportal::slot::%{_k}%} is set:
+		if {-progportal::active} is not set:
+			cancel event
+			send "&cThe portal is dormant." to player
+			stop
+		if name of player's tool does not contain "Enchanted Obsidian":
+			cancel event
+			send "&cOnly &dEnchanted Obsidian &cfits into the portal frame." to player
+			stop
+		if {-progportal::filled::%{_k}%} is set:
+			cancel event
+			stop
+		set {-progportal::filled::%{_k}%} to true
+		set {_n} to size of {-progportal::filled::*}
+		set {_total} to size of {-progportal::slot::*}
+		play sound "block.respawn_anchor.charge" with volume 2 and pitch 0.8 at event-block
+		set {_c} to location(floor(x coordinate of event-block) + 0.5, floor(y coordinate of event-block) + 0.5, floor(z coordinate of event-block) + 0.5, world of event-block)
+		make 20 of witch at {_c} with offset vector(0.4, 0.4, 0.4) with extra 0
+		spawn shulker at location 1 block below event-block
+		set {_s} to last spawned entity
+		set AI of {_s} to false
+		set visibility of {_s} to false
+		set gravity of {_s} to false
+		make {_s} invulnerable
+		add "ppglow" to scoreboard tags of {_s}
+		loop all players:
+			GlowingEntitiesLib.setGlowing({_s}, loop-player, ChatColor.YELLOW)
+		broadcast "<##A26BFA>An Enchanted Obsidian locks into the city portal... <##FFE4AB>%{_n}%<##A26BFA>/<##FFE4AB>%{_total}%"
+		if {_n} >= {_total}:
+			wait 5 ticks
+			ppLight()
+
+function ppLight():
+	if {-progportal::c1} is not set:
+		broadcast "&cPortal corners are not set - an admin must run /progportal corner1 and corner2."
+		stop
+	if {-progportal::c2} is not set:
+		broadcast "&cPortal corners are not set - an admin must run /progportal corner1 and corner2."
+		stop
+	set {-progportal::lit} to true
+	set {_x1} to floor(min(x coordinate of {-progportal::c1}, x coordinate of {-progportal::c2}))
+	set {_x2} to floor(max(x coordinate of {-progportal::c1}, x coordinate of {-progportal::c2}))
+	set {_y1} to floor(min(y coordinate of {-progportal::c1}, y coordinate of {-progportal::c2}))
+	set {_y2} to floor(max(y coordinate of {-progportal::c1}, y coordinate of {-progportal::c2}))
+	set {_z1} to floor(min(z coordinate of {-progportal::c1}, z coordinate of {-progportal::c2}))
+	set {_z2} to floor(max(z coordinate of {-progportal::c1}, z coordinate of {-progportal::c2}))
+	set {_w} to world of {-progportal::c1}
+	play sound "block.end_portal.spawn" with volume 40 and pitch 0.8 at {-progportal::c1}
+	broadcast "<##A26BFA>&lThe Ancient City portal roars to life!"
+	if ({_x2} - {_x1}) >= ({_z2} - {_z1}):
+		set {_axis} to "x"
+	else:
+		set {_axis} to "z"
+	if {_axis} is "x":
+		set {_a1} to {_x1}
+		set {_a2} to {_x2}
+		set {_t1} to {_z1}
+		set {_t2} to {_z2}
+	else:
+		set {_a1} to {_z1}
+		set {_a2} to {_z2}
+		set {_t1} to {_x1}
+		set {_t2} to {_x2}
+	set {_ylo} to {_y1}
+	set {_yhi} to {_y2}
+	set {_alo} to {_a1}
+	set {_ahi} to {_a2}
+	if {-progportal::autoBounds} is set:
+		if size of {-progportal::slot::*} > 0:
+			delete {_tmin}
+			loop {-progportal::slot::*}:
+				if {_axis} is "x":
+					set {_tc} to floor(z coordinate of loop-value)
+				else:
+					set {_tc} to floor(x coordinate of loop-value)
+				if {_tmin} is not set:
+					set {_tmin} to {_tc}
+					set {_tmax} to {_tc}
+				if {_tc} < {_tmin}:
+					set {_tmin} to {_tc}
+				if {_tc} > {_tmax}:
+					set {_tmax} to {_tc}
+			set {_t1} to {_tmin}
+			set {_t2} to {_tmax}
+		set {_max} to 0
+		set {_y} to {_y1}
+		while {_y} <= {_y2}:
+			set {_n} to 0
+			set {_a} to {_a1}
+			while {_a} <= {_a2}:
+				set {_t} to {_t1}
+				while {_t} <= {_t2}:
+					if {_axis} is "x":
+						set {_l} to location({_a}, {_y}, {_t}, {_w})
+					else:
+						set {_l} to location({_t}, {_y}, {_a}, {_w})
+					if block at {_l} is air:
+						add 1 to {_n}
+					add 1 to {_t}
+				add 1 to {_a}
+			set {_rows::%{_y}%} to {_n}
+			if {_n} > {_max}:
+				set {_max} to {_n}
+			add 1 to {_y}
+		delete {_ylo}
+		set {_y} to {_y1}
+		while {_y} <= {_y2}:
+			if {_rows::%{_y}%} >= {_max} * 0.6:
+				if {_ylo} is not set:
+					set {_ylo} to {_y}
+				set {_yhi} to {_y}
+			add 1 to {_y}
+		set {_cmax} to 0
+		set {_a} to {_a1}
+		while {_a} <= {_a2}:
+			set {_n} to 0
+			set {_y} to {_ylo}
+			while {_y} <= {_yhi}:
+				set {_t} to {_t1}
+				while {_t} <= {_t2}:
+					if {_axis} is "x":
+						set {_l} to location({_a}, {_y}, {_t}, {_w})
+					else:
+						set {_l} to location({_t}, {_y}, {_a}, {_w})
+					if block at {_l} is air:
+						add 1 to {_n}
+					add 1 to {_t}
+				add 1 to {_y}
+			set {_cols::%{_a}%} to {_n}
+			if {_n} > {_cmax}:
+				set {_cmax} to {_n}
+			add 1 to {_a}
+		delete {_alo}
+		set {_a} to {_a1}
+		while {_a} <= {_a2}:
+			if {_cols::%{_a}%} >= {_cmax} * 0.6:
+				if {_alo} is not set:
+					set {_alo} to {_a}
+				set {_ahi} to {_a}
+			add 1 to {_a}
+	set {_bd} to Bukkit.createBlockData("minecraft:nether_portal[axis=%{_axis}%]")
+	set {_a} to {_alo}
+	while {_a} <= {_ahi}:
+		set {_y} to {_ylo}
+		while {_y} <= {_yhi}:
+			set {_t} to {_t1}
+			while {_t} <= {_t2}:
+				if {_axis} is "x":
+					set {_l} to location({_a}, {_y}, {_t}, {_w})
+				else:
+					set {_l} to location({_t}, {_y}, {_a}, {_w})
+				if block at {_l} is not reinforced deepslate:
+					if block at {_l} is not obsidian:
+						set {_b} to block at {_l}
+						{_b}.setBlockData({_bd}, false)
+				add 1 to {_t}
+			add 1 to {_y}
+		add 1 to {_a}
+
+# Tear the portal back down (admin re-arm)
+function ppUnlight():
+	delete {-progportal::lit}
+	clear {-progportal::filled::*}
+	loop all shulkers:
+		if scoreboard tags of loop-entity contains "ppglow":
+			delete loop-entity
+	if {-progportal::c1} is set:
+		if {-progportal::c2} is set:
+			set {_x1} to floor(min(x coordinate of {-progportal::c1}, x coordinate of {-progportal::c2}))
+			set {_x2} to floor(max(x coordinate of {-progportal::c1}, x coordinate of {-progportal::c2}))
+			set {_y1} to floor(min(y coordinate of {-progportal::c1}, y coordinate of {-progportal::c2}))
+			set {_y2} to floor(max(y coordinate of {-progportal::c1}, y coordinate of {-progportal::c2}))
+			set {_z1} to floor(min(z coordinate of {-progportal::c1}, z coordinate of {-progportal::c2}))
+			set {_z2} to floor(max(z coordinate of {-progportal::c1}, z coordinate of {-progportal::c2}))
+			set {_w} to world of {-progportal::c1}
+			set {_x} to {_x1}
+			while {_x} <= {_x2}:
+				set {_y} to {_y1}
+				while {_y} <= {_y2}:
+					set {_z} to {_z1}
+					while {_z} <= {_z2}:
+						if block at location({_x}, {_y}, {_z}, {_w}) is nether portal:
+							set block at location({_x}, {_y}, {_z}, {_w}) to air
+						add 1 to {_z}
+					add 1 to {_y}
+				add 1 to {_x}
+	loop {-progportal::slot::*}:
+		set block at loop-value to air
+
+# No water inside the frame -- neither bucketed in nor flowing in
+on bucket empty:
+	if {-progportal::c1} is set:
+		if {-progportal::c2} is set:
+			if event-block is within {-progportal::c1} and {-progportal::c2}:
+				cancel event
+				send "&cThe portal frame repels the water." to player
+
+on flow:
+	if {-progportal::c1} is set:
+		if {-progportal::c2} is set:
+			if event-block is within {-progportal::c1} and {-progportal::c2}:
+				cancel event
+
+# Late joiners still see the socket glow (GlowingEntitiesLib is per-viewer)
+on join:
+	wait 2 seconds
+	loop all shulkers:
+		if scoreboard tags of loop-entity contains "ppglow":
+			GlowingEntitiesLib.setGlowing(loop-entity, player, ChatColor.YELLOW)
+
+# Protect the socketed obsidian and the portal itself
+on block break:
+	{Prog1} is true
+	if event-block is obsidian:
+		set {_k} to ppKey(location of event-block)
+		if {-progportal::filled::%{_k}%} is set:
+			if player's gamemode is not creative:
+				cancel event
+				send "&cThe portal holds its obsidian tight." to player
+	else if event-block is nether portal:
+		if {-progportal::lit} is set:
+			if player's gamemode is not creative:
+				cancel event

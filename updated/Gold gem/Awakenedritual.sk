@@ -1,0 +1,620 @@
+import:
+	java.lang.Integer
+	java.lang.Byte
+	org.bukkit.Bukkit
+	org.bukkit.Particle
+	org.bukkit.Particle$DustOptions
+	org.bukkit.Color as AWRColor
+	org.bukkit.Material
+	org.bukkit.inventory.ItemStack
+	org.bukkit.entity.EntityType as AWREntityType
+	org.bukkit.entity.Display$Billboard as AWRBillboard
+	org.bukkit.entity.Display$Brightness as AWRBrightness
+	org.bukkit.util.Transformation as AWRTransformation
+	org.joml.Vector3f as AWRVec3
+	org.joml.Quaternionf as AWRQuat
+	org.bukkit.event.player.PlayerDropItemEvent
+	org.bukkit.NamespacedKey
+	org.bukkit.persistence.PersistentDataType
+
+options:
+	dormantCmd: 276
+	awakenedCmd: 11
+	triggerRadius: 45
+
+on load:
+	awrInit()
+
+function awrInit():
+	set {-awr::gems::*} to "strength", "speed", "life", "wealth", "fire", "flux", "astra" and "puff"
+	set {-awr::rgb::strength::*} to 232, 32 and 42
+	set {-awr::rgb::speed::*} to 255, 222 and 60
+	set {-awr::rgb::life::*} to 255, 70 and 190
+	set {-awr::rgb::wealth::*} to 60, 220 and 90
+	set {-awr::rgb::fire::*} to 255, 128 and 24
+	set {-awr::rgb::flux::*} to 60, 220 and 255
+	set {-awr::rgb::astra::*} to 160, 90 and 255
+	set {-awr::rgb::puff::*} to 240, 240 and 255
+	loop {-awr::gems::*}:
+		set {_g} to loop-value
+		set {-awr::dust::%{_g}%} to new DustOptions(AWRColor.fromRGB({-awr::rgb::%{_g}%::1}, {-awr::rgb::%{_g}%::2}, {-awr::rgb::%{_g}%::3}), 1.1)
+		set {-awr::dustBig::%{_g}%} to new DustOptions(AWRColor.fromRGB({-awr::rgb::%{_g}%::1}, {-awr::rgb::%{_g}%::2}, {-awr::rgb::%{_g}%::3}), 1.8)
+	set {-awr::gold} to new DustOptions(AWRColor.fromRGB(240, 186, 64), 1.2)
+	set {-awr::goldBig} to new DustOptions(AWRColor.fromRGB(255, 210, 110), 2.4)
+	set {-awr::goldDark} to new DustOptions(AWRColor.fromRGB(150, 96, 20), 1.6)
+	set {-awr::white} to new DustOptions(AWRColor.fromRGB(255, 255, 255), 0.7)
+	set {-awr::whiteBig} to new DustOptions(AWRColor.fromRGB(255, 252, 235), 2.2)
+	set {-awr::cream} to new DustOptions(AWRColor.fromRGB(255, 236, 190), 3.0)
+	set {-awr::goldBlock} to Material.GOLD_BLOCK.createBlockData()
+	set {-awr::key} to new NamespacedKey("bliss", "awakened_gold_gem")
+
+function awrRand() :: number:
+	return random number between 0 and 1
+
+function awrEase(x: number) :: number:
+	set {_x} to max(0, min(1, {_x}))
+	return {_x} * {_x} * (3 - (2 * {_x}))
+
+function awrP(w: object, part: object, x: number, y: number, z: number, n: number, dx: number, dy: number, dz: number, sp: number, data: object):
+	{_w}.spawnParticle({_part}, {_x}, {_y}, {_z}, {_n}, {_dx}, {_dy}, {_dz}, {_sp}, {_data}, true)
+
+function awrP0(w: object, part: object, x: number, y: number, z: number, n: number, dx: number, dy: number, dz: number, sp: number):
+	{_w}.spawnParticle({_part}, {_x}, {_y}, {_z}, {_n}, {_dx}, {_dy}, {_dz}, {_sp}, {_nul}, true)
+
+function awrDust(w: object, x: number, y: number, z: number, d: object):
+	{_w}.spawnParticle(Particle.DUST, {_x}, {_y}, {_z}, 1, 0, 0, 0, 0, {_d}, true)
+
+function awrSound(key: text, vol: number, pitch: number):
+	set {_w} to {-awr::w}
+	if {_w} is not set:
+		stop
+	set {_l} to location({-awr::cx}, {-awr::cy}, {-awr::cz}, {_w})
+	loop all players:
+		if loop-player's world is {_w}:
+			if distance between loop-player and {_l} <= 120:
+				set {_pp} to loop-player
+				{_pp}.playSound({_pp}.getLocation(), {_key}, {_vol}, {_pitch})
+
+function awrCenter() :: location:
+	set {_w} to AWWorld()
+	if {_w} is not set:
+		stop
+	if {bcfg::awakening::ritualCenter} is set:
+		set {_c} to {bcfg::awakening::ritualCenter}
+		return location(x coordinate of {_c}, y coordinate of {_c}, z coordinate of {_c}, {_w})
+	set {_a} to AWArrival()
+	return location(0.5, (y coordinate of {_a}) + 7, 0.5, {_w})
+
+function awrItemText(i: object) :: text:
+	set {_out} to ""
+	if {_i}.hasItemMeta() is not true:
+		return {_out}
+	set {_m} to {_i}.getItemMeta()
+	if {_m}.hasDisplayName() is true:
+		set {_out} to "%{_out}% %{_m}.getDisplayName()%"
+	if {_m}.hasLore() is true:
+		loop ...{_m}.getLore():
+			set {_out} to "%{_out}% %loop-value%"
+	set {_pdc} to {_m}.getPersistentDataContainer()
+	loop ...{_pdc}.getKeys():
+		set {_k} to loop-value
+		if {_pdc}.has({_k}, PersistentDataType.STRING) is true:
+			set {_out} to "%{_out}% %{_k}.getKey()%:%{_pdc}.get({_k}, PersistentDataType.STRING)%"
+	return uncoloured {_out} in lowercase
+
+function awrIsDormant(i: object) :: boolean:
+	if {_i} is not set:
+		return false
+	if {_i}.getType().isAir() is true:
+		return false
+	if {_i}.hasItemMeta() is true:
+		set {_m} to {_i}.getItemMeta()
+		if {_m}.hasCustomModelData() is true:
+			if {_i}.getType().name() is "PRISMARINE_CRYSTALS":
+				if {_m}.getCustomModelData() is {@dormantCmd}:
+					return true
+	if {_i}.getType().name() is "PRISMARINE_CRYSTALS":
+		if {_i}.hasItemMeta() is true:
+			if {_i}.getItemMeta().hasCustomModelData() is true:
+				if {_i}.getItemMeta().getCustomModelData() is 4255:
+					return true
+	set {_txt} to awrItemText({_i})
+	if {_txt} does not contain "harvested:":
+		return false
+	if {_txt} does not contain "dormant":
+		return false
+	loop {-awr::gems::*}:
+		if {_txt} does not contain loop-value:
+			return false
+	return true
+
+function awrAwakenedFrom(i: object) :: object:
+	set {_s} to {_i}.clone()
+	{_s}.setAmount(1)
+	set {_m} to {_s}.getItemMeta()
+	{_m}.setCustomModelData(Integer.valueOf({@awakenedCmd}))
+	if {_m}.hasLore() is true:
+		set {_lore} to {_m}.getLore()
+		set {_n} to {_lore}.size()
+		loop {_n} times:
+			set {_idx} to loop-number - 1
+			set {_line} to {_lore}.get({_idx})
+			if {_line} contains "Dormant":
+				replace all "Dormant" with "Awakened" in {_line}
+				{_lore}.set({_idx}, {_line})
+		{_m}.setLore({_lore})
+	{_m}.getPersistentDataContainer().set({-awr::key}, PersistentDataType.BYTE, Byte.valueOf("1"))
+	{_s}.setItemMeta({_m})
+	return {_s}
+
+function awrFindShrines():
+	delete {-awr::sh::*}
+	set {_w} to {-awr::w}
+	set {_c} to location({-awr::cx}, {-awr::cy}, {-awr::cz}, {_w})
+	loop {-awr::gems::*}:
+		set {_g} to loop-value
+		if {bcfg::awakening::shrine::%{_g}%} is set:
+			set {_s} to {bcfg::awakening::shrine::%{_g}%}
+			set {-awr::sh::%{_g}%::x} to x coordinate of {_s}
+			set {-awr::sh::%{_g}%::y} to y coordinate of {_s}
+			set {-awr::sh::%{_g}%::z} to z coordinate of {_s}
+	loop ...{_w}.getNearbyEntities({_c}, 70, 50, 70):
+		set {_e} to loop-value
+		if {_e}.getType().name() is "ITEM_DISPLAY":
+			if {_e}.getScoreboardTags().contains("bliss_awr") is not true:
+				set {_it} to {_e}.getItemStack()
+				if {_it}.getType().isAir() is not true:
+					set {_gn} to "%getGem({_it})%" in lowercase
+					if {-awr::gems::*} contains {_gn}:
+						if {-awr::sh::%{_gn}%::x} is not set:
+							set {_el} to {_e}.getLocation()
+							set {-awr::sh::%{_gn}%::x} to x coordinate of {_el}
+							set {-awr::sh::%{_gn}%::y} to y coordinate of {_el}
+							set {-awr::sh::%{_gn}%::z} to z coordinate of {_el}
+							set {-awr::shItem::%{_gn}%} to {_it}.clone()
+	loop ...{_w}.getNearbyEntities({_c}, 70, 50, 70):
+		set {_e} to loop-value
+		if {_e}.getType().name() is "ITEM_DISPLAY" or "TEXT_DISPLAY" or "BLOCK_DISPLAY":
+			set {_tags} to "%{_e}.getScoreboardTags()%" in lowercase
+			if {_tags} contains "shrine":
+				loop {-awr::gems::*}:
+					set {_g} to loop-value-2
+					if {-awr::sh::%{_g}%::x} is not set:
+						if {_tags} contains {_g}:
+							set {_el} to {_e}.getLocation()
+							set {-awr::sh::%{_g}%::x} to x coordinate of {_el}
+							set {-awr::sh::%{_g}%::y} to y coordinate of {_el}
+							set {-awr::sh::%{_g}%::z} to z coordinate of {_el}
+	set {_i} to 0
+	loop {-awr::gems::*}:
+		set {_g} to loop-value
+		if {-awr::sh::%{_g}%::x} is not set:
+			set {_a} to ({_i} * 45) + 22.5
+			set {-awr::sh::%{_g}%::x} to {-awr::cx} + (15 * cos({_a}))
+			set {-awr::sh::%{_g}%::y} to {-awr::cy} - 2
+			set {-awr::sh::%{_g}%::z} to {-awr::cz} + (15 * sin({_a}))
+		add 1 to {_i}
+
+function awrStart(p: player, item: object, from: location):
+	if {-awr::active} is true:
+		stop
+	set {_c} to awrCenter()
+	if {_c} is not set:
+		stop
+	set {-awr::active} to true
+	set {-awr::t} to -1
+	set {-awr::p} to {_p}
+	set {-awr::u} to "%uuid of {_p}%"
+	set {-awr::item} to {_item}.clone()
+	set {-awr::w} to world of {_c}
+	set {-awr::cx} to x coordinate of {_c}
+	set {-awr::cy} to y coordinate of {_c}
+	set {-awr::cz} to z coordinate of {_c}
+	set {-awr::fx} to x coordinate of {_from}
+	set {-awr::fy} to y coordinate of {_from}
+	set {-awr::fz} to z coordinate of {_from}
+	awrFindShrines()
+	set {_d} to {-awr::w}.spawnEntity({_from}, AWREntityType.ITEM_DISPLAY)
+	{_d}.setItemStack({-awr::item})
+	{_d}.setBillboard(AWRBillboard.VERTICAL)
+	{_d}.setBrightness(new AWRBrightness(15, 15))
+	{_d}.setTeleportDuration(1)
+	{_d}.setPersistent(false)
+	{_d}.addScoreboardTag("bliss_awr")
+	set {-awr::disp} to {_d}
+	awrScale(0.7)
+
+function awrScale(s: number):
+	set {_d} to {-awr::disp}
+	if {_d} is not set:
+		stop
+	{_d}.setTransformation(new AWRTransformation(new AWRVec3(0, 0, 0), new AWRQuat(), new AWRVec3({_s}, {_s}, {_s}), new AWRQuat()))
+
+function awrStop(give: boolean):
+	set {_d} to {-awr::disp}
+	if {_d} is set:
+		{_d}.remove()
+	awrOrbitClear()
+	if {_give} is true:
+		set {_p} to {-awr::p}
+		if {_p} is online:
+			{_p}.getInventory().addItem({-awr::item})
+	delete {-awr::*}
+
+function awrBurst(d: object, n: number, r: number, sp: number):
+	set {_w} to {-awr::w}
+	loop {_n} times:
+		set {_u} to (awrRand() * 2) - 1
+		set {_a} to awrRand() * 360
+		set {_q} to sqrt(1 - ({_u} * {_u}))
+		set {_rr} to {_r} * awrRand()
+		awrDust({_w}, {-awr::cx} + ({_rr} * {_q} * cos({_a})), {-awr::cy} + ({_rr} * {_u}), {-awr::cz} + ({_rr} * {_q} * sin({_a})), {_d})
+	awrP0({_w}, Particle.END_ROD, {-awr::cx}, {-awr::cy}, {-awr::cz}, floor({_n} / 2), 0, 0, 0, {_sp})
+
+function awrShell(d: object, n: number, r: number, cx: number, cy: number, cz: number):
+	set {_w} to {-awr::w}
+	loop {_n} times:
+		set {_u} to (awrRand() * 2) - 1
+		set {_a} to awrRand() * 360
+		set {_q} to sqrt(1 - ({_u} * {_u}))
+		awrDust({_w}, {_cx} + ({_r} * {_q} * cos({_a})), {_cy} + ({_r} * {_u}), {_cz} + ({_r} * {_q} * sin({_a})), {_d})
+
+function awrRing(d: object, n: number, r: number, cx: number, cy: number, cz: number, tilt: number, spin: number):
+	set {_w} to {-awr::w}
+	loop integers from 0 to ({_n} - 1):
+		set {_th} to (360 * loop-value) / {_n}
+		set {_lx} to {_r} * cos({_th})
+		set {_lz} to {_r} * sin({_th})
+		set {_ly} to {_lz} * sin({_tilt})
+		set {_lz} to {_lz} * cos({_tilt})
+		set {_rx} to ({_lx} * cos({_spin})) - ({_lz} * sin({_spin}))
+		set {_rz} to ({_lx} * sin({_spin})) + ({_lz} * cos({_spin}))
+		awrDust({_w}, {_cx} + {_rx}, {_cy} + {_ly}, {_cz} + {_rz}, {_d})
+
+function awrOrbitClear():
+	loop {-awr::od::*}:
+		set {_e} to loop-value
+		{_e}.remove()
+	delete {-awr::od::*}
+
+function awrBeam(g: text, prog: number):
+	set {_w} to {-awr::w}
+	set {_ox} to {-awr::op::%{_g}%::x}
+	set {_oy} to {-awr::op::%{_g}%::y}
+	set {_oz} to {-awr::op::%{_g}%::z}
+	set {_dx} to {-awr::sh::%{_g}%::x} - {_ox}
+	set {_dy} to {-awr::sh::%{_g}%::y} - {_oy}
+	set {_dz} to {-awr::sh::%{_g}%::z} - {_oz}
+	set {_len} to sqrt(({_dx} * {_dx}) + ({_dy} * {_dy}) + ({_dz} * {_dz}))
+	if {_len} < 0.1:
+		stop
+	set {_n} to max(2, floor({_len} * 2.6 * {_prog}))
+	set {_d} to {-awr::dust::%{_g}%}
+	loop integers from 0 to {_n}:
+		set {_f} to (loop-value / {_n}) * {_prog}
+		awrP({_w}, Particle.DUST, {_ox} + ({_dx} * {_f}), {_oy} + ({_dy} * {_f}), {_oz} + ({_dz} * {_f}), 2, 0.06, 0.06, 0.06, 0, {_d})
+	if {_prog} < 1:
+		awrP({_w}, Particle.DUST, {_ox} + ({_dx} * {_prog}), {_oy} + ({_dy} * {_prog}), {_oz} + ({_dz} * {_prog}), 5, 0.12, 0.12, 0.12, 0, {-awr::dustBig::%{_g}%})
+	if awrRand() < 0.4:
+		set {_f} to awrRand() * {_prog}
+		awrP0({_w}, Particle.END_ROD, {_ox} + ({_dx} * {_f}), {_oy} + ({_dy} * {_f}), {_oz} + ({_dz} * {_f}), 1, 0.05, 0.05, 0.05, 0.005)
+
+function awrSwirl(g: text, age: number):
+	set {_sx} to {-awr::sh::%{_g}%::x}
+	set {_sy} to {-awr::sh::%{_g}%::y}
+	set {_sz} to {-awr::sh::%{_g}%::z}
+	set {_r} to 0.9 + (min(1, {_age} / 6) * 0.5)
+	loop integers from 0 to 2:
+		awrRing({-awr::dustBig::%{_g}%}, 22, {_r} + (loop-value * 0.15), {_sx}, {_sy}, {_sz}, 62 + (loop-value * 22), ({_age} * 26) + (loop-value * 120))
+	awrP0({-awr::w}, Particle.END_ROD, {_sx}, {_sy}, {_sz}, 2, 0.6, 0.6, 0.6, 0.02)
+
+on PlayerDropItemEvent with priority monitor:
+	if event.isCancelled() is true:
+		stop
+	if {-awr::active} is true:
+		stop
+	set {_p} to event.getPlayer()
+	set {_w} to AWWorld()
+	if {_w} is not set:
+		stop
+	if {_p}.getWorld() is not {_w}:
+		stop
+	set {_drop} to event.getItemDrop()
+	set {_is} to {_drop}.getItemStack()
+	if awrIsDormant({_is}) is not true:
+		stop
+	set {_c} to awrCenter()
+	if {_c} is not set:
+		stop
+	if {_p}.getLocation().distance({_c}) > {@triggerRadius}:
+		stop
+	set {_one} to {_is}.clone()
+	{_one}.setAmount(1)
+	set {_from} to {_drop}.getLocation()
+	if {_is}.getAmount() > 1:
+		{_is}.setAmount({_is}.getAmount() - 1)
+		{_drop}.setItemStack({_is})
+	else:
+		{_drop}.remove()
+	awrStart({_p}, {_one}, {_from})
+
+every tick:
+	if {-awr::active} is true:
+		awrTick()
+
+function awrTick():
+	set {_t} to {-awr::t} + 1
+	set {-awr::t} to {_t}
+	set {_w} to {-awr::w}
+	set {_cx} to {-awr::cx}
+	set {_cy} to {-awr::cy}
+	set {_cz} to {-awr::cz}
+	set {_d} to {-awr::disp}
+	if {_d} is not set:
+		awrStop(true)
+		stop
+	if {_d}.isValid() is not true:
+		awrStop(true)
+		stop
+	if {_t} is 0:
+		awrSound("minecraft:block.beacon.activate", 2, 0.7)
+		awrSound("froggers:ritual.riser_start", 1.6, 1)
+		awrSound("minecraft:block.amethyst_block.resonate", 2, 0.6)
+	if {_t} <= 54:
+		set {_e} to awrEase({_t} / 54)
+		set {_gx} to {-awr::fx} + (({_cx} - {-awr::fx}) * {_e})
+		set {_gy} to {-awr::fy} + (({_cy} - {-awr::fy}) * {_e}) + (1.5 * sin({_e} * 180))
+		set {_gz} to {-awr::fz} + (({_cz} - {-awr::fz}) * {_e})
+		{_d}.teleport(location({_gx}, {_gy}, {_gz}, {_w}))
+		awrScale(0.7 + (0.5 * {_e}))
+		awrP0({_w}, Particle.END_ROD, {_gx}, {_gy} - 0.3, {_gz}, 2, 0.12, 0.12, 0.12, 0.01)
+		awrP({_w}, Particle.DUST, {_gx}, {_gy} - 0.4, {_gz}, 3, 0.15, 0.2, 0.15, 0, {-awr::gold})
+		if mod({_t}, 4) is 0:
+			awrP0({_w}, Particle.WAX_ON, {_gx}, {_gy}, {_gz}, 2, 0.4, 0.4, 0.4, 0)
+	else if {_t} < 630:
+		set {_bob} to 0.12 * sin({_t} * 6)
+		{_d}.teleport(location({_cx}, {_cy} + {_bob}, {_cz}, {_w}))
+	if {_t} is 56:
+		awrBurst({-awr::whiteBig}, 120, 3.0, 0.45)
+		awrSound("froggers:ritual.big_impact_3", 2, 1)
+		awrSound("froggers:ritual.gemambient1", 1.8, 1)
+	if {_t} >= 58:
+		if {_t} <= 64:
+			awrShell({-awr::gold}, 90, 0.6 + ((({_t} - 58) / 6) * 2.2), {_cx}, {_cy}, {_cz})
+	if {_t} >= 64:
+		if {_t} <= 300:
+			if mod({_t}, 2) is 0:
+				set {_br} to 2.8 + (0.12 * sin({_t} * 9))
+				if {_t} > 200:
+					set {_br} to 2.2 + (0.12 * sin({_t} * 9))
+				awrShell({-awr::gold}, 70, {_br}, {_cx}, {_cy}, {_cz})
+			if mod({_t}, 3) is 0:
+				set {_a} to awrRand() * 360
+				set {_r} to 1.0 + (awrRand() * 2.5)
+				awrP({_w}, Particle.FALLING_DUST, {_cx} + ({_r} * cos({_a})), {_cy} - 1.5, {_cz} + ({_r} * sin({_a})), 2, 0.3, 0.1, 0.3, 0, {-awr::goldBlock})
+	if {_t} >= 100:
+		if {_t} <= 316:
+			awrRing({-awr::white}, 40, 1.7, {_cx}, {_cy}, {_cz}, 18, {_t} * 3)
+			set {_k} to 0
+			loop {-awr::gems::*}:
+				set {_g} to loop-value
+				set {_a} to ({_k} * 45) + ({_t} * 3)
+				set {_ox} to 1.7 * cos({_a})
+				set {_oz} to 1.7 * sin({_a})
+				set {_oy} to {_oz} * sin(18)
+				set {_oz} to {_oz} * cos(18)
+				set {_rx} to ({_ox} * cos({_t} * 3)) - ({_oz} * sin({_t} * 3))
+				set {_rz} to ({_ox} * sin({_t} * 3)) + ({_oz} * cos({_t} * 3))
+				set {-awr::op::%{_g}%::x} to {_cx} + {_rx}
+				set {-awr::op::%{_g}%::y} to {_cy} + {_oy}
+				set {-awr::op::%{_g}%::z} to {_cz} + {_rz}
+				if {_t} is 130:
+					if {-awr::shItem::%{_g}%} is set:
+						set {_od} to {_w}.spawnEntity(location({_cx} + {_rx}, {_cy} + {_oy}, {_cz} + {_rz}, {_w}), AWREntityType.ITEM_DISPLAY)
+						{_od}.setItemStack({-awr::shItem::%{_g}%})
+						{_od}.setBillboard(AWRBillboard.CENTER)
+						{_od}.setBrightness(new AWRBrightness(15, 15))
+						{_od}.setTeleportDuration(1)
+						{_od}.setPersistent(false)
+						{_od}.addScoreboardTag("bliss_awr")
+						{_od}.setTransformation(new AWRTransformation(new AWRVec3(0, 0, 0), new AWRQuat(), new AWRVec3(0.32, 0.32, 0.32), new AWRQuat()))
+						set {-awr::od::%{_g}%} to {_od}
+					awrP({_w}, Particle.DUST, {_cx} + {_rx}, {_cy} + {_oy}, {_cz} + {_rz}, 8, 0.15, 0.15, 0.15, 0, {-awr::dustBig::%{_g}%})
+				set {_od} to {-awr::od::%{_g}%}
+				if {_od} is set:
+					{_od}.teleport(location({_cx} + {_rx}, {_cy} + {_oy}, {_cz} + {_rz}, {_w}))
+				else if {_t} >= 130:
+					awrP({_w}, Particle.DUST, {_cx} + {_rx}, {_cy} + {_oy}, {_cz} + {_rz}, 3, 0.05, 0.05, 0.05, 0, {-awr::dustBig::%{_g}%})
+				add 1 to {_k}
+	if {_t} is 130:
+		awrSound("minecraft:block.amethyst_cluster.place", 1.6, 1.2)
+		awrSound("minecraft:block.beacon.power_select", 1.2, 1.5)
+	if {_t} >= 206:
+		if {_t} <= 300:
+			set {_k} to 0
+			loop {-awr::gems::*}:
+				set {_g} to loop-value
+				set {_st} to 206 + ({_k} * 4)
+				set {_en} to 256 + ({_k} * 5)
+				if {_t} >= {_st}:
+					if {_t} < {_en}:
+						awrBeam({_g}, min(1, ({_t} - {_st}) / 10))
+					if {_t} is {_st}:
+						awrSound("froggers:ritual.electric_impact_small", 1.2, 0.8 + ({_k} * 0.08))
+					if {_t} >= {_en}:
+						if {_t} <= {_en} + 18:
+							awrSwirl({_g}, {_t} - {_en})
+					if {_t} is {_en}:
+						awrSound("froggers:ritual.smallerimpct", 1.4, 0.9 + ({_k} * 0.06))
+						awrSound("minecraft:block.respawn_anchor.charge", 1, 1.2 + ({_k} * 0.05))
+				add 1 to {_k}
+	if {_t} is 70:
+		awrSound("froggers:ritual.gemambient2", 1.6, 1)
+		awrSound("froggers:ritual.cage.ambient", 1.4, 1)
+	if {_t} is 196:
+		awrSound("froggers:ritual.impact_resonance", 2, 1)
+	if {_t} >= 196:
+		if {_t} <= 202:
+			awrShell({-awr::goldBig}, 80, 2.0 + ((({_t} - 196) / 6) * 4), {_cx}, {_cy}, {_cz})
+	if {_t} is 300:
+		awrSound("froggers:ritual.explosion_2", 2, 1)
+		awrBurst({-awr::goldBig}, 140, 4.0, 0.3)
+	if {_t} is 312:
+		loop {-awr::gems::*}:
+			awrP({-awr::w}, Particle.DUST, {-awr::op::%loop-value%::x}, {-awr::op::%loop-value%::y}, {-awr::op::%loop-value%::z}, 12, 0.2, 0.2, 0.2, 0, {-awr::dustBig::%loop-value%})
+		awrOrbitClear()
+		awrBurst({-awr::whiteBig}, 160, 5.0, 0.6)
+		awrSound("froggers:ritual.gem.gem_explosion", 2, 1)
+	if {_t} >= 316:
+		if {_t} <= 392:
+			set {_k} to 0
+			loop {-awr::gems::*}:
+				set {_g} to loop-value
+				loop 2 times:
+					set {_base} to ({_k} * 45) + ({_t} * (9 + loop-value-2)) + (loop-value-2 * 160)
+					set {_r} to 2.2 + (1.3 * sin(({_t} * 7) + ({_k} * 40) + (loop-value-2 * 90)))
+					set {_yy} to {_cy} + (1.6 * sin(({_t} * 5) + ({_k} * 45)))
+					loop integers from 0 to 7:
+						set {_a} to {_base} - (loop-value-3 * 5)
+						awrDust({_w}, {_cx} + ({_r} * cos({_a})), {_yy} + (loop-value-3 * 0.03), {_cz} + ({_r} * sin({_a})), {-awr::dust::%{_g}%})
+				add 1 to {_k}
+			if mod({_t}, 2) is 0:
+				awrP0({_w}, Particle.END_ROD, {_cx}, {_cy}, {_cz}, 3, 1.8, 1.4, 1.8, 0.02)
+			if mod({_t} - 316, 20) is 0:
+				awrSound("minecraft:entity.warden.heartbeat", 2, 1)
+				awrSound("froggers:heartbeat", 1.4, 1)
+	if {_t} is 394:
+		awrBurst({-awr::whiteBig}, 180, 6.0, 0.7)
+		awrSound("froggers:ritual.explosion.peak", 2, 1)
+	if {_t} >= 396:
+		if {_t} <= 480:
+			loop 45 times:
+				set {_a} to awrRand() * 360
+				set {_r} to 1 + (awrRand() * 9)
+				set {_sw} to {_a} + ({_t} * 6) + (120 / {_r})
+				awrDust({_w}, {_cx} + ({_r} * cos({_sw})), {_cy} - 3 + (awrRand() * 7), {_cz} + ({_r} * sin({_sw})), {-awr::gold})
+			awrP({_w}, Particle.DUST, {_cx}, {_cy}, {_cz}, 6, 0.8, 0.8, 0.8, 0, {-awr::goldBig})
+			if mod({_t}, 2) is 0:
+				awrP0({_w}, Particle.WAX_ON, {_cx}, {_cy}, {_cz}, 6, 5, 3, 5, 0)
+	if {_t} is 455:
+		awrSound("froggers:ritual.heavy_implosion", 2, 1)
+	if {_t} >= 455:
+		if {_t} <= 462:
+			awrShell({-awr::goldDark}, 120, 7 - ((({_t} - 455) / 7) * 6.5), {_cx}, {_cy}, {_cz})
+	if {_t} is 480:
+		awrBurst({-awr::whiteBig}, 200, 7.0, 0.8)
+		awrBurst({-awr::cream}, 60, 3.0, 0.2)
+		awrSound("froggers:ritual.gem.gem_explosion", 2, 0.9)
+		awrSound("froggers:ritual.explosion.peak", 2, 1.1)
+		{_d}.setItemStack(awrAwakenedFrom({-awr::item}))
+	if {_t} >= 482:
+		if {_t} <= 570:
+			awrP({_w}, Particle.FALLING_DUST, {_cx}, {_cy} + 6, {_cz}, 8, 10, 1.5, 10, 0, {-awr::goldBlock})
+			awrP({_w}, Particle.DUST, {_cx}, {_cy} - 2, {_cz}, 6, 7, 3, 7, 0, {-awr::gold})
+			if mod({_t}, 3) is 0:
+				awrP0({_w}, Particle.WAX_ON, {_cx}, {_cy}, {_cz}, 4, 6, 3, 6, 0)
+			awrShell({-awr::gold}, 20, 1.0, {_cx}, {_cy}, {_cz})
+	if {_t} >= 570:
+		if {_t} < 630:
+			awrRing({-awr::white}, 32, 1.3, {_cx}, {_cy}, {_cz}, 70, {_t} * 4)
+			if mod({_t}, 4) is 0:
+				awrP0({_w}, Particle.END_ROD, {_cx}, {_cy}, {_cz}, 1, 0.6, 0.6, 0.6, 0.01)
+	if {_t} is 600:
+		awrSound("froggers:ritual.gemambient1", 1.6, 1.2)
+	if {_t} >= 630:
+		set {_p} to {-awr::p}
+		if {_p} is not online:
+			delete {_p}
+			loop all players:
+				if "%uuid of loop-player%" is {-awr::u}:
+					set {_p} to loop-player
+		if {_p} is set:
+			set {_eye} to {_p}.getEyeLocation()
+			set {_dir} to {_eye}.getDirection()
+			set {_tx} to (x coordinate of {_eye}) + ({_dir}.getX() * 1.2)
+			set {_ty} to (y coordinate of {_eye}) + ({_dir}.getY() * 1.2)
+			set {_tz} to (z coordinate of {_eye}) + ({_dir}.getZ() * 1.2)
+		else:
+			set {_tx} to {_cx}
+			set {_ty} to {_cy} - 6
+			set {_tz} to {_cz}
+		if {_t} < 646:
+			set {_e} to awrEase(({_t} - 630) / 16)
+			set {_gx} to {_cx} + (({_tx} - {_cx}) * {_e})
+			set {_gy} to {_cy} + (({_ty} - {_cy}) * {_e})
+			set {_gz} to {_cz} + (({_tz} - {_cz}) * {_e})
+			{_d}.teleport(location({_gx}, {_gy}, {_gz}, {_w}))
+			awrScale(1.2 + (0.4 * {_e}))
+			awrP0({_w}, Particle.END_ROD, {_gx}, {_gy}, {_gz}, 2, 0.1, 0.1, 0.1, 0.01)
+			awrP({_w}, Particle.DUST, {_gx}, {_gy}, {_gz}, 3, 0.15, 0.15, 0.15, 0, {-awr::gold})
+		else:
+			awrP({_w}, Particle.DUST, {_tx}, {_ty}, {_tz}, 40, 0.7, 0.7, 0.7, 0, {-awr::goldBig})
+			awrP({_w}, Particle.DUST, {_tx}, {_ty}, {_tz}, 25, 0.9, 0.9, 0.9, 0, {-awr::cream})
+			awrP0({_w}, Particle.END_ROD, {_tx}, {_ty}, {_tz}, 25, 0.2, 0.2, 0.2, 0.25)
+			awrSound("froggers:ritual.gem.gem_explosion", 1.4, 1.3)
+			awrSound("minecraft:entity.player.levelup", 1.2, 1)
+			set {_reward} to awrAwakenedFrom({-awr::item})
+			if {_p} is set:
+				if {bcfg::awakening::rewardCommand} is set:
+					set {_cmd} to {bcfg::awakening::rewardCommand}
+					replace all "%%player%%" with {_p}.getName() in {_cmd}
+					execute console command {_cmd}
+				else:
+					set {_left} to {_p}.getInventory().addItem({_reward})
+					if {_left}.isEmpty() is not true:
+						{_w}.dropItem({_p}.getLocation(), {_reward})
+			else:
+				{_w}.dropItem(location({_cx}, {_cy} - 6, {_cz}, {_w}), {_reward})
+			{_d}.remove()
+			delete {-awr::*}
+
+command /awakeningritual [<text>] [<text>]:
+	aliases: /awr
+	permission: op
+	trigger:
+		set {_a} to (arg-1 ? "") in lowercase
+		if {_a} is "center":
+			set {bcfg::awakening::ritualCenter} to location of player
+			send "&aRitual center set here. The gem will hover where you're standing." to player
+		else if {_a} is "shrine":
+			set {_g} to (arg-2 ? "") in lowercase
+			if {-awr::gems::*} does not contain {_g}:
+				send "&cUsage: /awr shrine <%join {-awr::gems::*} with "|"%>" to player
+				stop
+			set {_tb} to target block of player
+			if {_tb} is set:
+				set {bcfg::awakening::shrine::%{_g}%} to location of {_tb}
+			else:
+				set {bcfg::awakening::shrine::%{_g}%} to location of player
+			send "&a%{_g}% shrine point saved." to player
+		else if {_a} is "test":
+			set {_one} to player's tool
+			if awrIsDormant(player's tool) is not true:
+				send "&cHold a (Dormant) Gold Gem with all 8 gems harvested into it." to player
+				stop
+			set {_one} to (player's tool).clone()
+			{_one}.setAmount(1)
+			remove 1 of player's tool from player's inventory
+			awrStart(player, {_one}, player.getEyeLocation())
+		else if {_a} is "stop":
+			if {-awr::active} is true:
+				awrStop(true)
+				send "&eRitual stopped. The gem was given back." to player
+		else if {_a} is "reset":
+			delete {bcfg::awakening::ritualCenter}
+			delete {bcfg::awakening::shrine::*}
+			send "&eRitual center and shrine points reset to default." to player
+		else:
+			send "&6/awr center &7- stand where the gem should hover" to player
+			send "&6/awr shrine <gem> &7- look at a gem shrine to save its beam point" to player
+			send "&6/awr test &7- run the ritual with the gem in your hand" to player
+			send "&6/awr stop &7| &6/awr reset" to player
+
+on tab complete of "/awakeningritual" and "/awr":
+	set tab completions for position 1 to "center", "shrine", "test", "stop" and "reset"
+	if tab arg-1 is "shrine":
+		set tab completions for position 2 to "strength", "speed", "life", "wealth", "fire", "flux", "astra" and "puff"
+
+on unload:
+	if {-awr::active} is true:
+		awrStop(true)

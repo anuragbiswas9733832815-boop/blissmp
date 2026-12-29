@@ -1,0 +1,2196 @@
+import:
+	java.lang.System
+	org.bukkit.event.player.PlayerAnimationEvent
+	org.bukkit.event.player.PlayerInputEvent
+	org.bukkit.Particle
+	org.bukkit.Particle$Trail
+	org.bukkit.Color as BColor
+	org.bukkit.Bukkit
+
+function mythicIsGem(i: item, gem: text) :: boolean:
+	if {_gem} is "auratus":
+		return isAuratusGem({_i})
+
+	if {_i} is air:
+		return false
+
+	set {_name} to name of {_i}
+	if {_name} is not set:
+		return false
+
+	if {_gem} is "heretic":
+		return isHereticGem({_i})
+	return false
+
+function isHereticGem(i: item) :: boolean:
+	if {_i} is air:
+		return false
+	set {_name} to name of {_i}
+	if {_name} is not set:
+		return false
+	if {_name} contains "ʜᴇʀᴇᴛɪᴄ":
+		return true
+	set {_plainName} to uncolored {_name}
+	if {_plainName} contains "ʜᴇʀᴇᴛɪᴄ":
+		return true
+	return false
+
+function mythicGemType(i: item) :: text:
+	if mythicIsGem({_i}, "heretic") is true:
+		return "heretic"
+	if mythicIsGem({_i}, "auratus") is true:
+		return "auratus"
+	return "none"
+
+function isAuratusGem(i: item) :: boolean:
+	if {_i} is air:
+		return false
+
+	set {_name} to name of {_i}
+	if {_name} is not set:
+		return false
+
+	if {_name} contains "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜѕ &x&F&F&D&7&7&3ɢᴇᴍ":
+		return true
+	if {_name} contains "&x&F&A&F&9&C&6&lᴀᴜʀᴀᴛᴜꜱ &x&F&F&D&7&7&3ɢᴇᴍ":
+		return true
+
+	set {_plainName} to uncolored {_name}
+	if {_plainName} contains "ᴀᴜʀᴀᴛᴜѕ ɢᴇᴍ":
+		return true
+	if {_plainName} contains "ᴀᴜʀᴀᴛᴜꜱ ɢᴇᴍ":
+		return true
+	return false
+
+
+on load:
+	AurCfg("slam-min-fall", 6.5)
+	AurCfg("slam-dmg-min", 2)
+	AurCfg("slam-dmg-max", 2.5)
+	AurCfg("slam-radius-min", 6)
+	AurCfg("slam-radius-max", 8)
+	AurCfg("slam-kb", 1.4)
+	AurCfg("slam-kb-up", 0.4)
+	AurCfg("slam-sneak-window", 400)
+	AurCfg("slam-arm-time", 8)
+	AurCfg("slam-windcharge-lock", 10)
+	AurCfg("slam-hop-window-ms", 1000)
+	AurCfg("slam-hop-buffer-ms", 500)
+	AurCfg("slam-hop-fwd", 0.4)
+	AurCfg("slam-hop-lift", 1.7)
+	AurCfg("slam-hop-radius", 4)
+	AurCfg("slam-hop-keep", 1)
+	AurCfg("slam-hop-max", 6)
+	AurCfg("parry-boost-back", 1)
+	AurCfg("parry-boost-up", 1.7)
+	AurCfg("en-slam", true)
+	AurCfg("en-chain", true)
+	AurCfg("en-double", true)
+	AurCfg("en-leash", true)
+	AurCfg("en-flagpole", true)
+	AurCfg("en-parry", true)
+	AurCfg("flag-land-first", true)
+	AurCfg("en-hop", true)
+	AurCfg("slam-refund-chains", false)
+	AurCfg("parry-boost-aim", true)
+	AurCfg("parry-boost-speed", 2.4)
+	AurCfg("parry-boost-minup", 0.9)
+	AurCfg("slam-hop-speed", 2.4)
+	AurCfg("slam-hop-minup", 1.1)
+	AurCfg("parry-reflect", true)
+	AurCfg("parry-grace", 500)
+	AurCfg("parry-kb", 1.2)
+	AurCfg("parry-refund-chains", true)
+	AurCfg("parry-wind-push", 1.45)
+	AurCfg("parry-wind-max", 3.77)
+	AurCfg("parry-wind-dist", 2.0)
+	AurCfg("chain-speed-start", 1.35)
+	AurCfg("chain-speed-max", 2.48)
+	AurCfg("chain-speed-ramp", 0.2)
+	AurCfg("chain-pierce-ticks", 40)
+	AurCfg("chain-reel-delay", 4)
+	AurCfg("chain-pull-start", 0.12)
+	AurCfg("chain-pull-ramp", 0.1)
+	AurCfg("chain-pull-max", 0.57)
+	AurCfg("chain-return-speed", 5.25)
+	AurCfg("chain-return-ramp", 0.15)
+	AurCfg("chain-hold-sneak", 270)
+	AurCfg("chain-near", 7.7)
+	if {bcfg::auratus::slam-sneak-window} is 100 or 250:
+		set {bcfg::auratus::slam-sneak-window} to 400
+	if {bcfg::auratus::slam-hop-window-ms} is 350 or 600:
+		set {bcfg::auratus::slam-hop-window-ms} to 1000
+	if {bcfg::auratus::slam-hop-buffer-ms} is 200 or 300:
+		set {bcfg::auratus::slam-hop-buffer-ms} to 500
+
+function AurCfg(k: text, v: object):
+	if {bcfg::auratus::%{_k}%} is not set:
+		set {bcfg::auratus::%{_k}%} to {_v}
+
+function isAuratus(i: item) :: boolean:
+	if {_i} is a command block:
+		if custom model data of {_i} is 1:
+			return true
+	if {_i} is a repeating command block:
+		if custom model data of {_i} is 101:
+			return true
+	return false
+
+function holdsAuratus(p: player) :: boolean:
+	if MGIs({_p}, "auratus") is true:
+		return true
+	if isAuratus({_p}'s tool) is true:
+		return true
+	if isAuratus({_p}'s offhand tool) is true:
+		return true
+	return false
+
+function auratusReady(p: player) :: boolean:
+	if isAuratus({_p}'s tool) is false:
+		return false
+	if isMythicDisabled({_p}) is true:
+		return false
+	return true
+
+function AuratusParrySound(p: player, kind: text):
+	if {_kind} is "melee":
+		play sound "haul_gem_parry" with volume 1.5 and pitch 1 at {_p}
+		play sound "entity.zombie.attack_iron_door" with volume 1.5 and pitch 1.5 at {_p}
+	else if {_kind} is "projectile":
+		play sound "block.chain.step" with volume 0.67 and pitch 0.1 at {_p}
+	else if {_kind} is "perfect":
+		play sound "block.amethyst_cluster.break" with volume 1.35 and pitch 1.5 at {_p}
+		play sound "block.amethyst_block.chime" with volume 1.0 and pitch 2.0 at {_p}
+	else if {_kind} is "cast":
+		play sound "block.amethyst_block.place" with volume 2.0 and pitch 2.0 at {_p}
+		play sound "block.amethyst_block.chime" with volume 2.0 and pitch 0.5 at {_p}
+		play sound "haul_gem_push" with volume 1.5 and pitch 1 at {_p}
+	else if {_kind} is "expire":
+		play sound "block.amethyst_cluster.break" with volume 2 and pitch 2 at {_p}
+		play sound "block.amethyst_cluster.break" with volume 2 and pitch 2 at {_p}
+	else if {_kind} is "wind":
+		play sound "haul_gem_parry" with volume 1.5 and pitch 1 at {_p}
+		play sound "entity.zombie.attack_iron_door" with volume 1.5 and pitch 1.5 at {_p}
+
+function AuratusDisplay(loc: location, cmd: number, scale: number) :: entity:
+	spawn an item display at {_loc}
+	set {_e} to last spawned item display
+	set the item of {_e} to command block with custom model data {_cmd}
+	set billboard of {_e} to fixed
+	set display scale of {_e} to vector({_scale}, {_scale}, {_scale})
+	set teleport duration of {_e} to 1 tick
+	set block light override of {_e} to 15
+	set sky light override of {_e} to 15
+	add "blissauratus" to scoreboard tags of {_e}
+	return {_e}
+
+
+function AuratusHookDisplay(loc: location) :: entity:
+	set {_e} to AuratusDisplay({_loc}, 2, 1.4)
+	return {_e}
+
+function AuratusRopeSegment(loc: location) :: entity:
+	set {_e} to AuratusDisplay({_loc}, 3, 1.3)
+	set teleport duration of {_e} to 2 ticks
+	add "aurrope" to scoreboard tags of {_e}
+	return {_e}
+
+function AuratusRopeStyle(p: player) :: text:
+	set {_s} to {AuratusChainStyle::%uuid of {_p}%}
+	if {_s} is not set:
+		set {_s} to {bcfg::auratus::chain-style}
+	if {_s} is not set:
+		return "prog4"
+	return "%{_s}%"
+
+on load:
+	loop all entities:
+		if scoreboard tags of loop-entity contains "blissauratus":
+			loop-entity.remove()
+		else if scoreboard tags of loop-entity contains "pedge":
+			loop-entity.remove()
+	set {-aur::pal::1} to "255 236 90"
+	set {-aur::pal::2} to "255 228 70"
+	set {-aur::pal::3} to "255 220 60"
+	set {-aur::pal::4} to "250 214 55"
+	set {-aur::pal::5} to "255 232 80"
+	set {-aur::pal::6} to "246 208 50"
+	set {-aur::pal::7} to "255 240 110"
+	set {-aur::pal::8} to "255 224 65"
+
+on left click:
+	auratusReady(player) is true
+	cancel event
+	set {-aur::lc::%player's uuid%} to System.currentTimeMillis()
+	AuratusLeftClick(player)
+
+on PlayerAnimationEvent:
+	set {_p} to event.getPlayer()
+	auratusReady({_p}) is true
+	set {_u} to "%uuid of {_p}%"
+	wait 1 tick
+	if System.currentTimeMillis() - ({-aur::rc::%{_u}%} ? 0) < 250:
+		stop
+	if System.currentTimeMillis() - ({-aur::lc::%{_u}%} ? 0) < 150:
+		stop
+	if {_p} is online:
+		set {-aur::lc::%{_u}%} to System.currentTimeMillis()
+		AuratusLeftClick({_p})
+
+on right click:
+	set {-aur::rc::%player's uuid%} to System.currentTimeMillis()
+
+on drop:
+	set {-aur::rc::%player's uuid%} to System.currentTimeMillis()
+
+function AuratusLeftClick(p: player):
+	if {bcfg::auratus::en-chain} is false:
+		stop
+	set {_u} to "%uuid of {_p}%"
+	if {-AuratusChainBusy::%{_u}%} is set:
+		if {-AuratusRetracting::%{_u}%} is true:
+			delete {-AuratusRetracting::%{_u}%}
+			AuratusRopeClear({_p})
+			delete {-AuratusChainBusy::%{_u}%}
+		else if difference between {-AuratusChainBusy::%{_u}%} and now < 8 seconds:
+			set {_combo} to false
+			if {-AuratusParry::%{_u}%} is true:
+				if {bcfg::auratus::en-leash} is not false:
+					set {_combo} to true
+					if {-AuratusLeashLock::%{_u}%} is set:
+						if System.currentTimeMillis() - {-AuratusLeashLock::%{_u}%} < 15000:
+							set {_combo} to false
+			if {_combo} is false:
+				stop
+			AuratusRopeClear({_p})
+			delete {-AuratusRetracting::%{_u}%}
+			delete {-AuratusChainBusy::%{_u}%}
+	set {_slot} to ""
+	if aurReady("AuratusChain1::%{_u}%") is true:
+		set {_slot} to "AuratusChain1"
+	else if {bcfg::auratus::en-double} is not false:
+		if aurReady("AuratusChain2::%{_u}%") is true:
+			set {_slot} to "AuratusChain2"
+	if {_slot} is "":
+		stop
+	if {-AuratusParry::%{_u}%} is true:
+		if {-AuratusLeashLock::%{_u}%} is set:
+			if System.currentTimeMillis() - {-AuratusLeashLock::%{_u}%} < 15000:
+				stop
+		if {bcfg::auratus::en-leash} is not false:
+			set {-AuratusLeashShot::%{_u}%} to true
+	set {-AuratusLastChainSlot::%{_u}%} to {_slot}
+	if {_slot} is "AuratusChain1":
+		aurUse({_p}, "AuratusChain1::%{_u}%", {bcfg::auratus::cd-AuratusChain1-1}, 10)
+	else:
+		aurUse({_p}, "AuratusChain2::%{_u}%", {bcfg::auratus::cd-AuratusChain2-1}, 10)
+	AuratusChain({_p})
+
+on right click:
+	auratusReady(player) is true
+	isAuratus(event-item) is true
+	if player is sneaking:
+		stop
+	if {bcfg::auratus::en-parry} is false:
+		stop
+	if {-AuratusParry::%player's uuid%} is true:
+		stop
+	if aurReady("AuratusParry::%player's uuid%") is false:
+		stop
+	cancel event
+	aurUse(player, "AuratusParry::%player's uuid%", {bcfg::auratus::cd-AuratusParry-1}, 20)
+	AuratusParry(player)
+
+function AuratusRope(p: player, anchor: location, ext: number):
+	set {_uuid} to "%{_p}'s uuid%"
+	set {_from} to {_p}'s location
+	if world of {_from} is not world of {_anchor}:
+		stop
+	add 0.82 to y-coordinate of {_from}
+	set {_line} to vector from {_from} to {_anchor}
+	set {_len} to vector length of {_line}
+	set {_hy} to {-AuratusRopeYaw::%{_uuid}%}
+	set {_hp} to {-AuratusRopePitch::%{_uuid}%}
+	if {_len} > 0.001:
+		set {_dir} to normalized {_line}
+		if {_hy} is not set:
+			set {_hy} to yaw of {_dir}
+		if {_hp} is not set:
+			set {_hp} to pitch of {_dir}
+
+	set {_head} to location(x coordinate of {_anchor}, y coordinate of {_anchor}, z coordinate of {_anchor}, world of {_anchor})
+	set {_hd} to {-AuratusRopeDir::%{_uuid}%}
+	if {_hd} is not set:
+		set {_hd} to {_dir}
+	if {_hd} is set:
+		set {_head} to {_head}.setDirection({_hd})
+	if {-AuratusRopeHead::%{_uuid}%} is not set:
+		set {-AuratusRopeHead::%{_uuid}%} to AuratusHookDisplay({_head})
+	teleport {-AuratusRopeHead::%{_uuid}%} to {_head}
+	AurCutWebs({_head})
+
+	if AuratusRopeStyle({_p}) is "prog5":
+		loop {-AuratusRope::%{_uuid}%::*}:
+			aurRemove(loop-value)
+		clear {-AuratusRope::%{_uuid}%::*}
+		if {_len} > 0.001:
+			AurTrail({_from}, {_anchor})
+		stop
+
+	set {_n} to 0
+	if {_len} > 0.001:
+		set {_n} to max(1, floor({_len} / 0.85))
+	if {_n} > 110:
+		set {_n} to 110
+
+	if {-AuratusRopeExpand::%{_uuid}%} is not set:
+		set {-AuratusRopeExpand::%{_uuid}%} to 0.30
+	else:
+		add 0.40 to {-AuratusRopeExpand::%{_uuid}%}
+	if {-AuratusRopeExpand::%{_uuid}%} > 1:
+		set {-AuratusRopeExpand::%{_uuid}%} to 1
+	if {-AuratusRetracting::%{_uuid}%} is true:
+		set {-AuratusRopeExpand::%{_uuid}%} to 1
+
+	loop {_n} times:
+		if {-AuratusRope::%{_uuid}%::%loop-value%} is not set:
+			set {_ns} to AuratusRopeSegment({_from})
+			if mod(loop-value, 2) is 0:
+				set left transformation rotation of {_ns} to axisAngle(90, vector(0, 0, 1))
+			set {-AuratusRope::%{_uuid}%::%loop-value%} to {_ns}
+
+	set {_have} to size of {-AuratusRope::%{_uuid}%::*}
+	while {_have} > {_n}:
+		aurRemove({-AuratusRope::%{_uuid}%::%{_have}%})
+		delete {-AuratusRope::%{_uuid}%::%{_have}%}
+		remove 1 from {_have}
+
+	if {_n} <= 0:
+		stop
+
+	set {_shown} to {_len} * {-AuratusRopeExpand::%{_uuid}%}
+	set {_tipAt} to {_from} ~ ({_dir} * {_shown})
+	loop {_n} times:
+		set {_seg} to {-AuratusRope::%{_uuid}%::%loop-value%}
+		if {_seg} is set:
+			set {_back} to min(loop-value * 0.85, {_shown})
+			set {_at} to {_tipAt} ~ ({_dir} * (0 - {_back}))
+			set {_at} to {_at}.setDirection({_dir})
+			teleport {_seg} to {_at}
+	loop 3 times:
+		set {_sp} to {_tipAt} ~ ({_dir} * (0 - (random number between 0 and {_shown})))
+		draw 1 of dust using dustOption(rgb(255, 228, 90), 0.7) at {_sp} with offset vector(0.08, 0.08, 0.08) with extra 0 with force
+
+function AuratusRopeClear(p: player):
+	set {_uuid} to "%{_p}'s uuid%"
+	loop {-AuratusRope::%{_uuid}%::*}:
+		aurRemove(loop-value)
+	clear {-AuratusRope::%{_uuid}%::*}
+	loop {-AuratusRopeBg::%{_uuid}%::*}:
+		aurRemove(loop-value)
+	clear {-AuratusRopeBg::%{_uuid}%::*}
+	aurRemove({-AuratusRopeHead::%{_uuid}%})
+	delete {-AuratusRopeHead::%{_uuid}%}
+	delete {-AuratusRopeYaw::%{_uuid}%}
+	delete {-AuratusRopePitch::%{_uuid}%}
+	delete {-AuratusRopeExpand::%{_uuid}%}
+	delete {-AuratusRopeDir::%{_uuid}%}
+
+function AurCutWebs(loc: location):
+	loop blocks in radius 3 around {_loc}:
+		if loop-block is a cobweb:
+			make 10 of dust using dustOption(rgb(235, 235, 235), 1) at (location 0.5 meters above (loop-block's location)) with offset vector(0.2, 0.2, 0.2) with extra 0 with force
+			set loop-block to air
+
+function AuratusChain(p: player):
+	set {_uuid} to "%{_p}'s uuid%"
+	set {-AuratusChainBusy::%{_uuid}%} to now
+	delete {-AuratusHopArmed::%{_uuid}%}
+	add 1 to {-AuratusLeashGen::%{_uuid}%}
+	add 1 to {-AuratusChainGen::%{_uuid}%}
+	set {_cg} to {-AuratusChainGen::%{_uuid}%}
+	delete {-AuratusLeashing::%{_uuid}%}
+	play sound "block.chain.step" with volume 0.5 and pitch 0.75 at {_p}
+	AuratusRopeClear({_p})
+	AurFlash(({_p}'s eye location) ~ ((normalized vector in direction of {_p}) * 1.2), 1)
+	draw 12 of dust using dustOption(rgb(255, 236, 90), 1.1) at ({_p}'s eye location) ~ ((normalized vector in direction of {_p}) * 1.2) with offset vector(0.25, 0.25, 0.25) with extra 0 with force
+	set {_start} to {_p}'s location
+	add 0.82 to y-coordinate of {_start}
+	set {_dir} to normalized vector in direction of {_p}
+	set {-AuratusRopeYaw::%{_uuid}%} to yaw of {_dir}
+	set {-AuratusRopePitch::%{_uuid}%} to pitch of {_dir}
+	set {-AuratusRopeDir::%{_uuid}%} to {_dir}
+	if {-AuratusLeashShot::%{_uuid}%} is true:
+		delete {-AuratusLeashShot::%{_uuid}%}
+		AuratusLeashShot({_p})
+		stop
+
+	set {_trav} to 0
+	set {_speed} to {bcfg::auratus::chain-speed-start}
+	set {_ticks} to 0
+	set {_reelAt} to 0
+	set {_nextSample} to 0.4
+	set {_hitType} to "none"
+	set {_point} to {_start}
+	set {_tip} to {_start}
+	clear {_hits::*}
+	while {_trav} < 160:
+		if {-AuratusChainGen::%{_uuid}%} is not {_cg}:
+			stop
+		if {_p} is not online:
+			exit loop
+		if isMythicDisabled({_p}) is true:
+			set {_hitType} to "none"
+			exit loop
+		if size of {_hits::*} > 0:
+			if {_ticks} >= {_reelAt}:
+				exit loop
+		add 1 to {_ticks}
+		set {_prev} to {_trav}
+		add {_speed} to {_trav}
+		if {_trav} > 160:
+			set {_trav} to 160
+		clear {_cands::*}
+		if {_ticks} <= {bcfg::auratus::chain-pierce-ticks}:
+			set {_mid} to {_start} ~ ({_dir} * (({_prev} + {_trav}) / 2))
+			loop all living entities in radius ((({_trav} - {_prev}) / 2) + 2.1) around {_mid}:
+				if loop-entity is not {_p}:
+					if loop-entity is not an armor stand:
+						set {_ok} to true
+						if loop-entity is a player:
+							if IsTrusted({_p}, loop-entity) is true:
+								set {_ok} to false
+							if loop-entity's gamemode is spectator or creative:
+								set {_ok} to false
+						if {_ok} is true:
+							add loop-entity to {_cands::*}
+		set {_s} to {_prev} + 0.2
+		while {_s} <= {_trav}:
+			set {_sl} to {_start} ~ ({_dir} * {_s})
+			if block at {_sl} is solid:
+				set {_hitType} to "block"
+				set {_point} to {_sl}
+				loop 12 times:
+					if block at {_point} is solid:
+						set {_point} to {_point} ~ ({_dir} * -0.2)
+					else:
+						exit loop
+				set {_point} to {_point} ~ ({_dir} * -0.25)
+				exit loop
+			if {_ticks} <= {bcfg::auratus::chain-pierce-ticks}:
+				if {_s} >= {_nextSample}:
+					set {_nextSample} to {_s} + 0.4
+					loop {_cands::*}:
+						if loop-value is alive:
+							if {_hits::*} does not contain loop-value:
+								set {_fl} to (location of loop-value) ~ vector(0, 0.9, 0)
+								set {_fl} to {_fl} ~ ((velocity of loop-value) * (({_s} - {_prev}) / {_speed}))
+								if distance between {_fl} and {_sl} <= 1.3:
+									if size of {_hits::*} <= 0:
+										set {_reelAt} to {_ticks} + {bcfg::auratus::chain-reel-delay}
+									add loop-value to {_hits::*}
+									set {_hl} to location of loop-value
+									add 0.9 to y-coordinate of {_hl}
+									TDamage({_p}, loop-value, {bcfg::auratus::dmg-AuratusChain-1}, "bypass")
+									set {-AuratusHitBy::%uuid of loop-value%} to "%{_uuid}%"
+									set {-AuratusHitAt::%uuid of loop-value%} to System.currentTimeMillis()
+									play sound "block.chain.hit" with volume 1 and pitch 1 at {_hl}
+									AurHitRing({_hl})
+									play sound "entity.player.hurt" with volume 0.6 and pitch 1.4 at {_hl}
+			add 0.2 to {_s}
+		set {_tip} to {_start} ~ ({_dir} * {_trav})
+		if {_hitType} is "block":
+			set {_tip} to {_point}
+		AuratusRope({_p}, {_tip}, 999)
+		play sound "block.chain.step" with volume 0.5 and pitch 0.75 at {_tip}
+		if {_hitType} is "block":
+			exit loop
+		loop {_hits::*}:
+			if loop-value is alive:
+				apply slowness 3 to loop-value for 2 ticks
+				set velocity of loop-value to vector(0, 0, 0)
+		if {_speed} < {bcfg::auratus::chain-speed-max}:
+			add {bcfg::auratus::chain-speed-ramp} to {_speed}
+			if {_speed} > {bcfg::auratus::chain-speed-max}:
+				set {_speed} to {bcfg::auratus::chain-speed-max}
+		wait 1 tick
+
+	if {_p} is not online:
+		stop
+	if size of {_hits::*} > 0:
+		while {_ticks} < {_reelAt}:
+			add 1 to {_ticks}
+			AuratusRope({_p}, {_tip}, 999)
+			loop {_hits::*}:
+				if loop-value is alive:
+					apply slowness 3 to loop-value for 2 ticks
+					set velocity of loop-value to vector(0, 0, 0)
+			wait 1 tick
+		AuratusReelIn({_p}, {_hits::*}, {_tip}, {_dir})
+	else if {_hitType} is "block":
+		if {bcfg::auratus::en-flagpole} is false:
+			AuratusRetract({_p}, {_tip})
+		else:
+			AuratusReelSelf({_p}, {_point}, {_dir})
+	else:
+		play sound "block.chain.break" with volume 0.9 and pitch 0.8 at {_p}
+		AuratusRetract({_p}, {_tip})
+
+function AuratusPullPlayerToward(pulled: player, dest: location, maxStep: number):
+	if {_pulled} is not online:
+		stop
+	set {_from} to (location of {_pulled}) ~ vector(0, 0.9, 0)
+	set {_toward} to vector from {_from} to {_dest}
+	set {_d} to vector length of {_toward}
+	if {_d} <= 0.001:
+		set velocity of {_pulled} to vector(0, 0, 0)
+		stop
+	set {_spd} to min({_maxStep}, max(0.3, {_d} * 0.45))
+	set {_toward} to normalized {_toward}
+	set {_nv} to {_toward} * {_spd}
+	set y component of {_nv} to (y component of {_nv}) + 0.08
+	set velocity of {_pulled} to ((velocity of {_pulled}) * 0.25) + ({_nv} * 0.75)
+
+function AuratusReleaseReelFall(e: entity):
+	set {_u} to "%uuid of {_e}%"
+	if {-AuratusReelFall::%{_u}%} is true:
+		if {_e} is not on ground:
+			set {-AuratusReelFallGrace::%{_u}%} to System.currentTimeMillis()
+		else:
+			delete {-AuratusReelFallGrace::%{_u}%}
+	delete {-AuratusReelFall::%{_u}%}
+
+function AuratusReelIn(p: player, targets: objects, tip: location, dir: vector):
+	set {_uuid} to "%{_p}'s uuid%"
+	set {_cg} to {-AuratusChainGen::%{_uuid}%}
+	clear {_done::*}
+	loop {_targets::*}:
+		if loop-value is a player:
+			set {-AuratusReelFall::%uuid of loop-value%} to true
+			delete {-AuratusReelFallGrace::%uuid of loop-value%}
+	set {_end} to {_tip}
+	delete {-aur::nosneak::%{_uuid}%}
+	set {_tk} to 0
+	loop 600 times:
+		if {-AuratusChainGen::%{_uuid}%} is not {_cg}:
+			loop {_targets::*}:
+				AuratusReleaseReelFall(loop-value-2)
+			stop
+		if {_p} is not online:
+			exit loop
+		if isMythicDisabled({_p}) is true:
+			play sound "block.chain.break" with volume 0.9 and pitch 0.8 at {_p}
+			exit loop
+		add 1 to {_tk}
+		set {_all} to true
+		set {_hookSet} to false
+		loop {_targets::*}:
+			set {_v} to loop-value-2
+			set {_vid} to "%uuid of {_v}%"
+			if {_v} is not alive:
+				set {_done::%{_vid}%} to true
+			else if {_done::%{_vid}%} is not set:
+				if distance between {_v} and {_p} <= 1:
+					set velocity of {_v} to vector(0, 0, 0)
+					set fall distance of {_v} to 0
+					set {_done::%{_vid}%} to true
+					AuratusReleaseReelFall({_v})
+				else:
+					set {_all} to false
+					set {_vb} to ({_v}'s location) ~ vector(0, 0.9, 0)
+					set {_pb} to ({_p}'s location) ~ vector(0, 0.9, 0)
+					set {_gap} to distance between {_vb} and {_pb}
+					if {_gap} < (({_best::%{_vid}%} ? 99999) - 0.1):
+						set {_best::%{_vid}%} to {_gap}
+						set {_stall::%{_vid}%} to 0
+					else:
+						add 1 to {_stall::%{_vid}%}
+						if {_stall::%{_vid}%} >= 6:
+							set {_done::%{_vid}%} to true
+							set {_stuck} to true
+							AuratusReleaseReelFall({_v})
+					set {_pull} to normalized vector from {_vb} to {_pb}
+					set {_spd} to min(2.05, 1.12 + ({_gap} * 0.032))
+					set {_spd} to min({_spd}, max(0.35, {_gap} * 0.5))
+					if {_v} is a player:
+						AuratusPullPlayerToward({_v}, {_pb}, 1.12)
+						play sound "block.chain.step" with volume 0.5 and pitch 0.75 at {_v}
+					else:
+						set velocity of {_v} to ((velocity of {_v}) * 0.22) + ({_pull} * ({_spd} * 0.78))
+					set fall distance of {_v} to 0
+					if {_hookSet} is false:
+						set {_end} to ({_v}'s location) ~ vector(0, 0.9, 0)
+						AuratusRope({_p}, {_end}, 999)
+						set {_hookSet} to true
+		if {_hookSet} is true:
+			play sound "block.chain.step" with volume 0.5 and pitch 0.75 at {_p}
+			if distance between {_end} and ({_p}'s location) <= {bcfg::auratus::chain-near}:
+				if {_p} is sneaking:
+					delete {-aur::nosneak::%{_uuid}%}
+				else if {-aur::nosneak::%{_uuid}%} is not set:
+					set {-aur::nosneak::%{_uuid}%} to System.currentTimeMillis()
+				else if System.currentTimeMillis() - {-aur::nosneak::%{_uuid}%} >= {bcfg::auratus::chain-hold-sneak}:
+					play sound "block.chain.break" with volume 0.9 and pitch 0.9 at {_p}
+					exit loop
+			else:
+				delete {-aur::nosneak::%{_uuid}%}
+		if {_all} is true:
+			exit loop
+		wait 1 tick
+	delete {-aur::nosneak::%{_uuid}%}
+	loop {_targets::*}:
+		AuratusReleaseReelFall(loop-value)
+	play sound "block.chain.break" with volume 0.8 and pitch 1.1 at {_p}
+	if {_stuck} is true:
+		AuratusRopeClear({_p})
+		delete {-AuratusChainBusy::%{_uuid}%}
+		stop
+	AuratusRetract({_p}, {_end})
+
+function AuratusRetract(p: player, tip: location):
+	set {_bz} to "%{_p}'s uuid%"
+	set {-AuratusRetracting::%{_bz}%} to true
+	set {_cg} to {-AuratusChainGen::%{_bz}%}
+	set {_t} to 0
+	set {_at} to {_tip}
+	loop 80 times:
+		if {-AuratusRetracting::%{_bz}%} is not true:
+			stop
+		if {-AuratusChainGen::%{_bz}%} is not {_cg}:
+			stop
+		if {_p} is not online:
+			exit loop
+		add 1 to {_t}
+		set {_step} to min(7.5, {bcfg::auratus::chain-return-speed} + (({_t} - 1) * {bcfg::auratus::chain-return-ramp}))
+		set {_hand} to ({_p}'s location) ~ vector(0, 0.82, 0)
+		set {_gap} to distance between {_at} and {_hand}
+		if {_gap} <= {_step}:
+			play sound "block.chain.break" with volume 1 and pitch 0.5 at {_p}
+			exit loop
+		set {_at} to {_at} ~ ((normalized vector from {_at} to {_hand}) * {_step})
+		AuratusRope({_p}, {_at}, 999)
+		play sound "block.chain.step" with volume 0.5 and pitch 0.75 at {_p}
+		wait 1 tick
+	delete {-AuratusRetracting::%{_bz}%}
+	AuratusRopeClear({_p})
+	delete {-AuratusChainBusy::%{_bz}%}
+
+function AuratusReelSelf(p: player, anchor: location, dir: vector):
+	set {_cg} to {-AuratusChainGen::%{_p}'s uuid%}
+	play sound "block.chain.hit" with volume 1 and pitch 1 at {_anchor}
+	play sound "block.anvil.land" with volume 0.3 and pitch 2 at {_anchor}
+	make 12 of dust using dustOption(rgb(200, 200, 210), 1.2) at {_anchor} with offset vector(0.3, 0.3, 0.3) with extra 0 with force
+	set {_uuid} to "%{_p}'s uuid%"
+	set {_i} to 999
+	set {_min} to 99999
+	set {_stuck} to 0
+	set {_pStart} to {bcfg::auratus::chain-pull-start} ? 0.12
+	set {_pMax} to {bcfg::auratus::chain-pull-max} ? 0.57
+	set {_ramp} to {_pStart}
+	set {_startGap} to distance between (({_p}'s location) ~ vector(0, 0.9, 0)) and {_anchor}
+	set {_tk} to 0
+	AuratusArmSlam({_p})
+	if (y coordinate of {_anchor}) <= (y coordinate of {_p}'s location) + 1:
+		set {-AuratusChainDown::%{_uuid}%} to true
+	else:
+		delete {-AuratusChainDown::%{_uuid}%}
+	delete {-AuratusChainRelease::%{_uuid}%}
+	set {_arrived} to false
+	set {_wasAir} to false
+	loop 600 times:
+		if {-AuratusChainGen::%{_uuid}%} is not {_cg}:
+			loop {_targets::*}:
+				AuratusReleaseReelFall(loop-value-2)
+			stop
+		if {_p} is not online:
+			exit loop
+		if isMythicDisabled({_p}) is true:
+			play sound "block.chain.break" with volume 0.9 and pitch 0.8 at {_p}
+			set {_broke} to true
+			exit loop
+		if {-AuratusChainRelease::%{_uuid}%} is true:
+			delete {-AuratusChainRelease::%{_uuid}%}
+			play sound "block.chain.break" with volume 0.9 and pitch 0.9 at {_p}
+			exit loop
+		if {_p} is not on ground:
+			set {_wasAir} to true
+		else if {_wasAir} is true:
+			exit loop
+		AuratusRope({_p}, {_anchor}, {_i})
+		set {_ctr} to ({_p}'s location) ~ vector(0, 0.9, 0)
+		set {_gap} to distance between {_ctr} and {_anchor}
+		if {_gap} < ({_min} - 0.05):
+			set {_min} to {_gap}
+			set {_stuck} to 0
+		else:
+			add 1 to {_stuck}
+			if {_stuck} >= 24:
+				play sound "block.chain.break" with volume 0.9 and pitch 0.8 at {_p}
+				set {_broke} to true
+				exit loop
+		if {_gap} <= 1.7:
+			if {_p} is sneaking:
+				set {_arrived} to true
+				set fall distance of {_p} to 0
+				play sound "block.chain.hit" with volume 0.5 and pitch 1 at {_p}
+				exit loop
+		if {_gap} <= {bcfg::auratus::chain-near}:
+			if {_p} is sneaking:
+				delete {-aur::nosneak::%{_uuid}%}
+			else:
+				if {-aur::nosneak::%{_uuid}%} is not set:
+					set {-aur::nosneak::%{_uuid}%} to System.currentTimeMillis()
+				else if System.currentTimeMillis() - {-aur::nosneak::%{_uuid}%} >= {bcfg::auratus::chain-hold-sneak}:
+					delete {-aur::nosneak::%{_uuid}%}
+					play sound "block.chain.break" with volume 0.9 and pitch 0.9 at {_p}
+					exit loop
+		else:
+			delete {-aur::nosneak::%{_uuid}%}
+
+		set {_body} to ({_p}'s location) ~ vector(0, 0.82, 0)
+		set {_aim} to {_anchor}
+		if {-AuratusChainDown::%{_uuid}%} is true:
+			if {bcfg::auratus::flag-land-first} is not false:
+				set {_aim} to {_anchor} ~ vector(0, -1.6, 0)
+		set {_pullDir} to vector from {_body} to {_aim}
+		set y component of {_pullDir} to (y component of {_pullDir}) * 0.82
+		if vector length of {_pullDir} > 0.001:
+			set {_pullDir} to normalized {_pullDir}
+		set {_trav} to max(0, {_startGap} - {_gap})
+		set {_bonus} to 1 + (min(1, {_trav} / 40) * 0.25)
+		set {_acc} to min({_ramp} * {_bonus}, 0.75)
+		add ({bcfg::auratus::chain-pull-ramp} ? 0.1) * 0.5 to {_ramp}
+		if {_ramp} > {_pMax}:
+			set {_ramp} to {_pMax}
+		add 1 to {_tk}
+		set {_near} to false
+		set {_lift} to false
+		if {_p}'s gamemode is survival:
+			if {_p} is on ground:
+				set {_near} to true
+			else if block at (({_p}'s location) ~ vector(0, -0.38, 0)) is solid:
+				set {_near} to true
+		if {_near} is true:
+			if (y coordinate of {_anchor}) > (y coordinate of {_body}) + 1:
+				set {_near} to false
+				set {_lift} to true
+		set {_v} to velocity of {_p}
+		if {_near} is true:
+			set {_hCap} to 1.5
+			if {_p} is on ground:
+				set {_hCap} to 1.1
+				set y component of {_v} to 0
+			else if (y component of {_v}) < -0.45:
+				set y component of {_v} to -0.45
+		else:
+			set {_v} to {_v} + ({_pullDir} * {_acc})
+			if {_lift} is true:
+				if (y component of {_v}) < 0.42:
+					set y component of {_v} to 0.42
+			set {_hCap} to 3.1
+			if (y component of {_v}) > 3.1:
+				set y component of {_v} to 3.1
+			if (y component of {_v}) < -3.1:
+				set y component of {_v} to -3.1
+		set {_hv} to {_v}
+		set y component of {_hv} to 0
+		if vector length of {_hv} > {_hCap}:
+			set vector length of {_hv} to max({_hCap}, (vector length of {_hv}) * 0.8)
+			set x component of {_v} to x component of {_hv}
+			set z component of {_v} to z component of {_hv}
+		if {_gap} <= 2.25:
+			set {_flat} to {_pullDir}
+			set y component of {_flat} to 0
+			if vector length of {_flat} > 0.001:
+				set {_flat} to normalized {_flat}
+				set {_toward} to ((x component of {_v}) * (x component of {_flat})) + ((z component of {_v}) * (z component of {_flat}))
+				set {_allowed} to {_gap} * 0.32
+				if {_toward} > {_allowed}:
+					set {_v} to {_v} - ({_flat} * ({_toward} - {_allowed}))
+		set velocity of {_p} to {_v}
+		set fall distance of {_p} to 0
+		play sound "block.chain.step" with volume 0.5 and pitch 0.75 at {_p}
+		wait 1 tick
+	delete {-aur::nosneak::%{_uuid}%}
+	delete {-AuratusChainBusy::%{_uuid}%}
+	if {_arrived} is not true:
+		AuratusRopeClear({_p})
+	if {_broke} is true:
+		AuratusDisarmSlam({_p})
+		stop
+	loop 60 times:
+		if {_p} is not online:
+			exit loop
+		if {-AuratusChainBusy::%{_uuid}%} is set:
+			exit loop
+		if {-AuratusSlam::%{_uuid}%} is not set:
+			exit loop
+		if {_arrived} is true:
+			AuratusRope({_p}, {_anchor}, {_i})
+			if distance between ({_p}'s location) and {_anchor} > 4.5:
+				set {_arrived} to false
+				play sound "block.chain.break" with volume 0.8 and pitch 1.1 at {_p}
+				AuratusRopeClear({_p})
+				AuratusDisarmSlam({_p})
+				exit loop
+		set {_py2} to y coordinate of ({_p}'s location)
+		if {_py2} > {-AuratusPeak::%{_uuid}%}:
+			set {-AuratusPeak::%{_uuid}%} to {_py2}
+		if {_p} is on ground:
+			set {_d3} to {-AuratusPeak::%{_uuid}%} - {_py2}
+			delete {-AuratusSlam::%{_uuid}%}
+			delete {-AuratusPeak::%{_uuid}%}
+			delete {-AuratusAir::%{_uuid}%}
+			if {_d3} >= AurSlamMinFall({_p}):
+				set {-AuratusNoFall::%{_uuid}%} to now
+				AuratusTrySlamLand({_p}, {_d3})
+			delete {-AuratusChainDown::%{_uuid}%}
+			exit loop
+		wait 1 tick
+	delete {-AuratusSlam::%{_uuid}%}
+	delete {-AuratusPeak::%{_uuid}%}
+	delete {-AuratusAir::%{_uuid}%}
+	AuratusRopeClear({_p})
+	delete {-AuratusChainBusy::%{_uuid}%}
+
+function AuratusScatter(origin: location, dir: vector, length: number, step: number, per: number, jitter: number):
+	set {_unit} to {_dir} * (1 / max(0.0001, vector length of {_dir}))
+	set {_d} to 0
+	while {_d} <= {_length}:
+		draw {_per} of firework at ({_origin} ~ ({_unit} * {_d})) with offset vector({_jitter}, {_jitter}, {_jitter}) with extra 0 with force
+		add {_step} to {_d}
+
+
+function AuratusShieldDisplay(loc: location, cmd: number) :: entity:
+	set {_e} to AuratusDisplay({_loc}, {_cmd}, 3.85)
+	return {_e}
+
+function AuratusShieldClear(p: player):
+	set {_u} to "%uuid of {_p}%"
+	aurRemove({-AuratusShield1::%{_u}%})
+	aurRemove({-AuratusShield2::%{_u}%})
+	delete {-AuratusShield1::%{_u}%}
+	delete {-AuratusShield2::%{_u}%}
+	delete {-AuratusShieldStart::%{_u}%}
+
+function AuratusParry(p: player):
+	set {_u} to "%uuid of {_p}%"
+	AuratusShieldClear({_p})
+	set {-AuratusParry::%{_u}%} to true
+	set {-AuratusParryAt::%{_u}%} to System.currentTimeMillis()
+	set {-AuratusParried::%{_u}%} to false
+	actionbarRefreshPlayer({_p})
+	AuratusParrySound({_p}, "cast")
+	AurCutWebs({_p}'s location)
+	set {-AuratusNoFall::%{_u}%} to now
+
+	set {_init} to {_p}'s location
+	add 1.6 to y-coordinate of {_init}
+	set yaw of {_init} to yaw of {_p}
+	set pitch of {_init} to pitch of {_p}
+	set {_dir} to normalized vector in direction of {_p}
+	set {_s1} to AuratusShieldDisplay({_init}, 6)
+	set {_s2} to AuratusShieldDisplay({_init}, 5)
+	set {-AuratusShield1::%{_u}%} to {_s1}
+	set {-AuratusShield2::%{_u}%} to {_s2}
+	set {-AuratusShieldStart::%{_u}%} to System.currentTimeMillis()
+	set {-AuratusShieldTick::%{_u}%} to Bukkit.getCurrentTick()
+	if {-aur::hittick::%{_u}%} is set:
+		if Bukkit.getCurrentTick() - {-aur::hittick::%{_u}%} <= 1:
+			AuratusParrySound({_p}, "perfect")
+			set {-AuratusPerfectAt::%{_u}%} to System.currentTimeMillis()
+			set item cooldown of shield for {_p} to 0 seconds
+			aurRefund({_p}, "AuratusParry::%{_u}%")
+	AurFlash(({_p}'s eye location), 2)
+	AuratusParryLift({_p})
+
+	set {_d1} to 0.48
+	set {_d2} to 0.48
+	set {_age} to 0
+	set {_expired} to false
+	while {_age} < 20:
+		if {_p} is not online:
+			exit loop
+		if {-AuratusShield1::%{_u}%} is not set:
+			exit loop
+		add 1 to {_age}
+		add 0.12 to {_d1}
+		if {_age} <= 4:
+			add 0.28 to {_d2}
+		else:
+			add 0.12 to {_d2}
+		set {_l1} to {_init} ~ ({_dir} * {_d1})
+		set yaw of {_l1} to yaw of {_init}
+		set pitch of {_l1} to pitch of {_init}
+		teleport {_s1} to {_l1}
+		set {_l2} to {_init} ~ ({_dir} * {_d2})
+		set yaw of {_l2} to yaw of {_init}
+		set pitch of {_l2} to pitch of {_init}
+		if {-AuratusShield2::%{_u}%} is set:
+			set teleport duration of {_s2} to 1 tick
+			teleport {_s2} to {_l2}
+		AuratusShieldWind({_p}, {_l1}, {_l2}, {_dir})
+
+		loop 3 times:
+			set {_a} to random number between 0 and 360
+			set {_r} to random number between 1.1 and 2.6
+			set {_spark} to {_l1} ~ vector(cos({_a}) * {_r}, random number between -1.1 and 1.6, sin({_a}) * {_r})
+			draw 1 of firework at {_spark} with extra 0 with force
+		set {_a2} to random number between 0 and 360
+		set {_r2} to random number between 3.2 and 4.8
+		set {_hit} to {_l1} ~ vector(cos({_a2}) * {_r2}, random number between -2.5 and 2.5, sin({_a2}) * {_r2})
+		draw 1 of crit at {_hit} with extra 0.018 with force
+		if {_age} >= 20:
+			set {_expired} to true
+		wait 1 tick
+
+	if {_expired} is true:
+		if {-AuratusShield1::%{_u}%} is set:
+			AuratusParrySound({_p}, "expire")
+
+	AuratusShieldClear({_p})
+	set {-AuratusParry::%{_u}%} to false
+	actionbarRefreshPlayer({_p})
+
+function AuratusShieldBreak(p: player):
+	set {_u} to "%uuid of {_p}%"
+	AuratusParrySound({_p}, "expire")
+	set {_perfect} to false
+	if {-AuratusShieldTick::%{_u}%} is set:
+		if Bukkit.getCurrentTick() - {-AuratusShieldTick::%{_u}%} <= 1:
+			set {_perfect} to true
+	if {_perfect} is true:
+		AuratusParrySound({_p}, "perfect")
+		set item cooldown of shield for {_p} to 0 seconds
+		set {-AuratusPerfectAt::%{_u}%} to System.currentTimeMillis()
+	set {_fl} to {_p}'s eye location
+	if {-AuratusShield1::%{_u}%} is set:
+		set {_fl} to location of {-AuratusShield1::%{_u}%}
+	AurFlash({_fl}, 2)
+	AuratusShieldClear({_p})
+	if {_perfect} is true:
+		aurRefund({_p}, "AuratusParry::%{_u}%")
+	actionbarRefreshPlayer({_p})
+
+function AuratusShieldWind(p: player, l1: location, l2: location, dir: vector):
+	loop all entities in radius 6 around {_l1}:
+		if loop-entity is a wind charge:
+			if loop-entity.getShooter() is {_p}:
+				set {_at} to {_l1}
+				set {_dd} to distance between loop-entity and {_l1}
+				if distance between loop-entity and {_l2} < {_dd}:
+					set {_dd} to distance between loop-entity and {_l2}
+					set {_at} to {_l2}
+				if {_dd} <= 1.67:
+					AuratusParrySound({_p}, "wind")
+					AurFlash({_at}, 2)
+					loop 16 times:
+						set {_sp} to {_at} ~ vector(random number between -0.62 and 0.62, random number between -0.35 and 0.85, random number between -0.62 and 0.62)
+						draw 1 of firework at {_sp} with extra 0.035 with force
+					set {_imp} to {_dir} * (0 - ({bcfg::auratus::parry-wind-push} ? 1.45))
+					set {_in} to velocity of loop-entity
+					if vector length of {_in} > 0.01:
+						set {_imp} to {_imp} + ((normalized {_in}) * -0.45)
+					set {_imp} to {_imp} + vector(random number between -0.12 and 0.12, random number between -0.10 and 0.16, random number between -0.12 and 0.12)
+					if vector length of {_imp} > ({bcfg::auratus::parry-wind-max} ? 3.77):
+						set vector length of {_imp} to ({bcfg::auratus::parry-wind-max} ? 3.77)
+					set velocity of {_p} to {_imp}
+					set fall distance of {_p} to 0
+					set {-AuratusNoFall::%uuid of {_p}%} to now
+					loop-entity.remove()
+					set {-AuratusParry::%uuid of {_p}%} to false
+					delete {-AuratusLeashShot::%uuid of {_p}%}
+					AuratusShieldClear({_p})
+					actionbarRefreshPlayer({_p})
+					stop
+
+on damage:
+	if victim is a player:
+		if {-AuratusParry::%victim's uuid%} is not true:
+			if {-AuratusParryGrace::%victim's uuid%} is set:
+				if attacker is set:
+					if System.currentTimeMillis() - {-AuratusParryGrace::%victim's uuid%} < {bcfg::auratus::parry-grace}:
+						cancel event
+						stop
+		if {-AuratusParry::%victim's uuid%} is true:
+			if damage cause is fire, burning, lava, magma, campfire, poison, wither, starvation, drowning, suffocation, fall, contact, freeze, void or cramming:
+				stop
+			if attacker is not set:
+				stop
+			if attacker is victim:
+				stop
+			if attacker is a player:
+				if IsTrusted(victim, attacker) is true:
+					stop
+			set {_vu} to "%victim's uuid%"
+			cancel event
+			set {-AuratusParry::%{_vu}%} to false
+			set {-AuratusParried::%{_vu}%} to true
+			set {-AuratusParryGrace::%{_vu}%} to System.currentTimeMillis()
+
+			if damage cause is projectile:
+				set {_proj} to event.getDamager()
+				set {_pv} to velocity of {_proj}
+				set {_spd} to vector length of {_pv}
+				set {_rv} to {_pv} * -1
+				if attacker is a living entity:
+					set {_rd} to vector from (location of {_proj}) to (attacker's eye location)
+					if vector length of {_rd} > 0.001:
+						set {_rv} to normalized {_rd}
+						set vector length of {_rv} to {_spd}
+				set velocity of {_proj} to {_rv}
+				{_proj}.setShooter(victim)
+				AuratusParrySound(victim, "projectile")
+				AuratusShieldBreak(victim)
+				stop
+
+			AuratusParrySound(victim, "melee")
+			AurFlash((victim's eye location), 2)
+			draw 30 of firework at (victim's eye location) with offset vector(1.4, 1.1, 1.4) with extra 0.05 with force
+			draw 8 of dust using dustOption(rgb(255, 245, 170), 0.9) at (victim's eye location) with offset vector(1.0, 0.8, 1.0) with extra 0 with force
+
+			if attacker is a living entity:
+				set {_kbv} to vector from (victim's location) to (attacker's location)
+				if vector length of {_kbv} > 0.001:
+					set {_kbv} to normalized {_kbv}
+				else:
+					set {_kbv} to vector(0, 0, 1)
+				set {_kbv} to {_kbv} * 1.55
+				set y component of {_kbv} to 0.48
+				set velocity of attacker to {_kbv}
+				set {_att} to attacker
+				set {_vic} to victim
+				{_vic}.addPotionEffects({_att}.getActivePotionEffects())
+
+			remove speed from potion effects of victim
+			remove weaving from potion effects of victim
+			apply potion effect of speed of tier 3 to victim for 5 seconds
+			apply potion effect of weaving of tier 3 to victim for 5 seconds
+			add 3 to health of victim
+
+			if attacker is a player:
+				if attacker's helmet is not air:
+					damage attacker's helmet by 30
+				if attacker's chestplate is not air:
+					damage attacker's chestplate by 30
+				if attacker's leggings is not air:
+					damage attacker's leggings by 30
+				if attacker's boots is not air:
+					damage attacker's boots by 30
+
+			if {bcfg::auratus::parry-refund-chains} is not false:
+				aurRefund(victim, "AuratusChain1::%{_vu}%")
+				aurRefund(victim, "AuratusChain2::%{_vu}%")
+				delete {-AuratusLastChainSlot::%{_vu}%}
+			AuratusShieldBreak(victim)
+
+
+function AuratusLeashShot(p: player):
+	set {_uuid} to "%{_p}'s uuid%"
+	set {-AuratusLeashing::%{_uuid}%} to true
+	set {-AuratusLeashingAt::%{_uuid}%} to System.currentTimeMillis()
+	set {_eye} to {_p}'s eye location
+	set {_dir} to normalized vector in direction of {_p}
+	set {-AuratusRopeYaw::%{_uuid}%} to yaw of {_dir}
+	set {-AuratusRopePitch::%{_uuid}%} to pitch of {_dir}
+	set {-AuratusRopeDir::%{_uuid}%} to {_dir}
+	set {_loc} to {_eye}
+	set {_dist} to 0
+	set {_hookAt} to {_eye} ~ ({_dir} * 0.5)
+	set yaw of {_hookAt} to yaw of {_dir}
+	set pitch of {_hookAt} to pitch of {_dir}
+	set {_hookAt} to {_hookAt}.setDirection({_dir})
+	set {-AuratusRopeHead::%{_uuid}%} to AuratusHookDisplay({_hookAt})
+	loop 20 times:
+		if {_p} is not online:
+			exit loop
+		if isMythicDisabled({_p}) is true:
+			exit loop
+		set {_loc} to {_loc} ~ ({_dir} * 0.5)
+		add 0.5 to {_dist}
+		set {_hookAt} to location(x coordinate of {_loc}, y coordinate of {_loc}, z coordinate of {_loc}, world of {_loc})
+		set yaw of {_hookAt} to yaw of {_dir}
+		set {_hookAt} to {_hookAt}.setDirection({_dir})
+		teleport {-AuratusRopeHead::%{_uuid}%} to {_hookAt}
+		play sound "block.chain.step" with volume 0.5 and pitch 1.25 at {_loc}
+		set {_pt} to {_eye}
+		loop ({_dist} / 0.5) times:
+			set {_pt} to {_pt} ~ ({_dir} * 0.5)
+			draw 1 of firework at {_pt} with extra 0 with force
+		if block at {_loc} is solid:
+			exit loop
+		loop all entities in radius 2 around {_loc}:
+			if {_target} is not set:
+				if loop-entity is not {_p}:
+					if loop-entity is a living entity:
+						set {_skip} to false
+						if loop-entity is a player:
+							if IsTrusted({_p}, loop-entity) is true:
+								set {_skip} to true
+							if loop-entity's gamemode is spectator or creative:
+								set {_skip} to true
+						if InBody({_loc}, loop-entity, 1.4, -0.3) is false:
+							set {_skip} to true
+						if {_skip} is false:
+							set {_target} to loop-entity
+		if {_target} is set:
+			exit loop
+		wait 1 tick
+	delete {-AuratusChainBusy::%{_uuid}%}
+	if {_target} is set:
+		AuratusLeash({_p}, {_target})
+	else:
+		play sound "block.chain.break" with volume 0.8 and pitch 1.2 at {_p}
+		AuratusRopeClear({_p})
+		delete {-AuratusLeashing::%{_uuid}%}
+
+function AuratusLeash(p: player, e: entity):
+	set {_gen} to {-AuratusLeashGen::%uuid of {_p}%}
+	set {-AuratusLeashingAt::%uuid of {_p}%} to System.currentTimeMillis()
+	set {-AuratusLeashLock::%uuid of {_p}%} to System.currentTimeMillis()
+	play sound "block.chain.hit" with volume 1 and pitch 0.8 at {_e}
+	TDamage({_p}, {_e}, {bcfg::auratus::dmg-AuratusLeash-1}, "bypass")
+	apply potion effect of slowness of tier {bcfg::auratus::lvl-AuratusLeash-1} to {_e} for BCSecs({bcfg::auratus::dur-AuratusLeash-1})
+	set {-AuratusHitBy::%uuid of {_e}%} to "%uuid of {_p}%"
+	set {-AuratusHitAt::%uuid of {_e}%} to System.currentTimeMillis()
+	set {_i} to 0
+	set {_pvy} to 0
+	loop 160 times:
+		if {_p} is not online:
+			exit loop
+		if {_e} is not alive:
+			exit loop
+		if isMythicDisabled({_p}) is true:
+			exit loop
+		if {-AuratusLeashGen::%uuid of {_p}%} is not {_gen}:
+			stop
+		add 1 to {_i}
+		if {_i} <= 8:
+			AuratusRope({_p}, location 1 meter above {_e}, {_i})
+		else:
+			AurHookOnly({_p}, location 1 meter above {_e})
+		set {_vy} to y component of velocity of {_e}
+		if {_e} is not on ground:
+			if {_pvy} > 0.08:
+				if {_vy} <= 0.08:
+					set velocity of {_e} to vector(0, 0, 0)
+					play sound "block.chain.step" with volume 1 and pitch 0.6 at {_e}
+		set {_pvy} to {_vy}
+		wait 1 tick
+	if {-AuratusLeashGen::%uuid of {_p}%} is {_gen}:
+		AuratusRopeClear({_p})
+		delete {-AuratusLeashing::%uuid of {_p}%}
+		delete {-AuratusLeashingAt::%uuid of {_p}%}
+
+function AurHookOnly(p: player, at: location):
+	set {_u} to "%uuid of {_p}%"
+	if {-AuratusRope::%{_u}%::*} is set:
+		loop {-AuratusRope::%{_u}%::*}:
+			aurRemove(loop-value)
+		clear {-AuratusRope::%{_u}%::*}
+	set {_h} to location(x coordinate of {_at}, y coordinate of {_at}, z coordinate of {_at}, world of {_at})
+	if {-AuratusRopeDir::%{_u}%} is set:
+		set {_h} to {_h}.setDirection({-AuratusRopeDir::%{_u}%})
+	if {-AuratusRopeHead::%{_u}%} is not set:
+		set {-AuratusRopeHead::%{_u}%} to AuratusHookDisplay({_h})
+	teleport {-AuratusRopeHead::%{_u}%} to {_h}
+
+function AuratusParryLift(p: player):
+	set {_uuid} to "%uuid of {_p}%"
+	loop all living entities in radius 4 around {_p}:
+		if loop-entity is not {_p}:
+			if {-AuratusHitBy::%uuid of loop-entity%} is {_uuid}:
+				if System.currentTimeMillis() - {-AuratusHitAt::%uuid of loop-entity%} < 5000:
+					set {_ok} to true
+					if loop-entity is a player:
+						if IsTrusted({_p}, loop-entity) is true:
+							set {_ok} to false
+					if {_ok} is true:
+						delete {-AuratusHitBy::%uuid of loop-entity%}
+						set {-AuratusLifted::%uuid of loop-entity%} to System.currentTimeMillis()
+						set velocity of loop-entity to vector(0, 1.4, 0)
+						TDamage({_p}, loop-entity, {bcfg::auratus::dmg-AuratusParryLift-1}, "bypass")
+						play sound "block.chain.break" with volume 1 and pitch 0.6 at loop-entity
+						draw 30 of dust using dustOption(rgb(250, 249, 198), 1.4) at loop-entity with offset vector(0.4, 0.8, 0.4) with extra 0 with force
+
+on damage of player:
+	if damage cause is fall:
+		set {_fu} to "%victim's uuid%"
+		if {-AuratusReelFall::%{_fu}%} is true:
+			cancel event
+			stop
+		if {-AuratusReelFallGrace::%{_fu}%} is set:
+			if System.currentTimeMillis() - {-AuratusReelFallGrace::%{_fu}%} <= 8000:
+				delete {-AuratusReelFallGrace::%{_fu}%}
+				cancel event
+				stop
+			delete {-AuratusReelFallGrace::%{_fu}%}
+		if {-AuratusSlam::%victim's uuid%} is set:
+			cancel event
+			stop
+		if {-AuratusNoFall::%victim's uuid%} is set:
+			if difference between {-AuratusNoFall::%victim's uuid%} and now < 1 second:
+				cancel event
+			delete {-AuratusNoFall::%victim's uuid%}
+
+
+function AuratusDisarmSlam(p: player):
+	set {_u} to "%uuid of {_p}%"
+	delete {-AuratusSlam::%{_u}%}
+	delete {-AuratusPeak::%{_u}%}
+	delete {-AuratusAir::%{_u}%}
+	delete {-AuratusChainDown::%{_u}%}
+	delete {-AuratusLateSlam::%{_u}%}
+	delete {-AuratusLateSlamFall::%{_u}%}
+
+function AuratusArmSlam(p: player):
+	set {-AuratusSlam::%{_p}'s uuid%} to System.currentTimeMillis()
+	set {_y} to y coordinate of ({_p}'s location)
+	if {-AuratusPeak::%{_p}'s uuid%} is not set:
+		set {-AuratusPeak::%{_p}'s uuid%} to {_y}
+	else if {_y} > {-AuratusPeak::%{_p}'s uuid%}:
+		set {-AuratusPeak::%{_p}'s uuid%} to {_y}
+
+on sneak toggle:
+	if holdsAuratus(player) is true:
+		set {_u} to "%player's uuid%"
+		set {-AuratusSneakAt::%{_u}%} to System.currentTimeMillis()
+		if {-AuratusLateSlam::%{_u}%} is set:
+			set {_late} to System.currentTimeMillis() - {-AuratusLateSlam::%{_u}%}
+			set {_lf} to {-AuratusLateSlamFall::%{_u}%}
+			delete {-AuratusLateSlam::%{_u}%}
+			delete {-AuratusLateSlamFall::%{_u}%}
+			if {_late} <= {bcfg::auratus::slam-sneak-window}:
+				if player is on ground:
+					AuratusSlam(player, {_lf})
+
+function AuratusTrySlamLand(p: player, fall: number):
+	set {_u} to "%uuid of {_p}%"
+	delete {-AuratusLateSlam::%{_u}%}
+	delete {-AuratusLateSlamFall::%{_u}%}
+	if {-AuratusChainDown::%{_u}%} is not true:
+		stop
+	if {_p} is sneaking:
+		AuratusSlam({_p}, {_fall})
+		stop
+	if {-AuratusSneakAt::%{_u}%} is set:
+		if System.currentTimeMillis() - {-AuratusSneakAt::%{_u}%} <= {bcfg::auratus::slam-sneak-window}:
+			AuratusSlam({_p}, {_fall})
+			stop
+	set {-AuratusLateSlam::%{_u}%} to System.currentTimeMillis()
+	set {-AuratusLateSlamFall::%{_u}%} to {_fall}
+
+on player move:
+	if {-AuratusChainBusy::%player's uuid%} is set:
+		stop
+	if {-AuratusSlam::%player's uuid%} is set:
+		if System.currentTimeMillis() - {-AuratusSlam::%player's uuid%} > ({bcfg::auratus::slam-arm-time} * 1000):
+			delete {-AuratusSlam::%player's uuid%}
+			delete {-AuratusPeak::%player's uuid%}
+			delete {-AuratusAir::%player's uuid%}
+		else:
+			set {_y} to y coordinate of (player's location)
+			if {-AuratusPeak::%player's uuid%} is not set:
+				set {-AuratusPeak::%player's uuid%} to {_y}
+			if {_y} > {-AuratusPeak::%player's uuid%}:
+				set {-AuratusPeak::%player's uuid%} to {_y}
+			if player is not on ground:
+				set {-AuratusAir::%player's uuid%} to true
+			else if {-AuratusAir::%player's uuid%} is true:
+				set {_fall} to max(fall distance of player, {-AuratusPeak::%player's uuid%} - {_y})
+				delete {-AuratusSlam::%player's uuid%}
+				delete {-AuratusPeak::%player's uuid%}
+				delete {-AuratusAir::%player's uuid%}
+				if {_fall} >= AurSlamMinFall(player):
+					set {-AuratusNoFall::%player's uuid%} to now
+					AuratusTrySlamLand(player, {_fall})
+				delete {-AuratusChainDown::%player's uuid%}
+
+function AurSlamMinFall(p: player) :: number:
+	set {_mf} to {bcfg::auratus::slam-min-fall}
+	if System.currentTimeMillis() - ({-AuratusComboAt::%uuid of {_p}%} ? 0) <= 3000:
+		return min({_mf}, 3)
+	return {_mf}
+
+function AuratusGiveSlamCharges(p: player):
+	set {_ru} to "%uuid of {_p}%"
+	delete {-AuratusLastChainSlot::%{_ru}%}
+	delete {-AuratusChainBusy::%{_ru}%}
+	delete {-AuratusRetracting::%{_ru}%}
+	if {bcfg::auratus::slam-refund-chains} is true:
+		aurRefund({_p}, "AuratusChain1::%{_ru}%")
+		aurRefund({_p}, "AuratusChain2::%{_ru}%")
+	actionbarRefreshPlayer({_p})
+
+function AuratusSlam(p: player, fall: number):
+	if {bcfg::auratus::en-slam} is false:
+		stop
+	set {_ru} to "%uuid of {_p}%"
+	if System.currentTimeMillis() - ({-AuratusSlamLast::%{_ru}%} ? 0) < 250:
+		stop
+	set {-AuratusSlamLast::%{_ru}%} to System.currentTimeMillis()
+	set {-AuratusComboAt::%{_ru}%} to System.currentTimeMillis()
+	AuratusGiveSlamCharges({_p})
+	set {-AuratusHopArmed::%{_ru}%} to System.currentTimeMillis()
+	if {-aur::jmp::%{_ru}%} is true:
+		AuratusTryHop({_p})
+	else if System.currentTimeMillis() - ({-aur::jmpAt::%{_ru}%} ? 0) <= {bcfg::auratus::slam-hop-buffer-ms}:
+		AuratusTryHop({_p})
+	delete {-AuratusHopArmed::%{_ru}%}
+	draw 20 of dust using dustOption(rgb(255, 236, 90), 1.4) at ({_p}'s location) with offset vector(0.6, 0.3, 0.6) with extra 0 with force
+	set {_mf} to {bcfg::auratus::slam-min-fall}
+	set {_t} to (min(max({_fall}, {_mf}), 50) - {_mf}) / max(1, 50 - {_mf})
+	set {_dmg} to {bcfg::auratus::slam-dmg-min} + ({_t} * ({bcfg::auratus::slam-dmg-max} - {bcfg::auratus::slam-dmg-min}))
+	set {_radius} to {bcfg::auratus::slam-radius-min} + ({_t} * ({bcfg::auratus::slam-radius-max} - {bcfg::auratus::slam-radius-min}))
+	set {_kb} to {bcfg::auratus::slam-kb} + ({_t} * 0.8)
+	set {_kby} to {bcfg::auratus::slam-kb-up} + ({_t} * 0.4)
+	set {_loc} to {_p}'s location
+	loop all living entities in radius {_radius} around {_loc}:
+		if loop-entity is not {_p}:
+			set {_ok} to true
+			if loop-entity is a player:
+				if IsTrusted({_p}, loop-entity) is true:
+					set {_ok} to false
+				if loop-entity's gamemode is spectator or creative:
+					set {_ok} to false
+			if {_ok} is true:
+				set {_d} to {_dmg}
+				if health of loop-entity > 4:
+					set {_d} to min({_dmg}, (health of loop-entity) - 0.5)
+				TDamage({_p}, loop-entity, {_d}, "bypass")
+				if loop-entity is a player:
+					set {_wl} to "%{bcfg::auratus::slam-windcharge-lock}% seconds" parsed as timespan
+					set item cooldown of wind charge for loop-entity to {_wl}
+				set {_push} to normalized vector from {_loc} to (loop-entity's location)
+				set vector length of {_push} to {_kb}
+				set y component of {_push} to {_kby}
+				set velocity of loop-entity to {_push}
+			make 24 of dust using dustOption(rgb(255, 210, 70), 1.8) at (location 1 meter above loop-entity) with offset vector(0.5, 0.5, 0.5) with extra 0 with force
+
+	AuratusRopeClear({_p})
+	play sound "block.amethyst_block.chime" with volume 1.5 and pitch 0.5 at {_loc}
+	play sound "block.amethyst_block.chime" with volume 1.5 and pitch 0.75 at {_loc}
+	play sound "item.mace.smash_ground" with volume 1.5 and pitch 1.4 at {_loc}
+	loop 4 times:
+		set {_fang} to loop-value * 90
+		set {_fx} to location((x coordinate of {_loc}) + (cos({_fang}) * 2), (y coordinate of {_loc}) + 0.5, (z coordinate of {_loc}) + (sin({_fang}) * 2), world of {_loc})
+		AurFlash({_fx}, 1)
+	set {_gb} to block at (location 0.5 meters below {_loc})
+	loop 4 times:
+		if {_gb} is air:
+			set {_gb} to block below {_gb}
+	if {_gb} is air:
+		set {_gb} to block at (location 1 meter below {_loc})
+	set {_pw} to world of {_loc}
+	set {_bdj} to Bukkit.createBlockData("minecraft:dirt")
+	if {_gb} is solid:
+		set {_bdj} to {_gb}.getBlockData()
+	set {_ploc} to location 0.3 meters above {_loc}
+	set {_ploc2} to location 1.4 meters above {_loc}
+	{_pw}.spawnParticle(Particle.BLOCK, {_ploc}, 220, 2.2, 1.0, 2.2, 0.5, {_bdj}, true)
+	{_pw}.spawnParticle(Particle.BLOCK, {_ploc2}, 160, 3.5, 2.8, 3.5, 0.7, {_bdj}, true)
+	{_pw}.spawnParticle(Particle.DUST_PILLAR, {_ploc}, 180, 2.6, 0.6, 2.6, 0.0, {_bdj}, true)
+	set {_ploc3} to location 3.5 meters above {_loc}
+	{_pw}.spawnParticle(Particle.BLOCK, {_ploc3}, 320, 4.5, 3.5, 4.5, 0.4, {_bdj}, true)
+	set {_ploc4} to location 2 meters above {_loc}
+	draw 70 of firework at {_ploc4} with offset vector(4, 2.5, 4) with extra 0.02 with force
+	draw 80 of electric_spark at {_loc} with offset vector(1.4, 1.2, 1.4) with extra 0.35 with force
+	draw 60 of crit at {_loc} with offset vector(1.4, 1, 1.4) with extra 0.55 with force
+	set {_flat} to location(x coordinate of {_loc}, y coordinate of {_loc}, z coordinate of {_loc}, world of {_loc})
+	set {_centre} to location 2.01 meters above {_flat}
+	AuratusScatter({_centre}, vector(0, -1, 0), 12, 2, 12, 6)
+	set {_ringat} to location 0.05 meters above {_flat}
+	set {_ring} to AuratusDisplay({_ringat}, 4, 1)
+	set block light override of {_ring} to 15
+	set sky light override of {_ring} to 15
+	set display scale of {_ring} to vector(1.5, 0.08, 1.5)
+	loop 10 times:
+		set {_s} to 1.5 + (6.5 * (loop-value / 10))
+		set display scale of {_ring} to vector({_s}, 0.08, {_s})
+		wait 1 tick
+	wait 10 ticks
+	aurRemove({_ring})
+
+on PlayerInputEvent:
+	set {_p} to event.getPlayer()
+	set {_u} to "%uuid of {_p}%"
+	set {_j} to event.getInput().isJump()
+	set {_was} to {-aur::jmp::%{_u}%} ? false
+	set {-aur::jmp::%{_u}%} to {_j}
+	{_j} is true
+	{_was} is false
+	set {-aur::jmpAt::%{_u}%} to System.currentTimeMillis()
+	AuratusTryHop({_p})
+
+on jump:
+	AuratusTryHop(player)
+
+function AuratusTryHop(p: player):
+	set {_u} to "%uuid of {_p}%"
+	if {-AuratusHopArmed::%{_u}%} is not set:
+		stop
+	set {_now} to System.currentTimeMillis()
+	if {_now} - {-AuratusHopArmed::%{_u}%} > {bcfg::auratus::slam-hop-window-ms}:
+		delete {-AuratusHopArmed::%{_u}%}
+		stop
+	if holdsAuratus({_p}) is false:
+		stop
+	if isMythicDisabled({_p}) is true:
+		stop
+	if {bcfg::auratus::en-hop} is false:
+		delete {-AuratusHopArmed::%{_u}%}
+		stop
+	delete {-AuratusHopArmed::%{_u}%}
+	set {-AuratusHopLast::%{_u}%} to {_now}
+	AuratusHop({_p})
+
+function AuratusHop(p: player):
+	set {_hv} to AuratusHopVelocity({_p})
+	set velocity of {_p} to {_hv}
+	set fall distance of {_p} to 0
+	set {-AuratusNoFall::%uuid of {_p}%} to now
+	loop 5 times:
+		play sound "entity.shulker_bullet.hit" with volume 2.0 and pitch 0.0 at {_p}
+		play sound "entity.shulker_bullet.hit" with volume 99999 and pitch 0.0 at {_p}
+	wait 1 tick
+	if {_p} is not online:
+		stop
+	if {_p} is on ground:
+		set velocity of {_p} to {_hv}
+		set fall distance of {_p} to 0
+
+function AuratusHopVelocity(p: player) :: vector:
+	set {_cur} to velocity of {_p}
+	set y component of {_cur} to 0
+	set {_sp} to vector length of {_cur}
+	set {_hv} to normalized vector in direction of {_p}
+	set vector length of {_hv} to {bcfg::auratus::slam-hop-speed} + ({_sp} * {bcfg::auratus::slam-hop-keep})
+	if (y component of {_hv}) < {bcfg::auratus::slam-hop-minup}:
+		set y component of {_hv} to {bcfg::auratus::slam-hop-minup}
+	set {_hy} to y component of {_hv}
+	set y component of {_hv} to 0
+	if vector length of {_hv} > {bcfg::auratus::slam-hop-max}:
+		set vector length of {_hv} to {bcfg::auratus::slam-hop-max}
+	set y component of {_hv} to {_hy}
+	return {_hv}
+
+every 1 second:
+	loop all players:
+		if holdsAuratus(loop-player) is true:
+			if WEvPassivesOff() is true:
+				continue
+			if {bcfg::auratus::dp-cleanse} is not false:
+				remove wither from potion effects of loop-player
+				remove weakness from potion effects of loop-player
+			if {bcfg::auratus::dp-enabled} is not false:
+				if loop-player is sneaking:
+					if isMythicDisabled(loop-player) is false:
+						apply potion effect of haste of tier 2 to loop-player for BCSecs({bcfg::auratus::dur-every1second-1})
+
+on sneak toggle:
+	if holdsAuratus(player) is true:
+		if isMythicDisabled(player) is false:
+			if player is not sneaking:
+				if {-AuratusChainBusy::%player's uuid%} is set:
+					set {-AuratusChainRelease::%player's uuid%} to true
+				if {bcfg::auratus::dp-enabled} is not false:
+					if {bcfg::auratus::dp-sneak-burst} is not false:
+						if WEvPassivesOff() is false:
+							apply potion effect of haste of tier 2 to player for BCSecs({bcfg::auratus::dur-onsneaktoggle-1})
+
+on damage of player:
+	damage cause is fall
+	holdsAuratus(victim) is true
+	if {-AuratusSlam::%victim's uuid%} is set:
+		cancel event
+		set fall distance of victim to 0
+	else:
+		set damage to damage / 6
+
+on damage of player:
+	if attacker is not victim:
+		if holdsAuratus(attacker) is true:
+			if isMythicDisabled(attacker) is false:
+				if IsTrusted(attacker, victim) is false:
+					if victim's tool is a shield:
+						set item cooldown of shield for victim to 100 ticks
+					else if victim's offhand tool is a shield:
+						set item cooldown of shield for victim to 100 ticks
+
+every 10 ticks:
+	loop all players:
+		set {_u} to "%loop-player's uuid%"
+		if {-AuratusRope::%{_u}%::*} is set:
+			if {-AuratusChainBusy::%{_u}%} is not set:
+				if {-AuratusLeashing::%{_u}%} is not true:
+					if {-AuratusSlam::%{_u}%} is not set:
+						if {-aur::ropeidle::%{_u}%} is set:
+							AuratusRopeClear(loop-player)
+							delete {-aur::ropeidle::%{_u}%}
+						else:
+							set {-aur::ropeidle::%{_u}%} to true
+			else:
+				delete {-aur::ropeidle::%{_u}%}
+		else:
+			delete {-aur::ropeidle::%{_u}%}
+
+on quit:
+	delete {-AuratusRetracting::%player's uuid%}
+	delete {-AuratusChainBusy::%player's uuid%}
+	set {-AuratusParry::%player's uuid%} to false
+	AuratusRopeClear(player)
+	AuratusShieldClear(player)
+	delete {-AuratusSlam::%player's uuid%}
+	delete {-AuratusPeak::%player's uuid%}
+	delete {-AuratusAir::%player's uuid%}
+	delete {-AuratusHopArmed::%player's uuid%}
+
+on death of player:
+	delete {-AuratusRetracting::%victim's uuid%}
+	delete {-AuratusChainBusy::%victim's uuid%}
+	set {-AuratusParry::%victim's uuid%} to false
+	AuratusRopeClear(victim)
+	AuratusShieldClear(victim)
+	delete {-AuratusSlam::%victim's uuid%}
+	delete {-AuratusPeak::%victim's uuid%}
+	delete {-AuratusAir::%victim's uuid%}
+	delete {-AuratusReelFall::%victim's uuid%}
+	delete {-AuratusReelFallGrace::%victim's uuid%}
+	delete {-AuratusHopArmed::%victim's uuid%}
+
+on damage of player:
+	if attacker is set:
+		set {-aur::hitms::%victim's uuid%} to System.currentTimeMillis()
+		set {-aur::hittick::%victim's uuid%} to Bukkit.getCurrentTick()
+
+on damage of player:
+	attacker is set
+	victim is blocking
+	set {_v} to victim
+	set {_vu} to "%uuid of victim%"
+	wait 1 tick
+	if {_v} is online:
+		if System.currentTimeMillis() - ({-AuratusPerfectAt::%{_vu}%} ? 0) <= 500:
+			set item cooldown of shield for {_v} to 0 seconds
+			delete {-AuratusPerfectAt::%{_vu}%}
+
+on item damage:
+	if {bcfg::auratus::grasp-enabled} is false:
+		stop
+	holdsAuratus(player) is true
+	if WEvPassivesOff() is true:
+		stop
+	event-item is player's helmet or player's chestplate or player's leggings or player's boots
+	if {bcfg::auratus::grasp-attacks-only} is not false:
+		if System.currentTimeMillis() - ({-aur::hitms::%player's uuid%} ? 0) > 150:
+			stop
+	set {_pct} to ({bcfg::auratus::grasp-pct} ? 10) / 100
+	if {_pct} <= 0:
+		stop
+	set {_d} to event.getDamage()
+	set {_keep} to {_d} * (1 - {_pct})
+	set {_n} to floor({_keep})
+	if chance of ({_keep} - {_n}):
+		add 1 to {_n}
+	if {_n} <= 0:
+		cancel event
+	else:
+		event.setDamage({_n})
+
+on damage of player:
+	damage cause is attack
+	attacker is a player
+	attacker is not victim
+	holdsAuratus(attacker) is true
+	isMythicDisabled(attacker) is false
+	attacker is sneaking
+	IsTrusted(attacker, victim) is false
+	if item cooldown of shield for victim > 0 seconds:
+		if item cooldown of shield for victim < 4.5 seconds:
+			set item cooldown of shield for victim to (item cooldown of shield for victim) + 0.5 seconds
+	set {_rv} to normalized vector from (victim's location) to (attacker's location)
+	set vector length of {_rv} to 1.8
+	set y component of {_rv} to 0.35
+	set velocity of victim to {_rv}
+
+function isMythicDisabled(p: player) :: boolean:
+	return WEvAbilitiesOff()
+
+on load:
+	if {bcfg::auratus::auratus-mend-enabled} is not set:
+		set {bcfg::auratus::auratus-mend-enabled} to true
+	if {bcfg::auratus::auratus-mend-amount} is not set:
+		set {bcfg::auratus::auratus-mend-amount} to 1
+	if {bcfg::auratus::auratus-mend-interval} is not set:
+		set {bcfg::auratus::auratus-mend-interval} to 3
+	if {bcfg::auratus::auratus-mend-inventory} is not set:
+		set {bcfg::auratus::auratus-mend-inventory} to false
+
+function auratusMendSource(p: player) :: boolean:
+	if holdsAuratus({_p}) is true:
+		return true
+	if {bcfg::auratus::auratus-mend-inventory} is true:
+		loop all items in {_p}'s inventory:
+			if isAuratus(loop-item) is true:
+				return true
+	return false
+
+every 1 second:
+	{bcfg::auratus::auratus-mend-enabled} is true
+	loop all players:
+		if auratusMendSource(loop-player) is true:
+			if isMythicDisabled(loop-player) is not true:
+				set {_u} to "%uuid of loop-player%"
+				add 1 to {-aurmend::%{_u}%}
+				if {-aurmend::%{_u}%} >= max(1, {bcfg::auratus::auratus-mend-interval}):
+					set {-aurmend::%{_u}%} to 0
+					set {_n} to {bcfg::auratus::auratus-mend-amount}
+					set helmet of loop-player to MendPiece(helmet of loop-player, {_n})
+					set chestplate of loop-player to MendPiece(chestplate of loop-player, {_n})
+					set leggings of loop-player to MendPiece(leggings of loop-player, {_n})
+					set boots of loop-player to MendPiece(boots of loop-player, {_n})
+
+on load:
+	if {bcfg::auratus::cd-AuratusChain1-1} is 8:
+		set {bcfg::auratus::cd-AuratusChain1-1} to 10
+	if {bcfg::auratus::cd-AuratusChain2-1} is 8:
+		set {bcfg::auratus::cd-AuratusChain2-1} to 10
+	AurCfg("cd-AuratusChain1-1", 10)
+	AurCfg("cd-AuratusChain2-1", 10)
+	AurCfg("cd-AuratusParry-1", 20)
+	AurCfg("dmg-AuratusChain-1", 4)
+	AurCfg("dmg-AuratusLeash-1", 3)
+	AurCfg("dmg-AuratusParryLift-1", 4)
+	AurCfg("lvl-AuratusLeash-1", 2)
+	AurCfg("dur-AuratusLeash-1", 3)
+	AurCfg("lvl-ondamage-1", 2)
+	AurCfg("dur-ondamage-1", 3)
+	AurCfg("lvl-ondamage-2", 1)
+	AurCfg("dur-ondamage-2", 3)
+	AurCfg("lvl-every1second-1", 2)
+	AurCfg("dur-every1second-1", 2)
+	AurCfg("lvl-onsneaktoggle-1", 3)
+	AurCfg("dur-onsneaktoggle-1", 2)
+	AurCfg("grasp-enabled", true)
+	AurCfg("grasp-attacks-only", true)
+	AurCfg("grasp-pct", 10)
+	AurCfg("dp-enabled", true)
+	AurCfg("dp-cleanse", true)
+	AurCfg("dp-sneak-burst", true)
+
+function WEvPassivesOff() :: boolean:
+	return false
+
+function WEvAbilitiesOff() :: boolean:
+	return false
+
+function aurNow() :: number:
+	return System.currentTimeMillis()
+
+function aurSecs(v: object, def: number) :: number:
+	if {_v} is a number:
+		set {_n} to {_v}
+	else:
+		set {_n} to "%{_v}%" parsed as number
+	if {_n} is not set:
+		return {_def}
+	if {_n} < 1:
+		return {_def}
+	return {_n}
+
+function aurUse(p: player, k: text, v: object, def: number):
+	set {_n} to aurSecs({_v}, {_def})
+	blissSetcooldown({_k}, rounded ({_n} * 1000), {_p}, true)
+
+function aurRefund(p: player, k: text):
+	blissSetcooldown({_k}, 0, {_p}, true)
+	delete {-Cooldown::%{_k}%}
+
+function aurReady(k: text) :: boolean:
+	if {-Cooldown::%{_k}%} is not set:
+		return true
+	if {-Cooldown::%{_k}%} <= aurNow():
+		return true
+	return false
+
+function aurCdLeft(k: text) :: integer:
+	if aurReady({_k}) is true:
+		return 0
+	return ceil(({-Cooldown::%{_k}%} - aurNow()) / 1000)
+
+function MGIs(p: player, key: text) :: boolean:
+	return false
+
+function aurRemove(e: object):
+	if {_e} is not set:
+		stop
+	if {_e} is an entity:
+		{_e}.remove()
+
+every 2 seconds:
+	loop all entities:
+		if scoreboard tags of loop-entity contains "blissauratus":
+			if loop-entity.getTicksLived() > 700:
+				loop-entity.remove()
+		else if scoreboard tags of loop-entity contains "pedge":
+			loop-entity.remove()
+
+function InBody(loc: location, e: entity, pad: number, low: number) :: boolean:
+	if world of {_loc} is not world of {_e}:
+		return false
+	set {_el} to location of {_e}
+	set {_dx} to (x-coordinate of {_loc}) - (x-coordinate of {_el})
+	set {_dz} to (z-coordinate of {_loc}) - (z-coordinate of {_el})
+	if sqrt(({_dx} ^ 2) + ({_dz} ^ 2)) > {_pad}:
+		return false
+	set {_h} to {_e}.getHeight()
+	set {_y} to y-coordinate of {_loc}
+	set {_fy} to y-coordinate of {_el}
+	if {_y} < {_fy} + {_low}:
+		return false
+	if {_y} > {_fy} + {_h} + 0.3:
+		return false
+	return true
+
+function BCSecs(v: object) :: timespan:
+	if {_v} is not set:
+		return 3 seconds
+	set {_t} to "%{_v}% seconds" parsed as timespan
+	if {_t} is not set:
+		return 3 seconds
+	return {_t}
+
+function isUnbreakableItem(i: item) :: boolean:
+	if {_i} is not set:
+		return false
+	if {_i} is unbreakable:
+		return true
+	return false
+
+function TimerColor(s: number, max: number) :: text:
+	if {_s} is not set:
+		return "&a"
+	set {_f} to {_s} / max(1, {_max})
+	if {_f} >= 0.5:
+		return "&c"
+	if {_f} >= 0.35:
+		return "<##FF8C00>"
+	if {_f} >= 0.2:
+		return "<##FFB900>"
+	if {_f} >= 0.1:
+		return "<##C0D900>"
+	return "&a"
+
+function BCBlockState(k: text) :: text:
+	return ""
+
+function MendPiece(i: item, n: number) :: item:
+	if {_i} is not set:
+		return {_i}
+	if {_i} is air:
+		return {_i}
+	if damage of {_i} <= 0:
+		return {_i}
+	set damage of {_i} to max(0, (damage of {_i}) - {_n})
+	return {_i}
+
+function AuratusResetState(p: player):
+	set {_u} to "%uuid of {_p}%"
+	AuratusRopeClear({_p})
+	AuratusShieldClear({_p})
+	set {-AuratusParry::%{_u}%} to false
+	delete {-AuratusParryAt::%{_u}%}
+	delete {-AuratusParried::%{_u}%}
+	delete {-AuratusChainBusy::%{_u}%}
+	delete {-AuratusRetracting::%{_u}%}
+	delete {-AuratusLeashing::%{_u}%}
+	delete {-AuratusLeashingAt::%{_u}%}
+	delete {-AuratusLeashShot::%{_u}%}
+	delete {-AuratusChainRelease::%{_u}%}
+	delete {-AuratusChainDown::%{_u}%}
+	delete {-AuratusSlam::%{_u}%}
+	delete {-AuratusPeak::%{_u}%}
+	delete {-AuratusAir::%{_u}%}
+	delete {-AuratusHopArmed::%{_u}%}
+	delete {-AuratusHopLast::%{_u}%}
+	delete {-AuratusSlamLast::%{_u}%}
+	delete {-aur::jmpAt::%{_u}%}
+	delete {-aur::ropeidle::%{_u}%}
+	delete {-aur::nosneak::%{_u}%}
+	delete {-AuratusLastChainSlot::%{_u}%}
+	delete {-AuratusReelFall::%{_u}%}
+	delete {-AuratusReelFallGrace::%{_u}%}
+
+on load:
+	loop all players:
+		AuratusResetState(loop-player)
+
+on join:
+	AuratusResetState(player)
+
+on respawn:
+	AuratusResetState(player)
+
+on world change:
+	AuratusResetState(player)
+
+every 1 second:
+	set {_now} to System.currentTimeMillis()
+	loop all players:
+		set {_u} to "%uuid of loop-player%"
+		if {-AuratusParry::%{_u}%} is true:
+			if {_now} - ({-AuratusParryAt::%{_u}%} ? 0) > 4000:
+				if {-AuratusLeashing::%{_u}%} is not true:
+					set {-AuratusParry::%{_u}%} to false
+					delete {-AuratusParryAt::%{_u}%}
+		if {-AuratusLeashing::%{_u}%} is true:
+			if {_now} - ({-AuratusLeashingAt::%{_u}%} ? 0) > 12000:
+				delete {-AuratusLeashing::%{_u}%}
+				delete {-AuratusLeashingAt::%{_u}%}
+				AuratusRopeClear(loop-player)
+		if {-AuratusChainBusy::%{_u}%} is set:
+			if difference between {-AuratusChainBusy::%{_u}%} and now > 35 seconds:
+				delete {-AuratusChainBusy::%{_u}%}
+				delete {-AuratusRetracting::%{_u}%}
+				AuratusRopeClear(loop-player)
+		if {-AuratusLeashShot::%{_u}%} is true:
+			if {-AuratusChainBusy::%{_u}%} is not set:
+				if {-AuratusParry::%{_u}%} is not true:
+					delete {-AuratusLeashShot::%{_u}%}
+
+command /auratusfix [<player>]:
+	trigger:
+		if arg-1 is set:
+			if sender is not op:
+				send "&cOnly operators can fix other players." to sender
+				stop
+			AuratusResetState(arg-1)
+			send "&6Auratus &7was reset for &f%arg-1%&7." to sender
+		else if sender is a player:
+			AuratusResetState(player)
+			send "&6Auratus &7has been reset." to player
+
+function AurFlash(l: location, n: number):
+	set {_w} to world of {_l}
+	set {_dt} to "%Particle.FLASH.getDataType().getSimpleName()%"
+	if {_dt} is "Color":
+		{_w}.spawnParticle(Particle.FLASH, {_l}, {_n}, 0.0, 0.0, 0.0, 0.0, BColor.fromRGB(255, 255, 255), true)
+	else:
+		{_w}.spawnParticle(Particle.FLASH, {_l}, {_n}, 0.0, 0.0, 0.0, 0.0)
+
+function AurHitRing(c: location):
+	loop 22 times:
+		set {_ang} to loop-value * (360 / 22)
+		set {_rr} to random number between 0.85 and 1.15
+		set {_pt} to {_c} ~ vector(cos({_ang}) * {_rr}, random number between -0.55 and 0.55, sin({_ang}) * {_rr})
+		if mod(loop-value, 2) is 0:
+			draw 1 of dust using dustOption(rgb(255, 214, 60), 0.9) at {_pt} with extra 0 with force
+		else:
+			draw 1 of dust using dustOption(rgb(255, 255, 235), 0.8) at {_pt} with extra 0 with force
+	draw 8 of firework at {_c} with offset vector(0.6, 0.6, 0.6) with extra 0.04 with force
+
+function AurSparkBeam(a: location, b: location):
+	set {_d} to distance between {_a} and {_b}
+	if {_d} < 0.3:
+		stop
+	set {_dir} to vector from {_a} to {_b}
+	set vector length of {_dir} to 1
+	set {_n} to min(floor({_d} / 0.45), 30)
+	loop {_n} times:
+		set {_pt} to {_a} ~ ({_dir} * (loop-value * 0.45))
+		set {_pt} to {_pt} ~ vector(random number between -0.25 and 0.25, random number between -0.25 and 0.25, random number between -0.25 and 0.25)
+		draw 1 of firework at {_pt} with extra 0 with force
+
+function AurTrail(a: location, b: location):
+	set {_w} to world of {_a}
+	set {_col} to BColor.fromRGB(255, 255, 194)
+	set {_d} to distance between {_a} and {_b}
+	if {_d} < 0.3:
+		stop
+	set {_dir} to vector from {_a} to {_b}
+	set vector length of {_dir} to 1
+	set {_step} to 0.30
+	set {_count} to floor({_d} / {_step})
+	set {_p} to {_a}
+	loop {_count} times:
+		set {_tgt} to {_p} ~ ({_dir} * 0.02)
+		{_w}.spawnParticle(Particle.TRAIL, {_p}, 3, 0.0, 0.0, 0.0, 0.0, new Trail({_tgt}, {_col}, 1), true)
+		set {_p} to {_p} ~ ({_dir} * {_step})
+
+on load:
+	if {bcfg::auratus::chain-style} is not set:
+		set {bcfg::auratus::chain-style} to "prog4"
+	if {bcfg::auratus::passam-look} is true:
+		set {bcfg::auratus::chain-style} to "prog4"
+		set {bcfg::auratus::passam-look} to false
+
+function AurCfgLine() :: text:
+	return "&8&m                                   "
+
+function AurCfgTitle(page: text) :: text:
+	set {_t} to "&x&F&F&E&2&7&A&lʙ&x&F&F&D&9&7&4&lʟ&x&F&F&D&0&6&E&lɪ&x&F&F&C&8&6&7&lꜱ&x&F&F&B&F&6&1&lꜱ &x&F&F&B&6&5&B&lᴄ&x&F&F&A&D&5&5&lᴏ&x&F&F&A&4&4&F&lɴ&x&F&F&9&C&4&8&lꜰ&x&F&F&9&3&4&2&lɪ&x&F&F&8&A&3&C&lɢ"
+	if {_page} is "ʜᴏᴍᴇ" or "":
+		return {_t}
+	return "%{_t}% &8· &f&l%{_page}%"
+
+function AurCfgPages() :: texts:
+	return "chain", "double", "leash", "parry", "slam", "flagpole" and "passives"
+
+function AurCfgPageName(page: text) :: text:
+	if {_page} is "chain":
+		return "ᴄʜᴀɪɴꜱ"
+	if {_page} is "double":
+		return "ᴅᴏᴜʙʟᴇ ᴄʜᴀɪɴɪɴɢ"
+	if {_page} is "leash":
+		return "ʟᴇᴀꜱʜɪɴɢ"
+	if {_page} is "slam":
+		return "ꜱʟᴀᴍ"
+	if {_page} is "parry":
+		return "ᴘᴀʀʀʏ"
+	if {_page} is "passives":
+		return "ᴘᴀꜱꜱɪᴠᴇꜱ"
+	return "ꜰʟᴀɢ ᴘᴏʟɪɴɢ"
+
+function AurCfgPageDesc(page: text) :: text:
+	if {_page} is "chain":
+		return "ᴛʜʀᴏᴡ ᴀ ᴄʜᴀɪɴ ᴀɴᴅ ʀᴇᴇʟ ᴘʟᴀʏᴇʀꜱ ɪɴ."
+	if {_page} is "double":
+		return "ᴀ ꜱᴇᴄᴏɴᴅ ᴄʜᴀɪɴ ʀᴇᴀᴅʏ ʀɪɢʜᴛ ᴀꜰᴛᴇʀ ᴛʜᴇ ꜰɪʀꜱᴛ."
+	if {_page} is "leash":
+		return "ᴄʜᴀɪɴ ᴡʜɪʟᴇ ᴘᴀʀʀʏɪɴɢ ᴛᴏ ʟᴇᴀꜱʜ ᴀ ᴘʟᴀʏᴇʀ."
+	if {_page} is "slam":
+		return "ꜰᴀʟʟ ᴀɴᴅ ꜱɴᴇᴀᴋ ᴛᴏ ꜱʟᴀᴍ, ᴛʜᴇɴ ʜᴏᴘ."
+	if {_page} is "parry":
+		return "ʀɪɢʜᴛ ᴄʟɪᴄᴋ ᴛᴏ ʙʟᴏᴄᴋ ᴀɴᴅ ʟɪꜰᴛ ᴇɴᴇᴍɪᴇꜱ."
+	if {_page} is "passives":
+		return "ᴍᴇɴᴅɪɴɢ, ᴅᴜʀᴀʙɪʟɪᴛʏ ᴀɴᴅ ʜᴀꜱᴛᴇ ᴘᴀꜱꜱɪᴠᴇꜱ."
+	return "ᴄʜᴀɪɴ ᴀ ʙʟᴏᴄᴋ ᴛᴏ ᴘᴜʟʟ ʏᴏᴜʀꜱᴇʟꜰ ᴛᴏ ɪᴛ."
+
+function AurCfgNums(page: text) :: texts:
+	if {_page} is "chain":
+		return "cd-AuratusChain1-1;;ᴄᴏᴏʟᴅᴏᴡɴ (ꜱ);;1;;60;;1;;10", "chain-pierce-ticks;;ʜɪᴛ ᴡɪɴᴅᴏᴡ (ᴛɪᴄᴋꜱ);;5;;80;;1;;40", "dmg-AuratusChain-1;;ᴅᴀᴍᴀɢᴇ (ʜᴘ);;0;;20;;0.5;;4", "chain-speed-start;;ꜱᴛᴀʀᴛ ꜱᴘᴇᴇᴅ;;0.5;;5;;0.05;;1.35", "chain-speed-max;;ᴛᴏᴘ ꜱᴘᴇᴇᴅ;;1;;5;;0.1;;2.48" and "chain-reel-delay;;ʀᴇᴇʟ ᴅᴇʟᴀʏ (ᴛɪᴄᴋꜱ);;0;;20;;1;;4"
+	if {_page} is "double":
+		return "cd-AuratusChain2-1;;ꜱᴇᴄᴏɴᴅ ᴄʜᴀɪɴ ᴄᴏᴏʟᴅᴏᴡɴ (ꜱ);;1;;60;;1;;10"
+	if {_page} is "leash":
+		return "dmg-AuratusLeash-1;;ᴅᴀᴍᴀɢᴇ (ʜᴘ);;0;;20;;0.5;;3", "lvl-AuratusLeash-1;;ꜱʟᴏᴡɴᴇꜱꜱ ʟᴇᴠᴇʟ;;0;;5;;1;;2" and "dur-AuratusLeash-1;;ꜱʟᴏᴡɴᴇꜱꜱ ᴛɪᴍᴇ (ꜱ);;0;;10;;0.5;;3"
+	if {_page} is "slam":
+		return "slam-min-fall;;ᴍɪɴ ꜰᴀʟʟ (ʙʟᴏᴄᴋꜱ);;1;;30;;0.5;;6.5", "slam-dmg-min;;ᴍɪɴ ᴅᴀᴍᴀɢᴇ (ʜᴘ);;0;;20;;0.5;;2", "slam-dmg-max;;ᴍᴀx ᴅᴀᴍᴀɢᴇ (ʜᴘ);;0;;20;;0.5;;2.5", "slam-radius-min;;ᴍɪɴ ʀᴀᴅɪᴜꜱ;;1;;16;;0.5;;6", "slam-radius-max;;ᴍᴀx ʀᴀᴅɪᴜꜱ;;1;;16;;0.5;;8", "slam-sneak-window;;ꜱɴᴇᴀᴋ ᴡɪɴᴅᴏᴡ (ᴍꜱ);;50;;1000;;10;;400", "slam-hop-buffer-ms;;ᴊᴜᴍᴘ ʙᴇꜰᴏʀᴇ ʟᴀɴᴅɪɴɢ (ᴍꜱ);;0;;1500;;25;;500", "slam-kb;;ᴋɴᴏᴄᴋʙᴀᴄᴋ;;0;;5;;0.1;;1.4", "slam-kb-up;;ᴋɴᴏᴄᴋ ᴜᴘ;;0;;3;;0.1;;0.4", "slam-windcharge-lock;;ᴡɪɴᴅ ᴄʜᴀʀɢᴇ ʟᴏᴄᴋ (ꜱ);;0;;60;;1;;10", "slam-hop-speed;;ʜᴏᴘ ꜱᴘᴇᴇᴅ;;0.5;;5;;0.1;;2.4" and "slam-hop-minup;;ʜᴏᴘ ʟɪꜰᴛ;;0.2;;3;;0.1;;1.1"
+	if {_page} is "parry":
+		return "cd-AuratusParry-1;;ᴄᴏᴏʟᴅᴏᴡɴ (ꜱ);;1;;120;;1;;20", "dmg-AuratusParryLift-1;;ʟɪꜰᴛ ᴅᴀᴍᴀɢᴇ (ʜᴘ);;0;;20;;0.5;;4", "parry-grace;;ɢʀᴀᴄᴇ ᴀꜰᴛᴇʀ ʙʟᴏᴄᴋ (ᴍꜱ);;0;;2000;;50;;500", "parry-wind-push;;ᴡɪɴᴅ ᴘᴜꜱʜ;;0.2;;5;;0.05;;1.45" and "parry-wind-max;;ᴡɪɴᴅ ᴍᴀx ꜱᴘᴇᴇᴅ;;0.5;;8;;0.05;;3.77"
+	if {_page} is "passives":
+		return "auratus-mend-amount;;ᴍᴇɴᴅ ᴀᴍᴏᴜɴᴛ;;1;;20;;1;;1", "auratus-mend-interval;;ᴍᴇɴᴅ ᴇᴠᴇʀʏ (ꜱ);;1;;30;;1;;3" and "grasp-pct;;ᴅᴜʀᴀʙɪʟɪᴛʏ ꜱᴀᴠᴇᴅ (%%);;0;;100;;1;;10"
+	return "chain-pull-start;;ᴘᴜʟʟ ꜱᴛᴀʀᴛ;;0.02;;1;;0.01;;0.12", "chain-pull-ramp;;ᴘᴜʟʟ ʀᴀᴍᴘ;;0.01;;0.5;;0.01;;0.1", "chain-pull-max;;ᴘᴜʟʟ ᴍᴀx;;0.1;;2;;0.01;;0.57", "chain-near;;ʀᴇʟᴇᴀꜱᴇ ᴅɪꜱᴛᴀɴᴄᴇ;;2;;15;;0.1;;7.7" and "chain-hold-sneak;;ʀᴇʟᴇᴀꜱᴇ ᴀꜰᴛᴇʀ ɴᴏ ꜱɴᴇᴀᴋ (ᴍꜱ);;100;;1000;;10;;270"
+
+function AurCfgBools(page: text) :: texts:
+	if {_page} is "chain":
+		return "en-chain;;ᴄʜᴀɪɴꜱ ᴇɴᴀʙʟᴇᴅ;;true"
+	if {_page} is "double":
+		return "en-double;;ᴅᴏᴜʙʟᴇ ᴄʜᴀɪɴɪɴɢ ᴇɴᴀʙʟᴇᴅ;;true"
+	if {_page} is "leash":
+		return "en-leash;;ʟᴇᴀꜱʜɪɴɢ ᴇɴᴀʙʟᴇᴅ;;true"
+	if {_page} is "slam":
+		return "en-slam;;ꜱʟᴀᴍ ᴇɴᴀʙʟᴇᴅ;;true", "slam-refund-chains;;ꜱʟᴀᴍ ɢɪᴠᴇꜱ ᴄʜᴀɪɴꜱ ʙᴀᴄᴋ;;false" and "en-hop;;ʜᴏᴘ ᴀꜰᴛᴇʀ ꜱʟᴀᴍ;;true"
+	if {_page} is "parry":
+		return "en-parry;;ᴘᴀʀʀʏ ᴇɴᴀʙʟᴇᴅ;;true" and "parry-refund-chains;;ᴘᴀʀʀʏ ɢɪᴠᴇꜱ ᴄʜᴀɪɴꜱ ʙᴀᴄᴋ;;true"
+	if {_page} is "passives":
+		return "auratus-mend-enabled;;ᴍᴇɴᴅɪɴɢ;;true", "auratus-mend-inventory;;ᴍᴇɴᴅ ꜰʀᴏᴍ ɪɴᴠᴇɴᴛᴏʀʏ;;false", "grasp-enabled;;ᴅᴜʀᴀʙɪʟɪᴛʏ ꜱᴀᴠᴇ;;true", "grasp-attacks-only;;ꜱᴀᴠᴇ ᴏɴʟʏ ᴏɴ ᴀᴛᴛᴀᴄᴋꜱ;;true", "dp-enabled;;ʜᴀꜱᴛᴇ ᴡʜɪʟᴇ ꜱɴᴇᴀᴋɪɴɢ;;true", "dp-cleanse;;ᴄʟᴇᴀɴꜱᴇ ᴡɪᴛʜᴇʀ ᴀɴᴅ ᴡᴇᴀᴋɴᴇꜱꜱ;;true" and "dp-sneak-burst;;ʜᴀꜱᴛᴇ ʙᴜʀꜱᴛ ᴏɴ ᴜɴꜱɴᴇᴀᴋ;;true"
+	return "en-flagpole;;ꜰʟᴀɢ ᴘᴏʟɪɴɢ ᴇɴᴀʙʟᴇᴅ;;true" and "flag-land-first;;ʟᴀɴᴅ ʙᴇꜰᴏʀᴇ ᴛʜᴇ ʜᴏᴏᴋ;;true"
+
+function AurClamp(v: number, lo: number, hi: number, step: number) :: number:
+	set {_v} to round({_v} / {_step}) * {_step}
+	if {_v} < {_lo}:
+		return {_lo}
+	if {_v} > {_hi}:
+		return {_hi}
+	return {_v}
+
+function AurCfgNumOf(k: text, def: number) :: number:
+	set {_v} to {bcfg::auratus::%{_k}%}
+	if {_v} is a number:
+		return {_v}
+	set {_n} to "%{_v}%" parsed as number
+	return {_n} ? {_def}
+
+function AurCfgBoolOf(k: text, def: boolean) :: boolean:
+	if {_k} is "chain-trail":
+		if "%{bcfg::auratus::chain-style}%" is "prog5":
+			return true
+		return false
+	if {bcfg::auratus::%{_k}%} is true:
+		return true
+	if {bcfg::auratus::%{_k}%} is false:
+		return false
+	return {_def}
+
+function AurCfgOnOff(b: boolean) :: text:
+	if {_b} is true:
+		return "ᴏɴ"
+	return "ᴏꜰꜰ"
+
+function AurPageOn(page: text) :: boolean:
+	if {_page} is "passives":
+		return true
+	set {_bl::*} to AurCfgBools({_page})
+	set {_f::*} to "%{_bl::1}%" split at ";;"
+	return AurCfgBoolOf({_f::1}, true)
+
+function AuratusCfgHome(p: player):
+	set {_b} to "ᴄʟɪᴄᴋ ᴀɴ ᴀʙɪʟɪᴛʏ ᴛᴏ ᴛᴜʀɴ ɪᴛ ᴏꜰꜰ%nl%ᴏʀ ᴄʜᴀɴɢᴇ ɪᴛꜱ ꜱᴇᴛᴛɪɴɢꜱ."
+	open multi action dialog to {_p}:
+		title: AurCfgTitle("ᴀᴜʀᴀᴛᴜꜱ")
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		actions:
+			loop AurCfgPages():
+				set {_pg} to loop-value
+				set {_lbl} to AurCfgPageName({_pg})
+				if AurPageOn({_pg}) is false:
+					set {_lbl} to "%{_lbl}% (ᴏꜰꜰ)"
+				add dynamic action button:
+					label: {_lbl}
+					tooltip: "%AurCfgPageName({_pg})%%nl%%AurCfgPageDesc({_pg})%%nl%ꜱᴛᴀᴛᴜꜱ  %AurCfgOnOff(AurPageOn({_pg}))%%nl%%nl%ᴄʟɪᴄᴋ ᴛᴏ ᴏᴘᴇɴ"
+					id: "bliss:aur_page"
+					additions: nbt from "{page:""%{_pg}%""}"
+			add dynamic action button:
+				label: "ʀᴇꜱᴇᴛ ᴀʟʟ"
+				tooltip: "ᴘᴜᴛ ᴇᴠᴇʀʏ ᴀᴜʀᴀᴛᴜꜱ ꜱᴇᴛᴛɪɴɢ ʙᴀᴄᴋ ᴛᴏ ᴅᴇꜰᴀᴜʟᴛ"
+				id: "bliss:aur_default"
+			add dynamic action button:
+				label: "ɢɪᴠᴇ ɢᴇᴍ"
+				tooltip: "ɢɪᴠᴇꜱ ʏᴏᴜ ᴀɴ ᴀᴜʀᴀᴛᴜꜱ ɢᴇᴍ"
+				id: "bliss:aur_give"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "bliss:cfg_page"
+				additions: nbt from "{page:""gems""}"
+
+function AuratusCfgPage(p: player, page: text):
+	if AurCfgPages() does not contain {_page}:
+		AuratusCfgHome({_p})
+		stop
+	set {_nums::*} to AurCfgNums({_page})
+	set {_bools::*} to AurCfgBools({_page})
+	set {_b} to "%AurCfgPageName({_page})%%nl%%AurCfgPageDesc({_page})%%nl%ꜱᴛᴀᴛᴜꜱ  %AurCfgOnOff(AurPageOn({_page}))%"
+	if {_page} is not "double" or "flagpole" or "passives":
+		set {_b} to "%{_b}%%nl%ᴅᴀᴍᴀɢᴇ ɪꜱ ɪɴ ʜᴘ (2 = ᴏɴᴇ ʜᴇᴀʀᴛ)"
+	open multi action dialog to {_p}:
+		title: AurCfgTitle(AurCfgPageName({_page}))
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		inputs:
+			set {_i} to 0
+			loop {_bools::*}:
+				add 1 to {_i}
+				set {_f::*} to loop-value split at ";;"
+				set {_db} to false
+				if {_f::3} is "true":
+					set {_db} to true
+				add boolean input:
+					key: "aur_b%{_i}%"
+					label: {_f::2}
+					initial: AurCfgBoolOf({_f::1}, {_db})
+			set {_i} to 0
+			loop {_nums::*}:
+				add 1 to {_i}
+				set {_f::*} to loop-value split at ";;"
+				set {_lo} to {_f::3} parsed as number
+				set {_hi} to {_f::4} parsed as number
+				set {_st} to {_f::5} parsed as number
+				set {_df} to {_f::6} parsed as number
+				add number range input:
+					key: "aur_n%{_i}%"
+					label: {_f::2}
+					width: 250
+					start: {_lo}
+					end: {_hi}
+					step: {_st}
+					initial: AurClamp(AurCfgNumOf({_f::1}, {_df}), {_lo}, {_hi}, {_st})
+		actions:
+			add dynamic action button:
+				label: "ꜱᴀᴠᴇ"
+				tooltip: "ᴀᴘᴘʟʏ ᴛʜᴇꜱᴇ ꜱᴇᴛᴛɪɴɢꜱ"
+				id: "bliss:aur_save"
+				additions: nbt from "{page:""%{_page}%""}"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "bliss:aur_home"
+
+function AuratusCfgSave(p: player, page: text, n: nbtcompound):
+	set {_i} to 0
+	loop AurCfgNums({_page}):
+		add 1 to {_i}
+		set {_f::*} to loop-value split at ";;"
+		set {_v} to float tag "aur_n%{_i}%" of {_n}
+		if {_v} is set:
+			set {_v} to AurClamp({_v}, ({_f::3} parsed as number), ({_f::4} parsed as number), ({_f::5} parsed as number))
+			set {bcfg::auratus::%{_f::1}%} to {_v}
+	set {_i} to 0
+	loop AurCfgBools({_page}):
+		add 1 to {_i}
+		set {_f::*} to loop-value split at ";;"
+		set {_v} to boolean tag "aur_b%{_i}%" of {_n}
+		if {_v} is set:
+			if {_f::1} is "chain-trail":
+				if {_v} is true:
+					set {bcfg::auratus::chain-style} to "prog5"
+				else:
+					set {bcfg::auratus::chain-style} to "prog4"
+			else:
+				set {bcfg::auratus::%{_f::1}%} to {_v}
+
+function AuratusCfgReset():
+	loop AurCfgPages():
+		loop AurCfgNums(loop-value-1):
+			set {_f::*} to loop-value-2 split at ";;"
+			set {bcfg::auratus::%{_f::1}%} to {_f::6} parsed as number
+		loop AurCfgBools(loop-value-1):
+			set {_f::*} to loop-value-2 split at ";;"
+			if {_f::1} is "chain-trail":
+				set {bcfg::auratus::chain-style} to "prog4"
+			else if {_f::3} is "true":
+				set {bcfg::auratus::%{_f::1}%} to true
+			else:
+				set {bcfg::auratus::%{_f::1}%} to false
+
+command /auratusconfig:
+	aliases: /aurcfg
+	permission: op
+	trigger:
+		AuratusCfgHome(player)
+
+on custom click:
+	set {_k} to "%event-namespacedkey%"
+	if {_k} does not start with "bliss:aur_":
+		stop
+	set {_p} to player
+	if {_p} is not set:
+		stop
+	if {_p} is not op:
+		stop
+	play sound "ui.button.click" with volume 0.35 and pitch 1.2 to {_p}
+	set {_n} to event-nbt
+	if {_k} is "bliss:aur_home":
+		AuratusCfgHome({_p})
+	else if {_k} is "bliss:aur_page":
+		AuratusCfgPage({_p}, string tag "page" of {_n} ? "abil")
+	else if {_k} is "bliss:aur_save":
+		set {_pg} to string tag "page" of {_n} ? "abil"
+		AuratusCfgSave({_p}, {_pg}, {_n})
+		send "ᴀᴜʀᴀᴛᴜꜱ » ꜱᴀᴠᴇᴅ %AurCfgPageName({_pg})%." to {_p}
+		play sound "entity.experience_orb.pickup" with volume 0.6 and pitch 1.4 to {_p}
+		AuratusCfgPage({_p}, {_pg})
+	else if {_k} is "bliss:aur_default":
+		AuratusCfgReset()
+		send "&6&lᴀᴜʀᴀᴛᴜꜱ &8» &e↺ ᴇᴠᴇʀʏ ꜱᴇᴛᴛɪɴɢ ɪꜱ ʙᴀᴄᴋ ᴛᴏ ᴅᴇꜰᴀᴜʟᴛ." to {_p}
+		play sound "block.note_block.pling" with volume 0.7 and pitch 0.8 to {_p}
+		AuratusCfgHome({_p})
+	else if {_k} is "bliss:aur_give":
+		if {-Bliss.Auratus.Gem} is set:
+			give {_p} 1 of {-Bliss.Auratus.Gem}
+			send "&6&lᴀᴜʀᴀᴛᴜꜱ &8» &a✔ ɢᴀᴠᴇ ʏᴏᴜ ᴀɴ ᴀᴜʀᴀᴛᴜꜱ ɢᴇᴍ." to {_p}
+		else:
+			send "&6&lᴀᴜʀᴀᴛᴜꜱ &8» &c✘ ᴛʜᴇ ᴀᴜʀᴀᴛᴜꜱ ɢᴇᴍ ɪᴛᴇᴍ ɪꜱɴ'ᴛ ʟᴏᴀᴅᴇᴅ." to {_p}

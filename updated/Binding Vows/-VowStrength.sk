@@ -1,0 +1,236 @@
+on damage:
+	{-strength::bloodthorns} is true
+	attacker is a player
+	victim is a player
+	victim is not attacker
+	gvowHas(attacker, "strength") is true
+	set {_h} to attacker's health
+	set {_x} to 0
+	if {_h} is between 6 and 7:
+		set {_x} to 0.5
+	if {_h} is between 5 and 6:
+		set {_x} to 1
+	if {_h} is between 4 and 5:
+		set {_x} to 1.5
+	if {_h} is between 3 and 4:
+		set {_x} to 2
+	if {_h} is below 3:
+		set {_x} to 2.5
+	if {_x} > 0:
+		add {_x} to damage
+
+function VowAb_strength_bounty(vP: player, vI: item, vV: entity):
+	if canUsePower("Bounty::%uuid of {_vP}%") is not true:
+		set {_cdm} to getActionBarCooldown("Bounty::%uuid of {_vP}%")
+		send "<##F10303>🔮 <##FF686F>Bounty Hunter is on cooldown for <##F10303>%{_cdm}%" to {_vP}
+		stop
+	set {_s} to 0
+	set {_Strength::Tracking::GUI1} to new chest inventory with 6 row with name "&8Select Target"
+	set {_p} to {_vP}
+	loop all players:
+		if loop-player is not {_p}:
+			set {_sk} to skull of loop-player
+			set slot {_s} of {_Strength::Tracking::GUI1} to {_sk} named "%loop-player%"
+			add 1 to {_s}
+	wait 1 tick
+	open {_Strength::Tracking::GUI1} to {_vP}
+
+function VowAb_strength_frailer(vP: player, vI: item, vV: entity):
+	if {_vV} is not set:
+		send "&c🔮 Look at a target (or bind this to a hit) to use it." to {_vP}
+		stop
+	if {_vV} is {_vP}:
+		stop
+	if IsTrusted({_vP}, {_vV}) is true:
+		send "<##FFD773>🔮 <##FFE4AB>You cannot cast negative skills on allies!" to {_vP}
+		stop
+	if canUsePower("Frailer::%uuid of {_vP}%") is true:
+		if gemNotBroken({_vI}) is true:
+			if {_vP} is not invisible:
+				send "<##F10303>🔮 <##B8FFFB>You have been affected with &f🤺<##F10303>Frailer <##B8FFFB>by <##F10303>%{_vP}.getName()%" to {_vV}
+			else:
+				send "<##F10303>🔮 <##B8FFFB>You have been affected with &f🤺<##F10303>Frailer <##B8FFFB>by <##F10303>&k???" to {_vV}
+
+			if {_vV} is not invisible:
+				send "<##F10303>🔮 <##B8FFFB>You have activated &f🤺<##F10303>Frailer <##B8FFFB>skill on <##F10303>%{_vV}.getName()%" to {_vP}
+			else:
+				send "<##F10303>🔮 <##B8FFFB>You have activated &f🤺<##F10303>Frailer <##B8FFFB>skill on <##F10303>&k???" to {_vP}
+			apply weakness to {_vV} for 20 seconds
+			set {_frailerEnergy} to getEnergy({_vI})
+			if isGoldGem({_vI}) is true:
+				blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(1, 30), {_vP})
+			else if {_frailerEnergy} > 4:
+				blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(1, 30), {_vP})
+			else if {_frailerEnergy} is 4:
+				blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(1, 35), {_vP})
+			else if {_frailerEnergy} is 3:
+				blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(1, 40), {_vP})
+			else if {_frailerEnergy} is 2:
+				blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(1, 45), {_vP})
+			else if {_frailerEnergy} is 1:
+				blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(1, 50), {_vP})
+
+			set {-StrengthLine::%{_vP}'s uuid%::%{_vV}'s uuid%} to true
+			set {-StrengthFrailerActive::%{_vV}'s uuid%::%{_vP}'s uuid%} to {_vP}
+			set {-frailerbar::Attacker::%{_vP}'s uuid%::Victim::%{_vV}'s uuid%} to boss bar with id "Frailer-Attacker%{_vP}'s uuid%Victim%{_vV}'s uuid%" with title "Frailer" with color red with style solid_bar with progress 100
+			add {_vV} to bossbar players of {-frailerbar::Attacker::%{_vP}'s uuid%::Victim::%{_vV}'s uuid%}
+			set bar progress of {-frailerbar::Attacker::%{_vP}'s uuid%::Victim::%{_vV}'s uuid%} to 100
+			strengthline({_vP}, {_vV})
+			set {-strengthLine::%{_vV}'s uuid%} to true
+			remove 3 from {_vV}'s armor attribute
+
+			loop 400 times:
+				remove 0.25 from bar progress of {-frailerbar::Attacker::%{_vP}'s uuid%::Victim::%{_vV}'s uuid%}
+
+				if bar progress of {-frailerbar::Attacker::%{_vP}'s uuid%::Victim::%{_vV}'s uuid%} < 1:
+					remove {_vV} from bossbar players of {-frailerbar::Attacker::%{_vP}'s uuid%::Victim::%{_vV}'s uuid%}
+					delete boss bar with id "Frailer-Attacker%{_vP}'s uuid%Victim%{_vV}'s uuid%"
+					set {_vV}'s armor attribute to 0
+				if loop-iteration is 60:
+					set {-StrengthLine::%{_vP}'s uuid%::%{_vV}'s uuid%} to false
+				wait 1 tick
+			delete {-StrengthFrailerActive::%{_vV}'s uuid%::%{_vP}'s uuid%}
+		else:
+			set {_fr} to getActionBarCooldown("Frailer::%{_vP}'s uuid%")
+			send "<##F10303>🔮 &cYour &f🤺<##F10303>Frailer &cskill is on cooldown for <##F10303>%{_fr}%" to {_vP}
+
+function VowAb_strength_nullify(vP: player, vI: item, vV: entity):
+	if canUsePower("Frailer::%uuid of {_vP}%") is true:
+		send "<##F10303>🔮 <##B8FFFB>You have used &f🤺<##F10303>Nullify &7(radius 5)" to {_vP}
+		set {_nullifyEnergy} to getEnergy({_vI})
+		if isGoldGem({_vI}) is true:
+			blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(2, 0), {_vP})
+			set {_num} to 5
+		else if {_nullifyEnergy} > 4:
+			blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(2, 0), {_vP})
+			set {_num} to 5
+		else if {_nullifyEnergy} is 4:
+			blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(2, 5), {_vP})
+			set {_num} to 4.5
+		else if {_nullifyEnergy} is 3:
+			blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(2, 10), {_vP})
+			set {_num} to 3.5
+		else if {_nullifyEnergy} is 2:
+			blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(2, 15), {_vP})
+			set {_num} to 2.5
+		else if {_nullifyEnergy} is 1:
+			blissSetcooldown("Frailer::%uuid of {_vP}%", toMilliseconds(2, 20), {_vP})
+			set {_num} to 1.5
+		set {_loc} to location of {_vP}
+
+		set {_rad} to 0.5
+		loop {_num} + {_num} times:
+			StrengthCircle({_rad}, {_loc})
+			add 0.5 to {_rad}
+			wait 1 tick
+		StrengthCirclelast({_rad}, {_loc})
+
+		loop all entities within {_num} blocks of {_vP}:
+			set {_perfEntityUUID} to uuid of loop-entity
+			if loop-entity is not {_vP}:
+				if IsTrusted({_vP}, loop-entity) is not true:
+					if {_vP} is not invisible:
+						send "<##F10303>🔮 <##B8FFFB>You have been affected with &f🤺<##F10303>Nullify <##B8FFFB>by <##F10303>%{_vP}%" to loop-entity
+					else:
+						send "<##F10303>🔮 <##B8FFFB>You have been affected with &f🤺<##F10303>Nullify <##B8FFFB>by <##F10303>&k???" to loop-entity
+
+					removePots(loop-entity,20 seconds)
+					set {-Nulify::%{_perfEntityUUID}%} to true
+					set bar progress of {-Nullify::Bar::%{_vP}'s uuid%} to 100
+					set {-Nullify::Bar::%{_vP}'s uuid%} to boss bar with id "%{_vP}'s uuid%snullify" with title colored "Nullify" with color red with progress 100
+					set bar style of {-Nullify::Bar::%{_vP}'s uuid%} to solid bar
+					add loop-entity to bossbar players of {-Nullify::Bar::%{_vP}'s uuid%}
+					set bar progress of {-Nullify::Bar::%{_vP}'s uuid%} to 100
+					loop 600 times:
+						remove 0.167 from bar progress of {-Nullify::Bar::%{_vP}'s uuid%}
+						wait 1 tick
+
+					remove loop-entity from bossbar players of {-Nullify::Bar::%{_vP}'s uuid%}
+					set {-Nulify::%{_perfEntityUUID}%} to false
+
+function VowAb_strength_chad(vP: player, vI: item, vV: entity):
+	if canUsePower("ChadStrength::%uuid of {_vP}%") is true:
+		if gemNotBroken({_vI}) is true:
+			if target entity of {_vP} is not set:
+				send "<##F10303>🔮 <##B8FFFB>You have activated &f⚔<##F10303>Chad Strength" to {_vP}
+				set {_chadEnergy} to getEnergy({_vI})
+				if isGoldGem({_vI}) is true:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 30), {_vP})
+				else if {_chadEnergy} > 4:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 30), {_vP})
+				else if {_chadEnergy} is 4:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 35), {_vP})
+				else if {_chadEnergy} is 3:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 40), {_vP})
+				else if {_chadEnergy} is 2:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 45), {_vP})
+				else if {_chadEnergy} is 1:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 50), {_vP})
+				draw 5 of dust using dustOption(rgb(241, 3, 3), 1) at location 1 block above {_vP} with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+				make 5 of happy_villager at location 1 block above {_vP} with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+				set {-ChadCounter::%{_vP}'s uuid%} to 0
+				set {-ChadActive::%{_vP}'s uuid%} to true
+				set {-StrengthChadActivePlayers::%{_vP}'s uuid%} to {_vP}
+				wait 60 seconds
+				delete {-ChadActive::%{_vP}'s uuid%}
+				delete {-ChadCounter::%{_vP}'s uuid%}
+				delete {-StrengthChadActivePlayers::%{_vP}'s uuid%}
+			else:
+				delete {-ChadCounter::%{_vP}'s uuid%}
+				set {-ChadActive2::%{_vP}'s uuid%} to true
+				set {-ChadCounter2::%{_vP}'s uuid%} to 0
+				set {-StrengthChadActivePlayers2::%{_vP}'s uuid%} to {_vP}
+				set {-StrengthChadGroupPlayers::%{_vP}'s uuid%::%{_vP}'s uuid%} to {_vP}
+				send "<##F10303>🔮 <##B8FFFB>You have used group &f⚔<##F10303>Chad Strength &7(radius 2)" to {_vP}
+				set {_chadEnergy} to getEnergy({_vI})
+				if isGoldGem({_vI}) is true:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 30), {_vP})
+				else if {_chadEnergy} > 4:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 30), {_vP})
+				else if {_chadEnergy} is 4:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 35), {_vP})
+				else if {_chadEnergy} is 3:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 40), {_vP})
+				else if {_chadEnergy} is 2:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 45), {_vP})
+				else if {_chadEnergy} is 1:
+					blissSetcooldown("ChadStrength::%uuid of {_vP}%", toMilliseconds(2, 50), {_vP})
+				set {_num} to 0.5
+				set {_loc} to location of target entity of {_vP}
+				loop 7 times:
+					StrengthCircleEXP({_num}, {_loc})
+					add 0.5 to {_num}
+					wait 1 tick
+				StrengthCirclelastEXP({_num}, {_loc})
+				loop all players within 4 blocks of {_loc}:
+					set {_perfLoopUUID} to uuid of loop-player
+					if IsTrusted({_vP}, loop-player) is true:
+						set {-ChadActive2::%{_perfLoopUUID}%} to true
+						set {-ChadCounter2::%{_perfLoopUUID}%} to 0
+						set {-StrengthChadActivePlayers2::%{_perfLoopUUID}%} to loop-player
+						set {-StrengthChadGroupPlayers::%{_vP}'s uuid%::%{_perfLoopUUID}%} to loop-player
+			wait 60 seconds
+			loop {-StrengthChadGroupPlayers::%{_vP}'s uuid%::*}:
+				delete {-ChadActive2::%uuid of loop-value%}
+				delete {-ChadCounter2::%uuid of loop-value%}
+				delete {-StrengthChadActivePlayers2::%uuid of loop-value%}
+			delete {-StrengthChadGroupPlayers::%{_vP}'s uuid%::*}
+
+command /vowab_strength <text>:
+	executable by: console
+	trigger:
+		set {_p} to {-vowcall::p}
+		set {_i} to {-vowcall::i}
+		set {_v} to {-vowcall::v}
+		if {_p} is not set:
+			stop
+		if {_v} is not set:
+			set {_v} to {_p}
+		if arg-1 is "bounty":
+			VowAb_strength_bounty({_p}, {_i}, {_v})
+		else if arg-1 is "frailer":
+			VowAb_strength_frailer({_p}, {_i}, {_v})
+		else if arg-1 is "nullify":
+			VowAb_strength_nullify({_p}, {_i}, {_v})
+		else if arg-1 is "chad":
+			VowAb_strength_chad({_p}, {_i}, {_v})

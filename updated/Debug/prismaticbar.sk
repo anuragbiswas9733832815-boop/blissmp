@@ -1,0 +1,60 @@
+
+on load:
+    set {prismatic::json::0} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::1} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE00D"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF00A"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::2} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE00E"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF00F"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::3} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE00F"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF014"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::4} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE010"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF019"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::5} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE011"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF01E"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::6} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE012"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF023"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::7} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE013"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF028"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::8} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE014"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF02D"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::9} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE015"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF032"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::10} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE016"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF037"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::11} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE017"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF03C"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::12} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE018"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF041"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::13} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE019"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF046"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::14} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE01A"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF04B"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::15} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE01B"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF050"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::16} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE01C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF055"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::17} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE01D"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF05A"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::18} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE01E"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF05F"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::19} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE01F"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF064"",""font"":""mythichud:spaces""}]"
+    set {prismatic::json::20} to "[{""text"":""\uE00C"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF070"",""font"":""mythichud:spaces""},{""text"":""\uE020"",""font"":""mythichud:layout/prismatic-layout/textures""},{""text"":""\uF069"",""font"":""mythichud:spaces""}]"
+
+command /prismaticbar [<text>]:
+    description: Show or hide the prismatic bar
+    trigger:
+        set {_id} to uuid of player
+        if arg-1 is not set:
+            if {prismatic::on::%{_id}%} is true:
+                set arg-1 to "off"
+            else:
+                set arg-1 to "on"
+        if arg-1 is "on":
+            set {prismatic::on::%{_id}%} to true
+            if {prismatic::pct::%{_id}%} is not set:
+                set {prismatic::pct::%{_id}%} to 100
+            send "&dPrismatic bar &aenabled&7." to player
+        else if arg-1 is "off":
+            delete {prismatic::on::%{_id}%}
+            execute console command "title %player% actionbar {""text"":""""}"
+            send "&dPrismatic bar &cdisabled&7." to player
+        else:
+            set {_v} to arg-1 parsed as integer
+            if {_v} is not set:
+                send "&cUsage: /prismaticbar <on|off|0-100>" to player
+                stop
+            set {prismatic::pct::%{_id}%} to max(0, min(100, {_v}))
+            set {prismatic::on::%{_id}%} to true
+            send "&dPrismatic bar set to &f%{prismatic::pct::%{_id}%}%%%&7." to player
+
+every 5 ticks:
+    loop all players:
+        set {_id} to uuid of loop-player
+        if {prismatic::on::%{_id}%} is true:
+            set {_n} to round({prismatic::pct::%{_id}%} / 5)
+            execute console command "title %loop-player% actionbar %{prismatic::json::%{_n}%}%"
+
+on quit:
+    delete {prismatic::on::%uuid of player%}

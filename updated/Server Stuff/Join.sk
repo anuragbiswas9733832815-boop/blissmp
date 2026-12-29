@@ -1,0 +1,35 @@
+on join:
+    wait 1 tick
+    teleport player to location(691.5, 244, 298.5, world "world")
+
+command /eggroll:
+    permission: op
+    trigger:
+        set {_players::*} to all players
+        if size of {_players::*} < 1:
+            send "&cNo players online." to player
+            stop
+        set {_winner} to a random element out of {_players::*}
+        loop 24 times:
+            set {_n} to a random element out of {_players::*}
+            send title "&eDragon Egg" with subtitle "&d%{_n}%" to all players for 1 second with fade in 0 ticks and fade out 0 ticks
+            play sound "block.note_block.hat" to all players
+            if loop-value < 10:
+                wait 2 ticks
+            else if loop-value < 16:
+                wait 3 ticks
+            else if loop-value < 20:
+                wait 5 ticks
+            else:
+                wait 8 ticks
+        loop all players:
+            remove all dragon egg from loop-player's inventory
+        send title "&eDragon Egg" with subtitle "&d%{_winner}%" to all players for 4 seconds with fade in 5 ticks and fade out 1 second
+        play sound "entity.ender_dragon.growl" to all players
+        give 1 of dragon egg to {_winner}
+
+
+every second:
+    loop all players:
+        if loop-player has dragon egg:
+            apply glowing to loop-player for 5 seconds

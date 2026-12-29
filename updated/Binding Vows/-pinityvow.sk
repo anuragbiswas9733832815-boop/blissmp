@@ -1,0 +1,56 @@
+import:
+	org.bukkit.event.entity.EntityPotionEffectEvent
+	org.bukkit.potion.PotionEffect
+	org.bukkit.entity.Player
+
+options:
+	window: 2 minutes
+
+on load:
+	set {-vow::pinity::bad::*} to "SLOWNESS", "MINING_FATIGUE", "NAUSEA", "BLINDNESS", "HUNGER", "WEAKNESS", "POISON", "WITHER", "LEVITATION", "DARKNESS", "GLOWING", "UNLUCK", "INSTANT_DAMAGE", "INFESTED", "OOZING", "WEAVING", "WIND_CHARGED" and "BAD_OMEN"
+
+function PinityPopped(p: player) :: boolean:
+	set {_t} to {-vow::pinity::pop::%uuid of {_p}%}
+	if {_t} is not set:
+		return false
+	if difference between now and {_t} >= {@window}:
+		delete {-vow::pinity::pop::%uuid of {_p}%}
+		return false
+	return true
+
+on resurrect attempt:
+	event-entity is a player
+	set {_p} to event-entity
+	VowHas({_p}, "pinity") is true
+	set {-vow::pinity::pop::%uuid of {_p}%} to now
+	send title "&r " with subtitle "&c&lᴠᴜʟɴᴇʀᴀʙʟᴇ" to {_p} for 2 seconds
+	send "&cYou popped: gem effects hit you 3x for 2 minutes." to {_p}
+
+on EntityPotionEffectEvent:
+	{-vow::pinity::skip} is not true
+	set {_e} to event.getEntity()
+	{_e} is an instance of Player
+	set {_new} to event.getNewEffect()
+	{_new} is set
+	set {_cause} to event.getCause().name()
+	{_cause} is "PLUGIN" or "COMMAND"
+	set {_k} to {_new}.getType().getKey().getKey().toUpperCase()
+	{-vow::pinity::bad::*} contains {_k}
+	VowHas({_e}, "pinity") is true
+	cancel event
+	if PinityPopped({_e}) is true:
+		set {_amp} to (({_new}.getAmplifier() + 1) * 3) - 1
+		if {_amp} > 254:
+			set {_amp} to 254
+		set {_x} to new PotionEffect({_new}.getType(), {_new}.getDuration() * 3, {_amp}, {_new}.isAmbient(), {_new}.hasParticles(), {_new}.hasIcon())
+		set {-vow::pinity::skip} to true
+		{_e}.addPotionEffect({_x})
+		delete {-vow::pinity::skip}
+
+on damage of player:
+	VowHas(victim, "pinity") is true
+	damage cause is magic or custom or lightning
+	if PinityPopped(victim) is true:
+		set damage to damage * 3
+	else:
+		cancel event

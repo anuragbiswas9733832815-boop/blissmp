@@ -1,0 +1,992 @@
+on load:
+	delete {-amp}
+
+on experience increase:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's offhand item, "wealth") is true:
+			add spawned experience to spawned experience
+
+on break:
+	if event-block is coal ore or deepslate coal ore or iron ore or deepslate iron ore or copper ore or deepslate copper ore or gold ore or deepslate gold ore or redstone ore or deepslate redstone ore or emerald ore or deepslate emerald ore or diamond ore or deepslate diamond ore or lapis ore or deepslate lapis ore or nether quartz ore or nether gold ore or ancient debris:
+		if isDisabled(player) is not true:
+			if gemNotBroken(player's offhand item) is true:
+				if isWieldingGemOrGold(player's offhand item, "wealth") is true:
+					if event-block is not ancient debris:
+						chance of 25%:
+							drop drops of block at event-block's location
+							
+function WealthAction(itext: text, p: player):
+	set {_pUUID} to uuid of {_p}
+	if {_itext} is "held":
+		set {_i} to {_p}'s held item
+		
+	if {_itext} is "offhand":
+		set {_i} to {_p}'s offhand item
+
+	if getTier({_i}) is 2:
+		set {_un} to getActionBarCooldown("Unfortunate::%{_pUUID}%")
+
+		set {_rr} to getActionBarCooldown("RichRush::%{_pUUID}%")
+
+		send action bar "&f🍀 %{_un}% <##0EC912>🔮 &f💸 %{_rr}%" to {_p}
+
+	else:
+		send action bar "<##0EC912>🔺" to {_p}									
+
+on damage:
+	if isDisabled(attacker) is not true:
+		if gemNotBroken(attacker's offhand item) is true:
+			if isWieldingGemOrGold(attacker's offhand item, "wealth") is true:
+				if any:
+					hit is critical
+					attacker is sprinting
+				then:
+					set durability of victim's helmet to durability of victim's helmet - 2
+					set durability of victim's chestplate to durability of victim's chestplate - 2
+					set durability of victim's leggings to durability of victim's leggings - 2
+					set durability of victim's boots to durability of victim's boots - 2
+
+function WealthCircleEXP(s: number, p: location):
+	set {_pl} to location of {_p}
+	set {_circumference} to 2 * pi * {_s}
+
+	loop all players:
+		set {_perfLoopUUID} to uuid of loop-player
+		if {particlelvl::%{_perfLoopUUID}%} is "default":
+
+			set {_spacing} to 0.1
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(0, 166, 44), 1) at {_pl} ~ {_v} for loop-player
+				draw 1 of happy_villager at {_pl} ~ {_v} with extra 0 with force for loop-player
+
+		else if {particlelvl::%{_perfLoopUUID}%} is "less":
+
+			set {_spacing} to 0.15
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(0, 166, 44), 1) at {_pl} ~ {_v} for loop-player
+
+		else if {particlelvl::%{_perfLoopUUID}%} is "none":
+
+			set {_spacing} to 0.5
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(0, 166, 44), 1) at {_pl} ~ {_v} for loop-player
+
+function WealthCircle(s: number, p: location):
+	set {_pl} to location of {_p}
+	set {_circumference} to 2 * pi * {_s}
+
+	loop all players:
+		set {_perfLoopUUID} to uuid of loop-player
+		if {particlelvl::%{_perfLoopUUID}%} is "default":
+
+			set {_spacing} to 0.1
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(0, 166, 44), 1) at {_pl} ~ {_v} for loop-player
+				draw 1 of smoke at {_pl} ~ {_v} with extra 0 with force for loop-player
+
+		else if {particlelvl::%{_perfLoopUUID}%} is "less":
+
+			set {_spacing} to 0.15
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(0, 166, 44), 1) at {_pl} ~ {_v} for loop-player
+
+		else if {particlelvl::%{_perfLoopUUID}%} is "none":
+
+			set {_spacing} to 0.5
+			set {_numParticles} to floor({_circumference} / {_spacing})
+
+			loop {_numParticles} times:
+				set {_angle} to loop-value-2 * 360 / {_numParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+				make 1 of dust using dustOption(rgb(0, 166, 44), 1) at {_pl} ~ {_v} for loop-player
+
+function WealthCirclelastEXP(s: number, p: location):
+	set {_pl} to location of {_p}
+	loop 7 times:
+		WealthCircleEXP({_s}, {_pl})
+		wait 0.3 seconds
+
+function WealthCirclelast(s: number, p: location):
+	set {_pl} to location of {_p}
+	loop 7 times:
+		WealthCircle({_s}, {_pl})
+		wait 0.3 seconds
+
+on inventory click:
+	if event-inventory is a furnace inventory:
+		if isWieldingGemOrGold(player's offhand item, "wealth") is true:
+			if event-item is netherite scrap:
+				set {_amtofscrap} to item amount of event-item
+				execute console command "/give %player% netherite_scrap %{_amtofscrap}%"
+
+on inventory click:
+	if event-inventory's name contains "Pockets":
+		if isMythical(event-item) is true:
+			cancel event
+
+on right click:
+	if player is sneaking:
+		if isDisabled(player) is not true:
+			if isWieldingGemOrGold(player's offhand item, "wealth") is true:
+				if gemNotBroken(player's offhand item) is true:
+					if handCheck(player's held item) is true:
+						if {-DoubleClick::%player's uuid%} is not set:
+							set {-DoubleClick::%player's uuid%} to true
+						else:
+							delete {-DoubleClick::%player's uuid%}
+							if {wealthInv::%player's uuid%::*} is not set:
+								set {_inv} to dropper inventory named "Pockets"
+							else:
+								set {_inv} to dropper inventory named "Pockets"
+								loop {wealthInv::%player's uuid%::*}:
+									set slot (loop-index parsed as integer - 1) of {_inv} to loop-value
+							open {_inv} for player
+
+on inventory close:
+	if name of event-inventory contains "Pockets":
+		clear {wealthInv::%player's uuid%::*}
+		loop 9 times:
+			set {_item} to slot (loop-number - 1) of event-inventory
+			if {_item} is not air:
+				set {wealthInv::%player's uuid%::%loop-number%} to {_item}
+
+on left click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "wealth") is true:
+			if getTier(player's held item) is 2:
+				if canUsePower("Unfortunate::%uuid of player%") is true:
+					if gemNotBroken(player's held item) is true:
+						set {_energy} to getEnergy(player's held item)
+						if {_energy} is 1:
+							blissSetcooldown("Unfortunate::%uuid of player%", toMilliseconds(1, 30), player)
+						if {_energy} is 2:
+							blissSetcooldown("Unfortunate::%uuid of player%", toMilliseconds(1, 25), player)
+						if {_energy} is 3:
+							blissSetcooldown("Unfortunate::%uuid of player%", toMilliseconds(1, 20), player)
+						if {_energy} is 4:
+							blissSetcooldown("Unfortunate::%uuid of player%", toMilliseconds(1, 15), player)
+						if {_energy} > 4:
+							blissSetcooldown("Unfortunate::%uuid of player%", toMilliseconds(1, 10), player)
+						if isGoldGem(player's held item) is true:
+							blissSetcooldown("Unfortunate::%uuid of player%", toMilliseconds(1, 10), player)
+						send "<##0EC912>🔮 <##B8FFFB>You have used &f🍀<##0EC912>Item Lock" to player
+						set {_num} to 1
+						set {_loc} to location of player
+						loop 2 times:
+							WealthCircleEXP({_num}, {_loc})
+							add 0.5 to {_num}
+							wait 1 tick
+						WealthCirclelastEXP({_num}, {_loc})
+						loop all players within 2 blocks of player's location:
+							if loop-player is not player:
+								if loop-player's held item is not a prismarine shard or an amethyst shard:
+									set item cooldown of loop-player's held item for loop-player to 30 seconds
+									if player is not invisible:
+										send "<##0EC912>🔮 <##B8FFFB>Your held item has been locked for <##0EC912>30 seconds <##B8FFFB>by <##0EC912>%player%" to loop-player
+									else:
+										send "<##0EC912>🔮 <##B8FFFB>Your held item has been locked for <##0EC912>30 seconds <##B8FFFB>by <##0EC912>&k???" to loop-player
+
+									set {-ItemLock::Bar::%player's uuid%} to boss bar with id "%player's uuid%sitemlock" with title "&fItem Lock" with color green with progress 100
+									set bar progress of {-ItemLock::Bar::%player's uuid%} to 100
+									set bar style of {-ItemLock::Bar::%player's uuid%} to solid bar
+									add loop-player to bossbar players of {-ItemLock::Bar::%player's uuid%}
+
+									loop 120 times:
+										set bar progress of {-ItemLock::Bar::%player's uuid%} to (120 - loop-number) / 120 * 100
+										wait 5 ticks
+
+									remove loop-player from bossbar players of {-ItemLock::Bar::%player's uuid%}
+
+on right click:
+	if item cooldown of player's held item for player is not 0 ticks:
+		cancel event
+
+on consume:
+	if item cooldown of player's held item for player is not 0 ticks:
+		cancel event
+	if item cooldown of player's offhand item for player is not 0 ticks:
+		cancel event
+
+on left click:
+	if item cooldown of player's held item for player is not 0 ticks:
+		cancel event
+
+on block break:
+	if item cooldown of player's held item for player is not 0 ticks:
+		cancel event
+
+on damage:
+	if attacker is player:
+		if item cooldown of attacker's tool for attacker is not 0 ticks:
+			cancel event
+
+on damage:
+	if isDisabled(attacker) is not true:
+		if isWieldingGemOrGold(attacker's held item, "wealth") is true:
+			if getTier(attacker's held item) is 2:
+				if gemNotBroken(attacker's held item) is true:
+					if canUsePower("Unfortunate::%uuid of attacker%") is true:
+						set {_energy} to getEnergy(attacker's held item)
+						if {_energy} is 1:
+							blissSetcooldown("Unfortunate::%uuid of attacker%", toMilliseconds(1, 30), attacker)
+						if {_energy} is 2:
+							blissSetcooldown("Unfortunate::%uuid of attacker%", toMilliseconds(1, 25), attacker)
+						if {_energy} is 3:
+							blissSetcooldown("Unfortunate::%uuid of attacker%", toMilliseconds(1, 20), attacker)
+						if {_energy} is 4:
+							blissSetcooldown("Unfortunate::%uuid of attacker%", toMilliseconds(1, 15), attacker)
+						if {_energy} > 4:
+							blissSetcooldown("Unfortunate::%uuid of attacker%", toMilliseconds(1, 10), attacker)
+						if isGoldGem(attacker's held item) is true:
+							blissSetcooldown("Unfortunate::%uuid of attacker%", toMilliseconds(1, 10), attacker)
+						set {-Unfortunate::%victim's uuid%} to true
+						WealthLine(attacker,victim)
+						set {-wealthLine::%victim's uuid%} to true
+
+						if victim is invisible:
+							send "<##0EC912>🔮 <##B8FFFB>You have used &f🍀<##0EC912>Unfortunate <##B8FFFB>on &e&k???" to attacker
+						else:
+							send "<##0EC912>🔮 <##B8FFFB>You have used &f🍀<##0EC912>Unfortunate <##B8FFFB>on &e%victim.getName()%" to attacker
+
+						if attacker is invisible:
+							send "<##0EC912>🔮 <##B8FFFB>You have been affected with &f🍀<##0EC912>Unfortunate <##B8FFFB>by &e&k???" to victim
+						else:
+							send "<##0EC912>🔮 <##B8FFFB>You have been affected with &f🍀<##0EC912>Unfortunate <##B8FFFB>by &e%attacker%" to victim
+
+						set {-Unfortunate::Bar::%attacker's uuid%} to boss bar with id "%attacker's uuid%sunforunate" with title "&fUnfortunate" with color green with progress 100
+						set bar progress of {-Unfortunate::Bar::%attacker's uuid%} to 100
+						set bar style of {-Unfortunate::Bar::%attacker's uuid%} to solid bar
+						add victim to bossbar players of {-Unfortunate::Bar::%attacker's uuid%}
+
+						loop 160 times:
+							set bar progress of {-Unfortunate::Bar::%attacker's uuid%} to (160 - loop-number) / 160 * 100
+							wait 5 ticks
+
+						remove victim from bossbar players of {-Unfortunate::Bar::%attacker's uuid%}
+						set {-Unfortunate::%victim's uuid%} to false
+
+on damage:
+	if {-Unfortunate::%attacker's uuid%} is true:
+		chance of 33%
+		cancel event
+		play sound "block.anvil.land" for attacker
+
+on right click:
+	if {-Unfortunate::%player's uuid%} is true:
+		chance of 33%
+		cancel event
+		play sound "block.anvil.land" for player
+
+on left click:
+	if {-Unfortunate::%player's uuid%} is true:
+		chance of 33%
+		cancel event
+		play sound "block.anvil.land" for player
+
+on shoot:
+	if {-Unfortunate::%shooter's uuid%} is true:
+		chance of 33%
+		cancel event
+		play sound "block.anvil.land" for shooter
+
+on break:
+	if isDisabled(player) is not true:
+		if event-block is ancient debris:
+			if isWieldingGemOrGold(player's offhand item, "wealth") is true:
+				if getTier(player's offhand item) is 2:
+					cancel event
+					set {_loc} to location of event-block
+					set block at location at {_loc} to air
+					drop 2 netherite scrap at {_loc}
+on break:
+	if event-block is coal ore or deepslate coal ore or iron ore or deepslate iron ore or copper ore or deepslate copper ore or gold ore or deepslate gold ore or redstone ore or deepslate redstone ore or emerald ore or deepslate emerald ore or diamond ore or deepslate diamond ore or lapis ore or deepslate lapis ore or nether quartz ore or nether gold ore or ancient debris:
+		if isDisabled(player) is not true:
+			if {-RichRush::%uuid of player%} is true:
+				if event-block is not ancient debris:
+					make 30 of dust using dustOption(rgb(14, 201, 18), 1) at event-block with offset vector(0.15, 0.15, 0.15) with extra 0 with force
+					if player's held item is enchanted with silk touch:
+						clear drops
+					else:
+						drop drops of block at event-block's location
+on death:
+	victim is not a player
+	victim is not a mule
+	victim is not a donkey
+	victim is not a llama
+	victim is not a trader llama
+	victim is not a fox
+	victim is not a piglin
+	victim is not armor stand
+	victim is not a horse
+	victim is not an allay
+	if {-RichRush::%uuid of attacker%} is true:
+		drop the drops
+
+on right click:
+	if isDisabled(player) is not true:
+		if target entity of player is not set:
+			if isWieldingGemOrGold(player's held item, "wealth") is true:
+				if getTier(player's held item) is 2:
+					if gemNotBroken(player's held item) is true:
+						if canUsePower("RichRush::%uuid of player%") is true:
+							set {-RichRush::%uuid of player%} to true
+							apply haste 2 to player for 150 seconds
+							send "<##0EC912>🔮 <##B8FFFB>You have used &f💸<##0EC912>Rich Rush <##B8FFFB>for <##0EC912>5 minutes" to player
+							draw 10 of dust using dustOption(rgb(14, 201, 18), 1) at location 1 block above player with offset vector(0.3, 0.3, 0.3) with extra 0 with force
+							make 5 of happy_villager at location 1 block above player with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+							set {_energy} to getEnergy(player's held item)
+							if {_energy} is 1:
+								blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(10, 40), player)
+							if {_energy} is 2:
+								blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(10, 30), player)
+							if {_energy} is 3:
+								blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(10, 20), player)
+							if {_energy} is 4:
+								blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(10, 10), player)
+							if {_energy} > 4:
+								blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(10, 0), player)
+							if isGoldGem(player's held item) is true:
+								blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(10, 0), player)
+							wait 5 minutes
+							set {-RichRush::%uuid of player%} to false
+
+on right click on entity:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "wealth") is true:
+			if getTier(player's held item) is 2:
+				if gemNotBroken(player's held item) is true:
+					if canUsePower("RichRush::%uuid of player%") is true:
+						set {_targetName} to "%name of target entity of player%"
+						if {_targetName} is "":
+							set {_targetName} to "%type of target entity of player%"
+						send "<##0EC912>🔮 <##B8FFFB>You have used <##0EC912>Amplification <##B8FFFB>on <##0EC912>%{_targetName}%" to player
+						set {_loc} to location of target entity of player
+						set {_energy} to getEnergy(player's held item)
+						if {_energy} > 0:
+							blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(3, 40), player)
+						if {_energy} > 2:
+							blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(3, 30), player)
+						if {_energy} > 4:
+							blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(3, 20), player)
+						if {_energy} > 7:
+							blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(3, 10), player)
+						if {_energy} > 8:
+							blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(3, 0), player)
+						if isGoldGem(player's held item) is true:
+							blissSetcooldown("RichRush::%uuid of player%", toMilliseconds(3, 0), player)
+						set {_num} to 1
+						set {wealthAmp::playerExpires::%uuid of player%} to 1 minute from now
+						set {wealthAmp::active::%uuid of player%} to true
+						WealthAmpTrack(player)
+						set {wealthAmp::playerSession::%uuid of player%} to {-wealthAmpSession}
+						WealthAmpStore(player)
+						add 1 to progress of the custom advancement "bliss/wealth" for player
+						loop 2 times:
+							WealthCircle({_num}, {_loc})
+							add 0.5 to {_num}
+							wait 1 tick
+						WealthCirclelast({_num}, {_loc})
+						loop all players within 2.5 blocks of {_loc}:
+							set {_perfLoopUUID} to uuid of loop-player
+							if IsTrusted(player, loop-player) is true:
+								send "<##0EC912>🔮 <##B8FFFB>You have been affected with <##0EC912>Amplification <##B8FFFB>by <##0EC912>%player%" to loop-player
+								add 1 to progress of the custom advancement "bliss/wealth" for loop-player
+								set {wealthAmp::playerExpires::%{_perfLoopUUID}%} to 1 minute from now
+								set {wealthAmp::active::%{_perfLoopUUID}%} to true
+								WealthAmpTrack(loop-player)
+								set {wealthAmp::playerSession::%{_perfLoopUUID}%} to {-wealthAmpSession}
+								WealthAmpStore(loop-player)
+								WealthAmpEnchantInventory(loop-player, false)
+						WealthAmpEnchantInventory(player, true)
+
+function WealthAmpTrack(p: player):
+	if {-WealthAmpActivePlayers::*} does not contain {_p}:
+		add {_p} to {-WealthAmpActivePlayers::*}
+
+function WealthAmpEnchantInventory(p: player, upgradePowerFour: boolean):
+	loop all items in {_p}'s inventory:
+		if loop-item is enchanted:
+			set {_ampId} to WealthAmpTagID(loop-item)
+			if {_ampId} is not "":
+				if {wealthAmp::applied::%{_ampId}%} is not set:
+					if loop-item is enchanted with sharpness 5:
+						enchant loop-item with sharpness 6
+					if loop-item is enchanted with sharpness 4:
+						enchant loop-item with sharpness 5
+					if loop-item is enchanted with sharpness 3:
+						enchant loop-item with sharpness 4
+					if loop-item is enchanted with unbreaking 3:
+						enchant loop-item with unbreaking 4
+					if loop-item is enchanted with mending:
+						enchant loop-item with mending 2
+					if loop-item is enchanted with protection 4:
+						enchant loop-item with protection 5
+					if loop-item is enchanted with protection 3:
+						enchant loop-item with protection 4
+					if loop-item is enchanted with projectile protection 4:
+						enchant loop-item with projectile protection 5
+					if loop-item is enchanted with fire protection 4:
+						enchant loop-item with fire protection 5
+					if loop-item is enchanted with blast protection 4:
+						enchant loop-item with blast protection 5
+					if loop-item is enchanted with looting 3:
+						enchant loop-item with looting 4
+					if loop-item is enchanted with sweeping edge 3:
+						enchant loop-item with sweeping edge 4
+					if loop-item is enchanted with fire aspect 2:
+						enchant loop-item with fire aspect 3
+					if loop-item is enchanted with depth strider 3:
+						enchant loop-item with depth strider 4
+					if loop-item is enchanted with feather falling 4:
+						enchant loop-item with feather falling 5
+					if loop-item is enchanted with swift sneak 3:
+						enchant loop-item with swift sneak 4
+					if loop-item is enchanted with soul speed 3:
+						enchant loop-item with soul speed 4
+					if loop-item is enchanted with respiration 3:
+						enchant loop-item with respiration 4
+					if loop-item is enchanted with aqua affinity:
+						enchant loop-item with aqua affinity 2
+					if loop-item is enchanted with thorns 3:
+						enchant loop-item with thorns 4
+					if loop-item is enchanted with efficiency 5:
+						enchant loop-item with efficiency 6
+					if loop-item is enchanted with fortune 3:
+						enchant loop-item with fortune 4
+					if loop-item is enchanted with silk touch:
+						enchant loop-item with silk touch 2
+					if loop-item is enchanted with power 5:
+						enchant loop-item with power 6
+					if {_upgradePowerFour} is true:
+						if loop-item is enchanted with power 4:
+							enchant loop-item with power 5
+					if loop-item is enchanted with infinity:
+						enchant loop-item with infinity 2
+					if loop-item is enchanted with flame:
+						enchant loop-item with flame 2
+					if loop-item is enchanted with multishot:
+						enchant loop-item with multishot 2
+					if loop-item is enchanted with punch 2:
+						enchant loop-item with punch 3
+					if loop-item is enchanted with quick charge 3:
+						enchant loop-item with quick charge 4
+					if loop-item is enchanted with lure 3:
+						enchant loop-item with lure 4
+					if loop-item is enchanted with luck of the sea 3:
+						enchant loop-item with luck of the sea 4
+					if loop-item is enchanted with loyalty 3:
+						enchant loop-item with loyalty 4
+					if loop-item is enchanted with impaling 5:
+						enchant loop-item with impaling 6
+					if loop-item is enchanted with riptide 3:
+						enchant loop-item with riptide 4
+					if loop-item is enchanted with channeling:
+						enchant loop-item with channeling 2
+					if loop-item is enchanted with piercing 4:
+						enchant loop-item with piercing 5
+					set {wealthAmp::applied::%{_ampId}%} to true
+function WealthAmpTagID(i: item) :: text:
+	if {_i} is air:
+		return ""
+	set {_id} to string tag "wealthamp_id" of custom nbt of {_i}
+	if {_id} is set:
+		return {_id}
+	if lore of {_i} is set:
+		loop lore of {_i}:
+			set {_line} to uncolored loop-value
+			if {_line} starts with "WAMP#":
+				set {_parts::*} to {_line} split at "#"
+				if {_parts::3} is set:
+					return {_parts::3}
+	return ""
+
+function WealthAmpOwnerID(i: item) :: text:
+	if {_i} is air:
+		return ""
+	set {_owner} to string tag "wealthamp_owner" of custom nbt of {_i}
+	if {_owner} is set:
+		return {_owner}
+	if lore of {_i} is set:
+		loop lore of {_i}:
+			set {_line} to uncolored loop-value
+			if {_line} starts with "WAMP#":
+				set {_parts::*} to {_line} split at "#"
+				if {_parts::4} is set:
+					return {_parts::4}
+	return ""
+
+function WealthAmpStore(p: player):
+	set {_pUUID} to uuid of {_p}
+	if {-WealthAmpWatchPlayers::*} does not contain {_p}:
+		add {_p} to {-WealthAmpWatchPlayers::*}
+	if {wealthAmp::playerExpires::%{_pUUID}%} is not set:
+		set {wealthAmp::playerExpires::%{_pUUID}%} to 1 minute from now
+	WealthAmpTrack({_p})
+	loop all items in {_p}'s inventory:
+		if WealthAmpTagID(loop-item) is not "":
+			if WealthAmpOwnerID(loop-item) is not "%{_pUUID}%":
+				set loop-item to WealthAmpRestoreItem(loop-item, true)
+			else:
+				set loop-item to WealthAmpRestoreItem(loop-item, false)
+		else:
+			set loop-item to WealthAmpRestoreItem(loop-item, false)
+		if loop-item is enchanted:
+			set {_id} to WealthAmpTagID(loop-item)
+			if {_id} is not "":
+				set {wealthAmp::expires::%{_id}%} to {wealthAmp::playerExpires::%{_pUUID}%}
+			else:
+				if {wealthAmp::nextId} is not set:
+					set {wealthAmp::nextId} to 0
+				add 1 to {wealthAmp::nextId}
+				set {_id} to "%{-wealthAmpSession}%-%{wealthAmp::nextId}%"
+				delete {_codes::*}
+				if loop-item is enchanted with sharpness 5:
+					add "sh5" to {_codes::*}
+				if loop-item is enchanted with sharpness 4:
+					add "sh4" to {_codes::*}
+				if loop-item is enchanted with sharpness 3:
+					add "sh3" to {_codes::*}
+				if loop-item is enchanted with unbreaking 3:
+					add "un3" to {_codes::*}
+				if loop-item is enchanted with mending 1:
+					add "me1" to {_codes::*}
+				if loop-item is enchanted with protection 4:
+					add "pr4" to {_codes::*}
+				if loop-item is enchanted with protection 3:
+					add "pr3" to {_codes::*}
+				if loop-item is enchanted with projectile protection 4:
+					add "pp4" to {_codes::*}
+				if loop-item is enchanted with fire protection 4:
+					add "fp4" to {_codes::*}
+				if loop-item is enchanted with blast protection 4:
+					add "bp4" to {_codes::*}
+				if loop-item is enchanted with looting 3:
+					add "lo3" to {_codes::*}
+				if loop-item is enchanted with sweeping edge 3:
+					add "sw3" to {_codes::*}
+				if loop-item is enchanted with fire aspect 2:
+					add "fa2" to {_codes::*}
+				if loop-item is enchanted with depth strider 3:
+					add "ds3" to {_codes::*}
+				if loop-item is enchanted with feather falling 4:
+					add "ff4" to {_codes::*}
+				if loop-item is enchanted with swift sneak 3:
+					add "ss3" to {_codes::*}
+				if loop-item is enchanted with soul speed 3:
+					add "so3" to {_codes::*}
+				if loop-item is enchanted with respiration 3:
+					add "re3" to {_codes::*}
+				if loop-item is enchanted with aqua affinity 1:
+					add "aa1" to {_codes::*}
+				if loop-item is enchanted with thorns 3:
+					add "th3" to {_codes::*}
+				if loop-item is enchanted with efficiency 5:
+					add "ef5" to {_codes::*}
+				if loop-item is enchanted with fortune 3:
+					add "fo3" to {_codes::*}
+				if loop-item is enchanted with silk touch 1:
+					add "st1" to {_codes::*}
+				if loop-item is enchanted with power 5:
+					add "po5" to {_codes::*}
+				if loop-item is enchanted with power 4:
+					add "po4" to {_codes::*}
+				if loop-item is enchanted with infinity 1:
+					add "in1" to {_codes::*}
+				if loop-item is enchanted with flame 1:
+					add "fl1" to {_codes::*}
+				if loop-item is enchanted with multishot 1:
+					add "mu1" to {_codes::*}
+				if loop-item is enchanted with punch 2:
+					add "pu2" to {_codes::*}
+				if loop-item is enchanted with quick charge 3:
+					add "qc3" to {_codes::*}
+				if loop-item is enchanted with lure 3:
+					add "lu3" to {_codes::*}
+				if loop-item is enchanted with luck of the sea 3:
+					add "ls3" to {_codes::*}
+				if loop-item is enchanted with loyalty 3:
+					add "ly3" to {_codes::*}
+				if loop-item is enchanted with impaling 5:
+					add "im5" to {_codes::*}
+				if loop-item is enchanted with riptide 3:
+					add "ri3" to {_codes::*}
+				if loop-item is enchanted with channeling 1:
+					add "ch1" to {_codes::*}
+				if loop-item is enchanted with piercing 4:
+					add "pi4" to {_codes::*}
+				set {_codeText} to join {_codes::*} with ","
+				set string tag "wealthamp_id" of custom nbt of loop-item to {_id}
+				set string tag "wealthamp_epoch" of custom nbt of loop-item to {-wealthAmpSession}
+				set string tag "wealthamp_owner" of custom nbt of loop-item to "%{_pUUID}%"
+				set string tag "wealthamp_codes" of custom nbt of loop-item to {_codeText}
+				set {wealthAmp::expires::%{_id}%} to {wealthAmp::playerExpires::%{_pUUID}%}
+
+function WealthAmpRestoreItem(i: item, force: boolean) :: item:
+	if {_i} is air:
+		return {_i}
+	set {_id} to WealthAmpTagID({_i})
+	if {_id} is "":
+		return {_i}
+	set {_lore::*} to lore of {_i}
+	set {_itemEpoch} to string tag "wealthamp_epoch" of custom nbt of {_i}
+	set {_ownerID} to string tag "wealthamp_owner" of custom nbt of {_i}
+	set {_codeText} to string tag "wealthamp_codes" of custom nbt of {_i}
+	if {_itemEpoch} is not set:
+		set {_legacyDataMissing} to true
+	if {_codeText} is not set:
+		set {_legacyDataMissing} to true
+	if {_legacyDataMissing} is true:
+		loop {_lore::*}:
+			set {_line} to uncolored loop-value
+			if {_line} starts with "WAMP#":
+				set {_parts::*} to {_line} split at "#"
+				if {_parts::3} is {_id}:
+					set {_itemEpoch} to {_parts::2}
+					set {_ownerID} to {_parts::4}
+					set {_codeText} to {_parts::5}
+					stop loop
+	if {_force} is not true:
+		if {_itemEpoch} is {-wealthAmpSession}:
+			if {wealthAmp::expires::%{_id}%} is set:
+				if {wealthAmp::expires::%{_id}%} is in the future:
+					return {_i}
+	if {_codeText} is set:
+		set {_codes::*} to {_codeText} split at ","
+		loop {_codes::*}:
+			if loop-value is "sh5":
+				if {_i} is enchanted with sharpness:
+					enchant {_i} with sharpness 5
+			if loop-value is "sh4":
+				if {_i} is enchanted with sharpness:
+					enchant {_i} with sharpness 4
+			if loop-value is "sh3":
+				if {_i} is enchanted with sharpness:
+					enchant {_i} with sharpness 3
+			if loop-value is "un3":
+				if {_i} is enchanted with unbreaking:
+					enchant {_i} with unbreaking 3
+			if loop-value is "me1":
+				if {_i} is enchanted with mending:
+					enchant {_i} with mending 1
+			if loop-value is "pr4":
+				if {_i} is enchanted with protection:
+					enchant {_i} with protection 4
+			if loop-value is "pr3":
+				if {_i} is enchanted with protection:
+					enchant {_i} with protection 3
+			if loop-value is "pp4":
+				if {_i} is enchanted with projectile protection:
+					enchant {_i} with projectile protection 4
+			if loop-value is "fp4":
+				if {_i} is enchanted with fire protection:
+					enchant {_i} with fire protection 4
+			if loop-value is "bp4":
+				if {_i} is enchanted with blast protection:
+					enchant {_i} with blast protection 4
+			if loop-value is "lo3":
+				if {_i} is enchanted with looting:
+					enchant {_i} with looting 3
+			if loop-value is "sw3":
+				if {_i} is enchanted with sweeping edge:
+					enchant {_i} with sweeping edge 3
+			if loop-value is "fa2":
+				if {_i} is enchanted with fire aspect:
+					enchant {_i} with fire aspect 2
+			if loop-value is "ds3":
+				if {_i} is enchanted with depth strider:
+					enchant {_i} with depth strider 3
+			if loop-value is "ff4":
+				if {_i} is enchanted with feather falling:
+					enchant {_i} with feather falling 4
+			if loop-value is "ss3":
+				if {_i} is enchanted with swift sneak:
+					enchant {_i} with swift sneak 3
+			if loop-value is "so3":
+				if {_i} is enchanted with soul speed:
+					enchant {_i} with soul speed 3
+			if loop-value is "re3":
+				if {_i} is enchanted with respiration:
+					enchant {_i} with respiration 3
+			if loop-value is "aa1":
+				if {_i} is enchanted with aqua affinity:
+					enchant {_i} with aqua affinity 1
+			if loop-value is "th3":
+				if {_i} is enchanted with thorns:
+					enchant {_i} with thorns 3
+			if loop-value is "ef5":
+				if {_i} is enchanted with efficiency:
+					enchant {_i} with efficiency 5
+			if loop-value is "fo3":
+				if {_i} is enchanted with fortune:
+					enchant {_i} with fortune 3
+			if loop-value is "st1":
+				if {_i} is enchanted with silk touch:
+					enchant {_i} with silk touch 1
+			if loop-value is "po5":
+				if {_i} is enchanted with power:
+					enchant {_i} with power 5
+			if loop-value is "po4":
+				if {_i} is enchanted with power:
+					enchant {_i} with power 4
+			if loop-value is "in1":
+				if {_i} is enchanted with infinity:
+					enchant {_i} with infinity 1
+			if loop-value is "fl1":
+				if {_i} is enchanted with flame:
+					enchant {_i} with flame 1
+			if loop-value is "mu1":
+				if {_i} is enchanted with multishot:
+					enchant {_i} with multishot 1
+			if loop-value is "pu2":
+				if {_i} is enchanted with punch:
+					enchant {_i} with punch 2
+			if loop-value is "qc3":
+				if {_i} is enchanted with quick charge:
+					enchant {_i} with quick charge 3
+			if loop-value is "lu3":
+				if {_i} is enchanted with lure:
+					enchant {_i} with lure 3
+			if loop-value is "ls3":
+				if {_i} is enchanted with luck of the sea:
+					enchant {_i} with luck of the sea 3
+			if loop-value is "ly3":
+				if {_i} is enchanted with loyalty:
+					enchant {_i} with loyalty 3
+			if loop-value is "im5":
+				if {_i} is enchanted with impaling:
+					enchant {_i} with impaling 5
+			if loop-value is "ri3":
+				if {_i} is enchanted with riptide:
+					enchant {_i} with riptide 3
+			if loop-value is "ch1":
+				if {_i} is enchanted with channeling:
+					enchant {_i} with channeling 1
+			if loop-value is "pi4":
+				if {_i} is enchanted with piercing:
+					enchant {_i} with piercing 4
+	delete {_cleanLore::*}
+	loop {_lore::*}:
+		set {_line} to uncolored loop-value
+		if {_line} does not start with "WAMP#":
+			add loop-value to {_cleanLore::*}
+	if size of {_cleanLore::*} > 0:
+		set lore of {_i} to {_cleanLore::*}
+	else:
+		delete lore of {_i}
+	delete tag "wealthamp_id" of custom nbt of {_i}
+	delete tag "wealthamp_epoch" of custom nbt of {_i}
+	delete tag "wealthamp_owner" of custom nbt of {_i}
+	delete tag "wealthamp_codes" of custom nbt of {_i}
+	delete {wealthAmp::expires::%{_id}%}
+	delete {wealthAmp::applied::%{_id}%}
+	return {_i}
+
+function WealthAmpSweepPlayer(p: player) :: boolean:
+	set {_pUUID} to uuid of {_p}
+	set {_hasTaggedItems} to false
+	loop all items in {_p}'s inventory:
+		if WealthAmpTagID(loop-item) is not "":
+			if WealthAmpOwnerID(loop-item) is not "%{_pUUID}%":
+				set loop-item to WealthAmpRestoreItem(loop-item, true)
+			else:
+				set loop-item to WealthAmpRestoreItem(loop-item, false)
+			if WealthAmpTagID(loop-item) is not "":
+				set {_hasTaggedItems} to true
+	set {_openInventory} to {_p}'s current inventory
+	loop all items in {_openInventory}:
+		if WealthAmpTagID(loop-item) is not "":
+			set loop-item to WealthAmpRestoreItem(loop-item, false)
+			if WealthAmpTagID(loop-item) is not "":
+				set {_hasTaggedItems} to true
+	return {_hasTaggedItems}
+
+function WealthAmpRestore(p: player, force: boolean):
+	set {_pUUID} to uuid of {_p}
+	loop all items in {_p}'s inventory:
+		if WealthAmpTagID(loop-item) is not "":
+			set loop-item to WealthAmpRestoreItem(loop-item, {_force})
+	if {_force} is true:
+		delete {wealthAmp::active::%{_pUUID}%}
+		delete {wealthAmp::playerExpires::%{_pUUID}%}
+		delete {wealthAmp::playerSession::%{_pUUID}%}
+		remove {_p} from {-WealthAmpActivePlayers::*}
+	else:
+		if {wealthAmp::playerExpires::%{_pUUID}%} has passed:
+			delete {wealthAmp::active::%{_pUUID}%}
+			delete {wealthAmp::playerExpires::%{_pUUID}%}
+			delete {wealthAmp::playerSession::%{_pUUID}%}
+			remove {_p} from {-WealthAmpActivePlayers::*}
+		else if {wealthAmp::playerExpires::%{_pUUID}%} is not set:
+			remove {_p} from {-WealthAmpActivePlayers::*}
+
+on load:
+	set {-wealthAmpSession} to "%random integer between 1 and 2147483647%-%random integer between 1 and 2147483647%"
+	delete {-WealthAmpActivePlayers::*}
+	delete {-WealthAmpWatchPlayers::*}
+	delete {-WealthAmpWatchDrops::*}
+	wait 1 tick
+	loop all players:
+		WealthAmpRestore(loop-player, true)
+		wait 1 tick
+	set {_dropScanCount} to 0
+	loop all dropped items:
+		if WealthAmpTagID(item of loop-entity) is not "":
+			set item of loop-entity to WealthAmpRestoreItem(item of loop-entity, true)
+		add 1 to {_dropScanCount}
+		if mod({_dropScanCount}, 32) is 0:
+			wait 1 tick
+
+on join:
+	if {wealthAmp::playerSession::%uuid of player%} is not {-wealthAmpSession}:
+		delete {wealthAmp::active::%uuid of player%}
+		delete {wealthAmp::playerExpires::%uuid of player%}
+		delete {wealthAmp::playerSession::%uuid of player%}
+		remove player from {-WealthAmpActivePlayers::*}
+	WealthAmpRestore(player, false)
+	if WealthAmpSweepPlayer(player) is true:
+		if {-WealthAmpWatchPlayers::*} does not contain player:
+			add player to {-WealthAmpWatchPlayers::*}
+
+on drop:
+	set {_drop} to event-dropped item
+	if {_drop} is set:
+		if WealthAmpTagID(item of {_drop}) is not "":
+			set item of {_drop} to WealthAmpRestoreItem(item of {_drop}, false)
+			if WealthAmpTagID(item of {_drop}) is not "":
+				if {-WealthAmpWatchDrops::*} does not contain {_drop}:
+					add {_drop} to {-WealthAmpWatchDrops::*}
+
+on pickup:
+	set {_drop} to event-dropped item
+	if {_drop} is set:
+		remove {_drop} from {-WealthAmpWatchDrops::*}
+		if WealthAmpTagID(item of {_drop}) is not "":
+			if WealthAmpOwnerID(item of {_drop}) is not "%uuid of player%":
+				set item of {_drop} to WealthAmpRestoreItem(item of {_drop}, true)
+			else:
+				set item of {_drop} to WealthAmpRestoreItem(item of {_drop}, false)
+		if WealthAmpTagID(item of {_drop}) is not "":
+			if {-WealthAmpWatchPlayers::*} does not contain player:
+				add player to {-WealthAmpWatchPlayers::*}
+
+on inventory open:
+	set {_hasTaggedItems} to false
+	loop all items in event-inventory:
+		if WealthAmpTagID(loop-item) is not "":
+			set loop-item to WealthAmpRestoreItem(loop-item, false)
+			if WealthAmpTagID(loop-item) is not "":
+				set {_hasTaggedItems} to true
+	if {_hasTaggedItems} is true:
+		if {-WealthAmpWatchPlayers::*} does not contain player:
+			add player to {-WealthAmpWatchPlayers::*}
+
+on inventory click:
+	set {_inv} to event-inventory
+	set {_p} to player
+	wait 1 tick
+	loop all items in {_inv}:
+		if WealthAmpTagID(loop-item) is not "":
+			set loop-item to WealthAmpRestoreItem(loop-item, false)
+	loop all items in {_p}'s inventory:
+		if WealthAmpTagID(loop-item) is not "":
+			if WealthAmpOwnerID(loop-item) is not "%uuid of {_p}%":
+				set loop-item to WealthAmpRestoreItem(loop-item, true)
+			else:
+				set loop-item to WealthAmpRestoreItem(loop-item, false)
+	if WealthAmpTagID(cursor slot of {_p}) is not "":
+		if WealthAmpOwnerID(cursor slot of {_p}) is not "%uuid of {_p}%":
+			set cursor slot of {_p} to WealthAmpRestoreItem(cursor slot of {_p}, true)
+		else:
+			set cursor slot of {_p} to WealthAmpRestoreItem(cursor slot of {_p}, false)
+	if WealthAmpSweepPlayer({_p}) is true:
+		if {-WealthAmpWatchPlayers::*} does not contain {_p}:
+			add {_p} to {-WealthAmpWatchPlayers::*}
+	else:
+		remove {_p} from {-WealthAmpWatchPlayers::*}
+
+on inventory drag:
+	set {_inv} to event-inventory
+	set {_p} to player
+	wait 1 tick
+	loop all items in {_inv}:
+		if WealthAmpTagID(loop-item) is not "":
+			set loop-item to WealthAmpRestoreItem(loop-item, false)
+	loop all items in {_p}'s inventory:
+		if WealthAmpTagID(loop-item) is not "":
+			if WealthAmpOwnerID(loop-item) is not "%uuid of {_p}%":
+				set loop-item to WealthAmpRestoreItem(loop-item, true)
+			else:
+				set loop-item to WealthAmpRestoreItem(loop-item, false)
+	if WealthAmpTagID(cursor slot of {_p}) is not "":
+		if WealthAmpOwnerID(cursor slot of {_p}) is not "%uuid of {_p}%":
+			set cursor slot of {_p} to WealthAmpRestoreItem(cursor slot of {_p}, true)
+		else:
+			set cursor slot of {_p} to WealthAmpRestoreItem(cursor slot of {_p}, false)
+	if WealthAmpSweepPlayer({_p}) is true:
+		if {-WealthAmpWatchPlayers::*} does not contain {_p}:
+			add {_p} to {-WealthAmpWatchPlayers::*}
+	else:
+		remove {_p} from {-WealthAmpWatchPlayers::*}
+
+every 1 second:
+	if {-WealthAmpActivePlayers::*} is not set:
+		stop
+	loop {-WealthAmpActivePlayers::*}:
+		set {_ampPlayer} to loop-value
+		if {_ampPlayer} is online:
+			set {_uuid} to uuid of {_ampPlayer}
+			if {wealthAmp::playerExpires::%{_uuid}%} is set:
+				if {wealthAmp::playerExpires::%{_uuid}%} has passed:
+					WealthAmpRestore({_ampPlayer}, false)
+			else:
+				remove {_ampPlayer} from {-WealthAmpActivePlayers::*}
+		else:
+			remove {_ampPlayer} from {-WealthAmpActivePlayers::*}
+
+every 5 seconds:
+	if {-WealthAmpWatchPlayers::*} is set:
+		loop {-WealthAmpWatchPlayers::*}:
+			set {_watchPlayer} to loop-value
+			if {_watchPlayer} is online:
+				if WealthAmpSweepPlayer({_watchPlayer}) is not true:
+					remove {_watchPlayer} from {-WealthAmpWatchPlayers::*}
+			else:
+				remove {_watchPlayer} from {-WealthAmpWatchPlayers::*}
+	if {-WealthAmpWatchDrops::*} is set:
+		loop {-WealthAmpWatchDrops::*}:
+			set {_watchDrop} to loop-value
+			if {_watchDrop} is alive:
+				if WealthAmpTagID(item of {_watchDrop}) is not "":
+					set item of {_watchDrop} to WealthAmpRestoreItem(item of {_watchDrop}, false)
+					if WealthAmpTagID(item of {_watchDrop}) is "":
+						remove {_watchDrop} from {-WealthAmpWatchDrops::*}
+				else:
+					remove {_watchDrop} from {-WealthAmpWatchDrops::*}
+			else:
+				remove {_watchDrop} from {-WealthAmpWatchDrops::*}

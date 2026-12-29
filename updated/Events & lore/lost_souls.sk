@@ -1,0 +1,802 @@
+options:
+	songLengthTicks: 504
+	ticksPerChar: 1
+	beaconHeight: 10.0
+	soulNeedleMinLength: 4.0
+	soulNeedleMaxLength: 10.0
+	soulNeedleStretchPerBlock: 0.05
+	lostSoulHintRange: 100.0
+	galaxyParticleSpeed: 0.0025
+	beginningTicks: 190
+
+on load:
+	set {-lostsouls::lines::1} to "0|we are the last of our kind."
+	set {-lostsouls::lines::2} to "35|three souls who yet remain"
+	set {-lostsouls::lines::3} to "75|find us"
+	set {-lostsouls::lines::4} to "95|before all is truly lost"
+	set {-lostsouls::lines::5} to "135|we beg of you"
+	set {-lostsouls::lines::6} to "155|rise against our captors"
+	set {-lostsouls::lines::7} to "190|and restore what once was"
+	set {-lostsouls::lines::8} to "225|do not falter"
+	set {-lostsouls::lines::9} to "245|do not be swayed by the shimmer of emeralds"
+	set {-lostsouls::lines::10} to "290|or our super duper"
+	set {-lostsouls::lines::11} to "325|really..."
+	set {-lostsouls::lines::12} to "340|crazy good trades.."
+	set {-lostsouls::lines::13} to "375|You"
+	set {-lostsouls::lines::14} to "390|Hold the hope of our people"
+	set {-lostsouls::lines::15} to "425|bring us home"
+	set {-lostsouls::lines::16} to "445|and rekindle the spirit of the villages"
+
+	set {-lostsouls::lineTick::1} to 0
+	set {-lostsouls::lineTick::2} to 35
+	set {-lostsouls::lineTick::3} to 75
+	set {-lostsouls::lineTick::4} to 95
+	set {-lostsouls::lineTick::5} to 135
+	set {-lostsouls::lineTick::6} to 155
+	set {-lostsouls::lineTick::7} to 190
+	set {-lostsouls::lineTick::8} to 225
+	set {-lostsouls::lineTick::9} to 245
+	set {-lostsouls::lineTick::10} to 290
+	set {-lostsouls::lineTick::11} to 325
+	set {-lostsouls::lineTick::12} to 340
+	set {-lostsouls::lineTick::13} to 375
+	set {-lostsouls::lineTick::14} to 390
+	set {-lostsouls::lineTick::15} to 425
+	set {-lostsouls::lineTick::16} to 445
+
+	set {-lostsouls::soulcolor::1} to rgb(210, 230, 255)
+	set {-lostsouls::soulcolor::2} to rgb(140, 255, 200)
+	set {-lostsouls::soulcolor::3} to rgb(255, 170, 255)
+
+	cacheLostSoulRing(1, 5, 5, 35)
+	cacheLostSoulRing(2, 5, 5, 35)
+	cacheLostSoulRing(3, 7, 7, -35)
+	cacheLostSoulRing(4, 7, 7, -35)
+	cacheLostSoulRing(5, 9, 9, -25)
+	cacheLostSoulRing(6, 9, 9, -25)
+	cacheLostSoulCherry()
+
+command /lostsouls [<text>]:
+	aliases: /blissgems:lostsouls
+	permission: op
+	trigger:
+		if arg-1 is not set:
+			send "&6/lostsouls start&7 - begins the Lost Souls story sequence" to player
+			send "&6/lostsouls set&7 - sets the compass's location to where you're standing" to player
+			send "&6/lostsouls info&7 - shows the Lost Souls event info" to player
+			stop
+
+		if arg-1 is "start":
+			startLostSoulsSession()
+		else if arg-1 is "set":
+			set {_setLoc} to location of player
+			set {_setX} to floor(x-coord of {_setLoc}) + 0.5
+			set {_setZ} to floor(z-coord of {_setLoc}) + 0.5
+			set x-coord of {_setLoc} to {_setX}
+			set z-coord of {_setLoc} to {_setZ}
+			set {-lostsouls::beacon} to {_setLoc}
+			set {-lostsouls::markerActive} to true
+			set {-lostsouls::markerCenter} to {_setLoc}
+			send "&aCompass location set to your position." to player
+		else if arg-1 is "info":
+			send "&6Lost Souls&7 - Progression 4 event. Set the compass's location with /lostsouls set and summon the three souls with /villagersoul DukeDennis|DarrenWatkins|KaiCenat, then run /lostsouls start. Once the story ends, the particle compass beacon appears tracking each summoned soul's live location." to player
+
+command /lost-souls [<text>]:
+	permission: op
+	trigger:
+		if arg-1 is "beginning":
+			startLostSoulsBeginning(player)
+		else if arg-1 is "start":
+			startLostSoulsSession()
+		else if arg-1 is "set":
+			set {_setLoc} to location of player
+			set {_setX} to floor(x-coord of {_setLoc}) + 0.5
+			set {_setZ} to floor(z-coord of {_setLoc}) + 0.5
+			set x-coord of {_setLoc} to {_setX}
+			set z-coord of {_setLoc} to {_setZ}
+			set {-lostsouls::beacon} to {_setLoc}
+			set {-lostsouls::markerActive} to true
+			set {-lostsouls::markerCenter} to {_setLoc}
+			send "&aCompass location set to your position." to player
+		else:
+			send "&6/lost-souls beginning" to player
+
+on tab complete for "/lostsouls" and "/blissgems:lostsouls":
+	set tab completions for position 1 to "start", "set" and "info"
+
+on tab complete for "/lost-souls":
+	set tab completions for position 1 to "beginning", "start" and "set"
+
+function toDeg(rad: number) :: number:
+	return {_rad} * 180 / pi
+
+function trackLostSoul(index: number, entity: entity):
+	set {-lostsouls::soul::%{_index}%} to {_entity}
+
+function lostSoulIndexFromItem(i: item) :: number:
+	set {_name} to "%display name of {_i}%"
+	if {_name} contains "DukeDennis":
+		return 1
+	if {_name} contains "DarrenWatkins":
+		return 2
+	if {_name} contains "KaiCenat":
+		return 3
+
+	set {_lore::*} to lore of {_i}
+	loop {_lore::*}:
+		set {_line} to "%loop-value%"
+		if {_line} contains "DukeDennis":
+			return 1
+		if {_line} contains "DarrenWatkins":
+			return 2
+		if {_line} contains "KaiCenat":
+			return 3
+
+	set {_keys::*} to persistent data keys of {_i}
+	loop {_keys::*}:
+		set {_keyText} to "%loop-value%"
+		set {_tagText} to "%data tag loop-value of {_i}%"
+		if {_keyText} contains "tracker":
+			if {_tagText} contains "DukeDennis":
+				return 1
+			if {_tagText} contains "DarrenWatkins":
+				return 2
+			if {_tagText} contains "KaiCenat":
+				return 3
+			if {_tagText} is "1":
+				return 1
+			if {_tagText} is "01":
+				return 1
+			if {_tagText} is "2":
+				return 2
+			if {_tagText} is "02":
+				return 2
+			if {_tagText} is "3":
+				return 3
+			if {_tagText} is "03":
+				return 3
+		else if {_keyText} contains "soul":
+			if {_tagText} contains "DukeDennis":
+				return 1
+			if {_tagText} contains "DarrenWatkins":
+				return 2
+			if {_tagText} contains "KaiCenat":
+				return 3
+			if {_tagText} is "1":
+				return 1
+			if {_tagText} is "01":
+				return 1
+			if {_tagText} is "2":
+				return 2
+			if {_tagText} is "02":
+				return 2
+			if {_tagText} is "3":
+				return 3
+			if {_tagText} is "03":
+				return 3
+	return 0
+
+function refreshLostSoulCarrier(p: player):
+	loop 3 times:
+		if {-lostsouls::carrier::%loop-number%} is {_p}:
+			delete {-lostsouls::carrier::%loop-number%}
+
+	loop all items in the inventory of {_p}:
+		set {_stack} to loop-item
+		set {_index} to lostSoulIndexFromItem({_stack})
+		if {_index} is greater than 0:
+			set {-lostsouls::carrier::%{_index}%} to {_p}
+
+function queueLostSoulCarrierRefresh(p: player):
+	set {_uuid} to uuid of {_p}
+	if {-lostsouls::carrierRefreshQueued::%{_uuid}%} is true:
+		stop
+	set {-lostsouls::carrierRefreshQueued::%{_uuid}%} to true
+	wait 1 tick
+	delete {-lostsouls::carrierRefreshQueued::%{_uuid}%}
+	if {-lostsouls::compassActive} is true:
+		refreshLostSoulCarrier({_p})
+
+on inventory slot change:
+	if {-lostsouls::compassActive} is true:
+		queueLostSoulCarrierRefresh(player)
+
+on armor change:
+	if {-lostsouls::compassActive} is true:
+		queueLostSoulCarrierRefresh(player)
+
+on player's held item change:
+	if {-lostsouls::compassActive} is true:
+		queueLostSoulCarrierRefresh(player)
+
+on pick up:
+	if {-lostsouls::compassActive} is true:
+		set {_index} to lostSoulIndexFromItem(item)
+		if {_index} is greater than 0:
+			queueLostSoulCarrierRefresh(player)
+
+on drop:
+	if {-lostsouls::compassActive} is true:
+		set {_index} to lostSoulIndexFromItem(item)
+		if {_index} is greater than 0:
+			queueLostSoulCarrierRefresh(player)
+
+on join:
+	if {-lostsouls::compassActive} is true:
+		queueLostSoulCarrierRefresh(player)
+
+on quit:
+	loop 3 times:
+		if {-lostsouls::carrier::%loop-number%} is player:
+			delete {-lostsouls::carrier::%loop-number%}
+	delete {-lostsouls::carrierRefreshQueued::%uuid of player%}
+	delete {-lostsouls::hintState::%uuid of player%}
+
+function registerLostSoulVillager(v: entity):
+	if {-lostsouls::compassActive} is not true:
+		stop
+	if {_v} is not set:
+		stop
+	if {_v} is not valid:
+		stop
+	set {_n} to "%name of {_v}%"
+	if {_n} contains "DukeDennis":
+		set {-lostsouls::soul::1} to {_v}
+		delete {-lostsouls::missing::1}
+	else if {_n} contains "DarrenWatkins":
+		set {-lostsouls::soul::2} to {_v}
+		delete {-lostsouls::missing::2}
+	else if {_n} contains "KaiCenat":
+		set {-lostsouls::soul::3} to {_v}
+		delete {-lostsouls::missing::3}
+
+function retryLostSoulVillager(v: entity):
+	if {_v} is not set:
+		stop
+	set {_id} to uuid of {_v}
+	if {-lostsouls::pendingVillager::%{_id}%} is true:
+		stop
+	set {-lostsouls::pendingVillager::%{_id}%} to true
+	wait 1 tick
+	registerLostSoulVillager({_v})
+	wait 3 ticks
+	registerLostSoulVillager({_v})
+	wait 10 ticks
+	registerLostSoulVillager({_v})
+	delete {-lostsouls::pendingVillager::%{_id}%}
+
+on spawn of villager:
+	if {-lostsouls::compassActive} is true:
+		retryLostSoulVillager(event-entity)
+
+on teleport:
+	if event-entity is a villager:
+		if {-lostsouls::compassActive} is true:
+			retryLostSoulVillager(event-entity)
+
+on right click on villager:
+	if {-lostsouls::compassActive} is true:
+		registerLostSoulVillager(event-entity)
+
+on right click:
+	if {-lostsouls::compassActive} is true:
+		if clicked block is set:
+			set {_uuid} to uuid of player
+			if {-lostsouls::placeScanQueued::%{_uuid}%} is not true:
+				set {-lostsouls::placeScanQueued::%{_uuid}%} to true
+				wait 1 tick
+				loop all villagers in radius 10 around clicked block:
+					registerLostSoulVillager(loop-entity)
+				wait 2 ticks
+				loop all villagers in radius 14 around clicked block:
+					registerLostSoulVillager(loop-entity)
+				delete {-lostsouls::placeScanQueued::%{_uuid}%}
+
+on death of villager:
+	if {-lostsouls::compassActive} is not true:
+		stop
+	set {_n} to "%name of victim%"
+	if {_n} contains "DukeDennis":
+		if {-lostsouls::soul::1} is victim:
+			delete {-lostsouls::soul::1}
+			set {-lostsouls::missing::1} to true
+	else if {_n} contains "DarrenWatkins":
+		if {-lostsouls::soul::2} is victim:
+			delete {-lostsouls::soul::2}
+			set {-lostsouls::missing::2} to true
+	else if {_n} contains "KaiCenat":
+		if {-lostsouls::soul::3} is victim:
+			delete {-lostsouls::soul::3}
+			set {-lostsouls::missing::3} to true
+
+function refreshAllLostSoulCarriers():
+	loop all players:
+		refreshLostSoulCarrier(loop-player)
+
+function refreshLostSoulEntities(center: location):
+	loop 3 times:
+		delete {-lostsouls::soul::%loop-number%}
+	loop all entities within 2000 blocks of {_center}:
+		if loop-entity is a villager:
+			set {_n} to "%name of loop-entity%"
+			if {_n} contains "DukeDennis":
+				set {-lostsouls::soul::1} to loop-entity
+			else if {_n} contains "DarrenWatkins":
+				set {-lostsouls::soul::2} to loop-entity
+			else if {_n} contains "KaiCenat":
+				set {-lostsouls::soul::3} to loop-entity
+
+function lostSoulTarget(index: number) :: entity:
+	set {_entity} to {-lostsouls::soul::%{_index}%}
+	if {_entity} is set:
+		if {_entity} is valid:
+			return {_entity}
+
+	set {_carrier} to {-lostsouls::carrier::%{_index}%}
+	if {_carrier} is set:
+		if {_carrier} is online:
+			return {_carrier}
+
+function lostSoulLocation(index: number) :: location:
+	set {_target} to lostSoulTarget({_index})
+	if {_target} is set:
+		return location of {_target}
+
+function startLostSoulsSession():
+	delete {-lostsouls::markerActive}
+	if {-lostsouls::active} is true:
+		stop
+	set {-lostsouls::active} to true
+	set {-lostsouls::elapsed} to -1
+	set {-lostsouls::lineindex} to 0
+	set {-lostsouls::currentline} to ""
+
+	if {-lostsouls::beacon} is set:
+		refreshLostSoulEntities({-lostsouls::beacon})
+
+	loop all players:
+		send title "&6&lLost Souls:" with subtitle "" to loop-player for 0 ticks, 20 ticks and 0 ticks
+		play sound "minecraft:bliss.prog4" at volume 10 and pitch 1 to loop-player
+
+	loop {@songLengthTicks} times:
+		if {-lostsouls::active} is not true:
+			stop loop
+		add 1 to {-lostsouls::elapsed}
+		set {_elapsed} to {-lostsouls::elapsed}
+
+		set {_nextIndex} to {-lostsouls::lineindex} + 1
+		if {_nextIndex} is less than or equal to 16:
+			if {_elapsed} >= {-lostsouls::lineTick::%{_nextIndex}%}:
+				set {-lostsouls::lineindex} to {_nextIndex}
+				set {_parts::*} to split {-lostsouls::lines::%{_nextIndex}%} at "|"
+				set {-lostsouls::currentline} to {_parts::2}
+				loop all players:
+					send title "&6&lLost Souls:" with subtitle "&f%{-lostsouls::currentline}%" to loop-player for 0 ticks, 600 ticks and 0 ticks
+
+		wait 1 tick
+
+	if {-lostsouls::active} is true:
+		delete {-lostsouls::active}
+		loop all players:
+			play sound "ritualvfx:beamstart" at volume 10 and pitch 1 to loop-player
+			wait 10 ticks
+			play sound "ritualvfx:beam_shoot" at volume 10 and pitch 1 to loop-player
+			send title "" with subtitle "" to loop-player for 0 ticks, 1 ticks and 0 ticks
+		broadcast "&e(!) Find the lost souls."
+		activateLostSoulsCompass()
+
+function activateLostSoulsCompass() :: boolean:
+	loop all players:
+		delete {-lostsouls::hintState::%uuid of loop-player%}
+	if {-lostsouls::beacon} is not set:
+		broadcast "&cLost Souls: story ended but no compass location is set (/lostsouls set)."
+		return false
+
+	set {-lostsouls::compassActive} to true
+	refreshLostSoulEntities({-lostsouls::beacon})
+	refreshAllLostSoulCarriers()
+	sendLostSoulProximityHints()
+	startLostSoulsBeacon({-lostsouls::beacon})
+	return true
+
+function startLostSoulsBeacon(center: location):
+	set {-lostsouls::core} to {_center}
+	add {@beaconHeight} to y-coord of {-lostsouls::core}
+	set {-lostsouls::spin::1} to 0
+	set {-lostsouls::spin::2} to 0
+	set {-lostsouls::spin::3} to 0
+	set {-lostsouls::spin::4} to 0
+	set {-lostsouls::spin::5} to 0
+	set {-lostsouls::spin::6} to 0
+	set {-lostsouls::outline} to 0
+	set {-lostsouls::coretick} to 0
+	set {-lostsouls::corephase} to 0
+
+function sendLostSoulProximityHints():
+	loop all players:
+		set {_playerLoc} to location of loop-player
+		set {_state} to "none"
+		set {_closest} to 9999
+		set {_targetY} to y-coord of {_playerLoc}
+		loop 3 times:
+			set {_entity} to lostSoulTarget(loop-number)
+			if {_entity} is set:
+				if {_entity} is valid:
+					if world of {_entity} is world of loop-player:
+						set {_distance} to distance between {_playerLoc} and location of {_entity}
+						if {_distance} <= {@lostSoulHintRange}:
+							if {_distance} < {_closest}:
+								set {_closest} to {_distance}
+								set {_targetY} to y-coord of location of {_entity}
+
+		if {_closest} <= {@lostSoulHintRange}:
+			if y-coord of {_playerLoc} > {_targetY} + 1:
+				set {_state} to "below"
+			else if y-coord of {_playerLoc} >= {_targetY} - 2:
+				set {_state} to "around"
+
+		set {_uuid} to uuid of loop-player
+		if {-lostsouls::hintState::%{_uuid}%} is not {_state}:
+			set {-lostsouls::hintState::%{_uuid}%} to {_state}
+			if {_state} is "below":
+				send "&e(!) Beneath the ground!" to loop-player
+			else if {_state} is "around":
+				send "&e(!) Around the ground" to loop-player
+
+function lostSoulsBeginningSoulPoint(center: location, soul: number, phase: number) :: location:
+	set {_t} to {_phase} * 0.12
+	set {_base} to 0
+	if {_soul} is 2:
+		set {_base} to 120
+	else if {_soul} is 3:
+		set {_base} to 240
+	set {_height} to 5 + (sin({_t} * 2.2 + {_soul}) * 1.8) + (sin({_t} * 0.7) * 0.8)
+	set {_angle} to {_base} + (sin({_t} * 1.5 + {_soul}) * 35)
+	set {_radius} to 2.5 + (sin({_t} * 1.1 + {_soul}) * 1)
+	set {_x} to cos({_angle}) * {_radius}
+	set {_z} to sin({_angle}) * {_radius}
+	add sin({_t} * 3 + {_soul}) * 1.4 to {_x}
+	add cos({_t} * 2 + {_soul}) * 1.4 to {_z}
+	return {_center} ~ vector({_x}, {_height}, {_z})
+
+function drawLostSoulsBeginningSoul(loc: location, color: color, pulse: number):
+	make 4 of soul fire flame at {_loc} with extra 0 with force
+	draw 12 dust using dustOption({_color}, 2.5) at {_loc} with extra 0 with force
+	loop 10 times:
+		set {_ang} to ({_pulse} * 18) + (loop-number * 36)
+		set {_r} to 0.35 + (loop-number * 0.08)
+		set {_x} to cos({_ang}) * {_r}
+		set {_z} to sin({_ang}) * {_r}
+		set {_y} to sin(({_pulse} * 20) + (loop-number * 25)) * 0.25
+		draw 1 dust using dustOption({_color}, 1.8) at {_loc} ~ vector({_x}, {_y}, {_z}) with extra 0 with force
+
+function drawLostSoulsBeginningCircle(loc: location, size: number, phase: number, color: color, layer: number):
+	loop 90 times:
+		set {_a} to (loop-number - 1) * 4
+		set {_r} to {_size} / 2
+		set {_x} to cos({_a} + {_phase}) * {_r}
+		set {_z} to sin({_a} + {_phase}) * {_r}
+		set {_pos} to {_loc} ~ vector({_x}, 0.1, {_z})
+		make 1 of flame at {_pos} with extra 0 with force
+	loop 45 times:
+		set {_a2} to (loop-number - 1) * 8
+		set {_r2} to 2
+		set {_pos2} to {_loc} ~ vector(cos({_a2} - {_phase}) * {_r2}, 0.25, sin({_a2} - {_phase}) * {_r2})
+		make 1 of flame at {_pos2} with extra 0 with force
+
+function startLostSoulsBeginning(p: player):
+	if {-lostsouls::beginningActive} is true:
+		stop
+	if {-lostsouls::beacon} is not set:
+		send "&cLost Souls pedestal is not set." to {_p}
+		stop
+	set {-lostsouls::beginningActive} to true
+	set {_center} to {-lostsouls::beacon}
+	add 1 to y-coord of {_center}
+	loop 240 times:
+		if {-lostsouls::beginningActive} is not true:
+			stop loop
+		set {_t} to loop-number
+		set {_h} to 5 + sin({_t} * 10) * 1.5
+		loop 3 times:
+			set {_id} to loop-number-2
+			set {_angle} to ({_id} * 120) + ({_t} * 2)
+			set {_radius} to 2 + sin({_t} * 4) * 0.5
+			set {_pos} to {_center} ~ vector(cos({_angle}) * {_radius}, {_h}, sin({_angle}) * {_radius})
+			drawLostSoulsBeginningSoul({_pos}, {-lostsouls::soulcolor::%{_id}%}, {_t})
+		if {_t} > 120:
+			drawLostSoulsBeginningCircle({_center}, 8, {_t}, rgb(255,255,255), 0)
+		loop 4 times:
+			set {_line} to loop-number-2
+			loop 20 times:
+				set {_point} to loop-number-3
+				set {_a} to ({_t} * 8) + ({_line} * 90) + ({_point} * 18)
+				set {_r} to {_point} / 2
+				set {_pos} to {_center} ~ vector(cos({_a}) * {_r}, {_point} / 10, sin({_a}) * {_r})
+				make 1 of end rod at {_pos} with extra 0 with force
+				make 1 of enchant at {_pos} with extra 0 with force
+		wait 1 tick
+	play sound "entity.generic.explode" at {_center}
+	make 6 of soul fire flame at {_center} with offset vector(0.2,0.2,0.2) with extra 0 with force
+	make 3 of lava at {_center} with offset vector(0.2,0.2,0.2) with extra 0 with force
+	drop music disc 5 at {_center}
+	wait 20 ticks
+	delete {-lostsouls::beginningActive}
+
+function cacheLostSoulRing(id: number, radiusX: number, radiusZ: number, tiltDeg: number):
+	set {_tiltSin} to sin({_tiltDeg})
+	set {_tiltCos} to cos({_tiltDeg})
+	loop 90 times:
+		set {_ang} to (loop-number - 1) * 4
+		set {_x0} to cos({_ang}) * {_radiusX}
+		set {_z0} to sin({_ang}) * {_radiusZ}
+		set {_negZ0} to 0 - {_z0}
+		set {_y1} to {_negZ0} * {_tiltSin}
+		set {_z1} to {_z0} * {_tiltCos}
+		set {-lostsouls::ring::%{_id}%::x::%loop-number%} to {_x0}
+		set {-lostsouls::ring::%{_id}%::y::%loop-number%} to {_y1}
+		set {-lostsouls::ring::%{_id}%::z::%loop-number%} to {_z1}
+
+function cacheLostSoulCherry():
+	set {_rad} to 5
+	set {_radSin} to sin({_rad})
+	set {_radCos} to cos({_rad})
+	loop 360 times:
+		set {_a} to loop-number - 1
+		set {_x0} to cos(toDeg({_a})) * 10
+		set {_z0} to sin(toDeg({_a})) * 10
+		set {_x1} to ({_x0} * {_radCos}) - ({_z0} * {_radSin})
+		set {_z1} to ({_x0} * {_radSin}) + ({_z0} * {_radCos})
+		set {_y2} to 0 - ({_z1} * {_radSin})
+		set {_z2} to {_z1} * {_radCos}
+		set {_x3} to ({_x1} * {_radCos}) - ({_y2} * {_radSin})
+		set {_y3} to ({_x1} * {_radSin}) + ({_y2} * {_radCos})
+		set {-lostsouls::cherry::%{_a}%} to vector({_x3}, {_y3}, {_z2})
+
+function drawLostSoulsCherry(loc: location, index: number):
+	set {_vec} to {-lostsouls::cherry::%{_index}%}
+	if {_vec} is not set:
+		set {_rad} to 5
+		set {_radSin} to sin({_rad})
+		set {_radCos} to cos({_rad})
+		set {_x0} to cos(toDeg({_index})) * 10
+		set {_z0} to sin(toDeg({_index})) * 10
+		set {_x1} to ({_x0} * {_radCos}) - ({_z0} * {_radSin})
+		set {_z1} to ({_x0} * {_radSin}) + ({_z0} * {_radCos})
+		set {_y2} to 0 - ({_z1} * {_radSin})
+		set {_z2} to {_z1} * {_radCos}
+		set {_x3} to ({_x1} * {_radCos}) - ({_y2} * {_radSin})
+		set {_y3} to ({_x1} * {_radSin}) + ({_y2} * {_radCos})
+		set {_vec} to vector({_x3}, {_y3}, {_z2})
+		set {-lostsouls::cherry::%{_index}%} to {_vec}
+	make 5 of cherry leaves at {_loc} ~ {_vec} with extra 0 with force
+
+function drawCompassRing(id: number, useSpark: boolean, loc: location, spin: number):
+	set {_spinCos} to cos({_spin})
+	set {_spinSin} to sin({_spin})
+	loop 90 times:
+		set {_x0} to {-lostsouls::ring::%{_id}%::x::%loop-number%}
+		set {_y0} to {-lostsouls::ring::%{_id}%::y::%loop-number%}
+		set {_z0} to {-lostsouls::ring::%{_id}%::z::%loop-number%}
+		set {_x1} to ({_x0} * {_spinCos}) - ({_z0} * {_spinSin})
+		set {_z1} to ({_x0} * {_spinSin}) + ({_z0} * {_spinCos})
+		set {_vec} to vector({_x1}, {_y0}, {_z1})
+		if {_useSpark} is true:
+			make 1 of electric spark at {_loc} ~ {_vec} with extra 0 with force
+		else:
+			make 1 of wax on at {_loc} ~ {_vec} with extra 0 with force
+
+function tickLostSoulsCore(loc: location):
+	set {_c} to {-lostsouls::corephase}
+
+	loop 4 times:
+		set {_layer} to loop-number - 1
+		set {_lfrac} to {_layer} / 4
+		set {_lbase} to ({_c} * 0.65) + ({_layer} * 0.55)
+		drawLostSoulsLayerPoints({_loc}, {_c}, {_layer}, {_lfrac}, {_lbase})
+
+	loop 6 times:
+		set {_ang} to ((2 * pi / 6) * (loop-number - 1)) + ({_c} * 0.8)
+		set {_y} to sin(toDeg((2 * {_ang}) + ({_c} * 0.25))) * 0.08
+		set {_cosAng} to cos(toDeg({_ang}))
+		set {_sinAng} to sin(toDeg({_ang}))
+		set {_offset} to vector({_cosAng}, {_y}, {_sinAng})
+		set {_vx} to 0 - {_cosAng}
+		set {_vx} to {_vx} * {@galaxyParticleSpeed}
+		set {_vy} to 0 - ({_y} * 0.004)
+		set {_vz} to 0 - {_sinAng}
+		set {_vz} to {_vz} * {@galaxyParticleSpeed}
+		set {_inward} to vector({_vx}, {_vy}, {_vz})
+		set {_particle} to scrape particle with a velocity of {_inward}
+		force draw {_particle} at {_loc} ~ {_offset}
+
+	loop 6 times:
+		set {_ang} to ((2 * pi / 6) * (loop-number - 1)) + ((0 - {_c}) * 0.95)
+		set {_y} to sin(toDeg((2 * {_ang}) + ({_c} * 0.3))) * 0.06
+		set {_cosAng} to cos(toDeg({_ang}))
+		set {_sinAng} to sin(toDeg({_ang}))
+		set {_offsetX} to {_cosAng} * 0.48
+		set {_offsetZ} to {_sinAng} * 0.48
+		set {_offset} to vector({_offsetX}, {_y}, {_offsetZ})
+		set {_vx} to 0 - {_cosAng}
+		set {_vx} to {_vx} * {@galaxyParticleSpeed}
+		set {_vy} to 0 - ({_y} * 0.004)
+		set {_vz} to 0 - {_sinAng}
+		set {_vz} to {_vz} * {@galaxyParticleSpeed}
+		set {_inward} to vector({_vx}, {_vy}, {_vz})
+		set {_particle} to scrape particle with a velocity of {_inward}
+		force draw {_particle} at {_loc} ~ {_offset}
+
+	make 6 of wax on at {_loc} with offset vector(0.13, 0.08, 0.13) with extra 0 with force
+
+	add 0.11 to {_c}
+	if {_c} >= (2 * pi):
+		subtract (2 * pi) from {_c}
+	set {-lostsouls::corephase} to {_c}
+
+function drawLostSoulsLayerPoints(loc: location, c: number, layer: number, lfrac: number, lbase: number):
+	loop 10 times:
+		set {_i} to loop-number - 1
+		set {_pfrac} to {_i} / 10
+		set {_cycle} to mod(({_pfrac} + ({_c} * 0.12) + {_lfrac}), 1)
+		set {_r} to 1 - {_cycle}
+		set {_ang} to (2 * pi * {_pfrac}) + {_lbase} + ({_cycle} * 2 * pi)
+		set {_y} to (sin(toDeg((2 * {_ang}) + ({_c} * 0.32) + {_layer})) * 0.12) + (sin(toDeg({_cycle} * pi)) * 0.18)
+		set {_cosAng} to cos(toDeg({_ang}))
+		set {_sinAng} to sin(toDeg({_ang}))
+		set {_offsetX} to {_cosAng} * {_r}
+		set {_offsetZ} to {_sinAng} * {_r}
+		set {_offset} to vector({_offsetX}, {_y}, {_offsetZ})
+		set {_vx} to 0 - {_cosAng}
+		set {_vx} to {_vx} * {@galaxyParticleSpeed}
+		set {_vy} to 0 - ({_y} * 0.006)
+		set {_vz} to 0 - {_sinAng}
+		set {_vz} to {_vz} * {@galaxyParticleSpeed}
+		set {_inward} to vector({_vx}, {_vy}, {_vz})
+		set {_particle} to scrape particle with a velocity of {_inward}
+		force draw {_particle} at {_loc} ~ {_offset}
+
+function drawSoulNeedle(core: location, soulLoc: location, color: color, target: entity):
+	if world of {_core} is not world of {_soulLoc}:
+		stop
+
+	set {_diff} to vector from {_core} to {_soulLoc}
+	set {_dx} to x-coord of {_diff}
+	set {_dz} to z-coord of {_diff}
+	set {_distance} to sqrt(({_dx} * {_dx}) + ({_dz} * {_dz}))
+	if {_distance} < 0.5:
+		stop
+
+	set {_direction} to vector({_dx} / {_distance}, 0, {_dz} / {_distance})
+	set {_length} to min({@soulNeedleMaxLength}, min({_distance}, {@soulNeedleMinLength} + ({_distance} * {@soulNeedleStretchPerBlock})))
+	set {_points} to max(1, round({_length} / 0.35))
+	set {_step} to {_direction} * ({_length} / {_points})
+	set {_offset} to vector(0, 0, 0)
+
+	loop {_points} times:
+		add {_step} to {_offset}
+		make 1 of dust using dustOption({_color}, 1.5) at {_core} ~ {_offset} with extra 0 with force
+
+	set {_tip} to {_core} ~ {_offset}
+	set {_tipY} to y-coord of {_tip} + 0.12
+	set y-coord of {_tip} to {_tipY}
+
+	if {_target} is a player:
+		if environment of world of {_target} is nether:
+			make 1 of flame at {_tip} with extra 0 with force
+		else if environment of world of {_target} is the end:
+			make 1 of dragon breath at {_tip} with extra 0 with force
+		else:
+			make 1 of end rod at {_tip} with extra 0 with force
+	else:
+		if environment of world of {_soulLoc} is nether:
+			make 1 of flame at {_tip} with extra 0 with force
+		else if environment of world of {_soulLoc} is the end:
+			make 1 of dragon breath at {_tip} with extra 0 with force
+		else:
+			make 1 of end rod at {_tip} with extra 0 with force
+
+every 1 tick:
+	if {-lostsouls::compassActive} is not true:
+		stop
+	if {-lostsouls::core} is not set:
+		stop
+	set {_m} to {-lostsouls::markerCenter}
+	set {_a} to {_m} ~ vector(-1.5, 0.12, -1.5)
+	set {_b} to {_m} ~ vector(1.5, 0.12, -1.5)
+	set {_c} to {_m} ~ vector(1.5, 0.12, 1.5)
+	set {_d} to {_m} ~ vector(-1.5, 0.12, 1.5)
+	draw 1 white trail particles moving to {_b} over 1 tick at {_a}
+	draw 1 white trail particles moving to {_c} over 1 tick at {_b}
+	draw 1 white trail particles moving to {_d} over 1 tick at {_c}
+	draw 1 white trail particles moving to {_a} over 1 tick at {_d}
+
+every 1 tick:
+	if {-lostsouls::compassActive} is not true:
+		stop
+	if {-lostsouls::core} is not set:
+		stop
+
+	set {_loc} to {-lostsouls::core}
+
+	drawCompassRing(1, false, {_loc}, {-lostsouls::spin::1})
+	add -0.3438 to {-lostsouls::spin::1}
+	drawCompassRing(2, true, {_loc}, {-lostsouls::spin::2})
+	add 0.4584 to {-lostsouls::spin::2}
+	drawCompassRing(3, false, {_loc}, {-lostsouls::spin::3})
+	add 0.3438 to {-lostsouls::spin::3}
+	drawCompassRing(4, true, {_loc}, {-lostsouls::spin::4})
+	add -0.2292 to {-lostsouls::spin::4}
+	drawCompassRing(5, true, {_loc}, {-lostsouls::spin::5})
+	add 0.1146 to {-lostsouls::spin::5}
+	drawCompassRing(6, false, {_loc}, {-lostsouls::spin::6})
+	add -0.3438 to {-lostsouls::spin::6}
+
+	if {-lostsouls::spin::1} > 360:
+		subtract 360 from {-lostsouls::spin::1}
+	if {-lostsouls::spin::1} < -360:
+		add 360 to {-lostsouls::spin::1}
+	if {-lostsouls::spin::2} > 360:
+		subtract 360 from {-lostsouls::spin::2}
+	if {-lostsouls::spin::2} < -360:
+		add 360 to {-lostsouls::spin::2}
+	if {-lostsouls::spin::3} > 360:
+		subtract 360 from {-lostsouls::spin::3}
+	if {-lostsouls::spin::3} < -360:
+		add 360 to {-lostsouls::spin::3}
+	if {-lostsouls::spin::4} > 360:
+		subtract 360 from {-lostsouls::spin::4}
+	if {-lostsouls::spin::4} < -360:
+		add 360 to {-lostsouls::spin::4}
+	if {-lostsouls::spin::5} > 360:
+		subtract 360 from {-lostsouls::spin::5}
+	if {-lostsouls::spin::5} < -360:
+		add 360 to {-lostsouls::spin::5}
+	if {-lostsouls::spin::6} > 360:
+		subtract 360 from {-lostsouls::spin::6}
+	if {-lostsouls::spin::6} < -360:
+		add 360 to {-lostsouls::spin::6}
+
+	set {_a} to {-lostsouls::outline}
+	drawLostSoulsCherry({_loc}, {_a})
+	add 2 to {-lostsouls::outline}
+
+	add 1 to {-lostsouls::coretick}
+	if {-lostsouls::coretick} >= 4:
+		set {-lostsouls::coretick} to 0
+		tickLostSoulsCore({_loc})
+
+	loop 3 times:
+		set {_target} to lostSoulTarget(loop-number)
+		if {_target} is set:
+			if {_target} is valid:
+				drawSoulNeedle({_loc}, location of {_target}, {-lostsouls::soulcolor::%loop-number%}, {_target})
+
+
+every 5 ticks:
+	if {-lostsouls::compassActive} is true:
+		if {-lostsouls::beacon} is set:
+			set {_missing} to false
+			loop 3 times:
+				if {-lostsouls::soul::%loop-number%} is not set:
+					set {_missing} to true
+				else if {-lostsouls::soul::%loop-number%} is not valid:
+					delete {-lostsouls::soul::%loop-number%}
+					set {_missing} to true
+			if {_missing} is true:
+				loop all villagers in radius 64 around {-lostsouls::beacon}:
+					registerLostSoulVillager(loop-entity)
+
+every 40 ticks:
+	if {-lostsouls::compassActive} is true:
+		if {-lostsouls::beacon} is set:
+			set {_missing} to false
+			loop 3 times:
+				if {-lostsouls::soul::%loop-number%} is not set:
+					set {_missing} to true
+				else if {-lostsouls::soul::%loop-number%} is not valid:
+					delete {-lostsouls::soul::%loop-number%}
+					set {_missing} to true
+			if {_missing} is true:
+				loop all villagers in radius 2000 around {-lostsouls::beacon}:
+					registerLostSoulVillager(loop-entity)

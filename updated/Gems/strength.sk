@@ -1,0 +1,745 @@
+
+import:
+	java.time.Duration
+	java.lang.System
+	org.bukkit.Particle
+	java.lang.String
+	org.bukkit.Location
+	org.bukkit.potion.PotionEffect
+	org.bukkit.potion.PotionEffectType
+	org.bukkit.Material
+	org.bukkit.block.data.BlockData
+	org.bukkit.block.Block
+	org.bukkit.block.data.Waterlogged
+	org.bukkit.event.world.GenericGameEvent
+	org.bukkit.Bukkit
+	org.bukkit.ChatColor
+	org.bukkit.entity.Player
+
+on right click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's offhand item, "strength") is true:
+			if player is sneaking:
+				if gemNotBroken(player's offhand item) is true:
+					if handCheck(player's held item) is true:
+						if canUsePower("Bounty::%uuid of player%") is true:
+							if difference between {-StrengthDBC::%player%} and now is less than 0.7 seconds:
+								set {_s} to 0
+								set {_Strength::Tracking::GUI1} to new chest inventory with 6 row with name "&8Select Target"
+								set {_p} to player
+								loop all players:
+									if loop-player is not {_p}:
+										set {_sk} to skull of loop-player
+										set slot {_s} of {_Strength::Tracking::GUI1} to {_sk} named "%loop-player%"
+										add 1 to {_s}
+								wait 1 tick
+								open {_Strength::Tracking::GUI1} to player
+							else:
+								set {-StrengthDBC::%player%} to now
+
+on left click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "strength") is true:
+			if gemNotBroken(player's held item) is true:
+				if getGemTier(player's held item) is 1:
+					send "<##F10303>🔺 <##FD8988>You need tier 2 gem to cast this skill!" to player
+
+command /TestBounty:
+	permission: op
+	trigger:
+		set {_s} to 0
+		set {_Strength::Tracking::GUI1} to new chest inventory with 6 row with name "&8Select Target"
+		set {_p} to player
+		loop all players:
+			if loop-player is not {_p}:
+				set {_sk} to skull of loop-player
+				set slot {_s} of {_Strength::Tracking::GUI1} to {_sk} named "%loop-player%"
+				add 1 to {_s}
+
+		wait 1 tick
+		open {_Strength::Tracking::GUI1} to player
+
+on inventory click:
+	if name of event-inventory is "&8Select Target":
+		cancel event
+		if event-item is a player head:
+			set {_uuid} to uuid of player
+			set {_T} to event-item's name
+			set {-T::%{_uuid}%} to {_T}
+			set {-Tplayer::%{_uuid}%} to {_T} parsed as player
+			set {-BountyCounter::%{_uuid}%} to 0
+
+			set {_Strength::Tracking::GUI2} to a hopper inventory named "&8Place Items Belonging To Target"
+
+			open {_Strength::Tracking::GUI2} to player
+
+on inventory close:
+	if name of event-inventory is "&8Place Items Belonging To Target":
+		set {_uuid} to uuid of player
+		set {_target} to {-Tplayer::%{_uuid}%}
+		set {_duration} to 0
+		loop 5 times:
+			set {_slot} to loop-number - 1
+			set {_storedItem} to slot {_slot} of event-inventory
+			if {_storedItem} is not air:
+				if {_storedItem} is a player head:
+					if amount of {_storedItem} is greater than 1:
+						give {_storedItem} to player
+						set slot {_slot} of event-inventory to air
+						send action bar "<##F10303>Player heads must be placed one at a time. The stack was returned." to player
+					else:
+						set {_headOwner} to skull owner of {_storedItem}
+						if {_headOwner} is {_target}:
+							add (30 * amount of {_storedItem}) to {_duration}
+						else:
+							give {_storedItem} to player
+							set slot {_slot} of event-inventory to air
+							send action bar "<##F10303>That item does not belong to the selected target. The item was returned." to player
+				else:
+					if {_storedItem} belongs to {_target}:
+						add (30 * amount of {_storedItem}) to {_duration}
+					else:
+						give {_storedItem} to player
+						set slot {_slot} of event-inventory to air
+						send action bar "<##F10303>That item does not belong to the selected target. The item was returned." to player
+		set {-BountyCounter::%{_uuid}%} to {_duration}
+		if {_duration} is less than or equal to 0:
+			send action bar "<##F10303>🔮 &cInsufficient amount of valid items." to player
+			delete {-T::%{_uuid}%}
+			delete {-Tplayer::%{_uuid}%}
+		else:
+			send "<##F10303>🔮 <##B8FFFB>Activated <##F10303>Bounty Hunter" to player
+			send action bar "<##F10303>🔮 &cActivated <##F10303>Bounty Hunter <##F10303>(%{_duration}%s)" to player
+			blissSetcooldown("Bounty::%uuid of player%", toMilliseconds(6, 30), player)
+			play sound "entity.warden.heartbeat" with volume 4 to player
+			play sound "block.bell.use" with volume 10 and pitch 0.8 to player
+			play sound "block.bell.use" with volume 10 and pitch 0.8 to player
+			play sound "ambient.cave" with volume 8 and pitch 0.8 to player
+			set {strength.cooldown4.%player%} to true
+			set {StrengthMin4.%player%} to 3
+			set {StrengthSec4.%player%} to 0
+			set {-StrengthBountyActive::%{_uuid}%} to true
+			set {-StrengthBountyExpire::%{_uuid}%} to (unix timestamp of now) + {_duration}
+			set {-StrengthBountyActivePlayers::%{_uuid}%} to player
+			delete {-StrengthBountyTrusted::%{_uuid}%::*}
+			loop all players:
+				if loop-player is not player:
+					if IsTrusted(player, loop-player) is true:
+						add loop-player to {-StrengthBountyTrusted::%{_uuid}%::*}
+			add 1 to progress of the custom advancement "bliss/track" for player
+			delete {-T::%{_uuid}%}
+
+on join:
+	delete {-played::%player's uuid%}
+
+function BountyHunter(p1: player, p2: player):
+	if {_p2} is online:
+		set {_v} to vector from {_p1}'s head to {_p2}'s head
+		set vector length of {_v} to 0.4
+		set {_loc} to the location 0.7 meters under {_p1}'s head
+		set {_steps} to floor((distance between {_loc} and {_p2}) / 0.4)
+		if {_steps} > 16:
+			set {_steps} to 16
+		loop {_steps} times:
+			for each {_trustedPlayer} in {-StrengthBountyTrusted::%uuid of {_p1}%::*}:
+				draw 3 dust using dustOption(rgb(241, 3, 3), 1) at {_loc} with force for {_trustedPlayer}
+			draw 2 dust using dustOption(rgb(241, 3, 3), 1) at {_loc} with force for {_p1}
+			set {_loc} to {_loc} ~ {_v}
+
+function StrengthBountyRefreshVictimAlert(t: player):
+	set {_targetUUID} to uuid of {_t}
+	delete {-StrengthBountyWatchedMessage::%{_targetUUID}%}
+	delete {-StrengthBountyVictimOf::%{_targetUUID}%}
+	if {_t} is online:
+		loop {-StrengthBountyActivePlayers::*}:
+			set {_hunter} to loop-value
+			if {_hunter} is online:
+				set {_hunterUUID} to uuid of {_hunter}
+				if {-StrengthBountyActive::%{_hunterUUID}%} is true:
+					if {-StrengthBountyRangeAlert::%{_hunterUUID}%} is true:
+						if {-Tplayer::%{_hunterUUID}%} is {_t}:
+							if world of {_hunter} is world of {_t}:
+								if distance between {_hunter} and {_t} is less than or equal to 100:
+									set {-StrengthBountyWatchedMessage::%{_targetUUID}%} to "<##F10303>You feel like your being watched..."
+									set {-StrengthBountyVictimOf::%{_targetUUID}%} to {_hunter}
+									stop loop
+		if {-StrengthBountyWatchedMessage::%{_targetUUID}%} is set:
+			actionbarRefreshPlayer({_t})
+		else:
+			send action bar "" to {_t}
+			actionbarRefreshPlayer({_t})
+
+function StrengthBountyUpdateRange(h: player, t: player):
+	set {_hunterUUID} to uuid of {_h}
+	set {_inRange} to false
+	if world of {_h} is world of {_t}:
+		if distance between {_h} and {_t} is less than or equal to 100:
+			set {_inRange} to true
+	if {_inRange} is true:
+		set {_entered} to false
+		if {-StrengthBountyRangeAlert::%{_hunterUUID}%} is not true:
+			set {-StrengthBountyRangeAlert::%{_hunterUUID}%} to true
+			set {_entered} to true
+		if {-StrengthBountyNearbyMessage::%{_hunterUUID}%} is not set:
+			set {-StrengthBountyNearbyMessage::%{_hunterUUID}%} to "<##F10303>You feel your victim is nearby..."
+			set {_entered} to true
+		if {_entered} is true:
+			actionbarRefreshPlayer({_h})
+			StrengthBountyRefreshVictimAlert({_t})
+	else:
+		if {-StrengthBountyRangeAlert::%{_hunterUUID}%} is set:
+			delete {-StrengthBountyRangeAlert::%{_hunterUUID}%}
+			delete {-StrengthBountyNearbyMessage::%{_hunterUUID}%}
+			send action bar "" to {_h}
+			actionbarRefreshPlayer({_h})
+			StrengthBountyRefreshVictimAlert({_t})
+
+function StrengthStopBounty(p: player):
+	set {_uuid} to uuid of {_p}
+	set {_target} to {-Tplayer::%{_uuid}%}
+	if {_target} is a player:
+		delete {-played::%uuid of {_target}%}
+	delete {-StrengthBountyActive::%{_uuid}%}
+	delete {-StrengthBountyExpire::%{_uuid}%}
+	delete {-BountyCounter::%{_uuid}%}
+	delete {-StrengthBountyActivePlayers::%{_uuid}%}
+	delete {-StrengthBountyTrusted::%{_uuid}%::*}
+	delete {-StrengthBountyActionbarTick::%{_uuid}%}
+	delete {-StrengthBountyRangeAlert::%{_uuid}%}
+	delete {-StrengthBountyNearbyMessage::%{_uuid}%}
+	delete {-T::%{_uuid}%}
+	delete {-Tplayer::%{_uuid}%}
+	if {_p} is online:
+		send action bar "" to {_p}
+		actionbarRefreshPlayer({_p})
+	if {_target} is a player:
+		StrengthBountyRefreshVictimAlert({_target})
+
+on disconnect:
+	if {-StrengthBountyActive::%uuid of player%} is true:
+		StrengthStopBounty(player)
+	set {logout::%uuid of player%} to location of player
+
+on join:
+	if {logout::%uuid of player%} is set:
+		delete {logout::%uuid of player%}
+		set {_p} to player
+		if {players::*} contains {_p}:
+			add player to {players::*}
+
+on inventory click:
+	if name of player's current inventory is "&8Place Items Belonging To Target":
+		set {_target} to {-Tplayer::%uuid of player%}
+		if event-clicktype is number key:
+			cancel event
+		else if raw index of event-slot is between 0 and 4:
+			if cursor slot of player is not air:
+				if cursor slot of player is a player head:
+					if amount of cursor slot of player is greater than 1:
+						cancel event
+						set {_returnedHeads} to cursor slot of player
+						set cursor slot of player to air
+						give {_returnedHeads} to player
+						send action bar "<##F10303>Player heads cannot be stacked in the bounty hopper. The stack was returned." to player
+					else if event-item is a player head:
+						cancel event
+						set {_returnedHead} to cursor slot of player
+						set cursor slot of player to air
+						give {_returnedHead} to player
+						send action bar "<##F10303>Player heads must use separate hopper slots. The head was returned." to player
+					else:
+						set {_headOwner} to skull owner of cursor slot of player
+						if {_headOwner} is not {_target}:
+							cancel event
+							send action bar "<##F10303>That item does not belong to the selected target." to player
+				else:
+					set {_validItem} to false
+					if cursor slot of player belongs to {_target}:
+						set {_validItem} to true
+					if {_validItem} is not true:
+						cancel event
+						send action bar "<##F10303>That item does not belong to the selected target." to player
+		if raw index of event-slot is greater than 4:
+			if click type is left mouse button with shift or right mouse button with shift:
+				if event-item is a player head:
+					cancel event
+					if amount of event-item is greater than 1:
+						send action bar "<##F10303>Player heads must be placed one at a time." to player
+					else:
+						set {_headOwner} to skull owner of event-item
+						if {_headOwner} is not {_target}:
+							send action bar "<##F10303>That item does not belong to the selected target." to player
+						else:
+							set {_emptySlot} to -1
+							loop 5 times:
+								set {_candidateSlot} to loop-number - 1
+								if slot {_candidateSlot} of player's current inventory is air:
+									if {_emptySlot} is -1:
+										set {_emptySlot} to {_candidateSlot}
+							if {_emptySlot} is -1:
+								send action bar "<##F10303>The bounty hopper is full." to player
+							else:
+								set {_headItem} to event-item
+								set slot {_emptySlot} of player's current inventory to {_headItem}
+								set event-slot to air
+				else:
+					set {_validItem} to false
+					if event-item belongs to {_target}:
+						set {_validItem} to true
+					if {_validItem} is not true:
+						cancel event
+						send action bar "<##F10303>That item does not belong to the selected target." to player
+
+on inventory drag:
+	if name of player's current inventory is "&8Place Items Belonging To Target":
+		cancel event
+		if cursor slot of player is a player head:
+			if amount of cursor slot of player is greater than 1:
+				set {_returnedHeads} to cursor slot of player
+				set cursor slot of player to air
+				give {_returnedHeads} to player
+				send action bar "<##F10303>Player heads cannot be dragged as a stack. The stack was returned." to player
+			else:
+				send action bar "<##F10303>Place bounty items using individual clicks." to player
+		else:
+			send action bar "<##F10303>Place bounty items using individual clicks." to player
+
+on death of player:
+	set {_h} to skull of victim
+	drop 1 of {_h} at victim's location
+	loop {-StrengthBountyActivePlayers::*}:
+		set {_hunter} to loop-value
+		if {-Tplayer::%uuid of {_hunter}%} is victim:
+			if attacker is {_hunter}:
+				StrengthStopBounty({_hunter})
+				blissSetcooldown("Bounty::%uuid of {_hunter}%", toMilliseconds(6, 30), {_hunter})
+
+command /checktarget:
+	permission: op
+	trigger:
+		set {_uuid} to uuid of player
+		send "%{-T::%{_uuid}%}%" to player
+		send "%{-Tplayer::%{_uuid}%}%" to player
+		send "%{-T}%" to player
+
+command /CheckCounter:
+	permission: op
+	trigger:
+		set {_uuid} to uuid of player
+		send "%{-BountyCounter::%{_uuid}%}%" to player
+
+on damage:
+	if attacker is not a player:
+		stop
+	if attacker is victim:
+		stop
+	if isDisabled(attacker) is not true:
+		if isWieldingGemOrGold(attacker's held item, "strength") is true:
+			if getGemTier(attacker's held item) is 2:
+				if IsTrusted(attacker, victim) is not true:
+					if canUsePower("Frailer::%uuid of attacker%") is true:
+						if gemNotBroken(attacker's held item) is true:
+							if attacker is not invisible:
+								send "<##F10303>🔮 <##B8FFFB>You have been affected with &f🤺<##F10303>Frailer <##B8FFFB>by <##F10303>%attacker.getName()%" to victim
+							else:
+								send "<##F10303>🔮 <##B8FFFB>You have been affected with &f🤺<##F10303>Frailer <##B8FFFB>by <##F10303>&k???" to victim
+
+							if victim is not invisible:
+								send "<##F10303>🔮 <##B8FFFB>You have activated &f🤺<##F10303>Frailer <##B8FFFB>skill on <##F10303>%victim.getName()%" to attacker
+							else:
+								send "<##F10303>🔮 <##B8FFFB>You have activated &f🤺<##F10303>Frailer <##B8FFFB>skill on <##F10303>&k???" to attacker
+							apply weakness to victim for 20 seconds
+							set {_frailerEnergy} to getEnergy(attacker's held item)
+							if isGoldGem(attacker's held item) is true:
+								blissSetcooldown("Frailer::%uuid of attacker%", toMilliseconds(1, 30), attacker)
+							else if {_frailerEnergy} > 4:
+								blissSetcooldown("Frailer::%uuid of attacker%", toMilliseconds(1, 30), attacker)
+							else if {_frailerEnergy} is 4:
+								blissSetcooldown("Frailer::%uuid of attacker%", toMilliseconds(1, 35), attacker)
+							else if {_frailerEnergy} is 3:
+								blissSetcooldown("Frailer::%uuid of attacker%", toMilliseconds(1, 40), attacker)
+							else if {_frailerEnergy} is 2:
+								blissSetcooldown("Frailer::%uuid of attacker%", toMilliseconds(1, 45), attacker)
+							else if {_frailerEnergy} is 1:
+								blissSetcooldown("Frailer::%uuid of attacker%", toMilliseconds(1, 50), attacker)
+
+							set {-StrengthLine::%attacker's uuid%::%victim's uuid%} to true
+							set {-StrengthFrailerActive::%victim's uuid%::%attacker's uuid%} to attacker
+							set {-frailerbar::Attacker::%attacker's uuid%::Victim::%victim's uuid%} to boss bar with id "Frailer-Attacker%attacker's uuid%Victim%victim's uuid%" with title "Frailer" with color red with style solid_bar with progress 100
+							add victim to bossbar players of {-frailerbar::Attacker::%attacker's uuid%::Victim::%victim's uuid%}
+							set bar progress of {-frailerbar::Attacker::%attacker's uuid%::Victim::%victim's uuid%} to 100
+							strengthline(attacker, victim)
+							set {-strengthLine::%victim's uuid%} to true
+							remove 3 from victim's armor attribute
+
+							loop 400 times:
+								remove 0.25 from bar progress of {-frailerbar::Attacker::%attacker's uuid%::Victim::%victim's uuid%}
+
+								if bar progress of {-frailerbar::Attacker::%attacker's uuid%::Victim::%victim's uuid%} < 1:
+									remove victim from bossbar players of {-frailerbar::Attacker::%attacker's uuid%::Victim::%victim's uuid%}
+									delete boss bar with id "Frailer-Attacker%attacker's uuid%Victim%victim's uuid%"
+									set victim's armor attribute to 0
+								if loop-iteration is 60:
+									set {-StrengthLine::%attacker's uuid%::%victim's uuid%} to false
+								wait 1 tick
+							delete {-StrengthFrailerActive::%victim's uuid%::%attacker's uuid%}
+						else:
+							set {_fr} to getActionBarCooldown("Frailer::%attacker's uuid%")
+							send "<##F10303>🔮 &cYour &f🤺<##F10303>Frailer &cskill is on cooldown for <##F10303>%{_fr}%" to attacker
+				else:
+					send "<##FFD773>🔮 <##FFE4AB>You cannot cast negative skills on allies!" to attacker
+			else:
+				send "<##F10303>🔺 <##FD8988>You need tier 2 gem to cast this skill!" to attacker
+
+on left click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "strength") is true:
+			if getTier(player's held item) is 2:
+				if gemNotBroken(player's held item) is true:
+					if canUsePower("Frailer::%uuid of player%") is true:
+						send "<##F10303>🔮 <##B8FFFB>You have used &f🤺<##F10303>Nullify &7(radius 5)" to player
+						set {_nullifyEnergy} to getEnergy(player's held item)
+						if isGoldGem(player's held item) is true:
+							blissSetcooldown("Frailer::%uuid of player%", toMilliseconds(2, 0), player)
+							set {_num} to 5
+						else if {_nullifyEnergy} > 4:
+							blissSetcooldown("Frailer::%uuid of player%", toMilliseconds(2, 0), player)
+							set {_num} to 5
+						else if {_nullifyEnergy} is 4:
+							blissSetcooldown("Frailer::%uuid of player%", toMilliseconds(2, 5), player)
+							set {_num} to 4.5
+						else if {_nullifyEnergy} is 3:
+							blissSetcooldown("Frailer::%uuid of player%", toMilliseconds(2, 10), player)
+							set {_num} to 3.5
+						else if {_nullifyEnergy} is 2:
+							blissSetcooldown("Frailer::%uuid of player%", toMilliseconds(2, 15), player)
+							set {_num} to 2.5
+						else if {_nullifyEnergy} is 1:
+							blissSetcooldown("Frailer::%uuid of player%", toMilliseconds(2, 20), player)
+							set {_num} to 1.5
+						set {_loc} to location of player
+
+						set {_rad} to 0.5
+						loop {_num} + {_num} times:
+							StrengthCircle({_rad}, {_loc})
+							add 0.5 to {_rad}
+							wait 1 tick
+						StrengthCirclelast({_rad}, {_loc})
+
+						loop all entities within {_num} blocks of player:
+							set {_perfEntityUUID} to uuid of loop-entity
+							if loop-entity is not player:
+								if IsTrusted(player, loop-entity) is not true:
+									if player is not invisible:
+										send "<##F10303>🔮 <##B8FFFB>You have been affected with &f🤺<##F10303>Nullify <##B8FFFB>by <##F10303>%player%" to loop-entity
+									else:
+										send "<##F10303>🔮 <##B8FFFB>You have been affected with &f🤺<##F10303>Nullify <##B8FFFB>by <##F10303>&k???" to loop-entity
+
+									removePots(loop-entity,20 seconds)
+									set {-Nulify::%{_perfEntityUUID}%} to true
+									set bar progress of {-Nullify::Bar::%player's uuid%} to 100
+									set {-Nullify::Bar::%player's uuid%} to boss bar with id "%player's uuid%snullify" with title colored "Nullify" with color red with progress 100
+									set bar style of {-Nullify::Bar::%player's uuid%} to solid bar
+									add loop-entity to bossbar players of {-Nullify::Bar::%player's uuid%}
+									set bar progress of {-Nullify::Bar::%player's uuid%} to 100
+									loop 600 times:
+										remove 0.167 from bar progress of {-Nullify::Bar::%player's uuid%}
+										wait 1 tick
+
+									remove loop-entity from bossbar players of {-Nullify::Bar::%player's uuid%}
+									set {-Nulify::%{_perfEntityUUID}%} to false
+
+function removePots(v: player, length: timespan):
+	set {_effects::*} to {_v}'s active potion effects
+	clear {_v}'s active potion effects
+	wait {_length}
+	if {_v} is online:
+		add {_effects::*} to {_v}'s active potion effects
+
+function StrengthCircle(s: number, p: location):
+	set {_pl} to location of {_p}
+	set {_circumference} to 2 * pi * {_s}
+	set {_defaultParticles} to floor({_circumference} / 0.1)
+	set {_lessParticles} to floor({_circumference} / 0.15)
+	set {_fewParticles} to floor({_circumference} / 0.5)
+	for each {_viewer} in all players:
+		if {particlelvl::%uuid of {_viewer}%} is "default":
+			loop {_defaultParticles} times:
+				set {_angle} to loop-number * 360 / {_defaultParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+				draw 1 of dust using dustOption(rgb(241, 3, 3), 1) at {_pl} ~ {_v} for {_viewer}
+				draw 1 of smoke at {_pl} ~ {_v} with extra 0 with force for {_viewer}
+		else if {particlelvl::%uuid of {_viewer}%} is "less":
+			loop {_lessParticles} times:
+				set {_angle} to loop-number * 360 / {_lessParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+				draw 1 of dust using dustOption(rgb(241, 3, 3), 1) at {_pl} ~ {_v} for {_viewer}
+		else if {particlelvl::%uuid of {_viewer}%} is "none":
+			loop {_fewParticles} times:
+				set {_angle} to loop-number * 360 / {_fewParticles}
+				set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+				draw 1 of dust using dustOption(rgb(241, 3, 3), 1) at {_pl} ~ {_v} for {_viewer}
+
+function StrengthCirclelast(s: number, p: location):
+	set {_pl} to location of {_p}
+	loop 7 times:
+		StrengthCircle({_s}, {_pl})
+		wait 0.3 seconds
+
+on consume of potion:
+	if {-Nulify::%uuid of player%} is true:
+		cancel event
+
+on right click:
+	if player's held item is a splash potion:
+		if {-Nulify::%uuid of player%} is true:
+			cancel event
+
+	if player's held item is a lingering potion:
+		if {-Nulify::%uuid of player%} is true:
+			cancel event
+
+	if player's offhand item is a splash potion:
+		if {-Nulify::%uuid of player%} is true:
+			cancel event
+
+	if player's offhand item is a lingering potion:
+		if {-Nulify::%uuid of player%} is true:
+			cancel event
+
+right click:
+	if isDisabled(player) is not true:
+		if isWieldingGemOrGold(player's held item, "strength") is true:
+			if getTier(player's held item) is 2:
+				if canUsePower("ChadStrength::%uuid of player%") is true:
+					if gemNotBroken(player's held item) is true:
+						if target entity of player is not set:
+							send "<##F10303>🔮 <##B8FFFB>You have activated &f⚔<##F10303>Chad Strength" to player
+							set {_chadEnergy} to getEnergy(player's held item)
+							if isGoldGem(player's held item) is true:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 30), player)
+							else if {_chadEnergy} > 4:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 30), player)
+							else if {_chadEnergy} is 4:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 35), player)
+							else if {_chadEnergy} is 3:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 40), player)
+							else if {_chadEnergy} is 2:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 45), player)
+							else if {_chadEnergy} is 1:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 50), player)
+							draw 5 of dust using dustOption(rgb(241, 3, 3), 1) at location 1 block above player with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+							make 5 of happy_villager at location 1 block above player with offset vector(0.3, 0.4, 0.3) with extra 0 with force
+							set {-ChadCounter::%player's uuid%} to 0
+							set {-ChadActive::%player's uuid%} to true
+							set {-StrengthChadActivePlayers::%player's uuid%} to player
+							wait 60 seconds
+							delete {-ChadActive::%player's uuid%}
+							delete {-ChadCounter::%player's uuid%}
+							delete {-StrengthChadActivePlayers::%player's uuid%}
+						else:
+							delete {-ChadCounter::%player's uuid%}
+							set {-ChadActive2::%player's uuid%} to true
+							set {-ChadCounter2::%player's uuid%} to 0
+							set {-StrengthChadActivePlayers2::%player's uuid%} to player
+							set {-StrengthChadGroupPlayers::%player's uuid%::%player's uuid%} to player
+							send "<##F10303>🔮 <##B8FFFB>You have used group &f⚔<##F10303>Chad Strength &7(radius 2)" to player
+							set {_chadEnergy} to getEnergy(player's held item)
+							if isGoldGem(player's held item) is true:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 30), player)
+							else if {_chadEnergy} > 4:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 30), player)
+							else if {_chadEnergy} is 4:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 35), player)
+							else if {_chadEnergy} is 3:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 40), player)
+							else if {_chadEnergy} is 2:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 45), player)
+							else if {_chadEnergy} is 1:
+								blissSetcooldown("ChadStrength::%uuid of player%", toMilliseconds(2, 50), player)
+							set {_num} to 0.5
+							set {_loc} to location of target entity of player
+							loop 7 times:
+								StrengthCircleEXP({_num}, {_loc})
+								add 0.5 to {_num}
+								wait 1 tick
+							StrengthCirclelastEXP({_num}, {_loc})
+							loop all players within 4 blocks of {_loc}:
+								set {_perfLoopUUID} to uuid of loop-player
+								if IsTrusted(player, loop-player) is true:
+									set {-ChadActive2::%{_perfLoopUUID}%} to true
+									set {-ChadCounter2::%{_perfLoopUUID}%} to 0
+									set {-StrengthChadActivePlayers2::%{_perfLoopUUID}%} to loop-player
+									set {-StrengthChadGroupPlayers::%player's uuid%::%{_perfLoopUUID}%} to loop-player
+						wait 60 seconds
+						loop {-StrengthChadGroupPlayers::%player's uuid%::*}:
+							delete {-ChadActive2::%uuid of loop-value%}
+							delete {-ChadCounter2::%uuid of loop-value%}
+							delete {-StrengthChadActivePlayers2::%uuid of loop-value%}
+						delete {-StrengthChadGroupPlayers::%player's uuid%::*}
+
+every 1 ticks:
+	if {-StrengthChadActivePlayers::*} is not set:
+		if {-StrengthChadActivePlayers2::*} is not set:
+			stop
+	loop {-StrengthChadActivePlayers::*}:
+		set {_chadPlayer} to loop-value
+		if {_chadPlayer} is online:
+			if isDisabled({_chadPlayer}) is not true:
+				set {_chadCounter} to {-ChadCounter::%uuid of {_chadPlayer}%}
+				if {_chadCounter} is 0:
+					draw 1 smoke at location 0.6 block infront and 1.1 block above {_chadPlayer} with extra 0
+					draw 1 smoke at location 0.4 block infront and 0.5 blocks right and 1.1 block above {_chadPlayer} with extra 0
+					draw 1 smoke at location 0.4 block infront and 0.5 blocks left and 1.1 block above {_chadPlayer} with extra 0
+				else if {_chadCounter} is 1:
+					draw 1 smoke at location 0.6 block infront and 1.1 block above {_chadPlayer} with extra 0
+					draw 1 smoke at location 0.4 block infront and 0.5 blocks right and 1.1 block above {_chadPlayer} with extra 0
+					draw 1 of dust using dustOption(rgb(241, 3, 3), 1) at location 0.4 block infront and 0.5 blocks left and 1.1 block above {_chadPlayer} with extra 0
+				else if {_chadCounter} is 2:
+					draw 1 of dust using dustOption(rgb(241, 3, 3), 1) at location 0.6 block infront and 1.1 block above {_chadPlayer} with extra 0
+					draw 1 smoke at location 0.4 block infront and 0.5 blocks right and 1.1 block above {_chadPlayer} with extra 0
+					draw 1 of dust using dustOption(rgb(241, 3, 3), 1) at location 0.4 block infront and 0.5 blocks left and 1.1 block above {_chadPlayer} with extra 0
+				else if {_chadCounter} is 3:
+					draw 1 of dust using dustOption(rgb(241, 3, 3), 1) at location 0.6 block infront and 1.1 block above {_chadPlayer} with extra 0
+					draw 1 of dust using dustOption(rgb(241, 3, 3), 1) at location 0.4 block infront and 0.5 blocks right and 1.1 block above {_chadPlayer} with extra 0
+					draw 1 of dust using dustOption(rgb(241, 3, 3), 1) at location 0.4 block infront and 0.5 blocks left and 1.1 block above {_chadPlayer} with extra 0
+	loop {-StrengthChadActivePlayers2::*}:
+		set {_chadPlayer} to loop-value
+		if {_chadPlayer} is online:
+			if isDisabled({_chadPlayer}) is not true:
+				if {-ChadCounter2::%uuid of {_chadPlayer}%} is not 8:
+					draw 1 smoke at location 2.5 blocks above {_chadPlayer} with extra 0
+				else:
+					draw 1 of dust using dustOption(rgb(126, 2, 2), 1) at location 2.5 blocks above {_chadPlayer}
+
+on damage:
+	if isDisabled(attacker) is not true:
+		if {-ChadActive::%attacker's uuid%} is set:
+			if {-ChadCounter::%attacker's uuid%} is set:
+				if {-ChadCounter::%attacker's uuid%} < 3:
+					hit is critical
+					add 1 to {-ChadCounter::%attacker's uuid%}
+				else:
+					set damage to damage + (damage / 2)
+					set {-ChadCounter::%attacker's uuid%} to 0
+
+		if {-ChadActive2::%attacker's uuid%} is set:
+			if {-ChadCounter2::%attacker's uuid%} is set:
+				if {-ChadCounter2::%attacker's uuid%} < 8:
+					hit is critical
+					add 1 to {-ChadCounter2::%attacker's uuid%}
+				else:
+					set damage to damage + (damage / 2)
+					set {-ChadCounter2::%attacker's uuid%} to 0
+
+function StrengthCircleEXP(s: number, p: location):
+	set {_spacing} to 0.1
+	set {_pl} to location of {_p}
+	set {_circumference} to 2 * pi * {_s}
+
+	set {_numParticles} to floor({_circumference} / {_spacing})
+
+	loop {_numParticles} times:
+		set {_angle} to loop-value * 360 / {_numParticles}
+		set {_v} to spherical vector with radius {_s}, yaw {_angle} and pitch 0
+
+		draw 1 of dust using dustOption(rgb(241, 3, 3), 1) at {_pl} ~ {_v}
+		draw 1 of happy_villager at {_pl} ~ {_v} with extra 0 with force
+
+function StrengthCirclelastEXP(s: number, p: location):
+	set {_pl} to location of {_p}
+	loop 7 times:
+		StrengthCircleEXP({_s}, {_pl})
+		wait 0.3 seconds
+
+on death:
+	loop {-StrengthFrailerActive::%uuid of victim%::*}:
+		set {_frailerAttacker} to loop-value
+		if {-frailerbar::Attacker::%uuid of {_frailerAttacker}%::Victim::%victim's uuid%} is set:
+			remove {_frailerAttacker} from bossbar players of {-frailerbar::Attacker::%uuid of {_frailerAttacker}%::Victim::%victim's uuid%}
+			remove victim from bossbar players of {-frailerbar::Attacker::%uuid of {_frailerAttacker}%::Victim::%victim's uuid%}
+			delete {-frailerbar::Attacker::%uuid of {_frailerAttacker}%::Victim::%victim's uuid%}
+			set {-StrengthLine::%uuid of {_frailerAttacker}%::%victim's uuid%} to false
+		delete {-StrengthFrailerActive::%uuid of victim%::%uuid of {_frailerAttacker}%}
+
+on damage:
+	if {-strength::bloodthorns} is true:
+		if isDisabled(attacker) is not true:
+			if victim is a player:
+				if victim is not attacker:
+					set {_attackerHealth} to attacker's health
+					set {_bloodExtra} to 0
+					if {_attackerHealth} is between 7 and 6:
+						set {_bloodExtra} to 0.5
+					if {_attackerHealth} is between 6 and 5:
+						set {_bloodExtra} to 1
+					if {_attackerHealth} is between 5 and 4:
+						set {_bloodExtra} to 1.5
+					if {_attackerHealth} is between 4 and 3:
+						set {_bloodExtra} to 2
+					if {_attackerHealth} is below 3:
+						set {_bloodExtra} to 2.5
+					if {_bloodExtra} > 0:
+						if isWieldingGemOrGold(attacker's offhand item, "strength") is true:
+							if getTier(attacker's offhand item) is 2:
+								if any:
+									isGoldGem(attacker's offhand item) is true
+									getEnergy(attacker's offhand item) > 3
+								then:
+									add {_bloodExtra} to damage
+						if isWieldingGemOrGold(attacker's held item, "strength") is true:
+							if getTier(attacker's held item) is 2:
+								if any:
+									isGoldGem(attacker's held item) is true
+									getEnergy(attacker's held item) > 3
+								then:
+									add {_bloodExtra} to damage
+
+function BountyHunterThing(p: player):
+	set {_uuid} to {_p}'s uuid
+	if {-StrengthBountyActivePlayers::%{_uuid}%} is set:
+		set {_hunter} to {_p}
+		set {_target} to {-Tplayer::%{_uuid}%}
+		if {_hunter} is not online:
+			StrengthStopBounty({_hunter})
+		else if {_target} is not online:
+			StrengthStopBounty({_hunter})
+		else if {-StrengthBountyExpire::%{_uuid}%} is not set:
+			StrengthStopBounty({_hunter})
+		else if {-StrengthBountyExpire::%{_uuid}%} is less than or equal to unix timestamp of now:
+			StrengthStopBounty({_hunter})
+		else if world of {_hunter} is world of {_target}:
+			if distance between {_hunter} and {_target} is less than or equal to 16:
+				StrengthStopBounty({_hunter})
+				blissSetcooldown("Bounty::%{_uuid}%", toMilliseconds(6, 30), {_hunter})
+			else:
+				StrengthBountyUpdateRange({_hunter}, {_target})
+				BountyHunter({_hunter}, {_target})
+		else:
+			StrengthBountyUpdateRange({_hunter}, {_target})
+
+
+#every 1 tick:
+#	if {-StrengthBountyActivePlayers::*} is not set:
+#		stop
+#	loop {-StrengthBountyActivePlayers::*}:
+#		set {_hunter} to loop-value
+#		set {_uuid} to uuid of {_hunter}
+#		set {_target} to {-Tplayer::%{_uuid}%}
+#		if {_hunter} is not online:
+#			StrengthStopBounty({_hunter})
+#		else if {_target} is not online:
+#			StrengthStopBounty({_hunter})
+#		else if {-StrengthBountyExpire::%{_uuid}%} is not set:
+#			StrengthStopBounty({_hunter})
+#		else if {-StrengthBountyExpire::%{_uuid}%} is less than or equal to unix timestamp of now:
+#			StrengthStopBounty({_hunter})
+#		else if world of {_hunter} is world of {_target}:
+#			if distance between {_hunter} and {_target} is less than or equal to 16:
+#				StrengthStopBounty({_hunter})
+#				blissSetcooldown("Bounty::%{_uuid}%", toMilliseconds(6, 30), {_hunter})
+#			else:
+#				StrengthBountyUpdateRange({_hunter}, {_target})
+#				BountyHunter({_hunter}, {_target})
+#		else:
+#			StrengthBountyUpdateRange({_hunter}, {_target})

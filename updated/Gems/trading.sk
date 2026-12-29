@@ -1,0 +1,479 @@
+import:
+	net.kyori.adventure.text.minimessage.MiniMessage
+
+on load:
+	if {-Options::Trade::enabled} is not set:
+		set {-Options::Trade::enabled} to true
+	if {-Options::Trade::ultimate} is not set:
+		set {-Options::Trade::ultimate} to true
+	if {-Options::Trade::reroll} is not set:
+		set {-Options::Trade::reroll} to true
+	if {-Options::Trade::swap} is not set:
+		set {-Options::Trade::swap} to true
+	if {-Options::Trade::ultimateMinEnergy} is not set:
+		set {-Options::Trade::ultimateMinEnergy} to 3
+	if {-Options::Trade::offerSeconds} is not set:
+		set {-Options::Trade::offerSeconds} to 10
+	if {-Options::Trade::swapUsesTrader} is not set:
+		set {-Options::Trade::swapUsesTrader} to true
+	if {-Options::Trade::blockAwakenedGold} is not set:
+		set {-Options::Trade::blockAwakenedGold} to true
+
+
+function TradeAllowed(p: player, kind: text) :: boolean:
+	if {-Options::Trade::enabled} is false:
+		send action bar "&cGem trading is disabled on this server" to {_p}
+		return false
+	if {-Options::Trade::%{_kind}%} is false:
+		send action bar "&cThat kind of gem trading is disabled on this server" to {_p}
+		return false
+	if {-Options::Trade::blockAwakenedGold} is not false:
+		if blissHasAwakenedGold({_p}) is true:
+			send "&cYou can't use a trader with an awakened golden gem" to {_p}
+			return false
+	return true
+
+function tradeAllGems() :: texts:
+	return "strength", "fire", "speed", "wealth", "flux", "astra", "puff", "life"
+
+function tradeGemSlotOf(g: text) :: number:
+	if {_g} is "life":
+		return 9
+	if {_g} is "strength":
+		return 10
+	if {_g} is "fire":
+		return 11
+	if {_g} is "speed":
+		return 12
+	if {_g} is "wealth":
+		return 14
+	if {_g} is "flux":
+		return 15
+	if {_g} is "astra":
+		return 16
+	if {_g} is "puff":
+		return 17
+	return -1
+
+function tradeGemAtSlot(s: number) :: text:
+	loop tradeAllGems():
+		if tradeGemSlotOf(loop-value) is {_s}:
+			return loop-value
+
+function gemColorName(g: text) :: text:
+	if {_g} is "astra":
+		return "<##A01FFF>&lᴀsᴛʀᴀ"
+	if {_g} is "wealth":
+		return "<##0EC912>&lᴡᴇᴀʟᴛʜ"
+	if {_g} is "puff":
+		return "<##EFEFEF>&lᴘᴜғғ"
+	if {_g} is "speed":
+		return "<##FEFD17>&lsᴘᴇᴇᴅ"
+	if {_g} is "life":
+		return "<##FE04B4>&lʟɪғᴇ"
+	if {_g} is "strength":
+		return "<##F10103>&lsᴛʀᴇɴɢᴛʜ"
+	if {_g} is "flux":
+		return "<##5ED7FF>&lғʟᴜx"
+	if {_g} is "fire":
+		return "<##FE8120>&lғɪʀᴇ"
+	return "&7%{_g}%"
+
+function tradeGemSlot(p: player) :: number:
+	if IsGem({_p}'s offhand item) is true:
+		return 40
+	set {_i} to 0
+	loop 36 times:
+		set {_it} to slot {_i} of {_p}'s inventory
+		if {_it} is set:
+			if IsGem({_it}) is true:
+				return {_i}
+		add 1 to {_i}
+	return -1
+
+function tradeGemItem(p: player) :: item:
+	set {_s} to tradeGemSlot({_p})
+	if {_s} is 40:
+		return {_p}'s offhand item
+	if {_s} >= 0:
+		return slot {_s} of {_p}'s inventory
+
+function tradeSetGem(p: player, slot: number, it: item):
+	if {_slot} is 40:
+		set offhand tool of {_p} to {_it}
+	else:
+		set slot {_slot} of {_p}'s inventory to {_it}
+
+function tradeTakeTrader(p: player) :: boolean:
+	loop all items in {_p}'s inventory:
+		if loop-item's name contains "<##E9C2FF>&lᴛʀᴀᴅᴇʀ":
+			remove 1 of loop-item from {_p}'s inventory
+			return true
+	return false
+
+function tradeHasTrader(p: player) :: boolean:
+	loop all items in {_p}'s inventory:
+		if loop-item's name contains "<##E9C2FF>&lᴛʀᴀᴅᴇʀ":
+			return true
+	return false
+
+function tradeRollGem(p: player, exclude: text, energy: number) :: text:
+	set {_s} to tradeGemSlot({_p})
+	if {_s} < 0:
+		send "&cYou need a gem to use a Trader!" to {_p}
+		return ""
+	set {_old} to tradeGemItem({_p})
+	set {_tier} to getTier({_old})
+	set {_pool::*} to {gemnames::%{_p}'s uuid%::*}
+	remove {_exclude} from {_pool::*}
+	if size of {_pool::*} < 1:
+		set {_pool::*} to tradeAllGems()
+		remove {_exclude} from {_pool::*}
+	set {_new} to random element out of {_pool::*}
+	set {_e} to round({_energy})
+	set {_item} to {-gem::%{_new}%::%{_tier}%::%{_e}%}
+	if {_item} is not set:
+		send "&cCouldn't find the %{_new}% tier %{_tier}% gem item (energy %{_e}%). Tell an admin." to {_p}
+		return ""
+	tradeSetGem({_p}, {_s}, {_item})
+	return {_new}
+
+function ClearTradeState(p: player):
+	delete {-trading::%{_p}'s uuid%}
+	delete {-processing::%{_p}'s uuid%}
+	delete {-atenergy::%uuid of {_p}%}
+	delete {-energyrequired::%{_p}'s uuid%}
+	delete {-numgemchance::%{_p}'s uuid%}
+	delete {gemnames::%{_p}'s uuid%::*}
+	delete {-owngem::%{_p}'s uuid%}
+	delete {-upgrader::%{_p}'s uuid%}
+
+
+function tradeDrawMenu(p: player):
+	set {_u} to "%{_p}'s uuid%"
+	set {_size} to size of {gemnames::%{_u}%::*}
+	if {_size} < 1:
+		set {_size} to 1
+	set {-numgemchance::%{_u}%} to floor(100 / {_size})
+	loop tradeAllGems():
+		set {_g} to loop-value
+		set {_s} to tradeGemSlotOf({_g})
+		if {-owngem::%{_u}%} is {_g}:
+			set slot {_s} of {_p}'s current inventory to {-tradegui::%{_g}%2::02}
+		else if {gemnames::%{_u}%::*} contains {_g}:
+			set slot {_s} of {_p}'s current inventory to {-tradegui::%{_g}%2::%{-numgemchance::%{_u}%}%}
+		else:
+			set slot {_s} of {_p}'s current inventory to {-tradegui::%{_g}%2::0}
+	if {-energyrequired::%{_u}%} < 1:
+		set slot 13 of {_p}'s current inventory to {-energyitem::broken}
+	else if {-energyitem::trade::%{-atenergy::%{_u}%}%} is set:
+		set slot 13 of {_p}'s current inventory to {-energyrequired::%{_u}%} of {-energyitem::trade::%{-atenergy::%{_u}%}%}
+	else:
+		set slot 13 of {_p}'s current inventory to {-energyrequired::%{_u}%} of {-energyitem::broken}
+
+on left click:
+	lore of player's held item contains "&7ʟᴇғᴛ ᴄʟɪᴄᴋ ғᴏʀ ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ"
+	{-trading::%player's uuid%} is not set
+	TradeAllowed(player, "ultimate") is true
+	set {_gem} to tradeGemItem(player)
+	if {_gem} is not set:
+		send "&cYou need a gem to use the ultimate trading menu!" to player
+		stop
+	if getTier({_gem}) is not 2:
+		send "<##FFD773>🔮 &cYou need a tier 2 gem to use the ultimate trading menu!" to player
+		stop
+	set {_u} to "%player's uuid%"
+	set {-trading::%{_u}%} to true
+	set {-atenergy::%{_u}%} to getEnergy({_gem})
+	set {-energyrequired::%{_u}%} to 0
+	set {-owngem::%{_u}%} to getGem({_gem})
+	set {gemnames::%{_u}%::*} to tradeAllGems()
+	remove {-owngem::%{_u}%} from {gemnames::%{_u}%::*}
+	add 1 to {-tradeSession::%{_u}%}
+	open chest inventory with 3 rows named "&b ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ" to player
+	wait 1 tick
+	loop 27 times:
+		set slot (loop-number - 1) of player's current inventory to gray stained glass pane named " "
+	tradeDrawMenu(player)
+
+on inventory click:
+	name of event-inventory contains "ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ"
+	{-trading::%player's uuid%} is true
+	cancel event
+	set {_u} to "%player's uuid%"
+	set {_s} to index of event-slot
+	if clicked inventory is not event-inventory:
+		stop
+	if {_s} is 13:
+		if lore of event-item contains "&fLeft Click to trade!":
+			tradeConfirm(player)
+		stop
+	set {_g} to tradeGemAtSlot({_s})
+	if {_g} is not set:
+		stop
+	if {-owngem::%{_u}%} is {_g}:
+		stop
+	if {gemnames::%{_u}%::*} contains {_g}:
+		if size of {gemnames::%{_u}%::*} is 1:
+			play sound "block.note_block.pling" with volume 1 and pitch 0.5 at player
+			stop
+		if {-atenergy::%{_u}%} < 1:
+			play sound "block.note_block.pling" with volume 1 and pitch 0.5 at player
+			stop
+		add 1 to {-energyrequired::%{_u}%}
+		remove 1 from {-atenergy::%{_u}%}
+		remove {_g} from {gemnames::%{_u}%::*}
+	else:
+		remove 1 from {-energyrequired::%{_u}%}
+		if {-energyrequired::%{_u}%} < 0:
+			set {-energyrequired::%{_u}%} to 0
+		add 1 to {-atenergy::%{_u}%}
+		add {_g} to {gemnames::%{_u}%::*}
+	play sound "ui.button.click" with volume 0.6 and pitch 1.4 to player
+	tradeDrawMenu(player)
+
+function tradeConfirm(p: player):
+	set {_u} to "%{_p}'s uuid%"
+	if {-atenergy::%{_u}%} < {-Options::Trade::ultimateMinEnergy}:
+		close {_p}'s inventory
+		play sound "block.note_block.pling" with volume 3 and pitch 0.5 at {_p}
+		send "&cYou don't have enough energy!" to {_p}
+		ClearTradeState({_p})
+		stop
+	if tradeTakeTrader({_p}) is false:
+		close {_p}'s inventory
+		send "&cYou need a Trader to do that!" to {_p}
+		ClearTradeState({_p})
+		stop
+	add 1 to {-tradeSession::%{_u}%}
+	close {_p}'s inventory
+	set {_new} to tradeRollGem({_p}, {-owngem::%{_u}%}, {-atenergy::%{_u}%})
+	if {_new} is "":
+		give {_p} {-trader}
+		ClearTradeState({_p})
+		stop
+	play sound "entity.player.levelup" to {_p}
+	send "<##FFD773>🔮 <##A4FEF1>You have traded your current gem to %gemColorName({_new})%" to {_p}
+	resetcooldown({_p})
+	add 1 to progress of the custom advancement "bliss/trader" for {_p}
+	ClearTradeState({_p})
+
+on inventory open:
+	set {_n} to "%name of event-inventory%"
+	if {_n} does not contain "ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ":
+		if {-trading::%player's uuid%} is true:
+			ClearTradeState(player)
+
+on inventory close:
+	name of event-inventory contains "ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ"
+	{-trading::%player's uuid%} is true
+	add 1 to {-tradeSession::%player's uuid%}
+	set {_s} to {-tradeSession::%player's uuid%}
+	wait 5 ticks
+	if {-tradeSession::%player's uuid%} is {_s}:
+		ClearTradeState(player)
+
+on inventory drag:
+	name of event-inventory contains "ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ"
+	cancel event
+
+on place:
+	if lore of player's held item contains "&7ʟᴇғᴛ ᴄʟɪᴄᴋ ғᴏʀ ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ":
+		cancel event
+	else if lore of player's offhand tool contains "&7ʟᴇғᴛ ᴄʟɪᴄᴋ ғᴏʀ ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ":
+		cancel event
+
+on right click:
+	if lore of player's held item contains "&7ʟᴇғᴛ ᴄʟɪᴄᴋ ғᴏʀ ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ":
+		cancel event
+
+
+on right click with priority lowest:
+	name of player's held item contains "<##E9C2FF>&lᴛʀᴀᴅᴇʀ"
+	cancel event
+	if {-trading::%player's uuid%} is set:
+		stop
+	if {NoTrader::%player's uuid%} is set:
+		send "&cYou aren't allowed to use Traders right now" to player
+		stop
+	set {_t} to target entity of player
+	if {_t} is a player:
+		tradeSendOffer(player, {_t})
+		stop
+	if TradeAllowed(player, "reroll") is false:
+		stop
+	set {_gem} to tradeGemItem(player)
+	if {_gem} is not set:
+		send "&cYou need a gem to use a Trader!" to player
+		stop
+	set {_u} to "%player's uuid%"
+	set {-trading::%{_u}%} to true
+	set {_traderItem} to 1 of player's held item
+	remove 1 of player's held item from player's inventory
+	loop 6 times:
+		if player is not online:
+			stop
+		play sound "block.amethyst_block.break" with volume 2 and pitch 2 to player
+		wait 0.5 seconds
+	set {_gem} to tradeGemItem(player)
+	if {_gem} is not set:
+		send "&cYou need a gem to use a Trader!" to player
+		give player {_traderItem}
+		ClearTradeState(player)
+		stop
+	set {_own} to getGem({_gem})
+	set {gemnames::%{_u}%::*} to tradeAllGems()
+	set {_new} to tradeRollGem(player, {_own}, getEnergy({_gem}))
+	if {_new} is "":
+		give player {_traderItem}
+		ClearTradeState(player)
+		stop
+	play sound "entity.player.levelup" to player
+	send "<##FFD773>🔮 <##A4FEF1>You have traded your current gem to %gemColorName({_new})%" to player
+	resetcooldown(player)
+	add 1 to progress of the custom advancement "bliss/trader" for player
+	ClearTradeState(player)
+
+function tradeSendOffer(p: player, t: player):
+	if TradeAllowed({_p}, "swap") is false:
+		stop
+	if {_t} is {_p}:
+		send "<##FFE188>🔮 &cYou can't trade with yourself" to {_p}
+		stop
+	if {-Options::Trade::blockAwakenedGold} is not false:
+		if blissHasAwakenedGold({_t}) is true:
+			send "<##FFE188>🔮 &cThat player has an awakened golden gem, they can't trade it" to {_p}
+			stop
+	if {-Options::Trade::swapUsesTrader} is not false:
+		if tradeHasTrader({_p}) is false:
+			send "<##FFE188>🔮 &cYou need a Trader to send a gem swap" to {_p}
+			stop
+	set {_i1} to tradeGemItem({_p})
+	set {_i2} to tradeGemItem({_t})
+	if {_i1} is not set:
+		send "<##FFE188>🔮 &cYou don't have a gem to trade" to {_p}
+		stop
+	if {_i2} is not set:
+		send "<##FFE188>🔮 &c%{_t}% doesn't have a gem to trade" to {_p}
+		stop
+	set {_stamp} to "%now%-%random integer between 1 and 999999%"
+	set {-swap::offer::%uuid of {_t}%} to "%uuid of {_p}%"
+	set {-swap::stamp::%uuid of {_t}%} to {_stamp}
+	send "<##FFE188>🔮 🔒 ᴛʀᴀᴅᴇ ᴏꜰꜰᴇʀ 🔒" to {_t}
+	send "<##FFE188>🔮 &e%{_p}% &bwants to trade <##FFE188>gems" to {_t}
+	send "<##FFE188>🔮 &bYou receive a %gemColorName(getGem({_i1}))% &7Tier &b%getTier({_i1})% <##FFE188>gem" to {_t}
+	send "<##FFE188>🔮 &bThey receive your %gemColorName(getGem({_i2}))% &7Tier &b%getTier({_i2})% <##FFE188>gem" to {_t}
+	{_t}.sendMessage(MiniMessage.miniMessage().deserialize("<click:run_command:'/gemtrade accept'><hover:show_text:'<green>Click to accept!'><green>[✔ Accept]</hover></click> <gray>| <click:run_command:'/gemtrade decline'><hover:show_text:'<red>Click to decline'><red>[✖ Decline]</hover></click>"))
+	send "<##FFE188>🔮 Sent gem swap request to %{_t}%" to {_p}
+	set {_left} to {-Options::Trade::offerSeconds}
+	while {_left} > 0:
+		wait 1 second
+		remove 1 from {_left}
+		if {-swap::stamp::%uuid of {_t}%} is not {_stamp}:
+			stop
+	delete {-swap::offer::%uuid of {_t}%}
+	delete {-swap::stamp::%uuid of {_t}%}
+	send "<##FFE188>🔮 &cSwap offer has expired" to {_p}
+	send "<##FFE188>🔮 &cSwap offer has expired" to {_t}
+
+function tradeOfferFrom(p: player) :: player:
+	set {_from} to {-swap::offer::%uuid of {_p}%}
+	if {_from} is not set:
+		stop
+	loop all players:
+		if "%uuid of loop-player%" is {_from}:
+			return loop-player
+
+function tradeAccept(p: player):
+	set {_from} to tradeOfferFrom({_p})
+	if {_from} is not set:
+		send "<##FFE188>🔮 &cYou don't have a swap offer (or it expired)" to {_p}
+		stop
+	delete {-swap::offer::%uuid of {_p}%}
+	delete {-swap::stamp::%uuid of {_p}%}
+	if TradeAllowed({_p}, "swap") is false:
+		stop
+	if {-Options::Trade::blockAwakenedGold} is not false:
+		if blissHasAwakenedGold({_from}) is true:
+			send "<##FFE188>🔮 &cThat player has an awakened golden gem, they can't trade it" to {_p}
+			stop
+	set {_s1} to tradeGemSlot({_from})
+	set {_s2} to tradeGemSlot({_p})
+	if {_s1} < 0:
+		send "<##FFE188>🔮 &c%{_from}% doesn't have a gem anymore" to {_p}
+		stop
+	if {_s2} < 0:
+		send "<##FFE188>🔮 &cYou don't have a gem to trade" to {_p}
+		stop
+	if {-Options::Trade::swapUsesTrader} is not false:
+		if tradeTakeTrader({_from}) is false:
+			send "<##FFE188>🔮 &c%{_from}% has no Trader left" to {_p}
+			stop
+	set {_i1} to tradeGemItem({_from})
+	set {_i2} to tradeGemItem({_p})
+	tradeSetGem({_from}, {_s1}, {_i2})
+	tradeSetGem({_p}, {_s2}, {_i1})
+	resetcooldown({_from})
+	resetcooldown({_p})
+	play sound "entity.player.levelup" to {_from}
+	play sound "entity.player.levelup" to {_p}
+	send "<##FFD773>🔮 <##A4FEF1>You have traded your current gem to %gemColorName(getGem({_i2}))%" to {_from}
+	send "<##FFD773>🔮 <##A4FEF1>You have traded your current gem to %gemColorName(getGem({_i1}))%" to {_p}
+	add 1 to progress of the custom advancement "bliss/trader" for {_from}
+
+function tradeDecline(p: player):
+	set {_from} to tradeOfferFrom({_p})
+	if {-swap::offer::%uuid of {_p}%} is not set:
+		send "<##FFE188>🔮 &cYou don't have a swap offer" to {_p}
+		stop
+	delete {-swap::offer::%uuid of {_p}%}
+	delete {-swap::stamp::%uuid of {_p}%}
+	send "<##FFE188>🔮 &cSwap offer declined" to {_p}
+	if {_from} is set:
+		send "<##FFE188>🔮 &c%{_p}% declined your swap offer" to {_from}
+
+command /gemtrade [<text>]:
+	aliases: /trade
+	trigger:
+		if arg-1 is "accept":
+			tradeAccept(player)
+		else if arg-1 is "decline" or "deny":
+			tradeDecline(player)
+		else if arg-1 is set:
+			set {_t} to arg-1 parsed as player
+			if {_t} is not set:
+				send "<##FFE188>🔮 &cThat player isn't online" to player
+				stop
+			tradeSendOffer(player, {_t})
+		else:
+			send "<##FFE188>🔮 &e/gemtrade <player> &7send a gem swap offer" to player
+			send "<##FFE188>🔮 &e/gemtrade accept &7| &e/gemtrade decline" to player
+
+command /gemtradeaccept [<text>]:
+	trigger:
+		tradeAccept(player)
+
+command /decline:
+	trigger:
+		tradeDecline(player)
+
+on tab complete for "/gemtrade":
+	set tab completions for position 1 to "accept", "decline" and all players
+
+
+on join:
+	ClearTradeState(player)
+	delete {-swap::offer::%uuid of player%}
+	delete {-swap::stamp::%uuid of player%}
+
+on quit:
+	ClearTradeState(player)
+	delete {-swap::offer::%uuid of player%}
+	delete {-swap::stamp::%uuid of player%}
+
+on death of player:
+	ClearTradeState(victim)
+
+on respawn:
+	if {-trading::%player's uuid%} is set:
+		ClearTradeState(player)

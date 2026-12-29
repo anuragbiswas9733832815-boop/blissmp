@@ -1,0 +1,237 @@
+on damage:
+	victim is a player
+	damage cause is fall
+	gvowHas(victim, "puff") is true
+	add damage to progress of the custom advancement "bliss/puff" for victim
+	cancel event
+
+on block trample:
+	event-entity is a player
+	gvowHas(player, "puff") is true
+	cancel event
+
+on game event:
+	if any:
+		event-game event is sculk_sensor_tendrils_clicking
+		event-game event is shriek
+	then:
+		if gvowHas(event-player, "puff") is true:
+			cancel event
+
+on player pressing of jump key:
+	gvowHas(player, "puff") is true
+	player's gamemode is survival or adventure
+	player is not on ground
+	{-DoubleJumping::%player's uuid%} is not set
+	player is not flying
+	canUsePower("DoubleJump::%uuid of player%") is true
+	set {_power} to 1
+	set {_vector} to player.getEyeLocation().getDirection()
+	{_vector}.setY(0)
+	{_vector}.normalize()
+	{_vector}.multiply({_power} * 1.3)
+	{_vector}.setY({_power} + 0.3)
+	player.setVelocity({_vector})
+	draw 20 of dust using dustOption(white, 2) at player with offset vector(0.5, 0.5, 0.5) with extra 0
+	draw 2 of gust at player with extra 0
+	blissSetcooldown("DoubleJump::%uuid of player%", toMilliseconds(0, 6), player)
+	set {-DoubleJumping::%player's uuid%} to true
+	play sound "minecraft:entity.breeze.jump" with volume 2 and pitch 1 to player
+	send "<#EFEFEF>🔮 <##B8FFFB>You have used <##EFEFEF>Double Jump&f! <##B8FFFB>Now on cooldown for <##EFEFEF>5 seconds" to player
+	set {_end} to now
+	add 6 seconds to {_end}
+	wait 2 ticks
+	while {-DoubleJumping::%player's uuid%} is set:
+		if player is not online:
+			delete {-DoubleJumping::%player's uuid%}
+			stop
+		if now >= {_end}:
+			delete {-DoubleJumping::%player's uuid%}
+			stop
+		if player is not on ground:
+			draw 2 of cloud at location 0.1 blocks above player with offset vector(0.35, 0.05, 0.35) with extra 0
+		else:
+			delete {-DoubleJumping::%player's uuid%}
+			stop
+		wait 1 tick
+
+function VowAb_puff_dash(vP: player, vI: item, vV: entity):
+	if canUsePower("Dash::%uuid of {_vP}%") is true:
+		if getEnergy({_vI}) is 1:
+			blissSetcooldown("Dash::%uuid of {_vP}%", toMilliseconds(1, 5), {_vP})
+		else if getEnergy({_vI}) is 2:
+			blissSetcooldown("Dash::%uuid of {_vP}%", toMilliseconds(1, 0), {_vP})
+		else if getEnergy({_vI}) is 3:
+			blissSetcooldown("Dash::%uuid of {_vP}%", toMilliseconds(0, 55), {_vP})
+		else if getEnergy({_vI}) is 4:
+			blissSetcooldown("Dash::%uuid of {_vP}%", toMilliseconds(0, 50), {_vP})
+		else if getEnergy({_vI}) > 4:
+			blissSetcooldown("Dash::%uuid of {_vP}%", toMilliseconds(0, 45), {_vP})
+		getEnergy({_vI}) is not 0
+		set {_vector} to {_vP}.getEyeLocation().getDirection().multiply(1.8)
+		set {_block} to block at location of {_vP}
+		if all:
+			pitch of {_vP} > -15
+			block below {_vP} is solid
+		then:
+			{_vector}.setY(0.15)
+		{_vP}.setVelocity({_vector})
+		push {_vP} forward at speed 1.48
+		push {_vP} up at speed 0.18
+		play sound "entity.happy_ghast.ridingambient" at {_vP}
+		play sound "entity.breeze.idle_air" at {_vP}
+		play sound "entity.happy_ghast.ridingambient" at {_vP}
+		send "<#EFEFEF>🔮 <##B8FFFB>You have activated &f⏫<##EFEFEF>Dash <##B8FFFB>skill" to {_vP}
+		set {_puffholder} to {_vP}
+		set {dashattack::%uuid of {_puffholder}%} to true
+		delete {dashairborne::%uuid of {_puffholder}%}
+		delete {_dashhit::*}
+		wait 1 tick
+		set {_tick} to 0
+		set {_dir} to {_vector}.clone().normalize()
+		if abs({_dir}.getY()) > 0.95:
+			set {_side} to vector(1, 0, 0)
+		else:
+			set {_side} to {_dir}.getCrossProduct(vector(0, 1, 0)).normalize()
+		set {_upv} to {_side}.clone().getCrossProduct({_dir}).normalize()
+		while {dashattack::%uuid of {_puffholder}%} is set:
+			add 1 to {_tick}
+			if {_vP} is not online:
+				delete {dashattack::%uuid of {_puffholder}%}
+			else if {_tick} > 100:
+				delete {dashattack::%uuid of {_puffholder}%}
+			else:
+				if {_tick} <= 1:
+					set {_a} to {_tick} * 55
+					loop 10 times:
+						set {_ang} to {_a} + (loop-value * 180)
+						set {_off} to {_side}.clone().multiply(cos({_ang}) * 2.6).add({_upv}.clone().multiply(sin({_ang}) * 2.6))
+						draw 2 of dust using dustOption(white, 2) at (location 1 block above {_vP}) ~ {_off} with offset vector(0.1, 0.1, 0.1) with extra 0 with force
+				set {_impact} to false
+				if {_vP} is not on ground:
+					set {_airborne} to true
+					set {dashairborne::%uuid of {_puffholder}%} to true
+					draw 3 of cloud at location 0.5 blocks above {_vP} with offset vector(0.1, 0.8, 0.1) with extra 0 with force
+					draw 2 of cloud at location 1.8 blocks above {_vP} with offset vector(0.1, 0.6, 0.1) with extra 0 with force
+					if mod({_tick}, 5) is 0:
+						ExpandHorizontal({_vP})
+					wait 1 tick
+					if {dashattack::%uuid of {_puffholder}%} is set:
+						if {_vP} is on ground:
+							if {dashairborne::%uuid of {_puffholder}%} is set:
+								PuffDashImpact({_puffholder})
+					if {dashattack::%uuid of {_puffholder}%} is set:
+						if mod({_tick}, 3) is 0:
+							draw 2 of snowflake at location 1 block above {_vP} with offset vector(0.5, 1, 0.5) with extra 0 with force
+						loop all entities within 2.5 blocks of {_puffholder}:
+							if loop-entity is not {_puffholder}:
+								if IsTrusted({_puffholder}, loop-entity) is not true:
+									set {_ent} to loop-entity
+									if {_ent} is not in {_dashhit::*}:
+										if {_airdamaged::%loop-entity's uuid%} is not true:
+											add {_ent} to {_dashhit::*}
+											set {_airdamaged::%loop-entity's uuid%} to true
+											TDamage({_puffholder}, loop-entity, 1, "bypass")
+				else:
+					if {_airborne} is set:
+						PuffDashImpact({_puffholder})
+					else if {_tick} >= 8:
+						PuffDashImpact({_puffholder})
+			wait 1 tick
+	else:
+		set {_dash} to getActionBarCooldown("Dash::%uuid of {_vP}%")
+		send "<#EFEFEF>🔮 &cYour &f⏫<##EFEFEF>Dash &cskill is on cooldown for <##EFEFEF>%{_dash}%" to {_vP}
+
+function VowAb_puff_bash(vP: player, vI: item, vV: entity):
+	if {_vV} is not set:
+		send "&c🔮 Look at a target (or bind this to a hit) to use it." to {_vP}
+		stop
+	if {_vV} is {_vP}:
+		stop
+	if IsTrusted({_vP}, {_vV}) is true:
+		send "<##FFD773>🔮 &fYou cannot cast negative powers on allies!" to {_vP}
+		stop
+	if canUsePower("BreezyBash::%uuid of {_vP}%") is true:
+		puffLine({_vP}, {_vV})
+		set {-puffline::%{_vV}'s uuid%} to true
+		if IsTrusted({_vP}, {_vV}) is not true:
+			if getEnergy({_vI}) > 4:
+				blissSetcooldown("BreezyBash::%uuid of {_vP}%", toMilliseconds(1, 15), {_vP})
+			else if getEnergy({_vI}) is 4:
+				blissSetcooldown("BreezyBash::%uuid of {_vP}%", toMilliseconds(1, 20), {_vP})
+			else if getEnergy({_vI}) is 3:
+				blissSetcooldown("BreezyBash::%uuid of {_vP}%", toMilliseconds(1, 25), {_vP})
+			else if getEnergy({_vI}) is 2:
+				blissSetcooldown("BreezyBash::%uuid of {_vP}%", toMilliseconds(1, 30), {_vP})
+			else if getEnergy({_vI}) is 1:
+				blissSetcooldown("BreezyBash::%uuid of {_vP}%", toMilliseconds(1, 35), {_vP})
+
+			send "<#EFEFEF>🔮 <##B8FFFB>You have been affected with &f☁<##EFEFEF>Breazy bash <##B8FFFB>by <##EFEFEF>%{_vP}%" to {_vV}
+			send "<#EFEFEF>🔮 <##B8FFFB>You have activated &f☁<##EFEFEF>Breazy bash <##B8FFFB>skill on <##EFEFEF>%{_vV}.getName()%" to {_vP}
+			wait 1 ticks
+			push {_vV} up at speed 6
+			wait 0.95 seconds
+			push {_vV} down at speed 9
+
+		else:
+			send "<##FFD773>🔮 &fYou cannot cast negative powers on allies!" to {_vP}
+
+	else:
+		set {_bb} to getActionBarCooldown("BreezyBash::%uuid of {_vP}%")
+		send "<#EFEFEF>🔮 &cYour &f☁<##EFEFEF>Breazy bash &cskill is on cooldown for <##EFEFEF>%{_bb}%" to {_vP}
+
+function VowAb_puff_groupbash(vP: player, vI: item, vV: entity):
+	if canUsePower("BreezyBash::%uuid of {_vP}%") is true:
+		if getEnergy({_vI}) > 4:
+			blissSetcooldown("BreezyBash::%uuid of {_vP}%", toMilliseconds(1, 15), {_vP})
+			set {_num} to 4
+		else if getEnergy({_vI}) is 4:
+			blissSetcooldown("BreezyBash::%uuid of {_vP}%", toMilliseconds(1, 20), {_vP})
+			set {_num} to 3.5
+		else if getEnergy({_vI}) is 3:
+			blissSetcooldown("BreezyBash::%uuid of {_vP}%", toMilliseconds(1, 25), {_vP})
+			set {_num} to 2.5
+		else if getEnergy({_vI}) is 2:
+			blissSetcooldown("BreezyBash::%uuid of {_vP}%", toMilliseconds(1, 30), {_vP})
+			set {_num} to 2.5
+		else if getEnergy({_vI}) is 1:
+			blissSetcooldown("BreezyBash::%uuid of {_vP}%", toMilliseconds(1, 35), {_vP})
+			set {_num} to 1.5
+
+		send "<#EFEFEF>🔮 <##B8FFFB>You have activated group &f☁<##EFEFEF>Breazy Bash <##B8FFFB>skill &7(radius 4)" to {_vP}
+		set {_loc} to location of {_vP}
+		set {_s} to 0.5
+		loop {_num} + {_num} times:
+			PuffCircle({_s}, {_loc})
+			add 0.5 to {_s}
+			wait 1 tick
+		PuffCirclelast({_s}, {_loc})
+		loop all entities within {_num} blocks of {_vP}:
+			if loop-entity is not {_vP}:
+				if IsTrusted({_vP}, loop-entity) is not true:
+
+					send "<#EFEFEF>🔮 <##B8FFFB>You have been affected with &f☁<##EFEFEF>Breazy Bash <##B8FFFB>by <##EFEFEF>%{_vP}%" to loop-entity
+					set {_p} to loop-entity
+					set {_direction} to vector between {_vP} and {_p}
+
+					push {_p} up at speed 1
+					push {_p} {_direction} at speed 3
+				else:
+					send "<##FFD773>🔮 &fYou cannout cast negative skills on allies!" to {_vP}
+
+command /vowab_puff <text>:
+	executable by: console
+	trigger:
+		set {_p} to {-vowcall::p}
+		set {_i} to {-vowcall::i}
+		set {_v} to {-vowcall::v}
+		if {_p} is not set:
+			stop
+		if {_v} is not set:
+			set {_v} to {_p}
+		if arg-1 is "dash":
+			VowAb_puff_dash({_p}, {_i}, {_v})
+		else if arg-1 is "bash":
+			VowAb_puff_bash({_p}, {_i}, {_v})
+		else if arg-1 is "groupbash":
+			VowAb_puff_groupbash({_p}, {_i}, {_v})

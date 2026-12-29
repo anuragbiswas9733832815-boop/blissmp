@@ -1,0 +1,8 @@
+command /broadcast <text>:
+    permission: op
+    usage: /broadcast <message>
+    trigger:
+        broadcast ""
+        broadcast "&e&lBroadcast &f%arg-1%"
+        broadcast ""
+        play sound "block.note_block.pling" to all players

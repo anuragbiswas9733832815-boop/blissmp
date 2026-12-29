@@ -1,0 +1,18 @@
+on damage:
+	attacker is a player
+	victim is a living entity
+	attacker's tool is a mace
+	damage cause is entity attack
+
+	# cap at 3.5 HP (Skript damage is in hearts, 1 heart = 2 HP)
+	if damage > 1.75:
+		set damage to 1.75
+
+	# the mace can never finish someone off
+	if damage >= victim's health:
+		if victim's health <= 0.5:
+			cancel event
+		else:
+			set damage to victim's health - 0.5
+		if victim is a player:
+			send "&cThe mace did not finish you..." to victim

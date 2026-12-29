@@ -1,0 +1,3089 @@
+function bhubTitle(page: text) :: text:
+	return "&6&l✦ ʙʟɪꜱꜱ ꜱᴍᴘ ✦ &8&l│ &f&l%{_page}%"
+
+function bhubData(id: text) :: text:
+	if {_id} is "menu":
+		return "&6&lGems Chest;;Open the gems chest menu;;menu"
+	return "&7&l%{_id}%;;;;"
+
+function bhubField(id: text, n: number) :: text:
+	set {_p::*} to bhubData({_id}) split at ";;"
+	return {_p::%{_n}%}
+
+function bhubIds(tab: text) :: texts:
+	return "menu"
+
+function bhubRow(label: text, value: text) :: text:
+	return "%{_label}%:  %{_value}%"
+
+function bhubMergedCount() :: number:
+	set {_n} to 0
+	loop all players:
+		if {MergedGem::%uuid of loop-player%} is set:
+			add 1 to {_n}
+	return {_n}
+
+function bcfgDot(b: boolean) :: text:
+	if {_b} is true:
+		return "[ᴏɴ]"
+	return "[ᴏꜰꜰ]"
+
+function bhubIcon(id: text) :: item:
+	if {_id} is "menu":
+		return chest
+	if {_id} is "astra":
+		return amethyst shard
+	if {_id} is "puff":
+		return feather
+	if {_id} is "speed":
+		return sugar
+	if {_id} is "flux":
+		return prismarine crystals
+	if {_id} is "strength":
+		return redstone
+	if {_id} is "fire":
+		return blaze powder
+	if {_id} is "life":
+		return pink dye
+	if {_id} is "wealth":
+		return emerald
+	if {_id} is "gold":
+		return gold ingot
+	return paper
+
+function bhubGui(p: player, page: text) :: inventory:
+	set {_u} to "%{_p}'s uuid%"
+	delete {-bhub::act::%{_u}%::*}
+	delete {-bhub::alt::%{_u}%::*}
+	set {_g} to new chest inventory with 6 rows named "&x&F&F&D&7&7&3&lʙʟɪꜱꜱ &8&l» &f&l%bcfgSc({_page})%"
+	loop integers from 0 to 53:
+		set slot loop-value of {_g} to gray stained glass pane named " "
+	loop integers from 1 to 7:
+		set slot loop-value of {_g} to yellow stained glass pane named " "
+		set slot (loop-value + 45) of {_g} to yellow stained glass pane named " "
+	loop 0, 8, 45 and 53:
+		set slot loop-value of {_g} to orange stained glass pane named " "
+	return {_g}
+
+function bhubSet(p: player, g: inventory, slot: number, i: item, act: text, alt: text = ""):
+	set slot {_slot} of {_g} to {_i}
+	set {-bhub::act::%{_p}'s uuid%::%{_slot}%} to {_act}
+	if {_alt} is not "":
+		set {-bhub::alt::%{_p}'s uuid%::%{_slot}%} to {_alt}
+
+function bhubShow(p: player, g: inventory):
+	set {-bhub::gui::%{_p}'s uuid%} to {_g}
+	open {_g} to {_p}
+	play sound "ui.button.click" with volume 0.3 and pitch 1.6 to {_p}
+
+function bhubLore(desc: text, click: text) :: texts:
+	set {_l::*} to split {_desc} at "|"
+	loop {_l::*}:
+		add "&7&l%bcfgSc(loop-value)%" to {_out::*}
+	add "" to {_out::*}
+	add "&8&l» &7&l%bcfgSc({_click})%" to {_out::*}
+	return {_out::*}
+
+function bhubBtn(i: item, name: text, desc: text, click: text = "click to open") :: item:
+	set {_r} to {_i} named bcfgSc({_name}) with lore bhubLore({_desc}, {_click})
+	set item flags of {_r} to hide attributes and hide enchants
+	return {_r}
+
+function bhubReal(i: item, desc: text, click: text) :: item:
+	set {_r} to 1 of {_i}
+	set lore of {_r} to bhubLore({_desc}, {_click})
+	set item flags of {_r} to hide attributes
+	return {_r}
+
+function bhubFrame(p: player, g: inventory, back: boolean = true):
+	if {_back} is true:
+		bhubSet({_p}, {_g}, 45, bhubBtn(arrow, "&f&lback", "go back to the main menu.", "click to go back"), "tab:home")
+	bhubSet({_p}, {_g}, 49, bhubBtn(barrier, "&x&F&F&6&8&6&F&lclose", "close this menu.", "click to close"), "close")
+
+function bhubOpen(p: player, tab: text):
+	if {_tab} is "cooldowns":
+		bcfgGlobalDialog({_p})
+		stop
+	if {_tab} is "merged":
+		mergedDialog({_p})
+		stop
+	if {_tab} is "config":
+		bcfgOptionsHome({_p})
+		stop
+	if {_tab} is "gems":
+		bhubGems({_p})
+		stop
+	if {_tab} is "mythics":
+		bhubMythics({_p})
+		stop
+	if {_tab} is "events" or "server":
+		bhubList({_p}, {_tab})
+		stop
+	if {_tab} is "players":
+		bhubPlayers({_p})
+		stop
+	if {_tab} is "quick":
+		bhubQuick({_p})
+		stop
+	bhubHome({_p})
+
+function bhubGemIcon(gem: text) :: item:
+	if {_gem} is "gold":
+		if {-Bliss.Gold.Gem} is set:
+			return {-Bliss.Gold.Gem}
+		return prismarine crystals
+	if {-gem::%{_gem}%::2::10} is set:
+		return {-gem::%{_gem}%::2::10}
+	set {_i} to prismarine shard
+	if {-gem::%{_gem}%::cmd} is set:
+		set custom model data of {_i} to {-gem::%{_gem}%::cmd}
+	return {_i}
+
+function bhubGemName(gem: text) :: text:
+	if {_gem} is "gold":
+		return "&x&F&D&B&1&3&0&lɢᴏʟᴅ &x&F&F&D&7&7&3&lɢᴇᴍ"
+	if {-gem::%{_gem}%::name} is set:
+		return "%{-gem::%{_gem}%::name}% &x&F&F&D&7&7&3&lɢᴇᴍ"
+	return bcfgSc("&f&l%{_gem}% gem")
+
+function bhubHome(p: player):
+	set {_g} to bhubGui({_p}, "menu")
+	set {_gcd} to {bliss::cfg::globalcd} ? 100
+	set {_egg} to "&x&7&C&F&F&B&2&lᴏɴ"
+	if {bliss::cfg::dragonegg} is false:
+		set {_egg} to "&x&F&F&6&8&6&F&lᴏꜰꜰ"
+	set {_ev} to "&8&lɴᴏɴᴇ"
+	if {EnergyGames} is true:
+		set {_ev} to "&x&C&8&F&F&F&5&lᴇɴᴇʀɢʏ ɢᴀᴍᴇꜱ"
+	else if {DragonGames} is true:
+		set {_ev} to "&x&B&3&6&B&F&F&lᴅʀᴀɢᴏɴ ɢᴀᴍᴇꜱ"
+	set {_info::*} to "&7&lᴀᴅᴍɪɴ ᴄᴏɴᴛʀᴏʟ ᴘᴀɴᴇʟ", "", "&7&lᴏɴʟɪɴᴇ &8&l» &f&l%size of all players%", "&7&lɢʟᴏʙᴀʟ ᴄᴅ &8&l» &f&l%{_gcd}%%%", "&7&lᴇɢɢ ʙᴏɴᴜꜱ &8&l» %{_egg}%", "&7&lᴇᴅɪᴛᴇᴅ ɢᴇᴍꜱ &8&l» &f&l%bcfgEditedGems()%&8&l/&f&l9" and "&7&lᴇᴠᴇɴᴛ &8&l» %{_ev}%"
+	set {_star} to nether star named "&x&F&F&D&7&7&3&lʙʟɪꜱꜱ ꜱᴍᴘ" with lore {_info::*}
+	bhubSet({_p}, {_g}, 4, {_star}, "none")
+	bhubSet({_p}, {_g}, 11, bhubBtn(bhubGemIcon("astra"), "&x&E&0&8&0&F&F&lgems", "tune every gem ability's|cooldown, or give a gem."), "tab:gems")
+	bhubSet({_p}, {_g}, 12, bhubBtn(clock, "&x&7&C&F&F&B&2&lglobal cooldown", "one slider for every|cooldown + the dragon egg."), "tab:cooldowns")
+	set {_my} to {-Bliss.Heretic.Gem} ? netherite sword
+	bhubSet({_p}, {_g}, 13, bhubBtn({_my}, "&x&F&F&6&8&6&F&lmythics", "mythic gems, the mega mace|and the special sets."), "tab:mythics")
+	bhubSet({_p}, {_g}, 14, bhubBtn(player head, "&x&8&2&F&3&F&F&lplayers", "everyone online with their|gem, tier and energy."), "tab:players")
+	bhubSet({_p}, {_g}, 15, bhubBtn(blaze powder, "&x&F&F&B&3&4&7&lquick actions", "heal, time, weather,|gamemode and cleanup."), "tab:quick")
+	bhubSet({_p}, {_g}, 21, bhubBtn(chest, "&x&F&F&E&4&A&B&lgems chest", "opens the /gems menu."), "cmd:gems")
+	bhubSet({_p}, {_g}, 23, bhubBtn(comparator, "&x&F&F&B&3&4&7&lconfig", "every toggle from options.sk,|sorted into pages."), "tab:config")
+	bhubSet({_p}, {_g}, 31, bhubBtn(recovery compass, "&x&7&C&F&F&B&2&lreset all cooldowns", "clears every online|player's ability cooldowns."), "do:resetcds")
+	bhubFrame({_p}, {_g}, false)
+	bhubShow({_p}, {_g})
+
+function bhubSlots() :: numbers:
+	return 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 29, 30, 31, 32, 33, 38, 39, 40, 41 and 42
+
+function bhubGems(p: player):
+	set {_g} to bhubGui({_p}, "gems")
+	set {_slots::*} to 10, 12, 14, 16, 28, 30, 32 and 34
+	set {_i} to 0
+	loop {-bcfg::gems::*}:
+		set {_gem} to loop-value
+		if {_gem} is not "gold":
+			add 1 to {_i}
+			delete {_l::*}
+			set {_st} to "&x&7&C&F&F&B&2&lᴇɴᴀʙʟᴇᴅ"
+			if {bliss::cfg::gemoff::%{_gem}%} is true:
+				set {_st} to "&x&F&F&6&8&6&F&lᴅɪꜱᴀʙʟᴇᴅ"
+			add "&7&lꜱᴛᴀᴛᴜꜱ &8&l» %{_st}%" to {_l::*}
+			add "&7&lᴇᴅɪᴛᴇᴅ &8&l» &f&l%bcfgGemChanged({_gem})%&8&l/&f&l%size of {-bcfg::abils::%{_gem}%::*}%" to {_l::*}
+			add "" to {_l::*}
+			loop {-bcfg::abils::%{_gem}%::*}:
+				set {_a} to loop-value-2
+				set {_c} to "&x&7&C&F&F&B&2&l✔ &f&l"
+				if {bliss::cfg::off::%{_a}%} is true:
+					set {_c} to "&x&F&F&6&8&6&F&l✘ &8&l&m"
+				add "%{_c}%%uncoloured {-bcfg::name::%{_a}%}% &8&l» &7&l%bcfgPct({_a})%%%" to {_l::*}
+			add "" to {_l::*}
+			add "&8&l» &7&lʟᴇꜰᴛ ᴄʟɪᴄᴋ ᴛᴏ ᴇᴅɪᴛ" to {_l::*}
+			add "&8&l» &7&lʀɪɢʜᴛ ᴄʟɪᴄᴋ ꜰᴏʀ ᴀ ᴛɪᴇʀ 2 ɢᴇᴍ" to {_l::*}
+			set {_it} to (1 of bhubGemIcon({_gem})) named bhubGemName({_gem}) with lore {_l::*}
+			set item flags of {_it} to hide attributes
+			bhubSet({_p}, {_g}, {_slots::%{_i}%}, {_it}, "gem:%{_gem}%", "givegem:%{_gem}%")
+	set {_gcd} to {bliss::cfg::globalcd} ? 100
+	set {_mid} to bhubBtn(amethyst cluster, "&x&E&0&8&0&F&F&lgem overview", "edited gems: &f&l%bcfgEditedGems()%&8&l/&f&l8|&7&lglobal cooldown: &f&l%{_gcd}%%%", "click for the global slider")
+	bhubSet({_p}, {_g}, 22, {_mid}, "tab:cooldowns")
+	bhubSet({_p}, {_g}, 20, bhubBtn(chest, "&x&F&F&E&4&A&B&lgems chest", "opens the /gems menu."), "cmd:gems")
+	bhubFrame({_p}, {_g})
+	bhubShow({_p}, {_g})
+
+function bhubMythicItem(key: text) :: item:
+	if {_key} is "gold":
+		return {-Bliss.Gold.Gem}
+	if {_key} is "awakened":
+		if {Bliss.AwakenedGoldGem} is set:
+			return {Bliss.AwakenedGoldGem}
+		return {-Bliss.Gold.Full.Gem}
+	if {_key} is "heretic":
+		return {-Bliss.Heretic.Gem}
+	if {_key} is "auratus":
+		return {-Bliss.Auratus.Gem}
+	if {_key} is "firevow":
+		return {-Bliss.Fire.Vow}
+	if {_key} is "pedge":
+		return {-item::PEdgeItem}
+	if {_key} is "megamace":
+		return {Mega::Mace}
+
+function bhubOgItem(piece: text) :: item:
+	if {_piece} is "helmet":
+		set {_i} to netherite helmet
+		set {_n} to "ʜᴇʟᴍᴇᴛ"
+	else if {_piece} is "chestplate":
+		set {_i} to netherite chestplate
+		set {_n} to "ᴄʜᴇꜱᴛᴘʟᴀᴛᴇ"
+	else if {_piece} is "leggings":
+		set {_i} to netherite leggings
+		set {_n} to "ʟᴇɢɢɪɴɢꜱ"
+	else if {_piece} is "boots":
+		set {_i} to netherite boots
+		set {_n} to "ʙᴏᴏᴛꜱ"
+	else if {_piece} is "sword":
+		set {_i} to netherite sword
+		set {_n} to "ꜱᴡᴏʀᴅ"
+	else:
+		set {_i} to netherite axe
+		set {_n} to "ᴀxᴇ"
+	if {_piece} is "sword" or "axe":
+		enchant {_i} with sharpness 5
+	else:
+		enchant {_i} with protection 4
+	if {_piece} is "boots":
+		enchant {_i} with feather falling 4
+	enchant {_i} with unbreaking 3 and mending 1
+	set {_r} to {_i} named "&x&7&A&5&C&4&F&lᴏʀɪɢɪɴᴀʟ &x&A&0&8&7&7&9&l%{_n}%" with lore "&8&lᴛʜᴇ ꜰɪʀꜱᴛ ᴏꜰ ɪᴛꜱ ᴋɪɴᴅ" and "&x&A&0&8&7&7&9&lᴏʀɪɢɪɴᴀʟ ɴᴇᴛʜᴇʀɪᴛᴇ ꜱᴇᴛ"
+	return {_r}
+
+function bhubOgSet(p: player):
+	loop "helmet", "chestplate", "leggings", "boots", "sword" and "axe":
+		give bhubOgItem(loop-value) to {_p}
+
+function bhubEgItem(piece: text) :: item:
+	if {_piece} is "helmet":
+		return getEnergyHelmet()
+	if {_piece} is "chestplate":
+		return getEnergyChestplate()
+	if {_piece} is "leggings":
+		return getEnergyLeggings()
+	return getEnergyBoots()
+
+function bhubPiece(i: item, setname: text) :: item:
+	set {_r} to 1 of {_i}
+	set {_l::*} to lore of {_r}
+	if size of {_l::*} > 0:
+		add "" to {_l::*}
+	add "&7&lᴘᴀʀᴛ ᴏꜰ ᴛʜᴇ %{_setname}%" to {_l::*}
+	add "" to {_l::*}
+	add "&8&l» &7&lʟᴇꜰᴛ ᴄʟɪᴄᴋ ᴛᴏ ɢᴇᴛ ᴛʜɪꜱ ᴘɪᴇᴄᴇ" to {_l::*}
+	add "&8&l» &7&lʀɪɢʜᴛ ᴄʟɪᴄᴋ ꜰᴏʀ ᴛʜᴇ ᴡʜᴏʟᴇ ꜱᴇᴛ" to {_l::*}
+	set lore of {_r} to {_l::*}
+	set item flags of {_r} to hide attributes
+	return {_r}
+
+function bhubMythics(p: player):
+	set {_g} to bhubGui({_p}, "mythics")
+	set {_gs::*} to 10, 11, 12, 14, 15 and 16
+	set {_keys::*} to "gold", "awakened", "heretic", "auratus", "firevow" and "pedge"
+	set {_desc::*} to "the gold mythic gem.", "the awakened gold gem.", "the heretic mythic gem.", "the auratus mythic gem.", "the fireball binding vow gem." and "the prismatic edge blade."
+	loop {_keys::*}:
+		set {_k} to loop-value
+		set {_it} to bhubMythicItem({_k})
+		if {_it} is set:
+			bhubSet({_p}, {_g}, {_gs::%loop-index%}, bhubReal({_it}, {_desc::%loop-index%}, "click to get it"), "item:%{_k}%")
+	set {_egn} to "&x&C&8&F&F&F&5&lᴇɴᴇʀɢʏ ɢᴀᴍᴇꜱ ꜱᴇᴛ"
+	set {_es::*} to 20, 21, 23 and 24
+	set {_n} to 0
+	loop "helmet", "chestplate", "leggings" and "boots":
+		add 1 to {_n}
+		bhubSet({_p}, {_g}, {_es::%{_n}%}, bhubPiece(bhubEgItem(loop-value), {_egn}), "piece:eg:%loop-value%", "do:egset")
+	set {_ogn} to "&x&A&0&8&7&7&9&lᴏʀɪɢɪɴᴀʟ ɴᴇᴛʜᴇʀɪᴛᴇ ꜱᴇᴛ"
+	set {_os::*} to 29, 30, 32, 33, 39 and 41
+	set {_n} to 0
+	loop "helmet", "chestplate", "leggings", "boots", "sword" and "axe":
+		add 1 to {_n}
+		bhubSet({_p}, {_g}, {_os::%{_n}%}, bhubPiece(bhubOgItem(loop-value), {_ogn}), "piece:og:%loop-value%", "do:ogset")
+	if {Mega::Mace} is set:
+		bhubSet({_p}, {_g}, 40, bhubReal({Mega::Mace}, "smash, mega smash and|mega leap.", "click to get it"), "item:megamace")
+	bhubFrame({_p}, {_g})
+	bhubShow({_p}, {_g})
+
+function bhubPlayers(p: player):
+	set {_g} to bhubGui({_p}, "players")
+	set {_slots::*} to 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42 and 43
+	set {_i} to 0
+	loop all players:
+		add 1 to {_i}
+		if {_i} > 28:
+			stop loop
+		set {_t} to loop-player
+		delete {_l::*}
+		set {_s} to tvGemSlot({_t})
+		if {_s} >= 0:
+			set {_gi} to slot {_s} of {_t}'s inventory
+			add "&7&lɢᴇᴍ &8&l» %bhubGemName(getGem({_gi}))%" to {_l::*}
+			add "&7&lᴛɪᴇʀ &8&l» &f&l%getTier({_gi})%" to {_l::*}
+			add "&7&lᴇɴᴇʀɢʏ &8&l» &f&l%getEnergy({_gi})%" to {_l::*}
+		else:
+			add "&7&lɢᴇᴍ &8&l» &8&lɴᴏɴᴇ" to {_l::*}
+		add "&7&lʜᴇᴀʟᴛʜ &8&l» &c&l%rounded (health of {_t} * 2)%&8&l/&c&l%rounded (max health of {_t} * 2)%" to {_l::*}
+		add "&7&lᴡᴏʀʟᴅ &8&l» &f&l%world of {_t}%" to {_l::*}
+		add "" to {_l::*}
+		add "&8&l» &7&lʟᴇꜰᴛ ᴄʟɪᴄᴋ ᴛᴏ ᴛᴇʟᴇᴘᴏʀᴛ" to {_l::*}
+		add "&8&l» &7&lʀɪɢʜᴛ ᴄʟɪᴄᴋ ᴛᴏ ᴏᴘᴇɴ ᴛʜᴇɪʀ ɪɴᴠᴇɴᴛᴏʀʏ" to {_l::*}
+		set {_h} to (skull of {_t}) named "&x&8&2&F&3&F&F&l%name of {_t}%" with lore {_l::*}
+		bhubSet({_p}, {_g}, {_slots::%{_i}%}, {_h}, "tp:%uuid of {_t}%", "inv:%uuid of {_t}%")
+	bhubFrame({_p}, {_g})
+	bhubShow({_p}, {_g})
+
+function bhubQuick(p: player):
+	set {_g} to bhubGui({_p}, "quick actions")
+	bhubSet({_p}, {_g}, 11, bhubBtn(golden apple, "&x&F&F&6&8&6&F&lheal + feed", "full health, hunger|and no fire.", "click to heal"), "do:heal")
+	bhubSet({_p}, {_g}, 12, bhubBtn(sunflower, "&x&F&F&D&7&7&3&lday", "set the time to morning.", "click to set"), "do:day")
+	bhubSet({_p}, {_g}, 13, bhubBtn(clock, "&x&B&3&6&B&F&F&lnight", "set the time to night.", "click to set"), "do:night")
+	bhubSet({_p}, {_g}, 14, bhubBtn(water bucket, "&x&8&2&F&3&F&F&lclear weather", "stop the rain and storms.", "click to clear"), "do:weather")
+	bhubSet({_p}, {_g}, 15, bhubBtn(grass block, "&x&7&C&F&F&B&2&lgamemode", "swap between creative|and survival.", "click to swap"), "do:gm")
+	bhubSet({_p}, {_g}, 21, bhubBtn(hopper, "&x&F&F&B&3&4&7&lclear ground items", "removes every dropped item|in your world.", "click to clear"), "do:items")
+	bhubSet({_p}, {_g}, 22, bhubBtn(recovery compass, "&x&7&C&F&F&B&2&lreset all cooldowns", "clears every online|player's ability cooldowns.", "click to reset"), "do:resetcds")
+	bhubSet({_p}, {_g}, 23, bhubBtn(clock, "&x&F&F&E&4&A&B&lreset my cooldowns", "clears only your own|cooldowns.", "click to reset"), "cmd:cd")
+	bhubFrame({_p}, {_g})
+	bhubShow({_p}, {_g})
+
+function bhubList(p: player, tab: text):
+	set {_page} to "events"
+	if {_tab} is "server":
+		set {_page} to "server tools"
+	set {_g} to bhubGui({_p}, {_page})
+	set {_slots::*} to bhubSlots()
+	set {_i} to 0
+	loop bhubIds({_tab}):
+		add 1 to {_i}
+		set {_id} to loop-value
+		set {_it} to bhubBtn(bhubIcon({_id}), bhubField({_id}, 1), "%bhubField({_id}, 2)%.", "click to run")
+		bhubSet({_p}, {_g}, {_slots::%{_i}%}, {_it}, "cmd:%bhubField({_id}, 3)%")
+	bhubFrame({_p}, {_g})
+	bhubShow({_p}, {_g})
+
+function bhubAction(p: player, what: text):
+	if {_what} is "heal":
+		heal {_p}
+		set {_p}'s food level to 10
+		set {_p}'s saturation to 20
+		extinguish {_p}
+		bcfgMsg({_p}, "&a&l✔ Healed and fed.")
+	else if {_what} is "day":
+		set time in world of {_p} to 7:00
+		bcfgMsg({_p}, "&a&l✔ It's morning.")
+	else if {_what} is "night":
+		set time in world of {_p} to 18:00
+		bcfgMsg({_p}, "&a&l✔ It's night.")
+	else if {_what} is "weather":
+		set weather in world of {_p} to clear
+		bcfgMsg({_p}, "&a&l✔ Weather cleared.")
+	else if {_what} is "gm":
+		if {_p}'s gamemode is creative:
+			set {_p}'s gamemode to survival
+			bcfgMsg({_p}, "&a&l✔ Survival mode.")
+		else:
+			set {_p}'s gamemode to creative
+			bcfgMsg({_p}, "&a&l✔ Creative mode.")
+	else if {_what} is "items":
+		set {_c} to 0
+		loop all dropped items in world of {_p}:
+			add 1 to {_c}
+			kill loop-entity
+		bcfgMsg({_p}, "&a&l✔ Removed &f&l%{_c}% &a&lground items.")
+	else if {_what} is "resetcds":
+		loop all players:
+			resetcooldown(loop-player)
+		bcfgMsg({_p}, "&b&l⟳ Reset every online player's cooldowns.")
+	else if {_what} is "egset":
+		giveEnergySet({_p})
+		bcfgMsg({_p}, "&a&l✚ Gave you the Energy Games set.")
+	else if {_what} is "ogset":
+		bhubOgSet({_p})
+		bcfgMsg({_p}, "&a&l✚ Gave you the Original Netherite set.")
+
+function vowsDialog(p: player):
+	bhubOpen({_p}, "home")
+
+function bhubDo(p: player, act: text):
+	set {_a::*} to split {_act} at ":"
+	set {_kind} to {_a::1}
+	set {_val} to {_a::2} ? ""
+	if {_kind} is "none":
+		stop
+	if {_kind} is "close":
+		close {_p}'s inventory
+		stop
+	if {_kind} is "do":
+		bhubAction({_p}, {_val})
+		stop
+	if {_kind} is "piece":
+		set {_pc} to {_a::3} ? ""
+		if {_val} is "eg":
+			give bhubEgItem({_pc}) to {_p}
+		else:
+			give bhubOgItem({_pc}) to {_p}
+		play sound "entity.item.pickup" with volume 1 and pitch 0.8 to {_p}
+		stop
+	if {_kind} is "givegem":
+		if {-gem::%{_val}%::2::10} is set:
+			give 1 of {-gem::%{_val}%::2::10} to {_p}
+		else:
+			make {_p} execute command "bliss gem %name of {_p}% %{_val}% 2"
+		play sound "entity.item.pickup" with volume 1 and pitch 0.8 to {_p}
+		bcfgMsg({_p}, "&a&l✚ Gave you a tier 2 ", "ok", bhubGemName({_val}))
+		stop
+	if {_kind} is "tp":
+		set {_t} to bcfgPlayer({_val})
+		if {_t} is set:
+			close {_p}'s inventory
+			teleport {_p} to {_t}
+			bcfgMsg({_p}, "&a&l✔ Teleported to ", "ok", "&f&l%name of {_t}%")
+		stop
+	if {_kind} is "inv":
+		set {_t} to bcfgPlayer({_val})
+		if {_t} is set:
+			close {_p}'s inventory
+			wait 1 tick
+			open {_t}'s inventory to {_p}
+		stop
+	if {_kind} is "item":
+		set {_it} to bhubMythicItem({_val})
+		if {_val} is "awakened":
+			set {_it} to buildAwakenedGoldGem("astra")
+		if {_it} is set:
+			give 1 of {_it} to {_p}
+			play sound "entity.item.pickup" with volume 1 and pitch 0.8 to {_p}
+			bcfgMsg({_p}, "&a&l✚ Gave you ", "ok", name of {_it})
+		stop
+	if {_kind} is "tab":
+		if {_val} is "home" or "gems" or "mythics" or "events" or "server" or "players" or "quick":
+			bhubOpen({_p}, {_val})
+			stop
+	close {_p}'s inventory
+	wait 1 tick
+	if {_p} is not online:
+		stop
+	if {_kind} is "tab":
+		bhubOpen({_p}, {_val})
+	else if {_kind} is "gem":
+		bcfgGemDialog({_p}, {_val})
+	else if {_kind} is "dlg":
+		if {_val} is "fireball":
+			bcfgVowDialog({_p})
+	else if {_kind} is "cmd":
+		make {_p} execute command {_val}
+
+on inventory click:
+	set {_u} to "%player's uuid%"
+	if {-bhub::gui::%{_u}%} is not set:
+		stop
+	cancel event
+	if event-inventory is not {-bhub::gui::%{_u}%}:
+		stop
+	if player is not op:
+		close player's inventory
+		stop
+	set {_act} to {-bhub::act::%{_u}%::%index of event-slot%}
+	if click type is right mouse button or right mouse button with shift:
+		if {-bhub::alt::%{_u}%::%index of event-slot%} is set:
+			set {_act} to {-bhub::alt::%{_u}%::%index of event-slot%}
+	if {_act} is not set:
+		stop
+	play sound "ui.button.click" with volume 0.35 and pitch 1.2 to player
+	bhubDo(player, {_act})
+
+on inventory close:
+	set {_u} to "%player's uuid%"
+	if {-bhub::gui::%{_u}%} is not set:
+		stop
+	if event-inventory is {-bhub::gui::%{_u}%}:
+		delete {-bhub::gui::%{_u}%}
+		delete {-bhub::act::%{_u}%::*}
+		delete {-bhub::alt::%{_u}%::*}
+
+on quit:
+	delete {-bhub::gui::%player's uuid%}
+	delete {-bhub::act::%player's uuid%::*}
+	delete {-bhub::alt::%player's uuid%::*}
+
+on custom click:
+	set {_k} to "%event-namespacedkey%"
+	if {_k} is not "blissdev:hub_tab" or "blissdev:hub_cmd":
+		stop
+	set {_p} to player
+	if {_p} is not set:
+		stop
+	if {_p} is not op:
+		stop
+	set {_n} to event-nbt
+	if {_k} is "blissdev:hub_tab":
+		bhubOpen({_p}, string tag "tab" of {_n})
+	else:
+		set {_c} to string tag "cmd" of {_n}
+		if {_c} is set:
+			make {_p} execute command {_c}
+
+import:
+	org.bukkit.Bukkit
+	java.util.UUID
+
+on load:
+	bcfgSetup()
+	wait 1 tick
+	bcfgSnapshotDefaults()
+	bcfgApplyOptions()
+
+function bcfgFontSetup():
+	set {_f::*} to "a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z" split at ","
+	set {_s::*} to "ᴀ,ʙ,ᴄ,ᴅ,ᴇ,ꜰ,ɢ,ʜ,ɪ,ᴊ,ᴋ,ʟ,ᴍ,ɴ,ᴏ,ᴘ,ǫ,ʀ,ꜱ,ᴛ,ᴜ,ᴠ,ᴡ,x,ʏ,ᴢ" split at ","
+	loop integers from 1 to 26:
+		set {-bcfgsc::%{_f::%loop-integer%}%} to {_s::%loop-integer%}
+
+function bcfgSc(t: text) :: text:
+	set {_o} to ""
+	set {_skip} to false
+	set {_tag} to false
+	set {_len} to length of {_t}
+	if {_len} < 1:
+		return {_t}
+	loop integers from 1 to {_len}:
+		set {_c} to subtext of {_t} from loop-integer to loop-integer
+		if {_tag} is true:
+			set {_tg} to "%{_tg}%%{_c}%"
+			if {_c} is ">":
+				set {_tag} to false
+				set {_o} to "%{_o}%%bcHexTag({_tg})%"
+		else if {_skip} is true:
+			set {_skip} to false
+			set {_o} to "%{_o}%%{_c}%"
+		else if {_c} is "<":
+			set {_tag} to true
+			set {_tg} to "<"
+		else if {_c} is "&" or "§":
+			set {_skip} to true
+			set {_o} to "%{_o}%&"
+		else:
+			set {_m} to {-bcfgsc::%{_c}%} ? {_c}
+			set {_o} to "%{_o}%%{_m}%"
+	if {_tag} is true:
+		set {_o} to "%{_o}%%{_tg}%"
+	return {_o}
+
+function bcStrip(t: text) :: text:
+	set {_o} to ""
+	set {_len} to length of {_t}
+	set {_i} to 1
+	while {_i} <= {_len}:
+		set {_c} to subtext of {_t} from {_i} to {_i}
+		if {_c} is "&" or "§":
+			add 2 to {_i}
+		else:
+			set {_o} to "%{_o}%%{_c}%"
+			add 1 to {_i}
+	return {_o}
+
+function bcStripName(a: text) :: text:
+	return bcStrip({-bcfg::name::%{_a}%})
+
+function bcStripOnOff(b: boolean) :: text:
+	if {_b} is true:
+		return "ᴏɴ"
+	return "ᴏꜰꜰ"
+
+function bcPlainOnOff(b: boolean) :: text:
+	if {_b} is true:
+		return "ᴏɴ"
+	return "ᴏꜰꜰ"
+
+function bcPlainName(a: text) :: text:
+	set {_t} to {-bcfg::name::%{_a}%}
+	replace all "" with "" in {_t}
+	return {_t}
+
+function bcGemColor(gem: text) :: text:
+	set {_t} to bcSubName("gem_%{_gem}%")
+	set {_o} to ""
+	set {_len} to length of {_t}
+	set {_i} to 1
+	while {_i} < {_len}:
+		if subtext of {_t} from {_i} to {_i} is not "&":
+			set {_i} to {_len}
+		else:
+			set {_o} to "%{_o}%%subtext of {_t} from {_i} to {_i} + 1%"
+			add 2 to {_i}
+	if {_o} is "":
+		return ""
+	return {_o}
+
+function bcHexTag(tg: text) :: text:
+	if {_tg} does not start with "<#":
+		return {_tg}
+	set {_h} to {_tg}
+	replace all "<" with "" in {_h}
+	replace all ">" with "" in {_h}
+	replace all "#" with "" in {_h}
+	if length of {_h} is not 6:
+		return {_tg}
+	set {_o} to "&x"
+	loop integers from 1 to 6:
+		set {_o} to "%{_o}%&%subtext of {_h} from loop-integer to loop-integer%"
+	return "%{_o}%"
+
+function bcfgSetup():
+	delete {-bcfg::*}
+	bcfgFontSetup()
+	set {-bcfg::prefix} to "ʙʟɪꜱꜱ ꜱᴍᴘ "
+	set {-bcfg::line} to "------------------------"
+	set {-bcfg::thin} to "-----------------------------------"
+	set {-bcfg::gems::*} to "astra", "puff", "speed", "flux", "strength", "fire", "life", "wealth" and "gold"
+	set {-bcfg::gemname::astra} to bcfgSc("&5&lAstra")
+	set {-bcfg::gemname::puff} to bcfgSc("&f&lPuff")
+	set {-bcfg::gemname::speed} to bcfgSc("&e&lSpeed")
+	set {-bcfg::gemname::flux} to bcfgSc("&b&lFlux")
+	set {-bcfg::gemname::strength} to bcfgSc("&4&lStrength")
+	set {-bcfg::gemname::fire} to bcfgSc("&6&lFire")
+	set {-bcfg::gemname::life} to bcfgSc("&d&lLife")
+	set {-bcfg::gemname::wealth} to bcfgSc("&2&lWealth")
+	set {-bcfg::gemname::gold} to bcfgSc("&6&lGold")
+	bcfgAbil("astra", "Daggers", "Dimensional Daggers")
+	bcfgAbil("astra", "Astral", "Astral Projection")
+	bcfgAbil("astra", "Drift", "Dimensional Drift")
+	bcfgAbil("astra", "Unbounded", "Unbounded")
+	bcfgAbil("astra", "Void", "Void")
+	bcfgAbil("puff", "Dash", "Dash")
+	bcfgAbil("puff", "DoubleJump", "Double Jump")
+	bcfgAbil("puff", "BreezyBash", "Breezy Bash")
+	bcfgAbil("speed", "Blur", "Blur")
+	bcfgAbil("speed", "Thunder", "Thunder Step")
+	bcfgAbil("flux", "EnergyBeam", "Energy Beam")
+	bcfgAbil("flux", "KineticBurst", "Kinetic Burst")
+	bcfgAbil("flux", "KineticOverdrive", "Kinetic Overdrive")
+	bcfgAbil("strength", "Bounty", "Bounty Hunter")
+	bcfgAbil("strength", "ChadStrength", "Chad Strength")
+	bcfgAbil("strength", "Frailer", "Nullify / Frailer")
+	bcfgAbil("fire", "Fireball", "Fireball")
+	bcfgAbil("fire", "Campfire", "Campfire")
+	bcfgAbil("fire", "Crisp", "Crisp")
+	bcfgAbil("life", "HeartLock", "Heart Lock")
+	bcfgAbil("life", "LifeCircle", "Circle of Life")
+	bcfgAbil("life", "HeartPrecinct", "Heart Precinct")
+	bcfgAbil("life", "Vitality", "Vitality Vortex")
+	bcfgAbil("wealth", "Unfortunate", "Unfortune")
+	bcfgAbil("wealth", "RichRush", "Rich Rush")
+	bcfgAbil("gold", "rayler", "Rayler")
+	bcfgAbil("gold", "triple", "Triple Beam")
+	bcfgAbil("gold", "snapdrill", "Snap / Golden Drill")
+	bcfgAbil("gold", "wrath", "Gilded Wrath")
+	bcfgAbil("gold", "ladder", "Prophet's Ladder")
+	bcfgAbil("gold", "mark", "Mark of the Beast")
+
+function bcfgAbil(gem: text, key: text, name: text):
+	add {_key} to {-bcfg::abils::%{_gem}%::*}
+	set {-bcfg::gemof::%{_key}%} to {_gem}
+	set {-bcfg::name::%{_key}%} to bcfgSc({_name})
+
+function bcfgMsg(p: player, msg: text, kind: text = "ok", tail: text = ""):
+	send "%{-bcfg::prefix}%%bcfgSc({_msg})%%{_tail}%" to {_p}
+	if {_kind} is "ok":
+		play sound "entity.experience_orb.pickup" with volume 0.6 and pitch 1.4 to {_p}
+	else if {_kind} is "warn":
+		play sound "block.note_block.pling" with volume 0.7 and pitch 0.8 to {_p}
+	else if {_kind} is "error":
+		play sound "block.note_block.bass" with volume 0.8 and pitch 0.6 to {_p}
+
+function bcfgOnOff(b: boolean) :: text:
+	if {_b} is true:
+		return "ᴏɴ"
+	return "ᴏꜰꜰ"
+
+function bcfgBar(pct: number) :: text:
+	set {_n} to round({_pct} / 25)
+	if {_n} > 12:
+		set {_n} to 12
+	if {_n} < 0:
+		set {_n} to 0
+	set {_c} to ""
+	if {_pct} < 100:
+		set {_c} to ""
+	else if {_pct} > 100:
+		set {_c} to ""
+	set {_full} to ""
+	set {_empty} to ""
+	loop integers from 1 to 12:
+		if loop-integer <= {_n}:
+			set {_full} to "%{_full}%▰"
+		else:
+			set {_empty} to "%{_empty}%▱"
+	return "%{_c}%%{_full}%%{_empty}%"
+
+function bcfgGemChanged(gem: text) :: number:
+	set {_c} to 0
+	loop {-bcfg::abils::%{_gem}%::*}:
+		if {bliss::cfg::off::%loop-value%} is true:
+			add 1 to {_c}
+		else if {bliss::cfg::cd::%loop-value%} is set:
+			add 1 to {_c}
+	return {_c}
+
+function bcfgEditedGems() :: number:
+	set {_c} to 0
+	loop {-bcfg::gems::*}:
+		if {bliss::cfg::gemoff::%loop-value%} is true:
+			add 1 to {_c}
+		else if bcfgGemChanged(loop-value) > 0:
+			add 1 to {_c}
+	return {_c}
+
+function bcfgGemTip(gem: text) :: text:
+	set {_t} to "%{-bcfg::gemname::%{_gem}%}%"
+	if {bliss::cfg::gemoff::%{_gem}%} is true:
+		set {_t} to "%{_t}% (ᴅɪꜱᴀʙʟᴇᴅ)"
+	set {_t} to "%{_t}%%nl%                          "
+	loop {-bcfg::abils::%{_gem}%::*}:
+		set {_a} to loop-value
+		set {_s} to ""
+		if {bliss::cfg::off::%{_a}%} is true:
+			set {_s} to ""
+		set {_t} to "%{_t}%%nl%%{_s}% %{-bcfg::name::%{_a}%}%%nl%   %bcfgBar(bcfgPct({_a}))% %bcfgPct({_a})%%%"
+	set {_t} to "%{_t}%%nl%                          %nl%ᴄʟɪᴄᴋ ᴛᴏ ᴇᴅɪᴛ"
+	return {_t}
+
+function bcfgKeyOf(cooldown: text) :: text:
+	set {_parts::*} to {_cooldown} split at "::"
+	set {_a} to {_parts::1}
+	if {_a} is "Awk":
+		set {_a} to {_parts::2}
+	if {_a} is "CampfireActive":
+		set {_a} to "Campfire"
+	return {_a}
+
+function bcfgPlayer(id: text) :: player:
+	if length of {_id} is 36:
+		set {_u} to UUID.fromString({_id})
+		return Bukkit.getPlayer({_u})
+
+function bcfgAbilBlocked(abil: text) :: boolean:
+	if {bliss::cfg::off::%{_abil}%} is true:
+		return true
+	set {_g} to {-bcfg::gemof::%{_abil}%}
+	if {_g} is set:
+		if {bliss::cfg::gemoff::%{_g}%} is true:
+			return true
+	return false
+
+function bcfgBlocked(cooldown: text) :: boolean:
+	set {_a} to bcfgKeyOf({_cooldown})
+	if {_a} is "Fireball":
+		set {_parts::*} to {_cooldown} split at "::"
+		set {_p} to bcfgPlayer({_parts::2})
+		if {_p} is set:
+			if isHoldingFireGemVow({_p}) is true:
+				if {bliss::cfg::vow::off} is true:
+					return true
+				return false
+	return bcfgAbilBlocked({_a})
+
+function bcfgScale(cooldown: text, ms: number) :: number:
+	if {_ms} <= 0:
+		return {_ms}
+	set {_first::*} to {_cooldown} split at "::"
+	if {_first::1} starts with "CampfireActive":
+		return {_ms}
+	if {_first::1} is "Disabled" or "Autoenchanting":
+		return {_ms}
+	set {_a} to bcfgKeyOf({_cooldown})
+	set {_m} to 1
+	if {bliss::cfg::cd::%{_a}%} is set:
+		set {_m} to {_m} * {bliss::cfg::cd::%{_a}%} / 100
+	if {bliss::cfg::globalcd} is set:
+		set {_m} to {_m} * {bliss::cfg::globalcd} / 100
+	return floor({_ms} * {_m})
+
+function bcfgClamp(v: number, lo: number, hi: number, step: number) :: number:
+	set {_v} to round({_v} / {_step}) * {_step}
+	if {_v} < {_lo}:
+		return {_lo}
+	if {_v} > {_hi}:
+		return {_hi}
+	return {_v}
+
+function bcfgPct(key: text) :: number:
+	if {bliss::cfg::cd::%{_key}%} is set:
+		return bcfgClamp({bliss::cfg::cd::%{_key}%}, 0, 300, 5)
+	return 100
+
+function bcfgOptCats() :: texts:
+	return "general", "gems", "fireball", "items" and "world"
+
+function bcfgOptCatName(cat: text) :: text:
+	if {_cat} is "general":
+		return "ɢᴇɴᴇʀᴀʟ"
+	if {_cat} is "gems":
+		return "ɢᴇᴍ ᴀʙɪʟɪᴛɪᴇꜱ"
+	if {_cat} is "fireball":
+		return "🔥 ꜰɪʀᴇʙᴀʟʟꜱ"
+	if {_cat} is "items":
+		return "ɪᴛᴇᴍꜱ"
+	return "🌍 ᴡᴏʀʟᴅ"
+
+function bcfgOptIdsOf(cat: text) :: texts:
+	if {_cat} is "general":
+		return "multiplegems"
+	if {_cat} is "gems":
+		return "dolphingrace", "itemtagtrack", "bloodthorns", "fireshower", "fluxmobs", "fluxdamage", "goldinv" and "goldlock"
+	if {_cat} is "fireball":
+		return "fbtrail", "fbfx" and "fbgrief"
+	if {_cat} is "items":
+		return "macecraft", "macegui" and "egggui"
+	return "villagers", "motd" and "tradeannounce"
+
+function bcfgOptIds() :: texts:
+	loop bcfgOptCats():
+		add bcfgOptIdsOf(loop-value) to {_all::*}
+	return {_all::*}
+
+function bcfgOptInfo(id: text) :: text:
+	if {_id} is "multiplegems":
+		return "Hold multiple gems;;Players may carry more than one gem"
+	if {_id} is "mergedenergy":
+		return "Merged gem uses player energy;;Cooldowns match their normal gem"
+	if {_id} is "mergedbreak":
+		return "Merged gem can break;;At 0 energy the merged gem stops working"
+	if {_id} is "dolphingrace":
+		return "Speed: dolphin's grace;;Given when boots are taken off"
+	if {_id} is "itemtagtrack":
+		return "Strength: item-tag bounty;;Bounty tracks with item tags, not heads"
+	if {_id} is "bloodthorns":
+		return "Strength: blood thorns;;Removed by Bliss in progression 3"
+	if {_id} is "fireshower":
+		return "Fire: meteor shower;;Removed by Bliss in progression 4"
+	if {_id} is "fluxmobs":
+		return "Flux: ground hits mobs;;Ground ability works on non-players"
+	if {_id} is "fluxdamage":
+		return "Flux: ground damage;;Ground ability deals damage"
+	if {_id} is "goldinv":
+		return "Gold: effects from inventory;;Can lag with lots of gold gems"
+	if {_id} is "goldlock":
+		return "Gold: lock victim gem;;Harvest without picking a /victim"
+	if {_id} is "fbtrail":
+		return "Fireball trail;;Spiral particles while it flies"
+	if {_id} is "fbfx":
+		return "Fireball explosion VFX;;Big sphere / tendril effect on impact"
+	if {_id} is "fbgrief":
+		return "Fireballs break blocks;;Off = explosions keep the terrain"
+	if {_id} is "macecraft":
+		return "Mace crafting;;Allow crafting the mace"
+	if {_id} is "macegui":
+		return "Mace in containers;;Allow storing the mace in chests"
+	if {_id} is "egggui":
+		return "Dragon egg in containers;;Allow storing the egg in chests"
+	if {_id} is "villagers":
+		return "Protect normal villagers;;Villagers can't be hurt"
+	if {_id} is "motd":
+		return "Bliss server MOTD;;Show the Bliss MOTD in the server list"
+	if {_id} is "tradeannounce":
+		return "Announce trading vows;;Broadcast when two players trade"
+	return "%{_id}%;;"
+
+function bcfgOptName(id: text) :: text:
+	set {_p::*} to bcfgOptInfo({_id}) split at ";;"
+	return bcfgSc("%{_p::1}%")
+
+function bcfgOptDesc(id: text) :: text:
+	set {_p::*} to bcfgOptInfo({_id}) split at ";;"
+	return {_p::2} ? ""
+
+function bcfgOptGet(id: text) :: boolean:
+	if {_id} is "multiplegems":
+		set {_v} to {-Options::MultipleGems}
+	else if {_id} is "mergedenergy":
+		set {_v} to {-Options::Merged::UsePlayerEnergy}
+	else if {_id} is "mergedbreak":
+		set {_v} to {-Options::Merged::CanBreak}
+	else if {_id} is "dolphingrace":
+		set {_v} to {-speed::dolphingrace}
+	else if {_id} is "itemtagtrack":
+		set {_v} to {-strength::bountyhunter::itemtagtrack}
+	else if {_id} is "bloodthorns":
+		set {_v} to {-strength::bloodthorns}
+	else if {_id} is "fireshower":
+		set {_v} to {-fire::shower}
+	else if {_id} is "fluxmobs":
+		set {_v} to {-Options::FluxGroundForNonPlayers}
+	else if {_id} is "fluxdamage":
+		set {_v} to {-Options::FluxGroundDamage}
+	else if {_id} is "goldinv":
+		set {_v} to {-Gold::Effects::INV}
+	else if {_id} is "goldlock":
+		set {_v} to {-Options::GoldGem::LockVictimGem}
+	else if {_id} is "fbtrail":
+		set {_v} to {-Options::Fireball::Trail}
+	else if {_id} is "fbfx":
+		set {_v} to {-Options::Fireball::ExplosionFX}
+	else if {_id} is "fbgrief":
+		set {_v} to {-Options::Fireball::BreakBlocks}
+	else if {_id} is "macecraft":
+		set {_v} to {-mace::crafting}
+	else if {_id} is "macegui":
+		set {_v} to {-mace::gui}
+	else if {_id} is "egggui":
+		set {_v} to {-dragon::egggui}
+	else if {_id} is "villagers":
+		set {_v} to {-protect::normal::villager}
+	else if {_id} is "motd":
+		set {_v} to {BlissMotd}
+	else if {_id} is "tradeannounce":
+		set {_v} to {-Vows::trade::announce}
+	if {_v} is true:
+		return true
+	return false
+
+function bcfgOptSet(id: text, v: boolean):
+	if {_id} is "multiplegems":
+		set {-Options::MultipleGems} to {_v}
+	else if {_id} is "mergedenergy":
+		set {-Options::Merged::UsePlayerEnergy} to {_v}
+		delete {-mg::energy::*}
+	else if {_id} is "mergedbreak":
+		set {-Options::Merged::CanBreak} to {_v}
+		delete {-mg::energy::*}
+	else if {_id} is "dolphingrace":
+		set {-speed::dolphingrace} to {_v}
+	else if {_id} is "itemtagtrack":
+		set {-strength::bountyhunter::itemtagtrack} to {_v}
+	else if {_id} is "bloodthorns":
+		set {-strength::bloodthorns} to {_v}
+	else if {_id} is "fireshower":
+		set {-fire::shower} to {_v}
+	else if {_id} is "fluxmobs":
+		set {-Options::FluxGroundForNonPlayers} to {_v}
+	else if {_id} is "fluxdamage":
+		set {-Options::FluxGroundDamage} to {_v}
+	else if {_id} is "goldinv":
+		set {-Gold::Effects::INV} to {_v}
+	else if {_id} is "goldlock":
+		set {-Options::GoldGem::LockVictimGem} to {_v}
+	else if {_id} is "fbtrail":
+		set {-Options::Fireball::Trail} to {_v}
+	else if {_id} is "fbfx":
+		set {-Options::Fireball::ExplosionFX} to {_v}
+	else if {_id} is "fbgrief":
+		set {-Options::Fireball::BreakBlocks} to {_v}
+	else if {_id} is "macecraft":
+		set {-mace::crafting} to {_v}
+	else if {_id} is "macegui":
+		set {-mace::gui} to {_v}
+	else if {_id} is "egggui":
+		set {-dragon::egggui} to {_v}
+	else if {_id} is "villagers":
+		set {-protect::normal::villager} to {_v}
+	else if {_id} is "motd":
+		set {BlissMotd} to {_v}
+	else if {_id} is "tradeannounce":
+		set {-Vows::trade::announce} to {_v}
+
+function bcfgSnapshotDefaults():
+	loop bcfgOptIds():
+		if {-bcfgdef::%loop-value%} is not set:
+			set {-bcfgdef::%loop-value%} to bcfgOptGet(loop-value)
+
+function bcfgApplyOptions():
+	loop bcfgOptIds():
+		if {bliss::cfg::opt::%loop-value%} is set:
+			bcfgOptSet(loop-value, {bliss::cfg::opt::%loop-value%})
+
+function bcfgResetOptions(cat: text = "all"):
+	if {_cat} is "all":
+		set {_ids::*} to bcfgOptIds()
+	else:
+		set {_ids::*} to bcfgOptIdsOf({_cat})
+	loop {_ids::*}:
+		delete {bliss::cfg::opt::%loop-value%}
+		if {-bcfgdef::%loop-value%} is set:
+			bcfgOptSet(loop-value, {-bcfgdef::%loop-value%})
+
+function bvEnabled() :: boolean:
+	if {bliss::cfg::vow::off} is true:
+		return false
+	return true
+
+function bvCooldownMs() :: number:
+	set {_ms} to ({bliss::cfg::vow::cd} ? 60) * 1000
+	if {bliss::cfg::globalcd} is set:
+		set {_ms} to {_ms} * {bliss::cfg::globalcd} / 100
+	return floor({_ms})
+
+function bvChargeMult() :: number:
+	return ({bliss::cfg::vow::charge} ? 100) / 100
+
+function bvDmgMult() :: number:
+	return ({bliss::cfg::vow::dmg} ? 100) / 100
+
+function bvBoomMult() :: number:
+	return ({bliss::cfg::vow::boom} ? 100) / 100
+
+function bvHolders() :: players:
+	loop all players:
+		loop all items in loop-player's inventory:
+			if getGem(loop-item) is "VowGem":
+				add loop-player to {_out::*}
+				stop loop
+	return {_out::*}
+
+function bcfgMainDialog(p: player):
+	bhubOpen({_p}, "home")
+
+function bcfgGemDialog(p: player, gem: text):
+	set {_gemOn} to true
+	if {bliss::cfg::gemoff::%{_gem}%} is true:
+		set {_gemOn} to false
+	set {_name} to bcSubName("gem_%{_gem}%")
+	set {_name} to bcStrip({_name})
+	set {_changed} to bcfgGemChanged({_gem})
+	set {_total} to size of {-bcfg::abils::%{_gem}%::*}
+	set {_info} to "ᴄʟɪᴄᴋ ᴀɴ ᴀʙɪʟɪᴛʏ ᴛᴏ ᴛᴜʀɴ ɪᴛ ᴏꜰꜰ%nl%ᴏʀ ᴄʜᴀɴɢᴇ ɪᴛꜱ ᴄᴏᴏʟᴅᴏᴡɴ.%nl%ꜱᴛᴀᴛᴜꜱ  %bcStripOnOff({_gemOn})%  ·  ᴇᴅɪᴛᴇᴅ %{_changed}%/%{_total}%"
+	open multi action dialog to {_p}:
+		title: bhubTitle(uncoloured {_name})
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_info}
+		inputs:
+			add boolean input:
+				key: "gem_on"
+				label: "%{_name}% ɢᴇᴍ ᴇɴᴀʙʟᴇᴅ"
+				initial: {_gemOn}
+		actions:
+			loop {-bcfg::abils::%{_gem}%::*}:
+				set {_a} to loop-value
+				set {_on} to true
+				if {bliss::cfg::off::%{_a}%} is true:
+					set {_on} to false
+				set {_lbl} to "%bcStripName({_a})%"
+				if {_on} is false:
+					set {_lbl} to "%{_lbl}% (off)"
+				add dynamic action button:
+					label: {_lbl}
+					tooltip: "%bcStripName({_a})%%nl%ꜱᴛᴀᴛᴜꜱ  %bcStripOnOff({_on})%%nl%ᴄᴏᴏʟᴅᴏᴡɴ  %bcfgPct({_a})%%%%nl%%nl%ᴄʟɪᴄᴋ ᴛᴏ ᴏᴘᴇɴ"
+					id: "blissdev:abil_open"
+					additions: nbt from "{abil:""%{_a}%"",gem:""%{_gem}%""}"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "blissdev:gem_back"
+				additions: nbt from "{gem:""%{_gem}%""}"
+
+function bcfgGemSwitch(n: nbtcompound):
+	set {_gem} to string tag "gem" of {_n}
+	if {_gem} is not set:
+		stop
+	if {_gem} is "":
+		stop
+	if boolean tag "gem_on" of {_n} is false:
+		set {bliss::cfg::gemoff::%{_gem}%} to true
+	else:
+		delete {bliss::cfg::gemoff::%{_gem}%}
+
+function bcfgAbilDialog(p: player, a: text):
+	set {_gem} to {-bcfg::gemof::%{_a}%}
+	set {_aname} to {-bcfg::name::%{_a}%}
+	set {_aname} to bcStrip({_aname})
+	set {_on} to true
+	if {bliss::cfg::off::%{_a}%} is true:
+		set {_on} to false
+	set {_info} to "%{_aname}%%nl%ᴄᴏᴏʟᴅᴏᴡɴꜱ ᴀʀᴇ ᴀ ᴘᴇʀᴄᴇɴᴛ ᴏꜰ ɴᴏʀᴍᴀʟ.%nl%ꜰᴀꜱᴛᴇʀ  · 100%% ɴᴏʀᴍᴀʟ · ꜱʟᴏᴡᴇʀ%nl%50%% · ʜᴀʟꜰ    0%% · ɴᴏɴᴇ%nl%ꜱᴛᴀᴛᴜꜱ  %bcStripOnOff({_on})%  ·  ᴄᴏᴏʟᴅᴏᴡɴ %bcfgPct({_a})%%%"
+	open multi action dialog to {_p}:
+		title: bhubTitle(uncoloured {_aname})
+		columns: 3
+		body:
+			add plain message body:
+				contents: {_info}
+		inputs:
+			add boolean input:
+				key: "on"
+				label: "%{_aname}% ᴇɴᴀʙʟᴇᴅ"
+				initial: {_on}
+			add number range input:
+				key: "cd"
+				label: "ᴄᴏᴏʟᴅᴏᴡɴ"
+				label_format: "options.percent_value"
+				width: 250
+				start: 0
+				end: 300
+				step: 5
+				initial: bcfgPct({_a})
+		actions:
+			add dynamic action button:
+				label: "ꜱᴀᴠᴇ"
+				tooltip: "ᴀᴘᴘʟʏ ᴛʜᴇꜱᴇ ꜱᴇᴛᴛɪɴɢꜱ"
+				id: "blissdev:save_abil"
+				additions: nbt from "{abil:""%{_a}%""}"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "blissdev:abil_back"
+				additions: nbt from "{gem:""%{_gem}%""}"
+
+function bcfgGlobalDialog(p: player):
+	set {_egg} to true
+	if {bliss::cfg::dragonegg} is false:
+		set {_egg} to false
+	set {_g} to bcfgClamp(({bliss::cfg::globalcd} ? 100), 0, 300, 5)
+	set {_info} to "ᴍᴜʟᴛɪᴘʟɪᴇꜱ ᴇᴠᴇʀʏ ɢᴇᴍ ᴄᴏᴏʟᴅᴏᴡɴ, ᴏɴ ᴛᴏᴘ ᴏꜰ%nl%ᴇᴀᴄʜ ᴀʙɪʟɪᴛʏ'ꜱ ᴏᴡɴ ᴘᴇʀᴄᴇɴᴛ.%nl%%{-bcfg::line}%%nl%ᴄᴜʀʀᴇɴᴛ  %bcfgBar({_g})% %{_g}%%%%nl%ᴅʀᴀɢᴏɴ ᴇɢɢ ʙᴏɴᴜꜱ  %bcfgOnOff({_egg})%"
+	open multi action dialog to {_p}:
+		title: bhubTitle("ɢʟᴏʙᴀʟ ᴄᴏᴏʟᴅᴏᴡɴ")
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_info}
+		inputs:
+			add number range input:
+				key: "global_cd"
+				label: "ᴀʟʟ ᴄᴏᴏʟᴅᴏᴡɴꜱ"
+				label_format: "options.percent_value"
+				width: 250
+				start: 0
+				end: 300
+				step: 5
+				initial: {_g}
+			add boolean input:
+				key: "dragonegg"
+				label: "ᴅʀᴀɢᴏɴ ᴇɢɢ ʜᴀʟᴠᴇꜱ ᴄᴏᴏʟᴅᴏᴡɴꜱ"
+				initial: {_egg}
+		actions:
+			add dynamic action button:
+				label: "ꜱᴀᴠᴇ"
+				tooltip: "ᴀᴘᴘʟʏ ɢʟᴏʙᴀʟ ꜱᴇᴛᴛɪɴɢꜱ"
+				id: "blissdev:save_global"
+			add dynamic action button:
+				label: "ʀᴇꜱᴇᴛ ᴄᴏᴏʟᴅᴏᴡɴꜱ"
+				tooltip: "ᴄʟᴇᴀʀꜱ ᴇᴠᴇʀʏ ᴏɴʟɪɴᴇ ᴘʟᴀʏᴇʀ'ꜱ%nl%ᴄᴜʀʀᴇɴᴛ ᴀʙɪʟɪᴛʏ ᴄᴏᴏʟᴅᴏᴡɴꜱ"
+				id: "blissdev:reset_cds"
+			add dynamic action button:
+				label: "ʀᴇꜱᴇᴛ ᴇᴠᴇʀʏᴛʜɪɴɢ"
+				tooltip: "ᴘᴜᴛꜱ ᴛʜᴇ ᴡʜᴏʟᴇ ʙʟɪꜱꜱ ᴄᴏɴꜰɪɢ%nl%ʙᴀᴄᴋ ᴛᴏ ᴅᴇꜰᴀᴜʟᴛꜱ (ᴀꜱᴋꜱ ꜰɪʀꜱᴛ)"
+				id: "blissdev:reset_all_ask"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "blissdev:cfg_main"
+
+function bcfgConfirm(p: player, title: text, text: text, yesLabel: text, yesId: text, noId: text, cat: text = ""):
+	open confirmation dialog to {_p}:
+		title: {_title}
+		body:
+			add plain message body:
+				contents: "%{-bcfg::line}%%nl%%{_text}%%nl%%{-bcfg::line}%%nl%ᴛʜɪꜱ ᴄᴀɴ'ᴛ ʙᴇ ᴜɴᴅᴏɴᴇ."
+		actions:
+			add dynamic action button:
+				label: {_yesLabel}
+				id: {_yesId}
+				additions: nbt from "{cat:""%{_cat}%""}"
+			add dynamic action button:
+				label: "ᴄᴀɴᴄᴇʟ"
+				id: {_noId}
+				additions: nbt from "{cat:""%{_cat}%""}"
+
+function bcfgOptCount(cat: text) :: text:
+	set {_on} to 0
+	set {_all} to 0
+	loop bcfgOptIdsOf({_cat}):
+		add 1 to {_all}
+		if bcfgOptGet(loop-value) is true:
+			add 1 to {_on}
+	return "%{_on}%/%{_all}%"
+
+function bcfgOptionsHome(p: player):
+	set {_b} to "ꜱᴇʀᴠᴇʀ ᴏᴘᴛɪᴏɴꜱ%nl%ᴛᴏɢɢʟᴇꜱ ꜰʀᴏᴍ ᴏᴘᴛɪᴏɴꜱ.ꜱᴋ, ᴀᴘᴘʟʏ ʟɪᴠᴇ%nl%%{-bcfg::line}%"
+	loop bcfgOptCats():
+		set {_cn} to uncoloured bcfgOptCatName(loop-value)
+		set {_cv} to "%bcfgOptCount(loop-value)% ᴏɴ"
+		set {_b} to "%{_b}%%nl%%bhubRow({_cn}, {_cv})%"
+	open multi action dialog to {_p}:
+		title: bhubTitle("ꜱᴇʀᴠᴇʀ ᴏᴘᴛɪᴏɴꜱ")
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		actions:
+			loop bcfgOptCats():
+				set {_c} to loop-value
+				set {_tip} to "%bcfgOptCatName({_c})%%nl%%{-bcfg::line}%"
+				loop bcfgOptIdsOf({_c}):
+					set {_tip} to "%{_tip}%%nl%%bcfgDot(bcfgOptGet(loop-value-2))% %bcfgOptName(loop-value-2)%"
+				set {_tip} to "%{_tip}%%nl%%nl%ᴄʟɪᴄᴋ ᴛᴏ ᴇᴅɪᴛ"
+				add dynamic action button:
+					label: "%bcfgOptCatName({_c})% (%bcfgOptCount({_c})%)"
+					tooltip: {_tip}
+					id: "blissdev:cfg_options"
+					additions: nbt from "{cat:""%{_c}%""}"
+			add dynamic action button:
+				label: "ʀᴇꜱᴇᴛ ᴀʟʟ ᴄᴅꜱ"
+				tooltip: "ʀᴇꜱᴇᴛ ᴀʟʟ ᴄᴏᴏʟᴅᴏᴡɴꜱ%nl%%{-bcfg::line}%%nl%ᴄʟᴇᴀʀꜱ ᴇᴠᴇʀʏ ᴏɴʟɪɴᴇ%nl%ᴘʟᴀʏᴇʀ'ꜱ ᴄᴏᴏʟᴅᴏᴡɴꜱ."
+				id: "blissdev:reset_cds"
+			add dynamic action button:
+				label: "ʀᴇꜱᴇᴛ ᴇᴠᴇʀʏᴛʜɪɴɢ"
+				tooltip: "ʀᴇꜱᴇᴛ ᴇᴠᴇʀʏᴛʜɪɴɢ%nl%%{-bcfg::line}%%nl%ᴘᴜᴛꜱ ᴛʜᴇ ᴡʜᴏʟᴇ ᴄᴏɴꜰɪɢ ʙᴀᴄᴋ%nl%ᴛᴏ ᴏᴘᴛɪᴏɴꜱ.ꜱᴋ ᴅᴇꜰᴀᴜʟᴛꜱ. (ᴀꜱᴋꜱ ꜰɪʀꜱᴛ)"
+				id: "blissdev:reset_all_ask"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "bliss:cfg_page"
+				additions: nbt from "{page:""gems""}"
+
+function bcfgOptionsDialog(p: player, cat: text = "general"):
+	set {_b} to "%bcfgOptCatName({_cat})% · %bcfgOptCount({_cat})% ᴏɴ%nl%%{-bcfg::line}%"
+	loop bcfgOptIdsOf({_cat}):
+		set {_b} to "%{_b}%%nl%%bcfgDot(bcfgOptGet(loop-value))% %bcfgOptName(loop-value)%%nl%   %bcfgOptDesc(loop-value)%"
+	set {_b} to "%{_b}%%nl%%{-bcfg::line}%%nl%ᴄʜᴀɴɢᴇꜱ ᴀᴘᴘʟʏ ᴡʜᴇɴ ʏᴏᴜ ᴘʀᴇꜱꜱ ꜱᴀᴠᴇ"
+	open multi action dialog to {_p}:
+		title: bhubTitle(uncoloured bcfgOptCatName({_cat}))
+		columns: 3
+		body:
+			add plain message body:
+				contents: {_b}
+		inputs:
+			loop bcfgOptIdsOf({_cat}):
+				set {_id} to loop-value
+				add boolean input:
+					key: "opt_%{_id}%"
+					label: "%bcfgOptName({_id})%"
+					initial: bcfgOptGet({_id})
+		actions:
+			add dynamic action button:
+				label: "ꜱᴀᴠᴇ"
+				tooltip: "ᴀᴘᴘʟʏ ᴛʜᴇꜱᴇ ᴏᴘᴛɪᴏɴꜱ"
+				id: "blissdev:save_options"
+				additions: nbt from "{cat:""%{_cat}%""}"
+			add dynamic action button:
+				label: "ᴅᴇꜰᴀᴜʟᴛꜱ"
+				tooltip: "ᴘᴜᴛ ᴛʜɪꜱ ᴘᴀɢᴇ ʙᴀᴄᴋ ᴛᴏ%nl%ᴏᴘᴛɪᴏɴꜱ.ꜱᴋ (ᴀꜱᴋꜱ ꜰɪʀꜱᴛ)"
+				id: "blissdev:reset_opts_ask"
+				additions: nbt from "{cat:""%{_cat}%""}"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "bliss:cfg_page"
+				additions: nbt from "{page:""gems""}"
+
+function mergedDialog(p: player):
+	set {_l} to {-bcfg::line}
+	set {_list} to ""
+	loop all players:
+		set {_g} to {MergedGem::%uuid of loop-player%}
+		if {_g} is set:
+			set {_list} to "%{_list}%%nl%  %loop-player% %mgTitle({_g})% (ᴇɴᴇʀɢʏ %mgEnergy(loop-player)%)"
+	if {_list} is "":
+		set {_list} to "%nl%  ɴᴏʙᴏᴅʏ ᴏɴʟɪɴᴇ ʜᴀꜱ ᴏɴᴇ"
+	set {_useE} to true
+	if {-Options::Merged::UsePlayerEnergy} is false:
+		set {_useE} to false
+	set {_brk} to false
+	if {-Options::Merged::CanBreak} is true:
+		set {_brk} to true
+	set {_b} to "ᴍᴇʀɢᴇᴅ ɢᴇᴍꜱ%nl%ᴛʜᴇʏ ʀᴜɴ ᴛʜᴇ ʀᴇᴀʟ ɢᴇᴍ ᴀʙɪʟɪᴛɪᴇꜱ, ꜱᴏ%nl%ᴄᴏᴏʟᴅᴏᴡɴꜱ ᴍᴀᴛᴄʜ ᴀ ɴᴏʀᴍᴀʟ ɢᴇᴍ.%nl%%{_l}%%nl%ʜᴏʟᴅᴇʀꜱ%{_list}%%nl%%{_l}%%nl%ɢɪᴠᴇ ᴡɪᴛʜ /ᴍᴇʀɢᴇᴅɢᴇᴍ <ɢᴇᴍ> <ᴘʟᴀʏᴇʀ>"
+	open multi action dialog to {_p}:
+		title: bhubTitle("ᴍᴇʀɢᴇᴅ ɢᴇᴍꜱ")
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		inputs:
+			add boolean input:
+				key: "mg_energy"
+				label: "ᴜꜱᴇ ᴛʜᴇ ᴘʟᴀʏᴇʀ'ꜱ ᴏᴡɴ ᴇɴᴇʀɢʏ"
+				initial: {_useE}
+			add boolean input:
+				key: "mg_break"
+				label: "ᴄᴀɴ ʙʀᴇᴀᴋ ᴀᴛ 0 ᴇɴᴇʀɢʏ"
+				initial: {_brk}
+			add number range input:
+				key: "mg_default"
+				label: "ᴅᴇꜰᴀᴜʟᴛ ᴇɴᴇʀɢʏ (ɴᴏ ɢᴇᴍ / ᴏꜰꜰ)"
+				width: 250
+				start: 1
+				end: 10
+				step: 1
+				initial: bcfgClamp(mgDefaultEnergy(), 1, 10, 1)
+			add number range input:
+				key: "mg_reach"
+				label: "ᴀʙɪʟɪᴛʏ ʀᴇᴀᴄʜ (ʙʟᴏᴄᴋꜱ)"
+				width: 250
+				start: 2
+				end: 12
+				step: 1
+				initial: bcfgClamp(mgReach(), 2, 12, 1)
+		actions:
+			add dynamic action button:
+				label: "ꜱᴀᴠᴇ"
+				tooltip: "ᴀᴘᴘʟʏ ᴍᴇʀɢᴇᴅ ɢᴇᴍ ꜱᴇᴛᴛɪɴɢꜱ"
+				id: "blissdev:merged_save"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "bliss:cfg_page"
+				additions: nbt from "{page:""gems""}"
+
+function bcfgVowDialog(p: player):
+	set {_on} to bvEnabled()
+	set {_cd} to bcfgClamp(({bliss::cfg::vow::cd} ? 60), 5, 300, 5)
+	set {_ch} to bcfgClamp(({bliss::cfg::vow::charge} ? 100), 25, 300, 25)
+	set {_dm} to bcfgClamp(({bliss::cfg::vow::dmg} ? 100), 0, 300, 25)
+	set {_bo} to bcfgClamp(({bliss::cfg::vow::boom} ? 100), 0, 200, 25)
+	set {_hold::*} to bvHolders()
+	set {_holders} to "ɴᴏʙᴏᴅʏ ᴏɴʟɪɴᴇ"
+	if size of {_hold::*} > 0:
+		set {_holders} to "%{_hold::*}%"
+	set {_info} to "ꜱᴛᴀᴛᴜꜱ  %bcfgOnOff({_on})%%nl%ʜᴏʟᴅɪɴɢ ɪᴛ  %{_holders}%%nl%%{-bcfg::line}%%nl%ᴄᴏᴏʟᴅᴏᴡɴ  %{_cd}%ꜱ%nl%ᴄʜᴀʀɢᴇ  %{_ch}%%%  ·  ᴅᴀᴍᴀɢᴇ  %{_dm}%%%%nl%ʙᴏᴏᴍ  %{_bo}%%%"
+	open multi action dialog to {_p}:
+		title: bhubTitle("ꜰɪʀᴇʙᴀʟʟ ᴠᴏᴡ")
+		columns: 2
+		body:
+			if {-Bliss.Fire.Vow} is set:
+				add item body:
+					item: {-Bliss.Fire.Vow}
+					description:
+						add plain message body:
+							contents: {_info}
+			else:
+				add plain message body:
+					contents: {_info}
+		inputs:
+			add boolean input:
+				key: "vow_on"
+				label: "ʙɪɴᴅɪɴɢ ᴠᴏᴡ ᴇɴᴀʙʟᴇᴅ"
+				initial: {_on}
+			add number range input:
+				key: "vow_cd"
+				label: "ꜰɪʀᴇʙᴀʟʟ ᴄᴏᴏʟᴅᴏᴡɴ (ꜱᴇᴄᴏɴᴅꜱ)"
+				width: 250
+				start: 5
+				end: 300
+				step: 5
+				initial: {_cd}
+			add number range input:
+				key: "vow_charge"
+				label: "ᴄʜᴀʀɢᴇ ꜱᴘᴇᴇᴅ"
+				label_format: "options.percent_value"
+				width: 250
+				start: 25
+				end: 300
+				step: 25
+				initial: {_ch}
+			add number range input:
+				key: "vow_dmg"
+				label: "ꜰɪʀᴇʙᴀʟʟ ᴅᴀᴍᴀɢᴇ"
+				label_format: "options.percent_value"
+				width: 250
+				start: 0
+				end: 300
+				step: 25
+				initial: {_dm}
+			add number range input:
+				key: "vow_boom"
+				label: "ᴇxᴘʟᴏꜱɪᴏɴ ᴘᴏᴡᴇʀ"
+				label_format: "options.percent_value"
+				width: 250
+				start: 0
+				end: 200
+				step: 25
+				initial: {_bo}
+			add text input:
+				key: "vow_target"
+				label: "ᴛᴀʀɢᴇᴛ ᴘʟᴀʏᴇʀ"
+				initial: name of {_p}
+				max_length: 16
+		actions:
+			add dynamic action button:
+				label: "ɢɪᴠᴇ ᴠᴏᴡ"
+				tooltip: "ɢɪᴠᴇꜱ ᴛʜᴇ ʙɪɴᴅɪɴɢ ᴠᴏᴡ ɢᴇᴍ ᴛᴏ%nl%ᴛʜᴇ ᴛᴀʀɢᴇᴛ ᴘʟᴀʏᴇʀ ᴀʙᴏᴠᴇ"
+				id: "blissdev:vow_give"
+			add dynamic action button:
+				label: "ᴛᴀᴋᴇ ᴠᴏᴡ"
+				tooltip: "ʀᴇᴍᴏᴠᴇꜱ ᴇᴠᴇʀʏ ʙɪɴᴅɪɴɢ ᴠᴏᴡ ɢᴇᴍ%nl%ꜰʀᴏᴍ ᴛʜᴇ ᴛᴀʀɢᴇᴛ ᴘʟᴀʏᴇʀ ᴀʙᴏᴠᴇ"
+				id: "blissdev:vow_take"
+			add dynamic action button:
+				label: "ꜱᴀᴠᴇ"
+				tooltip: "ᴀᴘᴘʟʏ ʙɪɴᴅɪɴɢ ᴠᴏᴡ ꜱᴇᴛᴛɪɴɢꜱ"
+				id: "blissdev:vow_save"
+			add dynamic action button:
+				label: "ᴅᴇꜰᴀᴜʟᴛꜱ"
+				tooltip: "ᴘᴜᴛ ᴇᴠᴇʀʏ ʙɪɴᴅɪɴɢ ᴠᴏᴡ ꜱᴇᴛᴛɪɴɢ%nl%ʙᴀᴄᴋ ᴛᴏ ᴅᴇꜰᴀᴜʟᴛ"
+				id: "blissdev:vow_default"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "bliss:cfg_home"
+
+function bvTarget(admin: player, n: nbtcompound) :: player:
+	set {_name} to string tag "vow_target" of {_n}
+	if {_name} is not set:
+		set {_name} to ""
+	set {_t} to {_name} parsed as player
+	if {_t} is not set:
+		bcfgMsg({_admin}, "No online player called ", "error", "%{_name}%")
+	return {_t}
+
+on custom click:
+	set {_k} to "%event-namespacedkey%"
+	if {_k} does not start with "blissdev:":
+		stop
+	set {_p} to player
+	if {_p} is not set:
+		stop
+	if {_p} is not op:
+		stop
+	set {_n} to event-nbt
+	play sound "ui.button.click" with volume 0.35 and pitch 1.2 to {_p}
+
+	if {_k} is "blissdev:cfg_main":
+		bcfgMainDialog({_p})
+	else if {_k} is "blissdev:cfg_gem":
+		bcfgGemDialog({_p}, string tag "gem" of {_n})
+	else if {_k} is "blissdev:cfg_global":
+		bcfgGlobalDialog({_p})
+	else if {_k} is "blissdev:cfg_options":
+		set {_cat} to string tag "cat" of {_n} ? ""
+		if bcfgOptCats() contains {_cat}:
+			bcfgOptionsDialog({_p}, {_cat})
+		else:
+			bcfgOptionsHome({_p})
+	else if {_k} is "blissdev:cfg_vow":
+		bcfgVowDialog({_p})
+
+	else if {_k} is "blissdev:save_gem":
+		set {_gem} to string tag "gem" of {_n}
+		if boolean tag "gem_on" of {_n} is false:
+			set {bliss::cfg::gemoff::%{_gem}%} to true
+		else:
+			delete {bliss::cfg::gemoff::%{_gem}%}
+		bcfgMsg({_p}, "Saved %bcSubName("gem_%{_gem}%")%.")
+		bcfgGemDialog({_p}, {_gem})
+	else if {_k} is "blissdev:abil_open":
+		bcfgGemSwitch({_n})
+		bcfgAbilDialog({_p}, string tag "abil" of {_n})
+	else if {_k} is "blissdev:gem_back":
+		bcfgGemSwitch({_n})
+		bhubOpen({_p}, "gems")
+	else if {_k} is "blissdev:abil_back":
+		bcfgGemDialog({_p}, string tag "gem" of {_n})
+	else if {_k} is "blissdev:save_abil":
+		set {_a} to string tag "abil" of {_n}
+		if boolean tag "on" of {_n} is false:
+			set {bliss::cfg::off::%{_a}%} to true
+		else:
+			delete {bliss::cfg::off::%{_a}%}
+		set {_v} to float tag "cd" of {_n}
+		if {_v} is set:
+			set {_v} to bcfgClamp({_v}, 0, 300, 5)
+			if {_v} is 100:
+				delete {bliss::cfg::cd::%{_a}%}
+			else:
+				set {bliss::cfg::cd::%{_a}%} to {_v}
+		bcfgMsg({_p}, "Saved %{-bcfg::name::%{_a}%}%.")
+		bcfgAbilDialog({_p}, {_a})
+	else if {_k} is "blissdev:default_abil":
+		set {_a} to string tag "abil" of {_n}
+		delete {bliss::cfg::off::%{_a}%}
+		delete {bliss::cfg::cd::%{_a}%}
+		bcfgMsg({_p}, "%{-bcfg::name::%{_a}%}% was put back to default.", "warn")
+		bcfgAbilDialog({_p}, {_a})
+	else if {_k} is "blissdev:default_gem":
+		set {_gem} to string tag "gem" of {_n}
+		delete {bliss::cfg::gemoff::%{_gem}%}
+		loop {-bcfg::abils::%{_gem}%::*}:
+			delete {bliss::cfg::off::%loop-value%}
+			delete {bliss::cfg::cd::%loop-value%}
+		bcfgMsg({_p}, "%{-bcfg::gemname::%{_gem}%}% was put back to default.", "warn")
+		bcfgGemDialog({_p}, {_gem})
+
+	else if {_k} is "blissdev:save_global":
+		set {_v} to float tag "global_cd" of {_n}
+		if {_v} is set:
+			set {_v} to bcfgClamp({_v}, 0, 300, 5)
+			if {_v} is 100:
+				delete {bliss::cfg::globalcd}
+			else:
+				set {bliss::cfg::globalcd} to {_v}
+		if boolean tag "dragonegg" of {_n} is false:
+			set {bliss::cfg::dragonegg} to false
+		else:
+			delete {bliss::cfg::dragonegg}
+		bcfgMsg({_p}, "Saved global settings.")
+		bcfgGlobalDialog({_p})
+	else if {_k} is "blissdev:reset_cds":
+		loop all players:
+			resetcooldown(loop-player)
+		bcfgMsg({_p}, "Reset every online player's cooldowns.")
+		bcfgGlobalDialog({_p})
+	else if {_k} is "blissdev:reset_all_ask":
+		bcfgConfirm({_p}, "ʀᴇꜱᴇᴛ ᴇᴠᴇʀʏᴛʜɪɴɢ?", "ᴘᴜᴛꜱ ᴇᴠᴇʀʏ ɢᴇᴍ, ᴀʙɪʟɪᴛʏ, ʙɪɴᴅɪɴɢ ᴠᴏᴡ%nl%ᴀɴᴅ ꜱᴇʀᴠᴇʀ ᴏᴘᴛɪᴏɴ ʙᴀᴄᴋ ᴛᴏ ᴅᴇꜰᴀᴜʟᴛꜱ.", "ʏᴇꜱ, ʀᴇꜱᴇᴛ", "blissdev:reset_all", "blissdev:cfg_main")
+	else if {_k} is "blissdev:reset_all":
+		delete {bliss::cfg::*}
+		bcfgResetOptions()
+		bcfgMsg({_p}, "Everything was reset to defaults.", "warn")
+		bcfgMainDialog({_p})
+
+	else if {_k} is "blissdev:save_options":
+		set {_cat} to string tag "cat" of {_n} ? "general"
+		set {_c} to 0
+		loop bcfgOptIdsOf({_cat}):
+			set {_id} to loop-value
+			set {_b} to boolean tag "opt_%{_id}%" of {_n}
+			if {_b} is set:
+				if {_b} is not bcfgOptGet({_id}):
+					add 1 to {_c}
+				set {bliss::cfg::opt::%{_id}%} to {_b}
+				bcfgOptSet({_id}, {_b})
+		bcfgMsg({_p}, "Saved %uncoloured bcfgOptCatName({_cat})% (%{_c}% changed)")
+		bcfgOptionsDialog({_p}, {_cat})
+	else if {_k} is "blissdev:reset_opts_ask":
+		set {_cat} to string tag "cat" of {_n} ? "general"
+		bcfgConfirm({_p}, "ʀᴇꜱᴇᴛ ᴛʜɪꜱ ᴘᴀɢᴇ?", "ᴘᴜᴛꜱ ᴇᴠᴇʀʏ ᴏᴘᴛɪᴏɴ ᴏɴ %bcfgOptCatName({_cat})%%nl%ʙᴀᴄᴋ ᴛᴏ ɪᴛꜱ ᴏᴘᴛɪᴏɴꜱ.ꜱᴋ ᴠᴀʟᴜᴇ.", "ʏᴇꜱ, ʀᴇꜱᴇᴛ", "blissdev:reset_opts", "blissdev:cfg_options", {_cat})
+	else if {_k} is "blissdev:reset_opts":
+		set {_cat} to string tag "cat" of {_n} ? "general"
+		bcfgResetOptions({_cat})
+		bcfgMsg({_p}, "%uncoloured bcfgOptCatName({_cat})% was put back to default.", "warn")
+		bcfgOptionsDialog({_p}, {_cat})
+
+	else if {_k} is "blissdev:merged_save":
+		set {_b} to boolean tag "mg_energy" of {_n}
+		if {_b} is set:
+			set {bliss::cfg::opt::mergedenergy} to {_b}
+			bcfgOptSet("mergedenergy", {_b})
+		set {_b} to boolean tag "mg_break" of {_n}
+		if {_b} is set:
+			set {bliss::cfg::opt::mergedbreak} to {_b}
+			bcfgOptSet("mergedbreak", {_b})
+		set {_v} to float tag "mg_default" of {_n}
+		if {_v} is set:
+			set {bliss::cfg::mergeddefault} to bcfgClamp({_v}, 1, 10, 1)
+		set {_v} to float tag "mg_reach" of {_n}
+		if {_v} is set:
+			set {bliss::cfg::mergedreach} to bcfgClamp({_v}, 2, 12, 1)
+		delete {-mg::energy::*}
+		bcfgMsg({_p}, "Saved merged gem settings.")
+		mergedDialog({_p})
+
+	else if {_k} is "blissdev:vow_save":
+		if boolean tag "vow_on" of {_n} is false:
+			set {bliss::cfg::vow::off} to true
+			loop all players:
+				if {-ChargingFireballVow::%loop-player's uuid%} is true:
+					set {-ChargingFireballVow::%loop-player's uuid%} to false
+					kill {-fireDisplayVow::%loop-player's uuid%}
+					remove loop-player from bossbar players of {-Fireball::BarVow::%loop-player's uuid%}
+		else:
+			delete {bliss::cfg::vow::off}
+		set {_v} to float tag "vow_cd" of {_n}
+		if {_v} is set:
+			set {bliss::cfg::vow::cd} to bcfgClamp({_v}, 5, 300, 5)
+		set {_v} to float tag "vow_charge" of {_n}
+		if {_v} is set:
+			set {bliss::cfg::vow::charge} to bcfgClamp({_v}, 25, 300, 25)
+		set {_v} to float tag "vow_dmg" of {_n}
+		if {_v} is set:
+			set {bliss::cfg::vow::dmg} to bcfgClamp({_v}, 0, 300, 25)
+		set {_v} to float tag "vow_boom" of {_n}
+		if {_v} is set:
+			set {bliss::cfg::vow::boom} to bcfgClamp({_v}, 0, 200, 25)
+		bcfgMsg({_p}, "Saved Binding Vow settings.")
+		bcfgVowDialog({_p})
+	else if {_k} is "blissdev:vow_default":
+		delete {bliss::cfg::vow::*}
+		bcfgMsg({_p}, "Binding Vow was put back to default.", "warn")
+		bcfgVowDialog({_p})
+	else if {_k} is "blissdev:vow_give":
+		set {_t} to bvTarget({_p}, {_n})
+		if {_t} is set:
+			give 1 of {-Bliss.Fire.Vow} to {_t}
+			bcfgMsg({_p}, "Gave a Binding Vow to ", "ok", "%{_t}%")
+		bcfgVowDialog({_p})
+	else if {_k} is "blissdev:vow_take":
+		set {_t} to bvTarget({_p}, {_n})
+		if {_t} is set:
+			set {_c} to 0
+			loop all items in {_t}'s inventory:
+				if getGem(loop-item) is "VowGem":
+					add item amount of loop-item to {_c}
+					remove loop-item from {_t}'s inventory
+			if getGem({_t}'s offhand item) is "VowGem":
+				add item amount of {_t}'s offhand item to {_c}
+				set {_t}'s offhand item to air
+			set {-ChargingFireballVow::%{_t}'s uuid%} to false
+			kill {-fireDisplayVow::%{_t}'s uuid%}
+			remove {_t} from bossbar players of {-Fireball::BarVow::%{_t}'s uuid%}
+			bcfgMsg({_p}, "Took %{_c}% Binding Vow gem(s) from ", "warn", "%{_t}%")
+		bcfgVowDialog({_p})
+
+function bcTitle(page: text) :: text:
+	set {_t} to "ʙʟɪꜱꜱ ᴄᴏɴꜰɪɢ"
+	if {_page} is "ʜᴏᴍᴇ" or "":
+		return {_t}
+	return "%{_t}% · %{_page}%"
+
+function bcMenuTitle(page: text) :: text:
+	set {_t} to "&x&F&F&E&2&7&A&lʙ&x&F&F&D&9&7&4&lʟ&x&F&F&D&0&6&E&lɪ&x&F&F&C&8&6&7&lꜱ&x&F&F&B&F&6&1&lꜱ &x&F&F&B&6&5&B&lᴄ&x&F&F&A&D&5&5&lᴏ&x&F&F&A&4&4&F&lɴ&x&F&F&9&C&4&8&lꜰ&x&F&F&9&3&4&2&lɪ&x&F&F&8&A&3&C&lɢ"
+	if {_page} is "ʜᴏᴍᴇ" or "":
+		return {_t}
+	return "%{_t}% &8&l· &f&l%{_page}%"
+
+function bcCats() :: texts:
+	return "gems", "vows", "items" and "qol"
+
+function bcCatName(id: text) :: text:
+	if {_id} is "gems":
+		return "&x&F&C&D&0&5&C&lɢᴇᴍꜱ"
+	if {_id} is "vows":
+		return "&x&F&F&B&3&4&7&lʙɪɴᴅɪɴɢ ᴠᴏᴡꜱ"
+	if {_id} is "items":
+		return "&x&7&C&F&F&B&2&lɪᴛᴇᴍꜱ"
+	if {_id} is "qol":
+		return "&x&8&2&F&3&F&F&lQᴜᴀʟɪᴛʏ ᴏꜰ ʟɪꜰᴇ"
+	return "&x&F&F&6&8&6&F&lꜱᴇʀᴠᴇʀ"
+
+function bcCatDesc(id: text) :: text:
+	if {_id} is "gems":
+		return "Every gem, the mythics, Prismatic Edge and gem rules."
+	if {_id} is "vows":
+		return "Fireball vow, plus trading, link and hotbar."
+	if {_id} is "items":
+		return "Opens the bmenu: gems, mythics, players and more."
+	if {_id} is "qol":
+		return "Shield stuns, infinite restock and death effects."
+	return "Phases, events and server rules."
+
+function bcSubs(cat: text) :: texts:
+	if {_cat} is "gems":
+		loop {-bcfg::gems::*}:
+			if loop-value is not "gold":
+				add "gem_%loop-value%" to {_l::*}
+		add "heretic", "auratus", "goldgem", "pblade" and "general" to {_l::*}
+		return {_l::*}
+	if {_cat} is "vows":
+		return "vows"
+	if {_cat} is "items":
+		return "bmenu"
+	if {_cat} is "qol":
+		return "stuns", "restock" and "deaths"
+	return {_none::*}
+
+function bcSubName(id: text) :: text:
+	if {_id} starts with "gem_":
+		set {_g} to {_id}
+		replace "gem_" with "" in {_g}
+		if {-gem::%{_g}%::name} is set:
+			return bcfgSc("%{-gem::%{_g}%::name}%")
+		return {-bcfg::gemname::%{_g}%} ? {_g}
+	if {_id} is "heretic":
+		set {_n} to name of bhubMythicItem("heretic")
+		if {_n} is set:
+			return bcfgSc({_n})
+		return "&c&lʜᴇʀᴇᴛɪᴄ ɢᴇᴍ"
+	if {_id} is "bmenu":
+		return "&6&lʙᴍᴇɴᴜ"
+	if {_id} is "restock":
+		return "&a&lɪɴꜰɪɴɪᴛᴇ ʀᴇꜱᴛᴏᴄᴋ"
+	if {_id} is "stuns":
+		return "&e&lꜱᴛᴜɴꜱ"
+	if {_id} is "auratus":
+		set {_n} to name of bhubMythicItem("auratus")
+		if {_n} is set:
+			return bcfgSc({_n})
+		return "&6&lᴀᴜʀᴀᴛᴜꜱ ɢᴇᴍ"
+	if {_id} is "normalgems":
+		return "&c&lɴᴏʀᴍᴀʟ ɢᴇᴍꜱ"
+	if {_id} is "mythicgems":
+		return "&4&lᴍʏᴛʜɪᴄ ɢᴇᴍꜱ"
+	if {_id} is "pblade":
+		return "&x&F&7&B&2&E&6&lᴘʀɪꜱᴍᴀᴛɪᴄ &x&8&C&F&2&C&F&lᴇᴅɢᴇ"
+	if {_id} is "goldgem":
+		set {_n} to name of bhubGemIcon("gold")
+		if {_n} is set:
+			return bcfgSc({_n})
+		return bhubGemName("gold")
+	if {_id} is "vows":
+		return "&f&lʙɪɴᴅɪɴɢ ᴠᴏᴡꜱ"
+	if {_id} is "advancing":
+		return "&e&lᴀᴅᴠᴀɴᴄɪɴɢ"
+	if {_id} is "kits":
+		return "&6&lᴋɪᴛꜱ"
+	if {_id} is "villager":
+		return "&a&lᴠɪʟʟᴀɢᴇʀ ᴇᴠᴇɴᴛ"
+	if {_id} is "dragon":
+		return "&8&lᴅʀᴀɢᴏɴ ɢᴀᴍᴇꜱ"
+	if {_id} is "assessment":
+		return "&6&lᴛʜᴇ ᴀꜱꜱᴇꜱꜱᴍᴇɴᴛ"
+	if {_id} is "juggcompass":
+		return "&c&lᴊᴜɢɢᴇʀɴᴀᴜᴛ ᴄᴏᴍᴘᴀꜱꜱ"
+	if {_id} is "items":
+		return "&a&lɪᴛᴇᴍꜱ ᴀɴᴅ ᴍᴀᴄᴇꜱ"
+	if {_id} is "deaths":
+		return "&f&lᴅᴇᴀᴛʜꜱ"
+	if {_id} is "villagers":
+		return "&6&lᴠɪʟʟᴀɢᴇʀꜱ"
+	if {_id} is "itemtag":
+		return "&b&lɪᴛᴇᴍ ᴛᴀɢ"
+	if {_id} is "general":
+		return "&c&lɢᴇɴᴇʀᴀʟ"
+	if {_id} is "energy":
+		return "&b&lᴇɴᴇʀɢʏ"
+	if {_id} is "pedestal":
+		return "&8&lꜰɪxᴇᴅ ᴘᴇᴅᴇꜱᴛᴀʟ"
+	return "&6&lɢᴇᴍ ᴅᴇꜰᴀᴜʟᴛꜱ"
+
+function bcSubDesc(id: text) :: text:
+	if {_id} starts with "gem_":
+		return "Turn abilities off or change their cooldowns."
+	if {_id} is "heretic":
+		return "Give the Heretic gem."
+	if {_id} is "bmenu":
+		return "The chest menu."
+	if {_id} is "restock":
+		return "Villagers never run out of trades."
+	if {_id} is "stuns":
+		return "How long an axe stuns a shield."
+	if {_id} is "auratus":
+		return "Abilities, items and quality of life pages."
+	if {_id} is "normalgems":
+		return "Switch any ability off or change its cooldown."
+	if {_id} is "mythicgems":
+		return "Hand out the one-of-a-kind gems and sets."
+	if {_id} is "pblade":
+		return "Mana, slashes, world cutting slash and parries."
+	if {_id} is "goldgem":
+		return "The gold gem's six abilities."
+	if {_id} is "vows":
+		return "Fireball vow, plus trading, link and hotbar."
+	if {_id} is "advancing":
+		return "Move the season from one phase to the next."
+	if {_id} is "kits":
+		return "What players are handed at each phase."
+	if {_id} is "villager":
+		return "Lost Souls: the three souls and their trades."
+	if {_id} is "dragon":
+		return "Start, end, revive and the Blood Moon."
+	if {_id} is "assessment":
+		return "Honored One, compasses and the control room."
+	if {_id} is "juggcompass":
+		return "The compass that tracks the Honored One."
+	if {_id} is "items":
+		return "Where custom items may be stored, plus mace rules."
+	if {_id} is "deaths":
+		return "Death sound and lightning when a player dies."
+	if {_id} is "villagers":
+		return "Protection for normal villagers."
+	if {_id} is "itemtag":
+		return "The tag the scripts read off an item."
+	if {_id} is "general":
+		return "The multiple gems rule."
+	if {_id} is "energy":
+		return "Merged gem energy, break rule and reach."
+	if {_id} is "pedestal":
+		return "The pedestal's fixed position."
+	return "Global cooldown and the dragon egg bonus."
+
+function bcHome(p: player):
+	set {_off} to 0
+	loop {-bcfg::gems::*}:
+		if {bliss::cfg::gemoff::%loop-value%} is true:
+			add 1 to {_off}
+	set {_b} to "&6&l&f&lᴡᴇʟᴄᴏᴍᴇ ʙᴀᴄᴋ, &e&l%{_p}%%nl%&7&lᴘɪᴄᴋ ᴀ ᴄᴀᴛᴇɢᴏʀʏ ᴛᴏ ꜱᴛᴀʀᴛ ᴇᴅɪᴛɪɴɢ.%nl%%{-bcfg::line}%"
+	set {_tot} to size of {-bcfg::gems::*}
+	set {_on} to {_tot} - {_off}
+	set {_ed} to bcfgEditedGems()
+	set {_h1} to bcMenuRow("ɢᴇᴍꜱ ᴏɴ", "&a&l%{_on}%&8&l/&f&l%{_tot}%")
+	set {_h2} to bcMenuRow("ᴇᴅɪᴛᴇᴅ ɢᴇᴍꜱ", "&e&l%{_ed}%")
+	set {_b} to "%{_b}%%nl%%{_h1}%%nl%%{_h2}%"
+	open multi action dialog to {_p}:
+		title: bcMenuTitle("&lʜᴏᴍᴇ")
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		actions:
+			loop bcCats():
+				set {_c} to loop-value
+				set {_tip} to "%bcCatName({_c})%%nl%%{-bcfg::line}%%nl%&7&l%bcCatDesc({_c})%%nl%"
+				loop bcSubs({_c}):
+					set {_tip} to "%{_tip}%%nl%&8&l  &f&l%bcSubName(loop-value-2)%"
+				set {_tip} to "%{_tip}%%nl%%nl%&6&lᴄʟɪᴄᴋ ᴛᴏ ᴏᴘᴇɴ"
+				add dynamic action button:
+					label: bcCatName({_c})
+					tooltip: {_tip}
+					id: "bliss:cfg_page"
+					additions: nbt from "{page:""%{_c}%""}"
+
+function bcPage(p: player, cat: text):
+	if {_cat} is "vows":
+		bcfgVowDialog({_p})
+		stop
+	if {_cat} is "items":
+		bhubOpen({_p}, "home")
+		stop
+	if bcCats() does not contain {_cat}:
+		bcHome({_p})
+		stop
+	set {_b} to "%bcCatName({_cat})%%nl%&7&l%bcCatDesc({_cat})%%nl%%{-bcfg::line}%"
+	loop bcSubs({_cat}):
+		set {_sn} to bcSubName(loop-value)
+		set {_sd} to bcSubDesc(loop-value)
+		set {_b} to "%{_b}%%nl%&8&l&f&l%{_sn}%%nl%&8&l    &7%{_sd}%"
+	open multi action dialog to {_p}:
+		title: bcMenuTitle(uncoloured bcCatName({_cat}))
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		actions:
+			loop bcSubs({_cat}):
+				set {_s} to loop-value
+				add dynamic action button:
+					label: bcSubName({_s})
+					tooltip: "%bcSubName({_s})%%nl%%{-bcfg::line}%%nl%&7&l%bcSubDesc({_s})%%nl%%nl%&6&lᴄʟɪᴄᴋ ᴛᴏ ᴏᴘᴇɴ"
+					id: "bliss:cfg_sub"
+					additions: nbt from "{sub:""%{_s}%""}"
+			if {_cat} is "gems":
+				add dynamic action button:
+					label: "&c&lʀᴇꜱᴇᴛ ᴀʟʟ"
+					tooltip: "&7&lᴛᴜʀɴ ᴇᴠᴇʀʏ ɢᴇᴍ ᴀɴᴅ ᴀʙɪʟɪᴛʏ ᴏɴ%nl%&7&lᴀɴᴅ ꜱᴇᴛ ᴀʟʟ ᴄᴏᴏʟᴅᴏᴡɴꜱ ʙᴀᴄᴋ ᴛᴏ &f&l100%%"
+					id: "bliss:cfg_resetgems"
+			add dynamic action button:
+				label: "&7&lʙᴀᴄᴋ"
+				id: "bliss:cfg_home"
+
+function bcSub(p: player, id: text):
+	if {_id} starts with "gem_":
+		set {_g} to {_id}
+		replace "gem_" with "" in {_g}
+		bcfgGemDialog({_p}, {_g})
+	else if {_id} is "bmenu":
+		bhubOpen({_p}, "home")
+	else if {_id} is "restock" or "stuns" or "deaths" or "heretic":
+		bqolDialog({_p}, {_id})
+	else if {_id} is "auratus":
+		AuratusCfgHome({_p})
+	else if {_id} is "normalgems":
+		bcGemList({_p})
+	else if {_id} is "goldgem":
+		bcfgGemDialog({_p}, "gold")
+	else if {_id} is "pblade":
+		bcBladeDialog({_p})
+	else if {_id} is "vows":
+		bcfgVowDialog({_p})
+	else if {_id} is "energy":
+		mergedDialog({_p})
+	else if {_id} is "gemdefaults":
+		bcfgGlobalDialog({_p})
+	else if {_id} is "general":
+		bcfgOptionsDialog({_p}, "general")
+	else if {_id} is "villagers":
+		bcfgOptionsDialog({_p}, "world")
+	else if {_id} is "maces" or "items":
+		bcfgOptionsDialog({_p}, "items")
+	else if {_id} is "itemtag":
+		bcfgOptionsDialog({_p}, "gems")
+	else if {_id} is "mythicgems":
+		bhubOpen({_p}, "mythics")
+	else:
+		bcStub({_p}, {_id})
+
+function bcCatOf(sub: text) :: text:
+	loop bcCats():
+		if bcSubs(loop-value) contains {_sub}:
+			return loop-value
+	return "config"
+
+function bcStubCmds(id: text) :: texts:
+	if {_id} is "advancing":
+		return "blissdev prog 1;;ᴘʜᴀꜱᴇ 1", "blissdev prog 2;;ᴘʜᴀꜱᴇ 2", "blissdev prog 3;;ᴘʜᴀꜱᴇ 3", "blissdev prog 4;;ᴘʜᴀꜱᴇ 4" and "blissdev progportal;;ᴘᴏʀᴛᴀʟ"
+	if {_id} is "dragon":
+		return "blissdev dragongames Start;;ꜱᴛᴀʀᴛ", "blissdev dragongames End;;ᴇɴᴅ", "blissdev bloodmoonstart;;ʙʟᴏᴏᴅ ᴍᴏᴏɴ" and "blissdev bloodmoonend;;ᴇɴᴅ ᴍᴏᴏɴ"
+	if {_id} is "villager":
+		return "blissdev lostsouls info;;ɪɴꜰᴏ", "blissdev lostsouls start;;ꜱᴛᴀʀᴛ", "blissdev villagersoul;;ꜱᴏᴜʟ ᴇɢɢꜱ" and "blissdev resetduke;;ʀᴇꜱᴇᴛ ᴅᴜᴋᴇ"
+	if {_id} is "assessment":
+		return "blissdev assessment honoredone;;ʜᴏɴᴏʀᴇᴅ ᴏɴᴇ", "blissdev assessment compass;;ᴄᴏᴍᴘᴀꜱꜱ" and "blissdev assessment controlroom;;ᴄᴏɴᴛʀᴏʟ ʀᴏᴏᴍ"
+	if {_id} is "juggcompass":
+		return "assessment compass juggernaut;;ɢɪᴠᴇ ᴄᴏᴍᴘᴀꜱꜱ" and "assessment compass clear;;ᴄʟᴇᴀʀ"
+	if {_id} is "kits":
+		return "blissdev recipe upgrader;;ᴜᴘɢʀᴀᴅᴇʀ" and "blissdev recipe restoration;;ʀᴇꜱᴛᴏʀᴀᴛɪᴏɴ"
+	if {_id} is "pedestal":
+		return "blissdev pedestal set;;ꜱᴇᴛ", "blissdev pedestal activate;;ᴏɴ" and "blissdev pedestal deactivate;;ᴏꜰꜰ"
+	return {_none::*}
+
+function bcStub(p: player, id: text):
+	set {_b} to "%bcSubName({_id})%%nl%%bcSubDesc({_id})%%nl%%{-bcfg::line}%"
+	set {_cmds::*} to bcStubCmds({_id})
+	loop {_cmds::*}:
+		set {_c::*} to loop-value split at ";;"
+		set {_b} to "%{_b}%%nl%%{_c::2}% /%{_c::1}%"
+	open multi action dialog to {_p}:
+		title: bcTitle(uncoloured bcSubName({_id}))
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		actions:
+			loop {_cmds::*}:
+				set {_c::*} to loop-value split at ";;"
+				add dynamic action button:
+					label: {_c::2}
+					tooltip: "%{_c::2}%%nl%%{-bcfg::line}%%nl%ʀᴜɴꜱ /%{_c::1}%%nl%%nl%ᴄʟɪᴄᴋ ᴛᴏ ʀᴜɴ"
+					id: "bliss:cfg_cmd"
+					additions: nbt from "{cmd:""%{_c::1}%""}"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "bliss:cfg_page"
+				additions: nbt from "{page:""%bcCatOf({_id})%""}"
+
+function bcGemList(p: player):
+	set {_h} to bcSubName("normalgems")
+	set {_b} to "%{_h}%%nl%ᴇᴠᴇʀʏ ɴᴏʀᴍᴀʟ ɢᴇᴍ ᴀɴᴅ ɪᴛꜱ ᴀʙɪʟɪᴛɪᴇꜱ.%nl%%{-bcfg::line}%"
+	loop {-bcfg::gems::*}:
+		if loop-value is not "gold":
+			set {_st} to "ᴏɴ"
+			if {bliss::cfg::gemoff::%loop-value%} is true:
+				set {_st} to "ᴏꜰꜰ"
+			set {_gn} to uncoloured {-bcfg::gemname::%loop-value%}
+			set {_val} to "%{_st}% · ᴇᴅɪᴛᴇᴅ %bcfgGemChanged(loop-value)%/%size of {-bcfg::abils::%loop-value%::*}%"
+			set {_r} to bhubRow({_gn}, {_val})
+			set {_b} to "%{_b}%%nl%%{_r}%"
+	open multi action dialog to {_p}:
+		title: bcTitle("ɴᴏʀᴍᴀʟ ɢᴇᴍꜱ")
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		actions:
+			loop {-bcfg::gems::*}:
+				if loop-value is not "gold":
+					add dynamic action button:
+						label: {-bcfg::gemname::%loop-value%}
+						tooltip: bcfgGemTip(loop-value)
+						id: "blissdev:cfg_gem"
+						additions: nbt from "{gem:""%loop-value%""}"
+			add dynamic action button:
+				label: "ɢᴇᴍ ᴅᴇꜰᴀᴜʟᴛꜱ"
+				tooltip: "ᴛʜᴇ ɢʟᴏʙᴀʟ ᴄᴏᴏʟᴅᴏᴡɴ ꜱʟɪᴅᴇʀ"
+				id: "blissdev:cfg_global"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "bliss:cfg_page"
+				additions: nbt from "{page:""gems""}"
+
+function bcPe(key: text, fallback: number) :: number:
+	if {bcfg::prismaticedge::%{_key}%} is set:
+		return {bcfg::prismaticedge::%{_key}%}
+	return {_fallback}
+
+function bcPeOn(key: text) :: boolean:
+	if {bcfg::prismaticedge::%{_key}%} is false:
+		return false
+	return true
+
+function bcBladeDialog(p: player):
+	set {_b} to "&x&F&7&B&2&E&6&lᴘʀɪꜱᴍᴀᴛɪᴄ &x&8&C&F&2&C&F&lᴇᴅɢᴇ%nl%ᴘɪᴄᴋ ᴡʜᴀᴛ ᴛᴏ ᴇᴅɪᴛ.%nl%%{-bcfg::line}%"
+	set {_b} to "%{_b}%%nl%ᴍᴀɴᴀ%nl%How the mana bar fills and what moves cost."
+	set {_b} to "%{_b}%%nl%ꜱʟᴀꜱʜᴇꜱ%nl%Hit slashes, combo reach, dashes and the spin."
+	set {_b} to "%{_b}%%nl%ᴡᴏʀʟᴅ ᴄᴜᴛᴛɪɴɢ ꜱʟᴀꜱʜ%nl%The rainbow slash that carves the ground."
+	set {_b} to "%{_b}%%nl%ᴘᴀʀʀʏ%nl%The normal and weak parry."
+	set {_b} to "%{_b}%%nl%ᴘᴇʀꜰᴇᴄᴛ ᴘᴀʀʀʏ%nl%The perfect window and the riposte it unlocks."
+	open multi action dialog to {_p}:
+		title: bcMenuTitle("&x&F&7&B&2&E&6&lᴘʀɪꜱᴍᴀᴛɪᴄ &x&8&C&F&2&C&F&lᴇᴅɢᴇ")
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		actions:
+			add dynamic action button:
+				label: "ᴍᴀɴᴀ"
+				tooltip: "ᴍᴀɴᴀ%nl%%{-bcfg::line}%%nl%How the mana bar fills and what moves cost."
+				id: "bliss:pe_sec"
+				additions: nbt from "{sec:""mana""}"
+			add dynamic action button:
+				label: "ꜱʟᴀꜱʜᴇꜱ"
+				tooltip: "ꜱʟᴀꜱʜᴇꜱ%nl%%{-bcfg::line}%%nl%Hit slashes, combo reach, dashes and the spin."
+				id: "bliss:pe_sec"
+				additions: nbt from "{sec:""slashes""}"
+			add dynamic action button:
+				label: "ᴡᴏʀʟᴅ ᴄᴜᴛᴛɪɴɢ ꜱʟᴀꜱʜ"
+				tooltip: "ᴡᴏʀʟᴅ ᴄᴜᴛᴛɪɴɢ ꜱʟᴀꜱʜ%nl%%{-bcfg::line}%%nl%The rainbow slash that carves the ground."
+				id: "bliss:pe_sec"
+				additions: nbt from "{sec:""world""}"
+			add dynamic action button:
+				label: "ᴘᴀʀʀʏ"
+				tooltip: "ᴘᴀʀʀʏ%nl%%{-bcfg::line}%%nl%The normal and weak parry."
+				id: "bliss:pe_sec"
+				additions: nbt from "{sec:""parry""}"
+			add dynamic action button:
+				label: "ᴘᴇʀꜰᴇᴄᴛ ᴘᴀʀʀʏ"
+				tooltip: "ᴘᴇʀꜰᴇᴄᴛ ᴘᴀʀʀʏ%nl%%{-bcfg::line}%%nl%The perfect window and the riposte it unlocks."
+				id: "bliss:pe_sec"
+				additions: nbt from "{sec:""perfect""}"
+			add dynamic action button:
+				label: "ɢɪᴠᴇ ʙʟᴀᴅᴇ"
+				tooltip: "ʀᴜɴꜱ /pedge give"
+				id: "bliss:cfg_cmd"
+				additions: nbt from "{cmd:""pedge give""}"
+			add dynamic action button:
+				label: "ᴅᴇꜰᴀᴜʟᴛꜱ"
+				tooltip: "ᴘᴜᴛ ᴇᴠᴇʀʏ ʙʟᴀᴅᴇ ꜱᴇᴛᴛɪɴɢ ʙᴀᴄᴋ ᴛᴏ ᴅᴇꜰᴀᴜʟᴛ"
+				id: "bliss:pe_default"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "bliss:cfg_page"
+				additions: nbt from "{page:""gems""}"
+
+function bcPeSection(p: player, sec: text):
+	if {_sec} is "mana":
+		set {_b} to "ᴍᴀɴᴀ%nl%How the mana bar fills and what moves cost.%nl%%{-bcfg::line}%"
+		set {_v} to bcPe("manaPerHit", 1)
+		set {_b} to "%{_b}%%nl%ᴍᴀɴᴀ ᴘᴇʀ ʜɪᴛ:  %{_v}%"
+		set {_v} to bcPe("dashCharge", 0.25)
+		set {_b} to "%{_b}%%nl%ᴍᴀɴᴀ ꜰʀᴏᴍ ᴀ ᴅᴀꜱʜ:  %{_v}%"
+		set {_v} to bcPe("spinCharge", 1)
+		set {_b} to "%{_b}%%nl%ᴍᴀɴᴀ ꜰʀᴏᴍ ᴀ ꜱᴘɪɴ:  %{_v}%"
+		set {_v} to bcPe("decayTicks", 40)
+		set {_b} to "%{_b}%%nl%ᴍᴀɴᴀ ᴅᴇᴄᴀʏ ᴅᴇʟᴀʏ (ᴛɪᴄᴋꜱ):  %{_v}%"
+		set {_v} to bcPe("parryCost", 1)
+		set {_b} to "%{_b}%%nl%ᴘᴀʀʀʏ ᴄᴏꜱᴛ:  %{_v}%"
+		set {_v} to bcPe("dashCost", 1)
+		set {_b} to "%{_b}%%nl%ᴅᴀꜱʜ ᴄᴏꜱᴛ:  %{_v}%"
+		set {_v} to bcPe("spinCost", 3)
+		set {_b} to "%{_b}%%nl%ꜱᴘɪɴ ᴄᴏꜱᴛ:  %{_v}%"
+		set {_b} to "%{_b}%%nl%ᴍᴀɴᴀ ʙᴀʀ (ᴛᴏᴘ ʟᴇꜰᴛ):  %bcfgOnOff(bcPeOn("hudBar"))%"
+		set {_b} to "%{_b}%%nl%ᴄʀᴏꜱꜱʜᴀɪʀ ʙᴀʀ:  %bcfgOnOff(bcPeOn("hudCrosshair"))%"
+		set {_b} to "%{_b}%%nl%ɪᴛᴇᴍ ᴅɪꜱᴘʟᴀʏ ʙᴀʀ + ʀɪɴɢ:  %bcfgOnOff(bcPeOn("hudDisplays"))%"
+		open multi action dialog to {_p}:
+			title: bcTitle("ᴍᴀɴᴀ")
+			columns: 2
+			body:
+				add plain message body:
+					contents: {_b}
+			inputs:
+				add number range input:
+					key: "pe_manaPerHit"
+					label: "ᴍᴀɴᴀ ᴘᴇʀ ʜɪᴛ"
+					width: 260
+					start: 0
+					end: 5
+					step: 0.25
+					initial: bcfgClamp(bcPe("manaPerHit", 1), 0, 5, 0.25)
+				add number range input:
+					key: "pe_dashCharge"
+					label: "ᴍᴀɴᴀ ꜰʀᴏᴍ ᴀ ᴅᴀꜱʜ"
+					width: 260
+					start: 0
+					end: 2
+					step: 0.05
+					initial: bcfgClamp(bcPe("dashCharge", 0.25), 0, 2, 0.05)
+				add number range input:
+					key: "pe_spinCharge"
+					label: "ᴍᴀɴᴀ ꜰʀᴏᴍ ᴀ ꜱᴘɪɴ"
+					width: 260
+					start: 0
+					end: 3
+					step: 0.25
+					initial: bcfgClamp(bcPe("spinCharge", 1), 0, 3, 0.25)
+				add number range input:
+					key: "pe_decayTicks"
+					label: "ᴍᴀɴᴀ ᴅᴇᴄᴀʏ ᴅᴇʟᴀʏ (ᴛɪᴄᴋꜱ)"
+					width: 260
+					start: 0
+					end: 200
+					step: 10
+					initial: bcfgClamp(bcPe("decayTicks", 40), 0, 200, 10)
+				add number range input:
+					key: "pe_parryCost"
+					label: "ᴘᴀʀʀʏ ᴄᴏꜱᴛ"
+					width: 260
+					start: 0
+					end: 9
+					step: 1
+					initial: bcfgClamp(bcPe("parryCost", 1), 0, 9, 1)
+				add number range input:
+					key: "pe_dashCost"
+					label: "ᴅᴀꜱʜ ᴄᴏꜱᴛ"
+					width: 260
+					start: 0
+					end: 9
+					step: 1
+					initial: bcfgClamp(bcPe("dashCost", 1), 0, 9, 1)
+				add number range input:
+					key: "pe_spinCost"
+					label: "ꜱᴘɪɴ ᴄᴏꜱᴛ"
+					width: 260
+					start: 0
+					end: 9
+					step: 1
+					initial: bcfgClamp(bcPe("spinCost", 3), 0, 9, 1)
+				add boolean input:
+					key: "pe_hudBar"
+					label: "ᴘʀɪꜱᴍᴀᴛɪᴄ ᴍᴀɴᴀ ʙᴀʀ"
+					initial: bcPeOn("hudBar")
+				add boolean input:
+					key: "pe_hudCrosshair"
+					label: "ᴄʀᴏꜱꜱʜᴀɪʀ ʙᴀʀ"
+					initial: bcPeOn("hudCrosshair")
+				add boolean input:
+					key: "pe_hudDisplays"
+					label: "ɪᴛᴇᴍ ᴅɪꜱᴘʟᴀʏ ʙᴀʀ + ʀɪɴɢ"
+					initial: bcPeOn("hudDisplays")
+			actions:
+				add dynamic action button:
+					label: "ꜱᴀᴠᴇ"
+					tooltip: "ᴀᴘᴘʟʏ ᴇᴠᴇʀʏ ꜱʟɪᴅᴇʀ ᴀʙᴏᴠᴇ"
+					id: "bliss:pe_save"
+					additions: nbt from "{sec:""mana""}"
+				add dynamic action button:
+					label: "ʙᴀᴄᴋ"
+					id: "bliss:pe_hub"
+		stop
+	if {_sec} is "slashes":
+		set {_b} to "ꜱʟᴀꜱʜᴇꜱ%nl%Hit slashes, combo reach, dashes and the spin.%nl%%{-bcfg::line}%"
+		set {_v} to bcPe("hitSlashCd", 0.4)
+		set {_b} to "%{_b}%%nl%ʜɪᴛ ꜱʟᴀꜱʜ ᴄᴏᴏʟᴅᴏᴡɴ (ꜱ):  %{_v}%"
+		set {_v} to bcfgOnOff(bcPeOn("hitSlashPlayersOnly"))
+		set {_b} to "%{_b}%%nl%ʜɪᴛ ꜱʟᴀꜱʜ ᴏɴ ᴘʟᴀʏᴇʀꜱ ᴏɴʟʏ:  %{_v}%"
+		set {_v} to bcfgOnOff(bcPeOn("reachEnabled"))
+		set {_b} to "%{_b}%%nl%ᴄᴏᴍʙᴏ ʀᴇᴀᴄʜ ᴏɴ:  %{_v}%"
+		set {_v} to bcPe("reachBase", 3)
+		set {_b} to "%{_b}%%nl%ʙᴀꜱᴇ ʀᴇᴀᴄʜ:  %{_v}%"
+		set {_v} to bcPe("reachStep", 0.25)
+		set {_b} to "%{_b}%%nl%ʀᴇᴀᴄʜ ᴘᴇʀ ʜɪᴛ:  %{_v}%"
+		set {_v} to bcPe("reachMax", 5)
+		set {_b} to "%{_b}%%nl%ᴍᴀx ʀᴇᴀᴄʜ:  %{_v}%"
+		set {_v} to bcPe("comboWindow", 40)
+		set {_b} to "%{_b}%%nl%ᴄᴏᴍʙᴏ ᴡɪɴᴅᴏᴡ (ᴛɪᴄᴋꜱ):  %{_v}%"
+		set {_v} to bcPe("dashSpeed", 1.25)
+		set {_b} to "%{_b}%%nl%ᴅᴀꜱʜ ꜱᴘᴇᴇᴅ:  %{_v}%"
+		set {_v} to bcPe("dashesForSpin", 3)
+		set {_b} to "%{_b}%%nl%ᴅᴀꜱʜᴇꜱ ꜰᴏʀ ᴀ ꜱᴘɪɴ:  %{_v}%"
+		set {_v} to bcPe("spinSpeed", 2)
+		set {_b} to "%{_b}%%nl%ꜱᴘɪɴ ꜱᴘᴇᴇᴅ:  %{_v}%"
+		open multi action dialog to {_p}:
+			title: bcTitle("ꜱʟᴀꜱʜᴇꜱ")
+			columns: 2
+			body:
+				add plain message body:
+					contents: {_b}
+			inputs:
+				add number range input:
+					key: "pe_hitSlashCd"
+					label: "ʜɪᴛ ꜱʟᴀꜱʜ ᴄᴏᴏʟᴅᴏᴡɴ (ꜱ)"
+					width: 260
+					start: 0
+					end: 5
+					step: 0.1
+					initial: bcfgClamp(bcPe("hitSlashCd", 0.4), 0, 5, 0.1)
+				add boolean input:
+					key: "pe_hitSlashPlayersOnly"
+					label: "ʜɪᴛ ꜱʟᴀꜱʜ ᴏɴ ᴘʟᴀʏᴇʀꜱ ᴏɴʟʏ"
+					initial: bcPeOn("hitSlashPlayersOnly")
+				add boolean input:
+					key: "pe_reachEnabled"
+					label: "ᴄᴏᴍʙᴏ ʀᴇᴀᴄʜ ᴏɴ"
+					initial: bcPeOn("reachEnabled")
+				add number range input:
+					key: "pe_reachBase"
+					label: "ʙᴀꜱᴇ ʀᴇᴀᴄʜ"
+					width: 260
+					start: 3
+					end: 6
+					step: 0.25
+					initial: bcfgClamp(bcPe("reachBase", 3), 3, 6, 0.25)
+				add number range input:
+					key: "pe_reachStep"
+					label: "ʀᴇᴀᴄʜ ᴘᴇʀ ʜɪᴛ"
+					width: 260
+					start: 0
+					end: 1
+					step: 0.05
+					initial: bcfgClamp(bcPe("reachStep", 0.25), 0, 1, 0.05)
+				add number range input:
+					key: "pe_reachMax"
+					label: "ᴍᴀx ʀᴇᴀᴄʜ"
+					width: 260
+					start: 3
+					end: 8
+					step: 0.25
+					initial: bcfgClamp(bcPe("reachMax", 5), 3, 8, 0.25)
+				add number range input:
+					key: "pe_comboWindow"
+					label: "ᴄᴏᴍʙᴏ ᴡɪɴᴅᴏᴡ (ᴛɪᴄᴋꜱ)"
+					width: 260
+					start: 10
+					end: 100
+					step: 5
+					initial: bcfgClamp(bcPe("comboWindow", 40), 10, 100, 5)
+				add number range input:
+					key: "pe_dashSpeed"
+					label: "ᴅᴀꜱʜ ꜱᴘᴇᴇᴅ"
+					width: 260
+					start: 0.5
+					end: 3
+					step: 0.25
+					initial: bcfgClamp(bcPe("dashSpeed", 1.25), 0.5, 3, 0.25)
+				add number range input:
+					key: "pe_dashesForSpin"
+					label: "ᴅᴀꜱʜᴇꜱ ꜰᴏʀ ᴀ ꜱᴘɪɴ"
+					width: 260
+					start: 1
+					end: 6
+					step: 1
+					initial: bcfgClamp(bcPe("dashesForSpin", 3), 1, 6, 1)
+				add number range input:
+					key: "pe_spinSpeed"
+					label: "ꜱᴘɪɴ ꜱᴘᴇᴇᴅ"
+					width: 260
+					start: 0.5
+					end: 4
+					step: 0.25
+					initial: bcfgClamp(bcPe("spinSpeed", 2), 0.5, 4, 0.25)
+			actions:
+				add dynamic action button:
+					label: "ꜱᴀᴠᴇ"
+					tooltip: "ᴀᴘᴘʟʏ ᴇᴠᴇʀʏ ꜱʟɪᴅᴇʀ ᴀʙᴏᴠᴇ"
+					id: "bliss:pe_save"
+					additions: nbt from "{sec:""slashes""}"
+				add dynamic action button:
+					label: "ʙᴀᴄᴋ"
+					id: "bliss:pe_hub"
+		stop
+	if {_sec} is "world":
+		set {_b} to "ᴡᴏʀʟᴅ ᴄᴜᴛᴛɪɴɢ ꜱʟᴀꜱʜ%nl%The rainbow slash that carves the ground.%nl%%{-bcfg::line}%"
+		set {_v} to bcPe("longDamage", 3.5)
+		set {_b} to "%{_b}%%nl%ᴅᴀᴍᴀɢᴇ (ʜᴘ):  %{_v}%"
+		set {_v} to bcPe("longRadius", 7)
+		set {_b} to "%{_b}%%nl%ʀᴀᴅɪᴜꜱ (ʙʟᴏᴄᴋꜱ):  %{_v}%"
+		set {_v} to bcPe("longDblWindow", 12)
+		set {_b} to "%{_b}%%nl%ᴅᴏᴜʙʟᴇ ᴛᴀᴘ ᴡɪɴᴅᴏᴡ (ᴛɪᴄᴋꜱ):  %{_v}%"
+		set {_v} to bcPe("longCd", 0)
+		set {_b} to "%{_b}%%nl%ᴄᴏᴏʟᴅᴏᴡɴ (ꜱ):  %{_v}%"
+		set {_v} to bcfgOnOff(bcPeOn("carve"))
+		set {_b} to "%{_b}%%nl%ᴄᴀʀᴠᴇ ᴛʜᴇ ɢʀᴏᴜɴᴅ:  %{_v}%"
+		set {_v} to bcPe("carvelen", 6)
+		set {_b} to "%{_b}%%nl%ᴄᴀʀᴠᴇ ʟᴇɴɢᴛʜ (ʙʟᴏᴄᴋꜱ):  %{_v}%"
+		set {_v} to bcPe("regen", 200)
+		set {_b} to "%{_b}%%nl%ʙʟᴏᴄᴋꜱ ʀᴇɢʀᴏᴡ (ᴛɪᴄᴋꜱ):  %{_v}%"
+		open multi action dialog to {_p}:
+			title: bcTitle("ᴡᴏʀʟᴅ ᴄᴜᴛᴛɪɴɢ ꜱʟᴀꜱʜ")
+			columns: 2
+			body:
+				add plain message body:
+					contents: {_b}
+			inputs:
+				add number range input:
+					key: "pe_longDamage"
+					label: "ᴅᴀᴍᴀɢᴇ (ʜᴘ)"
+					width: 260
+					start: 0
+					end: 20
+					step: 0.5
+					initial: bcfgClamp(bcPe("longDamage", 3.5), 0, 20, 0.5)
+				add number range input:
+					key: "pe_longRadius"
+					label: "ʀᴀᴅɪᴜꜱ (ʙʟᴏᴄᴋꜱ)"
+					width: 260
+					start: 2
+					end: 20
+					step: 1
+					initial: bcfgClamp(bcPe("longRadius", 7), 2, 20, 1)
+				add number range input:
+					key: "pe_longDblWindow"
+					label: "ᴅᴏᴜʙʟᴇ ᴛᴀᴘ ᴡɪɴᴅᴏᴡ (ᴛɪᴄᴋꜱ)"
+					width: 260
+					start: 4
+					end: 40
+					step: 1
+					initial: bcfgClamp(bcPe("longDblWindow", 12), 4, 40, 1)
+				add number range input:
+					key: "pe_longCd"
+					label: "ᴄᴏᴏʟᴅᴏᴡɴ (ꜱ)"
+					width: 260
+					start: 0
+					end: 60
+					step: 1
+					initial: bcfgClamp(bcPe("longCd", 0), 0, 60, 1)
+				add boolean input:
+					key: "pe_carve"
+					label: "ᴄᴀʀᴠᴇ ᴛʜᴇ ɢʀᴏᴜɴᴅ"
+					initial: bcPeOn("carve")
+				add number range input:
+					key: "pe_carvelen"
+					label: "ᴄᴀʀᴠᴇ ʟᴇɴɢᴛʜ (ʙʟᴏᴄᴋꜱ)"
+					width: 260
+					start: 0
+					end: 16
+					step: 1
+					initial: bcfgClamp(bcPe("carvelen", 6), 0, 16, 1)
+				add number range input:
+					key: "pe_regen"
+					label: "ʙʟᴏᴄᴋꜱ ʀᴇɢʀᴏᴡ (ᴛɪᴄᴋꜱ)"
+					width: 260
+					start: 0
+					end: 600
+					step: 20
+					initial: bcfgClamp(bcPe("regen", 200), 0, 600, 20)
+			actions:
+				add dynamic action button:
+					label: "ꜱᴀᴠᴇ"
+					tooltip: "ᴀᴘᴘʟʏ ᴇᴠᴇʀʏ ꜱʟɪᴅᴇʀ ᴀʙᴏᴠᴇ"
+					id: "bliss:pe_save"
+					additions: nbt from "{sec:""world""}"
+				add dynamic action button:
+					label: "ʙᴀᴄᴋ"
+					id: "bliss:pe_hub"
+		stop
+	if {_sec} is "parry":
+		set {_b} to "ᴘᴀʀʀʏ%nl%The normal and weak parry.%nl%%{-bcfg::line}%"
+		set {_v} to bcPe("parryItemCd", 15)
+		set {_b} to "%{_b}%%nl%ɪᴛᴇᴍ ᴄᴏᴏʟᴅᴏᴡɴ (ꜱ):  %{_v}%"
+		set {_v} to bcPe("parryWindow", 18)
+		set {_b} to "%{_b}%%nl%ᴘᴀʀʀʏ ᴡɪɴᴅᴏᴡ (ᴛɪᴄᴋꜱ):  %{_v}%"
+		set {_v} to bcPe("parryWeakMult", 0.5)
+		set {_b} to "%{_b}%%nl%ᴡᴇᴀᴋ ᴘᴀʀʀʏ ᴅᴀᴍᴀɢᴇ ᴛᴀᴋᴇɴ:  %{_v}%"
+		open multi action dialog to {_p}:
+			title: bcTitle("ᴘᴀʀʀʏ")
+			columns: 2
+			body:
+				add plain message body:
+					contents: {_b}
+			inputs:
+				add number range input:
+					key: "pe_parryItemCd"
+					label: "ɪᴛᴇᴍ ᴄᴏᴏʟᴅᴏᴡɴ (ꜱ)"
+					width: 260
+					start: 0
+					end: 120
+					step: 5
+					initial: bcfgClamp(bcPe("parryItemCd", 15), 0, 120, 5)
+				add number range input:
+					key: "pe_parryWindow"
+					label: "ᴘᴀʀʀʏ ᴡɪɴᴅᴏᴡ (ᴛɪᴄᴋꜱ)"
+					width: 260
+					start: 4
+					end: 40
+					step: 1
+					initial: bcfgClamp(bcPe("parryWindow", 18), 4, 40, 1)
+				add number range input:
+					key: "pe_parryWeakMult"
+					label: "ᴡᴇᴀᴋ ᴘᴀʀʀʏ ᴅᴀᴍᴀɢᴇ ᴛᴀᴋᴇɴ"
+					width: 260
+					start: 0
+					end: 1
+					step: 0.05
+					initial: bcfgClamp(bcPe("parryWeakMult", 0.5), 0, 1, 0.05)
+			actions:
+				add dynamic action button:
+					label: "ꜱᴀᴠᴇ"
+					tooltip: "ᴀᴘᴘʟʏ ᴇᴠᴇʀʏ ꜱʟɪᴅᴇʀ ᴀʙᴏᴠᴇ"
+					id: "bliss:pe_save"
+					additions: nbt from "{sec:""parry""}"
+				add dynamic action button:
+					label: "ʙᴀᴄᴋ"
+					id: "bliss:pe_hub"
+		stop
+	if {_sec} is "perfect":
+		set {_b} to "ᴘᴇʀꜰᴇᴄᴛ ᴘᴀʀʀʏ%nl%The perfect window and the riposte it unlocks.%nl%%{-bcfg::line}%"
+		set {_v} to bcPe("parryPerfect", 8)
+		set {_b} to "%{_b}%%nl%ᴘᴇʀꜰᴇᴄᴛ ᴡɪɴᴅᴏᴡ (ᴛɪᴄᴋꜱ):  %{_v}%"
+		set {_v} to bcPe("slashDamage", 6)
+		set {_b} to "%{_b}%%nl%ʀɪᴘᴏꜱᴛᴇ ᴅᴀᴍᴀɢᴇ (ʜᴘ):  %{_v}%"
+		set {_v} to bcPe("slashRange", 16)
+		set {_b} to "%{_b}%%nl%ʀɪᴘᴏꜱᴛᴇ ʀᴀɴɢᴇ (ʙʟᴏᴄᴋꜱ):  %{_v}%"
+		set {_v} to bcPe("riposteTicks", 40)
+		set {_b} to "%{_b}%%nl%ʀɪᴘᴏꜱᴛᴇ ʀᴇᴀᴅʏ ꜰᴏʀ (ᴛɪᴄᴋꜱ):  %{_v}%"
+		set {_v} to bcPe("riposteLaunch", 1.6)
+		set {_b} to "%{_b}%%nl%ʀɪᴘᴏꜱᴛᴇ ʟᴀᴜɴᴄʜ:  %{_v}%"
+		open multi action dialog to {_p}:
+			title: bcTitle("ᴘᴇʀꜰᴇᴄᴛ ᴘᴀʀʀʏ")
+			columns: 2
+			body:
+				add plain message body:
+					contents: {_b}
+			inputs:
+				add number range input:
+					key: "pe_parryPerfect"
+					label: "ᴘᴇʀꜰᴇᴄᴛ ᴡɪɴᴅᴏᴡ (ᴛɪᴄᴋꜱ)"
+					width: 260
+					start: 2
+					end: 20
+					step: 1
+					initial: bcfgClamp(bcPe("parryPerfect", 8), 2, 20, 1)
+				add number range input:
+					key: "pe_slashDamage"
+					label: "ʀɪᴘᴏꜱᴛᴇ ᴅᴀᴍᴀɢᴇ (ʜᴘ)"
+					width: 260
+					start: 0
+					end: 20
+					step: 0.5
+					initial: bcfgClamp(bcPe("slashDamage", 6), 0, 20, 0.5)
+				add number range input:
+					key: "pe_slashRange"
+					label: "ʀɪᴘᴏꜱᴛᴇ ʀᴀɴɢᴇ (ʙʟᴏᴄᴋꜱ)"
+					width: 260
+					start: 2
+					end: 32
+					step: 1
+					initial: bcfgClamp(bcPe("slashRange", 16), 2, 32, 1)
+				add number range input:
+					key: "pe_riposteTicks"
+					label: "ʀɪᴘᴏꜱᴛᴇ ʀᴇᴀᴅʏ ꜰᴏʀ (ᴛɪᴄᴋꜱ)"
+					width: 260
+					start: 0
+					end: 100
+					step: 5
+					initial: bcfgClamp(bcPe("riposteTicks", 40), 0, 100, 5)
+				add number range input:
+					key: "pe_riposteLaunch"
+					label: "ʀɪᴘᴏꜱᴛᴇ ʟᴀᴜɴᴄʜ"
+					width: 260
+					start: 0
+					end: 4
+					step: 0.1
+					initial: bcfgClamp(bcPe("riposteLaunch", 1.6), 0, 4, 0.1)
+			actions:
+				add dynamic action button:
+					label: "ꜱᴀᴠᴇ"
+					tooltip: "ᴀᴘᴘʟʏ ᴇᴠᴇʀʏ ꜱʟɪᴅᴇʀ ᴀʙᴏᴠᴇ"
+					id: "bliss:pe_save"
+					additions: nbt from "{sec:""perfect""}"
+				add dynamic action button:
+					label: "ʙᴀᴄᴋ"
+					id: "bliss:pe_hub"
+		stop
+
+function bcPeNum(n: nbtcompound, key: text, lo: number, hi: number, step: number):
+	set {_v} to float tag "pe_%{_key}%" of {_n}
+	if {_v} is set:
+		set {bcfg::prismaticedge::%{_key}%} to bcfgClamp({_v}, {_lo}, {_hi}, {_step})
+
+function bcPeBool(n: nbtcompound, key: text):
+	set {_b} to boolean tag "pe_%{_key}%" of {_n}
+	if {_b} is set:
+		set {bcfg::prismaticedge::%{_key}%} to {_b}
+
+on custom click:
+	set {_k} to "%event-namespacedkey%"
+	set {_p} to player
+	if {_p} is not set:
+		stop
+	if {_p} is not op:
+		stop
+	if {_k} does not start with "bliss:cfg":
+		if {_k} does not start with "bliss:pe_":
+			stop
+	play sound "ui.button.click" with volume 0.35 and pitch 1.2 to {_p}
+	set {_n} to event-nbt
+	if {_k} is "bliss:cfg_home":
+		bcHome({_p})
+	else if {_k} is "bliss:cfg_resetgems":
+		loop {-bcfg::gems::*}:
+			set {_g} to loop-value
+			delete {bliss::cfg::gemoff::%{_g}%}
+			loop {-bcfg::abils::%{_g}%::*}:
+				delete {bliss::cfg::off::%loop-value-2%}
+				delete {bliss::cfg::cd::%loop-value-2%}
+		bcfgMsg({_p}, "Every gem was reset to default.", "warn")
+		bcPage({_p}, "gems")
+	else if {_k} is "bliss:cfg_page":
+		bcPage({_p}, string tag "page" of {_n} ? "gems")
+	else if {_k} is "bliss:cfg_sub":
+		bcSub({_p}, string tag "sub" of {_n} ? "normalgems")
+	else if {_k} is "bliss:cfg_cmd":
+		set {_c} to string tag "cmd" of {_n}
+		if {_c} is set:
+			make {_p} execute command {_c}
+	else if {_k} is "bliss:pe_save":
+		bcPeNum({_n}, "manaPerHit", 0, 5, 0.25)
+		bcPeNum({_n}, "dashCharge", 0, 2, 0.05)
+		bcPeNum({_n}, "spinCharge", 0, 3, 0.25)
+		bcPeNum({_n}, "decayTicks", 0, 200, 10)
+		bcPeNum({_n}, "parryCost", 0, 9, 1)
+		bcPeNum({_n}, "dashCost", 0, 9, 1)
+		bcPeNum({_n}, "spinCost", 0, 9, 1)
+		bcPeBool({_n}, "hudBar")
+		bcPeBool({_n}, "hudCrosshair")
+		bcPeBool({_n}, "hudDisplays")
+		bcPeNum({_n}, "hitSlashCd", 0, 5, 0.1)
+		bcPeBool({_n}, "hitSlashPlayersOnly")
+		bcPeBool({_n}, "reachEnabled")
+		bcPeNum({_n}, "reachBase", 3, 6, 0.25)
+		bcPeNum({_n}, "reachStep", 0, 1, 0.05)
+		bcPeNum({_n}, "reachMax", 3, 8, 0.25)
+		bcPeNum({_n}, "comboWindow", 10, 100, 5)
+		bcPeNum({_n}, "dashSpeed", 0.5, 3, 0.25)
+		bcPeNum({_n}, "dashesForSpin", 1, 6, 1)
+		bcPeNum({_n}, "spinSpeed", 0.5, 4, 0.25)
+		bcPeNum({_n}, "longDamage", 0, 20, 0.5)
+		bcPeNum({_n}, "longRadius", 2, 20, 1)
+		bcPeNum({_n}, "longDblWindow", 4, 40, 1)
+		bcPeNum({_n}, "longCd", 0, 60, 1)
+		bcPeBool({_n}, "carve")
+		bcPeNum({_n}, "carvelen", 0, 16, 1)
+		bcPeNum({_n}, "regen", 0, 600, 20)
+		bcPeNum({_n}, "parryItemCd", 0, 120, 5)
+		bcPeNum({_n}, "parryWindow", 4, 40, 1)
+		bcPeNum({_n}, "parryWeakMult", 0, 1, 0.05)
+		bcPeNum({_n}, "parryPerfect", 2, 20, 1)
+		bcPeNum({_n}, "slashDamage", 0, 20, 0.5)
+		bcPeNum({_n}, "slashRange", 2, 32, 1)
+		bcPeNum({_n}, "riposteTicks", 0, 100, 5)
+		bcPeNum({_n}, "riposteLaunch", 0, 4, 0.1)
+		bcfgMsg({_p}, "Saved Prismatic Edge settings.")
+		bcPeSection({_p}, string tag "sec" of {_n} ? "mana")
+	else if {_k} is "bliss:pe_sec":
+		bcPeSection({_p}, string tag "sec" of {_n} ? "mana")
+	else if {_k} is "bliss:pe_hub":
+		bcBladeDialog({_p})
+	else if {_k} is "bliss:pe_default":
+		delete {bcfg::prismaticedge::*}
+		PEdgeCfgDefaults()
+		bcfgMsg({_p}, "Prismatic Edge was put back to default.", "warn")
+		bcBladeDialog({_p})
+
+command /blissguide:
+	aliases: /bguide, /adminguide
+	permission: op
+	permission message: &cOnly operators can use this.
+	trigger:
+		bguideHome(player)
+
+function bguideSecs() :: texts:
+	return "setup", "config", "prog", "villager", "dragon", "assessment", "items", "mythic", "gold", "dream", "vows", "itemtag", "trouble" and "faq"
+
+function bguideName(id: text) :: text:
+	if {_id} is "setup":
+		return "ꜰɪʀꜱᴛ ꜱᴇᴛᴜᴘ"
+	if {_id} is "config":
+		return "ᴄᴏɴꜰɪɢ"
+	if {_id} is "prog":
+		return "ᴘʀᴏɢʀᴇꜱꜱɪᴏɴ"
+	if {_id} is "villager":
+		return "ᴠɪʟʟᴀɢᴇʀ ᴇᴠᴇɴᴛ"
+	if {_id} is "dragon":
+		return "ᴅʀᴀɢᴏɴ ɢᴀᴍᴇꜱ"
+	if {_id} is "assessment":
+		return "ᴛʜᴇ ᴀꜱꜱᴇꜱꜱᴍᴇɴᴛ"
+	if {_id} is "items":
+		return "ɪᴛᴇᴍꜱ ᴀɴᴅ ᴘʟᴀʏᴇʀꜱ"
+	if {_id} is "mythic":
+		return "ᴍʏᴛʜɪᴄ ɢᴇᴍꜱ"
+	if {_id} is "gold":
+		return "ɢᴏʟᴅ ɢᴇᴍ"
+	if {_id} is "dream":
+		return "ɢᴏʟᴅᴇɴ ᴅʀᴇᴀᴍ"
+	if {_id} is "vows":
+		return "ʙɪɴᴅɪɴɢ ᴠᴏᴡꜱ"
+	if {_id} is "itemtag":
+		return "ɪᴛᴇᴍ ᴛᴀɢ"
+	if {_id} is "trouble":
+		return "ᴛʀᴏᴜʙʟᴇꜱʜᴏᴏᴛɪɴɢ"
+	return "ꜰᴀQ"
+
+function bguideTip(id: text) :: text:
+	if {_id} is "setup":
+		return "What to turn on the first time the server starts."
+	if {_id} is "config":
+		return "Gem cooldowns, toggles and every server option."
+	if {_id} is "prog":
+		return "Phases 1 to 4, the portal and the chain."
+	if {_id} is "villager":
+		return "Lost Souls: the three soul villagers and their trades."
+	if {_id} is "dragon":
+		return "Starting, ending and reviving. Blood Moon."
+	if {_id} is "assessment":
+		return "Honored One, the compass and the control room."
+	if {_id} is "items":
+		return "Energy, tiers, watts and giving custom items."
+	if {_id} is "mythic":
+		return "Heretic, Auratus, Mega Mace and the Prismatic Edge."
+	if {_id} is "gold":
+		return "The gold gem's abilities and how to hand it out."
+	if {_id} is "dream":
+		return "The Golden Dream event."
+	if {_id} is "vows":
+		return "Binding Vow, Trading, Link and Hotbar vows."
+	if {_id} is "itemtag":
+		return "What the item tag does and what reads it."
+	if {_id} is "trouble":
+		return "When something is stuck, start here."
+	return "Short answers to the questions that come up most."
+
+function bguideBody(id: text) :: text:
+	if {_id} is "setup":
+		set {_t} to "Run these once, in this order, on a fresh server.|"
+		set {_t} to "%{_t}%|1. Worlds and spawn|   The control room world is made for you on load. Set its"
+		set {_t} to "%{_t}%|   spawn with /crspawn set while standing where you want it."
+		set {_t} to "%{_t}%|2. Progression|   Start the season on phase 1 with /blissdev prog 1."
+		set {_t} to "%{_t}%|3. Config|   Open /blissdev config (or /blissdev bmenu) and set the gem"
+		set {_t} to "%{_t}%|   cooldowns, the global percent and the server toggles."
+		set {_t} to "%{_t}%|4. Pedestal|   Stand where the pedestal goes and run /blissdev pedestal set,"
+		set {_t} to "%{_t}%|   then /blissdev pedestal activate when the season opens."
+		set {_t} to "%{_t}%|5. Recipes|   Hand out the custom recipes with /blissdev recipe upgrader,"
+		set {_t} to "%{_t}%|   trader, repair and restoration."
+		set {_t} to "%{_t}%|6. Check it|   Give yourself a gem from /blissdev bmenu gems and test one ability."
+		return {_t}
+	if {_id} is "config":
+		set {_t} to "Everything that changes numbers lives in one place.|"
+		set {_t} to "%{_t}%|Open it|   /blissdev config  or  /blissdev bmenu config"
+		set {_t} to "%{_t}%|Per ability|   Each gem page has an on/off switch and a cooldown"
+		set {_t} to "%{_t}%|   percent per ability. 100%% is normal, 50%% is half, 0%% is none."
+		set {_t} to "%{_t}%|Global cooldown|   One slider that multiplies every gem cooldown on top"
+		set {_t} to "%{_t}%|   of each ability's own percent. The dragon egg bonus is here too."
+		set {_t} to "%{_t}%|Server options|   The toggles from options.sk, sorted into general, gems,"
+		set {_t} to "%{_t}%|   fireballs, items and world. They apply the moment you press save."
+		set {_t} to "%{_t}%|Merged gems|   Energy source, whether they break at 0, default energy"
+		set {_t} to "%{_t}%|   and ability reach."
+		set {_t} to "%{_t}%|Reset everything puts every gem, vow and option back to"
+		set {_t} to "%{_t}%|   the defaults in the scripts. It asks first."
+		return {_t}
+	if {_id} is "prog":
+		set {_t} to "The season runs in phases. Each one unlocks content.|"
+		set {_t} to "%{_t}%|Set the phase|   /blissdev prog 1 … 4, or /blissdev prog reset"
+		set {_t} to "%{_t}%|Portal|   /blissdev progportal builds or opens the phase portal."
+		set {_t} to "%{_t}%|Chain|   /blissdev chain prog4 for the chain links, prog5 for the"
+		set {_t} to "%{_t}%|   particle trail. /blissdev chaincancel stops it."
+		set {_t} to "%{_t}%|   Phase 3 removes blood thorns and phase 4 removes the meteor"
+		set {_t} to "%{_t}%|   shower. Both are also toggles in the config."
+		return {_t}
+	if {_id} is "villager":
+		set {_t} to "Lost Souls is the progression 4 villager event.|"
+		set {_t} to "%{_t}%|Summon the souls|   /blissdev villagersoul gives you all three eggs, or name"
+		set {_t} to "%{_t}%|   one: DukeDennis, DarrenWatkins, KaiCenat. Place them where"
+		set {_t} to "%{_t}%|   you want them to stand."
+		set {_t} to "%{_t}%|Set the beacon|   Stand at the compass spot and run /blissdev lostsouls set."
+		set {_t} to "%{_t}%|Start it|   /blissdev lostsouls start. After the story ends the particle"
+		set {_t} to "%{_t}%|   beacon tracks each summoned soul live."
+		set {_t} to "%{_t}%|Trades used up|   /blissdev resetduke, resetdarren, resetkai clear that"
+		set {_t} to "%{_t}%|   soul's one-time trades and remove its trader."
+		set {_t} to "%{_t}%|   /blissdev lostsouls info prints the same thing in chat."
+		return {_t}
+	if {_id} is "dragon":
+		set {_t} to "A points event with a shrinking border.|"
+		set {_t} to "%{_t}%|Start|   /blissdev dragongames Start - everyone online joins, points"
+		set {_t} to "%{_t}%|   and hearts reset and the border closes to 1000."
+		set {_t} to "%{_t}%|End|   /blissdev dragongames End"
+		set {_t} to "%{_t}%|Revive|   /blissdev dragongames Revive <player> puts someone back in"
+		set {_t} to "%{_t}%|   at 5 hearts."
+		set {_t} to "%{_t}%|Worth|   /blissdev worth <player> [amount] reads or sets their worth."
+		set {_t} to "%{_t}%|Blood Moon|   /blissdev bloodmoonstart and bloodmoonend. Only while the"
+		set {_t} to "%{_t}%|   games are running. It forces night and spawns the wave."
+		set {_t} to "%{_t}%|Timers|   /blissdev glowing (5h), double-energy (2h), ended with"
+		set {_t} to "%{_t}%|   /blissdev glowing-end and /blissdev endtimer."
+		return {_t}
+	if {_id} is "assessment":
+		set {_t} to "The Honored One, the compass and the control room.|"
+		set {_t} to "%{_t}%|Pick the Honored One|   /sethonored [player], cleared with /delhonored."
+		set {_t} to "%{_t}%|   The menus also have /blissdev assessment honoredone."
+		set {_t} to "%{_t}%|Compass|   /blissdev assessment compass hands out the tracker. It"
+		set {_t} to "%{_t}%|   points at the Honored One and updates by itself."
+		set {_t} to "%{_t}%|Control room|   /blissdev assessment controlroom, then build, clear,"
+		set {_t} to "%{_t}%|   tp, spawn and anchor for the room itself."
+		set {_t} to "%{_t}%|   Inside, the panels cover abilities, armor, enchants,"
+		set {_t} to "%{_t}%|   potions, border, dimension, sky and juggernaut."
+		set {_t} to "%{_t}%|Spawn point|   /crspawn set where you stand."
+		set {_t} to "%{_t}%|Loss screen|   /holoss shows or tests the loss sequence."
+		set {_t} to "%{_t}%|   Bans and percents set in the room apply to every player at once."
+		return {_t}
+	if {_id} is "items":
+		set {_t} to "Energy, tiers and handing out the custom gear.|"
+		set {_t} to "%{_t}%|Energy|   /blissdev set-energy <player> <n>, addenergy <player> <n>"
+		set {_t} to "%{_t}%|Tier|   /blissdev set-tier <player> <n>"
+		set {_t} to "%{_t}%|Watts|   /blissdev watts <player> <n>"
+		set {_t} to "%{_t}%|Items|   /blissdev megamace, prismaticblade, giveobsidian,"
+		set {_t} to "%{_t}%|   restoraionitems. The /blissdev bmenu mythics page gives the same"
+		set {_t} to "%{_t}%|   things by clicking, plus both armour sets."
+		set {_t} to "%{_t}%|Recipes|   /blissdev recipe upgrader | trader | repair | restoration"
+		set {_t} to "%{_t}%|Pedestal|   /blissdev pedestal set | activate | deactivate"
+		set {_t} to "%{_t}%|Players|   /blissdev bmenu players shows everyone's gem, tier, energy and"
+		set {_t} to "%{_t}%|   health. Left click to teleport, right click to open their inventory."
+		set {_t} to "%{_t}%|Cooldowns|   /cd clears your own. /blissdev bmenu reset all cooldowns"
+		set {_t} to "%{_t}%|   clears everyone online."
+		return {_t}
+	if {_id} is "mythic":
+		set {_t} to "The one-of-a-kind gems and weapons.|"
+		set {_t} to "%{_t}%|Give them|   /blissdev bmenu mythics. Click any item to get it."
+		set {_t} to "%{_t}%|   Heretic, Auratus, Gold, Awakened Gold, the Binding Vow"
+		set {_t} to "%{_t}%|   and the Prismatic Edge are all on that page."
+		set {_t} to "%{_t}%|Prismatic Edge|   /pedge give [player]."
+		set {_t} to "%{_t}%|   /pedge charge <n>, /pedge cd and /pedge clear are for testing."
+		set {_t} to "%{_t}%|Mega Mace|   /blissdev megamace - smash, mega smash and mega leap."
+		set {_t} to "%{_t}%|Cancel|   /blissdev mythiccancel stops a mythic animation that is"
+		set {_t} to "%{_t}%|   still running."
+		return {_t}
+	if {_id} is "gold":
+		set {_t} to "The gold gem and its awakened form.|"
+		set {_t} to "%{_t}%|Abilities|   Rayler, Triple Beam, Snap / Golden Drill, Gilded Wrath,"
+		set {_t} to "%{_t}%|   Prophet's Ladder and Mark of the Beast."
+		set {_t} to "%{_t}%|Tune them|   /blissdev config gems gold. Each one has its own"
+		set {_t} to "%{_t}%|   on/off switch and cooldown percent."
+		set {_t} to "%{_t}%|Two options|   Gold: effects from inventory reads the gem from the"
+		set {_t} to "%{_t}%|   whole inventory and can lag with a lot of gold gems."
+		set {_t} to "%{_t}%|   Gold: lock victim gem lets harvesting work without /victim."
+		set {_t} to "%{_t}%|Give it|   /blissdev bmenu mythics gold, or the awakened one next to it."
+		return {_t}
+	if {_id} is "dream":
+		set {_t} to "The Golden Dream event.|"
+		set {_t} to "%{_t}%|   This section has not been filled in yet."
+		set {_t} to "%{_t}%|   Open this script and write what the event does"
+		set {_t} to "%{_t}%|   into the dream part of bguideBody."
+		return {_t}
+	if {_id} is "vows":
+		set {_t} to "Four different vows. They are not the same thing.|"
+		set {_t} to "%{_t}%|Binding Vow (fireball)|   /blissdev bindingvows opens the settings:"
+		set {_t} to "%{_t}%|   on/off, cooldown in seconds, charge speed, damage and"
+		set {_t} to "%{_t}%|   explosion power, plus give and take for one player."
+		set {_t} to "%{_t}%|   Left click charges, left click again fires. Standing on"
+		set {_t} to "%{_t}%|   netherrack, magma, lava or fire charges twice as fast."
+		set {_t} to "%{_t}%|Trading, Link, Hotbar|   /blissdev vows is the settings menu for these three."
+		set {_t} to "%{_t}%|   Give them with /blissdev bvtrade, bvlink, bvhotbar"
+		set {_t} to "%{_t}%|   <player> [amount]."
+		set {_t} to "%{_t}%|Check and clear|   /blissdev bvstatus [player] and /blissdev bvreset <player>"
+		set {_t} to "%{_t}%|   The announce trading vows toggle broadcasts every trade."
+		return {_t}
+	if {_id} is "itemtag":
+		set {_t} to "A tag written onto an item so the scripts can recognise it.|"
+		set {_t} to "%{_t}%|What uses it|   Strength's Bounty Hunter can track a bounty by item tag"
+		set {_t} to "%{_t}%|   instead of by head. That is the Strength: item-tag bounty"
+		set {_t} to "%{_t}%|   toggle in the config under gems."
+		set {_t} to "%{_t}%|Why it matters|   Tagged items keep working after a rename or a repair,"
+		set {_t} to "%{_t}%|   where a name check would not."
+		set {_t} to "%{_t}%|   If a custom item stops being recognised, it has probably"
+		set {_t} to "%{_t}%|   lost its tag - give a fresh one from /blissdev bmenu."
+		return {_t}
+	if {_id} is "trouble":
+		set {_t} to "First thing to try when something is stuck.|"
+		set {_t} to "%{_t}%|An ability does nothing|   Check it is not switched off, and not at 0%%, in"
+		set {_t} to "%{_t}%|   /blissdev config. A whole gem can be disabled too."
+		set {_t} to "%{_t}%|Stuck on cooldown|   /cd for yourself, /blissdev bmenu reset all cooldowns for"
+		set {_t} to "%{_t}%|   everyone. The Prismatic Edge has its own /pedge cd."
+		set {_t} to "%{_t}%|Floating particles left behind|   /pedge clear removes every Prismatic Edge display."
+		set {_t} to "%{_t}%|A mythic animation is stuck|   /blissdev mythiccancel, or /blissdev chaincancel"
+		set {_t} to "%{_t}%|   for the chain."
+		set {_t} to "%{_t}%|An event will not start|   Dragon Games has to be running before Blood Moon."
+		set {_t} to "%{_t}%|   Only one timer can run at a time."
+		set {_t} to "%{_t}%|Someone kept extra reach|   Reach resets on join. Ask them to relog."
+		set {_t} to "%{_t}%|Last resort|   Reset everything in the config, then set your numbers again."
+		return {_t}
+	set {_t} to "The questions that come up the most.|"
+	set {_t} to "%{_t}%|? Can a player hold two gems|   Only if Hold multiple gems is on in the config."
+	set {_t} to "%{_t}%|? Do merged gems use their own energy|   By default they use the player's. It is a toggle,"
+	set {_t} to "%{_t}%|   along with whether they break at 0 energy."
+	set {_t} to "%{_t}%|? What does the dragon egg do|   Holding it halves cooldowns, if the bonus is on."
+	set {_t} to "%{_t}%|? Does 0%% mean no cooldown or no ability|   No cooldown. Switch the ability off to remove it."
+	set {_t} to "%{_t}%|? Do fireballs break terrain|   Only with Fireballs break blocks on."
+	set {_t} to "%{_t}%|? Who can use these menus|   Operators only. Everything here is op-gated."
+	set {_t} to "%{_t}%|? Where do settings live|   In {bliss::cfg::...} variables, so they survive a"
+	set {_t} to "%{_t}%|   restart. The scripts hold the defaults."
+	return {_t}
+
+function bguideCmds(id: text) :: texts:
+	if {_id} is "config":
+		return "blissdev config;;ᴏᴘᴇɴ ᴄᴏɴꜰɪɢ"
+	if {_id} is "assessment":
+		return "blissdev assessment honoredone;;ʜᴏɴᴏʀᴇᴅ ᴏɴᴇ" and "blissdev assessment compass;;ᴄᴏᴍᴘᴀꜱꜱ"
+	if {_id} is "vows":
+		return "blissdev bindingvows;;🔥 ʙɪɴᴅɪɴɢ ᴠᴏᴡ" and "blissdev vows;;ᴏᴛʜᴇʀ ᴠᴏᴡꜱ"
+	if {_id} is "items":
+		return "cd;;ʀᴇꜱᴇᴛ ᴍʏ ᴄᴅꜱ"
+	if {_id} is "trouble":
+		return "cd;;ʀᴇꜱᴇᴛ ᴍʏ ᴄᴅꜱ" and "pedge clear;;ᴄʟᴇᴀʀ ᴇᴅɢᴇ ꜰx"
+	if {_id} is "villager":
+		return "blissdev lostsouls info;;ʟᴏꜱᴛ ꜱᴏᴜʟꜱ ɪɴꜰᴏ"
+
+function bguideHome(p: player):
+	set {_b} to "ʙʟɪꜱꜱ ᴀᴅᴍɪɴ ɢᴜɪᴅᴇ%nl%ꜱᴇᴛᴛɪɴɢ ᴛʜᴇ ꜱᴇʀᴠᴇʀ ᴜᴘ, ʀᴜɴɴɪɴɢ ᴇᴠᴇʀʏ ᴇᴠᴇɴᴛ,%nl%ᴀɴᴅ ᴇᴠᴇʀʏ ᴀᴅᴍɪɴ ᴄᴏᴍᴍᴀɴᴅ.%nl%%{-bcfg::line}%%nl%ᴘɪᴄᴋ ᴀ ꜱᴇᴄᴛɪᴏɴ."
+	open multi action dialog to {_p}:
+		title: bhubTitle("ᴀᴅᴍɪɴ ɢᴜɪᴅᴇ")
+		columns: 3
+		body:
+			add plain message body:
+				contents: {_b}
+		actions:
+			loop bguideSecs():
+				set {_s} to loop-value
+				add dynamic action button:
+					label: bguideName({_s})
+					tooltip: "%bguideName({_s})%%nl%%{-bcfg::line}%%nl%%bguideTip({_s})%%nl%%nl%ᴄʟɪᴄᴋ ᴛᴏ ʀᴇᴀᴅ"
+					id: "blissdev:guide_sec"
+					additions: nbt from "{sec:""%{_s}%""}"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ ᴛᴏ ᴍᴇɴᴜ"
+				tooltip: "ɢᴏ ʙᴀᴄᴋ ᴛᴏ /ʙᴍᴇɴᴜ"
+				id: "blissdev:hub_tab"
+				additions: nbt from "{tab:""home""}"
+
+function bguideSection(p: player, id: text):
+	set {_lines::*} to bguideBody({_id}) split at "|"
+	set {_b} to "%bguideName({_id})%%nl%%{-bcfg::line}%"
+	loop {_lines::*}:
+		set {_b} to "%{_b}%%nl%%loop-value%"
+	open multi action dialog to {_p}:
+		title: bhubTitle(uncoloured bguideName({_id}))
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		actions:
+			loop bguideCmds({_id}):
+				set {_c::*} to loop-value split at ";;"
+				add dynamic action button:
+					label: {_c::2}
+					tooltip: "ʀᴜɴꜱ /%{_c::1}%"
+					id: "blissdev:guide_cmd"
+					additions: nbt from "{cmd:""%{_c::1}%""}"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				tooltip: "ʙᴀᴄᴋ ᴛᴏ ᴛʜᴇ ꜱᴇᴄᴛɪᴏɴ ʟɪꜱᴛ"
+				id: "blissdev:guide_home"
+
+on custom click:
+	set {_k} to "%event-namespacedkey%"
+	set {_p} to player
+	if {_p} is not set:
+		stop
+	if {_p} is not op:
+		stop
+	if {_k} is "blissdev:guide_home":
+		play sound "ui.button.click" with volume 0.35 and pitch 1.2 to {_p}
+		bguideHome({_p})
+	else if {_k} is "blissdev:guide_sec":
+		play sound "ui.button.click" with volume 0.35 and pitch 1.2 to {_p}
+		set {_s} to string tag "sec" of event-nbt
+		if bguideSecs() does not contain {_s}:
+			bguideHome({_p})
+			stop
+		bguideSection({_p}, {_s})
+	else if {_k} is "blissdev:guide_cmd":
+		play sound "ui.button.click" with volume 0.35 and pitch 1.2 to {_p}
+		set {_c} to string tag "cmd" of event-nbt
+		if {_c} is set:
+			make {_p} execute command {_c}
+
+
+function bqolNum(k: text, def: number) :: number:
+	set {_v} to {bliss::cfg::qol::%{_k}%}
+	if {_v} is a number:
+		return {_v}
+	return {_def}
+
+function bqolBool(k: text, def: boolean) :: boolean:
+	if {bliss::cfg::qol::%{_k}%} is true:
+		return true
+	if {bliss::cfg::qol::%{_k}%} is false:
+		return false
+	return {_def}
+
+function bqolDialog(p: player, which: text):
+	set {_h} to bcSubName({_which})
+	set {_b} to "%{_h}%%nl%%bcSubDesc({_which})%%nl%%{-bcfg::line}%"
+	set {_back} to bcCatOf({_which})
+	if {_which} is "heretic":
+		set {_b} to "%{_b}%%nl%ɴᴏ ʜᴇʀᴇᴛɪᴄ ꜱᴇᴛᴛɪɴɢꜱ ᴀʀᴇ ᴡɪʀᴇᴅ ᴜᴘ ʏᴇᴛ."
+		open multi action dialog to {_p}:
+			title: bcTitle("ʜᴇʀᴇᴛɪᴄ ɢᴇᴍ")
+			columns: 2
+			body:
+				add plain message body:
+					contents: {_b}
+			actions:
+				add dynamic action button:
+					label: "ɢɪᴠᴇ ʜᴇʀᴇᴛɪᴄ"
+					tooltip: "ɢɪᴠᴇꜱ ʏᴏᴜ ᴛʜᴇ ʜᴇʀᴇᴛɪᴄ ɢᴇᴍ"
+					id: "bliss:qol_give"
+					additions: nbt from "{item:""heretic""}"
+				add dynamic action button:
+					label: "ʙᴀᴄᴋ"
+					id: "bliss:cfg_page"
+					additions: nbt from "{page:""%{_back}%""}"
+		stop
+	if {_which} is "restock":
+		set {_on} to bqolBool("restock", false)
+		set {_b} to "%{_b}%%nl%ꜱᴛᴀᴛᴜꜱ  %bcfgOnOff({_on})%"
+		open multi action dialog to {_p}:
+			title: bcTitle("ɪɴꜰɪɴɪᴛᴇ ʀᴇꜱᴛᴏᴄᴋ")
+			columns: 2
+			body:
+				add plain message body:
+					contents: {_b}
+			inputs:
+				add boolean input:
+					key: "q_restock"
+					label: "ᴠɪʟʟᴀɢᴇʀꜱ ɴᴇᴠᴇʀ ʀᴜɴ ᴏᴜᴛ"
+					initial: {_on}
+			actions:
+				add dynamic action button:
+					label: "ꜱᴀᴠᴇ"
+					id: "bliss:qol_save"
+					additions: nbt from "{which:""restock""}"
+				add dynamic action button:
+					label: "ʙᴀᴄᴋ"
+					id: "bliss:cfg_page"
+					additions: nbt from "{page:""%{_back}%""}"
+		stop
+	if {_which} is "stuns":
+		set {_on} to bqolBool("stuns", true)
+		set {_secs} to bqolNum("stunsecs", 5)
+		set {_b} to "%{_b}%%nl%ꜱᴛᴀᴛᴜꜱ  %bcfgOnOff({_on})%  ·  ʟᴇɴɢᴛʜ %{_secs}%ꜱ%nl%ᴏꜰꜰ = ᴀxᴇꜱ ɴᴇᴠᴇʀ ᴅɪꜱᴀʙʟᴇ ꜱʜɪᴇʟᴅꜱ"
+		open multi action dialog to {_p}:
+			title: bcTitle("ꜱᴛᴜɴꜱ")
+			columns: 2
+			body:
+				add plain message body:
+					contents: {_b}
+			inputs:
+				add boolean input:
+					key: "q_stuns"
+					label: "ᴀxᴇꜱ ꜱᴛᴜɴ ꜱʜɪᴇʟᴅꜱ"
+					initial: {_on}
+				add number range input:
+					key: "q_stunsecs"
+					label: "ꜱᴛᴜɴ ʟᴇɴɢᴛʜ (ꜱᴇᴄᴏɴᴅꜱ)"
+					width: 250
+					start: 0.5
+					end: 15
+					step: 0.5
+					initial: bcfgClamp({_secs}, 0.5, 15, 0.5)
+			actions:
+				add dynamic action button:
+					label: "ꜱᴀᴠᴇ"
+					id: "bliss:qol_save"
+					additions: nbt from "{which:""stuns""}"
+				add dynamic action button:
+					label: "ʙᴀᴄᴋ"
+					id: "bliss:cfg_page"
+					additions: nbt from "{page:""%{_back}%""}"
+		stop
+	set {_on} to bqolBool("deathsound", false)
+	set {_bolt} to bqolBool("deathbolt", false)
+	set {_vol} to bqolNum("deathvol", 1)
+	set {_b} to "%{_b}%%nl%ᴅᴇᴀᴛʜ ꜱᴏᴜɴᴅ  %bcfgOnOff({_on})%%nl%ʟɪɢʜᴛɴɪɴɢ  %bcfgOnOff({_bolt})%"
+	open multi action dialog to {_p}:
+		title: bcTitle("ᴅᴇᴀᴛʜꜱ")
+		columns: 2
+		body:
+			add plain message body:
+				contents: {_b}
+		inputs:
+			add boolean input:
+				key: "q_deathsound"
+				label: "ᴛʜᴜɴᴅᴇʀ ꜱᴏᴜɴᴅ ꜰᴏʀ ᴇᴠᴇʀʏᴏɴᴇ"
+				initial: {_on}
+			add number range input:
+				key: "q_deathvol"
+				label: "ꜱᴏᴜɴᴅ ᴠᴏʟᴜᴍᴇ"
+				width: 250
+				start: 0.5
+				end: 5
+				step: 0.5
+				initial: bcfgClamp({_vol}, 0.5, 5, 0.5)
+			add boolean input:
+				key: "q_deathbolt"
+				label: "ʟɪɢʜᴛɴɪɴɢ ᴏɴ ᴛʜᴇ ʙᴏᴅʏ (ɴᴏ ꜰɪʀᴇ)"
+				initial: {_bolt}
+		actions:
+			add dynamic action button:
+				label: "ꜱᴀᴠᴇ"
+				id: "bliss:qol_save"
+				additions: nbt from "{which:""deaths""}"
+			add dynamic action button:
+				label: "ʙᴀᴄᴋ"
+				id: "bliss:cfg_page"
+				additions: nbt from "{page:""%{_back}%""}"
+
+on custom click:
+	set {_k} to "%event-namespacedkey%"
+	if {_k} does not start with "bliss:qol_":
+		stop
+	set {_p} to player
+	if {_p} is not set:
+		stop
+	if {_p} is not op:
+		stop
+	play sound "ui.button.click" with volume 0.35 and pitch 1.2 to {_p}
+	set {_n} to event-nbt
+	if {_k} is "bliss:qol_give":
+		set {_it} to string tag "item" of {_n} ? "heretic"
+		bhubDo({_p}, "item:%{_it}%")
+		stop
+	set {_w} to string tag "which" of {_n} ? "deaths"
+	if {_w} is "restock":
+		set {_v} to boolean tag "q_restock" of {_n}
+		if {_v} is set:
+			set {bliss::cfg::qol::restock} to {_v}
+	else if {_w} is "stuns":
+		set {_v} to boolean tag "q_stuns" of {_n}
+		if {_v} is set:
+			set {bliss::cfg::qol::stuns} to {_v}
+		set {_f} to float tag "q_stunsecs" of {_n}
+		if {_f} is set:
+			set {bliss::cfg::qol::stunsecs} to bcfgClamp({_f}, 0.5, 15, 0.5)
+	else:
+		set {_v} to boolean tag "q_deathsound" of {_n}
+		if {_v} is set:
+			set {bliss::cfg::qol::deathsound} to {_v}
+		set {_v} to boolean tag "q_deathbolt" of {_n}
+		if {_v} is set:
+			set {bliss::cfg::qol::deathbolt} to {_v}
+		set {_f} to float tag "q_deathvol" of {_n}
+		if {_f} is set:
+			set {bliss::cfg::qol::deathvol} to bcfgClamp({_f}, 0.5, 5, 0.5)
+	bcfgMsg({_p}, "Saved.")
+	bqolDialog({_p}, {_w})
+
+function bqolRestock(inv: object):
+	set {_m} to {_inv}.getMerchant()
+	if {_m} is not set:
+		stop
+	set {_rs} to {_m}.getRecipes()
+	set {_c} to {_rs}.size()
+	if {_c} < 1:
+		stop
+	loop {_c} times:
+		set {_r} to {_rs}.get(loop-value - 1)
+		{_r}.setUses(0)
+
+on inventory open:
+	{bliss::cfg::qol::restock} is true
+	set {_inv} to event-inventory
+	if "%{_inv}.getType()%" is "MERCHANT":
+		bqolRestock({_inv})
+
+on inventory click:
+	{bliss::cfg::qol::restock} is true
+	set {_p} to player
+	set {_top} to {_p}.getOpenInventory().getTopInventory()
+	if "%{_top}.getType()%" is not "MERCHANT":
+		stop
+	wait 1 tick
+	if {_p} is online:
+		bqolRestock({_top})
+
+on damage of player:
+	{bliss::cfg::qol::stuns} is set
+	victim is blocking
+	attacker is a player
+	attacker's tool is a wooden axe, stone axe, iron axe, golden axe, diamond axe or netherite axe
+	set {_v} to victim
+	wait 1 tick
+	if {_v} is not online:
+		stop
+	if item cooldown of shield for {_v} <= 0 seconds:
+		stop
+	if {bliss::cfg::qol::stuns} is false:
+		set item cooldown of shield for {_v} to 0 seconds
+	else:
+		set {_ss} to bqolNum("stunsecs", 5)
+		set {_t} to "%{_ss}% seconds" parsed as timespan
+		if {_t} is set:
+			set item cooldown of shield for {_v} to {_t}
+
+on death of player:
+	if {bliss::cfg::qol::deathsound} is true:
+		set {_vol} to bqolNum("deathvol", 1)
+		loop all players:
+			play sound "entity.lightning_bolt.thunder" with volume {_vol} and pitch 1 to loop-player
+	if {bliss::cfg::qol::deathbolt} is true:
+		strike lightning effect at victim
+
+function bcMenuRow(label: text, value: text) :: text:
+	return "&7&l%{_label}%  %{_value}%"

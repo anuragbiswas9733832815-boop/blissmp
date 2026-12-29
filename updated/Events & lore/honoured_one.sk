@@ -1,0 +1,69 @@
+# Honoured One Skript :)
+
+command /Honoured-One [<text>] [<text>]:
+	trigger:
+		if arg-1 is not set:
+			send "&cIncorrect Argument" to player
+		if arg-1 is "Set":
+			player has permission "op"
+			if arg-2 is not set:
+				send "&cIncorrect Argument" to player
+			else:
+				set {_p} to arg-2 parsed as player
+				set {_uuid} to uuid of {_p}
+				set {HonouredOne::%{_uuid}%} to true
+				send "&e&lHonoured One &fhas been set to &e&l%arg-2%" to player
+		if arg-1 is "Remove":
+			player has permission "op"
+			if arg-2 is not set:
+				send "&cIncorrect Argument" to player
+			else:
+				set {_p} to arg-2 parsed as player
+				set {_uuid} to uuid of {_p}
+				delete {HonouredOne::%{_uuid}%}
+				send "&e&lHonoured One &fhas been removed from &e&l%arg-2%" to player
+		if arg-1 is "Check":
+			loop all players:
+				set {_uuid} to uuid of loop-player
+				if {HonouredOne::%{_uuid}%} is true:
+					send "&e&l%loop-player% &f is the &e&lHonoured One" to player
+		if arg-1 is "Trial":
+			player has permission "op"
+			if arg-2 is not set:
+				send "&cIncorrect Argument" to player
+			else:
+				if arg-2 is "Start":
+					send "&e&lHonoured One &fTrial has started!" to all players
+					set {honoured.timer} to true
+					set {timer.remaining} to 2 hours
+					while {honoured.timer} is true:
+						if {timer.remaining} <= 0 seconds:
+							set {honoured.timer} to false
+							stop loop
+
+						set {_secondsLeft} to rounded up ({timer.remaining} / 1 second)
+						set {_hours} to floor({_secondsLeft} / 3600)
+						set {_minutes} to floor(mod({_secondsLeft}, 3600) / 60)
+						set {_seconds} to mod({_secondsLeft}, 60)
+
+						if {_hours} > 0:
+							if busyHand(player) is false:
+								send action bar "&e&l%{_hours}%h %{_minutes}%m %{_seconds}%s" to all players
+			
+						wait 1 ticks
+						remove 0.05 second from {timer.remaining}
+				if arg-2 is "Stop":
+					send "&e&lHonoured One &fTrial has stopped!" to all players
+					set {honoured.timer} to false
+
+on tab complete for "/Honoured-One":
+	if player has permission "op":
+		set tab completions for position 1 to "Set", "Remove", "Check", "Trial"
+	else:
+		set tab completions for position 1 to "Check"
+	if tab arg-1 = "Set":
+		set tab completions for position 2 to all players
+	if tab arg-1 = "Remove":
+		set tab completions for position 2 to all players
+	if tab arg-1 = "Trial":
+		set tab completions for position 2 to "Start", "Stop"

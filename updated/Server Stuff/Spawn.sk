@@ -1,0 +1,52 @@
+# Crux
+# If you do experience issues, please report it in discord.gg/cKBVK3ucT8
+
+on respawn:
+    teleport player to {spawn.spawn}
+command /spawn:
+    cooldown: 3 second
+    cooldown message: &b&lsᴘᴀᴡɴ &f» &csʟᴏᴡ ᴅᴏᴡɴ, ᴅᴏɴ'ᴛ sᴘᴀᴍ /sᴘᴀᴡɴ!
+    usage: &b&lsᴘᴀᴡɴ » &7ᴜsᴀɢᴇ: /sᴘᴀᴡɴ
+    permission: spawn.spawn
+    permission message: &b&lsᴘᴀᴡɴ &f» &cʏᴏᴜ ᴅᴏ ɴᴏᴛ ʜᴀᴠᴇ ᴇɴᴏᴜɢʜ ᴘᴇʀᴍɪssɪᴏɴs ғᴏʀ ᴛʜɪs ᴄᴏᴍᴍᴀɴᴅ!
+    trigger:
+        if {spawn.spawn} is not set:
+            send "&b&lsᴘᴀᴡɴ &f» &cᴛʜᴇʀᴇ ɪs sᴛɪʟʟ ɴᴏ sᴘᴀᴡɴ ᴘᴏɪɴᴛ!"
+            stop
+        if player has permission "spawn.spawn":
+            set {_loc} to player's location
+            set {_remainingtime} to 6
+            send "&b&lsᴘᴀᴡɴ &f» &7ᴘʟᴇᴀsᴇ ᴡᴀɪᴛ &b5 sᴇᴄᴏɴᴅs &7ᴛᴏ ᴛᴇʟᴇᴘᴏʀᴛ ᴛᴏ sᴘᴀᴡɴ." to player
+            loop 6 times:
+                wait 1 second
+                if distance between player's location and {_loc} > 0.1:
+                    send "&b&lsᴘᴀᴡɴ &f» &7ʏᴏᴜ ʜᴀᴠᴇ ᴍᴏᴠᴇᴅ! &cᴄᴀɴᴄᴇʟʟᴇᴅ ᴛᴇʟᴇᴘᴏʀᴛᴀᴛɪᴏɴ." to player
+                    send action bar "&cᴛᴇʟᴇᴘᴏʀᴛᴀᴛɪᴏɴ ᴄᴀɴᴄᴇʟᴇᴅ!" to player
+                    stop
+                set {_remainingtime} to {_remainingtime} - 1
+                send action bar "&bᴛᴇʟᴇᴘᴏʀᴛɪɴɢ ɪɴ &f%{_remainingtime}%" to player
+
+            teleport player to {spawn.spawn}
+            send action bar "&aᴛᴇʟᴇᴘᴏʀᴛᴇᴅ!" to player
+
+command /setspawn:
+    usage: &b&lsᴇᴛsᴘᴀᴡɴ » &7ᴜsᴀɢᴇ: /sᴇᴛsᴘᴀᴡɴ
+    permission: spawn.setspawn
+    permission message: &b&lsᴘᴀᴡɴ &f» &cʏᴏᴜ ᴅᴏ ɴᴏᴛ ʜᴀᴠᴇ ᴇɴᴏᴜɢʜ ᴘᴇʀᴍɪssɪᴏɴs ғᴏʀ ᴛʜɪs ᴄᴏᴍᴍᴀɴᴅ!
+    trigger:
+        set {spawn.spawn} to player's location
+        send "&b&lsᴘᴀᴡɴ &f» &aʏᴏᴜ ʜᴀᴠᴇ sᴜᴄᴄᴇssғᴜʟʟʏ sᴇᴛ ᴛʜᴇ sᴘᴀᴡɴ ʟᴏᴄᴀᴛɪᴏɴ." to player
+        
+command /s:
+    cooldown: 1 second
+    cooldown message: &b&lsᴘᴀᴡɴ &f» &csʟᴏᴡ ᴅᴏᴡɴ, ᴅᴏɴ'ᴛ sᴘᴀᴍ /s!
+    usage: &b&lsᴘᴀᴡɴ &f» &7ᴜsᴀɢᴇ: /s
+    permission: op.spawn
+    permission message: &b&lsᴘᴀᴡɴ &f» &cʏᴏᴜ ᴅᴏ ɴᴏᴛ ʜᴀᴠᴇ ᴇɴᴏᴜɢʜ ᴘᴇʀᴍɪssɪᴏɴs ғᴏʀ ᴛʜɪs ᴄᴏᴍᴍᴀɴᴅ!
+    trigger:
+        if {spawn.spawn} is not set:
+            send "&b&lsᴘᴀᴡɴ &f» &cᴛʜᴇʀᴇ ɪs sᴛɪʟʟ ɴᴏ sᴘᴀᴡɴ ᴘᴏɪɴᴛ!"
+            stop
+        teleport player to {spawn.spawn}
+        send action bar "&aᴛᴇʟᴇᴘᴏʀᴛᴇᴅ!" to player
+		

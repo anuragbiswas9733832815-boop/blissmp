@@ -1,0 +1,7 @@
+command /discord:
+    trigger:
+        send ""
+        send "&9&lDiscord"
+        send "&fJoin our Discord: &b&nhttps://discord.gg/E85ws8BqCv"
+        send ""
+        play sound "block.note_block.pling" to player

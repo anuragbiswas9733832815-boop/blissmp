@@ -1,0 +1,131 @@
+function LinkPartner(p: player) :: player:
+	set {_pu} to {vow::partner::%uuid of {_p}%}
+	if {_pu} is not set:
+		stop
+	loop all players:
+		if "%uuid of loop-player%" is "%{_pu}%":
+			return loop-player
+
+function LinkHearts(p: player):
+	if VowHas({_p}, "link") is not true:
+		stop
+	set {_o} to LinkPartner({_p})
+	if {_o} is set:
+		if max health of {_p} is not 20:
+			set max health of {_p} to 20
+	else:
+		if max health of {_p} is not 10:
+			set max health of {_p} to 10
+
+function LinkMirror(p: player):
+	set {_o} to LinkPartner({_p})
+	if {_o} is not set:
+		stop
+	if {_p} is dead:
+		stop
+	if {_o} is dead:
+		stop
+	set {_h} to health of {_p}
+	if {_h} > max health of {_o}:
+		set {_h} to max health of {_o}
+	if {_h} < 0.5:
+		set {_h} to 0.5
+	set {-vow::link::self::%uuid of {_o}%} to true
+	set health of {_o} to {_h}
+	delete {-vow::link::self::%uuid of {_o}%}
+
+every second:
+	loop all players:
+		LinkHearts(loop-player)
+
+every 3 seconds:
+	loop all players:
+		VowLinkSync(loop-player)
+
+on join:
+	wait 1 second
+	player is online
+	LinkHearts(player)
+	set {_o} to LinkPartner(player)
+	if {_o} is set:
+		LinkHearts({_o})
+		set health of player to min(health of {_o}, max health of player)
+
+on quit:
+	VowHas(player, "link") is true
+	set {_o} to LinkPartner(player)
+	{_o} is set
+	set max health of {_o} to 10
+	send action bar "<##7FD3FF>ʏᴏᴜʀ ʟɪɴᴋᴇᴅ ᴘᴀʀᴛɴᴇʀ ʟᴇꜰᴛ" to {_o}
+
+on damage of player:
+	VowHas(victim, "link") is true
+	{-vow::link::self::%uuid of victim%} is not set
+	set {_v} to victim
+	if attacker is a player:
+		if "%uuid of attacker%" is "%{vow::partner::%uuid of victim%}%":
+			send action bar "<##7FD3FF>ʏᴏᴜ ʜɪᴛ ʏᴏᴜʀ ᴘᴀʀᴛɴᴇʀ" to attacker
+	wait 1 tick
+	LinkMirror({_v})
+
+on heal:
+	event-entity is a player
+	set {_p} to event-entity
+	VowHas({_p}, "link") is true
+	{-vow::link::self::%uuid of {_p}%} is not set
+	wait 1 tick
+	LinkMirror({_p})
+
+on death of player:
+	VowHas(victim, "link") is true
+	{-Vows::link::shareddeath} is not false
+	{-vow::link::dying::%uuid of victim%} is not set
+	set {_o} to LinkPartner(victim)
+	{_o} is set
+	{_o} is alive
+	set {-vow::link::dying::%uuid of {_o}%} to true
+	kill {_o}
+	wait 1 tick
+	delete {-vow::link::dying::%uuid of {_o}%}
+
+function VowLinkType(p: player) :: text:
+	set {_s} to VowGemSlot({_p})
+	if {_s} is not set:
+		return ""
+	if {_s} < 0:
+		return ""
+	set {_i::*} to VowGemInfo(slot {_s} of {_p}'s inventory)
+	if {_i::1} is set:
+		return {_i::1}
+	return ""
+
+function VowLinkSync(p: player):
+	if VowHas({_p}, "link") is not true:
+		stop
+	set {_o} to LinkPartner({_p})
+	if {_o} is not set:
+		stop
+	set {_a} to VowLinkType({_p})
+	set {_b} to VowLinkType({_o})
+	set {_last} to ""
+	if {-vow::link::lastgem::%uuid of {_p}%} is set:
+		set {_last} to {-vow::link::lastgem::%uuid of {_p}%}
+	set {-vow::link::lastgem::%uuid of {_p}%} to {_a}
+	if any:
+		{_a} is ""
+		{_b} is ""
+		{_a} is {_b}
+		{_last} is ""
+		{_last} is {_a}
+	then:
+		stop
+	set {_os} to VowGemSlot({_o})
+	if {_os} < 0:
+		stop
+	set {_oi::*} to VowGemInfo(slot {_os} of {_o}'s inventory)
+	set {_new} to {-gem::%{_a}%::%{_oi::2}%::%{_oi::3}%}
+	if {_new} is not set:
+		stop
+	set slot {_os} of {_o}'s inventory to {_new}
+	set {-vow::link::lastgem::%uuid of {_o}%} to {_a}
+	send action bar "<##7FD3FF>ʏᴏᴜʀ ʟɪɴᴋᴇᴅ ɢᴇᴍ ᴄʜᴀɴɢᴇᴅ ᴛᴏ %{_a}%" to {_o}

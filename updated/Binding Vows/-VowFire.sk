@@ -1,0 +1,371 @@
+import:
+	org.bukkit.entity.Fireball
+	org.bukkit.util.Vector
+
+on damage:
+	attacker is a player
+	attacker is not victim
+	gvowHas(attacker, "fire") is true
+	chance of 15%:
+		ignite the victim
+
+on shoot:
+	shooter is a player
+	projectile is an arrow
+	gvowHas(shooter, "fire") is true
+	chance of 15%:
+		ignite the event-projectile
+
+on pickup:
+	gvowHas(player, "fire") is true
+	set {_stack} to event-item
+	set {_out} to crispSmelt({_stack})
+	if {_out} is not air:
+		wait 1 tick
+		remove event-item from player
+		set amount of {_out} to amount of {_stack}
+		give {_out} to player
+		play sound "block.fire.extinguish" with volume 1.5 and pitch 1.0 at player
+		draw 5 of flame at location 0.5 blocks above player with offset vector(0.25, 0.4, 0.25) with extra 0 with force
+
+every 1 tick:
+	if {-VowFireballCharging::*} is not set:
+		stop
+	loop {-VowFireballCharging::*}:
+		set {_p} to loop-value
+		set {_u} to {_p}'s uuid
+		if {_p} is not online:
+			remove {_p} from {-VowFireballCharging::*}
+		else if {-ChargingFireball::%{_u}%} is not true:
+			remove {_p} from {-VowFireballCharging::*}
+		else if gvowHas({_p}, "fire") is not true:
+			kill {-fireDisplay::%{_u}%}
+			set {-ChargingFireball::%{_u}%} to false
+			remove {_p} from {-VowFireballCharging::*}
+			remove {_p} from bossbar players of {-Fireball::Bar::%{_u}%}
+		else:
+			fireaballCharge({_p})
+			if {-ChargingFireball::%{_u}%} is true:
+				teleport {-fireDisplay::%{_u}%} to location 3 meters above {_p}
+
+on death of player:
+	if victim is in {-VowFireballCharging::*}:
+		remove victim from {-VowFireballCharging::*}
+		remove victim from bossbar players of {-Fireball::Bar::%victim's uuid%}
+		set {-ChargingFireball::%victim's uuid%} to false
+		kill {-fireDisplay::%victim's uuid%}
+
+function VowAb_fire_fireball(vP: player, vI: item, vV: entity):
+	if canUsePower("Fireball::%uuid of {_vP}%") is not true:
+		set {_cdm} to getActionBarCooldown("Fireball::%uuid of {_vP}%")
+		send "<##FE8120>🔮 <##FF686F>&f🧨Fireball is on cooldown for <##FE8120>%{_cdm}%" to {_vP}
+		stop
+	if canUsePower("Fireball::%uuid of {_vP}%") is true:
+		if {-ChargingFireball::%{_vP}'s uuid%} is true:
+			blissSetcooldown("Fireball::%uuid of {_vP}%", toMilliseconds(1, 0), {_vP})
+			send "<##FE8120>🔮 <##B8FFFB>You have launched a <##FE8120>fireball!" to {_vP}
+			set {-ChargingFireball::%{_vP}'s uuid%} to false
+			remove {_vP} from {-VowFireballCharging::*}
+			remove {_vP} from bossbar players of {-Fireball::Bar::%{_vP}'s uuid%}
+			make {_vP} invulnerable
+			make {_vP} shoot a fireball at speed 4
+			kill {-fireDisplay::%{_vP}'s uuid%}
+			set {-Fireball} to {_vP}
+			wait 2 ticks
+			make {_vP} vulnerable
+			wait 5 seconds
+			delete {-Fireball}
+		else:
+			send "<##FE8120>🔮 <##B8FFFB>Charging &f🧨<##FE8120>fireball" to {_vP}
+			set {-ChargingFireball::%{_vP}'s uuid%} to true
+			if {-VowFireballCharging::*} does not contain {_vP}:
+				add {_vP} to {-VowFireballCharging::*}
+			set {-Fireball::Bar::%{_vP}'s uuid%} to boss bar with id "%{_vP}'s uuid%sfireball" with title "Fireball Power" with color red with progress 0
+			set bar style of {-Fireball::Bar::%{_vP}'s uuid%} to solid bar
+			set bar progress of {-Fireball::Bar::%{_vP}'s uuid%} to 0
+			delete {-firecd::%{_vP}'s uuid%}
+			add {_vP} to bossbar players of {-Fireball::Bar::%{_vP}'s uuid%}
+			set {_loc} to location 3 meter above {_vP}
+			spawn an item display at {_loc}
+			set {-fireDisplay::%{_vP}'s uuid%} to last spawned entity
+			set item of {-fireDisplay::%{_vP}'s uuid%} to fire charge
+			set display scale of {-fireDisplay::%{_vP}'s uuid%} to vector(1, 1, 1)
+
+function VowAb_fire_campfire(vP: player, vI: item, vV: entity):
+	if canUsePower("Campfire::%uuid of {_vP}%") is true:
+		set {_tb} to target block of {_vP}
+		if {_tb} is set:
+			set {_ground} to {_tb}
+			set {_cb} to block above {_tb}
+			if {_tb} is short grass or tall grass or fern or large fern or dead bush or seagrass:
+				set {_cb} to {_tb}
+				set {_ground} to block below {_tb}
+			if {_ground} is short grass or tall grass or fern or large fern or dead bush or seagrass:
+				set {_cb} to {_ground}
+				set {_ground} to block below {_ground}
+			if {_ground}.getType().isSolid() is true:
+				if {_cb} is air or short grass or tall grass or fern or large fern or dead bush or seagrass:
+					removeCurrentCampfire({_vP})
+					set block at location of {_cb} to a soul campfire
+					set {_gem} to {_vI}
+
+					send "<##FE8120>🔮 <##B8FFFB>You have used &f🥾&eCozy Campfire <##B8FFFB>skill!" to {_vP}
+					blissSetcooldown("Campfire::%uuid of {_vP}%", toMilliseconds(2, 0), {_vP})
+
+					set {_campRadius} to 4
+
+					setDCooldown("CampfireActive::%uuid of {_vP}%", toMilliseconds(10, 0))
+					set {_m} to "CampfireActive::%uuid of {_vP}%"
+					set {_message} to getCampfireCooldown({_m})
+
+					spawn armor stand 1.5 blocks below {_cb}
+					set {-CampfireStand::%{_vP}'s uuid%} to last spawned entity
+					set {-CampfireStand::%{_vP}'s uuid%}'s display name to "&a%{_message}%"
+					set gravity of {-CampfireStand::%{_vP}'s uuid%} to off
+					set visibility of {-CampfireStand::%{_vP}'s uuid%} to false
+					show the custom name of {-CampfireStand::%{_vP}'s uuid%}
+					make {-CampfireStand::%{_vP}'s uuid%} invulnerable
+					set {-CampfireLoc::%{_vP}'s uuid%} to location of {_cb}
+
+					set {_pl} to {_cb}.getLocation().add(0.5, 0.01, 0.5)
+					set {_growTicks} to 40
+					set {_t} to 0
+
+					loop 9000 times:
+						if {-CampfireStand::%{_vP}'s uuid%} is alive:
+							if {_cb} is a soul campfire:
+								if {-CampfireLoc::%{_vP}'s uuid%} is location of {_cb}:
+									campfireOrbit({_pl}, {_t})
+									if {_t} < {_growTicks}:
+										set {_frame} to {_t} + 1
+										set {_pulseRadius} to {_campRadius} * ({_frame} / 40)
+										campfireCircleExpansion({_pl}, {_pulseRadius})
+									else:
+										set {_pulseTick} to mod({_t} - {_growTicks}, 40)
+										set {_frame} to {_pulseTick} + 1
+										set {_pulseRadius} to {_campRadius} * ({_frame} / 40)
+										campfireCircleExpansion({_pl}, {_pulseRadius})
+									if mod({_t}, 20) is 0:
+										cosyTimer({_vP}, {_campRadius})
+									add 1 to {_t}
+									wait 1 tick
+								else:
+									removeCampfireStand({_vP})
+									delete {-CampfireLoc::%{_vP}'s uuid%}
+									stop
+							else:
+								removeCampfireStand({_vP})
+								delete {-CampfireLoc::%{_vP}'s uuid%}
+								stop
+						else:
+							removeCampfireStand({_vP})
+							stop
+
+function VowAb_fire_meteor(vP: player, vI: item, vV: entity):
+	if {-fire::shower} is not true:
+		send "<##FE8120>🔮 &cMeteor Shower is turned off." to {_vP}
+		stop
+	if {_vV} is not set:
+		send "&c🔮 Look at a target (or bind this to a hit) to use it." to {_vP}
+		stop
+	if {_vV} is {_vP}:
+		stop
+	if IsTrusted({_vP}, {_vV}) is true:
+		stop
+	if canUsePower("Fireball::%uuid of {_vP}%") is true:
+		if {_vP} is not invisible:
+			send "<##FE8120>🔮 %{_vP}% <##B8FFFB>is raining a <##FE8120>Meteor Shower <##B8FFFB>on you!" to {_vV}
+		else:
+			send "<##FE8120>🔮 &k??? <##B8FFFB>is raining a <##FE8120>Meteor Shower <##B8FFFB>on you!" to {_vV}
+
+		if {_vV} is not invisible:
+			send "<##FE8120>🔮 <##B8FFFB>You have summoned a <##FE8120>Meteor Shower <##B8FFFB>on %{_vV}.getName()%!" to {_vP}
+		else:
+			send "<##FE8120>🔮 <##B8FFFB>You have summoned a <##FE8120>Meteor Shower <##B8FFFB>on &k???<##B8FFFB>!" to {_vP}
+
+		set {-MeteorShower::%{_vV}'s uuid%} to true
+		set {-MeteorShowerCaster} to {_vP}
+		set {_meteorEnergy} to getEnergy({_vI})
+		if {_meteorEnergy} > 0:
+			blissSetcooldown("Fireball::%uuid of {_vP}%", toMilliseconds(5, 30), {_vP})
+		if {_meteorEnergy} > 2:
+			blissSetcooldown("Fireball::%uuid of {_vP}%", toMilliseconds(4, 25), {_vP})
+		if {_meteorEnergy} > 5:
+			blissSetcooldown("Fireball::%uuid of {_vP}%", toMilliseconds(3, 45), {_vP})
+		if {_meteorEnergy} > 7:
+			blissSetcooldown("Fireball::%uuid of {_vP}%", toMilliseconds(2, 30), {_vP})
+		if {_meteorEnergy} > 9:
+			blissSetcooldown("Fireball::%uuid of {_vP}%", toMilliseconds(1, 45), {_vP})
+		if isGoldGem({_vI}) is true:
+			blissSetcooldown("Fireball::%uuid of {_vP}%", toMilliseconds(1, 45), {_vP})
+		loop 50 times:
+			if {_vV} is alive:
+				set {_rand1} to a random number between 0 and 1.5
+				set {_rand2} to a random number between 0 and 1.5
+				set {_rand3} to a random number between 0 and 1.5
+				set {_rand4} to a random number between 0 and 1.5
+
+				set {-MeteorShowerVictimLoc::%{_vV}'s uuid%} to location 12 blocks above and {_rand1} left and {_rand2} right and {_rand3} infront and {_rand4} behind {_vV}
+				set {_world} to world of {-MeteorShowerVictimLoc::%{_vV}'s uuid%}
+				set {_vector} to new Vector(0, -1, 0)
+
+				set {_fireball} to {_world}.spawn({-MeteorShowerVictimLoc::%{_vV}'s uuid%}, Fireball.class)
+				{_fireball}.setIsIncendiary(false)
+				{_fireball}.setDirection({_vector})
+				{_fireball}.setVelocity({_vector})
+				wait 0.5 seconds
+			else:
+				exit loop
+
+		delete {-MeteorShowerVictimLoc::%{_vV}'s uuid%}
+		delete {-MeteorShower::%{_vV}'s uuid%}
+		delete {-MeteorShowerCaster}
+
+	else:
+		set {_message} to getActionBarCooldown("Fireball::%uuid of {_vP}%")
+		send "<##FE8120>🔮 <##FF686F>Your &f🧨<##FE8120>Meteor Shower &cis on cooldown for &e%{_message}%" to {_vP}
+
+function VowAb_fire_crisp(vP: player, vI: item, vV: entity):
+	if canUsePower("Crisp::%uuid of {_vP}%") is not true:
+		set {_cdm} to getActionBarCooldown("Crisp::%uuid of {_vP}%")
+		send "<##FE8120>🔮 <##FF686F>&f🥾Crisp is on cooldown for <##FE8120>%{_cdm}%" to {_vP}
+		stop
+	setDCooldown("Crisp::%uuid of {_vP}%", toMilliseconds(0, 50))
+	set {-Crisper} to {_vP}
+	send "<##FE8120>🔮<##FF686F> You used &f🥾<##FE8120>Crisp Ability" to {_vP}
+	play sound "entity.firework_rocket.blast" with volume 1 and pitch 0.1 at {_vP}
+	set {_loc} to location of {_vP}
+	set x-coordinate of {_loc} to floor(x-coordinate of {_loc}) + 0.5
+	set z-coordinate of {_loc} to floor(z-coordinate of {_loc}) + 0.5
+	set {-CrispLoc::%{_vP}'s uuid%} to {_loc}
+	set {-CrispActive::%{_vP}'s uuid%} to true
+	if {-CrispActivePlayers::*} does not contain {_vP}:
+		add {_vP} to {-CrispActivePlayers::*}
+	set {_radius} to 5
+	set {_circleRadius} to {_radius}
+	set {-crispActive} to true
+	set {_frames} to 14
+	set {_shellsPerBlock} to 3
+	set {_totalShells} to {_radius} * {_shellsPerBlock}
+	set {_scanRadius} to {_radius} + 1
+	loop blocks in radius {_scanRadius} around {_loc}:
+		set {_blockLoc} to location of loop-block
+		set {_dx} to (floor(x-coordinate of {_blockLoc}) + 0.5) - x-coordinate of {_loc}
+		set {_dy} to (floor(y-coordinate of {_blockLoc}) + 0.5) - y-coordinate of {_loc}
+		set {_dz} to (floor(z-coordinate of {_blockLoc}) + 0.5) - z-coordinate of {_loc}
+		set {_distance} to sqrt(({_dx} * {_dx}) + ({_dy} * {_dy}) + ({_dz} * {_dz}))
+		set {_shell} to ceil({_distance} * {_shellsPerBlock})
+		if {_shell} < 1:
+			set {_shell} to 1
+		if {_shell} <= {_totalShells}:
+			set {-unbreakable::%loop-block%} to true
+			set {_protectedKey::%{_blockLoc}%} to "%loop-block%"
+			add {_blockLoc} to {_allCrispBlocks::*}
+			if loop-block is air:
+				continue
+			set {_c} to ""
+			if loop-block is water:
+				set {_c} to "water"
+			if {_c} is "":
+				if loop-block is short grass or fern or large fern or dead bush or seagrass:
+					set {_c} to "plant"
+			if {_c} is "":
+				if loop-block is tall grass:
+					set {_c} to "tall"
+			if {_c} is "":
+				if loop-block is tagged with minecraft tag "minecraft:leaves":
+					set {_c} to "leaves"
+			if {_c} is "":
+				if any:
+					loop-block is grass block
+					loop-block is stone
+					loop-block is dirt
+					loop-block is mud
+					loop-block is tagged with minecraft tag "minecraft:sand"
+					loop-block is gravel
+					loop-block is deepslate
+				then:
+					set {_c} to "ground"
+			if {_c} is "":
+				if any:
+					loop-block is tagged with minecraft tag "minecraft:logs"
+					loop-block is tagged with minecraft tag "minecraft:planks"
+				then:
+					set {_c} to "wood"
+			if {_c} is not "":
+				set {_cat::%{_blockLoc}%} to {_c}
+				set {_origData::%{_blockLoc}%} to block data of loop-block
+				set {_step} to ceil(({_shell} * {_frames}) / {_totalShells})
+				add {_blockLoc} to {_stepBlocks::%{_step}%::*}
+	set {_loc2} to location 0.2 blocks above {_loc}
+	loop {_frames} times:
+		set {_step} to loop-number
+		loop {_stepBlocks::%{_step}%::*}:
+			set {_blockLoc} to loop-value-2
+			set {_c} to {_cat::%{_blockLoc}%}
+			if {_c} is "water":
+				set block at {_blockLoc} to air
+			else if {_c} is "plant":
+				set block at {_blockLoc} to crimson roots or warped roots
+			else if {_c} is "tall":
+				set block at {_blockLoc} to twisting vines or weeping vines
+			else if {_c} is "leaves":
+				set block at {_blockLoc} to nether wart block or warped wart block
+			else if {_c} is "ground":
+				set {_roll} to random integer between 1 and 100
+				if {_roll} <= 45:
+					set block at {_blockLoc} to netherrack
+				else if {_roll} <= 75:
+					set block at {_blockLoc} to magma block
+				else:
+					set block at {_blockLoc} to basalt
+			else if {_c} is "wood":
+				set block at {_blockLoc} to crimson stem or warped stem
+		set {_prevR} to ({_circleRadius} * ({_step} - 1)) / {_frames}
+		set {_curR} to ({_circleRadius} * {_step}) / {_frames}
+		CrispCircleExpansion({_prevR} + ({_curR} - {_prevR}) / 3, {_loc2})
+		CrispCircleExpansion({_prevR} + (({_curR} - {_prevR}) * 2) / 3, {_loc2})
+		CrispCircleExpansion({_curR}, {_loc2})
+		wait 1 tick
+
+	loop 90 times:
+		set {_ringR} to {_circleRadius}
+		CrispCircle({_ringR}, {_loc2})
+		wait 5 ticks
+
+	delete {-Crisped::*}
+	delete {-CrispedPlayers::*}
+	loop {_allCrispBlocks::*}:
+		set {_blockLoc} to loop-value
+		set {_data} to {_origData::%{_blockLoc}%}
+		if {_data} is set:
+			set {_restoreBlock} to block at {_blockLoc}
+			{_restoreBlock}.setBlockData({_data}, false)
+		set {_protectedName} to {_protectedKey::%{_blockLoc}%}
+		set {-unbreakable::%{_protectedName}%} to false
+
+	delete {-Crisper}
+	delete {-CrispLoc::%{_vP}'s uuid%}
+	delete {-CrispActive::%{_vP}'s uuid%}
+	remove {_vP} from {-CrispActivePlayers::*}
+	set {-crispActive} to false
+	blissSetcooldown("Crisp::%uuid of {_vP}%", toMilliseconds(0, 30), {_vP})
+
+command /vowab_fire <text>:
+	executable by: console
+	trigger:
+		set {_p} to {-vowcall::p}
+		set {_i} to {-vowcall::i}
+		set {_v} to {-vowcall::v}
+		if {_p} is not set:
+			stop
+		if {_v} is not set:
+			set {_v} to {_p}
+		if arg-1 is "fireball":
+			VowAb_fire_fireball({_p}, {_i}, {_v})
+		else if arg-1 is "campfire":
+			VowAb_fire_campfire({_p}, {_i}, {_v})
+		else if arg-1 is "meteor":
+			VowAb_fire_meteor({_p}, {_i}, {_v})
+		else if arg-1 is "crisp":
+			VowAb_fire_crisp({_p}, {_i}, {_v})

@@ -1,0 +1,628 @@
+import:
+	org.bukkit.util.Vector
+	org.bukkit.inventory.MerchantRecipe
+	org.bukkit.inventory.ItemStack
+	org.bukkit.NamespacedKey
+	org.bukkit.persistence.PersistentDataType
+	java.util.ArrayList
+	net.kyori.adventure.text.minimessage.MiniMessage
+	org.bukkit.Material
+	org.bukkit.potion.PotionEffect
+	org.bukkit.potion.PotionEffectType
+	org.bukkit.Registry
+	org.bukkit.event.entity.EntityPotionEffectEvent
+
+options:
+	glowHours: 5
+	doubleHours: 2
+	trackHours: 1
+	trackerCost: 3
+	ruleCost: 2
+
+function getTracker() :: item:
+	return a compass named "<##E30000>ᴘʟᴀʏ<##6B0202>ᴇʀ ᴛʀᴀ<##360000>ᴄᴋᴇʀ"
+
+function getRuleRequest() :: item:
+	return a paper named "<##FFE359>ʀᴜʟ<##E8C517>ᴇ ʀᴇǫᴜᴇsᴛ"
+
+function egTime(t: timespan) :: text:
+	set {_s} to rounded up ({_t} / 1 second)
+	return "%floor({_s} / 3600)%h %floor(mod({_s}, 3600) / 60)%m %mod({_s}, 60)%s"
+
+function egMsg(p: player, msg: text):
+	send "%{_msg}%" to {_p}
+
+function egRich(p: player, mm: text):
+	{_p}.sendMessage(MiniMessage.miniMessage().deserialize({_mm}))
+
+function egSafe(t: text) :: text:
+	return MiniMessage.miniMessage().escapeTags({_t})
+
+function egRuleCard(p: player, id: text):
+	set {_rule} to {eg::rule::pending::%{_id}%}
+	if {_rule} is not set:
+		stop
+	set {_who} to {eg::rule::ownername::%{_id}%} ? "Unknown"
+	egRich({_p}, "<gold>✎</gold> <yellow>%{_who}%</yellow> <gray>wants a new rule</gray> <dark_gray>(#%{_id}%)</dark_gray><gray>:</gray> <white>%egSafe({_rule})%</white>")
+	egRich({_p}, "   <click:run_command:'/energygames rule accept %{_id}%'><hover:show_text:'<green>Click to accept</green>'><dark_gray>[</dark_gray><green>✔ Accept</green><dark_gray>]</dark_gray></hover></click>  <click:run_command:'/energygames rule deny %{_id}%'><hover:show_text:'<red>Click to deny</red>'><dark_gray>[</dark_gray><red>✖ Deny</red><dark_gray>]</dark_gray></hover></click>")
+
+function egOnline(u: text) :: player:
+	loop all players:
+		if "%uuid of loop-player%" is {_u}:
+			return loop-player
+
+function isAnyGem(i: item) :: boolean:
+	if IsGem({_i}) is true:
+		return true
+	if isGoldGem({_i}) is true:
+		return true
+	if isMythical({_i}) is true:
+		return true
+	return false
+
+function busyHand(p: player) :: boolean:
+	if isAnyGem({_p}'s tool) is true:
+		return true
+	if isAnyGem({_p}'s offhand tool) is true:
+		return true
+	return false
+
+function egSetTeam(p: player):
+	if {EnergyGames} is not true:
+		remove {_p} from {-team-light-blue}
+		remove {_p} from {-team-red}
+		stop
+	if {participant::%{_p}'s uuid%} is false:
+		remove {_p} from {-team-light-blue}
+		add {_p} to {-team-red}
+	else:
+		remove {_p} from {-team-red}
+		add {_p} to {-team-light-blue}
+
+function tagEnergyPiece(i: item, piece: text) :: item:
+	set {_s} to new ItemStack({_i})
+	set {_m} to {_s}.getItemMeta()
+	set {_k} to new NamespacedKey("energygames", "set_piece")
+	call {_m}.getPersistentDataContainer().set({_k}, PersistentDataType.STRING, {_piece})
+	call {_s}.setItemMeta({_m})
+	return {_s}
+
+function energyPieceType(i: item) :: text:
+	if {_i} is air:
+		return ""
+	set {_s} to new ItemStack({_i})
+	set {_m} to {_s}.getItemMeta()
+	if {_m} is not set:
+		return ""
+	set {_k} to new NamespacedKey("energygames", "set_piece")
+	set {_v} to {_m}.getPersistentDataContainer().get({_k}, PersistentDataType.STRING)
+	if {_v} is not set:
+		return ""
+	return "%{_v}%"
+
+function getEnergyHelmet() :: item:
+	return tagEnergyPiece(a netherite helmet, "helmet")
+
+function getEnergyChestplate() :: item:
+	return tagEnergyPiece(a netherite chestplate, "chestplate")
+
+function getEnergyLeggings() :: item:
+	return tagEnergyPiece(a netherite leggings, "leggings")
+
+function getEnergyBoots() :: item:
+	return tagEnergyPiece(a netherite boots, "boots")
+
+function egEffectType(key: text) :: object:
+	return Registry.EFFECT.get(NamespacedKey.minecraft({_key}))
+
+function egArmorEffect(p: player, worn: boolean, type: object):
+	if {_type} is not set:
+		stop
+	set {_cur} to {_p}.getPotionEffect({_type})
+	if {_worn} is true:
+		if {_cur} is set:
+			if {_cur}.isInfinite() is true:
+				stop
+			# a timed copy of the effect (from a potion, gem, etc.) would block ours, so swap it out
+			{_p}.removePotionEffect({_type})
+		{_p}.addPotionEffect(new PotionEffect({_type}, PotionEffect.INFINITE_DURATION, 0, false, false, true))
+	else if {_cur} is set:
+		if {_cur}.isInfinite() is true:
+			{_p}.removePotionEffect({_type})
+
+function egArmorCheck(p: player):
+	if {_p} is not online:
+		stop
+	set {_h} to false
+	set {_c} to false
+	set {_l} to false
+	set {_b} to false
+	if energyPieceType({_p}'s helmet) is "helmet":
+		set {_h} to true
+	if energyPieceType({_p}'s chestplate) is "chestplate":
+		set {_c} to true
+	if energyPieceType({_p}'s leggings) is "leggings":
+		set {_l} to true
+	if energyPieceType({_p}'s boots) is "boots":
+		set {_b} to true
+	egArmorEffect({_p}, {_h}, PotionEffectType.HEALTH_BOOST)
+	egArmorEffect({_p}, {_c}, PotionEffectType.STRENGTH)
+	egArmorEffect({_p}, {_l}, PotionEffectType.WEAVING)
+	egArmorEffect({_p}, {_b}, PotionEffectType.SPEED)
+
+function egArmorDebug(p: player):
+	send "&e(i). &fLeggings tag: &e%energyPieceType({_p}'s leggings)%" to {_p}
+	set {_ok} to {_p}.addPotionEffect(new PotionEffect(PotionEffectType.WEAVING, PotionEffect.INFINITE_DURATION, 0, false, false, true))
+	send "&e(i). &fTried to add Weaving just now, server said: &e%{_ok}%" to {_p}
+	set {_log} to {-eg::weavelog::%uuid of {_p}%} ? "none"
+	send "&e(i). &fLast Weaving event: &e%{_log}%" to {_p}
+	wait 2 ticks
+	set {_w} to {_p}.getPotionEffect(PotionEffectType.WEAVING)
+	if {_w} is set:
+		send "&a(!) Weaving is active now." to {_p}
+	else:
+		send "&c(!) Weaving is still NOT active." to {_p}
+
+# Keeps the leggings' Weaving on: undoes anything (plugin, script, or a cancelled add)
+# that strips it while the energy leggings are worn. Milk, death and /effect still work.
+on EntityPotionEffectEvent with priority highest:
+	set {_e} to event.getEntity()
+	{_e} is a player
+	set {_t} to event.getModifiedType()
+	"%{_t}.getKey().getKey()%" is "weaving"
+	set {_act} to "%event.getAction()%"
+	set {_cause} to "%event.getCause()%"
+	set {-eg::weavelog::%uuid of {_e}%} to "%{_act}% by %{_cause}% (cancelled: %event.isCancelled()%)"
+	energyPieceType({_e}'s leggings) is "leggings"
+	if {_cause} is "MILK" or "DEATH" or "COMMAND":
+		stop
+	if {_act} is "REMOVED" or "CLEARED":
+		call event.setCancelled(true)
+	else if {_act} is "ADDED" or "CHANGED":
+		call event.setCancelled(false)
+
+function egArmorCheckLater(p: player):
+	wait 1 tick
+	egArmorCheck({_p})
+
+on drop:
+	egArmorCheckLater(player)
+
+on inventory click:
+	egArmorCheckLater(player)
+
+on inventory close:
+	egArmorCheckLater(player)
+
+on right click:
+	egArmorCheckLater(player)
+
+on join:
+	egArmorCheckLater(player)
+
+on respawn:
+	egArmorCheckLater(player)
+
+every 5 ticks:
+	loop all players:
+		egArmorCheck(loop-player)
+
+function giveEnergySet(p: player):
+	give getEnergyHelmet() to {_p}
+	give getEnergyChestplate() to {_p}
+	give getEnergyLeggings() to {_p}
+	give getEnergyBoots() to {_p}
+
+function egStart(p: player):
+	if {DragonGames} is true:
+		egMsg({_p}, "&e(i)&f. &eYou cannot start energy games during &cDragonGames")
+		stop
+	set {EnergyGames} to true
+	loop all players:
+		set {participant::%loop-player's uuid%} to true
+		egSetTeam(loop-player)
+		send title "<##C8FFF5>ᴇɴᴇʀɢʏ ɢᴀᴍᴇꜱ ʜᴀᴠᴇ ʙᴇɢᴜɴ" to loop-player for 3 seconds
+		play sound "prog_event:voicelines.laugh" with volume 0.6 to loop-player
+
+function egEnd(p: player):
+	delete {EnergyGames}
+	delete {eg::rule::nonetharmor}
+	loop all players:
+		delete {participant::%loop-player's uuid%}
+		egSetTeam(loop-player)
+	if {eg::glow::end} is set:
+		egStopGlow()
+	if {eg::double::end} is set:
+		egStopDouble()
+	if {eg::silence} is true:
+		egStopSilence()
+
+function egGlowIntro(p: player):
+	loop all players:
+		send "&a- %loop-player%" to {_p}
+	send "&e(!) You are now Glowing." to {_p}
+
+function egStartGlow(p: player):
+	if {eg::glow::end} is set:
+		egMsg({_p}, "&cGlowing event is already running.")
+		stop
+	set {eg::glow::end} to now
+	add {@glowHours} hours to {eg::glow::end}
+	loop all players:
+		send title "&c&lʏᴏᴜ'ʀᴇ ɢʟᴏᴡɪɴɢ" with subtitle "&x&7&1&7&1&7&1ʏᴏᴜ ᴍᴜꜱᴛ ᴋɪʟʟ ᴀ ᴘʟᴀʏᴇʀ ᴡɪᴛʜɪɴ &a{@glowHours} &x&7&1&7&1&7&1ʜᴏᴜʀꜱ" to loop-player for 5 seconds
+		egGlowIntro(loop-player)
+
+function egStopGlow():
+	delete {eg::glow::end}
+	loop all players:
+		set glowing of loop-player to false
+
+function egStartDouble(p: player):
+	if {eg::double::end} is set:
+		egMsg({_p}, "&cDouble Energy is already running.")
+		stop
+	set {eg::double::end} to now
+	add {@doubleHours} hours to {eg::double::end}
+	broadcast "&e(i). &b&lDouble Energy Event &a&lhas started."
+
+function egStopDouble():
+	delete {eg::double::end}
+
+function egStartSilence(p: player):
+	set {eg::silence} to true
+	loop all players:
+		apply invisibility to loop-player for 99999 seconds
+	broadcast "&x&F&F&D&F&8&CAll players have been muted and made invisible"
+
+function egStopSilence():
+	delete {eg::silence}
+	loop all players:
+		remove invisibility from loop-player
+
+function egSubEvent(p: player, ev: text, act: text):
+	if {_ev} is "glowing":
+		if {_act} is "start":
+			egStartGlow({_p})
+		else if {_act} is "end":
+			if {eg::glow::end} is not set:
+				egMsg({_p}, "&cGlowing event is not running.")
+				stop
+			egStopGlow()
+		else:
+			egMsg({_p}, "&e(i). &fCorrect Usage /EnergyGames Sub-Event Glowing [Start/End]")
+	else if {_ev} is "double-energy" or "double":
+		if {_act} is "start":
+			egStartDouble({_p})
+		else if {_act} is "end":
+			if {eg::double::end} is not set:
+				egMsg({_p}, "&cDouble Energy is not running.")
+				stop
+			egStopDouble()
+		else:
+			egMsg({_p}, "&e(i). &fCorrect Usage /EnergyGames Sub-Event Double-Energy [Start/End]")
+	else if {_ev} is "silence":
+		if {_act} is "start":
+			egStartSilence({_p})
+		else if {_act} is "end":
+			if {eg::silence} is not true:
+				egMsg({_p}, "&cSilence is not active.")
+				stop
+			egStopSilence()
+		else:
+			egMsg({_p}, "&e(i). &fCorrect Usage /EnergyGames Sub-Event Silence [Start/End]")
+	else:
+		egMsg({_p}, "&cIncorrect Argument")
+
+function egRuleSubmit(p: player, rule: text):
+	add 1 to {eg::rule::next}
+	set {_id} to "%{eg::rule::next}%"
+	set {eg::rule::pending::%{_id}%} to {_rule}
+	set {eg::rule::owner::%{_id}%} to uuid of {_p}
+	set {eg::rule::ownername::%{_id}%} to name of {_p}
+	egRich({_p}, "<gold>✎</gold> <gray>Rule request sent to the admins</gray> <dark_gray>(#%{_id}%)</dark_gray><gray>:</gray> <white>%egSafe({_rule})%</white>")
+	loop all players:
+		if loop-player is op:
+			egRuleCard(loop-player, {_id})
+			play sound "block.note_block.pling" with volume 1 and pitch 1.5 to loop-player
+
+function egRuleDecide(p: player, id: text, ok: boolean):
+	set {_rule} to {eg::rule::pending::%{_id}%}
+	if {_rule} is not set:
+		egRich({_p}, "<red>Rule request #%{_id}% was already handled.</red>")
+		stop
+	set {_t} to egOnline("%{eg::rule::owner::%{_id}%}%")
+	delete {eg::rule::pending::%{_id}%}
+	delete {eg::rule::owner::%{_id}%}
+	delete {eg::rule::ownername::%{_id}%}
+	if {_ok} is true:
+		loop all players:
+			egRich(loop-player, "<yellow>(!) %egSafe({_rule})%</yellow>")
+		egRuleEffects({_rule})
+		if {_t} is set:
+			egRich({_t}, "<green>✔ Your rule request was accepted.</green>")
+	else:
+		if {_t} is not {_p}:
+			egRich({_p}, "<red>✖</red> <gray>Denied rule request</gray> <dark_gray>(#%{_id}%)</dark_gray>")
+		if {_t} is set:
+			egRich({_t}, "<red>✖ Your rule request was denied by an admin.</red>")
+
+function egRuleEffects(rule: text):
+	set {_r} to lowercase {_rule}
+	if {_r} contains "neth":
+		set {eg::rule::nonetharmor} to true
+		loop all players:
+			egNoNethArmor(loop-player)
+
+function egNoNethArmor(p: player):
+	set {_inv} to {_p}.getInventory()
+	set {_slot} to 0
+	loop 41 times:
+		set {_it} to {_inv}.getItem({_slot})
+		if {_it} is set:
+			set {_n} to {_it}.getType().name()
+			if {_n} is "NETHERITE_HELMET" or "NETHERITE_CHESTPLATE" or "NETHERITE_LEGGINGS" or "NETHERITE_BOOTS":
+				replace all "NETHERITE" with "DIAMOND" in {_n}
+				{_inv}.setItem({_slot}, {_it}.withType(Material.valueOf({_n})))
+				set {_changed} to true
+		add 1 to {_slot}
+	if {_changed} is true:
+		play sound "block.smithing_table.use" with volume 0.6 and pitch 1.4 to {_p}
+
+function egRuleList(p: player):
+	set {_n} to 0
+	loop {eg::rule::pending::*}:
+		add 1 to {_n}
+		egRuleCard({_p}, loop-index)
+	if {_n} is 0:
+		egRich({_p}, "<gray>No pending rule requests.</gray>")
+
+function egOpenTrades(p: player):
+	if {EnergyGames} is not true:
+		egMsg({_p}, "&cEnergyGames is not running.")
+		stop
+	spawn a villager at {_p}
+	set {_v} to last spawned entity
+	set name of {_v} to "&e&lEnergy Merchant"
+	set custom name visibility of {_v} to true
+	set villager profession of {_v} to toolsmith profession
+	call {_v}.setVillagerLevel(5)
+	set {_dir} to (location of {_p}).getDirection()
+	set {_flat} to new Vector({_dir}.getX(), 0, {_dir}.getZ())
+	call {_flat}.normalize()
+	call {_flat}.multiply(0.4)
+	call {_v}.setVelocity({_flat})
+	wait 5 ticks
+	setupTrades({_v})
+	open {_v}'s inventory to {_p}
+	wait 8 seconds
+	if {_v} is valid:
+		kill {_v}
+
+function setupTrades(v: object):
+	set {_recipes} to new ArrayList()
+	set {_trade1} to new MerchantRecipe(getTracker(), 999999)
+	set {_t1} to getEnergyToken()
+	call {_t1}.setAmount({@trackerCost})
+	call {_trade1}.addIngredient(new ItemStack({_t1}))
+	call {_recipes}.add({_trade1})
+	set {_trade2} to new MerchantRecipe(getRuleRequest(), 999999)
+	set {_t2} to getEnergyToken()
+	call {_t2}.setAmount({@ruleCost})
+	call {_trade2}.addIngredient(new ItemStack({_t2}))
+	call {_recipes}.add({_trade2})
+	call {_v}.setRecipes({_recipes})
+
+command /EnergyGames [<text>] [<text>] [<text>] [<text>]:
+	aliases: /blissgems:EnergyGames, /eg
+	trigger:
+		set {_a1} to lowercase (arg-1 ? "")
+		set {_a2} to lowercase (arg-2 ? "")
+		set {_a3} to lowercase (arg-3 ? "")
+		if {_a1} is "trade":
+			egOpenTrades(player)
+			stop
+		if {_a1} is "armor" or "armour":
+			egArmorDebug(player)
+			stop
+		if {_a1} is "":
+			egMsg(player, "&cIncorrect Argument")
+			stop
+		if player is not op:
+			egMsg(player, "&cYou don't have permission.")
+			stop
+		if {_a1} is "start":
+			egStart(player)
+		else if {_a1} is "end":
+			egEnd(player)
+		else if {_a1} is "give":
+			if {_a2} is "set":
+				giveEnergySet(player)
+				egMsg(player, "&a(!) You received the Energy Set.")
+			else if {_a2} is "tracker":
+				give 1 of getTracker() to player
+				egMsg(player, "&a(!) You received the Energy Tracker.")
+			else:
+				egMsg(player, "&e(i). &fCorrect Usage /EnergyGames Give Set/Tracker")
+		else if {_a1} is "rule":
+			if {_a2} is "give":
+				give 1 of getRuleRequest() to player
+			else if {_a2} is "list":
+				egRuleList(player)
+			else if {_a2} is "reset":
+				delete {eg::rule::nonetharmor}
+				egMsg(player, "&e(i). &fRule effects turned off.")
+			else if {_a2} is "noneth":
+				if {eg::rule::nonetharmor} is true:
+					delete {eg::rule::nonetharmor}
+					egMsg(player, "&e(i). &fNo netherite armour is now &cOFF&f.")
+				else:
+					set {eg::rule::nonetharmor} to true
+					loop all players:
+						egNoNethArmor(loop-player)
+					egMsg(player, "&e(i). &fNo netherite armour is now &aON&f.")
+			else if {_a2} is "approve" or "accept" or "deny":
+				if {_a3} is "":
+					egMsg(player, "&e(i). &fCorrect Usage /EnergyGames Rule %arg-2% <id>")
+					stop
+				if {_a2} is "deny":
+					egRuleDecide(player, {_a3}, false)
+				else:
+					egRuleDecide(player, {_a3}, true)
+			else:
+				egMsg(player, "&e(i). &fCorrect Usage /EnergyGames Rule [Give/List/Accept/Deny] <id>")
+		else if {_a1} is "sub-event" or "subevent" or "event":
+			egSubEvent(player, {_a2}, {_a3})
+		else if {_a1} is "glowing" or "double-energy" or "silence":
+			egSubEvent(player, {_a1}, {_a2})
+		else:
+			egMsg(player, "&cIncorrect Argument")
+
+on tab complete of "/EnergyGames", "/eg" and "/blissgems:EnergyGames":
+	if player is not op:
+		set tab completions for position 1 to "Trade"
+		stop
+	set tab completions for position 1 to "start", "end", "give", "rule", "trade" and "event"
+	if tab arg-1 is "event" or "sub-event":
+		set tab completions for position 2 to "glowing", "double-energy" and "silence"
+		set tab completions for position 3 to "start" and "end"
+	else if tab arg-1 is "give":
+		set tab completions for position 2 to "set" and "tracker"
+	else if tab arg-1 is "rule":
+		set tab completions for position 2 to "give", "list", "accept", "deny", "noneth" and "reset"
+		if tab arg-2 is "accept" or "approve" or "deny":
+			loop {eg::rule::pending::*}:
+				add loop-index to {_ids::*}
+			set tab completions for position 3 to {_ids::*}
+
+on join:
+	if {EnergyGames} is true:
+		if {participant::%player's uuid%} is not set:
+			set {participant::%player's uuid%} to true
+			egMsg(player, "&b&lYou are now a part of &e&lEnergyGames")
+	egSetTeam(player)
+	if {eg::silence} is true:
+		apply invisibility to player for 99999 seconds
+
+on quit:
+	delete {-eg::rule::typing::%uuid of player%}
+
+on death of player:
+	{EnergyGames} is true
+	{participant::%victim's uuid%} is true
+	set {participant::%victim's uuid%} to false
+	egSetTeam(victim)
+	if attacker is a player:
+		set {_item} to name of attacker's tool
+		if {_item} is not set:
+			set {_item} to "%type of attacker's tool%"
+		set death message to "&f%victim% was slain by %attacker% using [%{_item}%&f]"
+	broadcast "&c&lA Player Has Been Eliminated"
+
+every second:
+	if {eg::glow::end} is set:
+		if now >= {eg::glow::end}:
+			egStopGlow()
+		else:
+			set {_left} to difference between now and {eg::glow::end}
+			loop all players:
+				set glowing of loop-player to true
+				if busyHand(loop-player) is false:
+					send action bar "&eGlowing: &e&l%egTime({_left})%" to loop-player
+	if {eg::double::end} is set:
+		if now >= {eg::double::end}:
+			egStopDouble()
+		else:
+			set {_left} to difference between now and {eg::double::end}
+			loop all players:
+				if busyHand(loop-player) is false:
+					send action bar "<##45F5CC>Double Energy: &e&l%egTime({_left})%" to loop-player
+
+on right click with paper:
+	player's tool is getRuleRequest()
+	cancel event
+	if {-eg::rule::typing::%uuid of player%} is true:
+		stop
+	set {-eg::rule::typing::%uuid of player%} to true
+	egMsg(player, "&e(i). &fType your rule in chat. Type &ecancel &fto cancel.")
+
+on chat:
+	if {-eg::rule::typing::%uuid of player%} is true:
+		cancel event
+		delete {-eg::rule::typing::%uuid of player%}
+		set {_msg} to message
+		if {_msg} is "cancel":
+			egRich(player, "<red>✖ Rule request cancelled.</red>")
+			stop
+		wait 1 tick
+		if player's tool is not getRuleRequest():
+			egRich(player, "<red>✖ Hold your Rule Request while you type. Cancelled.</red>")
+			stop
+		remove 1 of getRuleRequest() from player's inventory
+		egRuleSubmit(player, {_msg})
+		stop
+	if {eg::silence} is true:
+		if player is not op:
+			cancel event
+			egMsg(player, "&cYou are muted right now.")
+
+on right click with compass:
+	player's tool is getTracker()
+	cancel event
+	set {_gui} to a chest inventory with 6 rows named "&bSelect &cTarget"
+	set {-eg::gui::%uuid of player%} to {_gui}
+	delete {-eg::slot::%uuid of player%::*}
+	set {_slot} to 0
+	loop all players:
+		if loop-player is not player:
+			if {_slot} < 54:
+				set slot {_slot} of {_gui} to loop-player's skull named "&e%loop-player%" with lore "&7Click to track this player"
+				set {-eg::slot::%uuid of player%::%{_slot}%} to loop-player
+				add 1 to {_slot}
+	open {_gui} to player
+
+on inventory click:
+	{-eg::gui::%uuid of player%} is set
+	event-inventory is {-eg::gui::%uuid of player%}
+	cancel event
+	set {_target} to {-eg::slot::%uuid of player%::%index of event-slot%}
+	if {_target} is not set:
+		stop
+	close player's inventory
+	if {_target} is not online:
+		egMsg(player, "&cThat player is no longer online.")
+		stop
+	set {eg::track::target::%uuid of player%} to {_target}
+	set {eg::track::end::%uuid of player%} to now
+	add {@trackHours} hours to {eg::track::end::%uuid of player%}
+	egMsg(player, "&aYour tracker is now pointing to &e%{_target}%&a for {@trackHours} hour.")
+
+on inventory close:
+	delete {-eg::gui::%uuid of player%}
+	delete {-eg::slot::%uuid of player%::*}
+
+every 2 seconds:
+	{eg::rule::nonetharmor} is true
+	loop all players:
+		egNoNethArmor(loop-player)
+
+every 10 ticks:
+	loop all players:
+		set {_end} to {eg::track::end::%uuid of loop-player%}
+		if {_end} is set:
+			set {_target} to {eg::track::target::%uuid of loop-player%}
+			if now >= {_end}:
+				egMsg(loop-player, "&cYour tracker has expired.")
+				remove 1 of getTracker() from loop-player's inventory
+				delete {eg::track::end::%uuid of loop-player%}
+				delete {eg::track::target::%uuid of loop-player%}
+			else if {_target} is not online:
+				egMsg(loop-player, "&cYour target went offline.")
+				delete {eg::track::end::%uuid of loop-player%}
+				delete {eg::track::target::%uuid of loop-player%}
+			else:
+				set compass target of loop-player to location of {_target}
+				if busyHand(loop-player) is false:
+					set {_left} to difference between now and {_end}
+					set {_m} to mini message from "<gradient:#FF6464:#FF6464>Trac</gradient><gradient:#FF6464:#FF0000>king %{_target}% -</gradient> &c- %egTime({_left})%"
+					send action bar "%{_m}%" to loop-player
+

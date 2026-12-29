@@ -1,0 +1,219 @@
+on experience increase:
+	gvowHas(player, "wealth") is true
+	add spawned experience to spawned experience
+
+on break:
+	gvowHas(player, "wealth") is true
+	if event-block is ancient debris:
+		cancel event
+		set {_loc} to location of event-block
+		set block at {_loc} to air
+		drop 2 netherite scrap at {_loc}
+		stop
+	if event-block is coal ore or deepslate coal ore or iron ore or deepslate iron ore or copper ore or deepslate copper ore or gold ore or deepslate gold ore or redstone ore or deepslate redstone ore or emerald ore or deepslate emerald ore or diamond ore or deepslate diamond ore or lapis ore or deepslate lapis ore or nether quartz ore or nether gold ore:
+		chance of 25%:
+			drop drops of block at event-block's location
+
+on damage:
+	attacker is a player
+	gvowHas(attacker, "wealth") is true
+	if any:
+		hit is critical
+		attacker is sprinting
+	then:
+		set durability of victim's helmet to durability of victim's helmet - 2
+		set durability of victim's chestplate to durability of victim's chestplate - 2
+		set durability of victim's leggings to durability of victim's leggings - 2
+		set durability of victim's boots to durability of victim's boots - 2
+
+function VowAb_wealth_itemlock(vP: player, vI: item, vV: entity):
+	if canUsePower("Unfortunate::%uuid of {_vP}%") is true:
+		if gemNotBroken({_vI}) is true:
+			set {_energy} to getEnergy({_vI})
+			if {_energy} is 1:
+				blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 30), {_vP})
+			if {_energy} is 2:
+				blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 25), {_vP})
+			if {_energy} is 3:
+				blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 20), {_vP})
+			if {_energy} is 4:
+				blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 15), {_vP})
+			if {_energy} > 4:
+				blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 10), {_vP})
+			if isGoldGem({_vI}) is true:
+				blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 10), {_vP})
+			send "<##0EC912>🔮 <##B8FFFB>You have used &f🍀<##0EC912>Item Lock" to {_vP}
+			set {_num} to 1
+			set {_loc} to location of {_vP}
+			loop 2 times:
+				WealthCircleEXP({_num}, {_loc})
+				add 0.5 to {_num}
+				wait 1 tick
+			WealthCirclelastEXP({_num}, {_loc})
+			loop all players within 2 blocks of {_vP}'s location:
+				if loop-player is not {_vP}:
+					if loop-player's held item is not a prismarine shard or an amethyst shard:
+						set item cooldown of loop-player's held item for loop-player to 30 seconds
+						if {_vP} is not invisible:
+							send "<##0EC912>🔮 <##B8FFFB>Your held item has been locked for <##0EC912>30 seconds <##B8FFFB>by <##0EC912>%{_vP}%" to loop-player
+						else:
+							send "<##0EC912>🔮 <##B8FFFB>Your held item has been locked for <##0EC912>30 seconds <##B8FFFB>by <##0EC912>&k???" to loop-player
+
+						set {-ItemLock::Bar::%{_vP}'s uuid%} to boss bar with id "%{_vP}'s uuid%sitemlock" with title "&fItem Lock" with color green with progress 100
+						set bar progress of {-ItemLock::Bar::%{_vP}'s uuid%} to 100
+						set bar style of {-ItemLock::Bar::%{_vP}'s uuid%} to solid bar
+						add loop-player to bossbar players of {-ItemLock::Bar::%{_vP}'s uuid%}
+
+						loop 120 times:
+							set bar progress of {-ItemLock::Bar::%{_vP}'s uuid%} to (120 - loop-number) / 120 * 100
+							wait 5 ticks
+
+						remove loop-player from bossbar players of {-ItemLock::Bar::%{_vP}'s uuid%}
+
+function VowAb_wealth_unfortunate(vP: player, vI: item, vV: entity):
+	if {_vV} is not set:
+		send "&c🔮 Look at a target (or bind this to a hit) to use it." to {_vP}
+		stop
+	if {_vV} is {_vP}:
+		stop
+	if canUsePower("Unfortunate::%uuid of {_vP}%") is true:
+		set {_energy} to getEnergy({_vI})
+		if {_energy} is 1:
+			blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 30), {_vP})
+		if {_energy} is 2:
+			blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 25), {_vP})
+		if {_energy} is 3:
+			blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 20), {_vP})
+		if {_energy} is 4:
+			blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 15), {_vP})
+		if {_energy} > 4:
+			blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 10), {_vP})
+		if isGoldGem({_vI}) is true:
+			blissSetcooldown("Unfortunate::%uuid of {_vP}%", toMilliseconds(1, 10), {_vP})
+		set {-Unfortunate::%{_vV}'s uuid%} to true
+		WealthLine({_vP},{_vV})
+		set {-wealthLine::%{_vV}'s uuid%} to true
+
+		if {_vV} is invisible:
+			send "<##0EC912>🔮 <##B8FFFB>You have used &f🍀<##0EC912>Unfortunate <##B8FFFB>on &e&k???" to {_vP}
+		else:
+			send "<##0EC912>🔮 <##B8FFFB>You have used &f🍀<##0EC912>Unfortunate <##B8FFFB>on &e%{_vV}.getName()%" to {_vP}
+
+		if {_vP} is invisible:
+			send "<##0EC912>🔮 <##B8FFFB>You have been affected with &f🍀<##0EC912>Unfortunate <##B8FFFB>by &e&k???" to {_vV}
+		else:
+			send "<##0EC912>🔮 <##B8FFFB>You have been affected with &f🍀<##0EC912>Unfortunate <##B8FFFB>by &e%{_vP}%" to {_vV}
+
+		set {-Unfortunate::Bar::%{_vP}'s uuid%} to boss bar with id "%{_vP}'s uuid%sunforunate" with title "&fUnfortunate" with color green with progress 100
+		set bar progress of {-Unfortunate::Bar::%{_vP}'s uuid%} to 100
+		set bar style of {-Unfortunate::Bar::%{_vP}'s uuid%} to solid bar
+		add {_vV} to bossbar players of {-Unfortunate::Bar::%{_vP}'s uuid%}
+
+		loop 160 times:
+			set bar progress of {-Unfortunate::Bar::%{_vP}'s uuid%} to (160 - loop-number) / 160 * 100
+			wait 5 ticks
+
+		remove {_vV} from bossbar players of {-Unfortunate::Bar::%{_vP}'s uuid%}
+		set {-Unfortunate::%{_vV}'s uuid%} to false
+
+function VowAb_wealth_richrush(vP: player, vI: item, vV: entity):
+	if canUsePower("RichRush::%uuid of {_vP}%") is true:
+		set {-RichRush::%uuid of {_vP}%} to true
+		apply haste 2 to {_vP} for 150 seconds
+		send "<##0EC912>🔮 <##B8FFFB>You have used &f💸<##0EC912>Rich Rush <##B8FFFB>for <##0EC912>5 minutes" to {_vP}
+		draw 10 of dust using dustOption(rgb(14, 201, 18), 1) at location 1 block above {_vP} with offset vector(0.3, 0.3, 0.3) with extra 0 with force
+		make 5 of happy_villager at location 1 block above {_vP} with offset vector(0.4, 0.4, 0.4) with extra 0 with force
+		set {_energy} to getEnergy({_vI})
+		if {_energy} is 1:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(10, 40), {_vP})
+		if {_energy} is 2:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(10, 30), {_vP})
+		if {_energy} is 3:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(10, 20), {_vP})
+		if {_energy} is 4:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(10, 10), {_vP})
+		if {_energy} > 4:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(10, 0), {_vP})
+		if isGoldGem({_vI}) is true:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(10, 0), {_vP})
+		wait 5 minutes
+		set {-RichRush::%uuid of {_vP}%} to false
+
+function VowAb_wealth_amplify(vP: player, vI: item, vV: entity):
+	if target entity of {_vP} is not set:
+		send "&c🔮 Look at a player to use it." to {_vP}
+		stop
+	if canUsePower("RichRush::%uuid of {_vP}%") is true:
+		set {_targetName} to "%name of target entity of {_vP}%"
+		if {_targetName} is "":
+			set {_targetName} to "%type of target entity of {_vP}%"
+		send "<##0EC912>🔮 <##B8FFFB>You have used <##0EC912>Amplification <##B8FFFB>on <##0EC912>%{_targetName}%" to {_vP}
+		set {_loc} to location of target entity of {_vP}
+		set {_energy} to getEnergy({_vI})
+		if {_energy} > 0:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(3, 40), {_vP})
+		if {_energy} > 2:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(3, 30), {_vP})
+		if {_energy} > 4:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(3, 20), {_vP})
+		if {_energy} > 7:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(3, 10), {_vP})
+		if {_energy} > 8:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(3, 0), {_vP})
+		if isGoldGem({_vI}) is true:
+			blissSetcooldown("RichRush::%uuid of {_vP}%", toMilliseconds(3, 0), {_vP})
+		set {_num} to 1
+		set {wealthAmp::playerExpires::%uuid of {_vP}%} to 1 minute from now
+		set {wealthAmp::active::%uuid of {_vP}%} to true
+		WealthAmpTrack({_vP})
+		set {wealthAmp::playerSession::%uuid of {_vP}%} to {-wealthAmpSession}
+		WealthAmpStore({_vP})
+		add 1 to progress of the custom advancement "bliss/wealth" for {_vP}
+		loop 2 times:
+			WealthCircle({_num}, {_loc})
+			add 0.5 to {_num}
+			wait 1 tick
+		WealthCirclelast({_num}, {_loc})
+		loop all players within 2.5 blocks of {_loc}:
+			set {_perfLoopUUID} to uuid of loop-player
+			if IsTrusted({_vP}, loop-player) is true:
+				send "<##0EC912>🔮 <##B8FFFB>You have been affected with <##0EC912>Amplification <##B8FFFB>by <##0EC912>%{_vP}%" to loop-player
+				add 1 to progress of the custom advancement "bliss/wealth" for loop-player
+				set {wealthAmp::playerExpires::%{_perfLoopUUID}%} to 1 minute from now
+				set {wealthAmp::active::%{_perfLoopUUID}%} to true
+				WealthAmpTrack(loop-player)
+				set {wealthAmp::playerSession::%{_perfLoopUUID}%} to {-wealthAmpSession}
+				WealthAmpStore(loop-player)
+				WealthAmpEnchantInventory(loop-player, false)
+		WealthAmpEnchantInventory({_vP}, true)
+
+function VowAb_wealth_pockets(vP: player, vI: item, vV: entity):
+	delete {-DoubleClick::%{_vP}'s uuid%}
+	if {wealthInv::%{_vP}'s uuid%::*} is not set:
+		set {_inv} to dropper inventory named "Pockets"
+	else:
+		set {_inv} to dropper inventory named "Pockets"
+		loop {wealthInv::%{_vP}'s uuid%::*}:
+			set slot (loop-index parsed as integer - 1) of {_inv} to loop-value
+	open {_inv} for {_vP}
+
+command /vowab_wealth <text>:
+	executable by: console
+	trigger:
+		set {_p} to {-vowcall::p}
+		set {_i} to {-vowcall::i}
+		set {_v} to {-vowcall::v}
+		if {_p} is not set:
+			stop
+		if {_v} is not set:
+			set {_v} to {_p}
+		if arg-1 is "itemlock":
+			VowAb_wealth_itemlock({_p}, {_i}, {_v})
+		else if arg-1 is "unfortunate":
+			VowAb_wealth_unfortunate({_p}, {_i}, {_v})
+		else if arg-1 is "richrush":
+			VowAb_wealth_richrush({_p}, {_i}, {_v})
+		else if arg-1 is "amplify":
+			VowAb_wealth_amplify({_p}, {_i}, {_v})
+		else if arg-1 is "pockets":
+			VowAb_wealth_pockets({_p}, {_i}, {_v})

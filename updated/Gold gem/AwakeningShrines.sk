@@ -1,0 +1,108 @@
+on load:
+	set {-aws::col::puff} to "white"
+	set {-aws::col::strength} to "red"
+	set {-aws::col::life} to "magenta"
+	set {-aws::col::astra} to "purple"
+	set {-aws::col::wealth} to "green"
+	set {-aws::col::speed} to "yellow"
+	set {-aws::col::fire} to "orange"
+	set {-aws::col::flux} to "cyan"
+	if {bcfg::awakening::shrinehigh} is not set:
+		set {bcfg::awakening::shrinehigh} to -0.4
+	if {bcfg::awakening::spots::*} is not set:
+		AWShrineDefaults()
+
+function AWShrineDefaults():
+	delete {bcfg::awakening::spots::*}
+	set {bcfg::awakening::spots::*} to "-27,70,9,puff", "-29,70,-8,strength", "-22,70,-24,life", "-7,70,-32,astra", "9,70,-32,wealth", "24,70,-24,speed", "31,70,-8,fire" and "29,70,9,strength"
+
+function AWShrineClear() :: number:
+	set {_n} to 0
+	loop {gemshrine.loc::*}:
+		if loop-index starts with "awgem":
+			add loop-index to {_del::*}
+	loop {_del::*}:
+		delete {gemshrine.loc::%loop-value%}
+		delete {gemshrine.col::%loop-value%}
+		delete {gemshrine.ringy::%loop-value%}
+		add 1 to {_n}
+	return {_n}
+
+function AWShrineScan(p: player):
+	set {_w} to AWWorld()
+	if {_w} is not set:
+		send "&cThe Awakening dimension isn't loaded." to {_p}
+		stop
+	AWShrineClear()
+	set {_i} to 0
+	loop {bcfg::awakening::spots::*}:
+		set {_s::*} to loop-value split at ","
+		set {_x} to {_s::1} parsed as number
+		set {_y} to {_s::2} parsed as number
+		set {_z} to {_s::3} parsed as number
+		set {_g} to {_s::4} ? "puff"
+		add 1 to {_i}
+		set {_l} to location({_x} + 0.5, {_y} + ({bcfg::awakening::shrinehigh} ? -0.4), {_z} + 0.5, {_w})
+		set {_dx} to 1.5 - ({_x} + 0.5)
+		set {_dz} to 0.5 - ({_z} + 0.5)
+		if abs({_dx}) + abs({_dz}) > 0.01:
+			{_l}.setDirection(vector({_dx}, 0, {_dz}))
+		set pitch of {_l} to 0
+		set {gemshrine.loc::awgem%{_i}%} to {_l}
+		set {gemshrine.ringy::awgem%{_i}%} to {bcfg::awakening::ringy} ? -3.85
+		set {gemshrine.col::awgem%{_i}%} to GSColor({-aws::col::%{_g}%} ? "white")
+	send "&aPlaced &f%{_i}% &aAwakening gem shrines." to {_p}
+
+function AWShrineCommand(p: player, a: text, b: text):
+	if {_a} is "scan" or "rescan" or "place":
+		AWShrineScan({_p})
+	else if {_a} is "clear" or "remove":
+		send "&eRemoved &f%AWShrineClear()% &eAwakening gem shrines." to {_p}
+	else if {_a} is "add":
+		if {-aws::col::%{_b}%} is not set:
+			send "&cUsage: &7/awakening shrines add <puff|strength|life|astra|wealth|speed|fire|flux> &8(stand on the pedestal)" to {_p}
+			stop
+		set {_l} to location of {_p}
+		add "%floor(x-coordinate of {_l})%,%floor(y-coordinate of {_l})%,%floor(z-coordinate of {_l})%,%{_b}%" to {bcfg::awakening::spots::*}
+		send "&aAdded a &f%{_b}% &aspot where you're standing." to {_p}
+		AWShrineScan({_p})
+	else if {_a} is "set":
+		set {_n} to {_b} parsed as number
+		if {_n} is not set:
+			send "&7Stand on a pedestal and use &f/awakening shrines set <number> &7to move that spot there. Numbers come from &f/awakening shrines list&7." to {_p}
+			stop
+		set {_old::*} to {bcfg::awakening::spots::%{_n}%} split at ","
+		if {_old::4} is not set:
+			send "&cNo spot number %{_n}%." to {_p}
+			stop
+		set {_l} to location of {_p}
+		set {bcfg::awakening::spots::%{_n}%} to "%floor(x-coordinate of {_l})%,%floor(y-coordinate of {_l})%,%floor(z-coordinate of {_l})%,%{_old::4}%"
+		send "&aMoved spot %{_n}% (&f%{_old::4}%&a) here." to {_p}
+		AWShrineScan({_p})
+	else if {_a} is "reset":
+		AWShrineDefaults()
+		send "&aSpots reset to the 8 Awakening pedestals." to {_p}
+		AWShrineScan({_p})
+	else if {_a} is "list":
+		send "&6Awakening shrine spots:" to {_p}
+		loop {bcfg::awakening::spots::*}:
+			set {_s::*} to loop-value split at ","
+			send "&7%loop-index%. &f%{_s::4}% &7at &f%{_s::1}% %{_s::2}% %{_s::3}%" to {_p}
+	else if {_a} is "ring":
+		set {_v} to {_b} parsed as number
+		if {_v} is not set:
+			send "&7Dust circle height is &f%{bcfg::awakening::ringy} ? -3.85%&7. Bigger = higher. Use &f/awakening shrines ring <number>&7." to {_p}
+			stop
+		set {bcfg::awakening::ringy} to {_v}
+		send "&aDust circle height set to &f%{_v}%&a." to {_p}
+		AWShrineScan({_p})
+	else if {_a} is "height" or "y":
+		set {_v} to {_b} parsed as number
+		if {_v} is not set:
+			send "&7Height offset is &f%{bcfg::awakening::shrinehigh}%&7. Bigger = higher. Use &f/awakening shrines height <number>&7." to {_p}
+			stop
+		set {bcfg::awakening::shrinehigh} to {_v}
+		send "&aShrine height offset set to &f%{_v}%&a." to {_p}
+		AWShrineScan({_p})
+	else:
+		send "&6/awakening shrines place &7| &6list &7| &6set <number> &7| &6add <gem> &7| &6reset &7| &6clear &7| &6height <number> &7| &6ring <number>" to {_p}
