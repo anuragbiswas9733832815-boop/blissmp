@@ -37,6 +37,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
@@ -104,6 +105,8 @@ public final class FluxFeature implements Feature {
     /** Independent per-projectile vow proc; prevents a different arrow consuming it. */
     private static final Set<UUID> vowChargedArrows = new HashSet<>();
     private static final Map<UUID, VowBurstLedger> vowBurstLedgers = new HashMap<>();
+    private static final Map<UUID, VowOverdriveLink> vowOverdriveLinks = new HashMap<>();
+    private static final Map<EntityDamageByEntityEvent, VowOverdriveLink> vowOverdriveClaims = new java.util.IdentityHashMap<>();
 
     @Override
     public String name() {
@@ -153,6 +156,8 @@ public final class FluxFeature implements Feature {
         overchargeCountdowns.clear();
         vowChargedArrows.clear();
         vowBurstLedgers.clear();
+        vowOverdriveLinks.clear();
+        vowOverdriveClaims.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
             // Settle open deposits while the close listener is still registered.
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof WattDepositHolder) {
@@ -440,10 +445,12 @@ public final class FluxFeature implements Feature {
         step[0].run();
     }
 
-    /** Ally-flow variant only; enemy linking remains gated until its state is isolated. */
+    /** Vow Overdrive: ally Flow without a target; isolated enemy links with one. */
     public static void castVowOverdrive(Player caster, Entity target) {
-        if (!FluxVowRules.allyOverdrive(target != null, caster.equals(target))) {
-            Text.send(caster, "&cTargeted Kinetic Overdrive has not been ported yet; look away to buff allies.");
+        boolean targeted = target != null && !target.equals(caster);
+        if (targeted && (!(target instanceof LivingEntity) || !target.isValid() || target.isDead()
+                || target.getWorld() != caster.getWorld() || isTrusted(caster, target))) {
+            Text.send(caster, "&cChoose a living, untrusted target for Kinetic Overdrive.");
             return;
         }
         UUID casterId = caster.getUniqueId();
@@ -455,13 +462,24 @@ public final class FluxFeature implements Feature {
         }
         Bliss.blissSetCooldown(key, FluxVowRules.OVERDRIVE_COOLDOWN_MS, caster);
         Text.send(caster, "<#03eaff>🔮 You have activated Kinetic Overdrive!");
-        Location center = caster.getLocation().clone();
+        Location center = (targeted ? target.getLocation() : caster.getLocation()).clone();
+        VowOverdriveLink link = targeted ? new VowOverdriveLink() : null;
+        if (link != null) {
+            link.link(target.getUniqueId());
+            vowOverdriveLinks.put(casterId, link);
+            if (target instanceof Player player)
+                Text.send(player, "<#03eaff>🔮 You have been linked by " + caster.getName() + "'s Kinetic Overdrive!");
+            later(600L, () -> vowOverdriveLinks.remove(casterId, link));
+        }
         final int sid = session;
         final int[] frame = {0};
         final Runnable[] step = new Runnable[1];
         step[0] = () -> {
             if (!caster.isOnline() || caster.isDead()
-                    || !FluxVowRules.active(Vars.getString("vow::of::" + casterId, ""), Bliss.isDisabled(caster))) return;
+                    || !FluxVowRules.active(Vars.getString("vow::of::" + casterId, ""), Bliss.isDisabled(caster))) {
+                if (link != null) vowOverdriveLinks.remove(casterId, link);
+                return;
+            }
             if (frame[0] < 5) {
                 fluxCircleReal(1.5 + frame[0] * 0.5, center);
                 frame[0]++;
@@ -469,17 +487,38 @@ public final class FluxFeature implements Feature {
                 return;
             }
             fluxCircleRealLast(FluxVowRules.OVERDRIVE_RADIUS, center);
-            for (Player ally : playersWithin(center, FluxVowRules.OVERDRIVE_RADIUS)) {
-                if (ally.equals(caster) || !isTrusted(caster, ally)) continue;
-                UUID id = ally.getUniqueId();
-                Vars.setTemp("-FluxFlowState::" + id, true);
-                Vars.setTemp("-FluxFlowStateTime::" + id, FluxVowRules.FLOW_TICKS);
-                Vars.setTemp("-FluxFlowStateSource::" + id, caster);
-                tempListAdd("-FluxFlowPlayers::*", ally);
-                Text.send(ally, "<#03eaff>🔮 You have been affected with " + caster.getName() + "'s Kinetic Overdrive!");
+            if (link != null) {
+                if (vowOverdriveLinks.get(casterId) != link) return;
+                for (Player enemy : playersWithin(caster.getLocation(), FluxVowRules.OVERDRIVE_RADIUS)) {
+                    if (enemy.equals(caster) || isTrusted(caster, enemy)) continue;
+                    if (!link.contains(enemy.getUniqueId())) {
+                        link.link(enemy.getUniqueId());
+                        Text.send(enemy, "<#03eaff>🔮 You have been linked by " + caster.getName() + "'s Kinetic Overdrive!");
+                    }
+                }
+            } else {
+                for (Player ally : playersWithin(center, FluxVowRules.OVERDRIVE_RADIUS)) {
+                    if (ally.equals(caster) || !isTrusted(caster, ally)) continue;
+                    UUID id = ally.getUniqueId();
+                    Vars.setTemp("-FluxFlowState::" + id, true);
+                    Vars.setTemp("-FluxFlowStateTime::" + id, FluxVowRules.FLOW_TICKS);
+                    Vars.setTemp("-FluxFlowStateSource::" + id, caster);
+                    tempListAdd("-FluxFlowPlayers::*", ally);
+                    Text.send(ally, "<#03eaff>🔮 You have been affected with " + caster.getName() + "'s Kinetic Overdrive!");
+                }
             }
         };
         step[0].run();
+    }
+
+    private static boolean validVowLink(Player caster) {
+        return caster != null && caster.isOnline() && !caster.isDead()
+                && FluxVowRules.active(Vars.getString("vow::of::" + caster.getUniqueId(), ""), Bliss.isDisabled(caster));
+    }
+
+    private static void removeVowLinksFor(UUID id) {
+        vowOverdriveLinks.remove(id);
+        for (VowOverdriveLink link : vowOverdriveLinks.values()) link.unlink(id);
     }
 
     private static void tempListAdd(String listKey, Object value) {
@@ -1023,6 +1062,7 @@ public final class FluxFeature implements Feature {
     /** Replaces {@code on join} 1-tick loop (flux.sk:788-804). */
     private static void tickEvery1Tick() {
         tickFlowStates();
+        vowOverdriveLinks.entrySet().removeIf(entry -> !validVowLink(Bukkit.getPlayer(entry.getKey())));
         for (Player p : Bukkit.getOnlinePlayers()) {
             ItemStack off = p.getInventory().getItemInOffHand();
             if (Bliss.isWieldingGemOrGold(off, "flux")) {
@@ -1679,6 +1719,7 @@ public final class FluxFeature implements Feature {
             String uuid = p.getUniqueId().toString();
             overchargeCountdowns.remove(p.getUniqueId());
             vowBurstLedgers.remove(p.getUniqueId());
+            removeVowLinksFor(p.getUniqueId());
             Vars.set("fluxShootingBeam." + uuid, false);
             Vars.deleteTemp("-flux200WaveActive::" + uuid);
             stopCharging(p);
@@ -1744,6 +1785,91 @@ public final class FluxFeature implements Feature {
                 UUID arrowId = arrow.getUniqueId();
                 later(1L, () -> vowChargedArrows.remove(arrowId));
             }
+        }
+
+        /** Reserve the owning caster's points until the damage event has fully resolved. */
+        @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+        public void onVowOverdriveBoost(EntityDamageByEntityEvent event) {
+            Player attacker = resolveAttacker(event.getDamager());
+            if (attacker == null || attacker.equals(event.getEntity())) return;
+            VowOverdriveLink link = vowOverdriveLinks.get(attacker.getUniqueId());
+            if (link == null || !validVowLink(attacker)) return;
+            double multiplier = link.reserveMultiplier();
+            if (multiplier <= 1.0) return;
+            event.setDamage(event.getDamage() * multiplier);
+            vowOverdriveClaims.put(event, link);
+        }
+
+        /** Award points and settle a reserved bonus only after later listeners can cancel. */
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onVowOverdriveDamage(EntityDamageByEntityEvent event) {
+            VowOverdriveLink claim = vowOverdriveClaims.remove(event);
+            Entity actor = event.getDamager();
+            if (actor instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) actor = shooter;
+            UUID actorId = actor.getUniqueId();
+            Entity resolvedActor = actor;
+            Map<UUID, VowOverdriveLink> links = new HashMap<>();
+            for (Map.Entry<UUID, VowOverdriveLink> entry : vowOverdriveLinks.entrySet()) {
+                if (!entry.getKey().equals(actorId) && entry.getValue().contains(actorId))
+                    links.put(entry.getKey(), entry.getValue());
+            }
+            if (claim == null && links.isEmpty()) return;
+            later(1L, () -> {
+                boolean applied = !event.isCancelled() && event.getFinalDamage() > 0;
+                if (claim != null) {
+                    claim.settle(applied);
+                    Entity victim = event.getEntity();
+                    if (applied && vowOverdriveLinks.get(actorId) == claim && victim.isValid()
+                            && !victim.isDead() && resolvedActor.isValid()
+                            && victim.getWorld() == resolvedActor.getWorld()) {
+                        Vector direction = victim.getLocation().toVector().subtract(resolvedActor.getLocation().toVector());
+                        if (direction.lengthSquared() > 1e-6)
+                            victim.setVelocity(victim.getVelocity().add(direction.normalize().multiply(0.7)));
+                    }
+                }
+                if (!applied) return;
+                for (Map.Entry<UUID, VowOverdriveLink> entry : links.entrySet()) {
+                    Player owner = Bukkit.getPlayer(entry.getKey());
+                    VowOverdriveLink link = entry.getValue();
+                    if (vowOverdriveLinks.get(entry.getKey()) != link || !validVowLink(owner)
+                            || entry.getKey().equals(actorId) || !link.contains(actorId)
+                            || isTrusted(owner, resolvedActor)) continue;
+                    int points = link.addAttackPoint();
+                    if (points <= 15 && points % 3 == 0)
+                        Text.send(owner, "&7You have &b" + points + " &cATTACK &7points.");
+                }
+            });
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onVowOverdriveMining(BlockBreakEvent event) {
+            Player miner = event.getPlayer();
+            UUID minerId = miner.getUniqueId();
+            Map<UUID, VowOverdriveLink> links = new HashMap<>();
+            for (Map.Entry<UUID, VowOverdriveLink> entry : vowOverdriveLinks.entrySet()) {
+                if (!entry.getKey().equals(minerId) && entry.getValue().contains(minerId))
+                    links.put(entry.getKey(), entry.getValue());
+            }
+            if (links.isEmpty()) return;
+            later(1L, () -> {
+                if (event.isCancelled()) return;
+                for (Map.Entry<UUID, VowOverdriveLink> entry : links.entrySet()) {
+                    Player owner = Bukkit.getPlayer(entry.getKey());
+                    VowOverdriveLink link = entry.getValue();
+                    if (vowOverdriveLinks.get(entry.getKey()) != link || !validVowLink(owner)
+                            || entry.getKey().equals(minerId) || !link.contains(minerId)
+                            || isTrusted(owner, miner)) continue;
+                    int level = link.addMiningPoint();
+                    if (level == 0) continue;
+                    int duration = level * 400;
+                    PotionEffect current = owner.getPotionEffect(PotionEffectType.HASTE);
+                    if (current == null || current.getAmplifier() < level - 1
+                            || current.getAmplifier() == level - 1 && current.getDuration() < duration) {
+                        owner.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, duration, level - 1));
+                    }
+                    Text.send(owner, "&7You have &b" + level + " &eMINING &7points.");
+                }
+            });
         }
 
         // ---- Damage handlers (flux.sk:108-177, 1068-1110, 1276-1361) ----
@@ -2392,12 +2518,18 @@ public final class FluxFeature implements Feature {
             }
         }
 
+        @EventHandler
+        public void onVowLinkedMobDeath(EntityDeathEvent event) {
+            if (!(event.getEntity() instanceof Player)) removeVowLinksFor(event.getEntity().getUniqueId());
+        }
+
         // ---- Death & custom death messages (flux.sk:903-906, 970-974, 1425-1439) ----
 
         @EventHandler
         public void onDeath(PlayerDeathEvent event) {
             Player victim = event.getEntity();
             vowBurstLedgers.remove(victim.getUniqueId());
+            removeVowLinksFor(victim.getUniqueId());
             String uuid = victim.getUniqueId().toString();
             Vars.set("fluxKinetic::" + uuid, 0.0);
             stopCharging(victim);

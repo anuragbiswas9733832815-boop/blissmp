@@ -11,11 +11,6 @@ class FluxVowRulesTest {
         assertFalse(FluxVowRules.arrowProc(15));
         assertFalse(FluxVowRules.arrowProc(99));
     }
-    @Test void targetedOverdriveStaysGated() {
-        assertTrue(FluxVowRules.allyOverdrive(false, false));
-        assertTrue(FluxVowRules.allyOverdrive(true, true));
-        assertFalse(FluxVowRules.allyOverdrive(true, false));
-    }
     @Test void flowRequiresEnabledFluxVow() {
         assertTrue(FluxVowRules.active("flux", false));
         assertTrue(FluxVowRules.active("FLUX", false));

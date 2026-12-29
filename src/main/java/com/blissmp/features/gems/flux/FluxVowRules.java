@@ -6,10 +6,6 @@ final class FluxVowRules {
     static final double OVERDRIVE_RADIUS = 4.0;
     private FluxVowRules() { }
 
-    static boolean allyOverdrive(boolean hasTarget, boolean selfTarget) {
-        return !hasTarget || selfTarget;
-    }
-
     static boolean arrowProc(int roll) { return roll >= 0 && roll < 15; }
 
     static boolean active(String assignedVow, boolean disabled) {
