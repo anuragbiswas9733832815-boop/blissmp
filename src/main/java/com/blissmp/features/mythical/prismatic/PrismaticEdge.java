@@ -49,6 +49,7 @@ public final class PrismaticEdge implements Listener {
     private static final NamespacedKey REACH = new NamespacedKey("blissmp", "prismatic_edge_reach");
     private final Map<UUID, EdgeState> players = new HashMap<>();
     private final List<Trail> trails = new ArrayList<>();
+    private final PrismaticEdgeHud hud = new PrismaticEdgeHud();
     private BlissMP plugin;
     private boolean enabled;
     private static final Color[] COLORS = {
@@ -82,6 +83,9 @@ public final class PrismaticEdge implements Listener {
         long spinCooldownUntil;
         int spinAge;
         double spinX, spinZ;
+        int lastLongClick = -1;
+        long longCooldownUntil;
+        int lastMiniTick = -1;
     }
 
     public void enable(BlissMP plugin) {
@@ -116,6 +120,15 @@ public final class PrismaticEdge implements Listener {
         defaultValue("spinCd", 0);
         defaultValue("spinSpeed", 2);
         defaultValue("spinTicks", 12);
+        defaultValue("longDamage", 3.5);
+        defaultValue("longRadius", 7);
+        defaultValue("longDblWindow", 12);
+        defaultValue("longCd", 0);
+        defaultValue("en-PEdgeLong", true);
+        defaultValue("hudBar", true);
+        defaultValue("hudCrosshair", true);
+        defaultValue("hitSlashCd", .4);
+        defaultValue("hitSlashPlayersOnly", true);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
@@ -151,7 +164,34 @@ public final class PrismaticEdge implements Listener {
             st.lastHitTick = now;
             applyReach(player, st.combo);
         }
+        boolean hadRiposte = st.riposteAtTick >= 0;
         triggerRiposte(player, st);
+        if (!hadRiposte && (event.getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                || event.getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)
+                && (event.getEntity() instanceof Player || Boolean.FALSE.equals(Vars.get(PREFIX + "hitSlashPlayersOnly")))) {
+            int now = Bukkit.getCurrentTick();
+            if (PrismaticEdgeMath.miniReady(st.lastMiniTick, now, setting("hitSlashCd", .4, 0, 60) * 20)) {
+                st.lastMiniTick = now;
+                miniSlash(player, event.getEntity());
+            }
+        }
+    }
+
+    private void miniSlash(Player player, Entity target) {
+        Location eye = player.getEyeLocation();
+        Vector forward = eye.getDirection().normalize();
+        Vector right = forward.clone().crossProduct(new Vector(0, 1, 0));
+        if (right.lengthSquared() < .000001) right = new Vector(1, 0, 0);
+        right.normalize();
+        double radius = Math.max(.5, Math.min(8, eye.distance(target.getLocation())));
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(100, 100, 100), 1f);
+        player.playSound(eye, "prismatic:prismaticblade.slash", 1f, 1f);
+        for (int i = 0; i < 48; i++) {
+            double angle = Math.PI * i / 48.0;
+            Location point = eye.clone().add(right.clone().multiply(radius * Math.cos(angle)))
+                    .add(forward.clone().multiply(radius * Math.sin(angle)));
+            point.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust, true);
+        }
     }
 
     @EventHandler
@@ -217,7 +257,61 @@ public final class PrismaticEdge implements Listener {
             triggerRiposte(player, st);
             return;
         }
-        triggerSpin(player, st);
+        if (!triggerSpin(player, st)) longClick(player, st);
+    }
+
+    private void longClick(Player player, EdgeState st) {
+        if (Boolean.FALSE.equals(Vars.get(PREFIX + "en-PEdgeLong")) || st.charge < 9) {
+            st.lastLongClick = -1;
+            return;
+        }
+        int now = Bukkit.getCurrentTick();
+        int window = (int) setting("longDblWindow", 12, 0, 1200);
+        if (!PrismaticEdgeMath.longDoubleClick(st.lastLongClick, now, window)) {
+            st.lastLongClick = now;
+            return;
+        }
+        st.lastLongClick = -1;
+        if (now < st.longCooldownUntil) return;
+        double seconds = setting("longCd", 0, 0, 600);
+        double mult = setting("cdMult", 1, 0, 10);
+        st.longCooldownUntil = now + PrismaticEdgeMath.cooldownTicks(seconds, mult);
+        if (seconds > 0) {
+            Vars.setTemp("-pedge::cd::" + player.getUniqueId() + "::Long", st.longCooldownUntil);
+            Bliss.setDCooldown("PEdgeLong::" + player.getUniqueId(), (long) (seconds * mult * 1000));
+        }
+        st.charge = 0;
+        st.decay = 0;
+        Vars.setTemp("-pedge::charge::" + player.getUniqueId(), 0);
+        longHit(player, st);
+    }
+
+    private void longHit(Player player, EdgeState st) {
+        Location origin = player.getLocation();
+        double yaw = Math.toRadians(origin.getYaw());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        double radius = setting("longRadius", 7, 0, 32);
+        double damage = setting("longDamage", 3.5, 0, 100);
+        st.ownDamage = true;
+        try {
+            for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
+                if (!(entity instanceof LivingEntity target) || target == player || target instanceof ArmorStand
+                        || !target.isValid() || target.isDead()) continue;
+                if (target instanceof Player other && (other.getGameMode() == GameMode.CREATIVE
+                        || other.getGameMode() == GameMode.SPECTATOR || Bliss.isTrusted(player, other))) continue;
+                Location at = target.getLocation();
+                double x = at.getX() - origin.getX(), y = at.getY() - origin.getY(), z = at.getZ() - origin.getZ();
+                if (origin.distanceSquared(at) <= radius * radius && PrismaticEdgeMath.inLongCone(fx, fz, x, y, z)) {
+                    Bliss.tDamage(player, target, damage, "bypass", 60);
+                }
+            }
+        } finally {
+            st.ownDamage = false;
+        }
+        player.playSound(origin, "prismatic:prismaticblade.slash", 1f, 1f);
+        Location center = player.getEyeLocation().add(fx * 2, 0, fz * 2);
+        center.getWorld().spawnParticle(Particle.SWEEP_ATTACK, center, 1, 0, 0, 0, 0);
+        center.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, center, 35, 2, .8, 2, .05);
     }
 
     @EventHandler
@@ -378,21 +472,28 @@ public final class PrismaticEdge implements Listener {
         if (st != null) {
             st.parryCooldownUntil = 0;
             st.spinCooldownUntil = 0;
+            st.longCooldownUntil = 0;
             st.parryAtTick = -1;
         }
         Vars.deleteTemp("-pedge::cd::" + player.getUniqueId() + "::Spin");
         Vars.deleteTemp("Cooldown::PEdgeSpin::" + player.getUniqueId());
+        Vars.deleteTemp("-pedge::cd::" + player.getUniqueId() + "::Long");
+        Vars.deleteTemp("Cooldown::PEdgeLong::" + player.getUniqueId());
         Vars.deleteTemp("-pedge::cd::" + player.getUniqueId() + "::Parry");
         Vars.deleteTemp("Cooldown::PEdgeParry::" + player.getUniqueId());
     }
 
     public void tick() {
         tickTrails();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (allowed(player)) players.computeIfAbsent(player.getUniqueId(), ignored -> new EdgeState());
+        }
         for (var entry : players.entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
             EdgeState st = entry.getValue();
             if (player == null || !player.isOnline()) continue;
             if (!allowed(player)) {
+                hud.hide(player);
                 resetCombo(player, st);
                 st.parryAtTick = -1;
                 st.riposteAtTick = -1;
@@ -402,6 +503,7 @@ public final class PrismaticEdge implements Listener {
                 st.dashCount = 0;
                 st.spinArmedTick = -1;
                 st.spinAge = 0;
+                st.lastLongClick = -1;
                 continue;
             }
             tickSpin(player, st);
@@ -417,6 +519,10 @@ public final class PrismaticEdge implements Listener {
                 st.spinCooldownUntil = 0;
                 Vars.deleteTemp("-pedge::cd::" + entry.getKey() + "::Spin");
             }
+            if (st.longCooldownUntil > 0 && now >= st.longCooldownUntil) {
+                st.longCooldownUntil = 0;
+                Vars.deleteTemp("-pedge::cd::" + entry.getKey() + "::Long");
+            }
             int window = (int) setting("comboWindow", 40, 0, 1200);
             if (st.combo > 0 && (Boolean.FALSE.equals(Vars.get(PREFIX + "reachEnabled"))
                     || Bukkit.getCurrentTick() - st.lastHitTick > window)) resetCombo(player, st);
@@ -426,6 +532,9 @@ public final class PrismaticEdge implements Listener {
                 st.charge = PrismaticEdgeMath.charge(st.charge, -1);
                 Vars.setTemp("-pedge::charge::" + entry.getKey(), st.charge);
             }
+            hud.update(player, st.charge, Boolean.TRUE.equals(Vars.get(PREFIX + "hudBar")),
+                    Boolean.TRUE.equals(Vars.get(PREFIX + "hudCrosshair")),
+                    st.charge >= 9 && now >= st.longCooldownUntil);
         }
     }
 
@@ -455,6 +564,7 @@ public final class PrismaticEdge implements Listener {
 
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        hud.hide(player);
         EdgeState st = players.remove(player.getUniqueId());
         if (st != null) resetCombo(player, st);
         Vars.deleteTemp("-pedge::charge::" + player.getUniqueId());
@@ -462,9 +572,12 @@ public final class PrismaticEdge implements Listener {
         Vars.deleteTemp("Cooldown::PEdgeParry::" + player.getUniqueId());
         Vars.deleteTemp("-pedge::cd::" + player.getUniqueId() + "::Spin");
         Vars.deleteTemp("Cooldown::PEdgeSpin::" + player.getUniqueId());
+        Vars.deleteTemp("-pedge::cd::" + player.getUniqueId() + "::Long");
+        Vars.deleteTemp("Cooldown::PEdgeLong::" + player.getUniqueId());
     }
 
     @EventHandler public void onDeath(PlayerDeathEvent event) {
+        hud.hide(event.getEntity());
         EdgeState st = players.get(event.getEntity().getUniqueId());
         if (st != null) {
             resetCombo(event.getEntity(), st);
@@ -476,6 +589,7 @@ public final class PrismaticEdge implements Listener {
             st.lastDashTick = -1;
             st.dashCount = 0;
             st.spinAge = 0;
+            st.lastLongClick = -1;
         }
     }
 
@@ -485,12 +599,17 @@ public final class PrismaticEdge implements Listener {
         HandlerList.unregisterAll(this);
         for (var entry : players.entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
-            if (player != null) resetCombo(player, entry.getValue());
+            if (player != null) {
+                hud.hide(player);
+                resetCombo(player, entry.getValue());
+            }
             Vars.deleteTemp("-pedge::charge::" + entry.getKey());
             Vars.deleteTemp("-pedge::cd::" + entry.getKey() + "::Parry");
             Vars.deleteTemp("Cooldown::PEdgeParry::" + entry.getKey());
             Vars.deleteTemp("-pedge::cd::" + entry.getKey() + "::Spin");
             Vars.deleteTemp("Cooldown::PEdgeSpin::" + entry.getKey());
+            Vars.deleteTemp("-pedge::cd::" + entry.getKey() + "::Long");
+            Vars.deleteTemp("Cooldown::PEdgeLong::" + entry.getKey());
         }
         players.clear();
     }

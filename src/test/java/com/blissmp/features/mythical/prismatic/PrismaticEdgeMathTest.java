@@ -45,6 +45,34 @@ class PrismaticEdgeMathTest {
         assertEquals(-1.25, PrismaticEdgeMath.dashVertical(-1, 1.25, .22), 1e-9);
     }
 
+    @Test void longSlashNeedsSeparateClicksAndChecksHeightAndCone() {
+        assertTrue(PrismaticEdgeMath.longDoubleClick(10, 22, 12));
+        assertFalse(PrismaticEdgeMath.longDoubleClick(10, 10, 12));
+        assertFalse(PrismaticEdgeMath.longDoubleClick(10, 23, 12));
+        assertFalse(PrismaticEdgeMath.longDoubleClick(-1, 1, 12));
+        assertTrue(PrismaticEdgeMath.inLongCone(0, 1, 0, 3, 1));
+        assertTrue(PrismaticEdgeMath.inLongCone(0, 1, 0, 0, 0));
+        assertFalse(PrismaticEdgeMath.inLongCone(0, 1, 0, 3.01, 1));
+        assertFalse(PrismaticEdgeMath.inLongCone(0, 1, 1, 0, 0));
+    }
+
+    @Test void miniSlashCooldownUsesFractionalTickBoundary() {
+        assertTrue(PrismaticEdgeMath.miniReady(-1, 0, 8));
+        assertFalse(PrismaticEdgeMath.miniReady(10, 17, 8));
+        assertTrue(PrismaticEdgeMath.miniReady(10, 18, 8));
+        assertFalse(PrismaticEdgeMath.miniReady(10, 9, 0));
+    }
+
+    @Test void hudGlyphsClampChargeAndHonorVisibility() {
+        assertEquals("", PrismaticEdgeHud.glyphs(9, false, false, true));
+        assertEquals(PrismaticEdgeHud.glyphs(9, true, true, true),
+                PrismaticEdgeHud.glyphs(100, true, true, true));
+        assertEquals(PrismaticEdgeHud.glyphs(0, true, true, false),
+                PrismaticEdgeHud.glyphs(-1, true, true, false));
+        assertNotEquals(PrismaticEdgeHud.glyphs(9, true, true, true),
+                PrismaticEdgeHud.glyphs(9, true, true, false));
+    }
+
     @Test void chargeAndConfigurationAreBounded() {
         assertEquals(9, PrismaticEdgeMath.charge(8.5, 1));
         assertEquals(0, PrismaticEdgeMath.charge(.5, -1));

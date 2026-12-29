@@ -89,10 +89,12 @@ features remain active unless explicitly changed below.
   cooldowns. Perfect parries arm a delayed cone riposte with launch and trails;
   the hit uses the shared `TDamage` implementation and the slash visuals are
   simplified. The legacy diamond blade and `/pedge give` remain unchanged.
-  Double-forward dash and dash-chain spin now handle charge, timing and movement;
-  spin visuals are simplified and dash/spin block breaking is not implemented.
-  Updated Edge HUD and other abilities are not yet ported; the reach bonus uses
-  a removable attribute modifier rather than overwriting base reach. Requires resource pack and live-server testing.
+  Double-forward dash and dash-chain spin handle charge, timing and movement.
+  The full-charge double-swing long hit, on-hit mini effect and resource-pack
+  boss-bar HUD are also implemented. Slash/spin visuals are simplified; terrain
+  carving, fragile-block
+  breaking, optional display HUD and other effects remain unported. Reach uses a
+  removable attribute modifier rather than overwriting base reach. Requires resource pack and live-server testing.
 
 ## Still to port and validate
 

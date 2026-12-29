@@ -48,6 +48,20 @@ final class PrismaticEdgeMath {
         return directionY * speed + hop * (1 - Math.abs(directionY));
     }
 
+    static boolean longDoubleClick(int previous, int now, int window) {
+        return previous >= 0 && now - previous >= 1 && now - previous <= window;
+    }
+
+    static boolean inLongCone(double fx, double fz, double x, double y, double z) {
+        if (Math.abs(y) > 3) return false;
+        double distance = Math.hypot(x, z);
+        return distance <= .1 || (x * fx + z * fz) / distance >= .45;
+    }
+
+    static boolean miniReady(int previous, int now, double cooldownTicks) {
+        return previous < 0 || (now >= previous && now - previous >= cooldownTicks);
+    }
+
     static double config(Object value, double fallback, double min, double max) {
         if (!(value instanceof Number n)) return fallback;
         double number = n.doubleValue();
