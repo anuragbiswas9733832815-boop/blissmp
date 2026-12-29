@@ -19,6 +19,12 @@ class PuffDoubleJumpRulesTest {
         assertTrue(PuffDoubleJumpRules.expired(1000L, 4001L));
         assertFalse(PuffDoubleJumpRules.expired(1000L, 999L));
     }
+    @Test void trailFinishesOnLandingDisconnectOrFortyTicks() {
+        assertFalse(PuffDoubleJumpRules.endTrail(true, false, 39));
+        assertTrue(PuffDoubleJumpRules.endTrail(true, false, 40));
+        assertTrue(PuffDoubleJumpRules.endTrail(true, true, 1));
+        assertTrue(PuffDoubleJumpRules.endTrail(false, false, 1));
+    }
     @Test void launchUsesLookDirectionAndLeavesInputUntouched() {
         Vector look = new Vector(.3, -.5, .8);
         Vector normal = PuffDoubleJumpRules.velocity(look, .6, false);

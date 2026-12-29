@@ -134,6 +134,7 @@ public final class PuffFeature implements Feature {
         for (Player player : Bukkit.getOnlinePlayers()) {
             resetDoubleJumpFlight(player);
         }
+        if (listener instanceof PuffListener puff) puff.stopAllGemJumps();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -588,6 +589,30 @@ public final class PuffFeature implements Feature {
     // ------------------------------------------------------------------
 
     private final class PuffListener implements Listener {
+        private final java.util.Map<UUID, BukkitTask> gemJumpTrails = new java.util.HashMap<>();
+
+        private void finishGemJump(Player player) {
+            UUID id = player.getUniqueId();
+            BukkitTask task = gemJumpTrails.remove(id);
+            if (task == null) return;
+            task.cancel();
+            Vars.deleteTemp("-DoubleJumping::" + id);
+            String key = "DoubleJump::" + id;
+            // Do not shorten a cooldown imposed by another ability or plugin.
+            if (Bliss.isCooldownReady(key)) Bliss.blissSetCooldown(key, 5_000L, player);
+        }
+
+        private void stopAllGemJumps() {
+            for (UUID id : Set.copyOf(gemJumpTrails.keySet())) {
+                Player player = Bukkit.getPlayer(id);
+                if (player != null) finishGemJump(player);
+                else {
+                    BukkitTask task = gemJumpTrails.remove(id);
+                    if (task != null) task.cancel();
+                    Vars.deleteTemp("-DoubleJumping::" + id);
+                }
+            }
+        }
 
         /** Sculk sensor tendrils / shriek cannot trigger with a puff gem. */
         @EventHandler
@@ -1052,7 +1077,7 @@ public final class PuffFeature implements Feature {
                     "-dj::" + player.getUniqueId()))) {
                 return;
             }
-            if (Bliss.isDisabled(player)) {
+            if (Bliss.isDisabled(player) || isTrue(Vars.getTemp("-DoubleJumping::" + player.getUniqueId()))) {
                 event.setCancelled(true);
                 resetDoubleJumpFlight(player);
                 return;
@@ -1102,9 +1127,6 @@ public final class PuffFeature implements Feature {
                     0.5, 0.5, 0.5, 0, 20, 2, null);
             drawParticle(Particle.GUST, player.getLocation(), 2,
                     0, 0, 0, 0);
-            Bliss.blissSetCooldown(
-                    "DoubleJump::" + player.getUniqueId(),
-                    6_000L, player);
             Vars.setTemp("-DoubleJumping::" + player.getUniqueId(),
                     true);
             player.playSound(player.getLocation(),
@@ -1112,35 +1134,17 @@ public final class PuffFeature implements Feature {
             send(player, "<#EFEFEF>🔮 <##B8FFFB>You have used "
                     + "<##EFEFEF>Double Jump&f! <##B8FFFB>Now on "
                     + "cooldown for <##EFEFEF>5 seconds");
-            long cdEnd = System.currentTimeMillis() + 6_000L;
             final int[] tick = {0};
-            final BukkitTask[] task = new BukkitTask[1];
-            task[0] = Bukkit.getScheduler().runTaskTimer(
-                    BlissMP.getInstance(), () -> {
-                        if (!player.isOnline()) {
-                            Vars.deleteTemp("-DoubleJumping::"
-                                    + player.getUniqueId());
-                            task[0].cancel();
-                            return;
-                        }
-                        if (System.currentTimeMillis() >= cdEnd) {
-                            Vars.deleteTemp("-DoubleJumping::"
-                                    + player.getUniqueId());
-                            task[0].cancel();
-                            return;
-                        }
-                        if (!Bliss.isOnGround(player)) {
-                            Location at = player.getLocation().clone()
-                                    .add(0, 0.1, 0);
-                            drawParticle(Particle.CLOUD, at, 2,
-                                    0.35, 0.05, 0.35, 0);
-                        } else {
-                            Vars.deleteTemp("-DoubleJumping::"
-                                    + player.getUniqueId());
-                            task[0].cancel();
-                        }
-                        tick[0]++;
-                    }, 1L, 1L);
+            BukkitTask task = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(), () -> {
+                tick[0]++;
+                if (PuffDoubleJumpRules.endTrail(player.isOnline(), Bliss.isOnGround(player), tick[0])) {
+                    finishGemJump(player);
+                    return;
+                }
+                Location at = player.getLocation().clone().add(0, 0.1, 0);
+                drawParticle(Particle.CLOUD, at, 2, 0.35, 0.05, 0.35, 0);
+            }, 2L, 1L);
+            gemJumpTrails.put(player.getUniqueId(), task);
         }
 
         /** Fall damage cancel + advancement progress (puff in hand). */
@@ -1199,6 +1203,19 @@ public final class PuffFeature implements Feature {
 
         @EventHandler
         public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+            finishGemJump(event.getPlayer());
+            resetDoubleJumpFlight(event.getPlayer());
+        }
+
+        @EventHandler
+        public void onJumpDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
+            finishGemJump(event.getEntity());
+            resetDoubleJumpFlight(event.getEntity());
+        }
+
+        @EventHandler
+        public void onJumpWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+            finishGemJump(event.getPlayer());
             resetDoubleJumpFlight(event.getPlayer());
         }
     }

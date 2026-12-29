@@ -17,10 +17,11 @@ features remain active unless explicitly changed below.
   now uses the updated energy-based and gliding launch vectors. Its airborne
   arming expires after three seconds with a five-second cooldown, disarms on
   landing or loss of eligibility, and does not claim flight that was already
-  enabled. Unlike the source, activation still has a six-second cooldown from
-  launch, and no separate jump-event arm is used. Other Dash and double-jump
-  rewrites remain incomplete; live-server testing and flight-plugin compatibility
-  (especially changes to flight while armed) are needed.
+  enabled. The gem jump now starts its five-second cooldown on landing, disconnect,
+  death, world change or after 40 trail ticks; a separate jump-event arm is still
+  not used, and existing concurrent cooldowns are not shortened. Other Dash and
+  double-jump rewrites remain incomplete; live-server testing and flight-plugin
+  compatibility (especially changes to flight while armed) are needed.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join.
