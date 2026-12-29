@@ -56,6 +56,9 @@ features remain active unless explicitly changed below.
   cleansing, timed sneak haste, configurable armor mending and durability grasp,
   and updated fall reduction. Legacy chain, parry, inputs and cooldowns still need
   replacement; these passives and their interaction with other plugins need testing.
+- Added `/auratusfix [player]`, with operator-only targeting of another player, and
+  transient cleanup on join, respawn and world change. Reset invalidates stale
+  chain, shield and slam work without clearing ability charges or cooldowns.
 
 ## Still to port and validate
 

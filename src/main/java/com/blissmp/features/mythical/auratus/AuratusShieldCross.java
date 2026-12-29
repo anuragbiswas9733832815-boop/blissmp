@@ -239,6 +239,11 @@ public final class AuratusShieldCross {
         final int[] age = {0};
         final BukkitTask[] holder = new BukkitTask[1];
         holder[0] = Bukkit.getScheduler().runTaskTimer(s.plugin, () -> {
+            // A reset or a newer cast owns the state now; do not clean it up.
+            if (st.shield1 != shield1) {
+                holder[0].cancel();
+                return;
+            }
             if (!player.isOnline() || !alive(st.shield1)) {
                 holder[0].cancel();
                 finishShieldLoop(player);

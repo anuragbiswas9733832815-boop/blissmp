@@ -8,6 +8,9 @@ softdepend: [Citizens, VexBot, PlayerKits, UltimateAdvancementAPI]
 load: POSTWORLD
 
 commands:
+  auratusfix:
+    description: Reset your Auratus ability state, or another player's if you are an operator.
+    usage: /auratusfix [player]
   prophet:
     description: Toggle a player's manifestation.
     permission: op

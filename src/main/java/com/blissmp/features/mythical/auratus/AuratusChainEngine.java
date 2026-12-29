@@ -670,6 +670,15 @@ public final class AuratusChainEngine {
     public void resetState(Player p) {
         PlayerState st = s.state(p);
         st.slamRejecting = true;
+        // Cancel deferred rope returns and invalidate delayed slam cleanup before
+        // removing displays; a reset must not wait for an old animation.
+        st.chainReturnActive = false;
+        st.doubleChainReturnActive = false;
+        st.cancelAfterReturn = false;
+        st.slamSequence++;
+        st.slamExecuting = false;
+        st.slamImpactLock = false;
+        st.slamImmune = false;
         sc.clearCrossHitbox(p.getUniqueId().toString());
         clearGroundSlamWindow(p.getUniqueId());
         sc.removeShieldCarrier(p);
@@ -681,6 +690,16 @@ public final class AuratusChainEngine {
         st.crossBoard = null;
         st.skyCross = null;
         st.crossPhase = null;
+        st.reelFallProtection = false;
+        st.reelFallProtectionGraceAtMs = 0L;
+        st.comboParryState = false;
+        st.comboShieldParried = false;
+        st.sneakCrossPending = false;
+        st.crossShieldCleanupDeferred = false;
+        st.perfectParry = false;
+        st.perfectParryAtMs = 0L;
+        st.shieldOriginalStartMs = 0L;
+        st.shieldBranchOrigin = null;
         st.slamRejecting = false;
     }
 
@@ -1618,9 +1637,8 @@ public final class AuratusChainEngine {
 
         slamExpand(slamLoc);
         Bukkit.getScheduler().runTaskLater(s.plugin, () -> {
-            if (st.slamSequence == seq) {
-                st.slamImmune = false;
-            }
+            if (st.slamSequence != seq) return;
+            st.slamImmune = false;
             st.slamExecuting = false;
             st.slamImpactLock = false;
             st.slamLandingFallCap = -1;

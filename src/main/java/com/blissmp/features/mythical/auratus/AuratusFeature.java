@@ -39,6 +39,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
@@ -100,6 +101,7 @@ public final class AuratusFeature implements Feature, Listener {
 
         // Register /chain command + tab completion
         plugin.getCommands().register(new ChainCommand(), "chain");
+        plugin.getCommands().register(new AuratusFixCommand(), "auratusfix");
 
         // Register events
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
@@ -212,6 +214,40 @@ public final class AuratusFeature implements Feature, Listener {
         }
     }
 
+    /** Reset transient ability state without changing charges or cooldowns. */
+    private final class AuratusFixCommand implements CommandManager.CommandHandler {
+        @Override
+        public boolean execute(CommandSender sender, String label, String[] args) {
+            if (args.length > 0) {
+                if (!sender.isOp()) {
+                    Text.send(sender, "&cOnly operators can fix other players.");
+                    return true;
+                }
+                Player target = Bukkit.getPlayerExact(args[0]);
+                if (target == null) {
+                    Text.send(sender, "&cPlayer not found or offline.");
+                    return true;
+                }
+                chains.resetState(target);
+                Text.send(sender, "&6Auratus &7was reset for &f" + target.getName() + "&7.");
+            } else if (sender instanceof Player player) {
+                chains.resetState(player);
+                Text.send(player, "&6Auratus &7has been reset.");
+            } else {
+                Text.send(sender, "&cUsage: /auratusfix <player>");
+            }
+            return true;
+        }
+
+        @Override
+        public List<String> tabComplete(CommandSender sender, String label, String[] args) {
+            if (!sender.isOp() || args.length != 1) return List.of();
+            List<String> names = new ArrayList<>();
+            for (Player player : Bukkit.getOnlinePlayers()) names.add(player.getName());
+            return CommandManager.filter(names, args[0]);
+        }
+    }
+
     // ==================================================================
     // Wind Charge Tracking
     // ==================================================================
@@ -253,6 +289,7 @@ public final class AuratusFeature implements Feature, Listener {
     }
 
     private void initPlayerOnJoin(Player p) {
+        chains.resetState(p);
         String name = p.getName();
         int charges = state.getCharges(p);
         for (int slot = 1; slot <= 4; slot++) {
@@ -344,13 +381,12 @@ public final class AuratusFeature implements Feature, Listener {
 
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent e) {
-        Player p = e.getPlayer();
-        PlayerState st = state.state(p);
-        st.doubleChainRunning = false;
-        st.doubleChainGeneration++;
-        if (st.activeChain || !st.chainEntities.isEmpty()) {
-            chains.cancelActiveChain(p);
-        }
+        chains.resetState(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onRespawn(PlayerRespawnEvent e) {
+        chains.resetState(e.getPlayer());
     }
 
     @EventHandler
