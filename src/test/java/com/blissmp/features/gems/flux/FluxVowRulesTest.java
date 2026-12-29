@@ -11,6 +11,11 @@ class FluxVowRulesTest {
         assertFalse(FluxVowRules.arrowProc(15));
         assertFalse(FluxVowRules.arrowProc(99));
     }
+    @Test void targetedOverdriveStaysGated() {
+        assertTrue(FluxVowRules.allyOverdrive(false, false));
+        assertTrue(FluxVowRules.allyOverdrive(true, true));
+        assertFalse(FluxVowRules.allyOverdrive(true, false));
+    }
     @Test void flowRequiresEnabledFluxVow() {
         assertTrue(FluxVowRules.active("flux", false));
         assertTrue(FluxVowRules.active("FLUX", false));
@@ -18,5 +23,7 @@ class FluxVowRulesTest {
         assertFalse(FluxVowRules.active("fire", false));
         assertFalse(FluxVowRules.active(null, false));
         assertEquals(60, FluxVowRules.FLOW_TICKS);
+        assertEquals(120_000L, FluxVowRules.OVERDRIVE_COOLDOWN_MS);
+        assertEquals(4.0, FluxVowRules.OVERDRIVE_RADIUS);
     }
 }

@@ -440,6 +440,48 @@ public final class FluxFeature implements Feature {
         step[0].run();
     }
 
+    /** Ally-flow variant only; enemy linking remains gated until its state is isolated. */
+    public static void castVowOverdrive(Player caster, Entity target) {
+        if (!FluxVowRules.allyOverdrive(target != null, caster.equals(target))) {
+            Text.send(caster, "&cTargeted Kinetic Overdrive has not been ported yet; look away to buff allies.");
+            return;
+        }
+        UUID casterId = caster.getUniqueId();
+        String key = "KineticOverdrive::" + casterId;
+        if (!Bliss.canUsePower(key)) {
+            Text.send(caster, "<#03eaff>🔮 &cKinetic Overdrive is on cooldown for "
+                    + Bliss.getActionBarCooldown(key));
+            return;
+        }
+        Bliss.blissSetCooldown(key, FluxVowRules.OVERDRIVE_COOLDOWN_MS, caster);
+        Text.send(caster, "<#03eaff>🔮 You have activated Kinetic Overdrive!");
+        Location center = caster.getLocation().clone();
+        final int sid = session;
+        final int[] frame = {0};
+        final Runnable[] step = new Runnable[1];
+        step[0] = () -> {
+            if (!caster.isOnline() || caster.isDead()
+                    || !FluxVowRules.active(Vars.getString("vow::of::" + casterId, ""), Bliss.isDisabled(caster))) return;
+            if (frame[0] < 5) {
+                fluxCircleReal(1.5 + frame[0] * 0.5, center);
+                frame[0]++;
+                later(1L, sid, step[0]);
+                return;
+            }
+            fluxCircleRealLast(FluxVowRules.OVERDRIVE_RADIUS, center);
+            for (Player ally : playersWithin(center, FluxVowRules.OVERDRIVE_RADIUS)) {
+                if (ally.equals(caster) || !isTrusted(caster, ally)) continue;
+                UUID id = ally.getUniqueId();
+                Vars.setTemp("-FluxFlowState::" + id, true);
+                Vars.setTemp("-FluxFlowStateTime::" + id, FluxVowRules.FLOW_TICKS);
+                Vars.setTemp("-FluxFlowStateSource::" + id, caster);
+                tempListAdd("-FluxFlowPlayers::*", ally);
+                Text.send(ally, "<#03eaff>🔮 You have been affected with " + caster.getName() + "'s Kinetic Overdrive!");
+            }
+        };
+        step[0].run();
+    }
+
     private static void tempListAdd(String listKey, Object value) {
         List<Object> list = Vars.mutableList(Vars.getTempList(listKey));
         if (!list.contains(value)) {

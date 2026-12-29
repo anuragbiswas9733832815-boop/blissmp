@@ -37,7 +37,7 @@ final class GemVowRules {
         String g = normalized(gem), a = normalized(ability);
         return ((g.equals("speed") || g.equals("puff")) && ability(g, a)) || (g.equals("strength") && List.of("bounty", "frailer", "nullify", "chad").contains(a))
                 || (g.equals("wealth") && ability(g, a))
-                || (g.equals("flux") && List.of("burst", "charge", "watts").contains(a))
+                || (g.equals("flux") && List.of("burst", "overdrive", "charge", "watts").contains(a))
                 || (g.equals("fire") && a.equals("fireball"));
     }
 }
