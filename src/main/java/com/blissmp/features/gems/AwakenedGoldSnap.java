@@ -313,17 +313,29 @@ final class AwakenedGoldSnap implements Listener {
                     return;
                 }
                 tick++;
-                if (tick % 2 != 0) return;
                 Location center = target.getLocation();
-                for (int i = 0; i < 12; i++) {
-                    double angle = Math.toRadians(i * 30 + tick * 4);
-                    Location point = center.clone().add(Math.cos(angle) * 1.7, .2, Math.sin(angle) * 1.7);
-                    center.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0,
-                            new Particle.DustOptions(Color.fromRGB(205, 20, 160), 1.1f));
+                Particle.DustOptions magenta = new Particle.DustOptions(Color.fromRGB(205, 20, 160), 1.4f);
+                for (int arc = 1; arc <= 3; arc++) {
+                    for (int i = 1; i <= 8; i++) {
+                        beastDust(center, BeastMarkGeometry.arc(tick, arc, i), magenta, .04);
+                    }
                 }
+                if (tick % 2 == 0) {
+                    Particle.DustOptions white = new Particle.DustOptions(Color.WHITE, .9f);
+                    Particle.DustOptions gold = new Particle.DustOptions(Color.fromRGB(230, 185, 60), 1.1f);
+                    for (int i = 1; i <= 24; i++) beastDust(center, BeastMarkGeometry.whiteRing(tick, i), white, 0);
+                    for (int i = 1; i <= 14; i++) beastDust(center, BeastMarkGeometry.goldRing(tick, i), gold, .03);
+                }
+                if (tick % 20 == 0) center.getWorld().playSound(center, "block.beacon.ambient", .8f, 1.8f);
             }
         };
         markVisuals.put(id, visual.runTaskTimer(plugin, 1L, 1L));
+    }
+
+    private static void beastDust(Location center, BeastMarkGeometry.Point point,
+                                  Particle.DustOptions color, double spread) {
+        center.getWorld().spawnParticle(Particle.DUST, center.clone().add(point.x(), point.y(), point.z()),
+                1, spread, spread, spread, 0, color);
     }
 
     @EventHandler(priority = EventPriority.HIGH)

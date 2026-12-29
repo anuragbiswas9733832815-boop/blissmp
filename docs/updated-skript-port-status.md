@@ -188,7 +188,8 @@ without resolving server-specific settings and prior branding changes.
   both selection commands retain unrelated item metadata.
   Selected fragments use existing gem handlers where implemented; full ability
   parity is not guaranteed. Set 2 right-click marks a living
-  target for six seconds with a 45-second cooldown and simplified visuals. Set 2
+  target for six seconds with a 45-second cooldown, the source's moving particle
+  arcs and rings, and periodic beacon sound. Set 2
   left-click starts a partial Prophet's Ladder, preferring that mark then an aimed
   or nearby target. It deals one heart and 100 armor durability damage per piece
   each second for three seconds, with a 120-second cooldown. It now uses the
