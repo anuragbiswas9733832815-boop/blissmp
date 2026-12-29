@@ -4,13 +4,25 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GemVowRulesTest {
+    @Test void strengthPassiveUsesHeartsAndSourceBoundaryPrecedence() {
+        assertEquals(0, GemVowRules.bloodthornsDamage(14.2));
+        assertEquals(1, GemVowRules.bloodthornsDamage(14));
+        assertEquals(2, GemVowRules.bloodthornsDamage(12));
+        assertEquals(3, GemVowRules.bloodthornsDamage(10));
+        assertEquals(4, GemVowRules.bloodthornsDamage(8));
+        assertEquals(4, GemVowRules.bloodthornsDamage(6));
+        assertEquals(5, GemVowRules.bloodthornsDamage(5.9));
+    }
     @Test void updatedAbilityCatalogAndGating() {
         assertEquals(7, GemVowRules.GEMS.size());
         assertEquals(31, GemVowRules.GEMS.stream().mapToInt(g -> GemVowRules.abilities(g).size()).sum());
         assertTrue(GemVowRules.ability("SPEED", "TERMINAL"));
         assertFalse(GemVowRules.ability("fire", "terminal"));
         assertTrue(GemVowRules.implemented("speed", "terminal"));
-        assertFalse(GemVowRules.implemented("speed", "blur"));
+        assertTrue(GemVowRules.implemented("speed", "blur"));
+        assertTrue(GemVowRules.implemented("speed", "storm"));
+        assertTrue(GemVowRules.implemented("speed", "maxstorm"));
+        assertFalse(GemVowRules.implemented("fire", "fireball"));
         assertFalse(GemVowRules.gem("link"));
         assertTrue(GemVowRules.trigger("SHIFT_OFFHAND"));
         assertFalse(GemVowRules.trigger("invalid"));

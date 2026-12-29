@@ -22,6 +22,16 @@ final class GemVowRules {
     static List<String> abilities(String gem) { return ABILITIES.getOrDefault(normalized(gem), List.of()); }
     static boolean ability(String gem, String ability) { return abilities(gem).contains(normalized(ability)); }
     static boolean trigger(String value) { return TRIGGERS.contains(normalized(value)); }
+    /** Source thresholds are in hearts; Bukkit health and damage are half-hearts. */
+    static double bloodthornsDamage(double health) {
+        double hearts = health / 2.0;
+        if (hearts < 3) return 5;
+        if (hearts <= 4) return 4;
+        if (hearts <= 5) return 3;
+        if (hearts <= 6) return 2;
+        if (hearts <= 7) return 1;
+        return 0;
+    }
     // The other updated vow abilities do not yet have Java implementations.
-    static boolean implemented(String gem, String ability) { return "speed".equals(normalized(gem)) && "terminal".equals(normalized(ability)); }
+    static boolean implemented(String gem, String ability) { return "speed".equals(normalized(gem)) && ability(gem, ability); }
 }

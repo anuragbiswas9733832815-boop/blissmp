@@ -601,11 +601,24 @@ public class SpeedGemFeature implements Feature {
         if (!Bliss.isWieldingGemOrGold(held, "speed")) return;
         if (Bliss.getTier(held) != 2) return;
         if (!Bliss.gemNotBroken(held)) return;
-        if (!Bliss.canUsePower("Blur::" + uk(p.getUniqueId()))) return;
+        primeBlur(p, Bliss.getEnergy(held), Bliss.isGoldGem(held), false);
+    }
+
+    /** Vow Blur has no held-gem requirement and shares the existing Blur state. */
+    public static void castVowBlur(Player p) {
+        primeBlur(p, 0, false, true);
+    }
+
+    private static void primeBlur(Player p, int energy, boolean gold, boolean notifyCooldown) {
+        if (!Bliss.canUsePower("Blur::" + uk(p.getUniqueId()))) {
+            if (notifyCooldown) msg(p, PREFIX + "<##FF686F>Blur is on cooldown for "
+                    + Bliss.getCooldownSeconds("Blur::" + uk(p.getUniqueId())));
+            return;
+        }
         String blurKey = "-blur::" + uk(p.getUniqueId());
         if (ttrue(blurKey)) return;
-        tset("-blurEnergy::" + uk(p.getUniqueId()), Bliss.getEnergy(held));
-        tset("-blurGold::" + uk(p.getUniqueId()), Bliss.isGoldGem(held));
+        tset("-blurEnergy::" + uk(p.getUniqueId()), energy);
+        tset("-blurGold::" + uk(p.getUniqueId()), gold);
         tset(blurKey, true);
         tlistAdd("-SpeedBlurPlayers", uk(p.getUniqueId()));
         tset("-blured::" + uk(p.getUniqueId()), 0);
@@ -1386,7 +1399,6 @@ public class SpeedGemFeature implements Feature {
     // Snowball storm launcher (speed.sk:1030)
     // ==================================================================
     private static void launchStormSnowball(Player p) {
-        String uuid = uk(p.getUniqueId());
         if (Bliss.isDisabled(p)) return;
         ItemStack held = p.getInventory().getItemInMainHand();
         if (!Bliss.isWieldingGemOrGold(held, "speed")) return;
@@ -1396,6 +1408,14 @@ public class SpeedGemFeature implements Feature {
             msg(p, "<#FEFD17>🔺 <#FF8A8A>You need tier 2 gem to cast this skill!");
             return;
         }
+        launchStorm(p);
+    }
+
+    /** Vow Storm shares charges and recharge with the normal Speed gem. */
+    public static void castVowStorm(Player p) { launchStorm(p); }
+
+    private static void launchStorm(Player p) {
+        String uuid = uk(p.getUniqueId());
         if (!tisset("-Clouds::" + uuid)) {
             tset("-Clouds::" + uuid, 3);
         }
@@ -1442,6 +1462,20 @@ public class SpeedGemFeature implements Feature {
                 }
             }.runTaskTimer(plugin(), 1L, 1L);
         });
+    }
+
+    /** Max Storm uses all three shared charges; a fresh player starts with three. */
+    public static void castVowMaxStorm(Player p) {
+        String uuid = uk(p.getUniqueId());
+        if (!tisset("-Clouds::" + uuid)) tset("-Clouds::" + uuid, 3);
+        int clouds = tget("-Clouds::" + uuid) instanceof Number n ? n.intValue() : 3;
+        if (clouds != 3) {
+            msg(p, "<#FF8A8A>You need to have max clouds!");
+            return;
+        }
+        tset("-Clouds::" + uuid, 0);
+        tlistAdd("-SpeedCloudRechargePlayers", uuid);
+        cloud2(p.getLocation().clone(), p, 1);
     }
 
     private static void stormLand(Player p, Snowball ball, Location lastLoc, int stormStage) {
@@ -2002,17 +2036,7 @@ public class SpeedGemFeature implements Feature {
             if (Bliss.getTier(held) != 2) return;
             if (!Bliss.gemNotBroken(held)) return;
             tset("-SpeedMaxCloudTick::" + uuid, Bukkit.getCurrentTick());
-            if (!tisset("-Clouds::" + uuid)) {
-                tset("-Clouds::" + uuid, 3);
-            }
-            int clouds = tget("-Clouds::" + uuid) instanceof Number n ? n.intValue() : 3;
-            if (clouds != 3) {
-                msg(p, "<#FF8A8A>You need to have max clouds!");
-                return;
-            }
-            tset("-Clouds::" + uuid, 0);
-            tlistAdd("-SpeedCloudRechargePlayers", uuid);
-            cloud2(p.getLocation().clone(), p, 1);
+            castVowMaxStorm(p);
         }
 
         // ---- on death (speed.sk:1124)

@@ -10,6 +10,14 @@ import com.blissmp.utils.Text;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
@@ -35,13 +43,42 @@ import java.util.UUID;
 /** Gem-vow assignment and binding core; unported abilities are never silently activated. */
 public final class GemVowFeature implements Feature, Listener {
     private final Map<UUID, Integer> lastBindTick = new HashMap<>();
+    private BukkitTask dolphinTask;
     @Override public String name() { return "Binding Vows/-vowcore.sk"; }
     @Override public void enable(BlissMP plugin) {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         plugin.getCommands().register(vowCommand(), "vow", "gemvows", "vowbinds");
         plugin.getCommands().register(assignCommand(), "gemvow");
+        dolphinTask = Bukkit.getScheduler().runTaskTimer(plugin, GemVowFeature::dolphinPulse, 2L, 2L);
     }
-    @Override public void disable() { HandlerList.unregisterAll(this); lastBindTick.clear(); }
+    @Override public void disable() {
+        if (dolphinTask != null) dolphinTask.cancel();
+        dolphinTask = null;
+        HandlerList.unregisterAll(this);
+        lastBindTick.clear();
+    }
+    private static void dolphinPulse() {
+        if (!Boolean.TRUE.equals(Vars.getTemp("-speed::dolphingrace"))) return;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!"speed".equals(vow(player)) || Bliss.isDisabled(player) || !player.isSwimming()) continue;
+            ItemStack boots = player.getInventory().getBoots();
+            if (boots != null && boots.containsEnchantment(Enchantment.DEPTH_STRIDER)) continue;
+            Location at = player.getLocation().add(0, 0.2, 0)
+                    .subtract(player.getLocation().getDirection().multiply(0.5));
+            player.getWorld().spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0,
+                    new Particle.DustOptions(Color.fromRGB(254, 253, 23), 1));
+            PotionEffect current = player.getPotionEffect(PotionEffectType.DOLPHINS_GRACE);
+            if (current == null || current.getDuration() <= 15)
+                player.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, 40, 0));
+        }
+    }
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBloodthorns(EntityDamageByEntityEvent event) {
+        if (!Boolean.TRUE.equals(Vars.getTemp("-strength::bloodthorns"))) return;
+        if (!(event.getDamager() instanceof Player attacker) || !(event.getEntity() instanceof Player victim)
+                || attacker.equals(victim) || !"strength".equals(vow(attacker)) || Bliss.isDisabled(attacker)) return;
+        event.setDamage(event.getDamage() + GemVowRules.bloodthornsDamage(attacker.getHealth()));
+    }
     private static String vow(Player player) {
         String gem = GemVowRules.normalized(Vars.getString("vow::of::" + player.getUniqueId(), ""));
         return GemVowRules.gem(gem) ? gem : "";
@@ -55,8 +92,15 @@ public final class GemVowFeature implements Feature, Listener {
         if (!GemVowRules.ability(gem, ability)) { Text.send(player, "&cThat is not an ability of your vow."); return false; }
         if (!GemVowRules.implemented(gem, ability)) { Text.send(player, "&cThat vow ability has not been ported yet."); return false; }
         if (!eligible(player)) { Text.send(player, "&cYou cannot use vow abilities right now."); return false; }
-        if (gem.equals("speed") && ability.equals("terminal")) { SpeedGemFeature.castVowTerminal(player); return true; }
-        return false;
+        if (!gem.equals("speed")) return false;
+        switch (ability) {
+            case "terminal" -> SpeedGemFeature.castVowTerminal(player);
+            case "blur" -> SpeedGemFeature.castVowBlur(player);
+            case "storm" -> SpeedGemFeature.castVowStorm(player);
+            case "maxstorm" -> SpeedGemFeature.castVowMaxStorm(player);
+            default -> { return false; }
+        }
+        return true;
     }
     private boolean fire(Player player, String trigger) {
         String gem = vow(player);
