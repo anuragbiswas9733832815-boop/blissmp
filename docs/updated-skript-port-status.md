@@ -119,8 +119,10 @@ features remain active unless explicitly changed below.
   and `/goldgemgui` opens the updated normal Gold Gem builder while preserving
   the 256-stage viewer via its button or numeric page argument. The builder's
   awakened option is explicitly unavailable until Awakened Gold is ported.
+  `/wirefragments` and `/fragmentcore` now give the updated ritual items,
+  with PDC and legacy model/name recognition for future ritual integration.
   Gold harvest shard animation, other Gold changes, Awakened Gold abilities,
-  rituals, shrines and fragments remain incomplete.
+  ritual logic, fragment assembly and shrines remain incomplete.
 - Remaining server utilities, item ritual, particle and
   action-bar systems.
 - Updated NemAstra bindings, remaining Fire changes, Puff, remaining Speed changes, trading, Auratus, Heretic,

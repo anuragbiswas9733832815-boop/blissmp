@@ -124,6 +124,14 @@ commands:
     usage: /changeselected <gem>
   mugmswitch:
     description: Randomly switch the Gold Gem's active fragment.
+  wirefragments:
+    description: Give Gold ritual wire fragments.
+    usage: /wirefragments [1-7|all]
+    permission: ritual.admin
+  fragmentcore:
+    description: Give the Gold ritual fragment core.
+    usage: /fragmentcore
+    permission: ritual.admin
   gemshards:
     description: View the Gold harvest shard reference.
   goldgemgui:
@@ -406,6 +414,9 @@ commands:
 permissions:
   op:
     description: Default operator permission node used by admin commands.
+    default: op
+  ritual.admin:
+    description: Administer Gold ritual items and commands.
     default: op
   bliss.menu:
     description: Access the BlissMP Gems admin menu (/gems, /menu).

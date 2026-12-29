@@ -106,6 +106,7 @@ public final class GoldGemFeature implements Feature {
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         menus = new GoldGemMenus(plugin);
         menus.register();
+        new GoldRitualItems(plugin).register();
         CommandManager commands = plugin.getCommands();
         commands.register(victimHandler(), "victim", "blissgems:victim");
         commands.register(changeSelectedHandler(), "changeselected",
