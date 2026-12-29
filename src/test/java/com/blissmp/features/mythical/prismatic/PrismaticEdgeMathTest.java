@@ -56,6 +56,14 @@ class PrismaticEdgeMathTest {
         assertFalse(PrismaticEdgeMath.inLongCone(0, 1, 1, 0, 0));
     }
 
+    @Test void starPreservesSignAndNarrowsBetweenAxes() {
+        assertEquals(1, PrismaticEdgeMath.starCoordinate(1), 1e-9);
+        assertEquals(-1, PrismaticEdgeMath.starCoordinate(-1), 1e-9);
+        assertEquals(0, PrismaticEdgeMath.starCoordinate(0), 1e-9);
+        assertTrue(PrismaticEdgeMath.starCoordinate(.5) < .5);
+        assertEquals(-PrismaticEdgeMath.starCoordinate(.5), PrismaticEdgeMath.starCoordinate(-.5), 1e-9);
+    }
+
     @Test void fragileBlocksMatchScriptWithoutBreakingHardBlocks() {
         for (String name : new String[]{"OAK_LEAVES", "WHITE_STAINED_GLASS_PANE", "VINE", "TALL_GRASS", "SNOW", "KELP_PLANT", "MANGROVE_ROOTS"})
             assertTrue(PrismaticEdgeMath.fragile(name), name);

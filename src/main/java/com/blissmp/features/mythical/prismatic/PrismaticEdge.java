@@ -85,6 +85,8 @@ public final class PrismaticEdge implements Listener {
         long spinCooldownUntil;
         int spinAge;
         double spinX, spinZ;
+        Location spinOrigin;
+        double spinProgress;
         int lastLongClick = -1;
         long longCooldownUntil;
         int lastMiniTick = -1;
@@ -238,12 +240,12 @@ public final class PrismaticEdge implements Listener {
                 st.riposteAtTick = Bukkit.getCurrentTick();
                 Vars.setTemp("-pedge::charge::" + player.getUniqueId(), st.charge);
                 player.playSound(player.getLocation(), "prismatic:prismaticblade.parry.perfect", 1f, 1f);
-                player.getWorld().spawnParticle(Particle.END_ROD, player.getEyeLocation(), 12, .3, .3, .3, .02);
+                parryStar(player, true);
             }
             case WEAK -> {
                 event.setDamage(event.getDamage() * setting("parryWeakMult", .5, 0, 10));
                 player.playSound(player.getLocation(), "prismatic:prismaticblade.parry", 1f, 1f);
-                player.getWorld().spawnParticle(Particle.CRIT, player.getEyeLocation(), 8, .3, .3, .3, 0);
+                parryStar(player, false);
             }
             case NONE -> { }
         }
@@ -311,9 +313,7 @@ public final class PrismaticEdge implements Listener {
             st.ownDamage = false;
         }
         player.playSound(origin, "prismatic:prismaticblade.slash", 1f, 1f);
-        Location center = player.getEyeLocation().add(fx * 2, 0, fz * 2);
-        center.getWorld().spawnParticle(Particle.SWEEP_ATTACK, center, 1, 0, 0, 0, 0);
-        center.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, center, 35, 2, .8, 2, .05);
+        slashArc(player, false);
     }
 
     @EventHandler
@@ -387,6 +387,8 @@ public final class PrismaticEdge implements Listener {
         st.spinX = -Math.sin(yaw);
         st.spinZ = Math.cos(yaw);
         st.spinAge = 1;
+        st.spinOrigin = player.getLocation().add(0, 1, 0);
+        st.spinProgress = 0;
         player.startRiptideAttack(16, 0f, null);
         player.playSound(player.getLocation(), "item.trident.riptide_3", 1f, 1f);
         return true;
@@ -398,9 +400,83 @@ public final class PrismaticEdge implements Listener {
             double speed = setting("spinSpeed", 2, 0, 8);
             player.setVelocity(new Vector(st.spinX * speed, .12, st.spinZ * speed));
         }
-        Location center = player.getLocation().add(0, 1, 0);
-        center.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, center, 8, .7, .7, .7, .02);
-        if (++st.spinAge > 40) st.spinAge = 0;
+        if (st.spinOrigin != null && st.spinOrigin.getWorld().equals(player.getWorld())) {
+            Location current = player.getLocation();
+            double progress = (current.getX() - st.spinOrigin.getX()) * st.spinX
+                    + (current.getZ() - st.spinOrigin.getZ()) * st.spinZ;
+            st.spinProgress = Math.max(st.spinProgress, Math.min(20, progress));
+            spinSpiral(st);
+        }
+        if (++st.spinAge > 40) {
+            st.spinAge = 0;
+            st.spinOrigin = null;
+        }
+    }
+
+    private void spinSpiral(EdgeState st) {
+        for (double distance = 0; distance <= st.spinProgress; distance += .5) {
+            double radius = 1.6 * (1 - distance / 20);
+            double angle = distance * Math.PI * 12 / 20;
+            for (int ribbon = 0; ribbon < 2; ribbon++) {
+                double theta = angle + ribbon * Math.PI;
+                double side = radius * Math.cos(theta);
+                Location point = st.spinOrigin.clone().add(st.spinX * distance - st.spinZ * side,
+                        radius * Math.sin(theta), st.spinZ * distance + st.spinX * side);
+                point.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, point, 1, .03, .03, .03, 0);
+            }
+        }
+    }
+
+    private static Vector[] viewAxes(Player player) {
+        Vector forward = player.getEyeLocation().getDirection().normalize();
+        Vector right = forward.clone().crossProduct(new Vector(0, 1, 0));
+        if (right.lengthSquared() < .000001) right = new Vector(1, 0, 0);
+        right.normalize();
+        return new Vector[]{forward, right, right.clone().crossProduct(forward).normalize()};
+    }
+
+    private void slashArc(Player player, boolean worldSlash) {
+        Location eye = player.getEyeLocation();
+        Vector[] axes = viewAxes(player);
+        double roll = Math.toRadians(worldSlash ? 83.75 : 180 + ThreadLocalRandom.current().nextDouble(-28, 28));
+        Vector axis = axes[1].clone().multiply(Math.cos(roll)).add(axes[2].clone().multiply(Math.sin(roll)));
+        double[] layers = worldSlash ? new double[]{8, 7.2, 6.4} : new double[]{4, 3.6, 3.2};
+        int steps = 80;
+        for (double layer : layers) {
+            for (int i = 0; i < steps; i++) {
+                double width = .5 + 1.5 * Math.min(i, steps - i) / (steps / 2.0);
+                double angle = Math.PI * i / steps;
+                Location point = eye.clone().add(axis.clone().multiply(layer * width * Math.cos(angle)))
+                        .add(axes[0].clone().multiply(layer * width * Math.sin(angle)));
+                Color color = COLORS[ThreadLocalRandom.current().nextInt(COLORS.length)];
+                Particle.DustTransition dust = new Particle.DustTransition(Color.fromRGB(233, 240, 234), color,
+                        (float) Math.min(4, width));
+                point.getWorld().spawnParticle(Particle.DUST_COLOR_TRANSITION, point, 1, 0, 0, 0, 0, dust, true);
+                point.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, point, 1, 0, 0, 0, 0);
+                point.getWorld().spawnParticle(Particle.WAX_OFF, point, 1, 0, 0, 0, 0);
+            }
+        }
+    }
+
+    private void parryStar(Player player, boolean perfect) {
+        Vector[] axes = viewAxes(player);
+        Location center = player.getEyeLocation().add(axes[0]);
+        if (perfect) {
+            player.playSound(center, "block.amethyst_block.chime", 3f, .6f);
+            player.playSound(center, "block.amethyst_block.chime", 3f, .9f);
+        }
+        for (int i = 0; i < 64; i++) {
+            double theta = 2 * Math.PI * i / 64;
+            double x = PrismaticEdgeMath.starCoordinate(Math.cos(theta));
+            double y = PrismaticEdgeMath.starCoordinate(Math.sin(theta));
+            Location point = center.clone().add(axes[1].clone().multiply(2 * x))
+                    .add(axes[2].clone().multiply(2 * y));
+            point.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, point, 1, 0, 0, 0, 0);
+            if (perfect && i % 4 == 0) {
+                Particle.DustOptions dust = new Particle.DustOptions(COLORS[i % COLORS.length], 1.2f);
+                point.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust);
+            }
+        }
     }
 
     /** Use the server's player break pipeline so protection plugins can cancel each break. */
@@ -428,7 +504,7 @@ public final class PrismaticEdge implements Listener {
         int window = (int) setting("riposteTicks", 40, 0, 1200);
         if (!PrismaticEdgeMath.riposteAvailable(elapsed, window)) return;
         player.playSound(player.getLocation(), "prismatic:prismaticblade.slash.scraping", 10f, .1f);
-        player.getWorld().spawnParticle(Particle.SWEEP_ATTACK, player.getEyeLocation(), 1, 0, 0, 0, 0);
+        slashArc(player, true);
         // The Skript applies the hit one tick after the input.
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!enabled || !player.isOnline() || player.isDead() || players.get(player.getUniqueId()) != st) return;
@@ -525,6 +601,7 @@ public final class PrismaticEdge implements Listener {
                 st.dashBreakRemaining = 0;
                 st.spinArmedTick = -1;
                 st.spinAge = 0;
+                st.spinOrigin = null;
                 st.lastLongClick = -1;
                 continue;
             }
@@ -616,6 +693,7 @@ public final class PrismaticEdge implements Listener {
             st.dashCount = 0;
             st.dashBreakRemaining = 0;
             st.spinAge = 0;
+            st.spinOrigin = null;
             st.lastLongClick = -1;
         }
     }

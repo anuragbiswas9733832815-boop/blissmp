@@ -62,6 +62,10 @@ final class PrismaticEdgeMath {
         return previous < 0 || (now >= previous && now - previous >= cooldownTicks);
     }
 
+    static double starCoordinate(double value) {
+        return Math.copySign(Math.pow(Math.abs(value), 8.0 / 3.0), value);
+    }
+
     static boolean fragile(String name) {
         return name.contains("LEAVES") || name.contains("GLASS") || name.contains("VINE")
                 || name.contains("FERN") || name.contains("DEAD_BUSH") || name.contains("COBWEB")
