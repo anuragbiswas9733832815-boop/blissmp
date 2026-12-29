@@ -67,6 +67,7 @@ public final class FeatureRegistration {
 
     public static void registerAll(BlissMP plugin, List<Feature> features) {
         StrengthFeature strength = new StrengthFeature();
+        PuffFeature puff = new PuffFeature();
         // === Core / shared ===
         features.add(new OptionsFeature());          // options.sk
         features.add(new FunctionsFeature());        // functions.sk
@@ -87,7 +88,7 @@ public final class FeatureRegistration {
         features.add(new PinityVowFeature());       // updated/Binding Vows/-pinityvow.sk
         features.add(new LinkVowFeature());         // updated/Binding Vows/-linkvow.sk
         features.add(new TrackVowFeature());        // updated/Binding Vows/-trackvow.sk
-        features.add(new GemVowFeature(strength));          // updated/Binding Vows/-vowcore.sk (partial)
+        features.add(new GemVowFeature(strength, puff));          // updated/Binding Vows/-vowcore.sk (partial)
         features.add(new TradeVowFeature());        // updated/Binding Vows/-tradevow.sk
         features.add(new ProphetFeature());          // updated/Prophet/prophett.sk
         features.add(strength);         // Gems/strength.sk
@@ -103,7 +104,7 @@ public final class FeatureRegistration {
         features.add(new RevivalFeature());         // Events and Lore/revival.sk
         features.add(new ProgFeature());             // Events and Lore/prog.sk
         features.add(new BlissWaveFeature());        // Dev/blisswave.sk
-        features.add(new PuffFeature());             // Gems/puff.sk
+        features.add(puff);             // Gems/puff.sk
         features.add(new NemAstraFeature());         // Gems/NemAstra.sk
         features.add(new TradingFeature());         // Gems/trading.sk
         features.add(new GemInfoFeature());         // Gems/geminfo.sk

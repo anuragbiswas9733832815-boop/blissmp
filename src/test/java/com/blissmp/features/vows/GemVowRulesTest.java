@@ -19,6 +19,9 @@ class GemVowRulesTest {
         assertTrue(GemVowRules.ability("SPEED", "TERMINAL"));
         assertFalse(GemVowRules.ability("fire", "terminal"));
         assertTrue(GemVowRules.implemented("speed", "terminal"));
+        assertTrue(GemVowRules.implemented("puff", "dash"));
+        assertTrue(GemVowRules.implemented("puff", "bash"));
+        assertTrue(GemVowRules.implemented("puff", "groupbash"));
         assertTrue(GemVowRules.implemented("speed", "blur"));
         assertTrue(GemVowRules.implemented("speed", "storm"));
         assertTrue(GemVowRules.implemented("speed", "maxstorm"));

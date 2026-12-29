@@ -5,6 +5,7 @@ import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
 import com.blissmp.features.gems.StrengthFeature;
+import com.blissmp.features.gems.PuffFeature;
 import com.blissmp.features.gems.WealthGemFeature;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
@@ -46,14 +47,17 @@ import java.util.UUID;
 /** Gem-vow assignment and binding core; unported abilities are never silently activated. */
 public final class GemVowFeature implements Feature, Listener {
     private final StrengthFeature strength;
+    private final PuffFeature puff;
+    private final PuffVowPassives puffPassives = new PuffVowPassives();
     private final WealthVowPassives wealthPassives = new WealthVowPassives();
-    public GemVowFeature(StrengthFeature strength) { this.strength = strength; }
+    public GemVowFeature(StrengthFeature strength, PuffFeature puff) { this.strength = strength; this.puff = puff; }
     private final Map<UUID, Integer> lastBindTick = new HashMap<>();
     private BukkitTask dolphinTask;
     @Override public String name() { return "Binding Vows/-vowcore.sk"; }
     @Override public void enable(BlissMP plugin) {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         Bukkit.getPluginManager().registerEvents(wealthPassives, plugin);
+        Bukkit.getPluginManager().registerEvents(puffPassives, plugin);
         plugin.getCommands().register(vowCommand(), "vow", "gemvows", "vowbinds");
         plugin.getCommands().register(assignCommand(), "gemvow");
         dolphinTask = Bukkit.getScheduler().runTaskTimer(plugin, GemVowFeature::dolphinPulse, 2L, 2L);
@@ -63,6 +67,8 @@ public final class GemVowFeature implements Feature, Listener {
         dolphinTask = null;
         HandlerList.unregisterAll(this);
         HandlerList.unregisterAll(wealthPassives);
+        HandlerList.unregisterAll(puffPassives);
+        puffPassives.clear();
         wealthPassives.clear();
         lastBindTick.clear();
     }
@@ -110,6 +116,15 @@ public final class GemVowFeature implements Feature, Listener {
                 case "frailer" -> strength.castVowFrailer(player, target);
                 case "nullify" -> strength.castVowNullify(player);
                 case "chad" -> strength.castVowChad(player);
+                default -> { return false; }
+            }
+            return true;
+        }
+        if (gem.equals("puff")) {
+            switch (ability) {
+                case "dash" -> puff.castVowDash(player);
+                case "bash" -> puff.castVowBash(player, target);
+                case "groupbash" -> puff.castVowGroupBash(player);
                 default -> { return false; }
             }
             return true;

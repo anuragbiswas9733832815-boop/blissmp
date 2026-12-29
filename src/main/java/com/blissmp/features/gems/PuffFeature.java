@@ -74,6 +74,43 @@ public final class PuffFeature implements Feature {
                 PuffFeature::doubleJumpFix);
     }
 
+    /** Vow abilities use the same skill and cooldown state as the Puff gem. */
+    public void castVowDash(Player player) {
+        if (!(listener instanceof PuffListener puff)) return;
+        String key = "Dash::" + player.getUniqueId();
+        if (!Bliss.canUsePower(key)) {
+            send(player, "<#EFEFEF>🔮 &cDash is on cooldown for " + Bliss.getActionBarCooldown(key));
+            return;
+        }
+        Bliss.blissSetCooldown(key, 45_000L, player);
+        puff.startDashAbility(player);
+    }
+
+    public void castVowBash(Player player, Entity target) {
+        if (!(listener instanceof PuffListener puff)) return;
+        if (!(target instanceof Player victim) || victim.equals(player)) {
+            send(player, "<#EFEFEF>🔮 &cLook at a player or bind Breezy Bash to a hit.");
+            return;
+        }
+        String key = "BreezyBash::" + player.getUniqueId();
+        if (!Bliss.canUsePower(key)) {
+            send(player, "<#EFEFEF>🔮 &cBreezy Bash is on cooldown for " + Bliss.getActionBarCooldown(key));
+            return;
+        }
+        puff.applyBash(player, victim, 10);
+    }
+
+    public void castVowGroupBash(Player player) {
+        if (!(listener instanceof PuffListener puff)) return;
+        String key = "BreezyBash::" + player.getUniqueId();
+        if (!Bliss.canUsePower(key)) {
+            send(player, "<#EFEFEF>🔮 &cBreezy Bash is on cooldown for " + Bliss.getActionBarCooldown(key));
+            return;
+        }
+        Bliss.blissSetCooldown(key, 75_000L, player);
+        puff.startGroupBash(player, 4);
+    }
+
     private static final java.util.Set<BlockDisplay> ACTIVE_WAVE_DISPLAYS =
             java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final java.util.Set<BukkitTask> ACTIVE_WAVE_TASKS =
@@ -654,6 +691,10 @@ public final class PuffFeature implements Feature {
                 return;
             }
             event.setCancelled(true);
+            startDashAbility(player);
+        }
+
+        private void startDashAbility(Player player) {
             Vector vector = player.getEyeLocation().getDirection()
                     .multiply(1.8);
             Location blockAt = player.getLocation();
@@ -859,10 +900,13 @@ public final class PuffFeature implements Feature {
             if (!(event.getEntity() instanceof Player victim)) {
                 return;
             }
+            applyBash(attacker, victim, energyOf(held));
+        }
+
+        private void applyBash(Player attacker, Player victim, int energy) {
             puffLine(attacker, victim);
             Vars.setTemp("-puffline::" + victim.getUniqueId(), true);
             if (!Bliss.isTrusted(attacker, victim)) {
-                int energy = energyOf(held);
                 long ms;
                 if (energy > 4) {
                     ms = 75_000;
@@ -963,6 +1007,10 @@ public final class PuffFeature implements Feature {
             }
             Bliss.blissSetCooldown("BreezyBash::" + player.getUniqueId(),
                     ms, player);
+            startGroupBash(player, num);
+        }
+
+        private void startGroupBash(Player player, double num) {
             send(player, "<#EFEFEF>🔮 <##B8FFFB>You have activated group "
                     + "&f☁<##EFEFEF>Breazy Bash <##B8FFFB>skill "
                     + "&7(radius 4)");
