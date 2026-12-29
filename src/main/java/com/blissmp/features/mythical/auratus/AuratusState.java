@@ -289,6 +289,7 @@ public final class AuratusState {
         public long lastLeftClickMs;
         public long branchWindowAtMs;
         public boolean parryActive;
+        public long parryGraceAtMs;
         public boolean perfectParry;
         public long perfectParryAtMs;
         public boolean comboParryState;

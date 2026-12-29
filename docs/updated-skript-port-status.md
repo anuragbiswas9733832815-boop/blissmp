@@ -63,6 +63,10 @@ features remain active unless explicitly changed below.
   fallback, and honor chain/double/parry enable flags. The current ability engine
   still uses legacy charge, combo and parry behavior rather than the updated
   independent cooldowns and mechanics; full parity remains outstanding.
+- Auratus Hauling Strike now targets only untrusted players when the attacker
+  holds Auratus, uses the updated shield and sneak-pull values, and parry handles
+  trust, projectile ownership and brief grace. The legacy parry engine still
+  differs from the updated script; combat needs live-server testing.
 
 ## Still to port and validate
 

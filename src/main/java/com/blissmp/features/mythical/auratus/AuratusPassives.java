@@ -38,6 +38,7 @@ final class AuratusPassives implements Listener {
         defaultValue("grasp-enabled", true);
         defaultValue("grasp-attacks-only", true);
         defaultValue("grasp-pct", 10);
+        defaultValue("parry-grace", 500);
         defaultValue("dp-enabled", true);
         defaultValue("dp-cleanse", true);
         defaultValue("dp-sneak-burst", true);

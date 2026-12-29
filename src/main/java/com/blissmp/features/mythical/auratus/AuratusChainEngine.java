@@ -698,6 +698,7 @@ public final class AuratusChainEngine {
         st.crossShieldCleanupDeferred = false;
         st.perfectParry = false;
         st.perfectParryAtMs = 0L;
+        st.parryGraceAtMs = 0L;
         st.shieldOriginalStartMs = 0L;
         st.shieldBranchOrigin = null;
         st.slamRejecting = false;

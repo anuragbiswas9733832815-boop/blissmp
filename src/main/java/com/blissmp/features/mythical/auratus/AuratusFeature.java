@@ -623,29 +623,38 @@ public final class AuratusFeature implements Feature, Listener {
         }
         Entity attacker = dbe.getDamager();
 
-        // Shield-block cooldown extension (12s default, 20s with offhand Auratus)
-        if (attacker instanceof Player ap && victim instanceof Player vp
-                && e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK
-                && vp.isBlocking() && !ap.isSneaking()) {
-            int cdTicks = Bliss.isAuratusGem(ap.getInventory().getItemInOffHand()) ? 400 : 240;
+        // The updated perfect-parry grace can undo a vanilla shield cooldown.
+        if (victim instanceof Player blocking && blocking.isBlocking()) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!vp.isOnline()) {
-                    return;
-                }
-                PlayerState vst = state.state(vp);
-                if (vst.perfectParry && vst.perfectParryAtMs > 0L
-                        && (nowMs() - vst.perfectParryAtMs) <= 500L) {
-                    vp.setCooldown(Material.SHIELD, 0);
-                    vst.perfectParry = false;
-                    vst.perfectParryAtMs = 0L;
-                } else {
-                    vp.setCooldown(Material.SHIELD, cdTicks);
+                if (!blocking.isOnline()) return;
+                PlayerState st = state.state(blocking);
+                if (st.perfectParry && AuratusCombatMath.withinGrace(nowMs(), st.perfectParryAtMs, 501)) {
+                    blocking.setCooldown(Material.SHIELD, 0);
+                    st.perfectParry = false;
+                    st.perfectParryAtMs = 0L;
                 }
             }, 1L);
         }
 
+        Entity attackerSource = attacker;
+        if (attacker instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) {
+            attackerSource = shooter;
+        }
+        if (victim instanceof Player defender) {
+            PlayerState defenderState = state.state(defender);
+            double grace = Vars.getDouble("bcfg::auratus::parry-grace", 500);
+            if (!defenderState.parryActive && Double.isFinite(grace)
+                    && AuratusCombatMath.withinGrace(nowMs(), defenderState.parryGraceAtMs, grace)) {
+                e.setCancelled(true);
+                return;
+            }
+        }
+
         // Auratus Parry (Twin Shield active)
-        if (victim instanceof Player vp && state.state(vp).parryActive) {
+        if (victim instanceof Player vp && state.state(vp).parryActive
+                && attackerSource != vp
+                && (!(attackerSource instanceof Player ap) || !Bliss.isTrusted(vp, ap))) {
+            state.state(vp).parryGraceAtMs = nowMs();
             state.setParryActive(vp, false);
             if (attacker instanceof Projectile proj) {
                 Vector inVel = proj.getVelocity();
@@ -658,6 +667,7 @@ public final class AuratusFeature implements Feature, Listener {
                     }
                 }
                 proj.setVelocity(reflected);
+                proj.setShooter(vp);
                 playSound(vp.getLocation(), "block.chain.step", 0.67f, 0.1f);
                 e.setCancelled(true);
                 shieldCross.handleShieldParry(vp);
@@ -704,23 +714,23 @@ public final class AuratusFeature implements Feature, Listener {
             return;
         }
 
-        // Sneak melee reverse-knockback pull (0.65 speed toward attacker)
-        if (attacker instanceof Player ap && ap.isSneaking()
-                && victim instanceof LivingEntity vle
-                && e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
-            boolean victimParrying = victim instanceof Player vp && state.state(vp).parryActive;
-            if (!victimParrying) {
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (ap.isOnline() && alive(vle)
-                            && ap.getWorld().equals(vle.getWorld())
-                            && ap.getLocation().distance(vle.getLocation()) <= 6.0) {
-                        Vector rev = ap.getLocation().toVector().subtract(vle.getLocation().toVector()).setY(0);
-                        if (rev.length() > 0.001) {
-                            rev.normalize().multiply(0.65).setY(vle.getVelocity().getY());
-                            vle.setVelocity(rev);
-                        }
-                    }
-                }, 1L);
+        // Updated Hauling Strike only affects untrusted players when the
+        // attacker holds an Auratus model; it does not alter unrelated PvP.
+        if (attackerSource instanceof Player ap && victim instanceof Player target
+                && !ap.equals(target) && AuratusPassives.holdsAuratus(ap)
+                && !Bliss.isTrusted(ap, target)) {
+            if (target.getInventory().getItemInMainHand().getType() == Material.SHIELD
+                    || target.getInventory().getItemInOffHand().getType() == Material.SHIELD) {
+                target.setCooldown(Material.SHIELD, 100);
+            }
+            if (attacker instanceof Player && ap.isSneaking()
+                    && e.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
+                int cooldown = target.getCooldown(Material.SHIELD);
+                int extended = AuratusCombatMath.extendShieldCooldown(cooldown);
+                if (extended != cooldown) target.setCooldown(Material.SHIELD, extended);
+                Vector pull = ap.getLocation().toVector().subtract(target.getLocation().toVector());
+                if (pull.lengthSquared() > 0.000001) pull.normalize().multiply(1.8);
+                target.setVelocity(pull.setY(0.35));
             }
         }
     }
