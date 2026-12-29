@@ -1253,6 +1253,24 @@ public final class ActionBarsFeature implements Feature {
             }
         }
 
+        // Awakened Gold owns this slot while held; bounty and disabled states retain priority.
+        if (!Bliss.isDisabled(p)) {
+            String awakened = ActionBars.awakenedGoldText(p);
+            if (awakened != null) {
+                Vars.setTemp("-ActionBarVisible::" + uuid, true);
+                long now = nowMs();
+                Object lastTime = Vars.getTemp("-AwakenedHudTime::" + uuid);
+                Object lastText = Vars.getTemp("-AwakenedHudText::" + uuid);
+                if (!awakened.equals(lastText) || !(lastTime instanceof Number n) || now - n.longValue() >= 500) {
+                    p.sendActionBar(Text.parse(awakened));
+                    Vars.setTemp("-AwakenedHudTime::" + uuid, now);
+                    Vars.setTemp("-AwakenedHudText::" + uuid, awakened);
+                }
+                return;
+            }
+        }
+        Vars.deleteTemp("-AwakenedHudTime::" + uuid);
+        Vars.deleteTemp("-AwakenedHudText::" + uuid);
         String mode = (String) Vars.getTemp("-ActionBarMode::" + uuid);
         if (mode == null) {
             return;
@@ -1301,6 +1319,8 @@ public final class ActionBarsFeature implements Feature {
         UUID uuid = p.getUniqueId();
         Vars.deleteTemp("-ActionBarMode::" + uuid);
         Vars.deleteTemp("-ActionBarTier::" + uuid);
+        Vars.deleteTemp("-AwakenedHudTime::" + uuid);
+        Vars.deleteTemp("-AwakenedHudText::" + uuid);
         Vars.deleteTemp("-ActionBarLastText::" + uuid);
         Vars.deleteTemp("-ActionBarLastSendCycle::" + uuid);
         Vars.deleteTemp("-ActionBarSent::" + uuid);

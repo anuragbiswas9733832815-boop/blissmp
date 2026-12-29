@@ -3,6 +3,7 @@ package com.blissmp.features.gems;
 import com.blissmp.BlissMP;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.managers.Vars;
+import com.blissmp.hooks.ActionBars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
@@ -60,11 +61,14 @@ final class AwakenedGoldSnap implements Listener {
     private final Map<UUID, BukkitTask> wrathCasts = new HashMap<>();
     private final Map<UUID, BukkitTask> raylerCasts = new HashMap<>();
     private BukkitTask cleanup;
+    private BukkitTask readyNotices;
 
     AwakenedGoldSnap(BlissMP plugin) { this.plugin = plugin; }
     void enable() {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         registerReset();
+        ActionBars.registerAwakenedGold(this::actionbar);
+        readyNotices = Bukkit.getScheduler().runTaskTimer(plugin, this::notifyReady, 10L, 10L);
         cleanup = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             long now = System.currentTimeMillis();
             snapped.values().removeIf(expiry -> expiry <= now);
@@ -107,7 +111,9 @@ final class AwakenedGoldSnap implements Listener {
     }
 
     void disable() {
+        ActionBars.registerAwakenedGold(null);
         HandlerList.unregisterAll(this);
+        if (readyNotices != null) readyNotices.cancel();
         if (cleanup != null) cleanup.cancel();
         for (BukkitTask task : wrathCasts.values()) task.cancel();
         wrathCasts.clear();
@@ -125,6 +131,40 @@ final class AwakenedGoldSnap implements Listener {
         beastCooldowns.clear();
         ladderCooldowns.clear();
     }
+    private String actionbar(Player player) {
+        if (heldAwakened(player) == null) return null;
+        UUID id = player.getUniqueId();
+        long now = System.currentTimeMillis();
+        String wrath = AwakenedGoldRules.cooldownText(now, wrathCooldowns.getOrDefault(id, 0L));
+        if (Vars.getInt("agg::set::" + id, 1) == 2) {
+            return "&f " + AwakenedGoldRules.cooldownText(now, ladderCooldowns.getOrDefault(id, 0L))
+                    + "  <##FFC23A>🔮 " + wrath + "  &f "
+                    + AwakenedGoldRules.cooldownText(now, beastCooldowns.getOrDefault(id, 0L));
+        }
+        return "&f " + AwakenedGoldRules.cooldownText(now, raylerCooldowns.getOrDefault(id, 0L))
+                + "  <##FFC23A>🔮 " + wrath + "  &f "
+                + AwakenedGoldRules.cooldownText(now, cooldowns.getOrDefault(id, 0L));
+    }
+
+    private void notifyReady() {
+        long now = System.currentTimeMillis();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            ready(player, cooldowns, now, "&f <##E7D38F>Snap is Ready");
+            ready(player, wrathCooldowns, now, "&6🔮 <##E7D38F>Gilded Wrath is Ready");
+            ready(player, raylerCooldowns, now, "&f <##E7D38F>Rayler is Ready");
+            ready(player, beastCooldowns, now, "&f <##E7D38F>Mark of the Beast is Ready");
+            ready(player, ladderCooldowns, now, "&f <##E7D38F>Prophet's Ladder is Ready");
+        }
+    }
+
+    private static void ready(Player player, Map<UUID, Long> deadlines, long now, String message) {
+        Long deadline = deadlines.get(player.getUniqueId());
+        if (deadline != null && deadline <= now) {
+            deadlines.remove(player.getUniqueId());
+            Text.send(player, message);
+        }
+    }
+
     private boolean isSnapped(Player player, long now) {
         return snapped.getOrDefault(player.getUniqueId(), 0L) > now;
     }

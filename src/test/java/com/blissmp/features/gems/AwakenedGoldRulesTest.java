@@ -11,6 +11,14 @@ class AwakenedGoldRulesTest {
         assertEquals(Set.of("fire", "flux"), AwakenedGoldRules.harvests("fire,flux,fire,fires"));
         assertFalse(AwakenedGoldRules.harvests("wildfire").contains("fire"));
     }
+    @Test void cooldownDisplayRoundsUpAndUsesMinutes() {
+        assertEquals(0, AwakenedGoldRules.cooldownSeconds(1000, 1000));
+        assertEquals(1, AwakenedGoldRules.cooldownSeconds(1000, 1001));
+        assertEquals(60, AwakenedGoldRules.cooldownSeconds(1000, 61000));
+        assertEquals("&aReady!", AwakenedGoldRules.cooldownText(0, 0));
+        assertEquals("<##FFE9B0>1m 1s", AwakenedGoldRules.cooldownText(0, 60001));
+        assertEquals("<##FFE9B0>59s", AwakenedGoldRules.cooldownText(0, 59000));
+    }
     @Test void awakenedMovesetsCycleOrUseExplicitSelection() {
         assertEquals(2, AwakenedGoldRules.requestedMoveset("", 1));
         assertEquals(1, AwakenedGoldRules.requestedMoveset(null, 2));

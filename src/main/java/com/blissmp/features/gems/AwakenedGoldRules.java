@@ -14,6 +14,20 @@ final class AwakenedGoldRules {
         return Arrays.stream(field.split(",")).filter(GEMS::contains).collect(Collectors.toUnmodifiableSet());
     }
 
+    static long cooldownSeconds(long now, long deadline) {
+        if (deadline <= now) return 0;
+        long difference = deadline - now;
+        if (difference < 0) return Long.MAX_VALUE / 1000;
+        return difference / 1000 + (difference % 1000 == 0 ? 0 : 1);
+    }
+
+    static String cooldownText(long now, long deadline) {
+        long seconds = cooldownSeconds(now, deadline);
+        if (seconds <= 0) return "&aReady!";
+        if (seconds >= 60) return "<##FFE9B0>" + (seconds / 60) + "m " + (seconds % 60) + "s";
+        return "<##FFE9B0>" + seconds + "s";
+    }
+
     static int requestedMoveset(String target, int current) {
         if (target == null || target.isEmpty()) return current == 2 ? 1 : 2;
         if (target.equals("goldgem1")) return 1;

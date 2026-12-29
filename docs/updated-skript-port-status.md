@@ -147,7 +147,9 @@ without resolving server-specific settings and prior branding changes.
   port: `/awakenedgold [player] [gem,gem,...|none]` gives a preview item using
   the updated model and lore fields. `/aggreset [player] [snap|wrath|rayler|beast|ladder|all]` resets
   the implemented cooldowns. Snap, Gilded Wrath and Rayler are partial;
-  other named active abilities are not implemented.
+  other named active abilities are not implemented. The existing action-bar
+  pipeline displays the currently held moveset's cooldowns, with bounty and
+  disabled states taking precedence; ready notices are sent while online.
   Harvested fire, speed, strength, wealth and flux provide their periodic buffs
   when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,
