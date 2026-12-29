@@ -2,12 +2,14 @@ package com.blissmp.features.gems;
 
 import com.blissmp.BlissMP;
 import com.blissmp.managers.Vars;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -18,21 +20,30 @@ import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.GenericGameEvent;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Harvested fragment combat effects; does not implement awakened active powers. */
 final class AwakenedGoldCombat implements Listener {
     private record Flow(UUID target, double stack) { }
     private final Map<UUID, Flow> flows = new HashMap<>();
+    private record Phase(Player target, Set<UUID> viewers, BukkitTask endTask) { }
+    private final Map<UUID, Phase> phases = new HashMap<>();
     private final BlissMP plugin;
 
     AwakenedGoldCombat(BlissMP plugin) { this.plugin = plugin; }
     void enable() { plugin.getServer().getPluginManager().registerEvents(this, plugin); }
-    void disable() { HandlerList.unregisterAll(this); flows.clear(); }
+    void disable() {
+        HandlerList.unregisterAll(this);
+        for (UUID id : Set.copyOf(phases.keySet())) endPhase(id);
+        flows.clear();
+    }
 
     private static boolean has(Player player, String gem) { return AwakenedGoldPassive.hasFragment(player, gem); }
     private static double setting(String suffix, double fallback) {
@@ -54,6 +65,39 @@ final class AwakenedGoldCombat implements Listener {
         if (event.getCause() == EntityDamageEvent.DamageCause.WITHER && has(player, "life")) event.setCancelled(true);
         if (event instanceof EntityDamageByEntityEvent byEntity && byEntity.getDamager() instanceof Creeper creeper
                 && creeper.isPowered() && has(player, "flux")) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void phase(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        Entity attacker = event.getDamager();
+        boolean self = attacker.equals(player) || attacker instanceof Projectile projectile && player.equals(projectile.getShooter());
+        boolean alreadyPhasing = Boolean.TRUE.equals(Vars.getTemp("-phasing::" + player.getUniqueId()));
+        if (!AwakenedGoldRules.phaseTriggers(has(player, "astra"), alreadyPhasing, self,
+                ThreadLocalRandom.current().nextInt(100))) return;
+        event.setCancelled(true);
+        UUID id = player.getUniqueId();
+        Vars.setTemp("-phasing::" + id, true);
+        Set<UUID> viewers = new HashSet<>();
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            if (!viewer.equals(player) && viewer.canSee(player)) {
+                viewer.hidePlayer(plugin, player);
+                viewers.add(viewer.getUniqueId());
+            }
+        }
+        BukkitTask task = Bukkit.getScheduler().runTaskLater(plugin, () -> endPhase(id), 10L);
+        phases.put(id, new Phase(player, viewers, task));
+    }
+
+    private void endPhase(UUID id) {
+        Phase phase = phases.remove(id);
+        if (phase == null) return;
+        phase.endTask().cancel();
+        for (UUID viewerId : phase.viewers()) {
+            Player viewer = Bukkit.getPlayer(viewerId);
+            if (viewer != null) viewer.showPlayer(plugin, phase.target());
+        }
+        Vars.setTemp("-phasing::" + id, false);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -96,5 +140,10 @@ final class AwakenedGoldCombat implements Listener {
                 && event.getEntity() instanceof Player player && has(player, "puff")) event.setCancelled(true);
     }
 
-    @EventHandler public void quit(PlayerQuitEvent event) { flows.remove(event.getPlayer().getUniqueId()); }
+    @EventHandler public void quit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        flows.remove(id);
+        endPhase(id);
+        for (Phase phase : phases.values()) phase.viewers().remove(id);
+    }
 }

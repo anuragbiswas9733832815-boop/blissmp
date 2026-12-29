@@ -11,6 +11,15 @@ class AwakenedGoldRulesTest {
         assertEquals(Set.of("fire", "flux"), AwakenedGoldRules.harvests("fire,flux,fire,fires"));
         assertFalse(AwakenedGoldRules.harvests("wildfire").contains("fire"));
     }
+    @Test void phaseRequiresAstraAndAValidTenPercentRoll() {
+        assertTrue(AwakenedGoldRules.phaseTriggers(true, false, false, 0));
+        assertTrue(AwakenedGoldRules.phaseTriggers(true, false, false, 9));
+        assertFalse(AwakenedGoldRules.phaseTriggers(true, false, false, 10));
+        assertFalse(AwakenedGoldRules.phaseTriggers(true, false, false, -1));
+        assertFalse(AwakenedGoldRules.phaseTriggers(false, false, false, 0));
+        assertFalse(AwakenedGoldRules.phaseTriggers(true, true, false, 0));
+        assertFalse(AwakenedGoldRules.phaseTriggers(true, false, true, 0));
+    }
     @Test void ichorUsesDistinctAcquireAndReleaseRadii() {
         assertTrue(AwakenedGoldRules.ichorAcquire("ENDER_PEARL", false, 16));
         assertTrue(AwakenedGoldRules.ichorAcquire("WIND_CHARGE", false, 0));

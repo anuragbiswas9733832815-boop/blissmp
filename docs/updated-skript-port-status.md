@@ -149,8 +149,10 @@ without resolving server-specific settings and prior branding changes.
   Harvested fire, speed, strength, wealth and flux provide their periodic buffs
   when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,
-  and flux charged-creeper protection and conduction. Astra phasing and other
-  awakened combat effects still need porting. Ichor suspends nearby hostile ender
+  flux charged-creeper protection and conduction, and Astra's 10% phase.
+  Phase shares the existing phase flag and restores only viewers it hid, but
+  same-plugin visibility effects may still overlap. Other awakened combat effects
+  still need porting. Ichor suspends nearby hostile ender
   pearls and wind charges, restoring their prior gravity on release, unload, or
   shutdown; saved recovery markers repair loaded entities after restart. Tracking
   is capped at 256 projectiles. Midas upgrades dropped apples and carrots,

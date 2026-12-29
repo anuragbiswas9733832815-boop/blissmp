@@ -14,6 +14,10 @@ final class AwakenedGoldRules {
         return Arrays.stream(field.split(",")).filter(GEMS::contains).collect(Collectors.toUnmodifiableSet());
     }
 
+    static boolean phaseTriggers(boolean hasAstra, boolean alreadyPhasing, boolean selfDamage, int roll) {
+        return hasAstra && !alreadyPhasing && !selfDamage && roll >= 0 && roll < 10;
+    }
+
     static boolean ichorAcquire(String type, boolean owned, double distanceSquared) {
         return !owned && ("ENDER_PEARL".equals(type) || "WIND_CHARGE".equals(type))
                 && Double.isFinite(distanceSquared) && distanceSquared >= 0 && distanceSquared <= 16;

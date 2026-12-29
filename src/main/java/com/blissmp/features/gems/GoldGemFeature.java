@@ -1977,8 +1977,8 @@ public final class GoldGemFeature implements Feature {
             if (!(event.getEntity() instanceof Player victim)) {
                 return;
             }
-            if (Vars.isTempSet(
-                    "-phasing::" + victim.getUniqueId())) {
+            if (Boolean.TRUE.equals(Vars.getTemp(
+                    "-phasing::" + victim.getUniqueId()))) {
                 return;
             }
             // Skript `victim is not attacker` — no attacker (e.g. fall)
