@@ -28,6 +28,16 @@ class AuratusCombatMathTest {
         assertFalse(AuratusCombatMath.withinGrace(1001, 1000, 0));
     }
 
+    @Test void chainSettingsRejectInvalidNumbersAndSpeedDoesNotDrop() {
+        assertEquals(1.35, AuratusCombatMath.boundedNumber(null, 1.35, 0.05, 10));
+        assertEquals(1.35, AuratusCombatMath.boundedNumber(Double.NaN, 1.35, 0.05, 10));
+        assertEquals(1.35, AuratusCombatMath.boundedNumber(0, 1.35, 0.05, 10));
+        assertEquals(2.0, AuratusCombatMath.boundedNumber(2, 1.35, 0.05, 10));
+        assertEquals(2.48, AuratusCombatMath.nextChainSpeed(2.4, 2.48, 0.2));
+        assertEquals(3, AuratusCombatMath.nextChainSpeed(3, 2.48, 0.2));
+        assertEquals(1.5, AuratusCombatMath.nextChainSpeed(1.5, 2.48, 0));
+    }
+
     @Test void chainRefundIsMeleeOnlyAndCanBeDisabled() {
         assertTrue(AuratusCombatMath.refundChains(false, null));
         assertTrue(AuratusCombatMath.refundChains(false, true));

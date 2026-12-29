@@ -4,6 +4,7 @@ import com.blissmp.features.mythical.auratus.AuratusState.ChainMeta;
 import com.blissmp.features.mythical.auratus.AuratusState.PlayerState;
 import com.blissmp.features.mythical.auratus.AuratusState.RopeState;
 import com.blissmp.utils.Bliss;
+import com.blissmp.managers.Vars;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -2095,9 +2096,17 @@ public final class AuratusChainEngine {
         st.multiVictimReelStarted = false;
         clearHangComboMaps(st);
 
+        // Snapshot settings for this flight; reject invalid values that could
+        // stall a flight or create unbounded collision/particle workloads.
+        double initialSpeed = chainSetting("chain-speed-start", 1.35, 0.05, 10);
+        double maxSpeed = chainSetting("chain-speed-max", 2.48, 0.05, 10);
+        double speedRamp = chainSetting("chain-speed-ramp", 0.2, 0, 5);
+        int pierceTicks = (int) chainSetting("chain-pierce-ticks", 40, 0, 200);
+        int reelDelay = (int) chainSetting("chain-reel-delay", 4, 0, 100);
+        double hitDamage = chainSetting("dmg-AuratusChain-1", 4, 0, 100);
         final List<LivingEntity> pierced = new ArrayList<>();
         final double[] travelled = {0.0};
-        final double[] speed = {1.35};
+        final double[] speed = {initialSpeed};
         final int[] travelTicks = {0};
         final int[] reelStartTick = {0};
         final double[] nextEntitySample = {0.40};
@@ -2131,12 +2140,14 @@ public final class AuratusChainEngine {
             travelled[0] = Math.min(160.0, travelled[0] + speed[0]);
 
             List<LivingEntity> cands = new ArrayList<>();
-            if (t <= 40) {
+            if (t <= pierceTicks) {
                 Location mid = start.clone().add(direction.clone().multiply((prev + travelled[0]) * 0.5));
                 double qr = (travelled[0] - prev) * 0.5 + 2.1;
                 for (Entity e : mid.getWorld().getNearbyEntities(mid, qr, qr, qr)) {
                     if (e instanceof LivingEntity le && le != p && !(le instanceof ArmorStand)
-                            && !isTrusted(p, le)) {
+                            && !isTrusted(p, le)
+                            && (!(le instanceof Player target) || (target.getGameMode() != GameMode.CREATIVE
+                            && target.getGameMode() != GameMode.SPECTATOR))) {
                         cands.add(le);
                     }
                 }
@@ -2170,7 +2181,7 @@ public final class AuratusChainEngine {
                     anchor[0] = back.clone();
                     break;
                 }
-                if (t <= 40 && sd >= nextEntitySample[0]) {
+                if (t <= pierceTicks && sd >= nextEntitySample[0]) {
                     nextEntitySample[0] = sd + 0.40;
                     for (LivingEntity cand : cands) {
                         if (!alive(cand) || pierced.contains(cand)) {
@@ -2182,14 +2193,14 @@ public final class AuratusChainEngine {
                         if (fl.getWorld() != null && fl.getWorld().equals(sl.getWorld())
                                 && fl.distance(sl) <= 1.30) {
                             if (pierced.isEmpty()) {
-                                reelStartTick[0] = t + 4;
+                                reelStartTick[0] = t + reelDelay;
                             }
                             pierced.add(cand);
                             Location hitLoc = cand.getLocation().clone().add(0, 0.9, 0);
                             UUID vid = cand.getUniqueId();
-                            st.slamComboPriorDamage.put(vid, 3.0);
-                            st.slamDamageBudget.put(vid, 3.0);
-                            slamTrueDamage(cand, 3.0);
+                            st.slamComboPriorDamage.put(vid, hitDamage);
+                            st.slamDamageBudget.put(vid, hitDamage);
+                            slamTrueDamage(cand, hitDamage);
                             s.recordChainHit(p, cand);
                             playChainEntityHitSound(hitLoc);
                         }
@@ -2231,8 +2242,12 @@ public final class AuratusChainEngine {
                     pe.setVelocity(new Vector(0, 0, 0));
                 }
             }
-            speed[0] = Math.min(2.48, speed[0] + 0.20);
+            speed[0] = AuratusCombatMath.nextChainSpeed(speed[0], maxSpeed, speedRamp);
         }, 0L, 1L);
+    }
+
+    private static double chainSetting(String key, double fallback, double min, double max) {
+        return AuratusCombatMath.boundedNumber(Vars.get("bcfg::auratus::" + key), fallback, min, max);
     }
 
     private void delayThenResolve(Player p, ItemDisplay hook, String key, Vector direction,

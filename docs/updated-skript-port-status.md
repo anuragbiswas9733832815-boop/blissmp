@@ -63,6 +63,10 @@ features remain active unless explicitly changed below.
   fallback, and honor chain/double/parry enable flags. The current ability engine
   still uses legacy charge, combo and parry behavior rather than the updated
   independent cooldowns and mechanics; full parity remains outstanding.
+  Primary-chain flight now reads the updated speed, acceleration, pierce-window,
+  reel-delay and damage settings, and skips creative/spectator targets. Settings
+  are snapshotted per cast and bounded for safety; the shared damage helper still
+  differs from the updated `TDamage` function.
 - Auratus Hauling Strike now targets only untrusted players when the attacker
   holds Auratus, uses the updated shield and sneak-pull values, and parry handles
   trust, projectile ownership and brief grace. Parry models, normal cooldown,

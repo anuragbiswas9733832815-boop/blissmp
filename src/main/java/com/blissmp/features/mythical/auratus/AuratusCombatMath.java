@@ -21,6 +21,16 @@ final class AuratusCombatMath {
         return started > 0 && durationMillis > 0 && now >= started && now - started < durationMillis;
     }
 
+    static double boundedNumber(Object value, double fallback, double min, double max) {
+        if (!(value instanceof Number number)) return fallback;
+        double result = number.doubleValue();
+        return Double.isFinite(result) && result >= min && result <= max ? result : fallback;
+    }
+
+    static double nextChainSpeed(double speed, double maximum, double ramp) {
+        return speed < maximum ? Math.min(maximum, speed + ramp) : speed;
+    }
+
     static boolean refundChains(boolean projectile, Object configured) {
         return !projectile && !Boolean.FALSE.equals(configured);
     }
