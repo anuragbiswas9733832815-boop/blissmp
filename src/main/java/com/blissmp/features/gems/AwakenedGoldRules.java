@@ -14,6 +14,10 @@ final class AwakenedGoldRules {
         return Arrays.stream(field.split(",")).filter(GEMS::contains).collect(Collectors.toUnmodifiableSet());
     }
 
+    static boolean blackFlashTriggers(boolean carries, boolean coolingDown, int roll) {
+        return carries && !coolingDown && roll >= 0 && roll < 10;
+    }
+
     static boolean phaseTriggers(boolean hasAstra, boolean alreadyPhasing, boolean selfDamage, int roll) {
         return hasAstra && !alreadyPhasing && !selfDamage && roll >= 0 && roll < 10;
     }

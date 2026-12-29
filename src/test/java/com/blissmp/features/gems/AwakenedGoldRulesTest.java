@@ -11,6 +11,14 @@ class AwakenedGoldRulesTest {
         assertEquals(Set.of("fire", "flux"), AwakenedGoldRules.harvests("fire,flux,fire,fires"));
         assertFalse(AwakenedGoldRules.harvests("wildfire").contains("fire"));
     }
+    @Test void blackFlashRequiresCarryCooldownAndTenPercentRoll() {
+        assertTrue(AwakenedGoldRules.blackFlashTriggers(true, false, 0));
+        assertTrue(AwakenedGoldRules.blackFlashTriggers(true, false, 9));
+        assertFalse(AwakenedGoldRules.blackFlashTriggers(true, false, 10));
+        assertFalse(AwakenedGoldRules.blackFlashTriggers(true, false, -1));
+        assertFalse(AwakenedGoldRules.blackFlashTriggers(false, false, 0));
+        assertFalse(AwakenedGoldRules.blackFlashTriggers(true, true, 0));
+    }
     @Test void phaseRequiresAstraAndAValidTenPercentRoll() {
         assertTrue(AwakenedGoldRules.phaseTriggers(true, false, false, 0));
         assertTrue(AwakenedGoldRules.phaseTriggers(true, false, false, 9));

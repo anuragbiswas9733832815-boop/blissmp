@@ -2,8 +2,11 @@ package com.blissmp.features.gems;
 
 import com.blissmp.BlissMP;
 import com.blissmp.managers.Vars;
+import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.Location;
+import org.bukkit.Particle;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
@@ -33,6 +36,7 @@ import java.util.concurrent.ThreadLocalRandom;
 final class AwakenedGoldCombat implements Listener {
     private record Flow(UUID target, double stack) { }
     private final Map<UUID, Flow> flows = new HashMap<>();
+    private final Map<UUID, BukkitTask> blackFlashCooldowns = new HashMap<>();
     private record Phase(Player target, Set<UUID> viewers, BukkitTask endTask) { }
     private final Map<UUID, Phase> phases = new HashMap<>();
     private final BlissMP plugin;
@@ -43,6 +47,8 @@ final class AwakenedGoldCombat implements Listener {
         HandlerList.unregisterAll(this);
         for (UUID id : Set.copyOf(phases.keySet())) endPhase(id);
         flows.clear();
+        for (BukkitTask task : blackFlashCooldowns.values()) task.cancel();
+        blackFlashCooldowns.clear();
     }
 
     private static boolean has(Player player, String gem) { return AwakenedGoldPassive.hasFragment(player, gem); }
@@ -105,6 +111,15 @@ final class AwakenedGoldCombat implements Listener {
         if (event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK
                 || !(event.getDamager() instanceof Player attacker)
                 || !(event.getEntity() instanceof LivingEntity target) || attacker.equals(target)) return;
+        UUID attackerId = attacker.getUniqueId();
+        if (AwakenedGoldRules.blackFlashTriggers(AwakenedGoldPassive.carries(attacker),
+                blackFlashCooldowns.containsKey(attackerId), ThreadLocalRandom.current().nextInt(100))) {
+            event.setDamage(event.getDamage() + 6); // Skript adds three hearts.
+            BukkitTask cooldown = Bukkit.getScheduler().runTaskLater(plugin, () -> blackFlashCooldowns.remove(attackerId), 200L);
+            blackFlashCooldowns.put(attackerId, cooldown);
+            Text.send(attacker, "&f<##FFC23A>🔮 &0&lʙʟᴀᴄᴋ ꜰʟᴀꜱʜ");
+            blackFlashEffect(target);
+        }
         if (has(attacker, "fire") && ThreadLocalRandom.current().nextInt(100) < 15) target.setFireTicks(80);
         if (has(attacker, "life") && undead(target)) {
             double bonus = setting("life-undead-bonus", .5);
@@ -118,6 +133,17 @@ final class AwakenedGoldCombat implements Listener {
             flows.put(attacker.getUniqueId(), new Flow(target.getUniqueId(), stack));
             event.setDamage(event.getDamage() + stack * 2); // Skript damage values are hearts.
         }
+    }
+
+    private static void blackFlashEffect(LivingEntity target) {
+        Location center = target.getLocation().add(0, 1.1, 0);
+        var world = center.getWorld();
+        world.playSound(center, "entity.generic.explode", 1.3f, 1.5f);
+        world.playSound(center, "entity.player.attack.crit", 1.5f, .6f);
+        world.playSound(center, "block.beacon.power_select", 1.5f, 2f);
+        world.playSound(center, "entity.lightning_bolt.thunder", .6f, 1.8f);
+        world.spawnParticle(Particle.WAX_ON, center, 24, 1, 1, 1, 0);
+        world.spawnParticle(Particle.END_ROD, center, 16, .8, 1, .8, .04);
     }
 
     @EventHandler(ignoreCancelled = true)

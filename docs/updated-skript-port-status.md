@@ -152,7 +152,10 @@ without resolving server-specific settings and prior branding changes.
   flux charged-creeper protection and conduction, and Astra's 10% phase.
   Phase shares the existing phase flag and restores only viewers it hid, but
   same-plugin visibility effects may still overlap. Other awakened combat effects
-  still need porting. Ichor suspends nearby hostile ender
+  still need porting. Black Flash adds three hearts of damage on a 10% melee
+  proc with a 10-second tick cooldown; sounds and particles are simplified and
+  the source's shader/star animation and `/blackflash` preview are not ported.
+  Ichor suspends nearby hostile ender
   pearls and wind charges, restoring their prior gravity on release, unload, or
   shutdown; saved recovery markers repair loaded entities after restart. Tracking
   is capped at 256 projectiles. Midas upgrades dropped apples and carrots,
