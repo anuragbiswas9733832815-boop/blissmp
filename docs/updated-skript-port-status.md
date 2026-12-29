@@ -147,7 +147,10 @@ without resolving server-specific settings and prior branding changes.
   port: `/awakenedgold [player] [gem,gem,...|none]` gives a preview item using
   the updated model and lore fields; named active abilities are not implemented.
   Harvested fire, speed, strength, wealth and flux provide their periodic buffs
-  when no ordinary Gold Gem is carried. Midas upgrades dropped apples and carrots,
+  when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
+  life undead damage and wither immunity, puff fall/trample/sculk protection,
+  and flux charged-creeper protection and conduction. Astra phasing and other
+  awakened combat effects still need porting. Midas upgrades dropped apples and carrots,
   but deliberately skips custom-metadata items to avoid destroying plugin data. The
   existing gem death system recognizes it, but source-specific inventory/drop
   protections, swapping, abilities and shrines remain incomplete. Requires

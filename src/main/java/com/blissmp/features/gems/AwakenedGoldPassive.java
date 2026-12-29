@@ -38,13 +38,19 @@ final class AwakenedGoldPassive implements Listener {
         }, 1L, 60L);
     }
 
-    private static ItemStack awakenedOf(Player player) {
+    static ItemStack awakenedOf(Player player) {
         ItemStack offhand = player.getInventory().getItemInOffHand();
         if (Bliss.isAwakenedGoldGem(offhand)) return offhand;
         for (ItemStack item : player.getInventory().getContents()) {
             if (Bliss.isAwakenedGoldGem(item)) return item;
         }
         return null;
+    }
+
+    static boolean hasFragment(Player player, String gem) {
+        if (Bliss.goldGemOf(player) != null) return false;
+        ItemStack item = awakenedOf(player);
+        return item != null && AwakenedGoldRules.harvests(Bliss.goldGemField(item, "agh")).contains(gem);
     }
 
     private static void applyFragmentBuffs(Player player) {

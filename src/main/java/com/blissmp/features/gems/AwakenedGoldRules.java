@@ -14,6 +14,13 @@ final class AwakenedGoldRules {
         return Arrays.stream(field.split(",")).filter(GEMS::contains).collect(Collectors.toUnmodifiableSet());
     }
 
+    static double conduction(double previous, boolean sameTarget, double step, double maximum) {
+        if (!Double.isFinite(step) || step < 0) step = .5;
+        if (!Double.isFinite(maximum) || maximum < 0) maximum = 4;
+        if (!Double.isFinite(previous) || previous < 0) previous = 0;
+        return sameTarget ? Math.min(maximum, previous + step) : step;
+    }
+
     static String midas(String material, boolean hasMetadata) {
         if (hasMetadata) return null; // Do not destroy custom names, PDC, or other plugin data.
         return switch (material) {
