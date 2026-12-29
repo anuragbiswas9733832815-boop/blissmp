@@ -45,12 +45,15 @@ final class AwakenedGoldSnap implements Listener {
     private static final long RAYLER_COOLDOWN_MS = 90_000;
     private static final long BEAST_COOLDOWN_MS = 45_000;
     private static final long MARK_DURATION_MS = 6_000;
+    private static final long LADDER_COOLDOWN_MS = 120_000;
     private final BlissMP plugin;
     private final Map<UUID, Long> snapped = new HashMap<>();
     private final Map<UUID, Long> cooldowns = new HashMap<>();
     private final Map<UUID, Long> wrathCooldowns = new HashMap<>();
     private final Map<UUID, Long> raylerCooldowns = new HashMap<>();
     private final Map<UUID, Long> beastCooldowns = new HashMap<>();
+    private final Map<UUID, Long> ladderCooldowns = new HashMap<>();
+    private final Map<UUID, BukkitTask> ladderCasts = new HashMap<>();
     private record Mark(UUID target, long expires) { }
     private final Map<UUID, Mark> marks = new HashMap<>();
     private final Map<UUID, BukkitTask> markVisuals = new HashMap<>();
@@ -69,6 +72,7 @@ final class AwakenedGoldSnap implements Listener {
             wrathCooldowns.values().removeIf(expiry -> expiry <= now);
             raylerCooldowns.values().removeIf(expiry -> expiry <= now);
             beastCooldowns.values().removeIf(expiry -> expiry <= now);
+            ladderCooldowns.values().removeIf(expiry -> expiry <= now);
             marks.values().removeIf(mark -> mark.expires() <= now);
         }, 1200L, 1200L);
     }
@@ -76,26 +80,27 @@ final class AwakenedGoldSnap implements Listener {
         plugin.getCommands().register(new CommandManager.CommandHandler() {
             @Override public boolean execute(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) { Text.send(sender, "&cYou do not have permission."); return true; }
-                if (args.length > 2) { Text.send(sender, "&cUsage: /" + label + " [player] [snap|wrath|rayler|beast|all]"); return true; }
+                if (args.length > 2) { Text.send(sender, "&cUsage: /" + label + " [player] [snap|wrath|rayler|beast|ladder|all]"); return true; }
                 Player target = args.length == 0 && sender instanceof Player player ? player
                         : args.length > 0 ? Bukkit.getPlayerExact(args[0]) : null;
                 if (target == null) { Text.send(sender, "&cSpecify an online player."); return true; }
                 String ability = args.length == 2 ? args[1].toLowerCase(Locale.ROOT) : "all";
-                if (!List.of("snap", "wrath", "rayler", "beast", "all").contains(ability)) {
-                    Text.send(sender, "&cOnly Snap, Wrath, Rayler and Beast have resettable cooldowns so far.");
+                if (!List.of("snap", "wrath", "rayler", "beast", "ladder", "all").contains(ability)) {
+                    Text.send(sender, "&cUnknown ability; choose snap, wrath, rayler, beast, ladder or all.");
                     return true;
                 }
                 if (ability.equals("all") || ability.equals("snap")) cooldowns.remove(target.getUniqueId());
                 if (ability.equals("all") || ability.equals("wrath")) wrathCooldowns.remove(target.getUniqueId());
                 if (ability.equals("all") || ability.equals("rayler")) raylerCooldowns.remove(target.getUniqueId());
                 if (ability.equals("all") || ability.equals("beast")) beastCooldowns.remove(target.getUniqueId());
+                if (ability.equals("all") || ability.equals("ladder")) ladderCooldowns.remove(target.getUniqueId());
                 Text.send(sender, "&6Reset " + ability + " cooldown(s) for " + target.getName() + ".");
                 return true;
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) return List.of();
                 if (args.length == 1) return CommandManager.filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args[0]);
-                if (args.length == 2) return CommandManager.filter(List.of("snap", "wrath", "rayler", "beast", "all"), args[1]);
+                if (args.length == 2) return CommandManager.filter(List.of("snap", "wrath", "rayler", "beast", "ladder", "all"), args[1]);
                 return List.of();
             }
         }, "aggreset");
@@ -108,6 +113,8 @@ final class AwakenedGoldSnap implements Listener {
         wrathCasts.clear();
         for (BukkitTask task : raylerCasts.values()) task.cancel();
         raylerCasts.clear();
+        for (BukkitTask task : ladderCasts.values()) task.cancel();
+        ladderCasts.clear();
         for (BukkitTask task : markVisuals.values()) task.cancel();
         markVisuals.clear();
         marks.clear();
@@ -116,6 +123,7 @@ final class AwakenedGoldSnap implements Listener {
         wrathCooldowns.clear();
         raylerCooldowns.clear();
         beastCooldowns.clear();
+        ladderCooldowns.clear();
     }
     private boolean isSnapped(Player player, long now) {
         return snapped.getOrDefault(player.getUniqueId(), 0L) > now;
@@ -207,7 +215,7 @@ final class AwakenedGoldSnap implements Listener {
         caster.getWorld().playSound(origin, "block.bell.use", 1f, 1.8f);
         caster.getWorld().playSound(origin, "entity.zombie_villager.cure", .6f, 2f);
     }
-    /** Marked targets are reserved for the future Prophet's Ladder targeting. */
+    /** An active mark takes precedence over aimed or nearby targets. */
     private LivingEntity pickTarget(Player caster, int radius, boolean preferMark, long now) {
         if (preferMark) {
             Mark mark = marks.get(caster.getUniqueId());
@@ -240,8 +248,7 @@ final class AwakenedGoldSnap implements Listener {
         if (target == null) { caster.sendActionBar(Text.mm("&cNo one to mark.")); return; }
         beastCooldowns.put(id, now + BEAST_COOLDOWN_MS);
         marks.put(id, new Mark(target.getUniqueId(), now + MARK_DURATION_MS));
-        Text.send(caster, "&6🔮 Mark of the Beast: &f" + target.getName()
-                + " &7(Ladder targeting is not implemented yet.)");
+        Text.send(caster, "&6🔮 Mark of the Beast: &f" + target.getName());
         Location at = target.getLocation();
         at.getWorld().playSound(at, "entity.wither.ambient", .8f, 1.6f);
         at.getWorld().playSound(at, "block.respawn_anchor.charge", 1.2f, .6f);
@@ -279,15 +286,60 @@ final class AwakenedGoldSnap implements Listener {
         Player caster = event.getPlayer();
         ItemStack item = heldAwakened(caster);
         long now = System.currentTimeMillis();
-        if (item == null || !Bliss.goldGemField(item, "selected").isEmpty() || isSnapped(caster, now)
-                || now < raylerCooldowns.getOrDefault(caster.getUniqueId(), 0L)
-                || raylerCasts.containsKey(caster.getUniqueId()) || raylerCasts.size() >= 32) return;
+        if (item == null || !Bliss.goldGemField(item, "selected").isEmpty() || isSnapped(caster, now)) return;
         if (Vars.getInt("agg::set::" + caster.getUniqueId(), 1) == 2) {
-            caster.sendActionBar(Text.mm("&cMoveset 2 powers are not implemented yet."));
+            castLadder(caster, now);
             return;
         }
+        if (now < raylerCooldowns.getOrDefault(caster.getUniqueId(), 0L)
+                || raylerCasts.containsKey(caster.getUniqueId()) || raylerCasts.size() >= 32) return;
         raylerCooldowns.put(caster.getUniqueId(), now + RAYLER_COOLDOWN_MS);
         startRayler(caster);
+    }
+
+    private void castLadder(Player caster, long now) {
+        UUID id = caster.getUniqueId();
+        if (now < ladderCooldowns.getOrDefault(id, 0L) || ladderCasts.containsKey(id) || ladderCasts.size() >= 32) return;
+        LivingEntity target = pickTarget(caster, 30, true, now);
+        if (target == null) { caster.sendActionBar(Text.mm("&cNo one to judge.")); return; }
+        ladderCooldowns.put(id, now + LADDER_COOLDOWN_MS);
+        Text.send(caster, "&6🔮 You have activated Prophet's Ladder");
+        Location at = target.getLocation();
+        at.getWorld().playSound(at, "block.bell.resonate", 1.5f, 1f);
+        at.getWorld().playSound(at, "block.beacon.activate", 1.5f, .8f);
+        at.getWorld().playSound(at, "entity.lightning_bolt.thunder", 1f, 1.4f);
+        BukkitRunnable cast = new BukkitRunnable() {
+            private int tick;
+            @Override public void run() {
+                if (!caster.isOnline() || caster.isDead() || !target.isValid() || target.isDead()
+                        || !caster.getWorld().equals(target.getWorld())) {
+                    ladderCasts.remove(id);
+                    cancel();
+                    return;
+                }
+                tick++;
+                Location center = target.getLocation();
+                if (tick % 2 == 0) {
+                    center.getWorld().spawnParticle(Particle.DUST, center.clone().add(0, 3, 0), 8, 1.2, 2.5, 1.2, 0,
+                            new Particle.DustOptions(Color.fromRGB(255, 236, 170), 1.1f));
+                    center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, 3, 0), 4, 1, 2, 1, .02);
+                }
+                if (AwakenedGoldRules.ladderPulse(tick)) {
+                    for (EquipmentSlot slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
+                        target.damageItemStack(slot, 100);
+                    }
+                    target.damage(2); // One Skript heart; source specifies no attacker.
+                    center.getWorld().playSound(center, "entity.item.break", 1f, .9f);
+                    center.getWorld().playSound(center, "block.bell.use", 1f, .7f);
+                }
+                if (tick >= 60) {
+                    ladderCasts.remove(id);
+                    cancel();
+                    center.getWorld().playSound(center, "block.beacon.deactivate", 1.4f, 1f);
+                }
+            }
+        };
+        ladderCasts.put(id, cast.runTaskTimer(plugin, 1L, 1L));
     }
 
     private void startRayler(Player caster) {
@@ -396,6 +448,8 @@ final class AwakenedGoldSnap implements Listener {
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         BukkitTask task = wrathCasts.remove(event.getPlayer().getUniqueId());
         if (task != null) task.cancel();
+        BukkitTask ladder = ladderCasts.remove(event.getPlayer().getUniqueId());
+        if (ladder != null) ladder.cancel();
         BukkitTask rayler = raylerCasts.remove(event.getPlayer().getUniqueId());
         if (rayler != null) rayler.cancel();
         UUID id = event.getPlayer().getUniqueId();

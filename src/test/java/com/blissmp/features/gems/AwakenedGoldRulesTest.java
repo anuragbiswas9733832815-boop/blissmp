@@ -18,6 +18,11 @@ class AwakenedGoldRulesTest {
         assertEquals(2, AwakenedGoldRules.requestedMoveset("goldgem2", 1));
         assertEquals(0, AwakenedGoldRules.requestedMoveset("fire", 1));
     }
+    @Test void ladderPulsesThreeTimesAtTwentyTickIntervals() {
+        for (int tick = 0; tick <= 80; tick++) {
+            assertEquals(tick == 20 || tick == 40 || tick == 60, AwakenedGoldRules.ladderPulse(tick));
+        }
+    }
     @Test void markExpiresAndRequiresLivingSameWorldTarget() {
         assertTrue(AwakenedGoldRules.validMark(true, true, 99, 100));
         assertFalse(AwakenedGoldRules.validMark(true, true, 100, 100));

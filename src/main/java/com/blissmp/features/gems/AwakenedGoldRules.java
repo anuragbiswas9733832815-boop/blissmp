@@ -35,6 +35,8 @@ final class AwakenedGoldRules {
         return Set.copyOf(result);
     }
 
+    static boolean ladderPulse(int tick) { return tick >= 20 && tick <= 60 && tick % 20 == 0; }
+
     static boolean validMark(boolean alive, boolean sameWorld, long now, long expiry) {
         return alive && sameWorld && now < expiry;
     }
