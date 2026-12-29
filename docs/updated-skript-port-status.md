@@ -159,7 +159,10 @@ without resolving server-specific settings and prior branding changes.
   Prophet's Ladder are partial. The existing action-bar
   pipeline displays the currently held moveset's cooldowns, with bounty and
   disabled states taking precedence; selected fragments use the normal gem HUD.
-  Ready notices are sent while online.
+  Ready notices are sent while online; expired offline cooldowns are pruned.
+  Unselected Awakened Gold in the main hand cancels vanilla right-click use even
+  when the ability is on cooldown; an offhand gem does not cancel the main-hand
+  item's vanilla use. Selected fragments continue through existing handlers.
   Harvested fire, speed, strength, wealth and flux provide their periodic buffs
   when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,

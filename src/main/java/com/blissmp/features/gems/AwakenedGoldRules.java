@@ -77,6 +77,14 @@ final class AwakenedGoldRules {
         return !self && alive && Double.isFinite(distanceSquared) && distanceSquared >= 0 && distanceSquared <= 49;
     }
 
+    static boolean cancelAwakenedMainUse(boolean awakenedMain, boolean selected) {
+        return awakenedMain && !selected;
+    }
+
+    static boolean pruneOfflineCooldown(boolean online, long now, long deadline) {
+        return !online && deadline <= now;
+    }
+
     static boolean snapReady(boolean holding, boolean selected, boolean sneaking, boolean blocked, long now, long expires) {
         return holding && !selected && !sneaking && !blocked && now >= expires;
     }

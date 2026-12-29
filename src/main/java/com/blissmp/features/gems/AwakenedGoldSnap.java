@@ -73,14 +73,21 @@ final class AwakenedGoldSnap implements Listener {
         cleanup = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             long now = System.currentTimeMillis();
             snapped.values().removeIf(expiry -> expiry <= now);
-            cooldowns.values().removeIf(expiry -> expiry <= now);
-            wrathCooldowns.values().removeIf(expiry -> expiry <= now);
-            raylerCooldowns.values().removeIf(expiry -> expiry <= now);
-            beastCooldowns.values().removeIf(expiry -> expiry <= now);
-            ladderCooldowns.values().removeIf(expiry -> expiry <= now);
+            pruneOffline(cooldowns, now);
+            pruneOffline(wrathCooldowns, now);
+            pruneOffline(raylerCooldowns, now);
+            pruneOffline(beastCooldowns, now);
+            pruneOffline(ladderCooldowns, now);
             marks.values().removeIf(mark -> mark.expires() <= now);
         }, 1200L, 1200L);
     }
+    private static void pruneOffline(Map<UUID, Long> deadlines, long now) {
+        deadlines.entrySet().removeIf(entry -> {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            return AwakenedGoldRules.pruneOfflineCooldown(player != null && player.isOnline(), now, entry.getValue());
+        });
+    }
+
     private void registerReset() {
         plugin.getCommands().register(new CommandManager.CommandHandler() {
             @Override public boolean execute(CommandSender sender, String label, String[] args) {
@@ -213,11 +220,13 @@ final class AwakenedGoldSnap implements Listener {
         if (item == null) return;
         long now = System.currentTimeMillis();
         boolean selected = !Bliss.goldGemField(item, "selected").isEmpty();
+        if (AwakenedGoldRules.cancelAwakenedMainUse(Bliss.isAwakenedGoldGem(caster.getInventory().getItemInMainHand()), selected)) {
+            event.setCancelled(true);
+        }
         if (selected || isSnapped(caster, now)) return;
         if (caster.isSneaking()) {
             if (now < wrathCooldowns.getOrDefault(caster.getUniqueId(), 0L)
                     || wrathCasts.containsKey(caster.getUniqueId()) || wrathCasts.size() >= 32) return;
-            event.setCancelled(true);
             wrathCooldowns.put(caster.getUniqueId(), now + WRATH_COOLDOWN_MS);
             startWrath(caster);
             return;
@@ -228,7 +237,6 @@ final class AwakenedGoldSnap implements Listener {
         }
         if (!AwakenedGoldRules.snapReady(true, selected, caster.isSneaking(), isSnapped(caster, now),
                 now, cooldowns.getOrDefault(caster.getUniqueId(), 0L))) return;
-        event.setCancelled(true);
         cooldowns.put(caster.getUniqueId(), now + COOLDOWN_MS);
         List<Player> targets = new ArrayList<>();
         Set<String> types = new HashSet<>();

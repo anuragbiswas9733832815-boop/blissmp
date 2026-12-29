@@ -65,6 +65,16 @@ class AwakenedGoldRulesTest {
         assertEquals(Set.of(), AwakenedGoldRules.snapGemTypes("Fire Sword"));
         assertEquals(Set.of(), AwakenedGoldRules.snapGemTypes(null));
     }
+    @Test void mainHandAwakenedUseIsCancelledButSelectedAndOffhandUsesAreNot() {
+        assertTrue(AwakenedGoldRules.cancelAwakenedMainUse(true, false));
+        assertFalse(AwakenedGoldRules.cancelAwakenedMainUse(true, true));
+        assertFalse(AwakenedGoldRules.cancelAwakenedMainUse(false, false));
+    }
+    @Test void cleanupKeepsOnlineCooldownsUntilTheirReadyNotice() {
+        assertFalse(AwakenedGoldRules.pruneOfflineCooldown(true, 100, 100));
+        assertTrue(AwakenedGoldRules.pruneOfflineCooldown(false, 100, 100));
+        assertFalse(AwakenedGoldRules.pruneOfflineCooldown(false, 99, 100));
+    }
     @Test void snapRequiresValidInputAndExpiredCooldown() {
         assertTrue(AwakenedGoldRules.snapReady(true, false, false, false, 100, 100));
         assertFalse(AwakenedGoldRules.snapReady(true, false, false, false, 99, 100));
