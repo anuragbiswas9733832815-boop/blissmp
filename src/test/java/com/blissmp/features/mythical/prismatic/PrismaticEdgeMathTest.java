@@ -68,6 +68,8 @@ class PrismaticEdgeMathTest {
         assertEquals(-1, PrismaticEdgeMath.starCoordinate(-1), 1e-9);
         assertEquals(0, PrismaticEdgeMath.starCoordinate(0), 1e-9);
         assertTrue(PrismaticEdgeMath.starCoordinate(.5) < .5);
+        assertEquals(-.0625, PrismaticEdgeMath.signedPower(-.5, 4), 1e-9);
+        assertEquals(.0625, PrismaticEdgeMath.signedPower(.5, 4), 1e-9);
         assertEquals(-PrismaticEdgeMath.starCoordinate(.5), PrismaticEdgeMath.starCoordinate(-.5), 1e-9);
     }
 

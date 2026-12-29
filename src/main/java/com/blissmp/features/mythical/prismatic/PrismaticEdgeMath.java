@@ -67,7 +67,11 @@ final class PrismaticEdgeMath {
     }
 
     static double starCoordinate(double value) {
-        return Math.copySign(Math.pow(Math.abs(value), 8.0 / 3.0), value);
+        return signedPower(value, 8.0 / 3.0);
+    }
+
+    static double signedPower(double value, double exponent) {
+        return Math.copySign(Math.pow(Math.abs(value), exponent), value);
     }
 
     static boolean fragile(String name) {

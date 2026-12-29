@@ -92,8 +92,9 @@ features remain active unless explicitly changed below.
   Double-forward dash and dash-chain spin handle charge, timing and movement.
   The full-charge double-swing long hit, on-hit mini effect and resource-pack
   boss-bar HUD are also implemented. Particle-based slash arcs, parry stars and
-  spin spirals approximate the script's effects without display-entity trails; terrain
-  carving and some display-entity effects remain unported. The optional in-world
+  spin spirals approximate the script's effects. Perfect parries also spawn
+  short-lived diamond displays and expanding star waves (with an optional
+  `sparkModel`); other display-entity effects and terrain carving remain unported. The optional in-world
   display bar and ground ring are implemented (off by default); they require
   live-server testing. `/pedgefx` provides operator effect previews and `/pedge
   clear` clears both implementations' displays. Fullscreen flashes and mini

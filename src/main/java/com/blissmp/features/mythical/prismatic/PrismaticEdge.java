@@ -56,6 +56,7 @@ public final class PrismaticEdge implements Listener {
     private final Map<UUID, EdgeState> players = new HashMap<>();
     private final List<Trail> trails = new ArrayList<>();
     private final PrismaticEdgeHud hud = new PrismaticEdgeHud();
+    private final PrismaticEdgeStarVisuals starVisuals = new PrismaticEdgeStarVisuals();
     private BlissMP plugin;
     private PrismaticEdgeDisplays displays;
     private boolean enabled;
@@ -141,6 +142,7 @@ public final class PrismaticEdge implements Listener {
         defaultValue("hudCrosshair", true);
         defaultValue("hudDisplays", false);
         defaultValue("hudPrivate", true);
+        defaultValue("sparkModel", "");
         defaultValue("hitSlashCd", .4);
         defaultValue("hitSlashPlayersOnly", true);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
@@ -474,6 +476,7 @@ public final class PrismaticEdge implements Listener {
 
     public void clearVisuals() {
         trails.clear();
+        starVisuals.clear();
         for (Player player : Bukkit.getOnlinePlayers()) {
             hud.hide(player);
             displays.hide(player);
@@ -529,6 +532,8 @@ public final class PrismaticEdge implements Listener {
         Vector[] axes = viewAxes(player);
         Location center = player.getEyeLocation().add(axes[0]);
         if (perfect) {
+            Object configuredModel = Vars.get(PREFIX + "sparkModel");
+            starVisuals.create(center, axes[1], axes[2], configuredModel instanceof String s ? s : "");
             player.playSound(center, "block.amethyst_block.chime", 3f, .6f);
             player.playSound(center, "block.amethyst_block.chime", 3f, .9f);
         }
@@ -650,6 +655,7 @@ public final class PrismaticEdge implements Listener {
     }
 
     public void tick() {
+        starVisuals.tick();
         tickTrails();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (allowed(player)) players.computeIfAbsent(player.getUniqueId(), ignored -> new EdgeState());
@@ -783,6 +789,7 @@ public final class PrismaticEdge implements Listener {
     public void disable() {
         enabled = false;
         trails.clear();
+        starVisuals.clear();
         HandlerList.unregisterAll(this);
         for (var entry : players.entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
