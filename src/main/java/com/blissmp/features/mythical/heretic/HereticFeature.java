@@ -8,7 +8,6 @@ import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
-import org.bukkit.FireworkEffect;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -38,7 +37,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
-import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -67,7 +65,7 @@ import java.util.concurrent.ThreadLocalRandom;
  *       charged Blood Saw that triggers a Blood Fountain on bounce/hit;</li>
  *   <li>Blood Fountain (300-tick arena with core vortex, viewer-facing
  *       4-strand soul-flame helix, 6-lobe shockwave rings, inward flames,
- *       puddle, 2-block bleeding zone, and 6-block arcing blood-throw
+ *       puddle and 6-block arcing blood-throw
  *       projectiles);</li>
  *   <li>Blood Crash &amp; Blood Link right-click chain ({@link HereticBloodLink});</li>
  *   <li>Offhand passives: Enduring Strength (16m Strength I / 8m Strength II),
@@ -99,7 +97,6 @@ public final class HereticFeature implements Feature {
 
     // Blood Fountains (owner uuid -> state)
     private final Map<UUID, FountainState> activeFountains = new HashMap<>();
-    private final Set<UUID> fountainDamageLock = new HashSet<>();
 
     @Override
     public String name() {
@@ -150,7 +147,6 @@ public final class HereticFeature implements Feature {
         bleedingFountainRefresh.clear();
         bleedFountainOwner.clear();
         enduringStrengthAmp.clear();
-        fountainDamageLock.clear();
     }
 
     // ==================================================================
@@ -588,7 +584,7 @@ public final class HereticFeature implements Feature {
         spinBloodSawDisplay(saw, yawOf(dir), pitchOf(dir), 0f);
 
         BloodSawState st = new BloodSawState(sawId, saw, p.getUniqueId(),
-                dir.clone(), dir.clone(), loc.clone());
+                dir.clone(), loc.clone());
         activeSaws.put(sawId, st);
         lastSawByOwner.put(p.getUniqueId(), sawId);
         lastSawAtMs.put(p.getUniqueId(), System.currentTimeMillis());
@@ -650,13 +646,12 @@ public final class HereticFeature implements Feature {
             return;
         }
 
-        double micro = st.speed / 12.0;
+        double micro = st.speed / 6.0;
         boolean fountainTriggered = false;
         boolean bounceLimitReached = false;
         Map<Long, Boolean> solidCache = new HashMap<>();
-        ThreadLocalRandom rng = ThreadLocalRandom.current();
 
-        for (int step = 0; step < 12; step++) {
+        for (int step = 0; step < 6; step++) {
             Location stepLoc = st.loc.clone().add(
                     st.dir.getX() * micro, st.dir.getY() * micro, st.dir.getZ() * micro);
             boolean hitX = isSolidCached(w, solidCache,
@@ -665,31 +660,6 @@ public final class HereticFeature implements Feature {
                     st.loc.getX(), st.loc.getY() + st.dir.getY() * micro, st.loc.getZ());
             boolean hitZ = isSolidCached(w, solidCache,
                     st.loc.getX(), st.loc.getY(), st.loc.getZ() + st.dir.getZ() * micro);
-
-            if (isSolidCached(w, solidCache, stepLoc.getX(), stepLoc.getY(), stepLoc.getZ())) {
-                double ax = Math.abs(st.dir.getX());
-                double ay = Math.abs(st.dir.getY());
-                double az = Math.abs(st.dir.getZ());
-                if (ax >= ay && ax >= az) {
-                    hitX = true;
-                } else if (ay >= az) {
-                    hitY = true;
-                } else {
-                    hitZ = true;
-                }
-            }
-            if (isSolidCached(w, solidCache, stepLoc.getX() + 0.30, stepLoc.getY(), stepLoc.getZ())
-                    || isSolidCached(w, solidCache, stepLoc.getX() - 0.30, stepLoc.getY(), stepLoc.getZ())) {
-                hitX = true;
-            }
-            if (isSolidCached(w, solidCache, stepLoc.getX(), stepLoc.getY(), stepLoc.getZ() + 0.30)
-                    || isSolidCached(w, solidCache, stepLoc.getX(), stepLoc.getY(), stepLoc.getZ() - 0.30)) {
-                hitZ = true;
-            }
-            if (isSolidCached(w, solidCache, stepLoc.getX(), stepLoc.getY() + 0.22, stepLoc.getZ())
-                    || isSolidCached(w, solidCache, stepLoc.getX(), stepLoc.getY() - 0.22, stepLoc.getZ())) {
-                hitY = true;
-            }
 
             if (hitX || hitY || hitZ) {
                 if (st.bounces >= st.maxBounces) {
@@ -709,16 +679,6 @@ public final class HereticFeature implements Feature {
                 if (st.dir.lengthSquared() > 0.0001) {
                     st.dir.normalize();
                 }
-                if (!st.charged) {
-                    w.playSound(st.entity.getLocation(),
-                            "bliss:strength.fracture.impact", 0.6f, 1.0f);
-                    for (int i = 0; i < 26; i++) {
-                        w.spawnParticle(Particle.SOUL_FIRE_FLAME, stepLoc, 0,
-                                rng.nextDouble(-0.55, 0.55),
-                                rng.nextDouble(-0.45, 0.55),
-                                rng.nextDouble(-0.55, 0.55), 0.30);
-                    }
-                }
                 st.bounces++;
                 st.speed = Math.min(1.05, st.speed + 0.03);
                 spinBloodSawDisplay(st.entity, yawOf(st.dir), pitchOf(st.dir), st.spin);
@@ -727,7 +687,6 @@ public final class HereticFeature implements Feature {
                     if (startFountain(owner, st.loc, false)) {
                         setCooldown3(owner, true, 0, 45);
                         ActionBarsFeature.cooldownReset(owner, 45);
-                        burstBloodSawImpact(st.loc);
                         fountainTriggered = true;
                         break;
                     }
@@ -771,7 +730,6 @@ public final class HereticFeature implements Feature {
                     if (startFountain(owner, impactPoint, false)) {
                         setCooldown3(owner, true, 0, 45);
                         ActionBarsFeature.cooldownReset(owner, 45);
-                        burstBloodSawImpact(impactPoint);
                         fountainTriggered = true;
                         break;
                     }
@@ -786,10 +744,9 @@ public final class HereticFeature implements Feature {
 
         st.spin = (st.spin + 216f) % 360f;
         st.life--;
-        w.playSound(st.entity.getLocation(), "bliss.bloodsaw", 0.1f, 1.0f);
         st.entity.teleport(st.loc);
         spinBloodSawDisplay(st.entity, yawOf(st.dir), pitchOf(st.dir), st.spin);
-        drawBloodSawAura(st.loc, st.charged, st.originalDir);
+        drawBloodSawAura(st.loc, st.spin, st.charged);
     }
 
     private static boolean isSolidCached(World w, Map<Long, Boolean> cache,
@@ -808,117 +765,32 @@ public final class HereticFeature implements Feature {
         return hit;
     }
 
-    private static void drawBloodSawAura(Location loc, boolean charged, Vector facing) {
-        World w = loc.getWorld();
-        if (w == null) {
-            return;
+    private static void drawBloodSawAura(Location loc, float spin, boolean charged) {
+        World world = loc.getWorld();
+        if (world == null) return;
+        ItemStack mist = sawParticleItem();
+        for (int i = 0; i < 20; i++) {
+            double angle = Math.toRadians(spin + i * 18.0);
+            double radius = 0.68 + (i % 5) * 0.31;
+            Location point = loc.clone().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+            world.spawnParticle(Particle.ITEM, point, 1, 0, 0, 0, 0, mist, true);
         }
-        ItemStack sawItem = sawParticleItem();
-        Vector f = HereticBloodLink.horizontalUnit(facing);
-        double leftX = -f.getZ();
-        double leftZ = f.getX();
-        ThreadLocalRandom rng = ThreadLocalRandom.current();
-
-        int mistCount = charged ? 8 : 15;
-        double mistWidth = charged ? 1.00 : 1.55;
-        for (int i = 0; i < mistCount; i++) {
-            double side = rng.nextDouble(-mistWidth, mistWidth);
-            double py = loc.getY() + (charged ? 0.0 : rng.nextDouble(-0.08, 0.14));
-            double px = loc.getX() + leftX * side;
-            double pz = loc.getZ() + leftZ * side;
-            if (rng.nextInt(100) >= 45 && rng.nextInt(100) >= 55) {
-                w.spawnParticle(Particle.ITEM, px, py, pz, 0, 0, 0, 0, 0, sawItem);
-            }
-            w.spawnParticle(Particle.BLOCK, px, py, pz, 1, 0, 0, 0, 0.05, REDSTONE_DATA);
+        for (int i = 0; i < 16; i++) {
+            double angle = Math.toRadians(spin + 11.25 + i * 22.5);
+            double radius = 0.92 + (i % 4) * 0.24;
+            Location point = loc.clone().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+            world.spawnParticle(Particle.BLOCK, point, 1, 0, 0, 0, 0, REDSTONE_DATA, true);
         }
-
-        int innerCount = charged ? 5 : 8;
-        double innerWidth = charged ? 0.62 : 0.88;
-        for (int i = 0; i < innerCount; i++) {
-            double side = rng.nextDouble(-innerWidth, innerWidth);
-            double py = loc.getY() + (charged ? 0.0 : rng.nextDouble(-0.08, 0.14));
-            double px = loc.getX() + leftX * side;
-            double pz = loc.getZ() + leftZ * side;
-            double push = 0;
-            double spd = 0;
-            if (rng.nextInt(100) < 45) {
-                push = rng.nextDouble(0.12, 0.21);
-                spd = 0.27;
-            } else if (rng.nextInt(100) < 55) {
-                push = rng.nextDouble(0.009, 0.022);
-                spd = 0.013;
-            }
-            if (push != 0) {
-                if (rng.nextBoolean()) {
-                    push = -push;
-                }
-                w.spawnParticle(Particle.ITEM, px, py, pz, 0,
-                        leftX * push, 0, leftZ * push, spd, sawItem);
-            } else {
-                w.spawnParticle(Particle.ITEM, px, py, pz, 0, 0, 0, 0, 0, sawItem);
-            }
-        }
-
-        int outerCount = charged ? 4 : 7;
-        double outerWidth = charged ? 1.50 : 2.10;
-        for (int i = 0; i < outerCount; i++) {
-            double side = rng.nextDouble(-outerWidth, outerWidth);
-            double py = loc.getY() + (charged ? 0.0 : rng.nextDouble(-0.08, 0.14));
-            double px = loc.getX() + leftX * side;
-            double pz = loc.getZ() + leftZ * side;
-            double push = 0;
-            double spd = 0;
-            if (rng.nextInt(100) < 45) {
-                push = rng.nextDouble(0.18, 0.32);
-                spd = 0.34;
-            } else if (rng.nextInt(100) < 55) {
-                push = rng.nextDouble(0.014, 0.035);
-                spd = 0.018;
-            }
-            if (push != 0) {
-                if (rng.nextBoolean()) {
-                    push = -push;
-                }
-                w.spawnParticle(Particle.ITEM, px, py, pz, 0,
-                        leftX * push, 0, leftZ * push, spd, sawItem);
-            } else {
-                w.spawnParticle(Particle.ITEM, px, py, pz, 0, 0, 0, 0, 0, sawItem);
-            }
-        }
-
         if (charged) {
-            for (int i = 0; i < 10; i++) {
-                double side = rng.nextDouble(-2.15, 2.15);
-                w.spawnParticle(Particle.SOUL_FIRE_FLAME,
-                        loc.getX() + leftX * side, loc.getY(),
-                        loc.getZ() + leftZ * side, 1, 0, 0, 0, 0);
+            Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(190, 0, 10), 1.15f);
+            for (int i = 0; i < 20; i++) {
+                double angle = Math.toRadians(spin + i * 18.0);
+                double radius = 0.92 + (i % 4) * 0.15;
+                Location point = loc.clone().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+                world.spawnParticle(Particle.SOUL_FIRE_FLAME, point, 1, 0, 0, 0, 0.01, null, true);
+                world.spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust, true);
             }
         }
-    }
-
-    private static void burstBloodSawImpact(Location loc) {
-        Location base = loc.clone().add(0, 0.08, 0);
-        World w = base.getWorld();
-        if (w == null) {
-            return;
-        }
-        w.playSound(base, "entity.firework_rocket.blast", 0.08f, 1.0f);
-        w.playSound(base, "block.amethyst_block.chime", 0.8f, 1.55f);
-        FireworkEffect effect = FireworkEffect.builder()
-                .with(FireworkEffect.Type.BALL)
-                .withColor(Color.fromRGB(255, 0, 0))
-                .withFade(Color.fromRGB(115, 0, 0))
-                .build();
-        Firework fw = w.spawn(base, Firework.class, f -> {
-            FireworkMeta fm = f.getFireworkMeta();
-            fm.addEffects(effect, effect, effect, effect);
-            fm.setPower(0);
-            f.setFireworkMeta(fm);
-            f.setGravity(false);
-            f.setVelocity(new Vector(0, 0, 0));
-            f.setSilent(true);
-        });
-        fw.detonate();
     }
 
     // ==================================================================
@@ -1006,29 +878,23 @@ public final class HereticFeature implements Feature {
         }
 
         int t = fs.age;
-        if (t >= 24) {
-            if ((t - 24) % 10 == 0) {
-                int pulse = ((t - 24) / 10) + 1;
-                if (pulse < 20) {
-                    fs.coreSpin = pulse * 15;
-                }
-            }
-            int coreAge = (t - 24) % 10;
+        if (t % 20 == 0) {
+            w.playSound(fs.impact, "entity.ghast.warn", 1.0f, 1.1f);
+            w.playSound(fs.impact, "block.respawn_anchor.deplete", 1.0f, 1.3f);
+        }
+        if (t % 10 == 0) {
+            int pulse = (t / 10) + 1;
+            if (pulse < 20) fs.coreSpin = pulse * 15;
+        }
+        if (t >= 28) {
+            int coreAge = t % 10;
             if (coreAge % 2 == 0 && fs.coreSpin >= 0) {
                 drawFountainCore(fs.ground, fs.coreSpin);
             }
-            int helixFrame = (t - 24) % 20;
-            if (helixFrame == 0) {
-                w.playSound(fs.impact, "entity.ghast.warn", 1.0f, 1.16f);
-                w.playSound(fs.impact, "block.respawn_anchor.deplete", 1.0f, 1.36f);
-                w.playSound(fs.impact, "entity.ghast.shoot", 1.0f, 1.86f);
-                w.playSound(fs.impact, "entity.guardian.hurt", 0.4f, 1.0f);
-            }
-            renderFountainHelixFrame(fs.ground, helixFrame);
-            if (t % 4 == 0) {
-                drawFountainFlames(fs.stand.getLocation());
-            }
+            int helixFrame = (t - 28) % 20;
+            renderFountainHelixFrame(fs.impact, helixFrame);
         }
+        if (t % 3 == 0) drawFountainFlames(fs.stand.getLocation());
 
         // Ambient pool dust + crimson spores
         ThreadLocalRandom rng = ThreadLocalRandom.current();
@@ -1102,37 +968,8 @@ public final class HereticFeature implements Feature {
             }
         }
 
-        // 2-block bleeding aura around fountain ground
-        Particle.DustOptions nearBright = new Particle.DustOptions(Color.fromRGB(255, 0, 18), 1.0f);
-        Particle.DustOptions nearDark = new Particle.DustOptions(Color.fromRGB(190, 0, 12), 1.0f);
-        for (Player near : w.getPlayers()) {
-            if (near.equals(owner) || near.getLocation().distanceSquared(fs.ground) > 4.0) {
-                continue;
-            }
-            if (Bliss.isTrusted(owner, near)) {
-                if (ownerId.equals(bleedFountainOwner.get(near.getUniqueId()))) {
-                    clearBleeding(near);
-                }
-                continue;
-            }
-            Location nl = near.getLocation();
-            for (int i = 0; i < 7; i++) {
-                double bx = nl.getX() + rng.nextDouble(-1.0, 1.0);
-                double by = nl.getY() + rng.nextDouble(0.02, 0.10);
-                double bz = nl.getZ() + rng.nextDouble(-1.0, 1.0);
-                w.spawnParticle(Particle.DUST, bx, by, bz, 1, 0, 0, 0, 0,
-                        rng.nextInt(3) == 0 ? nearBright : nearDark);
-                w.spawnParticle(Particle.BLOCK, bx, by, bz, 1, 0, 0, 0, 0, REDSTONE_DATA);
-                w.spawnParticle(Particle.MYCELIUM, bx, by + 1.0, bz,
-                        0, 0.025, -1.0, 0.025, 0.72);
-            }
-            applyBleeding(near, 2);
-            bleedFountainOwner.put(near.getUniqueId(), ownerId);
-            bleedingFountainRefresh.add(near.getUniqueId());
-        }
-
         // 6-block blood throw wave initiation every 20 ticks
-        if (t >= 24 && (t - 24) % 20 == 0) {
+        if (HereticCombat.launchThrowAt(t)) {
             for (Player near : w.getPlayers()) {
                 if (near.equals(owner) || near.getLocation().distanceSquared(fs.ground) > 36.0) {
                     continue;
@@ -1146,7 +983,6 @@ public final class HereticFeature implements Feature {
 
         // Advance active blood throws
         if (!fs.throwFrames.isEmpty()) {
-            Particle.DustOptions hitDust = new Particle.DustOptions(Color.fromRGB(88, 0, 0), 1.6f);
             for (UUID targetId : new ArrayList<>(fs.throwFrames.keySet())) {
                 Player target = Bukkit.getPlayer(targetId);
                 boolean valid = false;
@@ -1167,23 +1003,14 @@ public final class HereticFeature implements Feature {
                 }
                 int frame = fs.throwFrames.getOrDefault(targetId, 1);
                 drawBloodThrow(fs, target, frame);
-                if (frame >= 5) {
-                    Location tl = target.getLocation();
-                    for (int i = 0; i < 12; i++) {
-                        w.spawnParticle(Particle.DUST,
-                                tl.getX() + rng.nextDouble(-0.62, 0.62),
-                                tl.getY() + rng.nextDouble(0.12, 1.82),
-                                tl.getZ() + rng.nextDouble(-0.62, 0.62),
-                                1, 0, 0, 0, 0, hitDust);
-                    }
-                    fountainDamageLock.add(targetId);
-                    try {
-                        target.damage(6.0, owner); // Skript "damage {_throwTarget} by 3" = 3 hearts = 6 HP
-                    } finally {
-                        fountainDamageLock.remove(targetId);
-                    }
+                if (frame >= 6) {
+                    target.setNoDamageTicks(0);
+                    target.damage(2.0); // updated Skript: one heart, without an attacker
+                    target.setNoDamageTicks(0);
                     if (!target.isDead() && target.isValid()) {
                         applyBleeding(target, 2);
+                        bleedFountainOwner.put(targetId, ownerId);
+                        bleedingFountainRefresh.add(targetId);
                     }
                     cleanupThrowProjectile(fs, targetId);
                 } else {
@@ -1361,7 +1188,7 @@ public final class HereticFeature implements Feature {
         if (!target.isOnline() || frame < 1) {
             return;
         }
-        int f = Math.min(5, frame);
+        int f = Math.min(6, frame);
         Location from = fs.ground.clone().add(0, 0.18, 0);
         Location to = target.getLocation().clone().add(0, 0.82, 0);
         if (from.getWorld() != to.getWorld()) {
@@ -1369,7 +1196,7 @@ public final class HereticFeature implements Feature {
             return;
         }
         World w = from.getWorld();
-        double prog = Math.max(0.0, Math.min(1.0, (f - 1.0) / 4.0));
+        double prog = HereticCombat.throwProgress(f);
         double dx = to.getX() - from.getX();
         double dy = to.getY() - from.getY();
         double dz = to.getZ() - from.getZ();
@@ -1411,7 +1238,7 @@ public final class HereticFeature implements Feature {
                         2, 0.07, 0.07, 0.07, 0, dust);
             }
         }
-        if (f == 5) {
+        if (f == 6) {
             w.spawnParticle(Particle.DUST, to, 12, 0.07, 0.07, 0.07, 0, dust);
         }
     }
@@ -1553,9 +1380,7 @@ public final class HereticFeature implements Feature {
                 event.setCancelled(true);
                 return;
             }
-            // Preserve the existing guard for plugin-generated fountain damage.
-            if (fountainDamageLock.contains(victim.getUniqueId())
-                    || !Bliss.mythicIsGem(attacker.getInventory().getItemInOffHand(), "heretic")) return;
+            if (!Bliss.mythicIsGem(attacker.getInventory().getItemInOffHand(), "heretic")) return;
             boolean bleeding = victim instanceof Player vp
                     && bleedingSeconds.getOrDefault(vp.getUniqueId(), 0) > 0
                     && !bloodLink.isAutoDamageLocked(aid);
@@ -1603,7 +1428,6 @@ public final class HereticFeature implements Feature {
             UUID id = victim.getUniqueId();
             cleanupFountain(id);
             clearBleeding(victim);
-            fountainDamageLock.remove(id);
             bloodLink.handleQuitOrDeath(victim, true);
         }
 
@@ -1656,7 +1480,6 @@ public final class HereticFeature implements Feature {
         final ItemDisplay entity;
         final UUID ownerId;
         final Vector dir;
-        final Vector originalDir;
         Location loc;
         int life = 300;
         int bounces = 0;
@@ -1667,12 +1490,11 @@ public final class HereticFeature implements Feature {
         final Map<UUID, Integer> hitBounceByTarget = new HashMap<>();
 
         BloodSawState(UUID sawId, ItemDisplay entity, UUID ownerId,
-                      Vector dir, Vector originalDir, Location loc) {
+                      Vector dir, Location loc) {
             this.sawId = sawId;
             this.entity = entity;
             this.ownerId = ownerId;
             this.dir = dir;
-            this.originalDir = originalDir;
             this.loc = loc;
         }
     }

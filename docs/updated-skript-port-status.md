@@ -42,9 +42,10 @@ features remain active unless explicitly changed below.
   and particles, bleeding visuals, and Enduring Strength equip behavior. Other
   Heretic ability rewrites remain; validate combat on a live server.
 - Heretic Blood Saw now uses the updated projectile model, damage, speed, lifetime,
-  ricochet limit, pairing window and Fountain cooldown; Hardening uses the updated
-  60/40 damage cap. Existing collision safeguards and some visual effects remain
-  different from the updated script and require further work.
+  ricochet limit, pairing window, collision steps and particle rings. Fountain throws
+  start immediately and use the updated timing/damage; the old proximity bleed aura
+  was removed. Hardening uses the updated 60/40 damage cap. Fountain visuals and
+  other Heretic mechanics still differ and need further work and live testing.
 
 ## Still to port and validate
 

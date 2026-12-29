@@ -4,6 +4,14 @@ package com.blissmp.features.mythical.heretic;
 final class HereticCombat {
     private HereticCombat() { }
 
+    static boolean launchThrowAt(int age) {
+        return age >= 0 && age < 300 && age % 20 == 0;
+    }
+
+    static double throwProgress(int frame) {
+        return Math.max(0.0, Math.min(1.0, (frame - 1.0) / 5.0));
+    }
+
     static double hardeningCap(int roll) {
         return roll <= 60 ? 12.0 : 14.0;
     }

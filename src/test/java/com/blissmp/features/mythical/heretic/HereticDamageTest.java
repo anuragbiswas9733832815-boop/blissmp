@@ -5,6 +5,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class HereticDamageTest {
     @Test
+    void fountainThrowsBeginImmediatelyAndTravelForSixFrames() {
+        org.junit.jupiter.api.Assertions.assertTrue(HereticCombat.launchThrowAt(0));
+        org.junit.jupiter.api.Assertions.assertTrue(HereticCombat.launchThrowAt(20));
+        org.junit.jupiter.api.Assertions.assertFalse(HereticCombat.launchThrowAt(1));
+        org.junit.jupiter.api.Assertions.assertFalse(HereticCombat.launchThrowAt(300));
+        assertEquals(0.0, HereticCombat.throwProgress(1));
+        assertEquals(0.8, HereticCombat.throwProgress(5));
+        assertEquals(1.0, HereticCombat.throwProgress(6));
+    }
+
+    @Test
     void hardeningRollUsesUpdatedSixtyFortySplit() {
         assertEquals(12.0, HereticCombat.hardeningCap(1));
         assertEquals(12.0, HereticCombat.hardeningCap(60));
