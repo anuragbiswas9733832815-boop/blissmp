@@ -50,6 +50,10 @@ final class AuratusCombatMath {
         return Math.min(7.5, initial + Math.max(0, tick - 1) * ramp);
     }
 
+    static boolean inLeashBody(double x, double y, double z, double height) {
+        return x * x + z * z <= 1.4 * 1.4 && y >= -0.3 && y <= height + 0.3;
+    }
+
     static boolean refundChains(boolean projectile, Object configured) {
         return !projectile && !Boolean.FALSE.equals(configured);
     }

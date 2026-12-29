@@ -75,7 +75,9 @@ features remain active unless explicitly changed below.
   trust, projectile ownership and brief grace. Parry models, normal cooldown,
   perfect-parry timing, wind-charge shutdown and short fall protection have been
   updated. Corrected direct shield model IDs to preserve custom-model data and
-  full-bright rendering. Parry lift now handles recently chain-hit targets; leash hits and full
+  full-bright rendering. A partial leash shot marks targets for parry lift,
+  applies slowness and uses a hit-based lock. It uses shared legacy charges,
+  simplified rope visuals and cannot interrupt an active legacy chain. Full
   `TDamage` semantics remain unported. Melee parries can refund the legacy
   shared charge pool when enabled; the independent chain cooldowns and their
   interaction with legacy special-ability cooldowns still differ. Some legacy

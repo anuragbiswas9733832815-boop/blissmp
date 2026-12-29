@@ -41,6 +41,9 @@ final class AuratusPassives implements Listener {
         defaultValue("parry-grace", 500);
         defaultValue("cd-AuratusParry-1", 20);
         defaultValue("dmg-AuratusChain-1", 4);
+        defaultValue("dmg-AuratusLeash-1", 3);
+        defaultValue("lvl-AuratusLeash-1", 2);
+        defaultValue("dur-AuratusLeash-1", 3);
         defaultValue("chain-speed-start", 1.35);
         defaultValue("chain-speed-max", 2.48);
         defaultValue("chain-speed-ramp", 0.2);

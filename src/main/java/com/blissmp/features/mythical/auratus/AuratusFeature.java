@@ -80,6 +80,7 @@ public final class AuratusFeature implements Feature, Listener {
     private AuratusShieldCross shieldCross;
     private AuratusChainEngine chains;
     private AuratusPassives passives;
+    private AuratusLeash leash;
     private final List<BukkitTask> tasks = new ArrayList<>();
     private final Map<UUID, Long> lastLeftClick = new HashMap<>();
     private final Map<UUID, Long> lastRightOrDrop = new HashMap<>();
@@ -97,8 +98,9 @@ public final class AuratusFeature implements Feature, Listener {
         this.chains = new AuratusChainEngine(state, shieldCross);
         this.shieldCross.setChains(chains);
         this.passives = new AuratusPassives();
+        this.leash = new AuratusLeash(state);
         passives.initialize();
-        for (String key : List.of("en-chain", "en-double", "en-parry")) {
+        for (String key : List.of("en-chain", "en-double", "en-parry", "en-leash")) {
             if (!Vars.isSet("bcfg::auratus::" + key)) Vars.set("bcfg::auratus::" + key, true);
         }
         plugin.getServer().getPluginManager().registerEvents(passives, plugin);
@@ -107,7 +109,7 @@ public final class AuratusFeature implements Feature, Listener {
         Vars.set("AuratusConfig::crossImpactCloud", OPT_CROSS_IMPACT_CLOUD);
 
         // Register /blissdev chaincancel callback
-        BlissDevFeature.setAuratusResetHook(chains::resetState);
+        BlissDevFeature.setAuratusResetHook(this::resetPlayer);
 
         // Register /chain command + tab completion
         plugin.getCommands().register(new ChainCommand(), "chain");
@@ -123,6 +125,7 @@ public final class AuratusFeature implements Feature, Listener {
 
         // 1-tick scheduler: ground slam pending, charge recharge, hook watchdog, tracked players (cross)
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            leash.tick();
             chains.tickGroundSlamPending();
             chains.tickChargeRecharge();
             chains.tickHookWatch();
@@ -152,6 +155,7 @@ public final class AuratusFeature implements Feature, Listener {
             t.cancel();
         }
         tasks.clear();
+        if (leash != null) leash.clear();
         lastLeftClick.clear();
         lastRightOrDrop.clear();
         BlissDevFeature.setAuratusResetHook(null);
@@ -244,10 +248,10 @@ public final class AuratusFeature implements Feature, Listener {
                     Text.send(sender, "&cPlayer not found or offline.");
                     return true;
                 }
-                chains.resetState(target);
+                resetPlayer(target);
                 Text.send(sender, "&6Auratus &7was reset for &f" + target.getName() + "&7.");
             } else if (sender instanceof Player player) {
-                chains.resetState(player);
+                resetPlayer(player);
                 Text.send(player, "&6Auratus &7has been reset.");
             } else {
                 Text.send(sender, "&cUsage: /auratusfix <player>");
@@ -304,8 +308,13 @@ public final class AuratusFeature implements Feature, Listener {
         initPlayerOnJoin(e.getPlayer());
     }
 
+    private void resetPlayer(Player player) {
+        leash.cancel(player.getUniqueId());
+        chains.resetState(player);
+    }
+
     private void initPlayerOnJoin(Player p) {
-        chains.resetState(p);
+        resetPlayer(p);
         String name = p.getName();
         int charges = state.getCharges(p);
         for (int slot = 1; slot <= 4; slot++) {
@@ -346,6 +355,7 @@ public final class AuratusFeature implements Feature, Listener {
         lastLeftClick.remove(uid);
         lastRightOrDrop.remove(uid);
         clearWindCharges(uid);
+        leash.cancel(uid);
         PlayerState st = state.state(p);
         st.slamRejecting = true;
         shieldCross.clearCrossHitbox(uid.toString());
@@ -366,6 +376,7 @@ public final class AuratusFeature implements Feature, Listener {
         Player v = e.getEntity();
         UUID uid = v.getUniqueId();
         clearWindCharges(uid);
+        leash.cancel(uid);
         shieldCross.clearCrossHitbox(uid.toString());
         shieldCross.removeShieldCarrier(v);
         state.setParryActive(v, false);
@@ -389,6 +400,7 @@ public final class AuratusFeature implements Feature, Listener {
     @EventHandler(ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent e) {
         Player p = e.getPlayer();
+        leash.cancel(p.getUniqueId());
         PlayerState st = state.state(p);
         st.doubleChainRunning = false;
         st.doubleChainGeneration++;
@@ -399,12 +411,12 @@ public final class AuratusFeature implements Feature, Listener {
 
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent e) {
-        chains.resetState(e.getPlayer());
+        resetPlayer(e.getPlayer());
     }
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
-        chains.resetState(e.getPlayer());
+        resetPlayer(e.getPlayer());
     }
 
     @EventHandler
@@ -516,6 +528,11 @@ public final class AuratusFeature implements Feature, Listener {
 
     private void handleLeftClick(Player p) {
         PlayerState st = state.state(p);
+        if (st.parryActive && !st.sneakCrossPending && abilityEnabled("en-leash")) {
+            leash.cast(p);
+            return;
+        }
+        if (state.getCharges(p) > 0 && !st.activeChain) leash.cancel(p.getUniqueId());
         // 1. Branched Chain window (<= 90ms after right-click shield)
         if (st.branchWindowAtMs > 0L) {
             long elapsed = nowMs() - st.branchWindowAtMs;

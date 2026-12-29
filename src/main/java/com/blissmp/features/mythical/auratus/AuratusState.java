@@ -159,6 +159,7 @@ public final class AuratusState {
         // Charge recharge & special expiry (epoch ms)
         public long chargeRechargeExpiryMs;
         public long specialAbilityExpiryMs;
+        public long leashLockAtMs;
 
         // Sneak boost
         public Double baseEntityReach;

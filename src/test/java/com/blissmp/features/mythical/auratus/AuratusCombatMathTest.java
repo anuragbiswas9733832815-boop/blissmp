@@ -54,6 +54,14 @@ class AuratusCombatMathTest {
         assertEquals(7.5, AuratusCombatMath.returnSpeed(5.25, .15, 100));
     }
 
+    @Test void leashBodyUsesHorizontalRadiusAndEntityHeight() {
+        assertTrue(AuratusCombatMath.inLeashBody(1.4, -0.3, 0, 1.8));
+        assertTrue(AuratusCombatMath.inLeashBody(0, 2.1, 0, 1.8));
+        assertFalse(AuratusCombatMath.inLeashBody(1.41, 1, 0, 1.8));
+        assertFalse(AuratusCombatMath.inLeashBody(0, -0.31, 0, 1.8));
+        assertFalse(AuratusCombatMath.inLeashBody(0, 2.11, 0, 1.8));
+    }
+
     @Test void chainRefundIsMeleeOnlyAndCanBeDisabled() {
         assertTrue(AuratusCombatMath.refundChains(false, null));
         assertTrue(AuratusCombatMath.refundChains(false, true));
