@@ -78,6 +78,7 @@ public final class EnergyGamesFeature implements Feature {
     private static final NamespacedKey PIECE_KEY =
             NamespacedKey.fromString("energygames:set_piece");
 
+    private BlissMP plugin;
     private Listener listener;
     private BukkitTask setBuffTask;
     private BukkitTask countdownTask;
@@ -95,6 +96,7 @@ public final class EnergyGamesFeature implements Feature {
 
     @Override
     public void enable(BlissMP plugin) {
+        this.plugin = plugin;
         listener = new EnergyListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         plugin.getCommands().register(energyGamesHandler(),
@@ -116,6 +118,12 @@ public final class EnergyGamesFeature implements Feature {
 
     @Override
     public void disable() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            Inventory gui = openGuis.get(player.getUniqueId());
+            if (gui != null && player.getOpenInventory().getTopInventory() == gui) player.closeInventory();
+        }
+        openGuis.clear();
+        guiSlots.clear();
         for (Villager v : activeMerchants) {
             if (v.isValid()) {
                 v.remove();
@@ -406,10 +414,11 @@ public final class EnergyGamesFeature implements Feature {
                         + player.getUniqueId());
             } else {
                 long left = endAt - now();
-                player.setCompassTarget(target.getLocation());
+                boolean sameWorld = player.getWorld().equals(target.getWorld());
+                if (sameWorld) player.setCompassTarget(target.getLocation());
                 if (!busyHand(player)) {
                     actionbar(player, "&c&lTracking &4" + target.getName()
-                            + " &c- " + egTime(left));
+                            + (sameWorld ? " &c- " : " &c(different world) - ") + egTime(left));
                     actionbar(target, "&4&lYou are being tracked - &c"
                             + egTime(left));
                 }
@@ -506,19 +515,19 @@ public final class EnergyGamesFeature implements Feature {
     }
 
     /** {@code setupTrades(v)} */
-    private static void setupTrades(AbstractVillager villager) {
+    private void setupTrades(AbstractVillager villager) {
         List<MerchantRecipe> recipes = new ArrayList<>();
 
         MerchantRecipe trade1 = new MerchantRecipe(trackerItem(), 999999);
         ItemStack token1 = energyTokenItem();
-        token1.setAmount(3);
+        token1.setAmount(EnergyGamesSettings.tokenCost(plugin.getConfig().getInt("energy-games.tracker-cost", 3)));
         trade1.addIngredient(token1);
         recipes.add(trade1);
 
         MerchantRecipe trade2 = new MerchantRecipe(ruleRequestItem(),
                 999999);
         ItemStack token2 = energyTokenItem();
-        token2.setAmount(2);
+        token2.setAmount(EnergyGamesSettings.tokenCost(plugin.getConfig().getInt("energy-games.rule-cost", 2)));
         trade2.addIngredient(token2);
         recipes.add(trade2);
 
@@ -657,11 +666,12 @@ public final class EnergyGamesFeature implements Feature {
                                 "&cGlowing event is already running.");
                         return;
                     }
-                    Vars.set("eg::glow::end", now() + 5L * 3600L * 1000L);
+                    int hours = EnergyGamesSettings.hours(plugin.getConfig().getInt("energy-games.glow-hours", 5));
+                    Vars.set("eg::glow::end", now() + EnergyGamesSettings.hoursMillis(hours));
                     for (Player loop : Bukkit.getOnlinePlayers()) {
                         title(loop, "&c&lʏᴏᴜ'ʀᴇ ɢʟᴏᴡɪɴɢ",
                                 "&x&7&1&7&1&7&1ʏᴏᴜ ᴍᴜꜱᴛ ᴋɪʟʟ ᴀ ᴘʟᴀʏᴇʀ "
-                                        + "ᴡɪᴛʜɪɴ &a5 "
+                                        + "ᴡɪᴛʜɪɴ &a" + hours + " "
                                         + "&x&7&1&7&1&7&1ʜᴏᴜʀꜱ", 5000);
                         egGlowIntro(loop);
                     }
@@ -684,7 +694,8 @@ public final class EnergyGamesFeature implements Feature {
                         return;
                     }
                     Vars.set("eg::double::end",
-                            now() + 2L * 3600L * 1000L);
+                            now() + EnergyGamesSettings.hoursMillis(EnergyGamesSettings.hours(
+                                    plugin.getConfig().getInt("energy-games.double-hours", 2))));
                     broadcast("&e(i). &b&lDouble Energy Event "
                             + "&a&lhas started.");
                 } else if (sub2.equals("end")) {
@@ -948,7 +959,7 @@ public final class EnergyGamesFeature implements Feature {
             }
             event.setCancelled(true);
             UUID uuid = player.getUniqueId();
-            Inventory gui = Bukkit.createInventory(null, 36,
+            Inventory gui = Bukkit.createInventory(null, 54,
                     Text.mm("&bSelect &cTarget"));
             openGuis.put(uuid, gui);
             Map<Integer, Player> slots = new ConcurrentHashMap<>();
@@ -958,7 +969,7 @@ public final class EnergyGamesFeature implements Feature {
                 if (loop.equals(player)) {
                     continue;
                 }
-                if (slot >= 54) {
+                if (slot >= gui.getSize()) {
                     break;
                 }
                 ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
@@ -998,15 +1009,21 @@ public final class EnergyGamesFeature implements Feature {
             if (target == null) {
                 return;
             }
-            player.closeInventory();
-            if (!target.isOnline()) {
-                send(player, "&cThat player is no longer online.");
-                return;
-            }
-            Vars.set("eg::track::target::" + uuid, target.getUniqueId().toString());
-            Vars.set("eg::track::end::" + uuid, now() + 3600L * 1000L);
-            send(player, "&aYour tracker is now pointing to &e"
-                    + target.getName() + "&a for 1 hour.");
+            // Inventory views must not be closed inside the click event.
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline() || openGuis.get(uuid) != gui
+                        || player.getOpenInventory().getTopInventory() != gui) return;
+                player.closeInventory();
+                if (!target.isOnline()) {
+                    send(player, "&cThat player is no longer online.");
+                    return;
+                }
+                int hours = EnergyGamesSettings.hours(plugin.getConfig().getInt("energy-games.tracker-hours", 1));
+                Vars.set("eg::track::target::" + uuid, target.getUniqueId().toString());
+                Vars.set("eg::track::end::" + uuid, now() + EnergyGamesSettings.hoursMillis(hours));
+                send(player, "&aYour tracker is now pointing to &e"
+                        + target.getName() + "&a for " + hours + (hours == 1 ? " hour." : " hours."));
+            });
         }
 
         @EventHandler
@@ -1023,8 +1040,11 @@ public final class EnergyGamesFeature implements Feature {
         @EventHandler
         public void onGuiClose(InventoryCloseEvent event) {
             if (event.getPlayer() instanceof Player player) {
-                openGuis.remove(player.getUniqueId());
-                guiSlots.remove(player.getUniqueId());
+                UUID id = player.getUniqueId();
+                if (openGuis.get(id) == event.getInventory()) {
+                    openGuis.remove(id);
+                    guiSlots.remove(id);
+                }
             }
         }
 

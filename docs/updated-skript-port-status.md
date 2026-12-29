@@ -38,7 +38,11 @@ features remain active unless explicitly changed below.
   admin accept/deny cards, preserve owner names and treat player-supplied text
   literally; submission consumes the validated held paper. Pending chat capture
   is cleared on disconnect. Accepted rules are broadcast only; automatic rule
-  effects are not applied. The updated no-netherite rule and infinite armor-effect
+  effects are not applied. Event durations and merchant costs are configurable
+  using the updated source defaults; durations are bounded to 1–720 hours and
+  costs to 1–64 tokens. Tracker selection uses the updated 54-slot menu and
+  deferred close, and skips compass retargeting across worlds while indicating
+  the target is elsewhere. The updated no-netherite rule and infinite armor-effect
   rewrite are not ported; existing three-second armor buffs remain in place.
   Live event and plugin-compatibility testing is outstanding.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the

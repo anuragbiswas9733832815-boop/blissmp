@@ -306,3 +306,11 @@ gold-gem:
 # Item stays in the selected inventory slot; the ritual cancels if it changes.
 ritual-creator:
   duration-seconds: 120
+
+# Updated Energy Games option defaults; new events/trades read current values.
+energy-games:
+  glow-hours: 5
+  double-hours: 2
+  tracker-hours: 1
+  tracker-cost: 3
+  rule-cost: 2
