@@ -145,7 +145,10 @@ without resolving server-specific settings and prior branding changes.
   or when the feature is disabled. Ordinary Gold selection and death reset skip
   awakened items to avoid rebuilding them as ordinary Gold. This is only a partial
   port: `/awakenedgold [player] [gem,gem,...|none]` gives a preview item using
-  the updated model and lore fields; named abilities are not implemented. The
+  the updated model and lore fields; named active abilities are not implemented.
+  Harvested fire, speed, strength, wealth and flux provide their periodic buffs
+  when no ordinary Gold Gem is carried. Midas upgrades dropped apples and carrots,
+  but deliberately skips custom-metadata items to avoid destroying plugin data. The
   existing gem death system recognizes it, but source-specific inventory/drop
   protections, swapping, abilities and shrines remain incomplete. Requires
   live-server testing.

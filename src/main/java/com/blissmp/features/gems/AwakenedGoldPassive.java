@@ -4,6 +4,14 @@ import com.blissmp.BlissMP;
 import com.blissmp.utils.Bliss;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Material;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import java.util.Set;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
@@ -11,18 +19,62 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
-/** Awakened Gold's carry-based ten-heart bonus. Other awakened abilities are not yet ported. */
-final class AwakenedGoldPassive {
+/** Carry-based Awakened Gold passives. Active powers remain unimplemented. */
+final class AwakenedGoldPassive implements Listener {
     private static final NamespacedKey HEARTS = new NamespacedKey("bliss", "agg_hearts");
     private final BlissMP plugin;
     private BukkitTask task;
+    private BukkitTask buffTask;
 
     AwakenedGoldPassive(BlissMP plugin) { this.plugin = plugin; }
 
     void enable() {
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player player : Bukkit.getOnlinePlayers()) update(player, carries(player));
         }, 1L, 10L);
+        buffTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (Player player : Bukkit.getOnlinePlayers()) applyFragmentBuffs(player);
+        }, 1L, 60L);
+    }
+
+    private static ItemStack awakenedOf(Player player) {
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        if (Bliss.isAwakenedGoldGem(offhand)) return offhand;
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (Bliss.isAwakenedGoldGem(item)) return item;
+        }
+        return null;
+    }
+
+    private static void applyFragmentBuffs(Player player) {
+        ItemStack item = awakenedOf(player);
+        if (item == null || Bliss.goldGemOf(player) != null) return;
+        Set<String> gems = AwakenedGoldRules.harvests(Bliss.goldGemField(item, "agh"));
+        if (gems.contains("fire")) buff(player, PotionEffectType.FIRE_RESISTANCE, 0);
+        if (gems.contains("speed")) buff(player, PotionEffectType.SPEED, 0);
+        if (gems.contains("strength")) buff(player, PotionEffectType.STRENGTH, 0);
+        if (gems.contains("wealth")) {
+            buff(player, PotionEffectType.LUCK, 0);
+            buff(player, PotionEffectType.HERO_OF_THE_VILLAGE, 1);
+        }
+        if (gems.contains("flux")) {
+            player.removePotionEffect(PotionEffectType.SLOWNESS);
+            player.removePotionEffect(PotionEffectType.HUNGER);
+            player.removePotionEffect(PotionEffectType.WEAKNESS);
+        }
+    }
+
+    private static void buff(Player player, PotionEffectType type, int amplifier) {
+        player.addPotionEffect(new PotionEffect(type, 80, amplifier, true, false, true));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onDrop(PlayerDropItemEvent event) {
+        if (!carries(event.getPlayer())) return;
+        ItemStack item = event.getItemDrop().getItemStack();
+        String replacement = AwakenedGoldRules.midas(item.getType().name(), item.hasItemMeta());
+        if (replacement != null) event.getItemDrop().setItemStack(new ItemStack(Material.valueOf(replacement), item.getAmount()));
     }
 
     private static boolean carries(Player player) {
@@ -46,6 +98,8 @@ final class AwakenedGoldPassive {
 
     void disable() {
         if (task != null) task.cancel();
+        if (buffTask != null) buffTask.cancel();
+        HandlerList.unregisterAll(this);
         for (Player player : Bukkit.getOnlinePlayers()) update(player, false);
     }
 }
