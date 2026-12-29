@@ -16,6 +16,10 @@ final class PuffDoubleJumpRules {
         };
     }
 
+    static boolean expired(long armedAt, long now) {
+        return now >= armedAt && now - armedAt > 3_000L;
+    }
+
     static Vector velocity(Vector look, double power, boolean gliding) {
         if (gliding) return new Vector(look.getX() * 1.9, look.getY() * 1.3 + 0.18, look.getZ() * 1.9);
         return new Vector(look.getX(), power, look.getZ());

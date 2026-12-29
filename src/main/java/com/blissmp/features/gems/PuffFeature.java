@@ -147,6 +147,7 @@ public final class PuffFeature implements Feature {
         UUID uuid = player.getUniqueId();
         boolean hadJump = isTrue(Vars.getTemp("-dj::" + uuid));
         Vars.deleteTemp("-dj::" + uuid);
+        Vars.deleteTemp("-djArm::" + uuid);
         if (hadJump
                 && player.getGameMode() != GameMode.CREATIVE
                 && player.getGameMode() != GameMode.SPECTATOR) {
@@ -250,56 +251,33 @@ public final class PuffFeature implements Feature {
         return null;
     }
 
-    /** {@code doublejumpfix(p)} — called every tick from bliss.sk. */
+    /** Airborne arming with a bounded flight window; never take existing flight. */
     public static void doubleJumpFix(Player player) {
-        if (!player.isOnline()) {
+        if (!player.isOnline()) return;
+        UUID id = player.getUniqueId();
+        boolean armed = isTrue(Vars.getTemp("-dj::" + id));
+        if (player.getGameMode() != GameMode.SURVIVAL || Bliss.isDisabled(player)
+                || !hasPuff(player) || isTrue(Vars.getTemp("-DoubleJumping::" + id))) {
+            if (armed) resetDoubleJumpFlight(player);
             return;
         }
-        if (hasPuff(player)) {
-            if (Bliss.isDisabled(player)) {
-                return;
-            }
-            if (player.getGameMode() != GameMode.SURVIVAL) {
-                return;
-            }
-            if (!isTrue(Vars.getTemp(
-                    "-DoubleJumping::" + player.getUniqueId()))) {
-                if (!Bliss.isOnGround(player) && !player.isFlying()) {
-                    ItemStack gem = null;
-                    if (Bliss.isWieldingGemOrGold(player.getInventory()
-                            .getItemInMainHand(), "puff")) {
-                        gem = player.getInventory().getItemInMainHand();
-                    } else if (Bliss.isWieldingGemOrGold(player.getInventory()
-                            .getItemInOffHand(), "puff")) {
-                        gem = player.getInventory().getItemInOffHand();
-                    }
-                    if (gem != null && Bliss.gemNotBroken(gem)
-                            && energyOf(gem) != 0
-                            && Bliss.canUsePower("DoubleJump::"
-                            + player.getUniqueId())) {
-                        if (!player.getAllowFlight()) {
-                            player.setAllowFlight(true);
-                        }
-                        Vars.setTemp("-dj::" + player.getUniqueId(), true);
-                    }
-                } else if (Bliss.isOnGround(player) && isTrue(Vars.getTemp(
-                        "-dj::" + player.getUniqueId()))) {
-                    Vars.deleteTemp("-dj::" + player.getUniqueId());
-                    if (player.isFlying()) player.setFlying(false);
-                    if (player.getAllowFlight()) player.setAllowFlight(false);
-                }
-            } else if (isTrue(Vars.getTemp(
-                    "-dj::" + player.getUniqueId()))) {
-                Vars.deleteTemp("-dj::" + player.getUniqueId());
-                if (player.isFlying()) player.setFlying(false);
-                if (player.getAllowFlight()) player.setAllowFlight(false);
-            }
-        } else if (player.getGameMode() == GameMode.SURVIVAL
-                && isTrue(Vars.getTemp("-dj::" + player.getUniqueId()))) {
-            Vars.deleteTemp("-dj::" + player.getUniqueId());
-            if (player.isFlying()) player.setFlying(false);
-            if (player.getAllowFlight()) player.setAllowFlight(false);
+        Object timestamp = Vars.getTemp("-djArm::" + id);
+        if (armed && timestamp instanceof Number n && PuffDoubleJumpRules.expired(n.longValue(), System.currentTimeMillis())) {
+            resetDoubleJumpFlight(player);
+            Bliss.blissSetCooldown("DoubleJump::" + id, 5_000L, player);
+            return;
         }
+        if (Bliss.isOnGround(player)) {
+            if (armed) resetDoubleJumpFlight(player);
+            return;
+        }
+        if (armed || player.isInWater() || player.isFlying() || player.getAllowFlight()) return;
+        ItemStack gem = Bliss.isWieldingGemOrGold(player.getInventory().getItemInMainHand(), "puff")
+                ? player.getInventory().getItemInMainHand() : player.getInventory().getItemInOffHand();
+        if (!Bliss.gemNotBroken(gem) || energyOf(gem) == 0 || !Bliss.canUsePower("DoubleJump::" + id)) return;
+        player.setAllowFlight(true);
+        Vars.setTemp("-dj::" + id, true);
+        Vars.setTemp("-djArm::" + id, System.currentTimeMillis());
     }
 
     /** {@code PuffDashImpact(puffholder)} */
@@ -1061,7 +1039,7 @@ public final class PuffFeature implements Feature {
         }
 
         /** Double jump (flight toggle). */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onFlight(PlayerToggleFlightEvent event) {
             Player player = event.getPlayer();
             if (!event.isFlying()) {
@@ -1073,9 +1051,7 @@ public final class PuffFeature implements Feature {
             }
             if (Bliss.isDisabled(player)) {
                 event.setCancelled(true);
-                player.setFlying(false);
-                player.setAllowFlight(false);
-                Vars.deleteTemp("-dj::" + player.getUniqueId());
+                resetDoubleJumpFlight(player);
                 return;
             }
             if (player.getGameMode() != GameMode.SURVIVAL) {
@@ -1083,17 +1059,13 @@ public final class PuffFeature implements Feature {
             }
             if (!hasPuff(player)) {
                 event.setCancelled(true);
-                player.setFlying(false);
-                player.setAllowFlight(false);
-                Vars.deleteTemp("-dj::" + player.getUniqueId());
+                resetDoubleJumpFlight(player);
                 return;
             }
             if (!Bliss.canUsePower(
                     "DoubleJump::" + player.getUniqueId())) {
                 event.setCancelled(true);
-                player.setFlying(false);
-                player.setAllowFlight(false);
-                Vars.deleteTemp("-dj::" + player.getUniqueId());
+                resetDoubleJumpFlight(player);
                 return;
             }
             ItemStack gem = null;
@@ -1107,14 +1079,11 @@ public final class PuffFeature implements Feature {
             if (gem == null || !Bliss.gemNotBroken(gem)
                     || energyOf(gem) == 0) {
                 event.setCancelled(true);
-                player.setFlying(false);
-                player.setAllowFlight(false);
-                Vars.deleteTemp("-dj::" + player.getUniqueId());
+                resetDoubleJumpFlight(player);
                 return;
             }
             event.setCancelled(true);
-            player.setFlying(false);
-            player.setAllowFlight(false);
+            resetDoubleJumpFlight(player);
             finishFlight(player, gem);
         }
 
@@ -1126,7 +1095,6 @@ public final class PuffFeature implements Feature {
             Vector direction = player.getEyeLocation().getDirection();
             Vector velocity = PuffDoubleJumpRules.velocity(direction, power, player.isGliding());
             player.setVelocity(velocity);
-            Vars.deleteTemp("-dj::" + player.getUniqueId());
             drawDust(player.getLocation(), org.bukkit.Color.WHITE,
                     0.5, 0.5, 0.5, 0, 20, 2, null);
             drawParticle(Particle.GUST, player.getLocation(), 2,

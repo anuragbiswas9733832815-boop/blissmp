@@ -14,6 +14,11 @@ class PuffDoubleJumpRulesTest {
         assertEquals(0.7, PuffDoubleJumpRules.strength(4));
         assertEquals(1.0, PuffDoubleJumpRules.strength(5));
     }
+    @Test void armWindowExpiresOnlyAfterThreeSeconds() {
+        assertFalse(PuffDoubleJumpRules.expired(1000L, 4000L));
+        assertTrue(PuffDoubleJumpRules.expired(1000L, 4001L));
+        assertFalse(PuffDoubleJumpRules.expired(1000L, 999L));
+    }
     @Test void launchUsesLookDirectionAndLeavesInputUntouched() {
         Vector look = new Vector(.3, -.5, .8);
         Vector normal = PuffDoubleJumpRules.velocity(look, .6, false);
