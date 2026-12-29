@@ -951,6 +951,16 @@ public final class FluxFeature implements Feature {
     private static void tickEvery1Second() {
         for (Player p : Bukkit.getOnlinePlayers()) {
             String uuid = p.getUniqueId().toString();
+            boolean vowFlow = FluxVowRules.active(Vars.getString("vow::of::" + uuid, ""), Bliss.isDisabled(p));
+            if (vowFlow) {
+                // Reuse the existing shared flow state and its ordinary expiry/cleanup.
+                Vars.setTemp("-FluxFlowState::" + uuid, true);
+                Vars.setTemp("-FluxFlowStateTime::" + uuid, FluxVowRules.FLOW_TICKS);
+                tempListAdd("-FluxFlowPlayers::*", p);
+                removeDebuffEffects(p);
+                ensureKineticInit(p);
+                updateFluxCharging(p);
+            }
             if (holdsflux(p)) {
                 if (Bliss.isDisabled(p)) {
                     continue;
@@ -982,7 +992,7 @@ public final class FluxFeature implements Feature {
                     }
                 }
             } else {
-                if (!Boolean.TRUE.equals(Vars.get("fluxDrop." + uuid))) {
+                if (!vowFlow && !Boolean.TRUE.equals(Vars.get("fluxDrop." + uuid))) {
                     stopCharging(p);
                 }
             }
