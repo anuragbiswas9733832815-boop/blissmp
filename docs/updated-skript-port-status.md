@@ -32,6 +32,12 @@ features remain active unless explicitly changed below.
   end sounds/titles and layered flame effects approximate the source; live-server
   and plugin-compatibility testing are outstanding.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
+- `Events & lore/energy_games.sk`: updated `/eg` alias, `event`, `subevent`
+  and `sub-event` command forms, `/energygames give tracker` and rule `accept`
+  alias are supported alongside legacy syntax. Pending chat capture is cleared
+  on disconnect. The updated no-netherite rule and infinite armor-effect
+  rewrite are not ported; existing three-second armor buffs remain in place.
+  Live event and plugin-compatibility testing is outstanding.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the
   corresponding MythicHUD font resource pack).
 - The ordinary trader can reroll a carried non-awakened Gold Gem with one to

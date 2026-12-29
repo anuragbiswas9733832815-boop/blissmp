@@ -74,7 +74,7 @@ public final class EnergyGamesFeature implements Feature {
 
     private static final String[] TAB1 = {
             "Start", "End", "Tracker", "Give", "Rule", "Trade",
-            "Glowing", "Double-Energy", "Silence"};
+            "Event", "Glowing", "Double-Energy", "Silence"};
     private static final NamespacedKey PIECE_KEY =
             NamespacedKey.fromString("energygames:set_piece");
 
@@ -98,7 +98,7 @@ public final class EnergyGamesFeature implements Feature {
         listener = new EnergyListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         plugin.getCommands().register(energyGamesHandler(),
-                "energygames", "blissgems:energygames");
+                "energygames", "eg", "blissgems:energygames");
 
         // every second — Energy Set buffs refresh for3 seconds
         setBuffTask = plugin.getServer().getScheduler().runTaskTimer(
@@ -556,15 +556,19 @@ public final class EnergyGamesFeature implements Feature {
                     return switch (first) {
                         case "glowing", "double-energy", "silence" ->
                                 List.of("Start", "End");
-                        case "give" -> List.of("Set");
+                        case "event", "subevent", "sub-event" -> List.of("Glowing", "Double-Energy", "Silence");
+                        case "give" -> List.of("Set", "Tracker");
                         case "rule" -> List.of(
-                                "Give", "List", "Approve", "Deny");
+                                "Give", "List", "Accept", "Approve", "Deny");
                         default -> List.of();
                     };
                 }
+                if (args.length == 3 && (first.equals("event") || first.equals("subevent") || first.equals("sub-event"))) {
+                    return List.of("Start", "End");
+                }
                 if (args.length == 3 && first.equals("rule")) {
                     String second = args[1].toLowerCase(Locale.ROOT);
-                    if (second.equals("approve") || second.equals("deny")) {
+                    if (second.equals("approve") || second.equals("accept") || second.equals("deny")) {
                         return Vars.childKeys("eg::rule::pending::*");
                     }
                 }
@@ -578,6 +582,7 @@ public final class EnergyGamesFeature implements Feature {
             send(player, "&cIncorrect Argument");
             return;
         }
+        args = EnergyGamesCommandRules.normalize(args);
         String sub = args[0].toLowerCase(Locale.ROOT);
         String sub2 = args.length >= 2
                 ? args[1].toLowerCase(Locale.ROOT) : "";
@@ -636,9 +641,12 @@ public final class EnergyGamesFeature implements Feature {
                 if (sub2.equals("set")) {
                     giveEnergySet(player);
                     send(player, "&a(!) You received the Energy Set.");
+                } else if (sub2.equals("tracker")) {
+                    player.getInventory().addItem(trackerItem());
+                    send(player, "&a(!) You received the Energy Tracker.");
                 } else {
                     send(player,
-                            "&e(i). &fCorrect Usage /EnergyGames Give Set");
+                            "&e(i). &fCorrect Usage /EnergyGames Give Set/Tracker");
                 }
             }
             case "rule" -> ruleCommand(player, args);
@@ -739,7 +747,7 @@ public final class EnergyGamesFeature implements Feature {
             }
             return;
         }
-        if (sub2.equals("approve") || sub2.equals("deny")) {
+        if (sub2.equals("approve") || sub2.equals("accept") || sub2.equals("deny")) {
             if (args.length < 3) {
                 send(player, "&e(i). &fCorrect Usage /EnergyGames Rule "
                         + args[1] + " <id>");
@@ -756,7 +764,7 @@ public final class EnergyGamesFeature implements Feature {
             Player owner = asPlayer(Vars.get("eg::rule::owner::" + id));
             Vars.delete("eg::rule::pending::" + id);
             Vars.delete("eg::rule::owner::" + id);
-            if (sub2.equals("approve")) {
+            if (!sub2.equals("deny")) {
                 broadcast("&e(!) &e" + rule);
                 if (owner != null && owner.isOnline()) {
                     send(owner, "&aYour rule request #" + id
@@ -772,7 +780,7 @@ public final class EnergyGamesFeature implements Feature {
             return;
         }
         send(player, "&e(i). &fCorrect Usage /EnergyGames Rule "
-                + "[Give/List/Approve/Deny] <id>");
+                + "[Give/List/Accept/Approve/Deny] <id>");
     }
 
     /** The {@code trade} branch — merchant villager. */
@@ -882,6 +890,7 @@ public final class EnergyGamesFeature implements Feature {
         public void onQuit(PlayerQuitEvent event) {
             openGuis.remove(event.getPlayer().getUniqueId());
             guiSlots.remove(event.getPlayer().getUniqueId());
+            Vars.deleteTemp("-eg::rule::typing::" + event.getPlayer().getUniqueId());
         }
 
         /** Rule request — type your rule in chat. */

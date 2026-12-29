@@ -93,6 +93,7 @@ commands:
     description: Cooldown bar test command.
     permission: op
   energygames:
+    aliases: [eg]
     description: Energy Games event control.
     usage: /EnergyGames <subcommand>
   pedgefx:
