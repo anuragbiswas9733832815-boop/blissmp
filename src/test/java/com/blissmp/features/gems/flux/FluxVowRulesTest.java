@@ -4,6 +4,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FluxVowRulesTest {
+    @Test void arrowChanceUsesFifteenPercent() {
+        assertFalse(FluxVowRules.arrowProc(-1));
+        assertTrue(FluxVowRules.arrowProc(0));
+        assertTrue(FluxVowRules.arrowProc(14));
+        assertFalse(FluxVowRules.arrowProc(15));
+        assertFalse(FluxVowRules.arrowProc(99));
+    }
     @Test void flowRequiresEnabledFluxVow() {
         assertTrue(FluxVowRules.active("flux", false));
         assertTrue(FluxVowRules.active("FLUX", false));

@@ -100,6 +100,8 @@ public final class FluxFeature implements Feature {
 
     /** Guards against overlapping 5-second overcharge countdowns per player. */
     private static final Set<UUID> overchargeCountdowns = new HashSet<>();
+    /** Independent per-projectile vow proc; prevents a different arrow consuming it. */
+    private static final Set<UUID> vowChargedArrows = new HashSet<>();
 
     @Override
     public String name() {
@@ -147,6 +149,7 @@ public final class FluxFeature implements Feature {
     public void disable() {
         session++;
         overchargeCountdowns.clear();
+        vowChargedArrows.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
             // Settle open deposits while the close listener is still registered.
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof WattDepositHolder) {
@@ -1596,7 +1599,7 @@ public final class FluxFeature implements Feature {
 
         // ---- Shoot & Projectile Hit (flux.sk:78-105) ----
 
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onShoot(ProjectileLaunchEvent event) {
             if (!(event.getEntity() instanceof Arrow arrow)) {
                 return;
@@ -1608,11 +1611,17 @@ public final class FluxFeature implements Feature {
                 return;
             }
             ItemStack off = shooter.getInventory().getItemInOffHand();
-            if (!Bliss.isWieldingGemOrGold(off, "flux")) {
-                return;
+            boolean gem = Bliss.isWieldingGemOrGold(off, "flux");
+            boolean vow = FluxVowRules.active(Vars.getString("vow::of::" + shooter.getUniqueId(), ""), false);
+            if (!gem && !vow) return;
+            UUID arrowId = arrow.getUniqueId();
+            String arrowKey = "-fluxShot::" + arrowId;
+            if (vow && FluxVowRules.arrowProc(ThreadLocalRandom.current().nextInt(100))) {
+                vowChargedArrows.add(arrowId);
+                // Bound retained state even if the arrow never collides or despawns unusually.
+                later(1200L, () -> vowChargedArrows.remove(arrowId));
             }
-            String arrowKey = "-fluxShot::" + arrow.getUniqueId();
-            if (energyOf(off) > 3 && Bliss.gemNotBroken(off)) {
+            if (gem && energyOf(off) > 3 && Bliss.gemNotBroken(off)) {
                 if (ThreadLocalRandom.current().nextInt(100) < 15) {
                     Vars.setTemp("-fluxShot1::" + shooter.getUniqueId(), true);
                     Vars.setTemp(arrowKey, true);
@@ -1626,7 +1635,7 @@ public final class FluxFeature implements Feature {
                 if (tick[0] >= 100 || !arrow.isValid() || arrow.isDead()) {
                     return;
                 }
-                if (Boolean.TRUE.equals(Vars.getTemp(arrowKey))) {
+                if (Boolean.TRUE.equals(Vars.getTemp(arrowKey)) || vowChargedArrows.contains(arrowId)) {
                     drawDust(arrow.getLocation(), 1, 0, 0, 0, TINY_EXTRA, DUST_2_0);
                     tick[0]++;
                     if (tick[0] < 100) {
@@ -1641,6 +1650,9 @@ public final class FluxFeature implements Feature {
         public void onProjectileHit(ProjectileHitEvent event) {
             if (event.getEntity() instanceof Arrow arrow) {
                 Vars.setTemp("-fluxShot::" + arrow.getUniqueId(), false);
+                // The hit callback may precede the damage callback for entity collisions.
+                UUID arrowId = arrow.getUniqueId();
+                later(1L, () -> vowChargedArrows.remove(arrowId));
             }
         }
 
@@ -1669,13 +1681,27 @@ public final class FluxFeature implements Feature {
             if (event.getDamager() instanceof Arrow arrow
                     && arrow.getShooter() instanceof Player shooter
                     && !Bliss.isDisabled(shooter)
-                    && Boolean.TRUE.equals(Vars.getTemp("-fluxShot1::" + shooter.getUniqueId()))) {
-                victim.getWorld().strikeLightningEffect(victim.getLocation());
-                soundAt(victim.getLocation(), "block.beacon.activate", 10f, 1f);
-                if (victim instanceof LivingEntity living && !living.isDead()) {
-                    living.setHealth(Math.max(0.0, living.getHealth() - 1.0)); // 0.5 hearts
+                    && (Boolean.TRUE.equals(Vars.getTemp("-fluxShot1::" + shooter.getUniqueId()))
+                        || vowChargedArrows.contains(arrow.getUniqueId()))) {
+                boolean vowProc = vowChargedArrows.remove(arrow.getUniqueId());
+                boolean gemProc = Boolean.TRUE.equals(Vars.getTemp("-fluxShot1::" + shooter.getUniqueId()));
+                if (vowProc && !gemProc) {
+                    // Keep the vow's bonus inside the damage event so protections can cancel it.
+                    event.setDamage(event.getDamage() + 1.0);
+                    later(1L, () -> {
+                        if (event.isCancelled() || !victim.isValid() || victim.isDead()) return;
+                        victim.getWorld().strikeLightningEffect(victim.getLocation());
+                        soundAt(victim.getLocation(), "block.beacon.activate", 10f, 1f);
+                        stun(victim, 2.0);
+                    });
+                } else {
+                    victim.getWorld().strikeLightningEffect(victim.getLocation());
+                    soundAt(victim.getLocation(), "block.beacon.activate", 10f, 1f);
+                    if (victim instanceof LivingEntity living && !living.isDead()) {
+                        living.setHealth(Math.max(0.0, living.getHealth() - 1.0)); // existing gem behavior
+                    }
+                    stun(victim, 2.0);
                 }
-                stun(victim, 2.0);
                 Vars.setTemp("-fluxShot::" + arrow.getUniqueId(), false);
                 Vars.setTemp("-fluxShot1::" + shooter.getUniqueId(), false);
             }
