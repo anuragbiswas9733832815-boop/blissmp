@@ -234,7 +234,9 @@ without resolving server-specific settings and prior branding changes.
   Its input remains in the same inventory slot until one final replacement, so
   interruption aborts without escrow or item recovery. The drop trigger cancels
   the physical drop and starts only after the item returns to its slot. A temporary
-  display follows the source's arrival, hover, transformation and return timings;
+  display follows the source's arrival, hover, transformation and return timings.
+  Shrine beams now use the source's gem order, staggered timings and colors,
+  with bounded-density particles and simplified end swirls;
   it is removed on interruption or if its destination chunk is unloaded. Full source ritual visuals and reward-command override remain unimplemented.
   The Awakening sky display uses `skyboxes:sky_10` and the source color/radius
   settings. It requires the resource pack; `/awakening sky build|clear` manages

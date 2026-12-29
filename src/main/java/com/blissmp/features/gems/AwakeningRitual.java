@@ -68,7 +68,7 @@ final class AwakeningRitual implements Listener {
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) return List.of();
                 if (args.length == 1) return CommandManager.filter(List.of("center", "shrine", "status", "test", "stop", "reset"), args[0]);
-                if (args.length == 2 && args[0].equalsIgnoreCase("shrine")) return CommandManager.filter(AwakeningShrineRules.GEMS, args[1]);
+                if (args.length == 2 && args[0].equalsIgnoreCase("shrine")) return CommandManager.filter(AwakeningRitualMotion.GEMS, args[1]);
                 return List.of();
             }
         }, "awakeningritual", "awr");
@@ -88,7 +88,7 @@ final class AwakeningRitual implements Listener {
                 Text.send(p, "&aRitual center set.");
             }
             case "shrine" -> {
-                if (!AwakeningShrineRules.GEMS.contains(arg) || w == null || !p.getWorld().equals(w)) { Text.send(p, "&cStand in the Awakening world and use /awr shrine <gem>."); return; }
+                if (!AwakeningRitualMotion.GEMS.contains(arg) || w == null || !p.getWorld().equals(w)) { Text.send(p, "&cStand in the Awakening world and use /awr shrine <gem>."); return; }
                 Block target = p.getTargetBlockExact(50);
                 Vars.set("bcfg::awakening::shrine::" + arg, target == null ? p.getLocation().clone() : target.getLocation().add(.5, .5, .5));
                 Text.send(p, "&a" + arg + " ritual beam point saved.");
@@ -102,7 +102,7 @@ final class AwakeningRitual implements Listener {
                 List<ShrinePoint> points = shrinePoints(w, c);
                 for (int i = 0; i < points.size(); i++) {
                     ShrinePoint point = points.get(i);
-                    Text.send(p, "&e" + AwakeningShrineRules.GEMS.get(i) + " &7(" + point.source() + "): &f" + pointText(point.location()));
+                    Text.send(p, "&e" + AwakeningRitualMotion.GEMS.get(i) + " &7(" + point.source() + "): &f" + pointText(point.location()));
                 }
             }
             case "test" -> { if (!arg.isEmpty()) { help(p); return; } start(p, p.getInventory().getHeldItemSlot(), null, p.getEyeLocation()); }
@@ -145,7 +145,7 @@ final class AwakeningRitual implements Listener {
         List<Object> raw = Vars.getList("bcfg::awakening::spots::*");
         Map<String, ShrinePoint> found = new HashMap<>();
         // Explicit overrides and our managed pedestal positions take priority.
-        for (String gem : AwakeningShrineRules.GEMS) {
+        for (String gem : AwakeningRitualMotion.GEMS) {
             Location point = Vars.getLocation("bcfg::awakening::shrine::" + gem);
             if (point != null && world.equals(point.getWorld())) found.put(gem, new ShrinePoint(point.clone(), "manual"));
             if (found.containsKey(gem) || raw == null) continue;
@@ -174,15 +174,15 @@ final class AwakeningRitual implements Listener {
         }
         for (Entity entity : nearby) {
             if (entity.getScoreboardTags().contains("bliss_awr")) continue;
-            for (String gem : AwakeningShrineRules.GEMS) {
+            for (String gem : AwakeningRitualMotion.GEMS) {
                 if (!found.containsKey(gem) && AwakeningShrineRules.taggedShrine(entity.getScoreboardTags(), gem)) {
                     found.put(gem, new ShrinePoint(entity.getLocation(), "tagged display"));
                 }
             }
         }
         List<ShrinePoint> result = new ArrayList<>();
-        for (int i = 0; i < AwakeningShrineRules.GEMS.size(); i++) {
-            String gem = AwakeningShrineRules.GEMS.get(i);
+        for (int i = 0; i < AwakeningRitualMotion.GEMS.size(); i++) {
+            String gem = AwakeningRitualMotion.GEMS.get(i);
             ShrinePoint point = found.get(gem);
             if (point == null) {
                 double a = Math.toRadians(i * 45 + 22.5);
@@ -231,21 +231,9 @@ final class AwakeningRitual implements Listener {
         elapsed += 2;
         World world = center.getWorld();
         updateDisplay(p);
-        if (elapsed % 4 == 0 && world.isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) {
-            world.spawnParticle(Particle.END_ROD, center, 4, .4, .4, .4, .01);
-            for (int i = 0; i < shrines.size(); i++) {
-                Location from = shrines.get(i);
-                if (from.distanceSquared(center) > 128 * 128) continue;
-                Integer rgb = GoldShrineRules.color(AwakeningShrineRules.color(AwakeningShrineRules.GEMS.get(i)));
-                Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(rgb), 1.1f);
-                for (int n = 0; n <= 12; n++) {
-                    double t = n / 12.0;
-                    double x = from.getX() + (center.getX() - from.getX()) * t;
-                    double y = from.getY() + (center.getY() - from.getY()) * t;
-                    double z = from.getZ() + (center.getZ() - from.getZ()) * t;
-                    world.spawnParticle(Particle.DUST, x, y, z, 1, 0, 0, 0, 0, dust, true);
-                }
-            }
+        if (world.isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) {
+            if (elapsed % 4 == 0) world.spawnParticle(Particle.END_ROD, center, 4, .4, .4, .4, .01);
+            drawShrineSequence(world);
         }
         if (elapsed < DURATION) return;
         // One slot mutation is the commit point: interruption before it leaves the input intact.
@@ -254,6 +242,65 @@ final class AwakeningRitual implements Listener {
         Text.send(p, "&6Your Gold Gem has awakened!");
         p.playSound(p.getLocation(), "entity.player.levelup", 1f, 1f);
         stop(false);
+    }
+
+    private void drawShrineSequence(World world) {
+        if (elapsed < 206 || elapsed > 300) return;
+        for (int i = 0; i < shrines.size(); i++) {
+            Location shrine = shrines.get(i);
+            if (shrine.distanceSquared(center) > 128 * 128) continue;
+            if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, AwakeningRitualMotion.beamStart(i))) {
+                ritualSound("froggers:ritual.electric_impact_small", 1.2f, .8f + i * .08f);
+            }
+            if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, AwakeningRitualMotion.beamEnd(i))) {
+                ritualSound("froggers:ritual.smallerimpct", 1.4f, .9f + i * .06f);
+                ritualSound("block.respawn_anchor.charge", 1f, 1.2f + i * .05f);
+            }
+            Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(AwakeningRitualMotion.color(i)), 1.1f);
+            if (AwakeningRitualMotion.beamActive(elapsed, i)) {
+                AwakeningRitualMotion.Point orbit = AwakeningRitualMotion.orbit(elapsed, i);
+                Location start = center.clone().add(orbit.x(), orbit.y(), orbit.z());
+                double progress = AwakeningRitualMotion.beamProgress(elapsed, i);
+                int count = Math.min(96, Math.max(2, (int) (start.distance(shrine) * 2.6 * progress)));
+                for (int n = 0; n <= count; n++) {
+                    double t = n * progress / count;
+                    world.spawnParticle(Particle.DUST, start.getX() + (shrine.getX() - start.getX()) * t,
+                            start.getY() + (shrine.getY() - start.getY()) * t,
+                            start.getZ() + (shrine.getZ() - start.getZ()) * t,
+                            2, .06, .06, .06, 0, dust, true);
+                }
+            } else if (elapsed % 4 == 0 && AwakeningRitualMotion.swirlActive(elapsed, i)
+                    && world.isChunkLoaded(shrine.getBlockX() >> 4, shrine.getBlockZ() >> 4)) {
+                int age = elapsed - AwakeningRitualMotion.beamEnd(i);
+                drawShrineSwirl(world, shrine, dust, age);
+            }
+        }
+    }
+
+    private static void drawShrineSwirl(World world, Location center, Particle.DustOptions dust, int age) {
+        double radius = .9 + Math.min(1, age / 6.0) * .5;
+        for (int ring = 0; ring < 3; ring++) {
+            double tilt = Math.toRadians(62 + ring * 22);
+            double spin = Math.toRadians(age * 26 + ring * 120);
+            double r = radius + ring * .15;
+            for (int point = 0; point < 12; point++) {
+                double angle = Math.toRadians(point * 30.0);
+                double x = r * Math.cos(angle), z = r * Math.sin(angle);
+                double y = z * Math.sin(tilt);
+                z *= Math.cos(tilt);
+                world.spawnParticle(Particle.DUST, center.getX() + x * Math.cos(spin) - z * Math.sin(spin),
+                        center.getY() + y, center.getZ() + x * Math.sin(spin) + z * Math.cos(spin),
+                        1, 0, 0, 0, 0, dust, true);
+            }
+        }
+    }
+
+    private void ritualSound(String key, float volume, float pitch) {
+        for (Player viewer : center.getWorld().getPlayers()) {
+            if (viewer.getLocation().distanceSquared(center) <= 120 * 120) {
+                viewer.playSound(viewer.getLocation(), key, volume, pitch);
+            }
+        }
     }
 
     private static void setDisplayScale(ItemDisplay display, double size) {
