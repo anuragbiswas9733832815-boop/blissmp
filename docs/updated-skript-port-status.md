@@ -93,7 +93,9 @@ features remain active unless explicitly changed below.
   The full-charge double-swing long hit, on-hit mini effect and resource-pack
   boss-bar HUD are also implemented. Particle-based slash arcs, parry stars and
   spin spirals approximate the script's effects without display-entity trails; terrain
-  carving, optional display HUD and other effects remain unported. Dash/spin
+  carving and some display-entity effects remain unported. The optional in-world
+  display bar and ground ring are implemented (off by default); they require
+  live-server testing. Dash/spin
   break fragile blocks via the player break pipeline, allowing protection plugins
   to cancel breaks; this differs from the script's natural-break behavior. Reach uses a
   removable attribute modifier rather than overwriting base reach. Requires resource pack and live-server testing.

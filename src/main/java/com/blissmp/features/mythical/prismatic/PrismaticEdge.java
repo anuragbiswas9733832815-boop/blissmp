@@ -52,6 +52,7 @@ public final class PrismaticEdge implements Listener {
     private final List<Trail> trails = new ArrayList<>();
     private final PrismaticEdgeHud hud = new PrismaticEdgeHud();
     private BlissMP plugin;
+    private PrismaticEdgeDisplays displays;
     private boolean enabled;
     private static final Color[] COLORS = {
             Color.fromRGB(241, 1, 3), Color.fromRGB(254, 253, 23),
@@ -94,6 +95,7 @@ public final class PrismaticEdge implements Listener {
 
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
+        this.displays = new PrismaticEdgeDisplays(plugin);
         this.enabled = true;
         defaultValue("reachEnabled", true);
         defaultValue("reachBase", 3);
@@ -131,6 +133,8 @@ public final class PrismaticEdge implements Listener {
         defaultValue("en-PEdgeLong", true);
         defaultValue("hudBar", true);
         defaultValue("hudCrosshair", true);
+        defaultValue("hudDisplays", false);
+        defaultValue("hudPrivate", true);
         defaultValue("hitSlashCd", .4);
         defaultValue("hitSlashPlayersOnly", true);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
@@ -591,6 +595,7 @@ public final class PrismaticEdge implements Listener {
             if (player == null || !player.isOnline()) continue;
             if (!allowed(player)) {
                 hud.hide(player);
+                displays.hide(player);
                 resetCombo(player, st);
                 st.parryAtTick = -1;
                 st.riposteAtTick = -1;
@@ -635,6 +640,9 @@ public final class PrismaticEdge implements Listener {
                 st.charge = PrismaticEdgeMath.charge(st.charge, -1);
                 Vars.setTemp("-pedge::charge::" + entry.getKey(), st.charge);
             }
+            if (Boolean.TRUE.equals(Vars.get(PREFIX + "hudDisplays"))) {
+                displays.update(player, st.charge, !Boolean.FALSE.equals(Vars.get(PREFIX + "hudPrivate")));
+            } else displays.hide(player);
             hud.update(player, st.charge, Boolean.TRUE.equals(Vars.get(PREFIX + "hudBar")),
                     Boolean.TRUE.equals(Vars.get(PREFIX + "hudCrosshair")),
                     st.charge >= 9 && now >= st.longCooldownUntil);
@@ -668,6 +676,7 @@ public final class PrismaticEdge implements Listener {
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         hud.hide(player);
+        displays.hide(player);
         EdgeState st = players.remove(player.getUniqueId());
         if (st != null) resetCombo(player, st);
         Vars.deleteTemp("-pedge::charge::" + player.getUniqueId());
@@ -681,6 +690,7 @@ public final class PrismaticEdge implements Listener {
 
     @EventHandler public void onDeath(PlayerDeathEvent event) {
         hud.hide(event.getEntity());
+        displays.hide(event.getEntity());
         EdgeState st = players.get(event.getEntity().getUniqueId());
         if (st != null) {
             resetCombo(event.getEntity(), st);
@@ -706,6 +716,7 @@ public final class PrismaticEdge implements Listener {
             Player player = Bukkit.getPlayer(entry.getKey());
             if (player != null) {
                 hud.hide(player);
+                displays.hide(player);
                 resetCombo(player, entry.getValue());
             }
             Vars.deleteTemp("-pedge::charge::" + entry.getKey());

@@ -56,6 +56,13 @@ class PrismaticEdgeMathTest {
         assertFalse(PrismaticEdgeMath.inLongCone(0, 1, 1, 0, 0));
     }
 
+    @Test void displayBarUsesChargeAndSixTickColorCycle() {
+        assertEquals(-1, PrismaticEdgeMath.displayBarColor(0, 1, 0));
+        assertEquals(1, PrismaticEdgeMath.displayBarColor(1, 1.5, 0));
+        assertEquals(2, PrismaticEdgeMath.displayBarColor(1, 1.5, 6));
+        assertEquals(0, PrismaticEdgeMath.displayBarColor(7, 0, 6));
+    }
+
     @Test void starPreservesSignAndNarrowsBetweenAxes() {
         assertEquals(1, PrismaticEdgeMath.starCoordinate(1), 1e-9);
         assertEquals(-1, PrismaticEdgeMath.starCoordinate(-1), 1e-9);

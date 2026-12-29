@@ -62,6 +62,10 @@ final class PrismaticEdgeMath {
         return previous < 0 || (now >= previous && now - previous >= cooldownTicks);
     }
 
+    static int displayBarColor(int index, double charge, int tick) {
+        return index + 1 <= charge ? -1 : Math.floorMod(tick / 6 + index, 8);
+    }
+
     static double starCoordinate(double value) {
         return Math.copySign(Math.pow(Math.abs(value), 8.0 / 3.0), value);
     }
