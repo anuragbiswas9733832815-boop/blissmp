@@ -117,10 +117,10 @@ public final class GoldGemFeature implements Feature {
         menus = new GoldGemMenus(plugin);
         menus.register();
         new GoldRitualItems(plugin).register();
-        ritualCrown = new GoldRitualCrown(plugin);
-        ritualCrown.enable();
         ritualWheelPreview = new GoldRitualWheelPreview(plugin);
         ritualWheelPreview.enable();
+        ritualCrown = new GoldRitualCrown(plugin, ritualWheelPreview);
+        ritualCrown.enable();
         shrines = new GoldGemShrines(plugin);
         shrines.enable();
         new AwakeningShrines(plugin).register();

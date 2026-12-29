@@ -4,6 +4,10 @@ package com.blissmp.features.gems;
 final class GoldRitualWheelGeometry {
     record Point(double x, double y, double z) { }
     private GoldRitualWheelGeometry() { }
+    static double lodgeProgress(long elapsed) {
+        double t = Math.max(0, Math.min(1, elapsed / 7.0));
+        return t * t * (3 - 2 * t);
+    }
     static Point point(long tick, int index, double playerDx, double playerDz) {
         double length = Math.hypot(playerDx, playerDz);
         double tx = length < .0316227766 ? 0 : playerDx / length;

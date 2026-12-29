@@ -131,8 +131,9 @@ features remain active unless explicitly changed below.
   seven orbiting displays; it is capped at 16 concurrent players, cleans up when
   prerequisites are lost, and uses simplified spark particles. The crown is only
   a readiness indicator. Right-clicking a core with all seven fragments opens a
-  ten-second, non-consuming vertical wheel preview (up to eight players); it is
-  not the real ritual, consumes no items, and grants no reward. Dropped-fragment
+  ten-second, non-consuming vertical wheel preview (up to eight players). A
+  second right-click nearby previews the core lodging animation. These are not
+  the real ritual, consume no items, and grant no reward. Dropped-fragment
   assembly, the actual Ferris Wheel sequence and creation ritual remain unimplemented.
   Gold harvests now use a timed display/ring animation with wobble, crosshairs and shard trails and drop shard stages 1–3
   on completion; `/testharvest <gem>` previews it. The animation respects existing

@@ -11,6 +11,12 @@ class GoldRitualWheelGeometryTest {
             assertEquals(0, p.x() * 3 + p.z() * 4, 1e-9);
         }
     }
+    @Test void lodgingUsesClampedSevenTickSmoothstep() {
+        assertEquals(0, GoldRitualWheelGeometry.lodgeProgress(-1));
+        assertEquals(1, GoldRitualWheelGeometry.lodgeProgress(3) + GoldRitualWheelGeometry.lodgeProgress(4), 1e-9);
+        assertEquals(1, GoldRitualWheelGeometry.lodgeProgress(7));
+        assertEquals(1, GoldRitualWheelGeometry.lodgeProgress(9));
+    }
     @Test void zeroDistanceUsesStableFallbackAndTiming() {
         var first = GoldRitualWheelGeometry.point(0, 0, 0, 0);
         assertEquals(-1.35, first.x(), 1e-9);

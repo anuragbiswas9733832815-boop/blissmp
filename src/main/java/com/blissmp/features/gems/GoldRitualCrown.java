@@ -29,12 +29,16 @@ import java.util.UUID;
 final class GoldRitualCrown implements Listener {
     private static final int LIMIT = 16;
     private final BlissMP plugin;
+    private final GoldRitualWheelPreview wheelPreview;
     private final Map<UUID, List<ItemDisplay>> active = new HashMap<>();
     private final Map<UUID, Long> retryAfter = new HashMap<>();
     private BukkitTask task;
     private long tick;
 
-    GoldRitualCrown(BlissMP plugin) { this.plugin = plugin; }
+    GoldRitualCrown(BlissMP plugin, GoldRitualWheelPreview wheelPreview) {
+        this.plugin = plugin;
+        this.wheelPreview = wheelPreview;
+    }
     void enable() {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::update, 1L, 2L);
@@ -56,7 +60,7 @@ final class GoldRitualCrown implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             UUID id = player.getUniqueId();
             var inventory = Arrays.asList(player.getInventory().getContents());
-            boolean ready = player.isValid() && !player.isDead() && GoldRitualItems.hasAllFragments(inventory)
+            boolean ready = !wheelPreview.active(id) && player.isValid() && !player.isDead() && GoldRitualItems.hasAllFragments(inventory)
                     && inventory.stream().anyMatch(GoldRitualItems::isCore);
             List<ItemDisplay> displays = active.get(id);
             if (!ready || displays != null && displays.stream().anyMatch(display -> !display.isValid()
