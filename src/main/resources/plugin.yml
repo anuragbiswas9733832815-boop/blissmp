@@ -130,7 +130,7 @@ commands:
     permission: op
   aggreset:
     description: Reset the implemented Awakened Gold cooldowns.
-    usage: /aggreset [player] [snap|wrath|all]
+    usage: /aggreset [player] [snap|wrath|rayler|all]
     permission: op
   testharvest:
     description: Preview a Gold Gem harvest animation.

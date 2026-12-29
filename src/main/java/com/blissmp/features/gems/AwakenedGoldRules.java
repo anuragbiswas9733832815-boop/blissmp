@@ -28,6 +28,13 @@ final class AwakenedGoldRules {
         return Set.copyOf(result);
     }
 
+    static double raylerNext(double head) { return Math.min(36, head + 1.1); }
+
+    static boolean raylerTarget(boolean self, boolean alive, boolean hitBefore, double distanceSquared, double radius) {
+        return !self && alive && !hitBefore && Double.isFinite(distanceSquared)
+                && distanceSquared >= 0 && distanceSquared <= radius * radius;
+    }
+
     static boolean wrathTarget(boolean self, boolean alive, double distanceSquared) {
         return !self && alive && Double.isFinite(distanceSquared) && distanceSquared >= 0 && distanceSquared <= 49;
     }

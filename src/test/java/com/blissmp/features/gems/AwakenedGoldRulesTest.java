@@ -11,6 +11,15 @@ class AwakenedGoldRulesTest {
         assertEquals(Set.of("fire", "flux"), AwakenedGoldRules.harvests("fire,flux,fire,fires"));
         assertFalse(AwakenedGoldRules.harvests("wildfire").contains("fire"));
     }
+    @Test void raylerMovesInStepsAndHitsEachLivingTargetOnce() {
+        assertEquals(2.6, AwakenedGoldRules.raylerNext(1.5), 1e-9);
+        assertEquals(36, AwakenedGoldRules.raylerNext(35.5), 1e-9);
+        assertTrue(AwakenedGoldRules.raylerTarget(false, true, false, 9, 3));
+        assertFalse(AwakenedGoldRules.raylerTarget(false, true, false, 9.01, 3));
+        assertFalse(AwakenedGoldRules.raylerTarget(false, true, true, 1, 3));
+        assertFalse(AwakenedGoldRules.raylerTarget(true, true, false, 1, 3));
+        assertFalse(AwakenedGoldRules.raylerTarget(false, false, false, 1, 3));
+    }
     @Test void wrathUsesSevenBlockSphereAndExcludesCasterOrDeadTargets() {
         assertTrue(AwakenedGoldRules.wrathTarget(false, true, 49));
         assertFalse(AwakenedGoldRules.wrathTarget(false, true, 49.01));

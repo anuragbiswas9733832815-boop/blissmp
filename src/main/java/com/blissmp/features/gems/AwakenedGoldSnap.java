@@ -41,11 +41,14 @@ final class AwakenedGoldSnap implements Listener {
     private static final long DURATION_MS = 30_000;
     private static final long COOLDOWN_MS = 120_000;
     private static final long WRATH_COOLDOWN_MS = 50_000;
+    private static final long RAYLER_COOLDOWN_MS = 90_000;
     private final BlissMP plugin;
     private final Map<UUID, Long> snapped = new HashMap<>();
     private final Map<UUID, Long> cooldowns = new HashMap<>();
     private final Map<UUID, Long> wrathCooldowns = new HashMap<>();
+    private final Map<UUID, Long> raylerCooldowns = new HashMap<>();
     private final Map<UUID, BukkitTask> wrathCasts = new HashMap<>();
+    private final Map<UUID, BukkitTask> raylerCasts = new HashMap<>();
     private BukkitTask cleanup;
 
     AwakenedGoldSnap(BlissMP plugin) { this.plugin = plugin; }
@@ -57,30 +60,32 @@ final class AwakenedGoldSnap implements Listener {
             snapped.values().removeIf(expiry -> expiry <= now);
             cooldowns.values().removeIf(expiry -> expiry <= now);
             wrathCooldowns.values().removeIf(expiry -> expiry <= now);
+            raylerCooldowns.values().removeIf(expiry -> expiry <= now);
         }, 1200L, 1200L);
     }
     private void registerReset() {
         plugin.getCommands().register(new CommandManager.CommandHandler() {
             @Override public boolean execute(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) { Text.send(sender, "&cYou do not have permission."); return true; }
-                if (args.length > 2) { Text.send(sender, "&cUsage: /" + label + " [player] [snap|wrath|all]"); return true; }
+                if (args.length > 2) { Text.send(sender, "&cUsage: /" + label + " [player] [snap|wrath|rayler|all]"); return true; }
                 Player target = args.length == 0 && sender instanceof Player player ? player
                         : args.length > 0 ? Bukkit.getPlayerExact(args[0]) : null;
                 if (target == null) { Text.send(sender, "&cSpecify an online player."); return true; }
                 String ability = args.length == 2 ? args[1].toLowerCase(Locale.ROOT) : "all";
-                if (!List.of("snap", "wrath", "all").contains(ability)) {
-                    Text.send(sender, "&cOnly Snap and Gilded Wrath have resettable cooldowns so far.");
+                if (!List.of("snap", "wrath", "rayler", "all").contains(ability)) {
+                    Text.send(sender, "&cOnly Snap, Gilded Wrath and Rayler have resettable cooldowns so far.");
                     return true;
                 }
-                if (!ability.equals("wrath")) cooldowns.remove(target.getUniqueId());
-                if (!ability.equals("snap")) wrathCooldowns.remove(target.getUniqueId());
+                if (ability.equals("all") || ability.equals("snap")) cooldowns.remove(target.getUniqueId());
+                if (ability.equals("all") || ability.equals("wrath")) wrathCooldowns.remove(target.getUniqueId());
+                if (ability.equals("all") || ability.equals("rayler")) raylerCooldowns.remove(target.getUniqueId());
                 Text.send(sender, "&6Reset " + ability + " cooldown(s) for " + target.getName() + ".");
                 return true;
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) return List.of();
                 if (args.length == 1) return CommandManager.filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args[0]);
-                if (args.length == 2) return CommandManager.filter(List.of("snap", "wrath", "all"), args[1]);
+                if (args.length == 2) return CommandManager.filter(List.of("snap", "wrath", "rayler", "all"), args[1]);
                 return List.of();
             }
         }, "aggreset");
@@ -91,9 +96,12 @@ final class AwakenedGoldSnap implements Listener {
         if (cleanup != null) cleanup.cancel();
         for (BukkitTask task : wrathCasts.values()) task.cancel();
         wrathCasts.clear();
+        for (BukkitTask task : raylerCasts.values()) task.cancel();
+        raylerCasts.clear();
         snapped.clear();
         cooldowns.clear();
         wrathCooldowns.clear();
+        raylerCooldowns.clear();
     }
     private boolean isSnapped(Player player, long now) {
         return snapped.getOrDefault(player.getUniqueId(), 0L) > now;
@@ -181,6 +189,75 @@ final class AwakenedGoldSnap implements Listener {
         caster.getWorld().playSound(origin, "block.bell.use", 1f, 1.8f);
         caster.getWorld().playSound(origin, "entity.zombie_villager.cure", .6f, 2f);
     }
+    @EventHandler(priority = EventPriority.HIGH)
+    public void castRayler(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) return;
+        if (event.getAction() != Action.LEFT_CLICK_AIR && event.getAction() != Action.LEFT_CLICK_BLOCK) return;
+        if (event.useInteractedBlock() == Event.Result.DENY && event.getAction() == Action.LEFT_CLICK_BLOCK) return;
+        Player caster = event.getPlayer();
+        ItemStack item = heldAwakened(caster);
+        long now = System.currentTimeMillis();
+        if (item == null || !Bliss.goldGemField(item, "selected").isEmpty() || isSnapped(caster, now)
+                || now < raylerCooldowns.getOrDefault(caster.getUniqueId(), 0L)
+                || raylerCasts.containsKey(caster.getUniqueId()) || raylerCasts.size() >= 32) return;
+        raylerCooldowns.put(caster.getUniqueId(), now + RAYLER_COOLDOWN_MS);
+        startRayler(caster);
+    }
+
+    private void startRayler(Player caster) {
+        UUID id = caster.getUniqueId();
+        Location origin = caster.getEyeLocation();
+        UUID world = origin.getWorld().getUID();
+        Vector direction = origin.getDirection().normalize();
+        Set<UUID> hit = new HashSet<>();
+        hit.add(id);
+        Text.send(caster, "&6🔮 You have activated Rayler");
+        origin.getWorld().playSound(origin, "block.beacon.power_select", 1.5f, 1.4f);
+        origin.getWorld().playSound(origin, "entity.illusioner.cast_spell", 1.2f, .8f);
+        origin.getWorld().playSound(origin, "block.amethyst_block.resonate", 1.5f, .6f);
+        BukkitRunnable cast = new BukkitRunnable() {
+            private double head = 1.5;
+            @Override public void run() {
+                if (!caster.isOnline() || caster.isDead() || !caster.getWorld().getUID().equals(world)) {
+                    raylerCasts.remove(id);
+                    cancel();
+                    return;
+                }
+                double next = AwakenedGoldRules.raylerNext(head);
+                Location at = origin.clone().add(direction.clone().multiply(next));
+                if (!at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) {
+                    raylerCasts.remove(id);
+                    cancel(); // Do not load chunks or detonate beyond the loaded world.
+                    return;
+                }
+                head = next;
+                at.getWorld().spawnParticle(Particle.END_ROD, at, 6, .35, .35, .35, .02);
+                at.getWorld().spawnParticle(Particle.DUST, at, 8, .5, .5, .5, 0,
+                        new Particle.DustOptions(Color.fromRGB(216, 168, 72), 1.3f));
+                raylerHit(at, caster, direction, hit, 3, true);
+                if (head >= 36 || at.getBlock().getType().isSolid()) {
+                    raylerCasts.remove(id);
+                    cancel();
+                    at.getWorld().playSound(at, "entity.generic.explode", 1.2f, 1.3f);
+                    at.getWorld().playSound(at, "entity.firework_rocket.large_blast", 1.5f, .9f);
+                    raylerHit(at, caster, direction, hit, 4, false);
+                }
+            }
+        };
+        raylerCasts.put(id, cast.runTaskTimer(plugin, 1L, 1L));
+    }
+
+    private static void raylerHit(Location center, Player caster, Vector direction, Set<UUID> hit, double radius, boolean knockback) {
+        for (Entity entity : center.getWorld().getNearbyEntities(center, radius, radius, radius)) {
+            if (!(entity instanceof LivingEntity target)) continue;
+            if (!AwakenedGoldRules.raylerTarget(target.equals(caster), !target.isDead(), hit.contains(target.getUniqueId()),
+                    center.distanceSquared(target.getLocation()), radius)) continue;
+            hit.add(target.getUniqueId());
+            target.damage(8); // Four Skript hearts; no attacker attribution in the source.
+            if (knockback) target.setVelocity(direction.clone().multiply(.8).add(new Vector(0, .3, 0)));
+        }
+    }
+
     private void startWrath(Player caster) {
         UUID id = caster.getUniqueId();
         UUID world = caster.getWorld().getUID();
@@ -233,6 +310,8 @@ final class AwakenedGoldSnap implements Listener {
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         BukkitTask task = wrathCasts.remove(event.getPlayer().getUniqueId());
         if (task != null) task.cancel();
+        BukkitTask rayler = raylerCasts.remove(event.getPlayer().getUniqueId());
+        if (rayler != null) rayler.cancel();
     }
 
 }
