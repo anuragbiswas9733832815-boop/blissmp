@@ -19,12 +19,17 @@ class AwakenedGoldRulesTest {
         assertEquals("<##FFE9B0>1m 1s", AwakenedGoldRules.cooldownText(0, 60001));
         assertEquals("<##FFE9B0>59s", AwakenedGoldRules.cooldownText(0, 59000));
     }
-    @Test void awakenedMovesetsCycleOrUseExplicitSelection() {
-        assertEquals(2, AwakenedGoldRules.requestedMoveset("", 1));
-        assertEquals(1, AwakenedGoldRules.requestedMoveset(null, 2));
-        assertEquals(1, AwakenedGoldRules.requestedMoveset("goldgem1", 2));
-        assertEquals(2, AwakenedGoldRules.requestedMoveset("goldgem2", 1));
-        assertEquals(0, AwakenedGoldRules.requestedMoveset("fire", 1));
+    @Test void awakenedSelectionsCycleInHarvestOrder() {
+        assertEquals("goldgem2", AwakenedGoldRules.nextSelection("fire,life", "", 1));
+        assertEquals("fire", AwakenedGoldRules.nextSelection("fire,life", "", 2));
+        assertEquals("life", AwakenedGoldRules.nextSelection("fire,life", "fire", 1));
+        assertEquals("goldgem1", AwakenedGoldRules.nextSelection("fire,life", "life", 2));
+        assertEquals("goldgem1", AwakenedGoldRules.nextSelection("", "unknown", 2));
+        assertEquals("goldgem1", AwakenedGoldRules.nextSelection("", "", 2));
+        assertTrue(AwakenedGoldRules.canSelect("fire,life", "fire"));
+        assertTrue(AwakenedGoldRules.canSelect("", "goldgem2"));
+        assertFalse(AwakenedGoldRules.canSelect("fire,life", "flux"));
+        assertFalse(AwakenedGoldRules.canSelect("fire", ""));
     }
     @Test void ladderPulsesThreeTimesAtTwentyTickIntervals() {
         for (int tick = 0; tick <= 80; tick++) {

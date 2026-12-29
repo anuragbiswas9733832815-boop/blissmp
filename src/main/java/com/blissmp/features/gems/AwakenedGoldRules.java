@@ -1,6 +1,8 @@
 package com.blissmp.features.gems;
 
 import java.util.Arrays;
+import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -28,11 +30,20 @@ final class AwakenedGoldRules {
         return "<##FFE9B0>" + seconds + "s";
     }
 
-    static int requestedMoveset(String target, int current) {
-        if (target == null || target.isEmpty()) return current == 2 ? 1 : 2;
-        if (target.equals("goldgem1")) return 1;
-        if (target.equals("goldgem2")) return 2;
-        return 0;
+    /** Cycle in the source order: both movesets, followed by harvested fragments. */
+    static String nextSelection(String field, String selected, int currentSet) {
+        LinkedHashSet<String> choices = new LinkedHashSet<>(List.of("goldgem1", "goldgem2"));
+        if (field != null) {
+            for (String gem : field.split(",")) if (GEMS.contains(gem)) choices.add(gem);
+        }
+        List<String> ordered = List.copyOf(choices);
+        String current = selected == null || selected.isEmpty() ? "goldgem" + (currentSet == 2 ? 2 : 1) : selected;
+        int index = ordered.indexOf(current);
+        return ordered.get(index < 0 ? 0 : (index + 1) % ordered.size());
+    }
+
+    static boolean canSelect(String field, String target) {
+        return "goldgem1".equals(target) || "goldgem2".equals(target) || harvests(field).contains(target);
     }
 
     static Set<String> snapGemTypes(String plainName) {

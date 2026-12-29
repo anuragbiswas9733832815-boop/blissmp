@@ -554,6 +554,11 @@ public final class Bliss {
         if (getGemFromMeta(meta).equals(gem)) {
             return true;
         }
+        if (isAwakenedGoldGem(item)) {
+            String selected = goldGemFieldMeta(meta, "selected");
+            String harvested = goldGemFieldMeta(meta, "agh");
+            return selected.equals(gem) && java.util.Arrays.asList(harvested.split(",")).contains(gem);
+        }
         return isGoldMeta(meta) && goldGemFieldMeta(meta, "selected").equals(gem);
     }
 

@@ -132,7 +132,8 @@ final class AwakenedGoldSnap implements Listener {
         ladderCooldowns.clear();
     }
     private String actionbar(Player player) {
-        if (heldAwakened(player) == null) return null;
+        ItemStack held = heldAwakened(player);
+        if (held == null || !Bliss.goldGemField(held, "selected").isEmpty()) return null;
         UUID id = player.getUniqueId();
         long now = System.currentTimeMillis();
         String wrath = AwakenedGoldRules.cooldownText(now, wrathCooldowns.getOrDefault(id, 0L));

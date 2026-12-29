@@ -149,7 +149,8 @@ without resolving server-specific settings and prior branding changes.
   the implemented cooldowns. Snap, Gilded Wrath and Rayler are partial;
   other named active abilities are not implemented. The existing action-bar
   pipeline displays the currently held moveset's cooldowns, with bounty and
-  disabled states taking precedence; ready notices are sent while online.
+  disabled states taking precedence; selected fragments use the normal gem HUD.
+  Ready notices are sent while online.
   Harvested fire, speed, strength, wealth and flux provide their periodic buffs
   when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,
@@ -178,15 +179,16 @@ without resolving server-specific settings and prior branding changes.
   blocks per tick to at most 36 blocks with four-heart generic damage once per
   target, an end burst and a 90-second cooldown. It stops at sampled solid blocks
   or unloaded chunks; visuals differ from the Skript and the latter skips the
-  end burst. `/changegemselected [goldgem1|goldgem2]` selects or cycles the
-  Awakened moveset without rebuilding the item. Set 2 right-click marks a living
+  end burst. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
+  the Awakened movesets and harvested fragments without rebuilding the item.
+  Selected fragments use existing gem handlers where implemented; full ability
+  parity is not guaranteed. Set 2 right-click marks a living
   target for six seconds with a 45-second cooldown and simplified visuals. Set 2
   left-click starts a partial Prophet's Ladder, preferring that mark then an aimed
   or nearby target. It deals one heart and 100 armor durability damage per piece
   each second for three seconds, with a 120-second cooldown. Visuals use particles
   rather than the source's display models, and logout/death/world change cancels
-  the effect. Awakened fragment swapping remains unimplemented, and selecting a
-  fragment is rejected.
+  the effect.
   Snap's fullscreen flash is not ported;
   it reports recognized gem types in the affected players' inventories. Requires
   live-server testing.

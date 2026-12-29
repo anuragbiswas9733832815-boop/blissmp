@@ -1365,19 +1365,23 @@ public final class GoldGemFeature implements Feature {
 
     private static void changeAwakenedMoveset(Player player, int slot, String[] args) {
         if (args.length > 1) {
-            send(player, "&cUsage: /changegemselected [goldgem1|goldgem2]");
-            return;
-        }
-        String key = "agg::set::" + player.getUniqueId();
-        int current = Vars.getInt(key, 1);
-        String target = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
-        int set = AwakenedGoldRules.requestedMoveset(target, current);
-        if (set == 0) {
-            send(player, "&cAwakened fragment swapping is not implemented; choose goldgem1 or goldgem2.");
+            send(player, "&cUsage: /changegemselected [goldgem1|goldgem2|fragment]");
             return;
         }
         ItemStack existing = player.getInventory().getItem(slot);
         if (!Bliss.isAwakenedGoldGem(existing)) return;
+        String key = "agg::set::" + player.getUniqueId();
+        int current = Vars.getInt(key, 1);
+        String harvested = Bliss.goldGemField(existing, "agh");
+        String selected = Bliss.goldGemField(existing, "selected");
+        String target = args.length == 0
+                ? AwakenedGoldRules.nextSelection(harvested, selected, current)
+                : args[0].toLowerCase(Locale.ROOT);
+        if (!AwakenedGoldRules.canSelect(harvested, target)) {
+            send(player, "<##F6C500>🔮 &cThat fragment has not been harvested.");
+            return;
+        }
+        boolean moveset = target.equals("goldgem1") || target.equals("goldgem2");
         ItemStack replacement = existing.clone();
         ItemMeta meta = replacement.getItemMeta();
         List<Component> lore = meta.lore();
@@ -1385,18 +1389,24 @@ public final class GoldGemFeature implements Feature {
         boolean found = false;
         for (int i = 0; i < updated.size(); i++) {
             if (Text.plain(updated.get(i)).startsWith("selected:")) {
-                updated.set(i, Text.mm("&8selected:"));
+                updated.set(i, Text.mm("&8selected:" + (moveset ? "" : target)));
                 found = true;
             }
         }
-        if (!found) updated.add(Text.mm("&8selected:"));
+        if (!found) updated.add(Text.mm("&8selected:" + (moveset ? "" : target)));
         meta.lore(updated);
         replacement.setItemMeta(meta);
         player.getInventory().setItem(slot, replacement);
-        Vars.set(key, set);
-        send(player, "<##F6C500>🔮 &aMoveset: &fgoldgem" + set
-                + (set == 2 ? " &7(Mark and Ladder are partial)" : ""));
-        player.playSound(player.getLocation(), "block.amethyst_block.chime", 1f, 1.6f);
+        if (moveset) {
+            Vars.set(key, target.equals("goldgem2") ? 2 : 1);
+            send(player, "<##F6C500>🔮 &aMoveset: &f" + target);
+            player.playSound(player.getLocation(), "block.amethyst_block.chime", 1f, 1.6f);
+        } else {
+            send(player, "<##F6C500>🔮 &aActive gem switched to " + goldGemDisplayName(target)
+                    + " &7(existing gem abilities are partially ported)");
+            player.playSound(player.getLocation(), "block.amethyst_block.resonate", 1f, 1.2f);
+        }
+        ActionBars.refreshPlayer(player);
     }
 
     /** Replace the matching gold gem item in the inventory. */
