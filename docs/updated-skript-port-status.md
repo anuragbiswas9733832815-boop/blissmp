@@ -195,7 +195,10 @@ without resolving server-specific settings and prior branding changes.
   particle effects remain simplified. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
   the Awakened movesets and harvested fragments without rebuilding the item.
   The no-argument command also cycles ordinary Gold fragments in harvest order;
-  both selection commands retain unrelated item metadata.
+  both selection commands retain unrelated item metadata. Ordinary Gold harvest
+  and death reset also update a clone instead of rebuilding the item, preserving
+  unrelated metadata; a stacked ordinary Gold Gem cannot initiate a harvest, and
+  Awakened Gold is never used as the ordinary harvest destination.
   Selected fragments use existing gem handlers where implemented; full ability
   parity is not guaranteed. Set 2 right-click marks a living
   target for six seconds with a 45-second cooldown, the source's moving particle

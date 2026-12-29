@@ -29,6 +29,27 @@ class GoldSelectionTest {
         assertEquals("selected:fire", Text.plain(original.get(1)));
     }
 
+    @Test void harvestCannotTargetAwakenedOrStackedGems() {
+        assertTrue(GoldSelection.harvestDestination(true, false, 1));
+        assertFalse(GoldSelection.harvestDestination(true, true, 1));
+        assertFalse(GoldSelection.harvestDestination(true, false, 2));
+        assertFalse(GoldSelection.harvestDestination(false, false, 1));
+    }
+
+    @Test void harvestingAndDeathResetKeepUnrelatedLore() {
+        Component custom = Text.mm("&dServer custom lore");
+        var original = List.of(custom, Text.mm("&8harvested:fire"), Text.mm("&8selected:fire"));
+        var updated = GoldSelection.harvestLore(original, List.of("fire", "life"), "fire");
+        assertEquals(custom, updated.get(0));
+        assertEquals("harvested:fire,life", Text.plain(updated.get(1)));
+        assertEquals("selected:fire", Text.plain(updated.get(2)));
+        var cleared = GoldSelection.harvestLore(updated, List.of(), "");
+        assertEquals(custom, cleared.get(0));
+        assertEquals("harvested:", Text.plain(cleared.get(1)));
+        assertEquals("selected:", Text.plain(cleared.get(2)));
+        assertEquals("harvested:fire", Text.plain(original.get(1)));
+    }
+
     @Test void missingSelectionIsAppendedAndCanBeCleared() {
         assertEquals("selected:", Text.plain(GoldSelection.lore(null, "").get(0)));
         var result = GoldSelection.lore(List.of(Component.text("unchanged")), "fire");

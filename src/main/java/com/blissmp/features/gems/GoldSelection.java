@@ -1,6 +1,7 @@
 package com.blissmp.features.gems;
 
 import com.blissmp.utils.Text;
+import com.blissmp.utils.Bliss;
 import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -23,6 +24,33 @@ final class GoldSelection {
         }
         if (!found) result.add(Text.mm("&8selected:" + selected));
         return result;
+    }
+
+    static boolean harvestDestination(boolean gold, boolean awakened, int amount) {
+        return gold && !awakened && amount == 1;
+    }
+
+    static List<Component> harvestLore(List<Component> existing, List<String> harvested, String selected) {
+        List<Component> result = existing == null ? new ArrayList<>() : new ArrayList<>(existing);
+        String value = String.join(",", harvested);
+        boolean found = false;
+        for (int i = 0; i < result.size(); i++) {
+            if (Text.plain(result.get(i)).startsWith("harvested:")) {
+                result.set(i, Text.mm("&8harvested:" + value));
+                found = true;
+            }
+        }
+        if (!found) result.add(Text.mm("&8harvested:" + value));
+        return lore(result, selected);
+    }
+
+    static ItemStack withHarvests(ItemStack existing, List<String> harvested, String selected) {
+        ItemStack copy = existing.clone();
+        ItemMeta meta = copy.getItemMeta();
+        meta.lore(harvestLore(meta.lore(), harvested, selected));
+        Bliss.setCustomModelData(meta, 4000 + GoldGemFeature.goldGemIndex(harvested));
+        copy.setItemMeta(meta);
+        return copy;
     }
 
     static ItemStack withSelected(ItemStack existing, String selected) {

@@ -630,6 +630,9 @@ public final class GoldGemFeature implements Feature {
 
     static void goldGemHarvest(Player attacker, Player victim, ItemStack victimGem,
                                HarvestSettings settings, HarvestOutcome outcome) {
+        ItemStack destination = Bliss.goldGemOf(attacker);
+        if (destination == null || !GoldSelection.harvestDestination(Bliss.isGoldGem(destination),
+                Bliss.isAwakenedGoldGem(destination), destination.getAmount())) return;
         String rawType = Bliss.getGem(victimGem);
         if (!isHarvestableGemType(rawType, settings.allowHarvestVowGem())) {
             return;
@@ -707,7 +710,8 @@ public final class GoldGemFeature implements Feature {
         ItemStack[] attackerContents = attacker.getInventory().getContents();
         for (int i = 0; i < attackerContents.length; i++) {
             ItemStack loopItem = attackerContents[i];
-            if (loopItem == null || !Bliss.isGoldGem(loopItem)) {
+            if (loopItem == null || !GoldSelection.harvestDestination(Bliss.isGoldGem(loopItem),
+                    Bliss.isAwakenedGoldGem(loopItem), loopItem.getAmount())) {
                 continue;
             }
             String hf = Bliss.goldGemField(loopItem, "harvested");
@@ -727,7 +731,7 @@ public final class GoldGemFeature implements Feature {
             if (selected == null || selected.isEmpty()) {
                 selected = gtype;
             }
-            attacker.getInventory().setItem(i, buildGoldGem(harvested, selected));
+            attacker.getInventory().setItem(i, GoldSelection.withHarvests(loopItem, harvested, selected));
             break;
         }
 
@@ -1782,7 +1786,8 @@ public final class GoldGemFeature implements Feature {
                 return;
             }
             ItemStack gg = Bliss.goldGemOf(attacker);
-            if (gg == null) {
+            if (gg == null || !GoldSelection.harvestDestination(Bliss.isGoldGem(gg),
+                    Bliss.isAwakenedGoldGem(gg), gg.getAmount())) {
                 return;
             }
             if (!isVictimWhitelisted(attacker, victim)) {
@@ -1835,12 +1840,12 @@ public final class GoldGemFeature implements Feature {
                 ItemStack[] contents = victim.getInventory().getContents();
                 for (int i = 0; i < contents.length; i++) {
                     if (contents[i] != null && Bliss.isGoldGem(contents[i]) && !Bliss.isAwakenedGoldGem(contents[i])) {
-                        victim.getInventory().setItem(i, buildGoldGem(none, ""));
+                        victim.getInventory().setItem(i, GoldSelection.withHarvests(contents[i], none, ""));
                     }
                 }
                 ItemStack cursor = victim.getItemOnCursor();
                 if (cursor != null && Bliss.isGoldGem(cursor) && !Bliss.isAwakenedGoldGem(cursor)) {
-                    victim.setItemOnCursor(buildGoldGem(none, ""));
+                    victim.setItemOnCursor(GoldSelection.withHarvests(cursor, none, ""));
                 }
                 List<ItemStack> goldDrops = new ArrayList<>();
                 for (ItemStack drop : event.getDrops()) {
@@ -1850,7 +1855,7 @@ public final class GoldGemFeature implements Feature {
                 }
                 for (ItemStack drop : goldDrops) {
                     event.getDrops().remove(drop);
-                    event.getDrops().add(buildGoldGem(none, ""));
+                    event.getDrops().add(GoldSelection.withHarvests(drop, none, ""));
                 }
             }
             List<Object> lockedBy = Vars.getTempList(
