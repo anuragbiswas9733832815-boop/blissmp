@@ -86,6 +86,16 @@ final class GoldRitualItems {
         return item;
     }
 
+    /** Display-only receptacle model used before the harvested gem is shown. */
+    static ItemStack receptacle() {
+        ItemStack item = new ItemStack(Material.PRISMARINE_CRYSTALS);
+        ItemMeta meta = item.getItemMeta();
+        Bliss.setCustomModelData(meta, 10);
+        meta.displayName(Text.mm("&6Gold Gem (Receptacle)"));
+        item.setItemMeta(meta);
+        return item;
+    }
+
     static ItemStack core() { return core(720); }
 
     static ItemStack core(int model) {

@@ -134,8 +134,12 @@ features remain active unless explicitly changed below.
   a standard gem starts the wheel; right-click again nearby to lodge the core and
   begin a simplified 31-second creation sequence. Seven fragment displays orbit
   a Gold frame and fly into it in source impact order, changing the frame models
-  700–707; a bounded gold particle sphere and selected source sounds accompany
-  the sequence. At completion, one core, one
+  700–707, followed by the receptacle and reward models; a bounded gold particle
+  sphere and selected source sounds accompany the sequence. Servers with the
+  required pack can enable the large temporary `astral:fx/dome_gold` effect via
+  `gold-gem.ritual.resource-pack-dome` (default false; existing configs may need
+  the key added manually). It affects nearby viewers and is cleaned up on exit.
+  At completion, one core, one
   of each fragment and one standard gem are consumed and a Gold Gem is created
   or an existing ordinary Gold Gem absorbs that gem; armor trims turn gold.
   Alternatively, dropping seven distinct fragments close together starts a

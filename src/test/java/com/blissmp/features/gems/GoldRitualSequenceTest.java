@@ -14,6 +14,12 @@ class GoldRitualSequenceTest {
         }
         assertEquals(7, GoldRitualSequence.stage(500));
     }
+    @Test void frameReceptacleAndRewardTransitionsAreOrdered() {
+        assertEquals(GoldRitualSequence.Visual.FRAME, GoldRitualSequence.visual(419));
+        assertEquals(GoldRitualSequence.Visual.RECEPTACLE, GoldRitualSequence.visual(420));
+        assertEquals(GoldRitualSequence.Visual.RECEPTACLE, GoldRitualSequence.visual(499));
+        assertEquals(GoldRitualSequence.Visual.REWARD, GoldRitualSequence.visual(500));
+    }
     @Test void fragmentsOrbitAtRadiusThenFlyToCenter() {
         for (int i = 0; i < 7; i++) {
             var orbit = GoldRitualSequence.fragment(0, i);

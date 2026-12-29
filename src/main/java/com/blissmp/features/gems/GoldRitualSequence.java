@@ -5,6 +5,12 @@ final class GoldRitualSequence {
     private static final int FIRST_SHOT = 110;
     private static final int SHOT_INTERVAL = 20;
     private static final int FLIGHT = 14;
+    enum Visual { FRAME, RECEPTACLE, REWARD }
+    static Visual visual(long age) {
+        if (age < 420) return Visual.FRAME;
+        if (age < 500) return Visual.RECEPTACLE;
+        return Visual.REWARD;
+    }
     record Point(double x, double y, double z) { }
     private GoldRitualSequence() { }
     static int stage(long age) {

@@ -48,6 +48,7 @@ final class GoldRitualWheelPreview implements Listener {
         ItemDisplay flying;
         ItemDisplay gold;
         final List<ItemDisplay> orbiting = new ArrayList<>();
+        final List<ItemDisplay> dome = new ArrayList<>();
         int frameStage = -1;
         final GoldRitualDroppedInputs dropped;
         final Runnable release;
@@ -76,7 +77,7 @@ final class GoldRitualWheelPreview implements Listener {
         // Bukkit may pre-cancel air interactions when no vanilla action is predicted.
         // Respect cancellations on blocks, where other plugins may protect interaction.
         if (event.useItemInHand() == Event.Result.DENY
-                || event.getAction() == Action.RIGHT_CLICK_BLOCK && event.isCancelled()) return;
+                || event.getAction() == Action.RIGHT_CLICK_BLOCK && event.useInteractedBlock() == Event.Result.DENY) return;
         Player player = event.getPlayer();
         if (!GoldRitualItems.isCore(player.getInventory().getItemInMainHand())) return;
         UUID id = player.getUniqueId();
@@ -200,7 +201,7 @@ final class GoldRitualWheelPreview implements Listener {
                         wheel.flying.remove();
                         wheel.flying = null;
                         wheel.displays.get(0).setItemStack(GoldRitualItems.core());
-                        player.getWorld().playSound(wheel.center, "crown.core.place", 1.8f, 1f);
+                        ritualSound(wheel.center, "crown.core.place", 1.8f, 1f);
                     } else if (wheel.flying != null) {
                         double progress = GoldRitualWheelGeometry.lodgeProgress(elapsed);
                         Location target = wheel.hand.clone().add(wheel.center.toVector().subtract(wheel.hand.toVector()).multiply(progress));
@@ -223,7 +224,11 @@ final class GoldRitualWheelPreview implements Listener {
                                 new Quaternionf().rotateZ((float) (Math.PI / 4)), new Vector3f(1.35f), new Quaternionf()));
                         wheel.frameStage = 0;
                         for (int i = 1; i <= 7; i++) wheel.orbiting.add(spawn(sky, GoldRitualItems.fragment(i), .42f));
-                        c.getWorld().playSound(sky, "ritual.air_impact", 1.8f, .9f);
+                        ritualSound(sky, "ritual.air_impact", 1.8f, .9f);
+                        if (plugin.getConfig().getBoolean("gold-gem.ritual.resource-pack-dome", false)) {
+                            try { wheel.dome.addAll(GoldRitualDome.spawn(sky)); }
+                            catch (RuntimeException ex) { plugin.getLogger().warning("Gold ritual dome unavailable: " + ex.getMessage()); }
+                        }
                     }
                     Location sky = c.clone().add(0, 7 + .3 * Math.sin(age * .045), 0);
                     if (age > RITUAL_DURATION - 90) {
@@ -233,17 +238,25 @@ final class GoldRitualWheelPreview implements Listener {
                     if (!sky.getWorld().isChunkLoaded(sky.getBlockX() >> 4, sky.getBlockZ() >> 4)) { clear(id); continue; }
                     wheel.gold.teleport(sky);
                     int stage = GoldRitualSequence.stage(age);
-                    if (age < 500 && stage != wheel.frameStage) {
+                    GoldRitualSequence.Visual visual = GoldRitualSequence.visual(age);
+                    if (visual == GoldRitualSequence.Visual.FRAME && stage != wheel.frameStage) {
                         wheel.gold.setItemStack(GoldRitualItems.frame(stage));
                         wheel.frameStage = stage;
-                        c.getWorld().playSound(sky, "ritual.electric_impact", 1.2f, 1f);
+                        ritualSound(sky, "ritual.electric_impact", 1.2f, 1f);
                     }
-                    if (age >= 500 && wheel.frameStage != 8) {
+                    if (visual == GoldRitualSequence.Visual.RECEPTACLE && wheel.frameStage != 9) {
+                        wheel.gold.setItemStack(GoldRitualItems.receptacle());
+                        wheel.frameStage = 9;
+                        wheel.dome.forEach(ItemDisplay::remove);
+                        wheel.dome.clear();
+                        ritualSound(sky, "ritual.cage.shatter", 1.8f, 1f);
+                    }
+                    if (visual == GoldRitualSequence.Visual.REWARD && wheel.frameStage != 8) {
                         GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player, wheel.dropped != null);
                         if (plan.plan() != null) {
                             wheel.gold.setItemStack(GoldGemFeature.buildGoldGem(List.of(plan.plan().gemType()), plan.plan().gemType()));
                             wheel.frameStage = 8;
-                            c.getWorld().playSound(sky, "ritual.gem.gem_explosion", 1.8f, 1f);
+                            ritualSound(sky, "ritual.gem.gem_explosion", 1.8f, 1f);
                         }
                     }
                     for (int i = 0; i < wheel.orbiting.size(); i++) {
@@ -289,6 +302,11 @@ final class GoldRitualWheelPreview implements Listener {
             }
         }
     }
+    private static void ritualSound(Location location, String key, float volume, float pitch) {
+        location.getWorld().playSound(location, "froggers:" + key, volume, pitch);
+        location.getWorld().playSound(location, "ritualvfx:" + key, volume, pitch);
+        location.getWorld().playSound(location, key, volume, pitch);
+    }
     private void clear(UUID id) {
         Wheel wheel = wheels.remove(id);
         if (wheel != null) {
@@ -296,6 +314,7 @@ final class GoldRitualWheelPreview implements Listener {
             if (wheel.flying != null) wheel.flying.remove();
             if (wheel.gold != null) wheel.gold.remove();
             for (ItemDisplay display : wheel.orbiting) if (display != null) display.remove();
+            wheel.dome.forEach(ItemDisplay::remove);
             if (wheel.release != null) wheel.release.run();
         }
     }

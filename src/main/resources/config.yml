@@ -266,6 +266,10 @@ bliss-point:
 # Controls what happens when a Gold Gem holder harvests another player's gem
 # on a lethal hit (and what happens when the Gold Gem holder later dies).
 gold-gem:
+  ritual:
+    # Optional, large temporary dome using the resource pack model astral:fx/dome_gold.
+    # Visible to nearby players; leave false if the resource pack is not installed.
+    resource-pack-dome: false
   harvest:
     # When true:  harvesting REMOVES the victim's gem from their inventory and
     #             absorbs it into the attacker's Gold Gem.
