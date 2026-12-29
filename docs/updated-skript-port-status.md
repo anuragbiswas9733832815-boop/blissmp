@@ -66,7 +66,10 @@ features remain active unless explicitly changed below.
   Primary-chain flight now reads the updated speed, acceleration, pierce-window,
   reel-delay and damage settings, and skips creative/spectator targets. Settings
   are snapshotted per cast and bounded for safety; the shared damage helper still
-  differs from the updated `TDamage` function.
+  differs from the updated `TDamage` function. Entity reels now release stalled
+  victims after six ticks without meaningful progress, clear fall protection on
+  arrival/world change, and respect configured near-release and retraction values;
+  legacy shield-combo and reel cleanup behavior still differs.
 - Auratus Hauling Strike now targets only untrusted players when the attacker
   holds Auratus, uses the updated shield and sneak-pull values, and parry handles
   trust, projectile ownership and brief grace. Parry models, normal cooldown,

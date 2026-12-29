@@ -31,6 +31,25 @@ final class AuratusCombatMath {
         return speed < maximum ? Math.min(maximum, speed + ramp) : speed;
     }
 
+    static final class ReelProgress {
+        private double best = Double.POSITIVE_INFINITY;
+        private int stalledTicks;
+
+        boolean stalled(double distance) {
+            if (distance < best - 0.1) {
+                best = distance;
+                stalledTicks = 0;
+            } else {
+                stalledTicks++;
+            }
+            return stalledTicks >= 6;
+        }
+    }
+
+    static double returnSpeed(double initial, double ramp, int tick) {
+        return Math.min(7.5, initial + Math.max(0, tick - 1) * ramp);
+    }
+
     static boolean refundChains(boolean projectile, Object configured) {
         return !projectile && !Boolean.FALSE.equals(configured);
     }

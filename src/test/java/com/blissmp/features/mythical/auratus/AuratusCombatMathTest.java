@@ -38,6 +38,22 @@ class AuratusCombatMathTest {
         assertEquals(1.5, AuratusCombatMath.nextChainSpeed(1.5, 2.48, 0));
     }
 
+    @Test void reelProgressRequiresRealProgressWithinSixTicks() {
+        var progress = new AuratusCombatMath.ReelProgress();
+        assertFalse(progress.stalled(10));
+        for (int i = 0; i < 5; i++) assertFalse(progress.stalled(9.95));
+        assertTrue(progress.stalled(9.95));
+        assertFalse(progress.stalled(9.8));
+        for (int i = 0; i < 5; i++) assertFalse(progress.stalled(9.8));
+        assertTrue(progress.stalled(9.8));
+    }
+
+    @Test void returnSpeedAcceleratesAndCaps() {
+        assertEquals(5.25, AuratusCombatMath.returnSpeed(5.25, .15, 1));
+        assertEquals(5.4, AuratusCombatMath.returnSpeed(5.25, .15, 2), 1e-9);
+        assertEquals(7.5, AuratusCombatMath.returnSpeed(5.25, .15, 100));
+    }
+
     @Test void chainRefundIsMeleeOnlyAndCanBeDisabled() {
         assertTrue(AuratusCombatMath.refundChains(false, null));
         assertTrue(AuratusCombatMath.refundChains(false, true));

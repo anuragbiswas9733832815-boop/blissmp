@@ -27,6 +27,8 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -1347,6 +1349,8 @@ public final class AuratusChainEngine {
         final float yaw = hm != null ? hm.hookYaw : hook.getLocation().getYaw();
         final float pitch = hm != null ? hm.hookPitch : hook.getLocation().getPitch();
         final int[] ticks = {0};
+        final double returnStart = chainSetting("chain-return-speed", 5.25, 0.1, 10);
+        final double returnRamp = chainSetting("chain-return-ramp", 0.15, 0, 5);
         final BukkitTask[] holder = new BukkitTask[1];
         holder[0] = Bukkit.getScheduler().runTaskTimer(s.plugin, () -> {
             if (!p.isOnline() || !alive(hook)) {
@@ -1355,7 +1359,7 @@ public final class AuratusChainEngine {
                 return;
             }
             int t = ++ticks[0];
-            double stepSpeed = Math.min(7.5, 5.25 + (t - 1) * 0.15);
+            double stepSpeed = AuratusCombatMath.returnSpeed(returnStart, returnRamp, t);
             st.chainHeartbeatMs = nowMs();
             Location hl = hook.getLocation();
             Location hand = p.getLocation().clone().add(0, 0.82, 0);
@@ -2449,6 +2453,7 @@ public final class AuratusChainEngine {
         }
 
         final Set<UUID> done = new HashSet<>();
+        final Map<UUID, AuratusCombatMath.ReelProgress> progress = new HashMap<>();
         final int[] tick = {0};
         final BukkitTask[] task = new BukkitTask[1];
         task[0] = Bukkit.getScheduler().runTaskTimer(s.plugin, () -> {
@@ -2487,6 +2492,7 @@ public final class AuratusChainEngine {
                 if (victimBody.getWorld() == null || !victimBody.getWorld().equals(casterBody.getWorld())) {
                     done.add(vid);
                     st.hangComboVictimReeling.remove(vid);
+                    if (victim instanceof Player vp) s.releaseReelFallProtection(vp);
                     continue;
                 }
                 Location dest = casterBody;
@@ -2528,11 +2534,23 @@ public final class AuratusChainEngine {
                         && victim.getWorld().equals(p.getWorld())
                         && victim.getLocation().distance(p.getLocation()) <= 1.0) {
                     victim.setVelocity(new Vector(0, 0, 0));
+                    victim.setFallDistance(0);
                     done.add(vid);
                     st.hangComboVictimReeling.remove(vid);
+                    if (victim instanceof Player vp) s.releaseReelFallProtection(vp);
                 } else if (dist > 0.001) {
+                    double casterGap = casterBody.distance(victimBody);
+                    if (progress.computeIfAbsent(vid, ignored -> new AuratusCombatMath.ReelProgress())
+                            .stalled(casterGap)) {
+                        done.add(vid);
+                        st.hangComboVictimReeling.remove(vid);
+                        if (victim instanceof Player vp) s.releaseReelFallProtection(vp);
+                        continue;
+                    }
                     toward.normalize();
                     double pullSpd = Math.min(2.05, 1.12 + dist * 0.032);
+                    pullSpd = Math.min(pullSpd, Math.max(0.35, dist * 0.5));
+                    victim.setFallDistance(0);
                     Vector vel = victim.getVelocity().multiply(0.22).add(toward.multiply(pullSpd * 0.78));
                     if (victim instanceof Player vp) {
                         pullPlayerToward(vp, dest, 1.12);
@@ -2567,12 +2585,14 @@ public final class AuratusChainEngine {
                     finishEntityReel(p, hook, key, direction, generation, pierced);
                     return;
                 }
-                if (distToCaster <= 7.7) {
+                double near = chainSetting("chain-near", 7.7, 0, 64);
+                double holdMillis = chainSetting("chain-hold-sneak", 270, 0, 10_000);
+                if (distToCaster <= near) {
                     if (p.isSneaking()) {
                         hm.nearPlayerSinceMs = 0L;
                     } else if (hm.nearPlayerSinceMs <= 0L) {
                         hm.nearPlayerSinceMs = nowMs();
-                    } else if (nowMs() - hm.nearPlayerSinceMs >= 270L
+                    } else if (nowMs() - hm.nearPlayerSinceMs >= holdMillis
                             && !st.shieldChainComboRunning && st.hangComboHookTarget == null) {
                         hm.nearPlayerSinceMs = 0L;
                         task[0].cancel();

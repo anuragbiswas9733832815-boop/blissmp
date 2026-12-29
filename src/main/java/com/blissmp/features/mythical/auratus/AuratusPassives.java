@@ -46,6 +46,10 @@ final class AuratusPassives implements Listener {
         defaultValue("chain-speed-ramp", 0.2);
         defaultValue("chain-pierce-ticks", 40);
         defaultValue("chain-reel-delay", 4);
+        defaultValue("chain-return-speed", 5.25);
+        defaultValue("chain-return-ramp", 0.15);
+        defaultValue("chain-near", 7.7);
+        defaultValue("chain-hold-sneak", 270);
         defaultValue("parry-wind-push", 1.45);
         defaultValue("parry-wind-max", 3.77);
         defaultValue("dp-enabled", true);
