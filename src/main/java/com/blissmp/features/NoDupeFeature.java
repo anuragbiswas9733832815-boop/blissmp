@@ -22,24 +22,19 @@ import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
 
 /**
  * Conversion of {@code Main system/nodupe.sk} — the gem/mythical/mace/dragon-egg
  * duplication guards: click cancellation rules, drop/pickup protection, the
- * one-gem-per-inventory sweep ({@code noextraGems}) and the 15-second repeat
- * while a player is online.
+ * one-gem-per-inventory sweep ({@code noextraGems}) every five seconds
+ * when multiple gems are disabled.
  *
  * <p>All Skript {@code on inventory click} blocks are independent — each only
  * ever sets {@code cancelled} — so they run inside one listener method in the
@@ -48,7 +43,7 @@ import java.util.UUID;
 public final class NoDupeFeature implements Feature {
 
     private Listener listener;
-    private final Map<UUID, BukkitTask> gemLoops = new HashMap<>();
+    private BukkitTask gemSweep;
 
     @Override
     public String name() {
@@ -59,35 +54,13 @@ public final class NoDupeFeature implements Feature {
     public void enable(BlissMP plugin) {
         listener = new NoDupeListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            startGemLoop(online);
-        }
-    }
-
-    private void startGemLoop(Player player) {
-        UUID uuid = player.getUniqueId();
-        noextraGems(player);
-        BukkitTask existing = gemLoops.remove(uuid);
-        if (existing != null) {
-            existing.cancel();
-        }
-        BukkitTask task = Bukkit.getScheduler().runTaskTimer(
-                BlissMP.getInstance(), () -> {
-                    Player online = Bukkit.getPlayer(uuid);
-                    if (online == null || !online.isOnline()) {
-                        BukkitTask self = gemLoops.remove(uuid);
-                        if (self != null) {
-                            self.cancel();
-                        }
-                        return;
-                    }
-                    // while player is online: if {-Options::MultipleGems} is false
-                    if (Boolean.FALSE.equals(
-                            Vars.getTemp("-Options::MultipleGems"))) {
-                        noextraGems(online);
-                    }
-                }, 0L, 20L * 15);
-        gemLoops.put(uuid, task);
+        gemSweep = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (Boolean.FALSE.equals(Vars.getTemp("-Options::MultipleGems"))) {
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    noextraGems(online);
+                }
+            }
+        }, 100L, 100L);
     }
 
     @Override
@@ -96,10 +69,10 @@ public final class NoDupeFeature implements Feature {
             HandlerList.unregisterAll(listener);
             listener = null;
         }
-        for (BukkitTask task : gemLoops.values()) {
-            task.cancel();
+        if (gemSweep != null) {
+            gemSweep.cancel();
+            gemSweep = null;
         }
-        gemLoops.clear();
     }
 
     // ------------------------------------------------------------------
@@ -501,20 +474,5 @@ public final class NoDupeFeature implements Feature {
             }
         }
 
-        // --------------------------------------------------------------
-        // on join: initial sweep + 15-second repeat while online
-        // --------------------------------------------------------------
-        @EventHandler(priority = EventPriority.NORMAL)
-        public void onJoin(PlayerJoinEvent event) {
-            startGemLoop(event.getPlayer());
-        }
-
-        @EventHandler(priority = EventPriority.NORMAL)
-        public void onQuit(PlayerQuitEvent event) {
-            BukkitTask task = gemLoops.remove(event.getPlayer().getUniqueId());
-            if (task != null) {
-                task.cancel();
-            }
-        }
     }
 }

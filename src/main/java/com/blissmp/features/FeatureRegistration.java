@@ -1,6 +1,12 @@
 package com.blissmp.features;
 
 import com.blissmp.BlissMP;
+import com.blissmp.features.vows.PinityVowFeature;
+import com.blissmp.features.server.GemSkyFeature;
+import com.blissmp.features.server.MaceCapFeature;
+import com.blissmp.features.server.ServerUtilityFeature;
+import com.blissmp.features.server.SpawnFeature;
+import com.blissmp.features.debug.PrismaticBarFeature;
 import com.blissmp.features.debug.MythicsDebugFeature;
 import com.blissmp.features.debug.ShakeDebugFeature;
 import com.blissmp.features.events.HonouredOneFeature;
@@ -63,12 +69,16 @@ public final class FeatureRegistration {
         features.add(new EnergyBottleFeature());    // energy-bottle.sk
         features.add(new RecipesFeature());         // Recipes.sk
         features.add(new NoDupeFeature());          // nodupe.sk
+        features.add(new MaceCapFeature());        // updated/Server Stuff/Macecap.sk
+        features.add(new ServerUtilityFeature());  // updated/Server Stuff/Join.sk + broadcast.sk
+        features.add(new SpawnFeature());          // updated/Server Stuff/Spawn.sk
         features.add(new ActionBarsFeature());      // actionbars.sk
         features.add(new BlissCoreFeature());       // bliss.sk
         features.add(new AstraDaggerSystem());      // Gems/astra.sk (dagger subsystem)
         features.add(new AstraFeature());           // Gems/astra.sk
         features.add(new PrismaticFeature());      // Mythical/prismatic.sk
         features.add(new FireBindingVowFeature());  // Mythical/Fire_BindingVow.sk
+        features.add(new PinityVowFeature());       // updated/Binding Vows/-pinityvow.sk
         features.add(new StrengthFeature());         // Gems/strength.sk
         features.add(new GoldGemFeature());          // Gems/gold.sk
         features.add(new LostSoulsFeature());        // Dev/lost_souls.sk
@@ -88,6 +98,7 @@ public final class FeatureRegistration {
         features.add(new GemInfoFeature());         // Gems/geminfo.sk
         features.add(new ShaderDebugFeature());     // Debug/shader.sk
         features.add(new MythicsDebugFeature());    // Debug/mythics.sk
+        features.add(new PrismaticBarFeature());    // updated/Debug/prismaticbar.sk
         features.add(new ProgPortalFeature());     // Events and Lore/progportal.sk
         features.add(new HonouredOneFeature());     // Events and Lore/honoured_one.sk
         features.add(new AdvancementsFeature());    // Events and Lore/advancements.sk
@@ -99,6 +110,7 @@ public final class FeatureRegistration {
         features.add(new LineParticlesFeature());    // Particles/line_particles.sk
         features.add(new BeamsFeature());            // Particles/beams.sk
         features.add(new SkyFeature());              // Dev/sky.sk
+        features.add(new GemSkyFeature());           // updated/gemsky.sk
         features.add(new MenuFeature());             // Dev/menu.sk
         features.add(new BlissConfigFeature());      // Dev/Blissconfig.sk
         features.add(new BlissDevFeature());         // Dev/blissdev.sk

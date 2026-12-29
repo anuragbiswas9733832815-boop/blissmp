@@ -301,15 +301,17 @@ public class LifeGemFeature implements Feature {
     /* Health system                                                       */
     /* ------------------------------------------------------------------ */
 
-    /** LifeNormalMax: 10, 15 with a dragon egg, + {hearts::uuid} in dragon games. */
+    /** LifeNormalMax: 10, 20 with a dragon egg, + {hearts::uuid} in dragon games. */
     static double lifeNormalMax(Player p) {
-        double h = 10;
-        if (p.getInventory().contains(Material.DRAGON_EGG, 1)) h = 15;
-        if (Boolean.TRUE.equals(Vars.get("dragongames::" + p.getUniqueId()))) {
-            Object hearts = Vars.get("hearts::" + p.getUniqueId());
-            if (hearts instanceof Number n) h += n.doubleValue();
-        }
-        return h;
+        boolean hasEgg = p.getInventory().contains(Material.DRAGON_EGG, 1);
+        boolean inDragonGames = Boolean.TRUE.equals(Vars.get("dragongames::" + p.getUniqueId()));
+        Object hearts = inDragonGames ? Vars.get("hearts::" + p.getUniqueId()) : null;
+        return normalMaxHearts(hasEgg, hearts);
+    }
+
+    static double normalMaxHearts(boolean hasEgg, Object dragonGamesHearts) {
+        double base = hasEgg ? 20.0 : 10.0;
+        return dragonGamesHearts instanceof Number n ? base + n.doubleValue() : base;
     }
 
     /** Effective max health in Skript hearts (1 heart = 2.0 Bukkit HP). */

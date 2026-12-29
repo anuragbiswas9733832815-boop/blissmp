@@ -1,6 +1,3 @@
-# BlissMP main configuration
-# Converted from options.sk and per-script settings.
-
 debug: false
 
 # Discord webhook used by the original scripts ({-webhook}).

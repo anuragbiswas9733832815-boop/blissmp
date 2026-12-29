@@ -1537,7 +1537,7 @@ public final class AstraFeature implements Feature {
             } else if (!Boolean.TRUE.equals(
                     Vars.getTemp("-daggercooldown::" + uuid))) {
                 player.playSound(player.getLocation(),
-                        "item.trident.throw", 1f, 1f);
+                        "item.trident.throw", 1f, 2f);
                 Vars.setTemp("-daggercooldown::" + uuid, true);
                 Object amtObj = Vars.getTemp("-daggerAmount::" + uuid);
                 int amount = amtObj instanceof Number n ? n.intValue() : 0;

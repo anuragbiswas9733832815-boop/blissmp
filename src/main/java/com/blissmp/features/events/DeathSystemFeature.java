@@ -584,7 +584,7 @@ public final class DeathSystemFeature implements Feature {
 
             var sound = net.kyori.adventure.sound.Sound.sound(
                     net.kyori.adventure.key.Key.key("entity.wither.spawn"),
-                    net.kyori.adventure.sound.Sound.Source.MASTER, 1f, 1f);
+                    net.kyori.adventure.sound.Sound.Source.MASTER, 3f, 2f);
             for (Player p : loc.getWorld().getPlayers()) {
                 if (p.getLocation().distance(loc) <= 25) {
                     p.playSound(sound, (float) loc.getX(), (float) loc.getY(),

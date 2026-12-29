@@ -8,6 +8,29 @@ softdepend: [Citizens, VexBot, PlayerKits, UltimateAdvancementAPI]
 load: POSTWORLD
 
 commands:
+  gemsky:
+    description: Set a gem-themed skybox.
+    usage: /gemsky <gem|off> [player|all]
+    permission: sky.admin
+  prismaticbar:
+    description: Show or hide the prismatic debug action bar.
+    usage: /prismaticbar [on|off|0-100]
+  spawn:
+    description: Teleport to the configured spawn after a countdown.
+    permission: spawn.spawn
+  setspawn:
+    description: Set the server spawn point.
+    permission: spawn.setspawn
+  s:
+    description: Teleport instantly to spawn.
+    permission: op.spawn
+  eggroll:
+    description: Randomly select a dragon egg holder.
+    permission: op
+  broadcast:
+    description: Broadcast a message to all players.
+    usage: /broadcast <message>
+    permission: op
   astra-dagger:
     aliases: [dagger]
     description: NemAstra Phantom Daggers ability.
@@ -365,4 +388,14 @@ permissions:
     default: op
   blisswave.admin:
     description: Manage Bliss Wave boss events (/blisswave).
+    default: op
+
+  spawn.spawn:
+    description: Use the spawn command.
+    default: op
+  spawn.setspawn:
+    description: Set the spawn location.
+    default: op
+  op.spawn:
+    description: Teleport instantly to spawn.
     default: op

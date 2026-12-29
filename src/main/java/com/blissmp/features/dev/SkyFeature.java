@@ -2,6 +2,7 @@ package com.blissmp.features.dev;
 
 import com.blissmp.BlissMP;
 import com.blissmp.Feature;
+import com.blissmp.features.server.GemSkyFeature;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Text;
@@ -181,6 +182,8 @@ public final class SkyFeature implements Feature {
     }
 
     public void giveSky(Player p, int sky, int variant) {
+        GemSkyFeature.removeGemSky(p.getUniqueId());
+        Vars.delete("gemskyon::" + p.getUniqueId());
         killSky(p);
         UUID u = p.getUniqueId();
         long col = 16776960L + 255 - variant; // 0xFFFFFF - variant

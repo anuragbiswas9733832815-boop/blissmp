@@ -1,0 +1,41 @@
+# Updated Skript port status
+
+Reference: `updated/` at main commit `d737e07` (see git history for full SHA).
+This is a work in progress, not a complete or tested port. The older Java
+features remain active unless explicitly changed below.
+
+## Ported in this stage
+
+- `Gems/life.sk`: dragon egg increases Life's normal base to 20 hearts.
+- `Gems/astra.sk`: dagger throw sound pitch is 2.
+- `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
+- `System/nodupe.sk`: one global five-second sweep, only while multiple gems
+  are disabled; no unconditional inventory deletion on join.
+- `Server Stuff/Macecap.sk`: direct player mace hits are capped and lethal
+  base damage is reduced or cancelled per the Skript.
+- `Server Stuff/Join.sk` and `broadcast.sk`: egg-holder glow, `/eggroll`,
+  and `/broadcast` (the source's hard-coded join teleport is not ported).
+- `Server Stuff/Spawn.sk`: stored spawn, respawn location, and `/spawn`,
+  `/setspawn`, and `/s` commands.
+- `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
+- `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the
+  corresponding MythicHUD font resource pack).
+- `Binding Vows/-pinityvow.sk`: Pinity damage/effect behavior, with admin
+  assignment via `/blissdev bindingvow custom pinity [player]`.
+
+## Still to port and validate
+
+- The remaining Binding Vows core, link/track/trade vows, and seven gem vow ability scripts.
+- Awakened Gold, Gold rituals, shrines, fragments, and the Gold changes.
+- Prophet/Wisp, remaining server utilities, item ritual, particle and
+  action-bar systems.
+- Updated NemAstra bindings, Fire, Puff, Speed, trading, Auratus, Heretic,
+  Prismatic, Energy Games, progression, advancement, developer and config
+  features, and remaining core/options/item changes.
+- Verify changed or absent scripts, command conflicts, data migration, and
+  compatibility with existing Java features before replacing their behavior.
+- Compile and run automated tests; conduct Paper 1.21.11 integration tests.
+
+The reference scripts include a hard-coded Discord invitation and teleport
+coordinates, and outdated contact/attribution text. Do not silently import them
+without resolving server-specific settings and prior branding changes.

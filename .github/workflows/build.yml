@@ -120,7 +120,7 @@ jobs:
           retention-days: 90
 
       - name: Create/update GitHub Release with obfuscated & non-obfuscated JARs
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
