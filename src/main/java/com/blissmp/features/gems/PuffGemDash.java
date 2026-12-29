@@ -24,6 +24,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /** Updated gem Dash. The legacy vow Dash continues to use its existing engine. */
 final class PuffGemDash {
     private final Map<UUID, BukkitTask> tasks = new HashMap<>();
+    private final PuffGroundEffects groundEffects = new PuffGroundEffects();
 
     void start(Player player, Vector launch) {
         stop(player.getUniqueId());
@@ -75,6 +76,7 @@ final class PuffGemDash {
     }
     void clear() {
         for (UUID id : Set.copyOf(tasks.keySet())) stop(id);
+        groundEffects.clear();
     }
     private static boolean trusted(Player caster, LivingEntity target) {
         return target.equals(caster) || (target instanceof Player player && Bliss.isTrusted(caster, player));
@@ -87,10 +89,11 @@ final class PuffGemDash {
                     Math.cos(a) * 2.5, 0, Math.sin(a) * 2.5, .1);
         }
     }
-    private static void impact(Player caster) {
+    private void impact(Player caster) {
         Location at = caster.getLocation();
         World world = at.getWorld();
         world.playSound(at, Sound.ENTITY_WITHER_BREAK_BLOCK, 1f, 1.3f);
+        groundEffects.show(at);
         world.spawnParticle(Particle.CLOUD, at.clone().add(0, .3, 0), 100, 1.2, .3, 1.2, .15);
         world.spawnParticle(Particle.EXPLOSION, at.clone().add(0, .5, 0), 10, 1, .4, 1, 0);
         for (int i = 0; i < 24; i++) {
