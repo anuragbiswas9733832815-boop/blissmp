@@ -13,7 +13,6 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,18 +39,19 @@ final class EmpRings {
             remove(ring.orb.getUniqueId());
             return;
         }
-        int end = Math.min(ring.columns.size(), ring.cursor + EmpRingRules.COLUMNS_PER_TICK);
-        while (ring.cursor < end) {
-            EmpRingRules.Offset offset = ring.columns.get(ring.cursor++);
-            spawnColumn(ring, offset);
+        int budget = EmpRingRules.COLUMNS_PER_TICK;
+        for (EmpRingRules.Offset offset : ring.updates.takeReady(Bukkit.getCurrentTick(), budget)) {
+            replaceColumn(ring, offset);
+            budget--;
         }
-        // Keep a lightweight liveness check so external orb removal also cleans up.
-        if (ring.cursor == ring.columns.size()) {
-            ring.task.cancel();
-            ring.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-                if (!ring.orb.isValid()) remove(ring.orb.getUniqueId());
-            }, 20L, 20L);
-        }
+        int end = Math.min(ring.columns.size(), ring.cursor + budget);
+        while (ring.cursor < end) replaceColumn(ring, ring.columns.get(ring.cursor++));
+    }
+
+    private void replaceColumn(Ring ring, EmpRingRules.Offset offset) {
+        ItemDisplay previous = ring.tiles.remove(offset);
+        if (previous != null && previous.isValid()) previous.remove();
+        spawnColumn(ring, offset);
     }
 
     private void spawnColumn(Ring ring, EmpRingRules.Offset offset) {
@@ -77,19 +77,29 @@ final class EmpRings {
             entity.setViewRange(4f);
             entity.setPersistent(false);
         });
-        ring.tiles.add(tile);
+        ring.tiles.put(offset, tile);
     }
 
     void remove(UUID orb) {
         Ring ring = rings.remove(orb);
         if (ring == null) return;
         if (ring.task != null) ring.task.cancel();
-        for (ItemDisplay tile : ring.tiles) if (tile.isValid()) tile.remove();
+        for (ItemDisplay tile : ring.tiles.values()) if (tile.isValid()) tile.remove();
+    }
+
+    void blockChanged(Location location) {
+        int now = Bukkit.getCurrentTick();
+        for (Ring ring : rings.values()) {
+            if (!ring.center.getWorld().equals(location.getWorld())) continue;
+            EmpRingRules.Offset offset = new EmpRingRules.Offset(
+                    location.getBlockX() - ring.center.getBlockX(), location.getBlockZ() - ring.center.getBlockZ());
+            ring.updates.mark(offset, now);
+        }
     }
 
     void chunkUnloading(org.bukkit.Chunk chunk) {
         for (Ring ring : List.copyOf(rings.values())) {
-            if (inChunk(ring.center, chunk) || ring.tiles.stream().anyMatch(tile -> inChunk(tile.getLocation(), chunk))) {
+            if (inChunk(ring.center, chunk) || ring.tiles.values().stream().anyMatch(tile -> inChunk(tile.getLocation(), chunk))) {
                 remove(ring.orb.getUniqueId());
             }
         }
@@ -109,7 +119,8 @@ final class EmpRings {
         final Location center;
         final double size;
         final List<EmpRingRules.Offset> columns;
-        final List<ItemDisplay> tiles = new ArrayList<>();
+        final Map<EmpRingRules.Offset, ItemDisplay> tiles = new HashMap<>();
+        final EmpRingUpdates updates;
         int cursor;
         BukkitTask task;
         Ring(ItemDisplay orb, double size) {
@@ -117,6 +128,7 @@ final class EmpRings {
             this.center = orb.getLocation();
             this.size = size;
             this.columns = EmpRingRules.columns(size);
+            this.updates = new EmpRingUpdates(columns);
         }
     }
 }

@@ -445,6 +445,16 @@ public final class SkyFeature implements Feature {
     // ------------------------------------------------------------------
 
     private final class SkyListener implements Listener {
+        @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+        public void onEmpBlockPlace(org.bukkit.event.block.BlockPlaceEvent event) {
+            if (emps != null) emps.blockChanged(event.getBlockPlaced().getLocation());
+        }
+
+        @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+        public void onEmpBlockBreak(org.bukkit.event.block.BlockBreakEvent event) {
+            if (emps != null) emps.blockChanged(event.getBlock().getLocation());
+        }
+
         @EventHandler(ignoreCancelled = true)
         public void onChunkUnload(org.bukkit.event.world.ChunkUnloadEvent event) {
             if (emps != null) emps.chunkUnloading(event.getChunk());

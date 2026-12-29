@@ -71,8 +71,10 @@ features remain active unless explicitly changed below.
   updated model, color encoding and reach, but is limited to four concurrent
   rings of at most 192 tiles each, built eight columns per tick in loaded chunks.
   Rings are nonpersistent and removed on clear, orb removal, chunk unload or
-  feature disable; they do not rebuild on reload or block changes, and cliff-side
-  shells are omitted. Larger rings are sampled and can appear sparse. The orb
+  feature disable; they do not rebuild on reload. Player block place and break
+  events queue next-tick updates for sampled columns, coalesced and limited to the
+  same eight-column-per-tick budget. Other terrain changes are not detected, and
+  cliff-side shells are omitted. Larger rings are sampled and can appear sparse. The orb
   and ring models need the source resource pack; live visual, performance and
   chunk-lifecycle testing are outstanding.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.

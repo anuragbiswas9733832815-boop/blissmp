@@ -99,6 +99,8 @@ final class EmpDisplays {
         return count;
     }
 
+    void blockChanged(Location location) { rings.blockChanged(location); }
+
     void chunkUnloading(org.bukkit.Chunk chunk) {
         rings.chunkUnloading(chunk);
         for (ItemDisplay display : Set.copyOf(clearing.values())) {
