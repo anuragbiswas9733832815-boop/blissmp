@@ -20,8 +20,13 @@ features remain active unless explicitly changed below.
   enabled. The gem jump now starts its five-second cooldown on landing, disconnect,
   death, world change or after 40 trail ticks; a separate jump-event arm is still
   not used, and existing concurrent cooldowns are not shortened. Other Dash and
-  double-jump rewrites remain incomplete; live-server testing and flight-plugin
-  compatibility (especially changes to flight while armed) are needed.
+  double-jump rewrites remain incomplete. Gem Dash now checks airborne targets
+  each tick and impacts on landing or after eight grounded ticks; its updated
+  visuals are simplified (no ground-distortion displays), and damage uses Bukkit's
+  cancellable armor-aware pipeline rather than the source's bypass helper. Only
+  targets actually damaged by the impact are pulled; the separate vow Dash uses
+  its previous engine. Live-server and flight-plugin compatibility testing
+  (especially changes to flight while armed) are needed.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join.

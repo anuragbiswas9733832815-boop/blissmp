@@ -1,0 +1,112 @@
+package com.blissmp.features.gems;
+
+import com.blissmp.BlissMP;
+import com.blissmp.utils.Bliss;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+/** Updated gem Dash. The legacy vow Dash continues to use its existing engine. */
+final class PuffGemDash {
+    private final Map<UUID, BukkitTask> tasks = new HashMap<>();
+
+    void start(Player player, Vector launch) {
+        stop(player.getUniqueId());
+        World world = player.getWorld();
+        Set<UUID> hit = new HashSet<>();
+        Vector dir = Bliss.safeUnit(launch, new Vector(0, 0, 1));
+        Vector side = Math.abs(dir.getY()) > .95 ? new Vector(1, 0, 0)
+                : Bliss.safeUnit(dir.clone().getCrossProduct(new Vector(0, 1, 0)), new Vector(1, 0, 0));
+        Vector up = Bliss.safeUnit(side.clone().getCrossProduct(dir), new Vector(0, 1, 0));
+        int[] tick = {0};
+        boolean[] airborne = {false};
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(), () -> {
+            tick[0]++;
+            if (!player.isOnline() || player.isDead() || player.getWorld() != world || tick[0] > 100) {
+                stop(player.getUniqueId());
+                return;
+            }
+            if (tick[0] == 1) {
+                for (int i = 1; i <= 10; i++) {
+                    double angle = Math.toRadians(55 + i * 180);
+                    Vector offset = side.clone().multiply(Math.cos(angle) * 2.6).add(up.clone().multiply(Math.sin(angle) * 2.6));
+                    world.spawnParticle(Particle.DUST, player.getLocation().add(0, 1, 0).add(offset), 2, .1, .1, .1, 0,
+                            new Particle.DustOptions(Color.WHITE, 2));
+                }
+            }
+            boolean grounded = Bliss.isOnGround(player);
+            if (!grounded) {
+                airborne[0] = true;
+                world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, .5, 0), 3, .1, .8, .1, 0);
+                world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, 1.8, 0), 2, .1, .6, .1, 0);
+                if (tick[0] % 5 == 0) swirl(player.getLocation());
+                if (tick[0] % 3 == 0) world.spawnParticle(Particle.SNOWFLAKE, player.getLocation().add(0, 1, 0), 2, .5, 1, .5, 0);
+                for (Entity entity : player.getNearbyEntities(2.5, 2.5, 2.5)) {
+                    if (entity instanceof LivingEntity target && !trusted(player, target) && hit.add(target.getUniqueId())) {
+                        target.damage(2, player);
+                    }
+                }
+            } else if (PuffGemDashRules.impact(airborne[0], tick[0])) {
+                stop(player.getUniqueId());
+                impact(player);
+            }
+        }, 1L, 1L);
+        tasks.put(player.getUniqueId(), task);
+    }
+
+    void stop(UUID id) {
+        BukkitTask task = tasks.remove(id);
+        if (task != null) task.cancel();
+    }
+    void clear() {
+        for (UUID id : Set.copyOf(tasks.keySet())) stop(id);
+    }
+    private static boolean trusted(Player caster, LivingEntity target) {
+        return target.equals(caster) || (target instanceof Player player && Bliss.isTrusted(caster, player));
+    }
+    private static void swirl(Location at) {
+        World world = at.getWorld();
+        for (int i = 0; i < 48; i++) {
+            double a = 2 * Math.PI * i / 48;
+            world.spawnParticle(Particle.CLOUD, at.clone().add(Math.cos(a) * .1, -.6, Math.sin(a) * .1), 0,
+                    Math.cos(a) * 2.5, 0, Math.sin(a) * 2.5, .1);
+        }
+    }
+    private static void impact(Player caster) {
+        Location at = caster.getLocation();
+        World world = at.getWorld();
+        world.playSound(at, Sound.ENTITY_WITHER_BREAK_BLOCK, 1f, 1.3f);
+        world.spawnParticle(Particle.CLOUD, at.clone().add(0, .3, 0), 100, 1.2, .3, 1.2, .15);
+        world.spawnParticle(Particle.EXPLOSION, at.clone().add(0, .5, 0), 10, 1, .4, 1, 0);
+        for (int i = 0; i < 24; i++) {
+            double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
+            double radius = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * 2.5;
+            world.spawnParticle(Particle.DUST, at.clone().add(Math.cos(a) * radius, 0, Math.sin(a) * radius), 1,
+                    0, .1, 0, .08, new Particle.DustOptions(Color.WHITE, 2));
+        }
+        for (Entity entity : caster.getNearbyEntities(2.5, 2.5, 2.5)) {
+            if (!(entity instanceof LivingEntity target) || trusted(caster, target)) continue;
+            double before = target.getHealth() + target.getAbsorptionAmount();
+            target.damage(ThreadLocalRandom.current().nextDouble(4, 6), caster);
+            if (!target.isValid() || target.getHealth() + target.getAbsorptionAmount() >= before) continue;
+            Vector toward = caster.getLocation().toVector().subtract(target.getLocation().toVector());
+            if (toward.lengthSquared() > 1e-6) toward.normalize();
+            target.setVelocity(target.getVelocity().add(toward).add(new Vector(0, .4, 0)));
+        }
+    }
+}

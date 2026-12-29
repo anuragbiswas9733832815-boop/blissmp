@@ -60,6 +60,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class PuffFeature implements Feature {
 
     private Listener listener;
+    private final PuffGemDash gemDash = new PuffGemDash();
 
     @Override
     public String name() {
@@ -119,6 +120,7 @@ public final class PuffFeature implements Feature {
     @Override
     public void disable() {
         com.blissmp.features.BlissCoreFeature.registerDoubleJumpFix(null);
+        gemDash.clear();
         for (BukkitTask t : ACTIVE_WAVE_TASKS) {
             if (!t.isCancelled()) {
                 t.cancel();
@@ -693,10 +695,12 @@ public final class PuffFeature implements Feature {
                 return;
             }
             event.setCancelled(true);
-            startDashAbility(player);
+            startDashAbility(player, true);
         }
 
-        private void startDashAbility(Player player) {
+        private void startDashAbility(Player player) { startDashAbility(player, false); }
+
+        private void startDashAbility(Player player, boolean gem) {
             Vector vector = player.getEyeLocation().getDirection()
                     .multiply(1.8);
             Location blockAt = player.getLocation();
@@ -722,6 +726,10 @@ public final class PuffFeature implements Feature {
                     "entity.happy_ghast.ridingambient", 1.0f, 1.0f);
             send(player, "<#EFEFEF>🔮 <##B8FFFB>You have activated "
                     + "&f⏫<##EFEFEF>Dash <##B8FFFB>skill");
+            if (gem) {
+                gemDash.start(player, vector);
+                return;
+            }
             UUID uuid = player.getUniqueId();
             Vars.set("dashattack::" + uuid, true);
             Vars.delete("dashairborne::" + uuid);
@@ -1203,18 +1211,21 @@ public final class PuffFeature implements Feature {
 
         @EventHandler
         public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+            gemDash.stop(event.getPlayer().getUniqueId());
             finishGemJump(event.getPlayer());
             resetDoubleJumpFlight(event.getPlayer());
         }
 
         @EventHandler
         public void onJumpDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
+            gemDash.stop(event.getEntity().getUniqueId());
             finishGemJump(event.getEntity());
             resetDoubleJumpFlight(event.getEntity());
         }
 
         @EventHandler
         public void onJumpWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+            gemDash.stop(event.getPlayer().getUniqueId());
             finishGemJump(event.getPlayer());
             resetDoubleJumpFlight(event.getPlayer());
         }
