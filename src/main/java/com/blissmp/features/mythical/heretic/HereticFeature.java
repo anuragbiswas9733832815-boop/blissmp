@@ -9,6 +9,7 @@ import com.blissmp.utils.Bliss;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.FireworkEffect;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -61,8 +62,8 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * Conversion of {@code Mythical/heretic.sk} — the Heretic Mythic Gem:
  * <ul>
- *   <li>2-charge Blood Saw left-click projectile with 4 bounces, spinning
- *       {@link ItemDisplay} (CMD 22), mist aura, and 0.28s double-click
+ *   <li>2-charge Blood Saw left-click projectile with 3 bounces, spinning
+ *       {@link ItemDisplay} (CMD 12347), mist aura, and 0.18s double-click
  *       charged Blood Saw that triggers a Blood Fountain on bounce/hit;</li>
  *   <li>Blood Fountain (300-tick arena with core vortex, viewer-facing
  *       4-strand soul-flame helix, 6-lobe shockwave rings, inward flames,
@@ -71,7 +72,7 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>Blood Crash &amp; Blood Link right-click chain ({@link HereticBloodLink});</li>
  *   <li>Offhand passives: Enduring Strength (16m Strength I / 8m Strength II),
  *       Bleeding (double damage), Ground Crit (+50% melee damage + 128
- *       crit particles), and Hardening (caps incoming hit damage at 6.5 hearts).</li>
+ *       crit particles), and Hardening (caps hits at 6 or 7 hearts).</li>
  * </ul>
  */
 public final class HereticFeature implements Feature {
@@ -95,7 +96,6 @@ public final class HereticFeature implements Feature {
     private final Map<UUID, BloodSawState> activeSaws = new HashMap<>();
     private final Map<UUID, UUID> lastSawByOwner = new HashMap<>();
     private final Map<UUID, Long> lastSawAtMs = new HashMap<>();
-    private final Set<UUID> fountainArmed = new HashSet<>();
 
     // Blood Fountains (owner uuid -> state)
     private final Map<UUID, FountainState> activeFountains = new HashMap<>();
@@ -150,7 +150,6 @@ public final class HereticFeature implements Feature {
         bleedingFountainRefresh.clear();
         bleedFountainOwner.clear();
         enduringStrengthAmp.clear();
-        fountainArmed.clear();
         fountainDamageLock.clear();
     }
 
@@ -396,7 +395,6 @@ public final class HereticFeature implements Feature {
             Vars.set("HereticSec3." + n, sec3);
             if (min3 <= 0 && sec3 <= 0) {
                 Vars.set("Heretic.cooldown3::" + n, false);
-                fountainArmed.remove(p.getUniqueId());
             }
 
             // Cooldown 4
@@ -540,13 +538,16 @@ public final class HereticFeature implements Feature {
     }
 
     private static ItemDisplay createBloodSawDisplay(Location loc, float scale) {
-        ItemStack item = sawParticleItem();
+        ItemStack item = new ItemStack(Material.COMMAND_BLOCK);
+        ItemMeta meta = item.getItemMeta();
+        Bliss.setCustomModelData(meta, 12347);
+        item.setItemMeta(meta);
         return loc.getWorld().spawn(loc, ItemDisplay.class, d -> {
             d.setPersistent(false);
             d.setItemStack(item);
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             d.setTransformation(new Transformation(
-                    new Vector3f(0, 0, 0),
+                    new Vector3f(0, 0.666f, 0),
                     new Quaternionf(),
                     new Vector3f(scale, scale, scale),
                     new Quaternionf()));
@@ -580,7 +581,7 @@ public final class HereticFeature implements Feature {
         }
         Location eye = p.getEyeLocation();
         Vector dir = HereticBloodLink.unitOrZ(eye.getDirection());
-        Location loc = eye.clone().add(dir.clone().multiply(0.32)).subtract(0, 0.26, 0);
+        Location loc = eye.clone().add(dir.clone().multiply(0.90)).subtract(0, 0.26, 0);
 
         ItemDisplay saw = createBloodSawDisplay(loc, 1.56f);
         UUID sawId = saw.getUniqueId();
@@ -607,14 +608,28 @@ public final class HereticFeature implements Feature {
         }
     }
 
+    private static void applySawDamage(LivingEntity target) {
+        if (target instanceof Player player
+                && (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR)) return;
+        double hearts = Vars.getDouble("HereticSawDamage", 1.0);
+        if (!Double.isFinite(hearts) || hearts <= 0) return;
+        double remaining = target.getHealth() - hearts * 2.0;
+        if (remaining <= 0.5) {
+            target.damage(2000.0);
+        } else {
+            target.setHealth(remaining);
+            target.playHurtAnimation(0);
+            if (target instanceof Player) {
+                target.getWorld().playSound(target.getLocation(), "entity.player.hurt", 1f, 1f);
+            }
+        }
+    }
+
     private static void applyBloodSawKnockback(LivingEntity target,
                                                Vector dir, int bounce) {
         Vector facing = HereticBloodLink.unitOrZ(dir);
-        double strength = Math.min(2.50, 1.20 + bounce * 0.35);
-        target.setVelocity(new Vector(
-                facing.getX() * strength,
-                facing.getY() * strength + 0.12,
-                facing.getZ() * strength));
+        double strength = Math.min(1.96, 1.00 + bounce * 0.24);
+        target.setVelocity(target.getVelocity().add(facing.multiply(strength)));
     }
 
     private void updateBloodSaw(UUID sawId) {
@@ -705,14 +720,15 @@ public final class HereticFeature implements Feature {
                     }
                 }
                 st.bounces++;
-                st.speed = Math.min(1.48, st.speed + 0.005);
+                st.speed = Math.min(1.05, st.speed + 0.03);
                 spinBloodSawDisplay(st.entity, yawOf(st.dir), pitchOf(st.dir), st.spin);
                 st.loc.add(st.dir.clone().multiply(0.10));
-                if (st.charged && fountainArmed.contains(st.ownerId)) {
+                if (st.charged && !isCooldown3(owner)) {
                     if (startFountain(owner, st.loc, false)) {
+                        setCooldown3(owner, true, 0, 45);
+                        ActionBarsFeature.cooldownReset(owner, 45);
                         burstBloodSawImpact(st.loc);
                         fountainTriggered = true;
-                        fountainArmed.remove(st.ownerId);
                         break;
                     }
                 }
@@ -745,17 +761,18 @@ public final class HereticFeature implements Feature {
             if (le instanceof Player tp && !hereticCanAffect(owner, tp)) {
                 continue;
             }
+            applyBloodSawKnockback(le, st.dir, st.bounces);
             Integer prevBounce = st.hitBounceByTarget.get(le.getUniqueId());
             if (prevBounce == null || prevBounce != st.bounces) {
                 st.hitBounceByTarget.put(le.getUniqueId(), st.bounces);
-                le.damage(18.0, owner); // Skript "damage loop-entity by 9" = 9 hearts = 18 HP
-                applyBloodSawKnockback(le, st.dir, st.bounces);
-                if (st.charged && fountainArmed.contains(st.ownerId)) {
+                applySawDamage(le);
+                if (st.charged && !isCooldown3(owner)) {
                     Location impactPoint = le.getLocation();
                     if (startFountain(owner, impactPoint, false)) {
+                        setCooldown3(owner, true, 0, 45);
+                        ActionBarsFeature.cooldownReset(owner, 45);
                         burstBloodSawImpact(impactPoint);
                         fountainTriggered = true;
-                        fountainArmed.remove(st.ownerId);
                         break;
                     }
                 }
@@ -767,7 +784,7 @@ public final class HereticFeature implements Feature {
             return;
         }
 
-        st.spin = (st.spin + 150f) % 360f;
+        st.spin = (st.spin + 216f) % 360f;
         st.life--;
         w.playSound(st.entity.getLocation(), "bliss.bloodsaw", 0.1f, 1.0f);
         st.entity.teleport(st.loc);
@@ -923,8 +940,8 @@ public final class HereticFeature implements Feature {
         Location ground = snapGround ? finalImpact.clone() : hereticGround(finalImpact);
 
         if (snapGround) {
-            setCooldown3(owner, true, 0, 25);
-            ActionBarsFeature.cooldownReset(owner, 25);
+            setCooldown3(owner, true, 0, 45);
+            ActionBarsFeature.cooldownReset(owner, 45);
         }
 
         ArmorStand stand = finalImpact.getWorld().spawn(finalImpact, ArmorStand.class, as -> {
@@ -1465,7 +1482,7 @@ public final class HereticFeature implements Feature {
             BloodSawState prevSaw = prevSawId != null ? activeSaws.get(prevSawId) : null;
             boolean pair = false;
             if (!fountainActive && prevSaw != null && prevAt != null
-                    && (System.currentTimeMillis() - prevAt) <= 280L
+                    && (System.currentTimeMillis() - prevAt) <= 180L
                     && prevSaw.entity != null && !prevSaw.entity.isDead()) {
                 pair = true;
             }
@@ -1489,19 +1506,11 @@ public final class HereticFeature implements Feature {
 
             if (pair && !fountainActive) {
                 prevSaw.charged = true;
-                fountainArmed.add(id);
-                setCooldown3(player, true, 0, 25);
-                ActionBarsFeature.cooldownReset(player, 25);
                 clearLastBloodSaw(player);
                 return;
             }
 
             launchBloodSaw(player);
-            if (charges <= 0 && !pair && !isCooldown3(player)) {
-                setCooldown3(player, true, 0, 6);
-                ActionBarsFeature.cooldownReset(player, 6);
-                fountainArmed.remove(id);
-            }
         }
 
         @EventHandler
@@ -1581,17 +1590,11 @@ public final class HereticFeature implements Feature {
             if (!Bliss.mythicIsGem(victim.getInventory().getItemInOffHand(), "heretic")) {
                 return;
             }
-            double dmg = event.getFinalDamage();
-            double cap = 13.0; // 6.5 hearts * 2 HP
-            if (dmg <= cap) {
-                return;
-            }
-            // Scale base damage linearly so finalDamage == cap while preserving
-            // knockback, hurt iframes, absorption, Totem of Undying, and killer credit.
-            double base = event.getDamage();
-            if (base > 0.0) {
-                event.setDamage(base * (cap / dmg));
-            }
+            double damage = event.getDamage();
+            if (damage <= 0) return;
+            int roll = ThreadLocalRandom.current().nextInt(1, 101);
+            double cap = HereticCombat.hardeningCap(roll);
+            if (damage > cap) event.setDamage(cap);
         }
 
         @EventHandler
@@ -1655,10 +1658,10 @@ public final class HereticFeature implements Feature {
         final Vector dir;
         final Vector originalDir;
         Location loc;
-        int life = 120;
+        int life = 300;
         int bounces = 0;
-        double speed = 1.25;
-        int maxBounces = 4;
+        double speed = 0.90;
+        int maxBounces = 3;
         float spin = 0f;
         boolean charged = false;
         final Map<UUID, Integer> hitBounceByTarget = new HashMap<>();

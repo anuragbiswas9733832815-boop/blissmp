@@ -41,6 +41,10 @@ features remain active unless explicitly changed below.
 - `Mythical/heretic.sk`: updated bleeding multiplier, grounded critical multiplier
   and particles, bleeding visuals, and Enduring Strength equip behavior. Other
   Heretic ability rewrites remain; validate combat on a live server.
+- Heretic Blood Saw now uses the updated projectile model, damage, speed, lifetime,
+  ricochet limit, pairing window and Fountain cooldown; Hardening uses the updated
+  60/40 damage cap. Existing collision safeguards and some visual effects remain
+  different from the updated script and require further work.
 
 ## Still to port and validate
 
