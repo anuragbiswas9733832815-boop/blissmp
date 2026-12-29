@@ -196,6 +196,8 @@ public class WealthGemFeature implements Feature {
         AMP_ACTIVE.clear();
         AMP_WATCH_PLAYERS.clear();
         AMP_WATCH_DROPS.clear();
+        ITEMLOCK_BARS.forEach((id, bar) -> { Player p = Bukkit.getPlayer(id); if (p != null) bar.removeViewer(p); });
+        UNFORTUNATE_BARS.forEach((id, bar) -> { Player p = Bukkit.getPlayer(id); if (p != null) bar.removeViewer(p); });
         ITEMLOCK_BARS.clear();
         UNFORTUNATE_BARS.clear();
     }
@@ -415,40 +417,7 @@ public class WealthGemFeature implements Feature {
             if (!(e.getEntity() instanceof Player victim)) return;
 
             setUnfortunateCooldown(attacker, held);
-            UUID victimId = victim.getUniqueId();
-            UNFORTUNATE.add(victimId);
-            LineParticlesFeature.wealthLine(attacker, victim);
-
-            if (victim.isInvisible()) {
-                attacker.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have used &f🍀<##0EC912>Unfortunate <##B8FFFB>on &e&k???"));
-            } else {
-                attacker.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have used &f🍀<##0EC912>Unfortunate <##B8FFFB>on &e" + victim.getName()));
-            }
-            if (attacker.isInvisible()) {
-                victim.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have been affected with &f🍀<##0EC912>Unfortunate <##B8FFFB>by &e&k???"));
-            } else {
-                victim.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have been affected with &f🍀<##0EC912>Unfortunate <##B8FFFB>by &e" + attacker.getName()));
-            }
-
-            BossBar bar = BossBar.bossBar(Text.mm("&fUnfortunate"), 1f,
-                    BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
-            UNFORTUNATE_BARS.put(victimId, bar);
-            bar.addViewer(victim);
-            new org.bukkit.scheduler.BukkitRunnable() {
-                int i = 0;
-
-                @Override
-                public void run() {
-                    i++;
-                    bar.progress(Math.max(0f, (160 - i) / 160f));
-                    if (i >= 160) {
-                        cancel();
-                        bar.removeViewer(victim);
-                        UNFORTUNATE_BARS.remove(victimId);
-                        UNFORTUNATE.remove(victimId);
-                    }
-                }
-            }.runTaskTimer(plugin, 5L, 5L);
+            applyUnfortunate(attacker, victim);
         }
 
         /* --- Rich Rush death drops --- */
@@ -595,39 +564,8 @@ public class WealthGemFeature implements Feature {
             Vars.setTemp("-WealthAmpTick::" + p.getUniqueId(), Bukkit.getCurrentTick());
             if (!Bliss.canUsePower(COOL_RICHRUSH + p.getUniqueId())) return;
 
-            org.bukkit.entity.Entity target = e.getRightClicked();
-            String targetName = target.customName() != null
-                    ? Text.plain(target.customName()) : "";
-            if (targetName.isEmpty()) targetName = target.getType().name();
-            p.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have used <##0EC912>Amplification <##B8FFFB>on <##0EC912>" + targetName));
-
-            org.bukkit.Location loc = target.getLocation();
             setRichRushCooldown(p, held);
-
-            java.time.Instant expires = java.time.Instant.now().plusSeconds(60);
-            Vars.setTemp("wealthAmp::playerExpires::" + p.getUniqueId(), expires);
-            Vars.setTemp("wealthAmp::active::" + p.getUniqueId(), true);
-            wealthAmpTrack(p);
-            Vars.setTemp("wealthAmp::playerSession::" + p.getUniqueId(), ampSession);
-            wealthAmpStore(p);
-            com.blissmp.features.events.AdvancementsFeature.addProgress(p, "bliss/wealth", 1);
-
-            UUID pUUID = p.getUniqueId();
-            wealthCircleRamp(1, loc, false, () -> {
-                for (Player other : loc.getWorld().getNearbyPlayers(loc, 2.5)) {
-                    if (other.getUniqueId().equals(pUUID)) continue;
-                    if (!Bliss.isTrusted(p, other)) continue;
-                    other.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have been affected with <##0EC912>Amplification <##B8FFFB>by <##0EC912>" + p.getName()));
-                    com.blissmp.features.events.AdvancementsFeature.addProgress(other, "bliss/wealth", 1);
-                    Vars.setTemp("wealthAmp::playerExpires::" + other.getUniqueId(), expires);
-                    Vars.setTemp("wealthAmp::active::" + other.getUniqueId(), true);
-                    wealthAmpTrack(other);
-                    Vars.setTemp("wealthAmp::playerSession::" + other.getUniqueId(), ampSession);
-                    wealthAmpStore(other);
-                    wealthAmpEnchantInventory(other, false);
-                }
-                wealthAmpEnchantInventory(p, true);
-            });
+            activateAmplification(p, e.getRightClicked());
         }
 
         /* --- furnace / blast furnace extract: double Netherite Scrap with Wealth gem in offhand --- */
@@ -857,6 +795,108 @@ public class WealthGemFeature implements Feature {
         Bliss.blissSetCooldown(key, v, p);
     }
 
+    /** Uses the source's energy-10 amplification cooldown, shared with Rich Rush. */
+    public static void castVowAmplify(Player player) {
+        org.bukkit.entity.Entity target = player.getTargetEntity(5);
+        if (target == null) {
+            player.sendMessage(Text.mm("<##0EC912>🔮 &cLook at a target to use Amplification."));
+            return;
+        }
+        String key = COOL_RICHRUSH + player.getUniqueId();
+        if (!Bliss.canUsePower(key)) {
+            player.sendMessage(Text.mm("<##0EC912>🔮 &cAmplification is on cooldown for " + Bliss.getActionBarCooldown(key)));
+            return;
+        }
+        Bliss.blissSetCooldown(key, WealthVowRules.AMPLIFICATION_COOLDOWN_MS, player);
+        activateAmplification(player, target);
+    }
+
+    private static void activateAmplification(Player p, org.bukkit.entity.Entity target) {
+        String targetName = target.customName() != null
+                ? Text.plain(target.customName()) : "";
+        if (targetName.isEmpty()) targetName = target.getType().name();
+        p.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have used <##0EC912>Amplification <##B8FFFB>on <##0EC912>" + targetName));
+
+        org.bukkit.Location loc = target.getLocation();
+
+        java.time.Instant expires = java.time.Instant.now().plusSeconds(60);
+        Vars.setTemp("wealthAmp::playerExpires::" + p.getUniqueId(), expires);
+        Vars.setTemp("wealthAmp::active::" + p.getUniqueId(), true);
+        wealthAmpTrack(p);
+        Vars.setTemp("wealthAmp::playerSession::" + p.getUniqueId(), ampSession);
+        wealthAmpStore(p);
+        com.blissmp.features.events.AdvancementsFeature.addProgress(p, "bliss/wealth", 1);
+
+        UUID pUUID = p.getUniqueId();
+        wealthCircleRamp(1, loc, false, () -> {
+            for (Player other : loc.getWorld().getNearbyPlayers(loc, 2.5)) {
+                if (other.getUniqueId().equals(pUUID)) continue;
+                if (!Bliss.isTrusted(p, other)) continue;
+                other.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have been affected with <##0EC912>Amplification <##B8FFFB>by <##0EC912>" + p.getName()));
+                com.blissmp.features.events.AdvancementsFeature.addProgress(other, "bliss/wealth", 1);
+                Vars.setTemp("wealthAmp::playerExpires::" + other.getUniqueId(), expires);
+                Vars.setTemp("wealthAmp::active::" + other.getUniqueId(), true);
+                wealthAmpTrack(other);
+                Vars.setTemp("wealthAmp::playerSession::" + other.getUniqueId(), ampSession);
+                wealthAmpStore(other);
+                wealthAmpEnchantInventory(other, false);
+            }
+            wealthAmpEnchantInventory(p, true);
+        });
+    }
+
+    public static void castVowUnfortunate(Player attacker, org.bukkit.entity.Entity target) {
+        if (!(target instanceof Player victim) || victim.equals(attacker)) {
+            attacker.sendMessage(Text.mm("<##0EC912>🔮 &cLook at another player or bind Unfortunate to a hit."));
+            return;
+        }
+        String key = COOL_UNFORTUNATE + attacker.getUniqueId();
+        if (!Bliss.canUsePower(key)) {
+            attacker.sendMessage(Text.mm("<##0EC912>🔮 &cUnfortunate is on cooldown for " + Bliss.getActionBarCooldown(key)));
+            return;
+        }
+        Bliss.blissSetCooldown(key, WealthVowRules.UNFORTUNATE_COOLDOWN_MS, attacker);
+        applyUnfortunate(attacker, victim);
+    }
+
+    private static void applyUnfortunate(Player attacker, Player victim) {
+        UUID victimId = victim.getUniqueId();
+        UNFORTUNATE.add(victimId);
+        LineParticlesFeature.wealthLine(attacker, victim);
+
+        if (victim.isInvisible()) {
+            attacker.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have used &f🍀<##0EC912>Unfortunate <##B8FFFB>on &e&k???"));
+        } else {
+            attacker.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have used &f🍀<##0EC912>Unfortunate <##B8FFFB>on &e" + victim.getName()));
+        }
+        if (attacker.isInvisible()) {
+            victim.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have been affected with &f🍀<##0EC912>Unfortunate <##B8FFFB>by &e&k???"));
+        } else {
+            victim.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have been affected with &f🍀<##0EC912>Unfortunate <##B8FFFB>by &e" + attacker.getName()));
+        }
+
+        BossBar bar = BossBar.bossBar(Text.mm("&fUnfortunate"), 1f,
+                BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
+        BossBar previous = UNFORTUNATE_BARS.put(victimId, bar);
+        if (previous != null) previous.removeViewer(victim);
+        bar.addViewer(victim);
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int i = 0;
+
+            @Override
+            public void run() {
+                if (UNFORTUNATE_BARS.get(victimId) != bar) { cancel(); return; }
+                i++;
+                bar.progress(Math.max(0f, (160 - i) / 160f));
+                if (i >= WealthVowRules.UNFORTUNATE_DURATION_TICKS / 5) {
+                    cancel();
+                    bar.removeViewer(victim);
+                    if (UNFORTUNATE_BARS.remove(victimId, bar)) UNFORTUNATE.remove(victimId);
+                }
+            }
+        }.runTaskTimer(plugin, 5L, 5L);
+    }
+
     /** Vow uses an energy-10 Wealth gem and the normal Wealth Rush state. */
     public static void castVowRichRush(Player p) {
         String key = COOL_RICHRUSH + p.getUniqueId();
@@ -866,7 +906,7 @@ public class WealthGemFeature implements Feature {
             return;
         }
         activateRichRush(p);
-        Bliss.blissSetCooldown(key, 600_000L, p);
+        Bliss.blissSetCooldown(key, WealthVowRules.RICH_RUSH_COOLDOWN_MS, p);
     }
 
     private static void activateRichRush(Player p) {
@@ -899,6 +939,20 @@ public class WealthGemFeature implements Feature {
     /** Item Lock: freeze nearby players' held items 30s with a countdown bar. */
     static void itemLock(Player p, ItemStack held) {
         setUnfortunateCooldown(p, held);
+        activateItemLock(p);
+    }
+
+    public static void castVowItemLock(Player p) {
+        String key = COOL_UNFORTUNATE + p.getUniqueId();
+        if (!Bliss.canUsePower(key)) {
+            p.sendMessage(Text.mm("<##0EC912>🔮 &cItem Lock is on cooldown for " + Bliss.getActionBarCooldown(key)));
+            return;
+        }
+        Bliss.blissSetCooldown(key, WealthVowRules.UNFORTUNATE_COOLDOWN_MS, p);
+        activateItemLock(p);
+    }
+
+    private static void activateItemLock(Player p) {
         p.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have used &f🍀<##0EC912>Item Lock"));
         org.bukkit.Location loc = p.getLocation();
         double num = 1;
@@ -909,7 +963,7 @@ public class WealthGemFeature implements Feature {
                 Material om = otherHeld.getType();
                 if (om.isAir() || !om.isItem()
                         || om == Material.PRISMARINE_SHARD || om == Material.AMETHYST_SHARD) continue;
-                Bliss.setItemCooldown(other, om, 30 * 20);
+                Bliss.setItemCooldown(other, om, WealthVowRules.ITEM_LOCK_DURATION_TICKS);
                 if (!p.isInvisible()) {
                     other.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>Your held item has been locked for <##0EC912>30 seconds <##B8FFFB>by <##0EC912>" + p.getName()));
                 } else {
@@ -918,19 +972,21 @@ public class WealthGemFeature implements Feature {
                 UUID ouuid = other.getUniqueId();
                 BossBar bar = BossBar.bossBar(Text.mm("&fItem Lock"), 1f,
                         BossBar.Color.GREEN, BossBar.Overlay.PROGRESS);
-                ITEMLOCK_BARS.put(ouuid, bar);
+                BossBar previous = ITEMLOCK_BARS.put(ouuid, bar);
+                if (previous != null) previous.removeViewer(other);
                 bar.addViewer(other);
                 new org.bukkit.scheduler.BukkitRunnable() {
                     int i = 0;
 
                     @Override
                     public void run() {
+                        if (ITEMLOCK_BARS.get(ouuid) != bar) { cancel(); return; }
                         i++;
                         bar.progress(Math.max(0f, (120 - i) / 120f));
                         if (i >= 120) {
                             cancel();
                             bar.removeViewer(other);
-                            ITEMLOCK_BARS.remove(ouuid);
+                            ITEMLOCK_BARS.remove(ouuid, bar);
                         }
                     }
                 }.runTaskTimer(plugin, 5L, 5L);

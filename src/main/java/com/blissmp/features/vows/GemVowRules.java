@@ -36,6 +36,6 @@ final class GemVowRules {
     static boolean implemented(String gem, String ability) {
         String g = normalized(gem), a = normalized(ability);
         return (g.equals("speed") && ability(g, a)) || (g.equals("strength") && List.of("bounty", "frailer", "nullify", "chad").contains(a))
-                || (g.equals("wealth") && List.of("pockets", "richrush").contains(a));
+                || (g.equals("wealth") && ability(g, a));
     }
 }

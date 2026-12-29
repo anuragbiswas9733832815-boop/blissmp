@@ -113,6 +113,9 @@ public final class GemVowFeature implements Feature, Listener {
         if (gem.equals("wealth")) {
             switch (ability) {
                 case "pockets" -> WealthGemFeature.openPockets(player);
+                case "itemlock" -> WealthGemFeature.castVowItemLock(player);
+                case "unfortunate" -> WealthGemFeature.castVowUnfortunate(player, target);
+                case "amplify" -> WealthGemFeature.castVowAmplify(player);
                 case "richrush" -> WealthGemFeature.castVowRichRush(player);
                 default -> { return false; }
             }
