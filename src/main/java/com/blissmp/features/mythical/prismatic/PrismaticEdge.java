@@ -6,6 +6,9 @@ import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
@@ -14,6 +17,8 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -22,13 +27,18 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.Map;
 import java.util.UUID;
 
@@ -37,6 +47,21 @@ public final class PrismaticEdge implements Listener {
     private static final String PREFIX = "bcfg::prismaticedge::";
     private static final NamespacedKey REACH = new NamespacedKey("blissmp", "prismatic_edge_reach");
     private final Map<UUID, EdgeState> players = new HashMap<>();
+    private final List<Trail> trails = new ArrayList<>();
+    private BlissMP plugin;
+    private boolean enabled;
+    private static final Color[] COLORS = {
+            Color.fromRGB(241, 1, 3), Color.fromRGB(254, 253, 23),
+            Color.fromRGB(254, 129, 32), Color.fromRGB(254, 4, 180),
+            Color.fromRGB(239, 239, 239), Color.fromRGB(14, 201, 18),
+            Color.fromRGB(160, 31, 255), Color.fromRGB(94, 215, 255)
+    };
+
+    private static final class Trail {
+        final LivingEntity target;
+        int remaining;
+        Trail(LivingEntity target, int remaining) { this.target = target; this.remaining = remaining; }
+    }
 
     private static final class EdgeState {
         double charge;
@@ -46,9 +71,13 @@ public final class PrismaticEdge implements Listener {
         int parryAtTick = -1;
         int lastRightClickTick = -1;
         long parryCooldownUntil;
+        int riposteAtTick = -1;
+        boolean ownDamage;
     }
 
     public void enable(BlissMP plugin) {
+        this.plugin = plugin;
+        this.enabled = true;
         defaultValue("reachEnabled", true);
         defaultValue("reachBase", 3);
         defaultValue("reachStep", .25);
@@ -62,6 +91,11 @@ public final class PrismaticEdge implements Listener {
         defaultValue("parryWeakMult", .5);
         defaultValue("parryCost", 1);
         defaultValue("cdMult", 1);
+        defaultValue("riposteTicks", 40);
+        defaultValue("slashRange", 16);
+        defaultValue("slashDamage", 6);
+        defaultValue("riposteLaunch", 1.6);
+        defaultValue("riposteTrailTicks", 30);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
@@ -86,15 +120,18 @@ public final class PrismaticEdge implements Listener {
     public void onHit(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Player player) || !allowed(player)) return;
         EdgeState st = players.computeIfAbsent(player.getUniqueId(), ignored -> new EdgeState());
+        if (st.ownDamage) return;
         st.charge = PrismaticEdgeMath.charge(st.charge, setting("manaPerHit", 1, 0, 9));
         st.decay = 0;
         Vars.setTemp("-pedge::charge::" + player.getUniqueId(), st.charge);
-        if (!(event.getEntity() instanceof LivingEntity) || Boolean.FALSE.equals(Vars.get(PREFIX + "reachEnabled"))) return;
-        int now = Bukkit.getCurrentTick();
-        int window = (int) setting("comboWindow", 40, 0, 1200);
-        st.combo = st.combo == 0 ? 1 : PrismaticEdgeMath.nextCombo(st.combo, now - st.lastHitTick, window);
-        st.lastHitTick = now;
-        applyReach(player, st.combo);
+        if (event.getEntity() instanceof LivingEntity && !Boolean.FALSE.equals(Vars.get(PREFIX + "reachEnabled"))) {
+            int now = Bukkit.getCurrentTick();
+            int window = (int) setting("comboWindow", 40, 0, 1200);
+            st.combo = st.combo == 0 ? 1 : PrismaticEdgeMath.nextCombo(st.combo, now - st.lastHitTick, window);
+            st.lastHitTick = now;
+            applyReach(player, st.combo);
+        }
+        triggerRiposte(player, st);
     }
 
     @EventHandler
@@ -136,6 +173,7 @@ public final class PrismaticEdge implements Listener {
                 event.setCancelled(true);
                 st.charge = PrismaticEdgeMath.charge(st.charge, -setting("parryCost", 1, 0, 9));
                 st.decay = 0;
+                st.riposteAtTick = Bukkit.getCurrentTick();
                 Vars.setTemp("-pedge::charge::" + player.getUniqueId(), st.charge);
                 player.playSound(player.getLocation(), "prismatic:prismaticblade.parry.perfect", 1f, 1f);
                 player.getWorld().spawnParticle(Particle.END_ROD, player.getEyeLocation(), 12, .3, .3, .3, .02);
@@ -147,6 +185,73 @@ public final class PrismaticEdge implements Listener {
             }
             case NONE -> { }
         }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onSwing(PlayerAnimationEvent event) {
+        Player player = event.getPlayer();
+        if (!allowed(player)) return;
+        EdgeState st = players.get(player.getUniqueId());
+        if (st != null) triggerRiposte(player, st);
+    }
+
+    private void triggerRiposte(Player player, EdgeState st) {
+        if (st.riposteAtTick < 0) return;
+        int elapsed = Bukkit.getCurrentTick() - st.riposteAtTick;
+        st.riposteAtTick = -1;
+        int window = (int) setting("riposteTicks", 40, 0, 1200);
+        if (!PrismaticEdgeMath.riposteAvailable(elapsed, window)) return;
+        player.playSound(player.getLocation(), "prismatic:prismaticblade.slash.scraping", 10f, .1f);
+        player.getWorld().spawnParticle(Particle.SWEEP_ATTACK, player.getEyeLocation(), 1, 0, 0, 0, 0);
+        // The Skript applies the hit one tick after the input.
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!enabled || !player.isOnline() || player.isDead() || players.get(player.getUniqueId()) != st) return;
+            riposteHit(player, st);
+        });
+    }
+
+    private void riposteHit(Player player, EdgeState st) {
+        Location origin = player.getLocation();
+        double yaw = Math.toRadians(origin.getYaw());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        double range = setting("slashRange", 16, 0, 32);
+        double damage = setting("slashDamage", 6, 0, 100);
+        double launch = setting("riposteLaunch", 1.6, 0, 10);
+        int trailTicks = (int) setting("riposteTrailTicks", 30, 0, 200);
+        st.ownDamage = true;
+        try {
+            for (Entity entity : player.getNearbyEntities(range, range, range)) {
+                if (!(entity instanceof LivingEntity target) || target == player || target instanceof ArmorStand
+                        || !target.isValid() || target.isDead()) continue;
+                if (target instanceof Player other && (other.getGameMode() == GameMode.CREATIVE
+                        || other.getGameMode() == GameMode.SPECTATOR || Bliss.isTrusted(player, other))) continue;
+                Location at = target.getLocation();
+                if (origin.distanceSquared(at) > range * range || !PrismaticEdgeMath.inRiposteCone(
+                        fx, fz, at.getX() - origin.getX(), at.getZ() - origin.getZ())) continue;
+                target.setNoDamageTicks(0);
+                Vars.deleteTemp("iframeDmg::" + target.getUniqueId());
+                Bliss.tDamage(player, target, damage, "bypass", 60);
+                if (target.isValid() && !target.isDead()) {
+                    target.setVelocity(new Vector(fx * 1.3, launch, fz * 1.3));
+                    if (trailTicks > 0) trails.add(new Trail(target, trailTicks));
+                }
+            }
+        } finally {
+            st.ownDamage = false;
+        }
+    }
+
+    private void tickTrails() {
+        trails.removeIf(trail -> {
+            if (!trail.target.isValid() || trail.target.isDead() || trail.remaining-- <= 0) return true;
+            Location loc = trail.target.getLocation().add(0, 1, 0);
+            Color color = COLORS[ThreadLocalRandom.current().nextInt(COLORS.length)];
+            loc.getWorld().spawnParticle(Particle.DUST, loc, 14, .45, .9, .45, 0,
+                    new Particle.DustOptions(color, 1.2f), true);
+            loc.getWorld().spawnParticle(Particle.DUST, loc, 3, .6, .9, .6, 0,
+                    new Particle.DustOptions(Color.fromRGB(215, 215, 222), 1.3f), true);
+            return false;
+        });
     }
 
     /** Admin controls shared with the existing /pedge handler. */
@@ -168,6 +273,7 @@ public final class PrismaticEdge implements Listener {
     }
 
     public void tick() {
+        tickTrails();
         for (var entry : players.entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
             EdgeState st = entry.getValue();
@@ -175,6 +281,7 @@ public final class PrismaticEdge implements Listener {
             if (!allowed(player)) {
                 resetCombo(player, st);
                 st.parryAtTick = -1;
+                st.riposteAtTick = -1;
                 continue;
             }
             int now = Bukkit.getCurrentTick();
@@ -235,10 +342,13 @@ public final class PrismaticEdge implements Listener {
         if (st != null) {
             resetCombo(event.getEntity(), st);
             st.parryAtTick = -1;
+            st.riposteAtTick = -1;
         }
     }
 
     public void disable() {
+        enabled = false;
+        trails.clear();
         HandlerList.unregisterAll(this);
         for (var entry : players.entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());

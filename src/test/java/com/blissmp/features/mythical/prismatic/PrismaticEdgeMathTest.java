@@ -23,6 +23,16 @@ class PrismaticEdgeMathTest {
         assertEquals(0, PrismaticEdgeMath.cooldownTicks(15, 0));
     }
 
+    @Test void riposteWindowAndConeBoundaries() {
+        assertTrue(PrismaticEdgeMath.riposteAvailable(40, 40));
+        assertFalse(PrismaticEdgeMath.riposteAvailable(41, 40));
+        assertFalse(PrismaticEdgeMath.riposteAvailable(-1, 40));
+        assertTrue(PrismaticEdgeMath.inRiposteCone(0, 1, 0, 1));
+        assertFalse(PrismaticEdgeMath.inRiposteCone(0, 1, 1, 0));
+        assertFalse(PrismaticEdgeMath.inRiposteCone(0, 1, 0, -1));
+        assertFalse(PrismaticEdgeMath.inRiposteCone(0, 1, 0, 0));
+    }
+
     @Test void chargeAndConfigurationAreBounded() {
         assertEquals(9, PrismaticEdgeMath.charge(8.5, 1));
         assertEquals(0, PrismaticEdgeMath.charge(.5, -1));

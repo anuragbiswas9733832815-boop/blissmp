@@ -26,6 +26,16 @@ final class PrismaticEdgeMath {
         return (long) Math.ceil(seconds * multiplier * 20);
     }
 
+    static boolean riposteAvailable(int elapsed, int window) {
+        return elapsed >= 0 && elapsed <= window;
+    }
+
+    static boolean inRiposteCone(double forwardX, double forwardZ, double x, double z) {
+        double length = Math.hypot(x, z);
+        if (length < .001) length = 1;
+        return (x * forwardX + z * forwardZ) / length > .3;
+    }
+
     static double config(Object value, double fallback, double min, double max) {
         if (!(value instanceof Number n)) return fallback;
         double number = n.doubleValue();
