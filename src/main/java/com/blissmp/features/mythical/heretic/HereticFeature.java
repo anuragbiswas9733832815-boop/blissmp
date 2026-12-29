@@ -1551,7 +1551,7 @@ public final class HereticFeature implements Feature {
                     && bleedingSeconds.getOrDefault(vp.getUniqueId(), 0) > 0
                     && !bloodLink.isAutoDamageLocked(aid);
             boolean groundCrit = !projectile && Bliss.isOnGround(attacker);
-            double multiplier = damageMultiplier(bleeding, groundCrit);
+            double multiplier = HereticCombat.damageMultiplier(bleeding, groundCrit);
             if (multiplier != 1.0) event.setDamage(event.getDamage() * multiplier);
             if (groundCrit) {
                 spawnGroundCritParticles(victim);
@@ -1614,10 +1614,6 @@ public final class HereticFeature implements Feature {
             clearLastBloodSaw(player);
             bloodLink.handleQuitOrDeath(player, false);
         }
-    }
-
-    static double damageMultiplier(boolean bleeding, boolean groundCrit) {
-        return (bleeding ? 2.0 : 1.0) * (groundCrit ? 1.5 : 1.0);
     }
 
     private static void spawnGroundCritParticles(Entity victim) {
