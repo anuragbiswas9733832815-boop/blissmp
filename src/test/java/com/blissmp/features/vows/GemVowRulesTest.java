@@ -23,6 +23,10 @@ class GemVowRulesTest {
         assertTrue(GemVowRules.implemented("speed", "storm"));
         assertTrue(GemVowRules.implemented("speed", "maxstorm"));
         assertFalse(GemVowRules.implemented("fire", "fireball"));
+        assertTrue(GemVowRules.implemented("strength", "bounty"));
+        assertTrue(GemVowRules.implemented("wealth", "pockets"));
+        assertTrue(GemVowRules.implemented("wealth", "richrush"));
+        assertFalse(GemVowRules.implemented("strength", "frailer"));
         assertFalse(GemVowRules.gem("link"));
         assertTrue(GemVowRules.trigger("SHIFT_OFFHAND"));
         assertFalse(GemVowRules.trigger("invalid"));

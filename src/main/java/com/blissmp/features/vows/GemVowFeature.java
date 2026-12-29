@@ -4,6 +4,8 @@ import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
+import com.blissmp.features.gems.StrengthFeature;
+import com.blissmp.features.gems.WealthGemFeature;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
@@ -42,6 +44,8 @@ import java.util.UUID;
 
 /** Gem-vow assignment and binding core; unported abilities are never silently activated. */
 public final class GemVowFeature implements Feature, Listener {
+    private final StrengthFeature strength;
+    public GemVowFeature(StrengthFeature strength) { this.strength = strength; }
     private final Map<UUID, Integer> lastBindTick = new HashMap<>();
     private BukkitTask dolphinTask;
     @Override public String name() { return "Binding Vows/-vowcore.sk"; }
@@ -88,10 +92,22 @@ public final class GemVowFeature implements Feature, Listener {
         return GemVowRules.normalized(Vars.getString(bindKey(player.getUniqueId(), gem, ability), "command"));
     }
     private static boolean eligible(Player player) { return !Bliss.isDisabled(player) && player.getGameMode() != GameMode.SPECTATOR; }
-    private static boolean cast(Player player, String gem, String ability) {
+    private boolean cast(Player player, String gem, String ability) {
         if (!GemVowRules.ability(gem, ability)) { Text.send(player, "&cThat is not an ability of your vow."); return false; }
         if (!GemVowRules.implemented(gem, ability)) { Text.send(player, "&cThat vow ability has not been ported yet."); return false; }
         if (!eligible(player)) { Text.send(player, "&cYou cannot use vow abilities right now."); return false; }
+        if (gem.equals("strength") && ability.equals("bounty")) {
+            strength.castVowBounty(player);
+            return true;
+        }
+        if (gem.equals("wealth")) {
+            switch (ability) {
+                case "pockets" -> WealthGemFeature.openPockets(player);
+                case "richrush" -> WealthGemFeature.castVowRichRush(player);
+                default -> { return false; }
+            }
+            return true;
+        }
         if (!gem.equals("speed")) return false;
         switch (ability) {
             case "terminal" -> SpeedGemFeature.castVowTerminal(player);
@@ -154,7 +170,7 @@ public final class GemVowFeature implements Feature, Listener {
         }
         Text.send(player, "&7/vow cast <ability> | /vow set <ability> <trigger> | /vow reset");
     }
-    private static CommandManager.CommandHandler vowCommand() {
+    private CommandManager.CommandHandler vowCommand() {
         return new CommandManager.CommandHandler() {
             @Override public boolean execute(CommandSender sender, String label, String[] args) {
                 if (!(sender instanceof Player player)) { Text.send(sender, "&cOnly players can use gem vow bindings."); return true; }

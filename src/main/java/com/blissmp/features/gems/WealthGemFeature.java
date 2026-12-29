@@ -566,18 +566,8 @@ public class WealthGemFeature implements Feature {
             Object ampTick = Vars.getTemp("-WealthAmpTick::" + p.getUniqueId());
             boolean ampHandled = ampTick instanceof Integer at && at == Bukkit.getCurrentTick();
             if (!ampHandled && Bliss.canUsePower(COOL_RICHRUSH + p.getUniqueId())) {
-                RICHRUSH.add(p.getUniqueId());
-                p.addPotionEffect(new org.bukkit.potion.PotionEffect(
-                        org.bukkit.potion.PotionEffectType.HASTE, 150 * 20, 1));
-                p.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have used &f💸<##0EC912>Rich Rush <##B8FFFB>for <##0EC912>5 minutes"));
-                org.bukkit.Location above = p.getLocation().add(0, 1, 0);
-                p.getWorld().spawnParticle(Particle.DUST, above, 10,
-                        0.3, 0.3, 0.3, 0, new Particle.DustOptions(Color.fromRGB(14, 201, 18), 1f));
-                p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, above, 5,
-                        0.4, 0.4, 0.4, 0);
+                activateRichRush(p);
                 setRichRushCooldown(p, held);
-                UUID uuid = p.getUniqueId();
-                Bukkit.getScheduler().runTaskLater(plugin, () -> RICHRUSH.remove(uuid), 5 * 60 * 20L);
             }
         }
 
@@ -867,6 +857,31 @@ public class WealthGemFeature implements Feature {
         Bliss.blissSetCooldown(key, v, p);
     }
 
+    /** Vow uses an energy-10 Wealth gem and the normal Wealth Rush state. */
+    public static void castVowRichRush(Player p) {
+        String key = COOL_RICHRUSH + p.getUniqueId();
+        if (!Bliss.canUsePower(key)) {
+            p.sendMessage(Text.mm("<##0EC912>🔮 &cRich Rush is on cooldown for "
+                    + Bliss.getActionBarCooldown(key)));
+            return;
+        }
+        activateRichRush(p);
+        Bliss.blissSetCooldown(key, 600_000L, p);
+    }
+
+    private static void activateRichRush(Player p) {
+        RICHRUSH.add(p.getUniqueId());
+        p.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                org.bukkit.potion.PotionEffectType.HASTE, 150 * 20, 1));
+        p.sendMessage(Text.mm("<##0EC912>🔺 <##B8FFFB>You have used &f💸<##0EC912>Rich Rush <##B8FFFB>for <##0EC912>5 minutes"));
+        org.bukkit.Location above = p.getLocation().add(0, 1, 0);
+        p.getWorld().spawnParticle(Particle.DUST, above, 10, 0.3, 0.3, 0.3, 0,
+                new Particle.DustOptions(Color.fromRGB(14, 201, 18), 1f));
+        p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, above, 5, 0.4, 0.4, 0.4, 0);
+        UUID uuid = p.getUniqueId();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> RICHRUSH.remove(uuid), 5 * 60 * 20L);
+    }
+
     static void setRichRushCooldown(Player p, ItemStack held) {
         String key = COOL_RICHRUSH + p.getUniqueId();
         int energy = Bliss.energyOrZero(held);
@@ -923,7 +938,10 @@ public class WealthGemFeature implements Feature {
         });
     }
 
-    static void openPockets(Player p) {
+    public static void openPockets(Player p) {
+        // Do not reload the persisted snapshot before the currently open pouch has saved.
+        if (Text.plain(p.getOpenInventory().title()).contains("Pockets")) return;
+        DOUBLE_CLICK.remove(p.getUniqueId());
         Inventory inv = Bukkit.createInventory(null, InventoryType.DROPPER, Text.mm("Pockets"));
         String key = "wealthInv::" + p.getUniqueId() + "::";
         for (int i = 1; i <= 9; i++) {

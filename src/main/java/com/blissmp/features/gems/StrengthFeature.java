@@ -415,6 +415,17 @@ public final class StrengthFeature implements Feature {
     // bounty system
     // ------------------------------------------------------------------
 
+    /** Entry point for the Strength vow, using the same tracked picker and cooldown. */
+    public void castVowBounty(Player player) {
+        String key = "Bounty::" + uuidKey(player);
+        if (!Bliss.canUsePower(key)) {
+            send(player, "<##F10303>🔮 &cBounty Hunter is on cooldown for "
+                    + Bliss.getActionBarCooldown(key));
+            return;
+        }
+        openTargetPicker(player);
+    }
+
     /** Open the target picker immediately (capped at 54 slots, zero race/leak). */
     private void openTargetPicker(Player player) {
         UUID hunterUuid = player.getUniqueId();

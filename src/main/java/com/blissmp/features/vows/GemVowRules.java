@@ -33,5 +33,9 @@ final class GemVowRules {
         return 0;
     }
     // The other updated vow abilities do not yet have Java implementations.
-    static boolean implemented(String gem, String ability) { return "speed".equals(normalized(gem)) && ability(gem, ability); }
+    static boolean implemented(String gem, String ability) {
+        String g = normalized(gem), a = normalized(ability);
+        return (g.equals("speed") && ability(g, a)) || (g.equals("strength") && a.equals("bounty"))
+                || (g.equals("wealth") && List.of("pockets", "richrush").contains(a));
+    }
 }

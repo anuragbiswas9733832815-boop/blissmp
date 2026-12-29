@@ -66,6 +66,7 @@ public final class FeatureRegistration {
     }
 
     public static void registerAll(BlissMP plugin, List<Feature> features) {
+        StrengthFeature strength = new StrengthFeature();
         // === Core / shared ===
         features.add(new OptionsFeature());          // options.sk
         features.add(new FunctionsFeature());        // functions.sk
@@ -86,10 +87,10 @@ public final class FeatureRegistration {
         features.add(new PinityVowFeature());       // updated/Binding Vows/-pinityvow.sk
         features.add(new LinkVowFeature());         // updated/Binding Vows/-linkvow.sk
         features.add(new TrackVowFeature());        // updated/Binding Vows/-trackvow.sk
-        features.add(new GemVowFeature());          // updated/Binding Vows/-vowcore.sk (partial)
+        features.add(new GemVowFeature(strength));          // updated/Binding Vows/-vowcore.sk (partial)
         features.add(new TradeVowFeature());        // updated/Binding Vows/-tradevow.sk
         features.add(new ProphetFeature());          // updated/Prophet/prophett.sk
-        features.add(new StrengthFeature());         // Gems/strength.sk
+        features.add(strength);         // Gems/strength.sk
         features.add(new GoldGemFeature());          // Gems/gold.sk
         features.add(new LostSoulsFeature());        // Dev/lost_souls.sk
         features.add(new WealthGemFeature());        // Gems/wealth.sk
