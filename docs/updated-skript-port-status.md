@@ -27,7 +27,10 @@ features remain active unless explicitly changed below.
   completion does **not** drop it. Changing it, owner logout/death/world change,
   display loss or chunk unload cancels the ritual. This avoids item-removal and
   crash-recovery duplication risks but does not reproduce the source's exposed
-  ritual item; live-server and plugin-compatibility testing are outstanding.
+  ritual item. Menu transitions are deferred until after inventory click events,
+  with the owner, permission and open view rechecked before acting. Start and
+  end sounds/titles and layered flame effects approximate the source; live-server
+  and plugin-compatibility testing are outstanding.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the
   corresponding MythicHUD font resource pack).

@@ -138,18 +138,16 @@ public final class RitualCreatorFeature implements Feature, Listener, CommandMan
         if (!(event.getWhoClicked() instanceof Player player)
                 || !(event.getView().getTopInventory().getHolder() instanceof Menu menu)) return;
         event.setCancelled(true);
-        if (!menu.owner.equals(player.getUniqueId()) || !player.isOp()) { player.closeInventory(); return; }
+        if (!menu.owner.equals(player.getUniqueId()) || !player.isOp()) return;
         if (event.getClickedInventory() == null) return;
         if (event.getClickedInventory().equals(menu.inventory)) {
             int slot = event.getRawSlot();
-            if (menu.page == Page.MENU) {
-                if (slot == 10) { end(false, "Ritual cancelled by an operator."); player.closeInventory(); }
-                else if (slot == 13) {
-                    if (active == null) open(player, Page.SELECT);
-                    else player.sendMessage(Component.text("A ritual is already active.", NamedTextColor.RED));
-                } else if (slot == 16) { finish(player); player.closeInventory(); }
-            } else if (slot == 22) {
-                start(player, menu);
+            // Opening or closing an inventory during InventoryClickEvent is unsafe.
+            // Recheck the view and permissions when the deferred action runs so a
+            // stale click cannot start, finish or cancel another session.
+            if ((menu.page == Page.MENU && (slot == 10 || slot == 13 || slot == 16))
+                    || (menu.page == Page.SELECT && slot == 22)) {
+                Bukkit.getScheduler().runTask(plugin, () -> handleMenuAction(player, menu, slot));
             }
         } else if (menu.page == Page.SELECT && event.getClickedInventory().equals(player.getInventory())
                 && RitualCreatorRules.storageSlot(event.getSlot())) {
@@ -160,13 +158,32 @@ public final class RitualCreatorFeature implements Feature, Listener, CommandMan
             menu.inventory.setItem(13, item.clone());
         }
     }
+    private void handleMenuAction(Player player, Menu menu, int slot) {
+        if (!player.isOnline() || !player.isOp() || !menu.owner.equals(player.getUniqueId())
+                || player.getOpenInventory().getTopInventory() != menu.inventory) return;
+        if (menu.page == Page.SELECT) {
+            if (slot == 22) start(player, menu);
+        } else if (slot == 10) {
+            end(false, "Ritual cancelled by an operator.");
+            player.closeInventory();
+        } else if (slot == 13) {
+            if (active == null) open(player, Page.SELECT);
+            else player.sendMessage(Component.text("A ritual is already active.", NamedTextColor.RED));
+        } else if (slot == 16) {
+            finish(player);
+            player.closeInventory();
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onDrag(InventoryDragEvent event) {
         if (event.getView().getTopInventory().getHolder() instanceof Menu) event.setCancelled(true);
     }
     @EventHandler public void onJoin(PlayerJoinEvent event) { if (active != null) active.bar.addViewer(event.getPlayer()); }
     @EventHandler public void onQuit(PlayerQuitEvent event) {
-        if (active != null && active.owner.equals(event.getPlayer().getUniqueId())) end(false, "Ritual cancelled: its owner left.");
+        if (active == null) return;
+        active.bar.removeViewer(event.getPlayer());
+        if (active.owner.equals(event.getPlayer().getUniqueId())) end(false, "Ritual cancelled: its owner left.");
     }
     @EventHandler public void onDeath(PlayerDeathEvent event) {
         if (active != null && active.owner.equals(event.getEntity().getUniqueId())) end(false, "Ritual cancelled: its owner died.");
@@ -198,7 +215,9 @@ public final class RitualCreatorFeature implements Feature, Listener, CommandMan
                 entity.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             });
             if (!display.isValid() || !text.isValid()) throw new IllegalStateException("display spawn cancelled");
-            Component title = Component.text("Ritual at ", NamedTextColor.YELLOW)
+            Component itemName = Bliss.itemName(menu.selected);
+            if (itemName == null) itemName = Component.text(menu.selected.getType().name().replace('_', ' '));
+            Component title = itemName.append(Component.text(" ritual at ", NamedTextColor.YELLOW))
                     .append(Component.text(location.getBlockX() + ", " + location.getBlockY() + ", " + location.getBlockZ()));
             BossBar bar = BossBar.bossBar(title, 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
             active = new Session(player, menu.selectedSlot, menu.selected, location, duration, display, text, bar);
@@ -208,8 +227,14 @@ public final class RitualCreatorFeature implements Feature, Listener, CommandMan
             player.closeInventory();
             Bukkit.broadcast(Component.text(player.getName() + " started a ritual at " + world.getName() + " ["
                     + location.getBlockX() + ", " + location.getBlockY() + ", " + location.getBlockZ() + "].", NamedTextColor.GOLD));
-            for (Player online : Bukkit.getOnlinePlayers())
-                online.showTitle(Title.title(Component.text("Ritual started", NamedTextColor.GOLD), active.name));
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                online.playSound(online.getLocation(), "block.end_portal.spawn", 1f, 1f);
+                Component subtitle = online.getUniqueId().equals(player.getUniqueId())
+                        ? Component.text("Defend the ritual as it charges!", NamedTextColor.GRAY)
+                        : Component.text(world.getName() + " [" + location.getBlockX() + ", "
+                                + location.getBlockY() + ", " + location.getBlockZ() + "]", NamedTextColor.GRAY);
+                online.showTitle(Title.title(active.name.append(Component.text(" ritual", NamedTextColor.GOLD)), subtitle));
+            }
         } catch (RuntimeException ex) {
             if (display != null) display.remove();
             if (text != null) text.remove();
@@ -236,8 +261,11 @@ public final class RitualCreatorFeature implements Feature, Listener, CommandMan
         Location spin = session.location.clone().add(0, 1.5, 0);
         spin.setYaw((session.elapsed * 6) % 360);
         session.display.teleport(spin);
-        if (session.elapsed % 10 == 0)
-            session.location.getWorld().spawnParticle(Particle.FLAME, session.location.clone().add(0, 1.5, 0), 3, .3, .5, .3, 0);
+        if (session.elapsed % 10 == 0) {
+            for (double height : new double[] {1, 1.5, 2})
+                session.location.getWorld().spawnParticle(Particle.FLAME,
+                        session.location.clone().add(0, height, 0), 1, .3, 0, .3, 0);
+        }
         if (session.elapsed % 20 == 0) {
             updateText(session);
             session.bar.progress(Math.max(0f, 1f - session.elapsed / (session.duration * 20f)));
@@ -261,6 +289,15 @@ public final class RitualCreatorFeature implements Feature, Listener, CommandMan
         session.display.remove();
         session.text.remove();
         for (Player player : Bukkit.getOnlinePlayers()) session.bar.removeViewer(player);
-        if (message != null) Bukkit.broadcast(Component.text(message, success ? NamedTextColor.GREEN : NamedTextColor.RED));
+        if (message != null) {
+            Bukkit.broadcast(Component.text(message, success ? NamedTextColor.GREEN : NamedTextColor.RED));
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                player.playSound(player.getLocation(), success ? "block.beacon.power_select" : "block.beacon.deactivate",
+                        success ? 1f : .2f, 2f);
+                player.showTitle(Title.title(Component.text(success ? "Charging complete" : "Ritual stopped",
+                        success ? NamedTextColor.GOLD : NamedTextColor.RED),
+                        success ? Component.text("Ritual protected successfully", NamedTextColor.GRAY) : Component.empty()));
+            }
+        }
     }
 }
