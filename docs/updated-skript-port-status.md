@@ -27,7 +27,13 @@ features remain active unless explicitly changed below.
   cancellable armor-aware pipeline rather than the source's bypass helper. Only
   targets actually damaged by the impact are pulled; the separate vow Dash uses
   its previous engine. Live-server and flight-plugin compatibility testing
-  (especially changes to flight while armed) are needed.
+  (especially changes to flight while armed) are needed. Gem Breezy Bash now
+  requires a direct melee hit, rejects self-hits, supports living non-player
+  targets and omits the removed source line effect. It waits one tick to honor
+  late combat cancellation, then applies the lift and delayed downward velocity
+  only while participants remain valid in the same world. Dash damage cannot
+  trigger gem Bash; interactions with other damage listeners still need testing.
+  Vow Bash retains its prior path. Group Bash reports its actual radius.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join.

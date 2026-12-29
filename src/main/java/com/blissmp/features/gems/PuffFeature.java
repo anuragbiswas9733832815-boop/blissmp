@@ -61,6 +61,7 @@ public final class PuffFeature implements Feature {
 
     private Listener listener;
     private final PuffGemDash gemDash = new PuffGemDash();
+    private final PuffGemBash gemBash = new PuffGemBash();
 
     @Override
     public String name() {
@@ -121,6 +122,7 @@ public final class PuffFeature implements Feature {
     public void disable() {
         com.blissmp.features.BlissCoreFeature.registerDoubleJumpFix(null);
         gemDash.clear();
+        gemBash.clear();
         for (BukkitTask t : ACTIVE_WAVE_TASKS) {
             if (!t.isCancelled()) {
                 t.cancel();
@@ -882,9 +884,12 @@ public final class PuffFeature implements Feature {
         /** Melee hit — Breezy Bash lift. */
         @EventHandler(ignoreCancelled = true)
         public void onDamage(EntityDamageByEntityEvent event) {
-            if (!(event.getDamager() instanceof Player attacker)) {
-                return;
-            }
+            if (!(event.getDamager() instanceof Player attacker)
+                    || gemDash.isDamaging(attacker)
+                    || !(event.getEntity() instanceof org.bukkit.entity.LivingEntity victim)
+                    || victim.equals(attacker)
+                    || (event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                        && event.getCause() != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) return;
             if (Bliss.isDisabled(attacker)) {
                 return;
             }
@@ -907,10 +912,7 @@ public final class PuffFeature implements Feature {
                         + "<##EFEFEF>" + bb);
                 return;
             }
-            if (!(event.getEntity() instanceof Player victim)) {
-                return;
-            }
-            applyBash(attacker, victim, energyOf(held));
+            gemBash.start(event, attacker, victim, energyOf(held));
         }
 
         private void applyBash(Player attacker, Player victim, int energy) {
@@ -1023,7 +1025,7 @@ public final class PuffFeature implements Feature {
         private void startGroupBash(Player player, double num) {
             send(player, "<#EFEFEF>🔮 <##B8FFFB>You have activated group "
                     + "&f☁<##EFEFEF>Breazy Bash <##B8FFFB>skill "
-                    + "&7(radius 4)");
+                    + "&7(radius " + num + ")");
             Location loc = player.getLocation();
             double[] s = {0.5};
             int rounds = (int) (num + num);
@@ -1212,6 +1214,7 @@ public final class PuffFeature implements Feature {
         @EventHandler
         public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
             gemDash.stop(event.getPlayer().getUniqueId());
+            gemBash.stop(event.getPlayer().getUniqueId());
             finishGemJump(event.getPlayer());
             resetDoubleJumpFlight(event.getPlayer());
         }
@@ -1219,6 +1222,7 @@ public final class PuffFeature implements Feature {
         @EventHandler
         public void onJumpDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
             gemDash.stop(event.getEntity().getUniqueId());
+            gemBash.stop(event.getEntity().getUniqueId());
             finishGemJump(event.getEntity());
             resetDoubleJumpFlight(event.getEntity());
         }
@@ -1226,6 +1230,7 @@ public final class PuffFeature implements Feature {
         @EventHandler
         public void onJumpWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
             gemDash.stop(event.getPlayer().getUniqueId());
+            gemBash.stop(event.getPlayer().getUniqueId());
             finishGemJump(event.getPlayer());
             resetDoubleJumpFlight(event.getPlayer());
         }

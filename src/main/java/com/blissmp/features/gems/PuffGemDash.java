@@ -24,6 +24,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /** Updated gem Dash. The legacy vow Dash continues to use its existing engine. */
 final class PuffGemDash {
     private final Map<UUID, BukkitTask> tasks = new HashMap<>();
+    private final Set<UUID> damaging = new HashSet<>();
     private final PuffGroundEffects groundEffects = new PuffGroundEffects();
 
     void start(Player player, Vector launch) {
@@ -59,7 +60,7 @@ final class PuffGemDash {
                 if (tick[0] % 3 == 0) world.spawnParticle(Particle.SNOWFLAKE, player.getLocation().add(0, 1, 0), 2, .5, 1, .5, 0);
                 for (Entity entity : player.getNearbyEntities(2.5, 2.5, 2.5)) {
                     if (entity instanceof LivingEntity target && !trusted(player, target) && hit.add(target.getUniqueId())) {
-                        target.damage(2, player);
+                        damage(player, target, 2);
                     }
                 }
             } else if (PuffGemDashRules.impact(airborne[0], tick[0])) {
@@ -77,6 +78,14 @@ final class PuffGemDash {
     void clear() {
         for (UUID id : Set.copyOf(tasks.keySet())) stop(id);
         groundEffects.clear();
+        damaging.clear();
+    }
+    boolean isDamaging(Player player) { return damaging.contains(player.getUniqueId()); }
+    private void damage(Player player, LivingEntity target, double amount) {
+        UUID id = player.getUniqueId();
+        boolean added = damaging.add(id);
+        try { target.damage(amount, player); }
+        finally { if (added) damaging.remove(id); }
     }
     private static boolean trusted(Player caster, LivingEntity target) {
         return target.equals(caster) || (target instanceof Player player && Bliss.isTrusted(caster, player));
@@ -105,7 +114,7 @@ final class PuffGemDash {
         for (Entity entity : caster.getNearbyEntities(2.5, 2.5, 2.5)) {
             if (!(entity instanceof LivingEntity target) || trusted(caster, target)) continue;
             double before = target.getHealth() + target.getAbsorptionAmount();
-            target.damage(ThreadLocalRandom.current().nextDouble(4, 6), caster);
+            damage(caster, target, ThreadLocalRandom.current().nextDouble(4, 6));
             if (!target.isValid() || target.getHealth() + target.getAbsorptionAmount() >= before) continue;
             Vector toward = caster.getLocation().toVector().subtract(target.getLocation().toVector());
             if (toward.lengthSquared() > 1e-6) toward.normalize();
