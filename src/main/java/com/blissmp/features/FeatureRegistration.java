@@ -2,6 +2,7 @@ package com.blissmp.features;
 
 import com.blissmp.BlissMP;
 import com.blissmp.features.vows.PinityVowFeature;
+import com.blissmp.features.vows.LinkVowFeature;
 import com.blissmp.features.server.GemSkyFeature;
 import com.blissmp.features.server.MaceCapFeature;
 import com.blissmp.features.server.ServerUtilityFeature;
@@ -79,6 +80,7 @@ public final class FeatureRegistration {
         features.add(new PrismaticFeature());      // Mythical/prismatic.sk
         features.add(new FireBindingVowFeature());  // Mythical/Fire_BindingVow.sk
         features.add(new PinityVowFeature());       // updated/Binding Vows/-pinityvow.sk
+        features.add(new LinkVowFeature());         // updated/Binding Vows/-linkvow.sk
         features.add(new StrengthFeature());         // Gems/strength.sk
         features.add(new GoldGemFeature());          // Gems/gold.sk
         features.add(new LostSoulsFeature());        // Dev/lost_souls.sk
