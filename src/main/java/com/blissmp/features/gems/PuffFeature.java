@@ -597,6 +597,26 @@ public final class PuffFeature implements Feature {
 
     private final class PuffListener implements Listener {
         private final java.util.Map<UUID, BukkitTask> gemJumpTrails = new java.util.HashMap<>();
+        private final java.util.Map<UUID, BukkitTask> gemJumpArms = new java.util.HashMap<>();
+
+        private void cancelJumpArm(UUID id) {
+            BukkitTask task = gemJumpArms.remove(id);
+            if (task != null) task.cancel();
+        }
+
+        @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+        public void onGemJump(com.destroystokyo.paper.event.player.PlayerJumpEvent event) {
+            Player player = event.getPlayer();
+            if (!hasPuff(player)) return;
+            UUID id = player.getUniqueId();
+            org.bukkit.World world = player.getWorld();
+            cancelJumpArm(id);
+            gemJumpArms.put(id, Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
+                gemJumpArms.remove(id);
+                if (PuffDoubleJumpRules.shouldRecheckJump(player.isOnline(), !player.isDead(),
+                        player.getWorld().equals(world))) doubleJumpFix(player);
+            }, 1L));
+        }
 
         private void finishGemJump(Player player) {
             UUID id = player.getUniqueId();
@@ -610,6 +630,7 @@ public final class PuffFeature implements Feature {
         }
 
         private void stopAllGemJumps() {
+            for (UUID id : Set.copyOf(gemJumpArms.keySet())) cancelJumpArm(id);
             for (UUID id : Set.copyOf(gemJumpTrails.keySet())) {
                 Player player = Bukkit.getPlayer(id);
                 if (player != null) finishGemJump(player);
@@ -1218,6 +1239,7 @@ public final class PuffFeature implements Feature {
 
         @EventHandler
         public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+            cancelJumpArm(event.getPlayer().getUniqueId());
             gemDash.stop(event.getPlayer().getUniqueId());
             gemBash.stop(event.getPlayer().getUniqueId());
             finishGemJump(event.getPlayer());
@@ -1226,6 +1248,7 @@ public final class PuffFeature implements Feature {
 
         @EventHandler
         public void onJumpDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
+            cancelJumpArm(event.getEntity().getUniqueId());
             gemDash.stop(event.getEntity().getUniqueId());
             gemBash.stop(event.getEntity().getUniqueId());
             finishGemJump(event.getEntity());
@@ -1234,6 +1257,7 @@ public final class PuffFeature implements Feature {
 
         @EventHandler
         public void onJumpWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+            cancelJumpArm(event.getPlayer().getUniqueId());
             gemDash.stop(event.getPlayer().getUniqueId());
             gemBash.stop(event.getPlayer().getUniqueId());
             finishGemJump(event.getPlayer());

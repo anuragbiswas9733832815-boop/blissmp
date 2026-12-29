@@ -16,6 +16,10 @@ final class PuffDoubleJumpRules {
         };
     }
 
+    static boolean shouldRecheckJump(boolean online, boolean alive, boolean sameWorld) {
+        return online && alive && sameWorld;
+    }
+
     static boolean expired(long armedAt, long now) {
         return now >= armedAt && now - armedAt > 3_000L;
     }

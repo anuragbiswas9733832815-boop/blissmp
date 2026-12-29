@@ -18,8 +18,11 @@ features remain active unless explicitly changed below.
   arming expires after three seconds with a five-second cooldown, disarms on
   landing or loss of eligibility, and does not claim flight that was already
   enabled. The gem jump now starts its five-second cooldown on landing, disconnect,
-  death, world change or after 40 trail ticks; a separate jump-event arm is still
-  not used, and existing concurrent cooldowns are not shortened. Other Dash and
+  death, world change or after 40 trail ticks. A successful Paper jump event now
+  schedules a next-tick eligibility recheck, alongside the existing airborne
+  polling; it does not take flight from another plugin or arm while grounded.
+  The deferred check is cancelled on disconnect, death, world change or disable.
+  Existing concurrent cooldowns are not shortened. Other Dash and
   double-jump rewrites remain incomplete. Gem Dash now checks airborne targets
   each tick and impacts on landing or after eight grounded ticks; its updated
   visuals include a capped transient ground-distortion display and particle ring

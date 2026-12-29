@@ -19,6 +19,12 @@ class PuffDoubleJumpRulesTest {
         assertTrue(PuffDoubleJumpRules.expired(1000L, 4001L));
         assertFalse(PuffDoubleJumpRules.expired(1000L, 999L));
     }
+    @Test void jumpRecheckRequiresOnlineLivingPlayerInSameWorld() {
+        assertTrue(PuffDoubleJumpRules.shouldRecheckJump(true, true, true));
+        assertFalse(PuffDoubleJumpRules.shouldRecheckJump(false, true, true));
+        assertFalse(PuffDoubleJumpRules.shouldRecheckJump(true, false, true));
+        assertFalse(PuffDoubleJumpRules.shouldRecheckJump(true, true, false));
+    }
     @Test void trailFinishesOnLandingDisconnectOrFortyTicks() {
         assertFalse(PuffDoubleJumpRules.endTrail(true, false, 39));
         assertTrue(PuffDoubleJumpRules.endTrail(true, false, 40));
