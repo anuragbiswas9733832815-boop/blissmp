@@ -34,8 +34,11 @@ features remain active unless explicitly changed below.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Events & lore/energy_games.sk`: updated `/eg` alias, `event`, `subevent`
   and `sub-event` command forms, `/energygames give tracker` and rule `accept`
-  alias are supported alongside legacy syntax. Pending chat capture is cleared
-  on disconnect. The updated no-netherite rule and infinite armor-effect
+  alias are supported alongside legacy syntax. Rule requests now show clickable
+  admin accept/deny cards, preserve owner names and treat player-supplied text
+  literally; submission consumes the validated held paper. Pending chat capture
+  is cleared on disconnect. Accepted rules are broadcast only; automatic rule
+  effects are not applied. The updated no-netherite rule and infinite armor-effect
   rewrite are not ported; existing three-second armor buffs remain in place.
   Live event and plugin-compatibility testing is outstanding.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the

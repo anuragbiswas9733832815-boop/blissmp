@@ -733,14 +733,10 @@ public final class EnergyGamesFeature implements Feature {
         if (sub2.equals("list")) {
             int count = 0;
             for (String index : Vars.childKeys("eg::rule::pending::*")) {
+                Object value = Vars.get("eg::rule::pending::" + index);
+                if (value == null || !EnergyGamesRuleCards.validId(index)) continue;
                 count++;
-                Object owner = Vars.get("eg::rule::owner::" + index);
-                Player ownerPlayer = asPlayer(owner);
-                String ownerDisplay = ownerPlayer != null ? ownerPlayer.getName() : String.valueOf(owner);
-                send(player, "&e#" + index + " ("
-                        + ownerDisplay
-                        + ")&7: &f" + Vars.get("eg::rule::pending::"
-                        + index));
+                sendRuleCard(player, index, String.valueOf(value));
             }
             if (count == 0) {
                 send(player, "&7No pending rule requests.");
@@ -754,6 +750,10 @@ public final class EnergyGamesFeature implements Feature {
                 return;
             }
             String id = sub3;
+            if (!EnergyGamesRuleCards.validId(id)) {
+                send(player, "&cInvalid rule request id.");
+                return;
+            }
             Object ruleValue = Vars.get("eg::rule::pending::" + id);
             if (ruleValue == null) {
                 send(player, "&cNo pending rule request with id " + id
@@ -764,8 +764,11 @@ public final class EnergyGamesFeature implements Feature {
             Player owner = asPlayer(Vars.get("eg::rule::owner::" + id));
             Vars.delete("eg::rule::pending::" + id);
             Vars.delete("eg::rule::owner::" + id);
+            Vars.delete("eg::rule::ownername::" + id);
             if (!sub2.equals("deny")) {
-                broadcast("&e(!) &e" + rule);
+                Component announcement = Component.text("(!) ", net.kyori.adventure.text.format.NamedTextColor.YELLOW)
+                        .append(Component.text(rule, net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+                for (Player online : Bukkit.getOnlinePlayers()) online.sendMessage(announcement);
                 if (owner != null && owner.isOnline()) {
                     send(owner, "&aYour rule request #" + id
                             + " was approved.");
@@ -781,6 +784,14 @@ public final class EnergyGamesFeature implements Feature {
         }
         send(player, "&e(i). &fCorrect Usage /EnergyGames Rule "
                 + "[Give/List/Accept/Approve/Deny] <id>");
+    }
+
+    private void sendRuleCard(Player recipient, String id, String rule) {
+        Object savedName = Vars.get("eg::rule::ownername::" + id);
+        Player owner = asPlayer(Vars.get("eg::rule::owner::" + id));
+        String name = savedName instanceof String value ? value : owner != null ? owner.getName() : "Unknown";
+        recipient.sendMessage(EnergyGamesRuleCards.description(id, name, rule));
+        recipient.sendMessage(EnergyGamesRuleCards.controls(id));
     }
 
     /** The {@code trade} branch — merchant villager. */
@@ -1051,23 +1062,31 @@ public final class EnergyGamesFeature implements Feature {
                         + "Request cancelled.");
                 return;
             }
-            removeSimilar(player, ruleRequestItem());
-            int next = (Vars.get("eg::rule::next") instanceof Number n
-                    ? n.intValue() : 0) + 1;
-            Vars.set("eg::rule::next", next);
+            long previous = Vars.get("eg::rule::next") instanceof Number n ? n.longValue() : 0L;
+            if (previous < 0 || previous >= Integer.MAX_VALUE) {
+                send(player, "&cNo rule request IDs are available. Contact an administrator.");
+                return;
+            }
+            int next = (int) previous + 1;
             String id = String.valueOf(next);
+            if (Vars.isSet("eg::rule::pending::" + id)) {
+                send(player, "&cRule request ID is already in use. Contact an administrator.");
+                return;
+            }
+            // Consume the item we validated, not a separate similar stack elsewhere.
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (held.getAmount() > 1) held.setAmount(held.getAmount() - 1);
+            else player.getInventory().setItemInMainHand(null);
+            Vars.set("eg::rule::next", next);
             Vars.set("eg::rule::pending::" + id, message);
             Vars.set("eg::rule::owner::" + id, player.getUniqueId().toString());
-            send(player, "&aYour rule request #" + id
-                    + " was sent to the admins:");
-            send(player, "&e" + message);
+            Vars.set("eg::rule::ownername::" + id, player.getName());
+            send(player, "&aYour rule request #" + id + " was sent to the admins:");
+            player.sendMessage(Component.text(message));
             for (Player loop : Bukkit.getOnlinePlayers()) {
                 if (Bliss.isOpOrAdmin(loop)) {
-                    send(loop, "&e(i). &f" + player.getName()
-                            + " &7requested a rule &f#" + id
-                            + "&7: &e" + message);
-                    send(loop, "&7Use &f/EnergyGames Rule Approve " + id
-                            + " &7or &f/EnergyGames Rule Deny " + id);
+                    sendRuleCard(loop, id, message);
+                    loop.playSound(loop.getLocation(), "block.note_block.pling", 1f, 1.5f);
                 }
             }
         }
