@@ -1,0 +1,237 @@
+package com.blissmp.features.gems;
+
+import com.blissmp.BlissMP;
+import com.blissmp.commands.CommandManager;
+import com.blissmp.managers.Vars;
+import com.blissmp.utils.Bliss;
+import com.blissmp.utils.Text;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+/** Simplified Awakening ritual. The input stays in its slot until the final replacement. */
+final class AwakeningRitual implements Listener {
+    private static final int DURATION = 646;
+    private static final NamespacedKey AWAKENED = new NamespacedKey("bliss", "awakened_gold_gem");
+    private final BlissMP plugin;
+    private BukkitTask task;
+    private UUID owner;
+    private ItemStack input;
+    private int slot;
+    private int elapsed;
+    private Location center;
+    private List<Location> shrines;
+
+    AwakeningRitual(BlissMP plugin) { this.plugin = plugin; }
+
+    void enable() {
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        plugin.getCommands().register(new CommandManager.CommandHandler() {
+            @Override public boolean execute(CommandSender sender, String label, String[] args) {
+                if (!sender.isOp()) { Text.send(sender, "&cYou do not have permission."); return true; }
+                if (!(sender instanceof Player p)) { Text.send(sender, "&cThis command requires a player."); return true; }
+                command(p, args); return true;
+            }
+            @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
+                if (!sender.isOp()) return List.of();
+                if (args.length == 1) return CommandManager.filter(List.of("center", "shrine", "test", "stop", "reset"), args[0]);
+                if (args.length == 2 && args[0].equalsIgnoreCase("shrine")) return CommandManager.filter(AwakeningShrineRules.GEMS, args[1]);
+                return List.of();
+            }
+        }, "awakeningritual", "awr");
+    }
+
+    void disable() { stop(false); HandlerList.unregisterAll(this); }
+
+    private void command(Player p, String[] args) {
+        if (args.length == 0 || args.length > 2) { help(p); return; }
+        String action = args[0].toLowerCase(Locale.ROOT);
+        String arg = args.length == 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+        World w = AwakeningShrines.world();
+        switch (action) {
+            case "center" -> {
+                if (!arg.isEmpty() || w == null || !p.getWorld().equals(w)) { Text.send(p, "&cStand in the Awakening world to set the ritual center."); return; }
+                Vars.set("bcfg::awakening::ritualCenter", p.getLocation().clone());
+                Text.send(p, "&aRitual center set.");
+            }
+            case "shrine" -> {
+                if (!AwakeningShrineRules.GEMS.contains(arg) || w == null || !p.getWorld().equals(w)) { Text.send(p, "&cStand in the Awakening world and use /awr shrine <gem>."); return; }
+                Block target = p.getTargetBlockExact(50);
+                Vars.set("bcfg::awakening::shrine::" + arg, target == null ? p.getLocation().clone() : target.getLocation().add(.5, .5, .5));
+                Text.send(p, "&a" + arg + " ritual beam point saved.");
+            }
+            case "test" -> { if (!arg.isEmpty()) { help(p); return; } start(p, p.getInventory().getHeldItemSlot(), null); }
+            case "stop" -> {
+                if (!arg.isEmpty()) { help(p); return; }
+                if (owner == null) Text.send(p, "&7No ritual is active.");
+                else { stop(true); Text.send(p, "&eRitual stopped; its input was never removed."); }
+            }
+            case "reset" -> {
+                if (!arg.isEmpty()) { help(p); return; }
+                Vars.delete("bcfg::awakening::ritualCenter");
+                Vars.deletePrefix("bcfg::awakening::shrine::");
+                Text.send(p, "&eRitual center and beam overrides reset.");
+            }
+            default -> help(p);
+        }
+    }
+
+    private static void help(Player p) { Text.send(p, "&6/awr center | shrine <gem> | test | stop | reset"); }
+
+    private static boolean validInput(ItemStack item) {
+        if (item == null) return false;
+        return AwakeningShrineRules.ritualInput(Bliss.isGoldGem(item), Bliss.isAwakenedGoldGem(item),
+                item.getAmount(), Bliss.goldGemField(item, "harvested"));
+    }
+
+    private static Location center(World w) {
+        Location configured = Vars.getLocation("bcfg::awakening::ritualCenter");
+        if (configured != null && w.equals(configured.getWorld())) return configured.clone();
+        Location arrival = Vars.getLocation("aw::arrival");
+        return new Location(w, .5, arrival != null && w.equals(arrival.getWorld()) ? arrival.getY() + 7 : 70, .5);
+    }
+
+    private static List<Location> shrinePoints(World world, Location center) {
+        List<Object> raw = Vars.getList("bcfg::awakening::spots::*");
+        List<Location> result = new ArrayList<>();
+        for (int i = 0; i < AwakeningShrineRules.GEMS.size(); i++) {
+            String gem = AwakeningShrineRules.GEMS.get(i);
+            Location point = Vars.getLocation("bcfg::awakening::shrine::" + gem);
+            if (point != null && !world.equals(point.getWorld())) point = null;
+            if (point == null && raw != null) {
+                for (int j = 0; j < raw.size(); j++) {
+                    AwakeningShrineRules.Spot spot = AwakeningShrineRules.parse(String.valueOf(raw.get(j)));
+                    if (spot == null || !spot.gem().equals(gem)) continue;
+                    String name = "awgem" + (j + 1);
+                    if (Vars.getBool("awakening.shrineowned::" + name, false)) {
+                        Location placed = Vars.getLocation("gemshrine.loc::" + name);
+                        if (placed != null && world.equals(placed.getWorld())) point = placed.clone().add(0, 3, 0);
+                    }
+                    if (point != null) break;
+                }
+            }
+            if (point == null) {
+                double a = Math.toRadians(i * 45 + 22.5);
+                point = center.clone().add(15 * Math.cos(a), -2, 15 * Math.sin(a));
+            }
+            result.add(point.clone());
+        }
+        return result;
+    }
+
+    private void start(Player p, int itemSlot, ItemStack expected) {
+        if (owner != null) { Text.send(p, "&cAn Awakening ritual is already active."); return; }
+        World w = AwakeningShrines.world();
+        if (w == null || !w.equals(p.getWorld())) { Text.send(p, "&cYou must be in the Awakening world."); return; }
+        Location c = center(w);
+        if (p.getLocation().distanceSquared(c) > 45 * 45) { Text.send(p, "&cMove within 45 blocks of the ritual center."); return; }
+        ItemStack held = p.getInventory().getItem(itemSlot);
+        if (!validInput(held) || (expected != null && !held.equals(expected))) {
+            Text.send(p, "&cHold one dormant Gold Gem with all eight fragments harvested."); return;
+        }
+        owner = p.getUniqueId(); slot = itemSlot; input = held.clone(); center = c; shrines = shrinePoints(w, c); elapsed = 0;
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 2L);
+        Text.send(p, "&6Awakening started. Keep the gem in its slot and stay within 45 blocks.");
+    }
+
+    private void tick() {
+        Player p = Bukkit.getPlayer(owner);
+        if (p == null || !p.isOnline() || p.isDead() || !p.getWorld().equals(center.getWorld())
+                || p.getLocation().distanceSquared(center) > 45 * 45
+                || !input.equals(p.getInventory().getItem(slot))) { stop(true); return; }
+        elapsed += 2;
+        World world = center.getWorld();
+        if (elapsed % 4 == 0 && world.isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) {
+            world.spawnParticle(Particle.END_ROD, center, 4, .4, .4, .4, .01);
+            for (int i = 0; i < shrines.size(); i++) {
+                Location from = shrines.get(i);
+                if (from.distanceSquared(center) > 128 * 128) continue;
+                Integer rgb = GoldShrineRules.color(AwakeningShrineRules.color(AwakeningShrineRules.GEMS.get(i)));
+                Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(rgb), 1.1f);
+                for (int n = 0; n <= 12; n++) {
+                    double t = n / 12.0;
+                    double x = from.getX() + (center.getX() - from.getX()) * t;
+                    double y = from.getY() + (center.getY() - from.getY()) * t;
+                    double z = from.getZ() + (center.getZ() - from.getZ()) * t;
+                    world.spawnParticle(Particle.DUST, x, y, z, 1, 0, 0, 0, 0, dust, true);
+                }
+            }
+        }
+        if (elapsed < DURATION) return;
+        // One slot mutation is the commit point: interruption before it leaves the input intact.
+        ItemStack reward = awaken(input);
+        p.getInventory().setItem(slot, reward);
+        Text.send(p, "&6Your Gold Gem has awakened!");
+        p.playSound(p.getLocation(), "entity.player.levelup", 1f, 1f);
+        stop(false);
+    }
+
+    private static ItemStack awaken(ItemStack input) {
+        ItemStack reward = input.clone();
+        ItemMeta meta = reward.getItemMeta();
+        List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
+        List<Component> updated = new ArrayList<>();
+        for (Component line : lore) {
+            String plain = Text.plain(line);
+            if (plain.startsWith("agh:") || plain.startsWith("selected:")) continue;
+            if (plain.contains("Dormant")) updated.add(line.replaceText(builder -> builder.matchLiteral("Dormant").replacement("Awakened")));
+            else updated.add(line);
+        }
+        updated.add(Text.mm("&8agh:" + Bliss.goldGemField(input, "harvested")));
+        updated.add(Text.mm("&8selected:"));
+        meta.lore(updated);
+        Bliss.setCustomModelData(meta, 4256);
+        meta.getPersistentDataContainer().set(AWAKENED, PersistentDataType.BYTE, (byte) 1);
+        reward.setItemMeta(meta);
+        return reward;
+    }
+
+    private void stop(boolean notify) {
+        if (task != null) { task.cancel(); task = null; }
+        if (notify && owner != null) {
+            Player p = Bukkit.getPlayer(owner);
+            if (p != null && p.isOnline()) Text.send(p, "&eAwakening interrupted; no item was consumed.");
+        }
+        owner = null; input = null; center = null; shrines = null;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDrop(PlayerDropItemEvent event) {
+        Player p = event.getPlayer();
+        World w = AwakeningShrines.world();
+        ItemStack dropped = event.getItemDrop().getItemStack();
+        if (owner != null || w == null || !w.equals(p.getWorld()) || !validInput(dropped)
+                || p.getLocation().distanceSquared(center(w)) > 45 * 45) return;
+        int heldSlot = p.getInventory().getHeldItemSlot();
+        ItemStack snapshot = dropped.clone();
+        event.setCancelled(true);
+        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) start(p, heldSlot, snapshot); });
+    }
+
+    @EventHandler public void onQuit(PlayerQuitEvent event) {
+        if (event.getPlayer().getUniqueId().equals(owner)) stop(false);
+    }
+}

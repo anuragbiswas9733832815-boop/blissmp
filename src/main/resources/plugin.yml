@@ -146,7 +146,12 @@ commands:
     permission: ritual.admin
   awakening:
     description: Manage Awakening pedestal shrines (partial).
-    usage: /awakening shrines <place|list|set|add|reset|clear|height|ring|world>
+    usage: /awakening <create|tp|leave|set|status|shrines>
+    permission: op
+  awakeningritual:
+    description: Configure and start the partial Awakening ritual.
+    aliases: [awr]
+    usage: /awakeningritual <center|shrine|test|stop|reset> [gem]
     permission: op
   gemshrine:
     description: Manage decorative Gold ritual gem shrines.

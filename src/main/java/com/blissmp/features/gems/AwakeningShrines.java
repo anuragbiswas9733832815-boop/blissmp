@@ -46,7 +46,7 @@ final class AwakeningShrines {
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) return List.of();
-                if (args.length == 1) return CommandManager.filter(List.of("shrines"), args[0]);
+                if (args.length == 1) return CommandManager.filter(List.of("create", "tp", "leave", "set", "status", "shrines"), args[0]);
                 if (args.length == 2 && (args[0].equalsIgnoreCase("shrine") || args[0].equalsIgnoreCase("shrines")))
                     return CommandManager.filter(List.of("place", "list", "set", "add", "reset", "clear", "height", "ring", "world"), args[1]);
                 if (args.length == 3 && args[1].equalsIgnoreCase("add")) return CommandManager.filter(AwakeningShrineRules.GEMS, args[2]);
@@ -63,7 +63,7 @@ final class AwakeningShrines {
         return result;
     }
 
-    private static World world() {
+    static World world() {
         String configured = Vars.getString(WORLD);
         if (configured != null && !configured.isBlank()) return Bukkit.getWorld(configured);
         World exact = Bukkit.getWorld("bliss_awakening");
@@ -75,6 +75,8 @@ final class AwakeningShrines {
     }
 
     private static void command(Player p, String[] args) {
+        if ((args.length == 0 || (!args[0].equalsIgnoreCase("shrine") && !args[0].equalsIgnoreCase("shrines")))
+                && AwakeningDimension.command(p, args)) return;
         if (args.length < 2 || args.length > 3 || !(args[0].equalsIgnoreCase("shrines") || args[0].equalsIgnoreCase("shrine"))) {
             Text.send(p, "&6/awakening shrines <place|list|set|add|reset|clear|height|ring|world>");
             Text.send(p, "&7Dimension creation and the awakening ritual are not yet implemented.");

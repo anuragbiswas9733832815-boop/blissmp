@@ -200,5 +200,13 @@ without resolving server-specific settings and prior branding changes.
   defaults, world selection, place/list/add/set/reset/clear and height/ring
   offsets, without deleting independently managed shrines. Set the loaded world
   with `/awakening shrines world` while standing in it, then use `place`.
-  Dimension creation, ritual linking and full visual parity remain unimplemented;
-  pedestal adjustments are saved immediately but require `place` to apply.
+  `/awakening create` loads or creates a void world; new worlds get a small safety
+  platform, not the source schematic. Arrival and return commands validate safe
+  landing locations. `/awr` links the ritual to managed shrines or manual beam
+  points and converts a single fully harvested dormant Gold Gem after 646 ticks.
+  Its input remains in the same inventory slot until one final replacement, so
+  interruption aborts without escrow or item recovery. The drop trigger cancels
+  the physical drop and starts only after the item returns to its slot. Visuals,
+  schematic pasting, the source skybox, reward-command override, and full source
+  ritual parity remain unimplemented. All of this needs live-server testing;
+  pedestal adjustments require `place` to apply.

@@ -95,6 +95,7 @@ public final class GoldGemFeature implements Feature {
     private GoldGemMenus menus;
     private GoldHarvestVisuals harvestVisuals;
     private GoldGemShrines shrines;
+    private AwakeningRitual awakeningRitual;
     private AwakenedGoldPassive awakenedPassive;
     private AwakenedGoldCombat awakenedCombat;
     private AwakenedGoldIchor awakenedIchor;
@@ -116,6 +117,8 @@ public final class GoldGemFeature implements Feature {
         shrines = new GoldGemShrines(plugin);
         shrines.enable();
         new AwakeningShrines(plugin).register();
+        awakeningRitual = new AwakeningRitual(plugin);
+        awakeningRitual.enable();
         new AwakenedGoldItems(plugin).register();
         harvestVisuals = new GoldHarvestVisuals(plugin);
         harvestVisuals.enable();
@@ -172,6 +175,10 @@ public final class GoldGemFeature implements Feature {
         if (awakenedPassive != null) {
             awakenedPassive.disable();
             awakenedPassive = null;
+        }
+        if (awakeningRitual != null) {
+            awakeningRitual.disable();
+            awakeningRitual = null;
         }
         if (shrines != null) {
             shrines.disable();

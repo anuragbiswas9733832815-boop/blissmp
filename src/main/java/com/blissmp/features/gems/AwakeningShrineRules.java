@@ -29,6 +29,10 @@ final class AwakeningShrineRules {
         } catch (NumberFormatException ex) { return null; }
     }
 
+    static boolean ritualInput(boolean gold, boolean awakened, int amount, String harvested) {
+        return gold && !awakened && amount == 1 && AwakenedGoldRules.harvests(harvested).containsAll(GEMS);
+    }
+
     static String color(String gem) { return COLORS.get(gem); }
     static boolean validOffset(double value) { return Double.isFinite(value) && Math.abs(value) <= 1024; }
 }
