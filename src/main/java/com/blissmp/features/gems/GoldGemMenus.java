@@ -62,10 +62,7 @@ final class GoldGemMenus implements Listener {
         for (int i = 0; i < GoldShardModels.GEMS.size(); i++) {
             String gem = GoldShardModels.GEMS.get(i);
             for (int stage = 1; stage <= 4; stage++) {
-                ItemStack shard = named(Material.FLINT, GoldGemFeature.goldGemDisplayName(gem) + "&7 Shard");
-                ItemMeta meta = shard.getItemMeta();
-                Bliss.setCustomModelData(meta, GoldShardModels.model(gem, stage));
-                shard.setItemMeta(meta);
+                ItemStack shard = GoldShardItems.create(gem, stage);
                 menu.inventory.setItem(GoldShardModels.slot(i, stage), shard);
             }
         }

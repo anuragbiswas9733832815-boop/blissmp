@@ -93,6 +93,7 @@ public final class GoldGemFeature implements Feature {
 
     private Listener listener;
     private GoldGemMenus menus;
+    private GoldHarvestVisuals harvestVisuals;
     private BukkitTask passiveTask;
 
     @Override
@@ -107,6 +108,8 @@ public final class GoldGemFeature implements Feature {
         menus = new GoldGemMenus(plugin);
         menus.register();
         new GoldRitualItems(plugin).register();
+        harvestVisuals = new GoldHarvestVisuals(plugin);
+        harvestVisuals.enable();
         CommandManager commands = plugin.getCommands();
         commands.register(victimHandler(), "victim", "blissgems:victim");
         commands.register(changeSelectedHandler(), "changeselected",
@@ -136,6 +139,10 @@ public final class GoldGemFeature implements Feature {
             menus.closeAll();
             HandlerList.unregisterAll(menus);
             menus = null;
+        }
+        if (harvestVisuals != null) {
+            harvestVisuals.disable();
+            harvestVisuals = null;
         }
         if (passiveTask != null) {
             passiveTask.cancel();
@@ -1680,7 +1687,9 @@ public final class GoldGemFeature implements Feature {
             if (outcome.cancelLethalDamage()) {
                 event.setCancelled(true);
             }
+            String fragment = normalizeHarvestedFragment(Bliss.getGem(vgem));
             goldGemHarvest(attacker, victim, vgem, settings, outcome);
+            harvestVisuals.start(attacker, victim, fragment, vgem);
         }
 
         /** Harvest kill — death message (only when victim actually died from harvest). */

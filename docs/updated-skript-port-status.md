@@ -121,8 +121,12 @@ features remain active unless explicitly changed below.
   awakened option is explicitly unavailable until Awakened Gold is ported.
   `/wirefragments` and `/fragmentcore` now give the updated ritual items,
   with PDC and legacy model/name recognition for future ritual integration.
-  Gold harvest shard animation, other Gold changes, Awakened Gold abilities,
-  ritual logic, fragment assembly and shrines remain incomplete.
+  Gold harvests now use a timed display/ring animation and drop shard stages 1–3
+  on completion; `/testharvest <gem>` previews it. The animation respects existing
+  copy/remove settings rather than forcing the Skript's delayed victim kill, and
+  some effects are simplified; interrupted sessions do not drop shards. Other
+  Gold changes, Awakened Gold abilities, ritual logic, fragment assembly and
+  shrines remain incomplete. Requires live-server testing.
 - Remaining server utilities, item ritual, particle and
   action-bar systems.
 - Updated NemAstra bindings, remaining Fire changes, Puff, remaining Speed changes, trading, Auratus, Heretic,

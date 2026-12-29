@@ -21,6 +21,19 @@ class GoldShardModelsTest {
         assertEquals(-1, GoldShardModels.model("fire", 7));
     }
 
+    @Test void harvestAnimationTimingMatchesSourceBoundaries() {
+        assertEquals(0, GoldHarvestTiming.rise(0), 1e-9);
+        assertEquals(.75, GoldHarvestTiming.rise(20), 1e-9);
+        assertFalse(GoldHarvestTiming.ringDue(19, 0));
+        assertTrue(GoldHarvestTiming.ringDue(20, 0));
+        assertTrue(GoldHarvestTiming.ringDue(79, 3));
+        assertFalse(GoldHarvestTiming.ringDue(80, 3));
+        assertEquals(0, GoldHarvestTiming.descent(320), 1e-9);
+        assertEquals(.5, GoldHarvestTiming.descent(327), 1e-9);
+        assertEquals(1, GoldHarvestTiming.descent(334), 1e-9);
+        assertEquals(334, GoldHarvestTiming.DURATION);
+    }
+
     @Test void builderMasksRetainSourceOrderAndAllCombinations() {
         var all = GoldGemFeature.goldGemHarvestList(255);
         assertEquals(java.util.List.of("strength", "fire", "speed", "wealth", "flux", "astra", "life", "puff"), all);

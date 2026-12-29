@@ -124,6 +124,10 @@ commands:
     usage: /changeselected <gem>
   mugmswitch:
     description: Randomly switch the Gold Gem's active fragment.
+  testharvest:
+    description: Preview a Gold Gem harvest animation.
+    usage: /testharvest <gem>
+    permission: op
   wirefragments:
     description: Give Gold ritual wire fragments.
     usage: /wirefragments [1-7|all]
