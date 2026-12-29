@@ -936,8 +936,9 @@ public final class PrismaticFeature implements Feature {
                             return true;
                         }
                         Vars.deleteTemp("-prism::cd::" + uuidKey(target) + "::*");
+                        edge.clearCooldown(target);
                         Vars.setTemp("-prism::mana::" + uuidKey(target), 100.0);
-                        Text.send(sender, "<##A3FFDC>Reset Prismatic Blade cooldowns and mana for &f"
+                        Text.send(sender, "<##A3FFDC>Reset Blade cooldowns and mana and Edge parry cooldown for &f"
                                 + target.getName() + "<##A3FFDC>.");
                         return true;
                     }
@@ -945,6 +946,23 @@ public final class PrismaticFeature implements Feature {
                         restoreAll();
                         clearDisplays();
                         Text.send(sender, "<##A3FFDC>Cleared active Prismatic Blade VFX & displays.");
+                        return true;
+                    }
+                    if ("charge".equals(sub)) {
+                        if (!(sender instanceof Player player)) {
+                            Text.send(sender, "&cOnly players can set their Edge charge.");
+                            return true;
+                        }
+                        double charge;
+                        try {
+                            charge = args.length > 1 ? Double.parseDouble(args[1]) : 0;
+                            if (!Double.isFinite(charge)) throw new NumberFormatException();
+                        } catch (NumberFormatException ex) {
+                            Text.send(sender, "&cUsage: /" + label + " charge [0-9]");
+                            return true;
+                        }
+                        edge.setCharge(player, charge);
+                        Text.send(sender, "<##A3FFDC>Prismatic Edge charge: &f" + Math.max(0, Math.min(9, charge)));
                         return true;
                     }
                     if ("edge".equals(sub)) {
@@ -979,7 +997,7 @@ public final class PrismaticFeature implements Feature {
                                 + target.getName() + "<##A3FFDC>.");
                         return true;
                     }
-                    Text.send(sender, "&cUsage: /" + label + " [give|cd|clear] [player]");
+                    Text.send(sender, "&cUsage: /" + label + " [give|edge|charge|cd|clear] [player]");
                     return true;
                 }
                 if (!(sender instanceof Player player)) {
@@ -995,7 +1013,7 @@ public final class PrismaticFeature implements Feature {
             public List<String> tabComplete(org.bukkit.command.CommandSender sender,
                                             String label, String[] args) {
                 if (args.length == 1) {
-                    List<String> opts = new ArrayList<>(List.of("give", "edge", "cd", "clear"));
+                    List<String> opts = new ArrayList<>(List.of("give", "edge", "charge", "cd", "clear"));
                     for (Player p : Bukkit.getOnlinePlayers()) opts.add(p.getName());
                     return CommandManager.filter(opts, args[0]);
                 }

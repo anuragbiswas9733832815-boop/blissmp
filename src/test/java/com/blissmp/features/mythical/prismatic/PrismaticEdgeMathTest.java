@@ -12,6 +12,17 @@ class PrismaticEdgeMathTest {
         assertEquals(2, PrismaticEdgeMath.reachBonus(30, 3, .25, 5));
     }
 
+    @Test void parryWindowsAndCooldownBoundaries() {
+        assertEquals(PrismaticEdgeMath.ParryResult.NONE, PrismaticEdgeMath.parryResult(-1, 8, 18));
+        assertEquals(PrismaticEdgeMath.ParryResult.PERFECT, PrismaticEdgeMath.parryResult(8, 8, 18));
+        assertEquals(PrismaticEdgeMath.ParryResult.WEAK, PrismaticEdgeMath.parryResult(9, 8, 18));
+        assertEquals(PrismaticEdgeMath.ParryResult.WEAK, PrismaticEdgeMath.parryResult(18, 8, 18));
+        assertEquals(PrismaticEdgeMath.ParryResult.NONE, PrismaticEdgeMath.parryResult(19, 8, 18));
+        assertEquals(300, PrismaticEdgeMath.cooldownTicks(15, 1));
+        assertEquals(3, PrismaticEdgeMath.cooldownTicks(.125, 1));
+        assertEquals(0, PrismaticEdgeMath.cooldownTicks(15, 0));
+    }
+
     @Test void chargeAndConfigurationAreBounded() {
         assertEquals(9, PrismaticEdgeMath.charge(8.5, 1));
         assertEquals(0, PrismaticEdgeMath.charge(.5, -1));

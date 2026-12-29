@@ -8,6 +8,7 @@ import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
@@ -19,9 +20,12 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.HashMap;
@@ -39,6 +43,9 @@ public final class PrismaticEdge implements Listener {
         int decay;
         int combo;
         int lastHitTick;
+        int parryAtTick = -1;
+        int lastRightClickTick = -1;
+        long parryCooldownUntil;
     }
 
     public void enable(BlissMP plugin) {
@@ -49,6 +56,12 @@ public final class PrismaticEdge implements Listener {
         defaultValue("comboWindow", 40);
         defaultValue("manaPerHit", 1);
         defaultValue("decayTicks", 40);
+        defaultValue("parryItemCd", 15);
+        defaultValue("parryPerfect", 8);
+        defaultValue("parryWindow", 18);
+        defaultValue("parryWeakMult", .5);
+        defaultValue("parryCost", 1);
+        defaultValue("cdMult", 1);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
@@ -84,6 +97,76 @@ public final class PrismaticEdge implements Listener {
         applyReach(player, st.combo);
     }
 
+    @EventHandler
+    public void onRightClick(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || (event.getAction() != Action.RIGHT_CLICK_AIR
+                && event.getAction() != Action.RIGHT_CLICK_BLOCK)) return;
+        Player player = event.getPlayer();
+        if (!allowed(player)) return;
+        EdgeState st = players.get(player.getUniqueId());
+        if (st == null) return;
+        int now = Bukkit.getCurrentTick();
+        if (st.lastRightClickTick == now) return;
+        st.lastRightClickTick = now;
+        if (st.charge <= 0 || now < st.parryCooldownUntil) return;
+        double seconds = setting("parryItemCd", 15, 0, 600);
+        double mult = setting("cdMult", 1, 0, 10);
+        long ticks = PrismaticEdgeMath.cooldownTicks(seconds, mult);
+        st.parryCooldownUntil = now + ticks;
+        if (seconds > 0) {
+            Vars.setTemp("-pedge::cd::" + player.getUniqueId() + "::Parry", st.parryCooldownUntil);
+            Bliss.setDCooldown("PEdgeParry::" + player.getUniqueId(), (long) (seconds * mult * 1000));
+        }
+        st.parryAtTick = now;
+        player.playSound(player.getLocation(), "prismatic:prismaticblade.unsheathe", .6f, 1f);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onParry(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        EdgeState st = players.get(player.getUniqueId());
+        if (st == null || st.parryAtTick < 0) return;
+        int elapsed = Bukkit.getCurrentTick() - st.parryAtTick;
+        st.parryAtTick = -1; // A hit consumes the window, including late hits.
+        if (!holding(player)) return;
+        int perfect = (int) setting("parryPerfect", 8, 0, 1200);
+        int window = (int) setting("parryWindow", 18, 0, 1200);
+        switch (PrismaticEdgeMath.parryResult(elapsed, perfect, window)) {
+            case PERFECT -> {
+                event.setCancelled(true);
+                st.charge = PrismaticEdgeMath.charge(st.charge, -setting("parryCost", 1, 0, 9));
+                st.decay = 0;
+                Vars.setTemp("-pedge::charge::" + player.getUniqueId(), st.charge);
+                player.playSound(player.getLocation(), "prismatic:prismaticblade.parry.perfect", 1f, 1f);
+                player.getWorld().spawnParticle(Particle.END_ROD, player.getEyeLocation(), 12, .3, .3, .3, .02);
+            }
+            case WEAK -> {
+                event.setDamage(event.getDamage() * setting("parryWeakMult", .5, 0, 10));
+                player.playSound(player.getLocation(), "prismatic:prismaticblade.parry", 1f, 1f);
+                player.getWorld().spawnParticle(Particle.CRIT, player.getEyeLocation(), 8, .3, .3, .3, 0);
+            }
+            case NONE -> { }
+        }
+    }
+
+    /** Admin controls shared with the existing /pedge handler. */
+    public void setCharge(Player player, double charge) {
+        EdgeState st = players.computeIfAbsent(player.getUniqueId(), ignored -> new EdgeState());
+        st.charge = PrismaticEdgeMath.charge(0, charge);
+        st.decay = 0;
+        Vars.setTemp("-pedge::charge::" + player.getUniqueId(), st.charge);
+    }
+
+    public void clearCooldown(Player player) {
+        EdgeState st = players.get(player.getUniqueId());
+        if (st != null) {
+            st.parryCooldownUntil = 0;
+            st.parryAtTick = -1;
+        }
+        Vars.deleteTemp("-pedge::cd::" + player.getUniqueId() + "::Parry");
+        Vars.deleteTemp("Cooldown::PEdgeParry::" + player.getUniqueId());
+    }
+
     public void tick() {
         for (var entry : players.entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
@@ -91,7 +174,16 @@ public final class PrismaticEdge implements Listener {
             if (player == null || !player.isOnline()) continue;
             if (!allowed(player)) {
                 resetCombo(player, st);
+                st.parryAtTick = -1;
                 continue;
+            }
+            int now = Bukkit.getCurrentTick();
+            if (st.parryAtTick >= 0 && now - st.parryAtTick > (int) setting("parryWindow", 18, 0, 1200)) {
+                st.parryAtTick = -1;
+            }
+            if (st.parryCooldownUntil > 0 && now >= st.parryCooldownUntil) {
+                st.parryCooldownUntil = 0;
+                Vars.deleteTemp("-pedge::cd::" + entry.getKey() + "::Parry");
             }
             int window = (int) setting("comboWindow", 40, 0, 1200);
             if (st.combo > 0 && (Boolean.FALSE.equals(Vars.get(PREFIX + "reachEnabled"))
@@ -134,11 +226,16 @@ public final class PrismaticEdge implements Listener {
         EdgeState st = players.remove(player.getUniqueId());
         if (st != null) resetCombo(player, st);
         Vars.deleteTemp("-pedge::charge::" + player.getUniqueId());
+        Vars.deleteTemp("-pedge::cd::" + player.getUniqueId() + "::Parry");
+        Vars.deleteTemp("Cooldown::PEdgeParry::" + player.getUniqueId());
     }
 
     @EventHandler public void onDeath(PlayerDeathEvent event) {
         EdgeState st = players.get(event.getEntity().getUniqueId());
-        if (st != null) resetCombo(event.getEntity(), st);
+        if (st != null) {
+            resetCombo(event.getEntity(), st);
+            st.parryAtTick = -1;
+        }
     }
 
     public void disable() {
@@ -147,6 +244,8 @@ public final class PrismaticEdge implements Listener {
             Player player = Bukkit.getPlayer(entry.getKey());
             if (player != null) resetCombo(player, entry.getValue());
             Vars.deleteTemp("-pedge::charge::" + entry.getKey());
+            Vars.deleteTemp("-pedge::cd::" + entry.getKey() + "::Parry");
+            Vars.deleteTemp("Cooldown::PEdgeParry::" + entry.getKey());
         }
         players.clear();
     }

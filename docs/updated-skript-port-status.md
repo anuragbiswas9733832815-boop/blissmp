@@ -84,9 +84,11 @@ features remain active unless explicitly changed below.
   combo behavior also differs; combat needs live-server testing.
 
 - Initial updated Prismatic Edge item (`/pedge edge [player]`) and separate
-  netherite-model detection, charge gain/decay and hit-combo reach are present.
+  netherite-model detection, charge gain/decay, hit-combo reach and timed parry
+  are present. `/pedge charge [n]` sets charge and `/pedge cd` resets parry
+  cooldown. Parry particles are simplified and riposte is not yet implemented.
   The legacy diamond blade and `/pedge give` remain unchanged. Updated Edge
-  parry, dash, spin, riposte, HUD and other abilities are not yet ported; the
+  dash, spin, riposte, HUD and other abilities are not yet ported; the
   reach bonus uses a removable attribute modifier rather than overwriting base
   reach. Requires resource pack and live-server testing.
 

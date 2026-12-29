@@ -15,6 +15,17 @@ final class PrismaticEdgeMath {
         return Math.max(0, Math.min(9, current + added));
     }
 
+    enum ParryResult { NONE, PERFECT, WEAK }
+
+    static ParryResult parryResult(int elapsed, int perfect, int window) {
+        if (elapsed < 0 || elapsed > window) return ParryResult.NONE;
+        return elapsed <= perfect ? ParryResult.PERFECT : ParryResult.WEAK;
+    }
+
+    static long cooldownTicks(double seconds, double multiplier) {
+        return (long) Math.ceil(seconds * multiplier * 20);
+    }
+
     static double config(Object value, double fallback, double min, double max) {
         if (!(value instanceof Number n)) return fallback;
         double number = n.doubleValue();
