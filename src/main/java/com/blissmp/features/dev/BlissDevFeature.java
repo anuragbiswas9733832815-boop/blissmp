@@ -59,7 +59,7 @@ public final class BlissDevFeature implements Feature {
             "addenergy", "set-energy", "mythiccancel", "chaincancel",
             "megamace", "prismaticblade", "testprophet", "flower", "config",
             "bmenu", "guide", "blade", "bindingvows", "vows", "bvtrade",
-            "bvlink", "bvhotbar", "bvstatus", "bvreset", "reload");
+            "bvlink", "bvhotbar", "bvstatus", "bvreset", "reload", "awakening");
 
     private static final List<String> NORMAL_GEMS = List.of(
             "strength", "speed", "fire", "life", "puff", "wealth", "astra", "flux");
@@ -302,6 +302,14 @@ public final class BlissDevFeature implements Feature {
                     chainCancel();
                     Text.send(sender, "&aAll active Auratus chains have been cancelled and reset.");
                 }
+                case "awakening" -> {
+                    if (player == null) {
+                        Text.send(sender, "&cRun this in game.");
+                    } else {
+                        String rest = args.length <= 1 ? "tp" : String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length));
+                        Bukkit.dispatchCommand(player, "blissmp:awakening " + rest);
+                    }
+                }
                 case "prog" -> handleProg(sender, args);
                 case "reload" -> ProgressionConfig.reloadAll(sender);
                 case "progportal" -> handleProgPortal(player, a1);
@@ -358,6 +366,7 @@ public final class BlissDevFeature implements Feature {
                     case "bmenu", "menu" -> HonoredControlRoom.filter(args[1], List.of(
                             "home", "gems", "mythics", "events", "server", "players",
                             "quick", "config", "cooldowns", "merged", "guide"));
+                    case "awakening" -> HonoredControlRoom.filter(args[1], List.of("create", "build", "tp", "leave", "set", "status", "shrines"));
                     case "chain" -> HonoredControlRoom.filter(args[1], List.of("prog4", "prog5"));
                     case "progportal" -> HonoredControlRoom.filter(args[1], List.of(
                             "enable", "disable", "wand", "scan", "corner1", "corner2",
@@ -391,6 +400,8 @@ public final class BlissDevFeature implements Feature {
                             || "merged".equalsIgnoreCase(args[1]) || "link".equalsIgnoreCase(args[1]))
                             ? HonoredControlRoom.onlineNames(args[2])
                             : HonoredControlRoom.filter(args[2], List.of("pinity", "track", "trade"));
+                    case "awakening" -> "build".equalsIgnoreCase(args[1])
+                            ? HonoredControlRoom.filter(args[2], List.of("awakening.schem")) : List.of();
                     case "flower" -> HonoredControlRoom.filter(args[2], List.of("2", "3", "4"));
                     case "recipe" -> HonoredControlRoom.filter(args[2], List.of("ON", "OFF"));
                     case "set-tier" -> HonoredControlRoom.onlineNames(args[2]);

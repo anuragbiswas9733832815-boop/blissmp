@@ -14,7 +14,7 @@ import org.bukkit.entity.Player;
 import java.nio.file.Files;
 import java.util.Locale;
 
-/** Explicit world creation and safe access; never overwrites an existing world's blocks. */
+/** Explicit world creation and access, with opt-in WorldEdit schematic pasting. */
 final class AwakeningDimension {
     static final String NAME = "bliss_awakening";
     private static final String ARRIVAL = "aw::arrival";
@@ -22,8 +22,8 @@ final class AwakeningDimension {
     private AwakeningDimension() { }
 
     static boolean command(Player p, String[] args) {
-        if (args.length > 1) return false;
         String action = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
+        if (args.length > 1 && !action.equals("build")) return false;
         switch (action) {
             case "create" -> {
                 if (Bukkit.getWorld(NAME) != null) { Text.send(p, "&eAwakening world is already loaded."); return true; }
@@ -46,7 +46,7 @@ final class AwakeningDimension {
                 }
                 Vars.set("bcfg::awakening::shrineWorld", w.getName());
                 Text.send(p, "&aAwakening world loaded. " + (fresh ? "A temporary safety platform was created." : "Existing world blocks were not changed."));
-                Text.send(p, "&7The source schematic is not bundled; build or paste it separately, then set the arrival and place shrines.");
+                Text.send(p, "&7Use /awakening build [schematic] to paste with FAWE or WorldEdit.");
                 return true;
             }
             case "set" -> {
@@ -54,6 +54,7 @@ final class AwakeningDimension {
                 if (w == null || !p.getWorld().equals(w)) { Text.send(p, "&cStand in the configured Awakening world first."); return true; }
                 if (!safe(p.getLocation())) { Text.send(p, "&cStand above a solid floor with clear space to set the arrival."); return true; }
                 Vars.set(ARRIVAL, p.getLocation().clone());
+                Vars.set("aw::arrivalManual", true);
                 Text.send(p, "&aAwakening arrival set here."); return true;
             }
             case "tp" -> {
@@ -75,9 +76,51 @@ final class AwakeningDimension {
             case "status" -> {
                 World w = AwakeningShrines.world();
                 Text.send(p, "&6Awakening world: &f" + (w == null ? "not loaded" : w.getName()) + " &7| arrival: " + (Vars.getLocation(ARRIVAL) == null ? "unset" : "set"));
-                Text.send(p, "&7/awakening create | tp | leave | set | status | shrines"); return true;
+                Text.send(p, "&7/awakening create | build [file] | tp | leave | set | status | shrines"); return true;
             }
-            case "build" -> { Text.send(p, "&cSchematic pasting is not implemented. Install the Awakening build separately."); return true; }
+            case "build" -> {
+                if (args.length > 3 || (args.length == 3 && !args[2].equalsIgnoreCase("confirm"))) {
+                    Text.send(p, "&cUsage: /awakening build [filename] [confirm]"); return true;
+                }
+                String file = args.length >= 2 ? args[1] : Vars.getString("bcfg::awakening::schem", "awakening.schem");
+                if (file.equalsIgnoreCase("remove") || file.equalsIgnoreCase("clear")) {
+                    Text.send(p, "&cAutomatic removal is not supported: deleting a bounding box could destroy later edits."); return true;
+                }
+                if (!AwakeningPasteRules.validFileName(file)) { Text.send(p, "&cUse a plain schematic filename."); return true; }
+                if ((Vars.getBool("aw::built", false) || Vars.getBool("aw::buildIncomplete", false)) && args.length != 3) {
+                    Text.send(p, "&cA build already exists or a previous paste was interrupted. Review the world, then use /awakening build " + file + " confirm to paste again."); return true;
+                }
+                World w = Bukkit.getWorld(NAME);
+                if (w == null) {
+                    command(p, new String[]{"create"});
+                    w = Bukkit.getWorld(NAME);
+                }
+                if (w == null) return true;
+                Text.send(p, "&ePasting " + file + " into " + NAME + " using WorldEdit/FAWE; existing blocks can be overwritten.");
+                Vars.set("aw::buildIncomplete", true);
+                try {
+                    AwakeningPasteRules.Bounds b = AwakeningSchematic.paste(w, file);
+                    Vars.set("aw::built", true);
+                    Vars.delete("aw::buildIncomplete");
+                    java.util.List<Object> pasted = Vars.getList("aw::pasted::*");
+                    java.util.List<Object> history = pasted == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(pasted);
+                    history.add(b.minX() + "," + b.minY() + "," + b.minZ() + "," + b.maxX() + "," + b.maxY() + "," + b.maxZ());
+                    Vars.set("aw::pasted::*", history);
+                    if (!Vars.getBool("aw::arrivalManual", false)) {
+                        Location arrival = new Location(w, 1.531, 63, 38.398, 179.4f, 1.3f);
+                        if (safe(arrival)) Vars.set(ARRIVAL, arrival);
+                        else Text.send(p, "&eSource arrival is not safe; use /awakening set after choosing a safe landing.");
+                    }
+                    Vars.set("bcfg::awakening::shrineWorld", w.getName());
+                    AwakeningShrines.placeConfigured(p);
+                    Text.send(p, "&aSchematic paste completed. Review the build before using /awakening tp.");
+                } catch (Exception ex) {
+                    Text.send(p, "&cPaste failed: " + (ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage()));
+                    Text.send(p, "&eThe world may have been partially changed. Inspect it before retrying; confirmation is required.");
+                    com.blissmp.BlissMP.getInstance().getLogger().warning("Awakening schematic paste failed: " + ex);
+                }
+                return true;
+            }
             default -> { return false; }
         }
     }

@@ -201,12 +201,17 @@ without resolving server-specific settings and prior branding changes.
   offsets, without deleting independently managed shrines. Set the loaded world
   with `/awakening shrines world` while standing in it, then use `place`.
   `/awakening create` loads or creates a void world; new worlds get a small safety
-  platform, not the source schematic. Arrival and return commands validate safe
-  landing locations. `/awr` links the ritual to managed shrines or manual beam
+  platform. `/awakening build [filename]` (also `/blissdev awakening build`)
+  uses an installed FAWE or WorldEdit
+  plugin and loads the actual schematic from its schematics directory, using the
+  source's centered paste at minimum Y 40 and skipping air. It can overwrite
+  blocks; an existing or failed build requires `confirm` to retry. Pasting is not
+  rollback-safe and automatic removal is intentionally unavailable. Arrival and
+  return commands validate safe landing locations. `/awr` links the ritual to managed shrines or manual beam
   points and converts a single fully harvested dormant Gold Gem after 646 ticks.
   Its input remains in the same inventory slot until one final replacement, so
   interruption aborts without escrow or item recovery. The drop trigger cancels
   the physical drop and starts only after the item returns to its slot. Visuals,
-  schematic pasting, the source skybox, reward-command override, and full source
-  ritual parity remain unimplemented. All of this needs live-server testing;
+  the source skybox, reward-command override, and full source ritual parity
+  remain unimplemented. All of this needs live-server testing;
   pedestal adjustments require `place` to apply.

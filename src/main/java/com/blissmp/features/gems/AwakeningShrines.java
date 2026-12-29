@@ -46,7 +46,9 @@ final class AwakeningShrines {
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) return List.of();
-                if (args.length == 1) return CommandManager.filter(List.of("create", "tp", "leave", "set", "status", "shrines"), args[0]);
+                if (args.length == 1) return CommandManager.filter(List.of("create", "build", "tp", "leave", "set", "status", "shrines"), args[0]);
+                if (args.length == 2 && args[0].equalsIgnoreCase("build")) return CommandManager.filter(List.of("awakening.schem"), args[1]);
+                if (args.length == 3 && args[0].equalsIgnoreCase("build")) return CommandManager.filter(List.of("confirm"), args[2]);
                 if (args.length == 2 && (args[0].equalsIgnoreCase("shrine") || args[0].equalsIgnoreCase("shrines")))
                     return CommandManager.filter(List.of("place", "list", "set", "add", "reset", "clear", "height", "ring", "world"), args[1]);
                 if (args.length == 3 && args[1].equalsIgnoreCase("add")) return CommandManager.filter(AwakeningShrineRules.GEMS, args[2]);
@@ -160,6 +162,8 @@ final class AwakeningShrines {
         }
         return count;
     }
+
+    static void placeConfigured(Player p) { place(p, spots()); }
 
     private static void place(Player p, List<String> entries) {
         World w = world();
