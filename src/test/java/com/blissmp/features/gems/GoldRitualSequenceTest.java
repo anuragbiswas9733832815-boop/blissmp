@@ -1,0 +1,25 @@
+package com.blissmp.features.gems;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class GoldRitualSequenceTest {
+    @Test void impactsOccurInOrderAtSourceIntervals() {
+        assertEquals(0, GoldRitualSequence.stage(123));
+        for (int i = 0; i < 7; i++) {
+            int impact = 124 + 20 * i;
+            assertEquals(impact, GoldRitualSequence.impact(i));
+            assertEquals(i, GoldRitualSequence.stage(impact - 1));
+            assertEquals(i + 1, GoldRitualSequence.stage(impact));
+        }
+        assertEquals(7, GoldRitualSequence.stage(500));
+    }
+    @Test void fragmentsOrbitAtRadiusThenFlyToCenter() {
+        for (int i = 0; i < 7; i++) {
+            var orbit = GoldRitualSequence.fragment(0, i);
+            assertEquals(4.5, Math.sqrt(orbit.x()*orbit.x() + orbit.y()*orbit.y() + orbit.z()*orbit.z()), 1e-9);
+            var impact = GoldRitualSequence.fragment(GoldRitualSequence.impact(i), i);
+            assertEquals(0, Math.sqrt(impact.x()*impact.x() + impact.y()*impact.y() + impact.z()*impact.z()), 1e-9);
+        }
+    }
+}

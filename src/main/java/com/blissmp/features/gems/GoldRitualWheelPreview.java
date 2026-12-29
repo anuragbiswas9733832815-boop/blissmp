@@ -5,6 +5,7 @@ import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Particle;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
@@ -46,6 +47,8 @@ final class GoldRitualWheelPreview implements Listener {
         Location hand;
         ItemDisplay flying;
         ItemDisplay gold;
+        final List<ItemDisplay> orbiting = new ArrayList<>();
+        int frameStage = -1;
         final GoldRitualDroppedInputs dropped;
         final Runnable release;
         Wheel(Location center, List<ItemDisplay> displays, long started, GoldRitualDroppedInputs dropped, Runnable release) {
@@ -168,7 +171,8 @@ final class GoldRitualWheelPreview implements Listener {
                     || (wheel.dropped == null ? !GoldRitualItems.hasAllFragments(Arrays.asList(player.getInventory().getContents()))
                             : !wheel.dropped.valid())
                     || wheel.displays.stream().anyMatch(display -> !display.isValid())
-                    || wheel.gold != null && !wheel.gold.isValid()) {
+                    || wheel.gold != null && !wheel.gold.isValid()
+                    || wheel.orbiting.stream().anyMatch(display -> display != null && !display.isValid())) {
                 if (player != null && player.isOnline() && wheel.lodgeAt >= 0)
                     Text.send(player, "&cGold ritual interrupted. No ingredients were consumed.");
                 clear(id);
@@ -214,7 +218,12 @@ final class GoldRitualWheelPreview implements Listener {
                         wheel.displays.clear();
                         Location sky = c.clone().add(0, 7, 0);
                         if (!sky.getWorld().isChunkLoaded(sky.getBlockX() >> 4, sky.getBlockZ() >> 4)) { clear(id); continue; }
-                        wheel.gold = spawn(sky, GoldGemFeature.buildGoldGem(List.of(), ""), 1.0f);
+                        wheel.gold = spawn(sky, GoldRitualItems.frame(0), 1.35f);
+                        wheel.gold.setTransformation(new Transformation(new Vector3f(),
+                                new Quaternionf().rotateZ((float) (Math.PI / 4)), new Vector3f(1.35f), new Quaternionf()));
+                        wheel.frameStage = 0;
+                        for (int i = 1; i <= 7; i++) wheel.orbiting.add(spawn(sky, GoldRitualItems.fragment(i), .42f));
+                        c.getWorld().playSound(sky, "ritual.air_impact", 1.8f, .9f);
                     }
                     Location sky = c.clone().add(0, 7 + .3 * Math.sin(age * .045), 0);
                     if (age > RITUAL_DURATION - 90) {
@@ -223,9 +232,45 @@ final class GoldRitualWheelPreview implements Listener {
                     }
                     if (!sky.getWorld().isChunkLoaded(sky.getBlockX() >> 4, sky.getBlockZ() >> 4)) { clear(id); continue; }
                     wheel.gold.teleport(sky);
-                    if (age % 10 == 0) {
-                        c.getWorld().spawnParticle(org.bukkit.Particle.DUST, sky, 12, 1.2, .4, 1.2, 0,
-                                new org.bukkit.Particle.DustOptions(Color.fromRGB(246, 197, 0), 1f));
+                    int stage = GoldRitualSequence.stage(age);
+                    if (age < 500 && stage != wheel.frameStage) {
+                        wheel.gold.setItemStack(GoldRitualItems.frame(stage));
+                        wheel.frameStage = stage;
+                        c.getWorld().playSound(sky, "ritual.electric_impact", 1.2f, 1f);
+                    }
+                    if (age >= 500 && wheel.frameStage != 8) {
+                        GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player, wheel.dropped != null);
+                        if (plan.plan() != null) {
+                            wheel.gold.setItemStack(GoldGemFeature.buildGoldGem(List.of(plan.plan().gemType()), plan.plan().gemType()));
+                            wheel.frameStage = 8;
+                            c.getWorld().playSound(sky, "ritual.gem.gem_explosion", 1.8f, 1f);
+                        }
+                    }
+                    for (int i = 0; i < wheel.orbiting.size(); i++) {
+                        ItemDisplay fragment = wheel.orbiting.get(i);
+                        if (fragment == null) continue;
+                        if (age >= GoldRitualSequence.impact(i)) {
+                            fragment.remove(); wheel.orbiting.set(i, null); continue;
+                        }
+                        var point = GoldRitualSequence.fragment(age, i);
+                        Location target = sky.clone().add(point.x(), point.y(), point.z());
+                        if (!target.getWorld().isChunkLoaded(target.getBlockX() >> 4, target.getBlockZ() >> 4)) {
+                            clear(id); break;
+                        }
+                        fragment.teleport(target);
+                    }
+                    if (!wheels.containsKey(id)) continue;
+                    if (age % 4 == 0 && age < 500) {
+                        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(247, 178, 41), .9f);
+                        // Bounded Fibonacci-sphere sampling rather than the source's hundreds of particles per tick.
+                        for (int i = 0; i < 16; i++) {
+                            int n = (int) ((age * 29 + i * 47) % 720);
+                            double y = 1 - n * 2.0 / 719;
+                            double radius = Math.sqrt(Math.max(0, 1 - y * y));
+                            double angle = n * Math.PI * (3 - Math.sqrt(5));
+                            Location point = sky.clone().add(4.5 * radius * Math.cos(angle), 4.5 * y, 4.5 * radius * Math.sin(angle));
+                            c.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust);
+                        }
                     }
                     continue;
                 }
@@ -250,6 +295,7 @@ final class GoldRitualWheelPreview implements Listener {
             wheel.displays.forEach(ItemDisplay::remove);
             if (wheel.flying != null) wheel.flying.remove();
             if (wheel.gold != null) wheel.gold.remove();
+            for (ItemDisplay display : wheel.orbiting) if (display != null) display.remove();
             if (wheel.release != null) wheel.release.run();
         }
     }

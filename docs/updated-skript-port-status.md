@@ -132,7 +132,10 @@ features remain active unless explicitly changed below.
   prerequisites are lost, and uses simplified spark particles. The crown is only
   a readiness indicator. Right-clicking a core with seven distinct fragments and
   a standard gem starts the wheel; right-click again nearby to lodge the core and
-  begin a simplified 31-second creation sequence. At completion, one core, one
+  begin a simplified 31-second creation sequence. Seven fragment displays orbit
+  a Gold frame and fly into it in source impact order, changing the frame models
+  700–707; a bounded gold particle sphere and selected source sounds accompany
+  the sequence. At completion, one core, one
   of each fragment and one standard gem are consumed and a Gold Gem is created
   or an existing ordinary Gold Gem absorbs that gem; armor trims turn gold.
   Alternatively, dropping seven distinct fragments close together starts a

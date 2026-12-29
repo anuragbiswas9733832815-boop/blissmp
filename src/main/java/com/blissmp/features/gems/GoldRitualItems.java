@@ -39,7 +39,7 @@ final class GoldRitualItems {
                     if (id < 1 || id > 7) { Text.send(sender, "&cFragment ID must be 1 through 7."); return true; }
                     give(player, fragment(id));
                 }
-                Text.send(sender, "&6Wire fragment(s) given. The ritual is not yet implemented.");
+                Text.send(sender, "&6Wire fragment(s) given.");
                 return true;
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
@@ -52,7 +52,7 @@ final class GoldRitualItems {
                 if (!(sender instanceof Player player)) { Text.send(sender, "&cOnly players can receive ritual items."); return true; }
                 if (args.length > 0) { Text.send(sender, "&cUsage: /" + label); return true; }
                 give(player, core());
-                Text.send(sender, "&6Fragment Core given. The ritual is not yet implemented.");
+                Text.send(sender, "&6Fragment Core given.");
                 return true;
             }
         }, "fragmentcore", "goldgem_ritual:fragmentcore");
@@ -71,6 +71,17 @@ final class GoldRitualItems {
         meta.lore(List.of(Text.mm("<##FFD773>A fragment with unspoken potential")));
         meta.getPersistentDataContainer().set(TYPE, PersistentDataType.STRING, "WIRE_FRAGMENT");
         meta.getPersistentDataContainer().set(FRAGMENT, PersistentDataType.INTEGER, id);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /** Display-only Gold frame models, not a usable Gold Gem. */
+    static ItemStack frame(int stage) {
+        if (stage < 0 || stage > 7) throw new IllegalArgumentException("frame stage must be 0-7");
+        ItemStack item = new ItemStack(Material.PRISMARINE_SHARD);
+        ItemMeta meta = item.getItemMeta();
+        Bliss.setCustomModelData(meta, 700 + stage);
+        meta.displayName(Text.mm("&6Gold Gem Frame &e[" + stage + "/7]"));
         item.setItemMeta(meta);
         return item;
     }
