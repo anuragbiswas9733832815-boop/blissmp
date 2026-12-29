@@ -144,6 +144,7 @@ public final class GemVowFeature implements Feature, Listener {
         }
         if (gem.equals("flux")) {
             switch (ability) {
+                case "burst" -> FluxFeature.castVowBurst(player);
                 case "charge" -> FluxFeature.toggleVowCharging(player);
                 case "watts" -> FluxFeature.openVowWattDeposit(player);
                 default -> { return false; }

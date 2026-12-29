@@ -61,6 +61,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -102,6 +103,7 @@ public final class FluxFeature implements Feature {
     private static final Set<UUID> overchargeCountdowns = new HashSet<>();
     /** Independent per-projectile vow proc; prevents a different arrow consuming it. */
     private static final Set<UUID> vowChargedArrows = new HashSet<>();
+    private static final Map<UUID, VowBurstLedger> vowBurstLedgers = new HashMap<>();
 
     @Override
     public String name() {
@@ -150,6 +152,7 @@ public final class FluxFeature implements Feature {
         session++;
         overchargeCountdowns.clear();
         vowChargedArrows.clear();
+        vowBurstLedgers.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
             // Settle open deposits while the close listener is still registered.
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof WattDepositHolder) {
@@ -392,6 +395,49 @@ public final class FluxFeature implements Feature {
             Vars.setTemp("-fluxOvercharging::" + uuid, false);
             Text.send(player, "&aCharging started!");
         }
+    }
+
+    /** Vow burst uses cancellable damage rather than the gem's direct health writes. */
+    public static void castVowBurst(Player caster) {
+        UUID id = caster.getUniqueId();
+        String key = "KineticBurst::" + id;
+        if (!Bliss.canUsePower(key)) {
+            Text.send(caster, "<#03eaff>🔮 &cKinetic Burst is on cooldown for "
+                    + Bliss.getCooldownSeconds(key) + "s");
+            return;
+        }
+        Bliss.blissSetCooldown(key, 31_000L, caster);
+        VowBurstLedger ledger = vowBurstLedgers.remove(id);
+        double stored = ledger == null ? 0 : ledger.consume(Bukkit.getCurrentTick());
+        Text.send(caster, "<#03eaff>🔮 You have activated <##FF686F>Kinetic Burst");
+        Location center = caster.getLocation().clone();
+        for (LivingEntity victim : livingWithin(center, 5.0)) {
+            if (victim.equals(caster) || victim.isDead() || isTrusted(caster, victim)) continue;
+            double amount = VowBurstLedger.damage(stored, victim.getHealth());
+            if (amount <= 0) continue;
+            double before = victim.getHealth() + victim.getAbsorptionAmount();
+            victim.damage(amount, caster);
+            // No forced knockback when the damage was cancelled or completely prevented.
+            if (victim.isDead() || !victim.isValid() || victim.getWorld() != center.getWorld()
+                    || victim.getHealth() + victim.getAbsorptionAmount() >= before) continue;
+            Vector direction = victim.getLocation().toVector().subtract(center.toVector());
+            if (direction.lengthSquared() > 1e-6) {
+                victim.setVelocity(victim.getVelocity().add(direction.normalize().multiply(2.0)));
+            }
+        }
+        final int sid = session;
+        final int[] frame = {0};
+        final Runnable[] step = new Runnable[1];
+        step[0] = () -> {
+            if (frame[0] < 9) {
+                fluxCircle(1.0 + frame[0] * 0.5, center);
+                frame[0]++;
+                later(1L, sid, step[0]);
+            } else {
+                fluxCircleLast(5.5, center);
+            }
+        };
+        step[0].run();
     }
 
     private static void tempListAdd(String listKey, Object value) {
@@ -1590,6 +1636,7 @@ public final class FluxFeature implements Feature {
             Player p = event.getPlayer();
             String uuid = p.getUniqueId().toString();
             overchargeCountdowns.remove(p.getUniqueId());
+            vowBurstLedgers.remove(p.getUniqueId());
             Vars.set("fluxShootingBeam." + uuid, false);
             Vars.deleteTemp("-flux200WaveActive::" + uuid);
             stopCharging(p);
@@ -1898,10 +1945,15 @@ public final class FluxFeature implements Feature {
             if (!(event.getEntity() instanceof Player victim)) {
                 return;
             }
+            UUID victimId = victim.getUniqueId();
+            if (FluxVowRules.active(Vars.getString("vow::of::" + victimId, ""), Bliss.isDisabled(victim))) {
+                vowBurstLedgers.computeIfAbsent(victimId, ignored -> new VowBurstLedger())
+                        .record(Bukkit.getCurrentTick(), event.getFinalDamage());
+            }
             if (!Bliss.isWieldingGemOrGold(victim.getInventory().getItemInOffHand(), "flux")) {
                 return;
             }
-            String vId = victim.getUniqueId().toString();
+            String vId = victimId.toString();
             double finalDmgHearts = (event.getFinalDamage() / 2.0) / 3.0;
             Vars.set("damage::" + vId, Vars.getDouble("damage::" + vId, 0.0) + finalDmgHearts);
             Vars.set("timesHit::" + vId, 0);
@@ -2303,6 +2355,7 @@ public final class FluxFeature implements Feature {
         @EventHandler
         public void onDeath(PlayerDeathEvent event) {
             Player victim = event.getEntity();
+            vowBurstLedgers.remove(victim.getUniqueId());
             String uuid = victim.getUniqueId().toString();
             Vars.set("fluxKinetic::" + uuid, 0.0);
             stopCharging(victim);
