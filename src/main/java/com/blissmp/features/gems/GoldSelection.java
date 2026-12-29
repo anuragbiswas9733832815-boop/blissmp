@@ -53,6 +53,32 @@ final class GoldSelection {
         return copy;
     }
 
+    static List<Component> awakenedHarvestLore(List<Component> existing, List<String> harvested) {
+        List<Component> result = existing == null ? new ArrayList<>() : new ArrayList<>(existing);
+        boolean found = false;
+        for (int i = 0; i < result.size(); i++) {
+            String plain = Text.plain(result.get(i));
+            if (plain.startsWith("agh:")) {
+                result.set(i, Text.mm("&8agh:" + String.join(",", harvested)));
+                found = true;
+            } else if (plain.startsWith("ʜᴀʀᴠᴇꜱᴛᴇᴅ:")) {
+                String names = harvested.isEmpty() ? "&7ɴᴏɴᴇ" : harvested.stream()
+                        .map(GoldGemFeature::goldGemDisplayName).collect(java.util.stream.Collectors.joining("&7, "));
+                result.set(i, Text.mm("<##F6A849>ʜᴀʀᴠᴇꜱᴛᴇᴅ: " + names));
+            }
+        }
+        if (!found) result.add(Text.mm("&8agh:" + String.join(",", harvested)));
+        return result;
+    }
+
+    static ItemStack withAwakenedHarvests(ItemStack existing, List<String> harvested) {
+        ItemStack copy = existing.clone();
+        ItemMeta meta = copy.getItemMeta();
+        meta.lore(awakenedHarvestLore(meta.lore(), harvested));
+        copy.setItemMeta(meta);
+        return copy;
+    }
+
     static ItemStack withSelected(ItemStack existing, String selected) {
         ItemStack copy = existing.clone();
         ItemMeta meta = copy.getItemMeta();

@@ -198,7 +198,13 @@ without resolving server-specific settings and prior branding changes.
   both selection commands retain unrelated item metadata. Ordinary Gold harvest
   and death reset also update a clone instead of rebuilding the item, preserving
   unrelated metadata; a stacked ordinary Gold Gem cannot initiate a harvest, and
-  Awakened Gold is never used as the ordinary harvest destination.
+  Awakened Gold is never used as the ordinary harvest destination. When no
+  ordinary Gold is carried, an Awakened Gold Gem can also harvest missing fragments.
+  This uses the existing `gold-gem.harvest` copy/steal, return, lock and broadcast
+  settings rather than the source's unconditional removal; unlike ordinary Gold,
+  its harvest does not use the `/victim` whitelist. A single gem is required in
+  the selected destination slot. Changes preserve the awakened item's metadata.
+  Live combat and persistence testing are needed.
   Selected fragments use existing gem handlers where implemented; full ability
   parity is not guaranteed. Set 2 right-click marks a living
   target for six seconds with a 45-second cooldown, the source's moving particle

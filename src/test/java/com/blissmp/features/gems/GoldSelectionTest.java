@@ -50,6 +50,19 @@ class GoldSelectionTest {
         assertEquals("harvested:fire", Text.plain(original.get(1)));
     }
 
+    @Test void awakenedHarvestUpdatesLoreWithoutChangingSelectionOrCustomFields() {
+        Component custom = Component.text("custom metadata");
+        var input = List.of(custom, Text.mm("&8selected:fire"), Text.mm("&8agh:fire"));
+        var output = GoldSelection.awakenedHarvestLore(input, List.of("fire", "life"));
+        assertEquals(custom, output.get(0));
+        assertEquals("selected:fire", Text.plain(output.get(1)));
+        assertEquals("agh:fire,life", Text.plain(output.get(2)));
+        assertEquals("agh:fire", Text.plain(input.get(2)));
+        var legacy = GoldSelection.awakenedHarvestLore(List.of(Component.text("harvested:fire")), List.of("fire", "life"));
+        assertEquals("harvested:fire", Text.plain(legacy.get(0)));
+        assertEquals("agh:fire,life", Text.plain(legacy.get(1)));
+    }
+
     @Test void missingSelectionIsAppendedAndCanBeCleared() {
         assertEquals("selected:", Text.plain(GoldSelection.lore(null, "").get(0)));
         var result = GoldSelection.lore(List.of(Component.text("unchanged")), "fire");

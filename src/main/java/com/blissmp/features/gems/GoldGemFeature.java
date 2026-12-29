@@ -577,7 +577,7 @@ public final class GoldGemFeature implements Feature {
     /** {@code victimGoldTarget(victim, gg)} — unharvested standard gem to harvest. */
     static ItemStack victimGoldTarget(Player victim, ItemStack gg) {
         boolean allowVow = currentHarvestSettings().allowHarvestVowGem();
-        String hf = Bliss.goldGemField(gg, "harvested");
+        String hf = Bliss.isAwakenedGoldGem(gg) ? Bliss.awakenedGoldHarvests(gg) : Bliss.goldGemField(gg, "harvested");
         List<String> list = new ArrayList<>();
         if (hf != null && !hf.isEmpty()) {
             for (String part : hf.split(",")) {
@@ -625,14 +625,24 @@ public final class GoldGemFeature implements Feature {
     /** {@code GoldGemHarvest(attacker, victim, victimGem)} — uses live config settings. */
     static void goldGemHarvest(Player attacker, Player victim, ItemStack victimGem) {
         HarvestSettings settings = currentHarvestSettings();
-        goldGemHarvest(attacker, victim, victimGem, settings, resolveHarvestOutcome(settings));
+        goldGemHarvest(attacker, victim, victimGem, settings, resolveHarvestOutcome(settings), false);
+    }
+
+    private static int awakenedHarvestSlot(Player attacker) {
+        if (Bliss.isAwakenedGoldGem(attacker.getInventory().getItemInOffHand())) return 40;
+        ItemStack[] contents = attacker.getInventory().getContents();
+        for (int i = 0; i < contents.length; i++) if (Bliss.isAwakenedGoldGem(contents[i])) return i;
+        return -1;
     }
 
     static void goldGemHarvest(Player attacker, Player victim, ItemStack victimGem,
-                               HarvestSettings settings, HarvestOutcome outcome) {
-        ItemStack destination = Bliss.goldGemOf(attacker);
-        if (destination == null || !GoldSelection.harvestDestination(Bliss.isGoldGem(destination),
-                Bliss.isAwakenedGoldGem(destination), destination.getAmount())) return;
+                               HarvestSettings settings, HarvestOutcome outcome, boolean awakened) {
+        int awakenedSlot = awakened ? awakenedHarvestSlot(attacker) : -1;
+        ItemStack destination = awakened ? (awakenedSlot < 0 ? null : attacker.getInventory().getItem(awakenedSlot)) : Bliss.goldGemOf(attacker);
+        if (destination == null || destination.getAmount() != 1
+                || (awakened && (!Bliss.isAwakenedGoldGem(destination) || Bliss.goldGemOf(attacker) != null))
+                || (!awakened && !GoldSelection.harvestDestination(Bliss.isGoldGem(destination),
+                Bliss.isAwakenedGoldGem(destination), destination.getAmount()))) return;
         String rawType = Bliss.getGem(victimGem);
         if (!isHarvestableGemType(rawType, settings.allowHarvestVowGem())) {
             return;
@@ -650,7 +660,9 @@ public final class GoldGemFeature implements Feature {
                 if (contents[i] != null && contents[i].isSimilar(victimGem)) {
                     removedSnapshot = contents[i].clone();
                     removedSnapshot.setAmount(1);
-                    victim.getInventory().setItem(i, null);
+                    ItemStack remainder = contents[i].clone();
+                    remainder.setAmount(remainder.getAmount() - 1);
+                    victim.getInventory().setItem(i, remainder.getAmount() == 0 ? null : remainder);
                     break;
                 }
             }
@@ -706,34 +718,29 @@ public final class GoldGemFeature implements Feature {
             victim.setNoDamageTicks(holdTicks);
         }
 
-        // 3) Absorb the fragment into the attacker's gold gem (deduplicated)
-        ItemStack[] attackerContents = attacker.getInventory().getContents();
-        for (int i = 0; i < attackerContents.length; i++) {
-            ItemStack loopItem = attackerContents[i];
-            if (loopItem == null || !GoldSelection.harvestDestination(Bliss.isGoldGem(loopItem),
-                    Bliss.isAwakenedGoldGem(loopItem), loopItem.getAmount())) {
-                continue;
+        // 3) Absorb into the same ordinary or awakened item used to select the target.
+        int destinationSlot = awakenedSlot;
+        if (!awakened) {
+            ItemStack[] contents = attacker.getInventory().getContents();
+            for (int i = 0; i < contents.length; i++) {
+                if (contents[i] != null && contents[i].equals(destination)) { destinationSlot = i; break; }
             }
-            String hf = Bliss.goldGemField(loopItem, "harvested");
-            List<String> harvested = new ArrayList<>();
-            if (hf != null && !hf.isEmpty()) {
-                for (String part : hf.split(",")) {
-                    String trimmed = part.trim();
-                    if (!trimmed.isEmpty() && !harvested.contains(trimmed)) {
-                        harvested.add(trimmed);
-                    }
-                }
-            }
-            if (!harvested.contains(gtype)) {
-                harvested.add(gtype);
-            }
-            String selected = Bliss.goldGemField(loopItem, "selected");
-            if (selected == null || selected.isEmpty()) {
-                selected = gtype;
-            }
-            attacker.getInventory().setItem(i, GoldSelection.withHarvests(loopItem, harvested, selected));
-            break;
         }
+        if (destinationSlot < 0) return;
+        String field = awakened ? Bliss.awakenedGoldHarvests(destination) : Bliss.goldGemField(destination, "harvested");
+        List<String> harvested = new ArrayList<>();
+        if (field != null && !field.isEmpty()) {
+            for (String part : field.split(",")) {
+                String trimmed = part.trim();
+                if (!trimmed.isEmpty() && !harvested.contains(trimmed)) harvested.add(trimmed);
+            }
+        }
+        if (!harvested.contains(gtype)) harvested.add(gtype);
+        String selected = Bliss.goldGemField(destination, "selected");
+        if (!awakened && (selected == null || selected.isEmpty())) selected = gtype;
+        ItemStack updated = awakened ? GoldSelection.withAwakenedHarvests(destination, harvested)
+                : GoldSelection.withHarvests(destination, harvested, selected);
+        attacker.getInventory().setItem(destinationSlot, updated);
 
         ActionBars.refreshPlayer(attacker);
         ActionBars.refreshPlayer(victim);
@@ -1786,12 +1793,15 @@ public final class GoldGemFeature implements Feature {
                 return;
             }
             ItemStack gg = Bliss.goldGemOf(attacker);
-            if (gg == null || !GoldSelection.harvestDestination(Bliss.isGoldGem(gg),
-                    Bliss.isAwakenedGoldGem(gg), gg.getAmount())) {
-                return;
-            }
-            if (!isVictimWhitelisted(attacker, victim)) {
-                return;
+            boolean awakened = gg == null;
+            if (awakened) {
+                int slot = awakenedHarvestSlot(attacker);
+                gg = slot < 0 ? null : attacker.getInventory().getItem(slot);
+                if (gg == null || gg.getAmount() != 1) return;
+            } else {
+                if (!GoldSelection.harvestDestination(Bliss.isGoldGem(gg),
+                        Bliss.isAwakenedGoldGem(gg), gg.getAmount())) return;
+                if (!isVictimWhitelisted(attacker, victim)) return;
             }
             if (!isLethalHit(event.getFinalDamage(), victim.getHealth(),
                     victim.getAbsorptionAmount())) {
@@ -1807,7 +1817,7 @@ public final class GoldGemFeature implements Feature {
                 event.setCancelled(true);
             }
             String fragment = normalizeHarvestedFragment(Bliss.getGem(vgem));
-            goldGemHarvest(attacker, victim, vgem, settings, outcome);
+            goldGemHarvest(attacker, victim, vgem, settings, outcome, awakened);
             harvestVisuals.start(attacker, victim, fragment, vgem);
         }
 
