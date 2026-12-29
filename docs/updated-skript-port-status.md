@@ -95,7 +95,9 @@ features remain active unless explicitly changed below.
   spin spirals approximate the script's effects without display-entity trails; terrain
   carving and some display-entity effects remain unported. The optional in-world
   display bar and ground ring are implemented (off by default); they require
-  live-server testing. Dash/spin
+  live-server testing. `/pedgefx` provides operator effect previews and `/pedge
+  clear` clears both implementations' displays. Fullscreen flashes and mini
+  slash arcs are present, with simplified display-based effects. Dash/spin
   break fragile blocks via the player break pipeline, allowing protection plugins
   to cancel breaks; this differs from the script's natural-break behavior. Reach uses a
   removable attribute modifier rather than overwriting base reach. Requires resource pack and live-server testing.

@@ -91,6 +91,10 @@ commands:
   energygames:
     description: Energy Games event control.
     usage: /EnergyGames <subcommand>
+  pedgefx:
+    description: Trigger a Prismatic Edge effect for a player.
+    usage: /pedgefx <star|spark|spin|mini|slash|long|world> <player>
+    permission: op
   prismaticblade:
     description: Give or manage the Prismatic Blade.
     usage: /prismaticblade [give|cd|clear] [player]

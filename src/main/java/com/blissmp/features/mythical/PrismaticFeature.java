@@ -105,6 +105,7 @@ public final class PrismaticFeature implements Feature {
         plugin.getCommands().register(bladeHandler(), "prismaticblade", "pedge");
         plugin.getCommands().register(slashHandler(), "prismslash");
         plugin.getCommands().register(longHandler(), "prismlong");
+        plugin.getCommands().register(edgeEffectsHandler(), "pedgefx");
 
         // every tick — the clock
         clockTask = plugin.getServer().getScheduler().runTaskTimer(
@@ -945,7 +946,8 @@ public final class PrismaticFeature implements Feature {
                     if ("clear".equals(sub)) {
                         restoreAll();
                         clearDisplays();
-                        Text.send(sender, "<##A3FFDC>Cleared active Prismatic Blade VFX & displays.");
+                        edge.clearVisuals();
+                        Text.send(sender, "<##A3FFDC>Cleared Prismatic Blade and Edge displays.");
                         return true;
                     }
                     if ("charge".equals(sub)) {
@@ -1021,6 +1023,29 @@ public final class PrismaticFeature implements Feature {
                         || "edge".equalsIgnoreCase(args[0]) || "cd".equalsIgnoreCase(args[0]))) {
                     List<String> names = new ArrayList<>();
                     for (Player p : Bukkit.getOnlinePlayers()) names.add(p.getName());
+                    return CommandManager.filter(names, args[1]);
+                }
+                return List.of();
+            }
+        };
+    }
+
+    private CommandManager.CommandHandler edgeEffectsHandler() {
+        return new CommandManager.CommandHandler() {
+            @Override public boolean execute(org.bukkit.command.CommandSender sender, String label, String[] args) {
+                if (!sender.isOp()) { Text.send(sender, "&cYou don't have permission to use this command."); return true; }
+                if (args.length != 2) { Text.send(sender, "&cUsage: /" + label + " <star|spark|spin|mini|slash|long|world> <player>"); return true; }
+                Player target = com.blissmp.utils.Bliss.resolveOnlinePlayer(args[1]);
+                if (target == null) { Text.send(sender, "&cPlayer not found."); return true; }
+                if (!edge.effect(target, args[0])) Text.send(sender, "&cUnknown Prismatic Edge effect.");
+                return true;
+            }
+            @Override public List<String> tabComplete(org.bukkit.command.CommandSender sender, String label, String[] args) {
+                if (!sender.isOp()) return List.of();
+                if (args.length == 1) return CommandManager.filter(List.of("star", "spark", "spin", "mini", "slash", "long", "world"), args[0]);
+                if (args.length == 2) {
+                    List<String> names = new ArrayList<>();
+                    for (Player player : Bukkit.getOnlinePlayers()) names.add(player.getName());
                     return CommandManager.filter(names, args[1]);
                 }
                 return List.of();

@@ -5,6 +5,10 @@ import com.blissmp.features.dev.HonoredControlRoom;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
@@ -37,6 +41,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.util.Vector;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
@@ -88,6 +93,7 @@ public final class PrismaticEdge implements Listener {
         double spinX, spinZ;
         Location spinOrigin;
         double spinProgress;
+        boolean debugSpin;
         int lastLongClick = -1;
         long longCooldownUntil;
         int lastMiniTick = -1;
@@ -180,25 +186,31 @@ public final class PrismaticEdge implements Listener {
             int now = Bukkit.getCurrentTick();
             if (PrismaticEdgeMath.miniReady(st.lastMiniTick, now, setting("hitSlashCd", .4, 0, 60) * 20)) {
                 st.lastMiniTick = now;
-                miniSlash(player, event.getEntity());
+                miniSlash(player);
             }
         }
     }
 
-    private void miniSlash(Player player, Entity target) {
+    private void miniSlash(Player player) {
         Location eye = player.getEyeLocation();
-        Vector forward = eye.getDirection().normalize();
-        Vector right = forward.clone().crossProduct(new Vector(0, 1, 0));
-        if (right.lengthSquared() < .000001) right = new Vector(1, 0, 0);
-        right.normalize();
-        double radius = Math.max(.5, Math.min(8, eye.distance(target.getLocation())));
-        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(100, 100, 100), 1f);
+        Vector[] axes = viewAxes(player);
+        Entity target = player.getTargetEntity(8);
+        double radius = target == null ? 3 : Math.max(.5, Math.min(8, eye.distance(target.getLocation())));
+        int points = (int) Math.floor(32 * radius);
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        double roll = Math.toRadians((random.nextDouble() < .58 ? 0 : 180)
+                + (random.nextDouble() - random.nextDouble()) * 80);
+        Vector axis = axes[1].clone().multiply(Math.cos(roll)).add(axes[2].clone().multiply(Math.sin(roll)));
         player.playSound(eye, "prismatic:prismaticblade.slash", 1f, 1f);
-        for (int i = 0; i < 48; i++) {
-            double angle = Math.PI * i / 48.0;
-            Location point = eye.clone().add(right.clone().multiply(radius * Math.cos(angle)))
-                    .add(forward.clone().multiply(radius * Math.sin(angle)));
+        for (int i = 0; i < points; i++) {
+            double angle = Math.PI * i / points;
+            Location point = eye.clone().add(axis.clone().multiply(radius * Math.cos(angle)))
+                    .add(axes[0].clone().multiply(radius * Math.sin(angle)));
+            float size = (float) (.2 + 1.8 * Math.min(i, points - i) / Math.max(1, points / 2));
+            Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(100, 100, 100), size);
             point.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust, true);
+            if (size > .7) point.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, point, 1,
+                    size * .05, size * .05, size * .05, 0);
         }
     }
 
@@ -244,6 +256,7 @@ public final class PrismaticEdge implements Listener {
                 st.riposteAtTick = Bukkit.getCurrentTick();
                 Vars.setTemp("-pedge::charge::" + player.getUniqueId(), st.charge);
                 player.playSound(player.getLocation(), "prismatic:prismaticblade.parry.perfect", 1f, 1f);
+                flash(player);
                 parryStar(player, true);
             }
             case WEAK -> {
@@ -387,6 +400,12 @@ public final class PrismaticEdge implements Listener {
         st.charge = PrismaticEdgeMath.charge(st.charge, -cost);
         st.decay = 0;
         Vars.setTemp("-pedge::charge::" + player.getUniqueId(), st.charge);
+        st.debugSpin = false;
+        startSpin(player, st);
+        return true;
+    }
+
+    private void startSpin(Player player, EdgeState st) {
         double yaw = Math.toRadians(player.getLocation().getYaw());
         st.spinX = -Math.sin(yaw);
         st.spinZ = Math.cos(yaw);
@@ -395,7 +414,6 @@ public final class PrismaticEdge implements Listener {
         st.spinProgress = 0;
         player.startRiptideAttack(16, 0f, null);
         player.playSound(player.getLocation(), "item.trident.riptide_3", 1f, 1f);
-        return true;
     }
 
     private void tickSpin(Player player, EdgeState st) {
@@ -414,6 +432,51 @@ public final class PrismaticEdge implements Listener {
         if (++st.spinAge > 40) {
             st.spinAge = 0;
             st.spinOrigin = null;
+            st.debugSpin = false;
+        }
+    }
+
+    private void flash(Player source) {
+        Component glyph = Component.text("").font(Key.key("skyboxes:fullscreen_title"))
+                .color(TextColor.color(0xff8ae6));
+        Title title = Title.title(glyph, Component.empty(), Title.Times.times(
+                Duration.ZERO, Duration.ofMillis(100), Duration.ofMillis(450)));
+        Location origin = source.getLocation();
+        for (Player viewer : origin.getWorld().getPlayers()) {
+            if (viewer.getLocation().distanceSquared(origin) <= 24 * 24) viewer.showTitle(title);
+        }
+    }
+
+    /** Effects command deliberately does not apply charge or damage. Spin retains its scripted movement. */
+    public boolean effect(Player player, String effect) {
+        switch (effect.toLowerCase(java.util.Locale.ROOT)) {
+            case "star" -> parryStar(player, true);
+            case "spark" -> parryStar(player, false);
+            case "mini" -> miniSlash(player);
+            case "slash", "long" -> {
+                player.playSound(player.getLocation(), "prismatic:prismaticblade.slash", 1f, 1f);
+                slashArc(player, false);
+            }
+            case "world" -> {
+                player.playSound(player.getLocation(), "prismatic:prismaticblade.slash", 1f, .8f);
+                flash(player);
+                slashArc(player, true);
+            }
+            case "spin" -> {
+                EdgeState state = players.computeIfAbsent(player.getUniqueId(), ignored -> new EdgeState());
+                state.debugSpin = true;
+                startSpin(player, state);
+            }
+            default -> { return false; }
+        }
+        return true;
+    }
+
+    public void clearVisuals() {
+        trails.clear();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            hud.hide(player);
+            displays.hide(player);
         }
     }
 
@@ -508,6 +571,8 @@ public final class PrismaticEdge implements Listener {
         int window = (int) setting("riposteTicks", 40, 0, 1200);
         if (!PrismaticEdgeMath.riposteAvailable(elapsed, window)) return;
         player.playSound(player.getLocation(), "prismatic:prismaticblade.slash.scraping", 10f, .1f);
+        flash(player);
+        player.playSound(player.getLocation(), "prismatic:prismaticblade.slash", 1f, .8f);
         slashArc(player, true);
         // The Skript applies the hit one tick after the input.
         Bukkit.getScheduler().runTask(plugin, () -> {
@@ -594,6 +659,14 @@ public final class PrismaticEdge implements Listener {
             EdgeState st = entry.getValue();
             if (player == null || !player.isOnline()) continue;
             if (!allowed(player)) {
+                if (st.debugSpin && !player.isDead()) {
+                    if (st.spinAge <= (int) setting("spinTicks", 12, 0, 40)) breakFragile(player);
+                    tickSpin(player, st);
+                } else {
+                    st.spinAge = 0;
+                    st.spinOrigin = null;
+                    st.debugSpin = false;
+                }
                 hud.hide(player);
                 displays.hide(player);
                 resetCombo(player, st);
@@ -605,8 +678,6 @@ public final class PrismaticEdge implements Listener {
                 st.dashCount = 0;
                 st.dashBreakRemaining = 0;
                 st.spinArmedTick = -1;
-                st.spinAge = 0;
-                st.spinOrigin = null;
                 st.lastLongClick = -1;
                 continue;
             }
@@ -704,6 +775,7 @@ public final class PrismaticEdge implements Listener {
             st.dashBreakRemaining = 0;
             st.spinAge = 0;
             st.spinOrigin = null;
+            st.debugSpin = false;
             st.lastLongClick = -1;
         }
     }
