@@ -85,13 +85,14 @@ features remain active unless explicitly changed below.
 
 - Initial updated Prismatic Edge item (`/pedge edge [player]`) and separate
   netherite-model detection, charge gain/decay, hit-combo reach and timed parry
-  are present. `/pedge charge [n]` sets charge and `/pedge cd` resets parry
-  cooldown. Perfect parries arm a delayed cone riposte with launch and trails;
+  are present. `/pedge charge [n]` sets charge and `/pedge cd` resets Edge
+  cooldowns. Perfect parries arm a delayed cone riposte with launch and trails;
   the hit uses the shared `TDamage` implementation and the slash visuals are
   simplified. The legacy diamond blade and `/pedge give` remain unchanged.
-  Updated Edge dash, spin, HUD and other abilities are not yet ported; the
-  reach bonus uses a removable attribute modifier rather than overwriting base
-  reach. Requires resource pack and live-server testing.
+  Double-forward dash and dash-chain spin now handle charge, timing and movement;
+  spin visuals are simplified and dash/spin block breaking is not implemented.
+  Updated Edge HUD and other abilities are not yet ported; the reach bonus uses
+  a removable attribute modifier rather than overwriting base reach. Requires resource pack and live-server testing.
 
 ## Still to port and validate
 

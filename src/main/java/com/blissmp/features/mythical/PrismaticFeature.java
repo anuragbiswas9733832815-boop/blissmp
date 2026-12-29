@@ -938,7 +938,7 @@ public final class PrismaticFeature implements Feature {
                         Vars.deleteTemp("-prism::cd::" + uuidKey(target) + "::*");
                         edge.clearCooldown(target);
                         Vars.setTemp("-prism::mana::" + uuidKey(target), 100.0);
-                        Text.send(sender, "<##A3FFDC>Reset Blade cooldowns and mana and Edge parry cooldown for &f"
+                        Text.send(sender, "<##A3FFDC>Reset Blade cooldowns and mana and Edge cooldowns for &f"
                                 + target.getName() + "<##A3FFDC>.");
                         return true;
                     }

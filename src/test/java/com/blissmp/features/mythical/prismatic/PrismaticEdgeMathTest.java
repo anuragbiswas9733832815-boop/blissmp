@@ -33,6 +33,18 @@ class PrismaticEdgeMathTest {
         assertFalse(PrismaticEdgeMath.inRiposteCone(0, 1, 0, 0));
     }
 
+    @Test void doubleTapAndDashChainRespectInclusiveWindows() {
+        assertFalse(PrismaticEdgeMath.doubleTap(-1, 10, 7));
+        assertTrue(PrismaticEdgeMath.doubleTap(10, 17, 7));
+        assertFalse(PrismaticEdgeMath.doubleTap(10, 18, 7));
+        assertFalse(PrismaticEdgeMath.doubleTap(10, 9, 7));
+        assertEquals(3, PrismaticEdgeMath.nextDashCount(2, 10, 60, 50));
+        assertEquals(1, PrismaticEdgeMath.nextDashCount(2, 10, 61, 50));
+        assertEquals(.22, PrismaticEdgeMath.dashVertical(0, 1.25, .22), 1e-9);
+        assertEquals(1.25, PrismaticEdgeMath.dashVertical(1, 1.25, .22), 1e-9);
+        assertEquals(-1.25, PrismaticEdgeMath.dashVertical(-1, 1.25, .22), 1e-9);
+    }
+
     @Test void chargeAndConfigurationAreBounded() {
         assertEquals(9, PrismaticEdgeMath.charge(8.5, 1));
         assertEquals(0, PrismaticEdgeMath.charge(.5, -1));

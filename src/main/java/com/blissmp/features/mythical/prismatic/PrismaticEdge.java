@@ -28,6 +28,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerInputEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
@@ -73,6 +74,14 @@ public final class PrismaticEdge implements Listener {
         long parryCooldownUntil;
         int riposteAtTick = -1;
         boolean ownDamage;
+        boolean forwardHeld;
+        int forwardTapTick = -1;
+        int lastDashTick = -1;
+        int dashCount;
+        int spinArmedTick = -1;
+        long spinCooldownUntil;
+        int spinAge;
+        double spinX, spinZ;
     }
 
     public void enable(BlissMP plugin) {
@@ -96,6 +105,17 @@ public final class PrismaticEdge implements Listener {
         defaultValue("slashDamage", 6);
         defaultValue("riposteLaunch", 1.6);
         defaultValue("riposteTrailTicks", 30);
+        defaultValue("dashTapTicks", 7);
+        defaultValue("dashCharge", .25);
+        defaultValue("dashSpeed", 1.25);
+        defaultValue("dashUp", .22);
+        defaultValue("dashChainTicks", 50);
+        defaultValue("dashesForSpin", 3);
+        defaultValue("spinWindow", 30);
+        defaultValue("spinCharge", 1);
+        defaultValue("spinCd", 0);
+        defaultValue("spinSpeed", 2);
+        defaultValue("spinTicks", 12);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
@@ -192,7 +212,98 @@ public final class PrismaticEdge implements Listener {
         Player player = event.getPlayer();
         if (!allowed(player)) return;
         EdgeState st = players.get(player.getUniqueId());
-        if (st != null) triggerRiposte(player, st);
+        if (st == null) return;
+        if (st.riposteAtTick >= 0) {
+            triggerRiposte(player, st);
+            return;
+        }
+        triggerSpin(player, st);
+    }
+
+    @EventHandler
+    public void onInput(PlayerInputEvent event) {
+        Player player = event.getPlayer();
+        EdgeState st = players.get(player.getUniqueId());
+        if (!allowed(player)) {
+            if (st != null) st.forwardHeld = false;
+            return;
+        }
+        if (st == null) st = players.computeIfAbsent(player.getUniqueId(), ignored -> new EdgeState());
+        boolean forward = event.getInput().isForward();
+        boolean pressed = forward && !st.forwardHeld;
+        st.forwardHeld = forward;
+        if (!pressed) return;
+        int now = Bukkit.getCurrentTick();
+        int tapWindow = (int) setting("dashTapTicks", 7, 0, 200);
+        if (PrismaticEdgeMath.doubleTap(st.forwardTapTick, now, tapWindow)) {
+            st.forwardTapTick = -1;
+            dash(player, st, now);
+        } else {
+            st.forwardTapTick = now;
+        }
+    }
+
+    private void dash(Player player, EdgeState st, int now) {
+        double cost = setting("dashCharge", .25, 0, 9);
+        if (st.charge < cost) return;
+        st.charge = PrismaticEdgeMath.charge(st.charge, -cost);
+        st.decay = 0;
+        Vars.setTemp("-pedge::charge::" + player.getUniqueId(), st.charge);
+        Vector direction = player.getEyeLocation().getDirection();
+        double speed = setting("dashSpeed", 1.25, 0, 8);
+        double hop = setting("dashUp", .22, 0, 4);
+        player.setVelocity(new Vector(direction.getX() * speed,
+                PrismaticEdgeMath.dashVertical(direction.getY(), speed, hop), direction.getZ() * speed));
+        int chainWindow = (int) setting("dashChainTicks", 50, 0, 1200);
+        st.dashCount = PrismaticEdgeMath.nextDashCount(st.dashCount, st.lastDashTick, now, chainWindow);
+        st.lastDashTick = now;
+        if (st.dashCount >= (int) setting("dashesForSpin", 3, 1, 100)) st.spinArmedTick = now;
+        player.playSound(player.getLocation(), "block.amethyst_block.step", 1f, 1f);
+        player.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, player.getLocation().add(0, .4, 0),
+                12, .35, .25, .35, .02);
+    }
+
+    private boolean triggerSpin(Player player, EdgeState st) {
+        if (st.spinArmedTick < 0) return false;
+        int now = Bukkit.getCurrentTick();
+        int window = (int) setting("spinWindow", 30, 0, 1200);
+        if (!PrismaticEdgeMath.riposteAvailable(now - st.spinArmedTick, window)) {
+            st.spinArmedTick = -1;
+            return false;
+        }
+        double cost = setting("spinCharge", 1, 0, 9);
+        if (st.charge < cost || now < st.spinCooldownUntil) return false;
+        double seconds = setting("spinCd", 0, 0, 600);
+        double mult = setting("cdMult", 1, 0, 10);
+        st.spinCooldownUntil = now + PrismaticEdgeMath.cooldownTicks(seconds, mult);
+        if (seconds > 0) {
+            Vars.setTemp("-pedge::cd::" + player.getUniqueId() + "::Spin", st.spinCooldownUntil);
+            Bliss.setDCooldown("PEdgeSpin::" + player.getUniqueId(), (long) (seconds * mult * 1000));
+        }
+        st.spinArmedTick = -1;
+        st.dashCount = 0;
+        st.lastDashTick = -1;
+        st.charge = PrismaticEdgeMath.charge(st.charge, -cost);
+        st.decay = 0;
+        Vars.setTemp("-pedge::charge::" + player.getUniqueId(), st.charge);
+        double yaw = Math.toRadians(player.getLocation().getYaw());
+        st.spinX = -Math.sin(yaw);
+        st.spinZ = Math.cos(yaw);
+        st.spinAge = 1;
+        player.startRiptideAttack(16, 0f, null);
+        player.playSound(player.getLocation(), "item.trident.riptide_3", 1f, 1f);
+        return true;
+    }
+
+    private void tickSpin(Player player, EdgeState st) {
+        if (st.spinAge <= 0) return;
+        if (st.spinAge <= (int) setting("spinTicks", 12, 0, 40)) {
+            double speed = setting("spinSpeed", 2, 0, 8);
+            player.setVelocity(new Vector(st.spinX * speed, .12, st.spinZ * speed));
+        }
+        Location center = player.getLocation().add(0, 1, 0);
+        center.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, center, 8, .7, .7, .7, .02);
+        if (++st.spinAge > 40) st.spinAge = 0;
     }
 
     private void triggerRiposte(Player player, EdgeState st) {
@@ -266,8 +377,11 @@ public final class PrismaticEdge implements Listener {
         EdgeState st = players.get(player.getUniqueId());
         if (st != null) {
             st.parryCooldownUntil = 0;
+            st.spinCooldownUntil = 0;
             st.parryAtTick = -1;
         }
+        Vars.deleteTemp("-pedge::cd::" + player.getUniqueId() + "::Spin");
+        Vars.deleteTemp("Cooldown::PEdgeSpin::" + player.getUniqueId());
         Vars.deleteTemp("-pedge::cd::" + player.getUniqueId() + "::Parry");
         Vars.deleteTemp("Cooldown::PEdgeParry::" + player.getUniqueId());
     }
@@ -282,8 +396,15 @@ public final class PrismaticEdge implements Listener {
                 resetCombo(player, st);
                 st.parryAtTick = -1;
                 st.riposteAtTick = -1;
+                st.forwardHeld = false;
+                st.forwardTapTick = -1;
+                st.lastDashTick = -1;
+                st.dashCount = 0;
+                st.spinArmedTick = -1;
+                st.spinAge = 0;
                 continue;
             }
+            tickSpin(player, st);
             int now = Bukkit.getCurrentTick();
             if (st.parryAtTick >= 0 && now - st.parryAtTick > (int) setting("parryWindow", 18, 0, 1200)) {
                 st.parryAtTick = -1;
@@ -291,6 +412,10 @@ public final class PrismaticEdge implements Listener {
             if (st.parryCooldownUntil > 0 && now >= st.parryCooldownUntil) {
                 st.parryCooldownUntil = 0;
                 Vars.deleteTemp("-pedge::cd::" + entry.getKey() + "::Parry");
+            }
+            if (st.spinCooldownUntil > 0 && now >= st.spinCooldownUntil) {
+                st.spinCooldownUntil = 0;
+                Vars.deleteTemp("-pedge::cd::" + entry.getKey() + "::Spin");
             }
             int window = (int) setting("comboWindow", 40, 0, 1200);
             if (st.combo > 0 && (Boolean.FALSE.equals(Vars.get(PREFIX + "reachEnabled"))
@@ -335,6 +460,8 @@ public final class PrismaticEdge implements Listener {
         Vars.deleteTemp("-pedge::charge::" + player.getUniqueId());
         Vars.deleteTemp("-pedge::cd::" + player.getUniqueId() + "::Parry");
         Vars.deleteTemp("Cooldown::PEdgeParry::" + player.getUniqueId());
+        Vars.deleteTemp("-pedge::cd::" + player.getUniqueId() + "::Spin");
+        Vars.deleteTemp("Cooldown::PEdgeSpin::" + player.getUniqueId());
     }
 
     @EventHandler public void onDeath(PlayerDeathEvent event) {
@@ -343,6 +470,12 @@ public final class PrismaticEdge implements Listener {
             resetCombo(event.getEntity(), st);
             st.parryAtTick = -1;
             st.riposteAtTick = -1;
+            st.spinArmedTick = -1;
+            st.forwardHeld = false;
+            st.forwardTapTick = -1;
+            st.lastDashTick = -1;
+            st.dashCount = 0;
+            st.spinAge = 0;
         }
     }
 
@@ -356,6 +489,8 @@ public final class PrismaticEdge implements Listener {
             Vars.deleteTemp("-pedge::charge::" + entry.getKey());
             Vars.deleteTemp("-pedge::cd::" + entry.getKey() + "::Parry");
             Vars.deleteTemp("Cooldown::PEdgeParry::" + entry.getKey());
+            Vars.deleteTemp("-pedge::cd::" + entry.getKey() + "::Spin");
+            Vars.deleteTemp("Cooldown::PEdgeSpin::" + entry.getKey());
         }
         players.clear();
     }

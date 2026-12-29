@@ -36,6 +36,18 @@ final class PrismaticEdgeMath {
         return (x * forwardX + z * forwardZ) / length > .3;
     }
 
+    static boolean doubleTap(int previousTick, int now, int window) {
+        return previousTick >= 0 && now >= previousTick && now - previousTick <= window;
+    }
+
+    static int nextDashCount(int previousCount, int previousTick, int now, int window) {
+        return doubleTap(previousTick, now, window) ? Math.min(1000, previousCount + 1) : 1;
+    }
+
+    static double dashVertical(double directionY, double speed, double hop) {
+        return directionY * speed + hop * (1 - Math.abs(directionY));
+    }
+
     static double config(Object value, double fallback, double min, double max) {
         if (!(value instanceof Number n)) return fallback;
         double number = n.doubleValue();
