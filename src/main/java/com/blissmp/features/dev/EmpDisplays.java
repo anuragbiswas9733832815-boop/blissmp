@@ -23,15 +23,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Native, scoped EMP orb placement. Ground-ring shells are not yet implemented. */
+/** Native, scoped EMP orb placement and bounded terrain-ring visuals. */
 final class EmpDisplays {
     private static final String TAG = "bliss_emp";
     private final Plugin plugin;
+    private final EmpRings rings;
     private final Map<UUID, BukkitTask> tasks = new HashMap<>();
     private final Map<UUID, ItemDisplay> clearing = new HashMap<>();
     private final Map<UUID, ItemDisplay> popping = new HashMap<>();
 
-    EmpDisplays(Plugin plugin) { this.plugin = plugin; }
+    EmpDisplays(Plugin plugin) { this.plugin = plugin; this.rings = new EmpRings(plugin); }
 
     boolean place(Player player, double size) {
         Block target = player.getTargetBlockExact(30);
@@ -61,6 +62,9 @@ final class EmpDisplays {
             entity.setPersistent(true);
             entity.setTransformation(transform((float) size, true));
         });
+        if (!rings.start(display, size)) {
+            player.sendMessage("EMP ring limit reached; the orb was placed without a ring.");
+        }
         UUID id = display.getUniqueId();
         popping.put(id, display);
         tasks.put(id, Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -82,6 +86,7 @@ final class EmpDisplays {
             if (clearing.containsKey(id)) continue;
             cancel(id);
             popping.remove(id);
+            rings.remove(id);
             clearing.put(id, display);
             animate(display, true);
             tasks.put(id, Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -95,6 +100,7 @@ final class EmpDisplays {
     }
 
     void chunkUnloading(org.bukkit.Chunk chunk) {
+        rings.chunkUnloading(chunk);
         for (ItemDisplay display : Set.copyOf(clearing.values())) {
             if (inChunk(display, chunk)) {
                 UUID id = display.getUniqueId();
@@ -120,6 +126,7 @@ final class EmpDisplays {
     }
 
     void disable() {
+        rings.clear();
         for (UUID id : Set.copyOf(tasks.keySet())) cancel(id);
         for (ItemDisplay display : clearing.values()) if (display.isValid()) display.remove();
         for (ItemDisplay display : popping.values()) if (display.isValid()) animate(display, false);

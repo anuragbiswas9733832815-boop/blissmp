@@ -67,9 +67,14 @@ features remain active unless explicitly changed below.
   `/emp clear` removes only loaded tagged orbs within 120 blocks in the same
   world; delayed work is scoped to each display. Unlike the source, placement
   fails if no solid ground is found within 30 blocks rather than floating, and
-  does not load chunks. The terrain-following wave tiles and block-update
-  rebuilding are not yet ported. The orb model needs the source resource pack;
-  live visual and chunk-lifecycle testing are outstanding.
+  does not load chunks. A sparse terrain-following top-surface ring uses the
+  updated model, color encoding and reach, but is limited to four concurrent
+  rings of at most 192 tiles each, built eight columns per tick in loaded chunks.
+  Rings are nonpersistent and removed on clear, orb removal, chunk unload or
+  feature disable; they do not rebuild on reload or block changes, and cliff-side
+  shells are omitted. Larger rings are sampled and can appear sparse. The orb
+  and ring models need the source resource pack; live visual, performance and
+  chunk-lifecycle testing are outstanding.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Events & lore/energy_games.sk`: updated `/eg` alias, `event`, `subevent`
   and `sub-event` command forms, `/energygames give tracker` and rule `accept`
