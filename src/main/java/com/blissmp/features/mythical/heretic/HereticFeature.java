@@ -9,6 +9,7 @@ import com.blissmp.utils.Bliss;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
+import org.bukkit.FireworkEffect;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -38,6 +39,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
@@ -63,8 +65,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>2-charge Blood Saw left-click projectile with 3 bounces, spinning
  *       {@link ItemDisplay} (CMD 12347), mist aura, and 0.18s double-click
  *       charged Blood Saw that triggers a Blood Fountain on bounce/hit;</li>
- *   <li>Blood Fountain (300-tick arena with core vortex, viewer-facing
- *       4-strand soul-flame helix, 6-lobe shockwave rings, inward flames,
+ *   <li>Blood Fountain (300-tick arena with core vortex,
+ *       4-strand soul-flame helix, 5-lobe shockwave rings, inward flames,
  *       puddle and 6-block arcing blood-throw
  *       projectiles);</li>
  *   <li>Blood Crash &amp; Blood Link right-click chain ({@link HereticBloodLink});</li>
@@ -840,9 +842,6 @@ public final class HereticFeature implements Feature {
         if (fs.stand != null && !fs.stand.isDead()) {
             fs.stand.remove();
         }
-        if (fs.pendingBurstRocket != null && !fs.pendingBurstRocket.isDead()) {
-            fs.pendingBurstRocket.remove();
-        }
         for (ArmorStand proj : fs.throwProjectiles.values()) {
             if (proj != null && !proj.isDead()) {
                 proj.remove();
@@ -850,7 +849,6 @@ public final class HereticFeature implements Feature {
         }
         fs.throwProjectiles.clear();
         fs.throwFrames.clear();
-        fs.waveAges.clear();
     }
 
     private void tickFountain(UUID ownerId) {
@@ -860,17 +858,12 @@ public final class HereticFeature implements Feature {
             cleanupFountain(ownerId);
             return;
         }
-        if (fs.pendingBurstRocket != null) {
-            if (!fs.pendingBurstRocket.isDead()) {
-                fs.pendingBurstRocket.detonate();
-            }
-            fs.pendingBurstRocket = null;
-        }
         if (fs.age >= 300) {
             cleanupFountain(ownerId);
             return;
         }
 
+        fs.ground = hereticGround(fs.impact);
         World w = fs.ground.getWorld();
         if (w == null) {
             cleanupFountain(ownerId);
@@ -892,81 +885,13 @@ public final class HereticFeature implements Feature {
                 drawFountainCore(fs.ground, fs.coreSpin);
             }
             int helixFrame = (t - 28) % 20;
-            renderFountainHelixFrame(fs.impact, helixFrame);
+            renderFountainHelixFrame(fs.ground, helixFrame);
         }
         if (t % 3 == 0) drawFountainFlames(fs.stand.getLocation());
 
-        // Ambient pool dust + crimson spores
-        ThreadLocalRandom rng = ThreadLocalRandom.current();
-        for (int i = 0; i < 8; i++) {
-            double rad = Math.toRadians(rng.nextDouble(0, 360));
-            double r = 5.5 * Math.sqrt(rng.nextDouble());
-            int shade = rng.nextInt(1, 5);
-            Color col = switch (shade) {
-                case 1 -> Color.fromRGB(135, 0, 7);
-                case 2 -> Color.fromRGB(198, 0, 12);
-                case 3 -> Color.fromRGB(255, 12, 24);
-                default -> Color.fromRGB(255, 72, 83);
-            };
-            w.spawnParticle(Particle.DUST,
-                    fs.ground.getX() + Math.cos(rad) * r,
-                    fs.ground.getY() + 0.04,
-                    fs.ground.getZ() + Math.sin(rad) * r,
-                    1, 0, 0, 0, 0, new Particle.DustOptions(col, 1.1f));
-            if (rng.nextInt(100) < 12) {
-                Vector spOff = SpeedGemFeature.sphericalV(
-                        rng.nextDouble(0.2, 6.0), rng.nextDouble(0, 360), 0.0);
-                w.spawnParticle(Particle.CRIMSON_SPORE,
-                        fs.ground.getX() + spOff.getX(),
-                        fs.ground.getY() + spOff.getY(),
-                        fs.ground.getZ() + spOff.getZ(),
-                        0, 0, 0, 0, 0);
-            }
-        }
-
-        // Puddle dome every 4 ticks
-        if (t % 4 == 0) {
-            Particle.DustOptions puddleDust =
-                    new Particle.DustOptions(Color.fromRGB(105, 0, 5), 1.6f);
-            for (int i = 0; i < 70; i++) {
-                double angDeg = rng.nextDouble(0, 360);
-                double rad = Math.toRadians(angDeg);
-                double shape = 1.0 + Math.sin(Math.toRadians(angDeg * 2.0)) * 0.025
-                        + Math.cos(Math.toRadians(angDeg * 3.0)) * 0.02;
-                double h = rng.nextDouble(0, 1.20);
-                double ratio = h / 1.20;
-                double spread = Math.sqrt(Math.max(0.0, 1.0 - ratio * ratio));
-                double cap = 1.65 * spread;
-                double radius = Math.min(cap,
-                        1.65 * spread * Math.sqrt(rng.nextDouble()) * shape);
-                double px = fs.ground.getX() + Math.cos(rad) * radius;
-                double py = fs.ground.getY() + 0.035 + h + rng.nextDouble(-0.12, 0.20);
-                double pz = fs.ground.getZ() + Math.sin(rad) * radius;
-                double inward = spread * rng.nextDouble(0.018, 0.05);
-                w.spawnParticle(Particle.DUST, px, py, pz, 0,
-                        -Math.cos(rad) * inward,
-                        rng.nextDouble(-0.12, 0.22),
-                        -Math.sin(rad) * inward,
-                        0.08, puddleDust);
-            }
-        }
-
-        // Shockwave rings
-        if (t >= 24) {
-            if ((t - 24) % 20 == 15) {
-                fs.waveAges.add(t);
-            }
-            Iterator<Integer> wit = fs.waveAges.iterator();
-            while (wit.hasNext()) {
-                int startAge = wit.next();
-                int waveAge = t - startAge;
-                if (waveAge < 18) {
-                    drawFountainShockwave(fs.ground, waveAge);
-                } else {
-                    wit.remove();
-                }
-            }
-        }
+        drawFountainPool(fs.ground, t);
+        if (t == 0) fountainImpactBurst(fs.ground);
+        if (t >= 42) drawFountainShockwave(fs.ground, ((t - 42) % 20) * 2);
 
         // 6-block blood throw wave initiation every 20 ticks
         if (HereticCombat.launchThrowAt(t)) {
@@ -1023,157 +948,131 @@ public final class HereticFeature implements Feature {
     }
 
     private static void drawFountainCore(Location ground, int spin) {
-        World w = ground.getWorld();
-        if (w == null) {
-            return;
-        }
+        World world = ground.getWorld();
+        if (world == null) return;
         double keep = spin > 195 ? (255.0 - spin) / 60.0 : 1.0;
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        Particle.DustTransition trans = new Particle.DustTransition(
-                Color.fromRGB(150, 10, 12), Color.fromRGB(80, 0, 0), 1.1f);
-        for (int i = 0; i < 20; i++) {
-            double r = 1.25 * Math.sqrt(rng.nextDouble());
-            Vector v = SpeedGemFeature.sphericalV(r,
-                    rng.nextDouble(0, 360), rng.nextDouble(0, 90));
-            if (rng.nextDouble() < keep) {
-                w.spawnParticle(Particle.DUST_COLOR_TRANSITION,
-                        ground.getX() + v.getX(),
-                        ground.getY() + Math.abs(v.getY()) * 0.72,
-                        ground.getZ() + v.getZ(),
-                        1, 0, 0, 0, 0, trans);
+        Particle.DustTransition dust = new Particle.DustTransition(
+                Color.fromRGB(150, 10, 12), Color.fromRGB(80, 0, 0), 0.9f);
+        for (int i = 0; i < 28; i++) {
+            double radius = 1.3 * Math.sqrt(rng.nextDouble());
+            Vector v = SpeedGemFeature.sphericalV(radius, rng.nextDouble(360), rng.nextDouble(90));
+            // Skript's "chance of 1" means one percent, not certainty.
+            if (rng.nextDouble(100) < keep) {
+                Location point = ground.clone().add(v.getX(), Math.abs(v.getY()) * 0.78, v.getZ());
+                world.spawnParticle(Particle.DUST_COLOR_TRANSITION, point, 1, 0, 0, 0, 0, dust, true);
             }
         }
     }
 
     private static void renderFountainHelixFrame(Location ground, int frame) {
-        int cycle = Math.floorMod(frame, 20);
-        if (cycle >= 16) {
-            return;
-        }
-        World w = ground.getWorld();
-        if (w == null) {
-            return;
-        }
-        double front = 10.0 * ((cycle + 1.0) / 16.0);
-        double sectionStart = Math.max(0.0, front - 1.35);
-
-        for (Player viewer : w.getPlayers()) {
-            if (viewer.getLocation().distanceSquared(ground) > 48.0 * 48.0) {
-                continue;
-            }
-            Location eye = viewer.getEyeLocation();
-            double dx = eye.getX() - ground.getX();
-            double dz = eye.getZ() - ground.getZ();
-            double hLen = Math.sqrt(dx * dx + dz * dz);
-            double rightX;
-            double rightZ;
-            if (hLen <= 0.001) {
-                double rad = Math.toRadians(viewer.getLocation().getYaw());
-                rightX = Math.cos(rad);
-                rightZ = Math.sin(rad);
-            } else {
-                rightX = dz / hLen;
-                rightZ = -dx / hLen;
-            }
-
-            double h = Math.floor(sectionStart / 0.18) * 0.18;
-            while (h <= front) {
-                double spread;
-                if (h < 0.73) {
-                    spread = 0.54;
-                } else {
-                    double prog, len, v0, m0, v1, m1;
-                    if (h < 2.43) {
-                        prog = (h - 0.73) / 1.70; len = 1.70;
-                        v0 = 0.54; m0 = 0; v1 = 0; m1 = -0.36;
-                    } else if (h < 5.27) {
-                        prog = (h - 2.43) / 2.84; len = 2.84;
-                        v0 = 0; m0 = -0.36; v1 = -0.72; m1 = 0;
-                    } else if (h < 8.43) {
-                        prog = (h - 5.27) / 3.16; len = 3.16;
-                        v0 = -0.72; m0 = 0; v1 = 0; m1 = 0.36;
-                    } else {
-                        prog = (h - 8.43) / 1.17; len = 1.17;
-                        v0 = 0; m0 = 0.36; v1 = 0.54; m1 = 0;
-                    }
-                    double t2 = prog * prog;
-                    double t3 = t2 * prog;
-                    spread = ((2 * t3 - 3 * t2 + 1) * v0)
-                            + ((t3 - 2 * t2 + prog) * (len * m0))
-                            + ((-2 * t3 + 3 * t2) * v1)
-                            + ((t3 - t2) * (len * m1));
-                }
-
-                double y = ground.getY() + h + 0.15;
-                for (int strand = 0; strand < 4; strand++) {
-                    double sideX = (strand == 0 || strand == 3) ? -1.0 : 1.0;
-                    double localX = sideX * spread;
-                    double offY = strand < 2 ? -1.24 : 1.24;
-                    viewer.spawnParticle(Particle.SOUL_FIRE_FLAME,
-                            ground.getX() + rightX * localX, y,
-                            ground.getZ() + rightZ * localX,
-                            0, 0, offY, 0, 0.09);
-                }
-                viewer.spawnParticle(Particle.BLOCK,
-                        ground.getX(), y, ground.getZ(),
-                        1, 0, 0, 0, 0, REDSTONE_DATA);
-                h += 0.18;
+        World world = ground.getWorld();
+        if (world == null) return;
+        int step = Math.floorMod(frame, 20);
+        double front = step >= 14 ? 11 : Math.min(10, (step + 1) * (10.0 / 14));
+        double start = Math.max(0, Math.floor((front - 1.5) / 0.12) * 0.12);
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        for (double h = start; h <= front; h += 0.10) {
+            for (int strand = 0; strand < 4; strand++) {
+                if (rng.nextDouble(100) >= 0.6) continue;
+                double yaw = h * 24 + strand * 90 - (strand % 2 == 0 ? 45 : 0);
+                Vector offset = SpeedGemFeature.sphericalV(0.75, yaw, 0);
+                Location point = ground.clone().add(offset).add(0, h + 0.15, 0);
+                world.spawnParticle(Particle.SOUL_FIRE_FLAME, point, 0,
+                        offset.getX() * 0.15, strand % 2 == 0 ? 0.85 : -0.85,
+                        offset.getZ() * 0.15, 0.1, null, true);
             }
         }
     }
 
     private static void drawFountainShockwave(Location ground, int frame) {
-        if (frame < 0 || frame >= 18 || ground.getWorld() == null) {
-            return;
-        }
-        World w = ground.getWorld();
-        Location top = ground.clone().add(0, 9.6, 0);
-        double p = frame / 17.0;
-        double radius = 0.55 + 6.05 * p;
-        double radialWave = radius * 0.06;
-        double vWave = 1.12;
-        double vSec = vWave * 0.08;
-        double vTer = vWave * 0.025;
-
+        World world = ground.getWorld();
+        if (frame < 0 || frame >= 40 || world == null) return;
+        Location top = ground.clone().add(0, 10.65, 0);
+        double p = frame / 39.0;
+        double ease = p * p * (3 - 2 * p);
+        double radius = 0.18 + 7.60 * ease;
+        double radial = radius * (0.030 + 0.014 * ease);
+        double vertical = 0.84 + 0.58 * ease;
         if (frame == 0) {
-            w.spawnParticle(Particle.FLASH, top, 2, 0, 0, 0, 0,
-                    Color.fromRGB(255, 255, 255));
+            world.spawnParticle(Particle.FLASH, top, 1, 0, 0, 0, 0, Color.WHITE, true);
         }
-
-        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(76, 0, 0), 1.20f);
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(76, 0, 0), 1.30f);
         for (int i = 0; i < 240; i++) {
-            double deg = i * (360.0 / 240.0);
-            double r = radius + Math.sin(Math.toRadians(deg * 6.0)) * radialWave
-                    + Math.sin(Math.toRadians(deg * 12.0 + 18.0)) * (radialWave * 0.03);
-            r = Math.max(0.05, Math.min(6.6, r));
-            Vector off = SpeedGemFeature.sphericalV(r, deg, 0.0);
-            double dy = Math.sin(Math.toRadians(deg * 6.0)) * vWave
-                    + Math.sin(Math.toRadians(deg * 12.0 + 18.0)) * vSec
-                    + Math.cos(Math.toRadians(deg * 18.0 - 12.0)) * vTer;
-            w.spawnParticle(Particle.DUST,
-                    top.getX() + off.getX(), top.getY() + off.getY() + dy,
-                    top.getZ() + off.getZ(), 1, 0, 0, 0, 0, dust);
+            double degrees = i * 1.5;
+            double a = Math.toRadians(degrees * 5);
+            double b = Math.toRadians(degrees * 10 + 18);
+            double c = Math.toRadians(degrees * 15 - 12);
+            double r = Math.max(0.05, radius + Math.sin(a) * radial + Math.sin(b) * radial * 0.22);
+            Vector offset = SpeedGemFeature.sphericalV(r, degrees, 0);
+            double y = Math.sin(a) * vertical + Math.sin(b) * vertical * 0.18 + Math.cos(c) * vertical * 0.07;
+            world.spawnParticle(Particle.DUST, top.clone().add(offset).add(0, y, 0),
+                    1, 0, 0, 0, 0, dust, true);
         }
     }
 
-    private static void drawFountainFlames(Location anchor) {
-        World w = anchor.getWorld();
-        if (w == null) {
-            return;
-        }
+    private static void drawFountainPool(Location ground, int age) {
+        World world = ground.getWorld();
+        if (world == null) return;
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        for (int i = 0; i < 3; i++) {
-            double r = rng.nextDouble(2.75, 4.85);
-            double rad = Math.toRadians(rng.nextDouble(0, 360));
-            double h = rng.nextDouble(1.00, 3.85);
-            Location pt = anchor.clone().add(Math.cos(rad) * r, h, Math.sin(rad) * r);
-            Vector inward = anchor.toVector().subtract(pt.toVector());
-            if (inward.lengthSquared() > 0.0001) {
-                inward.normalize().multiply(0.46);
+        poolDust(world, ground, rng, 16, 0.08, 1.08, 0.20, 0.62, Color.fromRGB(68, 0, 1));
+        poolDust(world, ground, rng, 10, 0.86, 1.32, 0.12, 0.42, Color.fromRGB(48, 0, 0));
+        poolDust(world, ground, rng, 6, 0.12, 0.82, 0.28, 0.75, Color.fromRGB(125, 0, 7));
+        poolDust(world, ground, rng, 8, 0.18, 0.98, 0.62, 1.38, Color.fromRGB(88, 0, 2));
+        double length = 0.28 + 2.55 * HereticCombat.puddleProgress(age);
+        Particle.DustOptions red = new Particle.DustOptions(Color.fromRGB(230, 0, 0), 0.86f);
+        for (int line = 0; line < 6; line++) {
+            double angle = Math.toRadians(line * 60);
+            for (int i = 0; i <= 8; i++) {
+                double fraction = i / 8.0;
+                double radius = 0.06 + (length - 0.06) * fraction;
+                Location point = ground.clone().add(Math.cos(angle) * radius,
+                        0.24 + 0.16 * fraction, Math.sin(angle) * radius);
+                world.spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, red, true);
             }
-            w.spawnParticle(Particle.SMALL_FLAME, pt, 0,
-                    inward.getX(), inward.getY(), inward.getZ(), 0.36);
         }
+    }
+
+    private static void poolDust(World world, Location ground, ThreadLocalRandom rng, int count,
+                                 double minRadius, double maxRadius, double minY, double maxY, Color color) {
+        Particle.DustOptions dust = new Particle.DustOptions(color, 1.0f);
+        for (int i = 0; i < count; i++) {
+            double radius = rng.nextDouble(minRadius, maxRadius);
+            double angle = rng.nextDouble(Math.PI * 2);
+            Location point = ground.clone().add(Math.cos(angle) * radius, rng.nextDouble(minY, maxY),
+                    Math.sin(angle) * radius);
+            world.spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust, true);
+        }
+    }
+
+    private static void fountainImpactBurst(Location ground) {
+        World world = ground.getWorld();
+        if (world == null) return;
+        Location point = ground.clone().add(0, 0.08, 0);
+        world.playSound(point, "entity.firework_rocket.blast", 0.025f, 1f);
+        Firework rocket = world.spawn(point, Firework.class, firework -> {
+            firework.setPersistent(false);
+            FireworkMeta meta = firework.getFireworkMeta();
+            meta.addEffect(FireworkEffect.builder().with(FireworkEffect.Type.BALL).withColor(Color.RED).build());
+            meta.setPower(0);
+            firework.setFireworkMeta(meta);
+            firework.setGravity(false);
+            firework.setVelocity(new Vector());
+            firework.setSilent(true);
+        });
+        rocket.detonate();
+    }
+
+    private static void drawFountainFlames(Location anchor) {
+        World world = anchor.getWorld();
+        if (world == null) return;
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        double radius = rng.nextDouble(1.05, 2.35);
+        double angle = rng.nextDouble(Math.PI * 2);
+        Location point = anchor.clone().add(Math.cos(angle) * radius, rng.nextDouble(0.05, 2.10), Math.sin(angle) * radius);
+        Vector inward = anchor.toVector().subtract(point.toVector()).normalize().multiply(0.20);
+        world.spawnParticle(Particle.SMALL_FLAME, point, 0,
+                inward.getX(), inward.getY(), inward.getZ(), 0.20, null, true);
     }
 
     private static void cleanupThrowProjectile(FountainState fs, UUID targetId) {
@@ -1503,11 +1402,9 @@ public final class HereticFeature implements Feature {
         final UUID ownerId;
         final ArmorStand stand;
         final Location impact;
-        final Location ground;
+        Location ground;
         int age = 0;
         int coreSpin = -1;
-        Firework pendingBurstRocket;
-        final List<Integer> waveAges = new ArrayList<>();
         final Map<UUID, ArmorStand> throwProjectiles = new HashMap<>();
         final Map<UUID, Integer> throwFrames = new HashMap<>();
 

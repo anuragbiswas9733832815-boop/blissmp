@@ -4,6 +4,14 @@ package com.blissmp.features.mythical.heretic;
 final class HereticCombat {
     private HereticCombat() { }
 
+    static double puddleProgress(int age) {
+        int cycle = Math.floorMod(age, 64);
+        if (cycle <= 16) return cycle / 16.0;
+        if (cycle <= 32) return (32 - cycle) / 16.0;
+        if (cycle <= 48) return (cycle - 32) / 16.0;
+        return (64 - cycle) / 16.0;
+    }
+
     static boolean launchThrowAt(int age) {
         return age >= 0 && age < 300 && age % 20 == 0;
     }
