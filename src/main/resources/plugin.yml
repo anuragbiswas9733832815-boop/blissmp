@@ -8,6 +8,18 @@ softdepend: [Citizens, VexBot, PlayerKits, UltimateAdvancementAPI]
 load: POSTWORLD
 
 commands:
+  prophet:
+    description: Toggle a player's manifestation.
+    permission: op
+  delprophet:
+    description: Disable the active manifestation.
+    permission: op
+  wisp:
+    description: Set or disable the active wisp.
+    permission: op
+  manifestation:
+    description: Configure manifestation sculk arm length.
+    permission: op
   trade:
     description: Reroll a gem using the Trade Vow.
   track:

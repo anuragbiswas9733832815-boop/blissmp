@@ -33,11 +33,16 @@ features remain active unless explicitly changed below.
 - `Binding Vows/-pinityvow.sk`: Pinity damage/effect behavior, with admin
   assignment via `/blissdev bindingvow custom pinity [player]`.
 
+- `Prophet/prophett.sk`: manifestation commands, nearby wisp particles and
+  private-message dialogue; title requires the Bliss overlay font. The Java dialogue
+  treats messages as literal text, and replaces any active dialogue for the same recipient.
+  Live Paper visual and plugin-compatibility testing is still needed.
+
 ## Still to port and validate
 
 - The remaining Binding Vows core, Trade Vow parity, and seven gem vow ability scripts.
 - Awakened Gold, Gold rituals, shrines, fragments, and the Gold changes.
-- Prophet/Wisp, remaining server utilities, item ritual, particle and
+- Remaining server utilities, item ritual, particle and
   action-bar systems.
 - Updated NemAstra bindings, remaining Fire changes, Puff, remaining Speed changes, trading, Auratus, Heretic,
   Prismatic, Energy Games, progression, advancement, developer and config
