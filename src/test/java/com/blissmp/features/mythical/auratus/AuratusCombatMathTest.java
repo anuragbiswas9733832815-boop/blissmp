@@ -4,6 +4,22 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AuratusCombatMathTest {
+    @Test void perfectParryUsesTickTiming() {
+        assertTrue(AuratusCombatMath.withinOneTick(100, 100));
+        assertTrue(AuratusCombatMath.withinOneTick(101, 100));
+        assertFalse(AuratusCombatMath.withinOneTick(102, 100));
+        assertFalse(AuratusCombatMath.withinOneTick(100, -1));
+        assertFalse(AuratusCombatMath.withinOneTick(99, 100));
+    }
+
+    @Test void cooldownAcceptsValidNumbersAndFallsBackSafely() {
+        assertEquals(20, AuratusCombatMath.cooldownSeconds(null, 20));
+        assertEquals(20, AuratusCombatMath.cooldownSeconds(0, 20));
+        assertEquals(20, AuratusCombatMath.cooldownSeconds(Double.NaN, 20));
+        assertEquals(12.5, AuratusCombatMath.cooldownSeconds("12.5", 20));
+        assertEquals(20, AuratusCombatMath.cooldownSeconds("invalid", 20));
+    }
+
     @Test void graceIsBoundedAndRequiresAnActivation() {
         assertFalse(AuratusCombatMath.withinGrace(1000, 0, 500));
         assertTrue(AuratusCombatMath.withinGrace(1499, 1000, 500));

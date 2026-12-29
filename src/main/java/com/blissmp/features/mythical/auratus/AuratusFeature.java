@@ -608,6 +608,15 @@ public final class AuratusFeature implements Feature, Listener {
                     }
                     st.reelFallProtectionGraceAtMs = 0L;
                 }
+                if (st.parryNoFallAtMs > 0) {
+                    boolean protectedFall = AuratusCombatMath.withinGrace(nowMs(), st.parryNoFallAtMs, 1000);
+                    st.parryNoFallAtMs = 0L;
+                    if (protectedFall) {
+                        e.setCancelled(true);
+                        vp.setFallDistance(0);
+                        return;
+                    }
+                }
                 if (AuratusPassives.holdsAuratus(vp)) e.setDamage(e.getDamage() / 6.0);
             }
             return;
@@ -622,6 +631,7 @@ public final class AuratusFeature implements Feature, Listener {
             return;
         }
         Entity attacker = dbe.getDamager();
+        if (victim instanceof Player hitPlayer) state.state(hitPlayer).lastDamageTick = Bukkit.getCurrentTick();
 
         // The updated perfect-parry grace can undo a vanilla shield cooldown.
         if (victim instanceof Player blocking && blocking.isBlocking()) {

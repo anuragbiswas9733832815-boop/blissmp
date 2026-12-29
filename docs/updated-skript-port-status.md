@@ -65,8 +65,10 @@ features remain active unless explicitly changed below.
   independent cooldowns and mechanics; full parity remains outstanding.
 - Auratus Hauling Strike now targets only untrusted players when the attacker
   holds Auratus, uses the updated shield and sneak-pull values, and parry handles
-  trust, projectile ownership and brief grace. The legacy parry engine still
-  differs from the updated script; combat needs live-server testing.
+  trust, projectile ownership and brief grace. Parry models, normal cooldown,
+  perfect-parry timing, wind-charge shutdown and short fall protection have been
+  updated. Parry lift and some legacy combo behavior remain unported; combat needs
+  live-server testing.
 
 ## Still to port and validate
 

@@ -3,6 +3,7 @@ package com.blissmp.features.mythical.auratus;
 import com.blissmp.features.mythical.auratus.AuratusState.PlayerState;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
 import com.blissmp.utils.Bliss;
+import com.blissmp.managers.Vars;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -85,7 +86,7 @@ public final class AuratusShieldCross {
     public boolean handleShieldParry(Player p) {
         PlayerState st = s.state(p);
         boolean perfectParry = false;
-        if (st.shieldOriginalStartMs > 0L && (nowMs() - st.shieldOriginalStartMs) <= 70L) {
+        if (AuratusCombatMath.withinOneTick(Bukkit.getCurrentTick(), st.shieldStartTick)) {
             if (alive(st.shield1) || alive(st.shield2)) {
                 perfectParry = true;
             }
@@ -158,10 +159,6 @@ public final class AuratusShieldCross {
         if (perfectParry) {
             s.setCooldown(p, 2, 0);
             p.setCooldown(Material.SHIELD, 0);
-        } else if (p.isSneaking()) {
-            s.setCooldown(p, 2, 0);
-        } else {
-            s.setCooldown(p, 2, 5);
         }
         if (comboParry) {
             s.setCooldown(p, 2, 0);
@@ -194,9 +191,14 @@ public final class AuratusShieldCross {
             s.holdComboParryCooldown(player);
         } else {
             st.comboParryState = false;
-            s.setCooldown(player, 2, 10);
+            double cooldown = AuratusCombatMath.cooldownSeconds(
+                    Vars.get("bcfg::auratus::cd-AuratusParry-1"), 20);
+            s.setCooldown(player, 2, cooldown);
         }
-        playSound(player.getLocation(), "block.amethyst_block.break", 1.0f, 2.0f);
+        st.parryNoFallAtMs = nowMs();
+        playSound(player.getLocation(), "block.amethyst_block.place", 2.0f, 2.0f);
+        playSound(player.getLocation(), "block.amethyst_block.chime", 2.0f, 0.5f);
+        playSound(player.getLocation(), "haul_gem_push", 1.5f, 1.0f);
         cutWebs(player.getLocation());
 
         Location initialLoc = player.getLocation().clone().add(0, 1.60, 0);
@@ -204,14 +206,14 @@ public final class AuratusShieldCross {
         st.sneakCrossPending = player.isSneaking();
 
         ItemDisplay shield1 = spawnTaggedDisplay(initialLoc);
-        setDisplayModel(shield1, 12346);
+        setDisplayModel(shield1, 6);
         setDisplayTransform(shield1, new Vector3f(0, 0, 0), new Vector3f(3.85f, 3.85f, 3.85f));
         shield1.setTeleportDuration(2);
         shield1.setInterpolationDuration(2);
         st.shield1 = shield1;
 
         ItemDisplay shield2 = spawnTaggedDisplay(initialLoc);
-        setDisplayModel(shield2, 12347);
+        setDisplayModel(shield2, 5);
         setDisplayTransform(shield2, new Vector3f(0, 0, 0), new Vector3f(3.85f, 3.85f, 3.85f));
         shield2.setTeleportDuration(2);
         shield2.setInterpolationDuration(2);
@@ -221,6 +223,15 @@ public final class AuratusShieldCross {
         Vector dir = safeDir(player.getLocation().getDirection());
         st.shield1Direction = dir.clone();
         st.shieldOriginalStartMs = nowMs();
+        st.shieldStartTick = Bukkit.getCurrentTick();
+        if (AuratusCombatMath.withinOneTick(st.shieldStartTick, st.lastDamageTick)) {
+            st.perfectParry = true;
+            st.perfectParryAtMs = nowMs();
+            player.setCooldown(Material.SHIELD, 0);
+            s.setCooldown(player, 2, 0);
+            playSound(player.getLocation(), "block.amethyst_cluster.break", 1.35f, 1.5f);
+            playSound(player.getLocation(), "block.amethyst_block.chime", 1.0f, 2.0f);
+        }
         st.shield1Distance = 0.48;
         st.shield1Velocity = 0.12;
         st.shield1AgeTicks = 0;
@@ -281,7 +292,11 @@ public final class AuratusShieldCross {
             }
 
             // Tracked WindCharge interception -> reverse recoil launch
-            checkWindCharges(player, st, shieldLoc, shield2Loc, moveVec);
+            if (checkWindCharges(player, st, shieldLoc, shield2Loc, moveVec)) {
+                holder[0].cancel();
+                finishShieldLoop(player);
+                return;
+            }
 
             // Reeling victim shield-intercept -> Hang Combo preparation
             if (s.specialAbilityReady(player)) {
@@ -292,17 +307,19 @@ public final class AuratusShieldCross {
             ThreadLocalRandom rng = ThreadLocalRandom.current();
             World w = shieldLoc.getWorld();
             if (w != null) {
-                double a1 = Math.toRadians(rng.nextDouble(0, 360));
-                double r1 = rng.nextDouble(1.10, 2.20);
-                w.spawnParticle(Particle.FIREWORK,
-                        shieldLoc.getX() + Math.cos(a1) * r1,
-                        shieldLoc.getY() + rng.nextDouble(-1.10, 1.45),
-                        shieldLoc.getZ() + Math.sin(a1) * r1,
-                        1, 0, 0, 0, 0, null, true);
+                for (int i = 0; i < 3; i++) {
+                    double a1 = Math.toRadians(rng.nextDouble(0, 360));
+                    double r1 = rng.nextDouble(1.10, 2.60);
+                    w.spawnParticle(Particle.FIREWORK,
+                            shieldLoc.getX() + Math.cos(a1) * r1,
+                            shieldLoc.getY() + rng.nextDouble(-1.10, 1.60),
+                            shieldLoc.getZ() + Math.sin(a1) * r1,
+                            1, 0, 0, 0, 0, null, true);
+                }
 
                 double a2 = Math.toRadians(rng.nextDouble(0, 360));
                 double r2 = rng.nextDouble(3.20, 4.80);
-                w.spawnParticle(Particle.ENCHANTED_HIT,
+                w.spawnParticle(Particle.CRIT,
                         shieldLoc.getX() + Math.cos(a2) * r2,
                         shieldLoc.getY() + rng.nextDouble(-2.50, 2.50),
                         shieldLoc.getZ() + Math.sin(a2) * r2,
@@ -340,11 +357,11 @@ public final class AuratusShieldCross {
         }, 0L, 1L);
     }
 
-    private void checkWindCharges(Player player, PlayerState st,
+    private boolean checkWindCharges(Player player, PlayerState st,
                                   Location shieldLoc, Location shield2Loc, Vector moveVec) {
         Set<WindCharge> charges = s.windChargesByOwner.get(player.getUniqueId());
         if (charges == null || charges.isEmpty()) {
-            return;
+            return false;
         }
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         Iterator<WindCharge> it = charges.iterator();
@@ -390,7 +407,11 @@ public final class AuratusShieldCross {
                                 1, 0, 0, 0, 0.035, null, true);
                     }
                 }
-                Vector impulse = moveVec.clone().multiply(-1.45);
+                double push = Vars.getDouble("bcfg::auratus::parry-wind-push", 1.45);
+                double max = Vars.getDouble("bcfg::auratus::parry-wind-max", 3.77);
+                if (!Double.isFinite(push)) push = 1.45;
+                if (!Double.isFinite(max) || max <= 0) max = 3.77;
+                Vector impulse = moveVec.clone().multiply(-push);
                 Vector incoming = wc.getVelocity();
                 if (incoming.length() > 0.01) {
                     impulse.add(incoming.clone().normalize().multiply(-0.45));
@@ -399,13 +420,16 @@ public final class AuratusShieldCross {
                         rng.nextDouble(-0.12, 0.12),
                         rng.nextDouble(-0.10, 0.16),
                         rng.nextDouble(-0.12, 0.12)));
-                if (impulse.length() > 3.77) {
-                    impulse.normalize().multiply(3.77);
-                }
+                if (impulse.length() > max) impulse.normalize().multiply(max);
                 player.setVelocity(impulse);
+                player.setFallDistance(0);
+                st.parryNoFallAtMs = nowMs();
                 wc.remove();
+                s.setParryActive(player, false);
+                return true;
             }
         }
+        return false;
     }
 
     private void checkHangShieldIntercept(Player player, PlayerState st,
@@ -490,6 +514,7 @@ public final class AuratusShieldCross {
         st.shield1Direction = null;
         st.shieldWindHit.clear();
         st.shieldOriginalStartMs = 0L;
+        st.shieldStartTick = -1;
         s.setParryActive(player, false);
     }
 

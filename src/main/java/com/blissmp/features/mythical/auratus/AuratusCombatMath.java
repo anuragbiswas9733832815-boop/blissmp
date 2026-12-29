@@ -3,6 +3,20 @@ package com.blissmp.features.mythical.auratus;
 final class AuratusCombatMath {
     private AuratusCombatMath() { }
 
+    static boolean withinOneTick(int now, int previous) {
+        return previous >= 0 && now >= previous && now - previous <= 1;
+    }
+
+    static double cooldownSeconds(Object value, double fallback) {
+        double seconds;
+        if (value instanceof Number number) seconds = number.doubleValue();
+        else if (value instanceof String text) {
+            try { seconds = Double.parseDouble(text); }
+            catch (NumberFormatException ignored) { return fallback; }
+        } else return fallback;
+        return Double.isFinite(seconds) && seconds >= 1 ? seconds : fallback;
+    }
+
     static boolean withinGrace(long now, long started, double durationMillis) {
         return started > 0 && durationMillis > 0 && now >= started && now - started < durationMillis;
     }

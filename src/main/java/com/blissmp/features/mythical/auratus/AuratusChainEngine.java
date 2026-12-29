@@ -699,6 +699,8 @@ public final class AuratusChainEngine {
         st.perfectParry = false;
         st.perfectParryAtMs = 0L;
         st.parryGraceAtMs = 0L;
+        st.parryNoFallAtMs = 0L;
+        st.shieldStartTick = -1;
         st.shieldOriginalStartMs = 0L;
         st.shieldBranchOrigin = null;
         st.slamRejecting = false;

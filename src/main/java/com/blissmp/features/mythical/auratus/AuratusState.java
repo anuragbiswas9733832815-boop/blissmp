@@ -285,6 +285,9 @@ public final class AuratusState {
         public double shield2Velocity;
         public int shield2AgeTicks = -1;
         public long shieldOriginalStartMs;
+        public int shieldStartTick = -1;
+        public int lastDamageTick = -1;
+        public long parryNoFallAtMs;
         public long lastRightClickMs;
         public long lastLeftClickMs;
         public long branchWindowAtMs;
