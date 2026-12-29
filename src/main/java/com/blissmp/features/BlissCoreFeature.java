@@ -3,6 +3,7 @@ package com.blissmp.features;
 import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.managers.Vars;
+import com.blissmp.features.gems.GoldTrader;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
@@ -596,11 +597,28 @@ public final class BlissCoreFeature implements Feature {
                     && heldNameContains(p, "<##E9C2FF>&lᴛʀᴀᴅᴇʀ")
                     && !hasNoTraderCurse(uuid)) {
                 event.setCancelled(true);
+                GoldTrader.Plan gold = GoldTrader.prepare(p);
+                if (gold.status() == GoldTrader.Status.BLOCKED) {
+                    Text.send(p, "&cYou cannot trade while carrying an awakened, restricted or invalid mythic gem.");
+                    return;
+                }
+                ItemStack held = p.getInventory().getItemInMainHand();
+                if (gold.status() == GoldTrader.Status.READY) {
+                    // Prepare both replacements first; no inventory is removed during an animation.
+                    ItemStack trader = held.clone();
+                    trader.setAmount(trader.getAmount() - 1);
+                    p.getInventory().setItem(gold.slot(), gold.result());
+                    p.getInventory().setItemInMainHand(trader.getAmount() == 0 ? null : trader);
+                    sound(p, "entity.player.levelup", 1f, 1f);
+                    Text.send(p, "<##FFD773>🔮 <##A4FEF1>Your gold gem's unlocked gems were rerolled");
+                    Bliss.resetCooldown(p);
+                    BlissGemOps.advance(p, "bliss/trader");
+                    return;
+                }
                 if (BlissGemOps.blissHasRestrictedMythic(p)) {
                     Text.send(p, "You have a mythic gem, you can't trade it");
                     return;
                 }
-                ItemStack held = p.getInventory().getItemInMainHand();
                 if (!tempFlag("-trading::" + uuid)) {
                     List<int[]> actions = new ArrayList<>(); // {tier, useOffhand}
                     for (ItemStack it : p.getInventory().getContents()) {

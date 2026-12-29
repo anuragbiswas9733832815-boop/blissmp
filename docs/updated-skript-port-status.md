@@ -23,6 +23,12 @@ features remain active unless explicitly changed below.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the
   corresponding MythicHUD font resource pack).
+- The ordinary trader can reroll a carried non-awakened Gold Gem with one to
+  seven valid harvested fragments, retaining the count and unrelated metadata.
+  It consumes the trader and replaces the Gold Gem immediately, rather than
+  temporarily removing items for the source animation. Awakened Gold, invalid
+  or stacked Gold, other mythics and the source's stored mythic flag block the
+  reroll. This still needs live-server and inventory-persistence testing.
 - `Binding Vows/-tradevow.sk`: energy-based cooldown, break risk, and a safe
   single-gem reroll. The original model-changing animation and all-gems reroll
   are not reproduced; the held gem is left untouched until the reroll completes.
