@@ -145,7 +145,8 @@ without resolving server-specific settings and prior branding changes.
   or when the feature is disabled. Ordinary Gold selection and death reset skip
   awakened items to avoid rebuilding them as ordinary Gold. This is only a partial
   port: `/awakenedgold [player] [gem,gem,...|none]` gives a preview item using
-  the updated model and lore fields; named active abilities are not implemented.
+  the updated model and lore fields. Snap is partially implemented; other named
+  active abilities are not implemented.
   Harvested fire, speed, strength, wealth and flux provide their periodic buffs
   when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,
@@ -163,4 +164,9 @@ without resolving server-specific settings and prior branding changes.
   existing gem death system recognizes it. Player drops and container transfers
   involving an Awakened Gold Gem are blocked, including drag and hotbar/offhand
   swaps; personal crafting inventory rearrangement remains allowed. Gem swapping,
-  active abilities and shrines remain incomplete. Requires live-server testing.
+  active abilities and shrines remain incomplete. Snap uses right-click while
+  holding an unselected awakened item (not sneaking), locks nearby players' gem
+  clicks and hand swaps for 30 seconds, and has a 120-second cooldown. It does
+  not suppress passive effects or handlers that ignore cancelled events; its
+  set switching, target list and fullscreen flash are not ported. Requires
+  live-server testing.

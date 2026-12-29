@@ -14,6 +14,10 @@ final class AwakenedGoldRules {
         return Arrays.stream(field.split(",")).filter(GEMS::contains).collect(Collectors.toUnmodifiableSet());
     }
 
+    static boolean snapReady(boolean holding, boolean selected, boolean sneaking, boolean blocked, long now, long expires) {
+        return holding && !selected && !sneaking && !blocked && now >= expires;
+    }
+
     static boolean protectInventoryMove(boolean personalCrafting, boolean current, boolean cursor,
                                         boolean hotbarOrOffhand) {
         return !personalCrafting && (current || cursor || hotbarOrOffhand);

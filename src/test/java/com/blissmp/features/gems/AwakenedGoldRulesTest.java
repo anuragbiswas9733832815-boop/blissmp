@@ -11,6 +11,14 @@ class AwakenedGoldRulesTest {
         assertEquals(Set.of("fire", "flux"), AwakenedGoldRules.harvests("fire,flux,fire,fires"));
         assertFalse(AwakenedGoldRules.harvests("wildfire").contains("fire"));
     }
+    @Test void snapRequiresValidInputAndExpiredCooldown() {
+        assertTrue(AwakenedGoldRules.snapReady(true, false, false, false, 100, 100));
+        assertFalse(AwakenedGoldRules.snapReady(true, false, false, false, 99, 100));
+        assertFalse(AwakenedGoldRules.snapReady(false, false, false, false, 100, 0));
+        assertFalse(AwakenedGoldRules.snapReady(true, true, false, false, 100, 0));
+        assertFalse(AwakenedGoldRules.snapReady(true, false, true, false, 100, 0));
+        assertFalse(AwakenedGoldRules.snapReady(true, false, false, true, 100, 0));
+    }
     @Test void protectsAllContainerMovementPathsButAllowsPersonalInventory() {
         assertTrue(AwakenedGoldRules.protectInventoryMove(false, true, false, false));
         assertTrue(AwakenedGoldRules.protectInventoryMove(false, false, true, false));
