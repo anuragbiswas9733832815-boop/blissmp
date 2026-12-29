@@ -655,6 +655,8 @@ public final class PuffFeature implements Feature {
             if (!Bliss.isWieldingGemOrGold(held, "puff")) {
                 return;
             }
+            // Updated Skript checks this before sending tier/cooldown messages.
+            if (!Bliss.gemNotBroken(held)) return;
             if (Bliss.getTier(held) != 2) {
                 send(player, "<#EFEFEF>🔺 <#ff8a8a>You need tier 2 gem "
                         + "to cast this skill!");
@@ -1210,26 +1212,29 @@ public final class PuffFeature implements Feature {
             }
         }
 
-        /** Farmland trample blocked while wielding puff. */
-        @EventHandler
+        /** Player farmland trampling is a physical interaction on Paper. */
+        @EventHandler(ignoreCancelled = true)
+        public void onPlayerTrample(PlayerInteractEvent event) {
+            if (event.getAction() != Action.PHYSICAL || event.getClickedBlock() == null
+                    || event.getClickedBlock().getType() != org.bukkit.Material.FARMLAND) return;
+            if (hasTrampleGuard(event.getPlayer())) event.setCancelled(true);
+        }
+
+        /** Also cover entity-interaction implementations without cancelling unrelated blocks. */
+        @EventHandler(ignoreCancelled = true)
         public void onTrample(EntityInteractEvent event) {
-            if (!(event.getEntity() instanceof Player player)) {
-                return;
-            }
-            if (Bliss.isDisabled(player)) {
-                return;
-            }
+            if (!(event.getEntity() instanceof Player player)
+                    || event.getBlock().getType() != org.bukkit.Material.FARMLAND) return;
+            if (hasTrampleGuard(player)) event.setCancelled(true);
+        }
+
+        private boolean hasTrampleGuard(Player player) {
+            if (Bliss.isDisabled(player)) return false;
             ItemStack held = player.getInventory().getItemInMainHand();
             ItemStack offhand = player.getInventory().getItemInOffHand();
-            if (Bliss.isWieldingGemOrGold(offhand, "puff")
-                    && energyOf(offhand) > 1) {
-                event.setCancelled(true);
-                return;
-            }
-            if (Bliss.isWieldingGemOrGold(held, "puff")
-                    && energyOf(held) > 1) {
-                event.setCancelled(true);
-            }
+            return PuffTrampleRules.guards(
+                    Bliss.isWieldingGemOrGold(held, "puff"), energyOf(held),
+                    Bliss.isWieldingGemOrGold(offhand, "puff"), energyOf(offhand));
         }
 
         @EventHandler

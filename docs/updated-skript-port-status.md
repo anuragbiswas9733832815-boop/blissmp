@@ -10,6 +10,11 @@ features remain active unless explicitly changed below.
 - `Gems/astra.sk`: dagger throw sound pitch is 2.
 - `Gems/fire.sk`: updated Crisp expansion pulse and rotating ring visuals/timing.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
+- `Gems/puff.sk`: broken held gems are rejected before Dash tier/cooldown
+  checks. Farmland protection handles player physical interactions and checks
+  the actual farmland block; each hand's energy must belong to its own Puff gem.
+  The source's cross-hand typo is intentionally not reproduced. Other updated
+  Dash and double-jump rewrites remain incomplete; live-server testing is needed.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join.
