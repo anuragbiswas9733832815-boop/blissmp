@@ -1,6 +1,7 @@
 package com.blissmp.features.gems;
 
 import org.junit.jupiter.api.Test;
+import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AwakeningShrineRulesTest {
@@ -28,6 +29,17 @@ class AwakeningShrineRulesTest {
         assertFalse(AwakeningShrineRules.ritualInput(true, false, 2, all));
         assertFalse(AwakeningShrineRules.ritualInput(true, false, 1, "fire,flux"));
         assertFalse(AwakeningShrineRules.ritualInput(true, false, 1, null));
+    }
+    @Test void shrineDisplayTagsMatchSourceNamingCaseInsensitively() {
+        assertTrue(AwakeningShrineRules.taggedShrine(Set.of("BLISS_SHRINE", "FIRE"), "fire"));
+        assertTrue(AwakeningShrineRules.taggedShrine(Set.of("flux_shrine"), "flux"));
+        assertFalse(AwakeningShrineRules.taggedShrine(Set.of("fire"), "fire"));
+        assertFalse(AwakeningShrineRules.taggedShrine(Set.of("shrine", "life"), "fire"));
+        assertFalse(AwakeningShrineRules.taggedShrine(null, "fire"));
+        assertFalse(AwakeningShrineRules.taggedShrine(Set.of("shrinemissing"), "missing"));
+        assertTrue(AwakeningShrineRules.displayGem("puff"));
+        assertFalse(AwakeningShrineRules.displayGem(null));
+        assertFalse(AwakeningShrineRules.displayGem("gold"));
     }
     @Test void invalidSpotsAndOffsetsAreRejected() {
         assertNull(AwakeningShrineRules.parse(null));

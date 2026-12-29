@@ -2,6 +2,8 @@ package com.blissmp.features.gems;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
+import java.util.Set;
 
 /** Parsing and placement data for the Awakening pedestal layout. */
 final class AwakeningShrineRules {
@@ -40,6 +42,14 @@ final class AwakeningShrineRules {
     static int skyColor(int variant) {
         return variant >= 0 && variant <= 0xffffff ? 0xffffff - variant : 0xffffff;
     }
+
+    static boolean taggedShrine(Set<String> tags, String gem) {
+        if (tags == null || !GEMS.contains(gem)) return false;
+        String joined = String.join(" ", tags).toLowerCase(Locale.ROOT);
+        return joined.contains("shrine") && joined.contains(gem);
+    }
+
+    static boolean displayGem(String gem) { return gem != null && GEMS.contains(gem); }
 
     static String color(String gem) { return COLORS.get(gem); }
     static boolean validOffset(double value) { return Double.isFinite(value) && Math.abs(value) <= 1024; }

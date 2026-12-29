@@ -222,10 +222,12 @@ without resolving server-specific settings and prior branding changes.
   rollback-safe and automatic removal is intentionally unavailable. Arrival and
   return commands validate safe landing locations. `/awr` links the ritual to managed shrines or manual beam
   points and converts a single fully harvested dormant Gold Gem after 646 ticks.
+  Beam points resolve from manual overrides, managed pedestals, loaded gem item
+  displays, shrine-tagged displays, then a fallback ring. `/awr status` reports
+  the resolved coordinates and source; unloaded displays are not force-loaded.
   Its input remains in the same inventory slot until one final replacement, so
   interruption aborts without escrow or item recovery. The drop trigger cancels
-  the physical drop and starts only after the item returns to its slot. Visuals,
-  full source ritual visuals and reward-command override remain unimplemented.
+  the physical drop and starts only after the item returns to its slot. Full source ritual visuals and reward-command override remain unimplemented.
   The Awakening sky display uses `skyboxes:sky_10` and the source color/radius
   settings. It requires the resource pack; `/awakening sky build|clear` manages
   it, and a built dimension restores it when loaded. All of this needs live-server testing;

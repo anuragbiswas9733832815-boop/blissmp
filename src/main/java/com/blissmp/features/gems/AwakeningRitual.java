@@ -16,6 +16,9 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Entity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -29,6 +32,8 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -57,7 +62,7 @@ final class AwakeningRitual implements Listener {
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) return List.of();
-                if (args.length == 1) return CommandManager.filter(List.of("center", "shrine", "test", "stop", "reset"), args[0]);
+                if (args.length == 1) return CommandManager.filter(List.of("center", "shrine", "status", "test", "stop", "reset"), args[0]);
                 if (args.length == 2 && args[0].equalsIgnoreCase("shrine")) return CommandManager.filter(AwakeningShrineRules.GEMS, args[1]);
                 return List.of();
             }
@@ -83,6 +88,18 @@ final class AwakeningRitual implements Listener {
                 Vars.set("bcfg::awakening::shrine::" + arg, target == null ? p.getLocation().clone() : target.getLocation().add(.5, .5, .5));
                 Text.send(p, "&a" + arg + " ritual beam point saved.");
             }
+            case "status" -> {
+                if (!arg.isEmpty() || w == null || !p.getWorld().equals(w)) {
+                    Text.send(p, "&cStand in the Awakening world and use /awr status."); return;
+                }
+                Location c = center(w);
+                Text.send(p, "&6Ritual center: &f" + pointText(c));
+                List<ShrinePoint> points = shrinePoints(w, c);
+                for (int i = 0; i < points.size(); i++) {
+                    ShrinePoint point = points.get(i);
+                    Text.send(p, "&e" + AwakeningShrineRules.GEMS.get(i) + " &7(" + point.source() + "): &f" + pointText(point.location()));
+                }
+            }
             case "test" -> { if (!arg.isEmpty()) { help(p); return; } start(p, p.getInventory().getHeldItemSlot(), null); }
             case "stop" -> {
                 if (!arg.isEmpty()) { help(p); return; }
@@ -99,7 +116,10 @@ final class AwakeningRitual implements Listener {
         }
     }
 
-    private static void help(Player p) { Text.send(p, "&6/awr center | shrine <gem> | test | stop | reset"); }
+    private static void help(Player p) { Text.send(p, "&6/awr center | shrine <gem> | status | test | stop | reset"); }
+    private static String pointText(Location at) {
+        return String.format(Locale.ROOT, "%.1f, %.1f, %.1f", at.getX(), at.getY(), at.getZ());
+    }
 
     private static boolean validInput(ItemStack item) {
         if (item == null) return false;
@@ -114,30 +134,56 @@ final class AwakeningRitual implements Listener {
         return new Location(w, .5, arrival != null && w.equals(arrival.getWorld()) ? arrival.getY() + 7 : 70, .5);
     }
 
-    private static List<Location> shrinePoints(World world, Location center) {
+    private record ShrinePoint(Location location, String source) { }
+
+    private static List<ShrinePoint> shrinePoints(World world, Location center) {
         List<Object> raw = Vars.getList("bcfg::awakening::spots::*");
-        List<Location> result = new ArrayList<>();
-        for (int i = 0; i < AwakeningShrineRules.GEMS.size(); i++) {
-            String gem = AwakeningShrineRules.GEMS.get(i);
+        Map<String, ShrinePoint> found = new HashMap<>();
+        // Explicit overrides and our managed pedestal positions take priority.
+        for (String gem : AwakeningShrineRules.GEMS) {
             Location point = Vars.getLocation("bcfg::awakening::shrine::" + gem);
-            if (point != null && !world.equals(point.getWorld())) point = null;
-            if (point == null && raw != null) {
-                for (int j = 0; j < raw.size(); j++) {
-                    AwakeningShrineRules.Spot spot = AwakeningShrineRules.parse(String.valueOf(raw.get(j)));
-                    if (spot == null || !spot.gem().equals(gem)) continue;
-                    String name = "awgem" + (j + 1);
-                    if (Vars.getBool("awakening.shrineowned::" + name, false)) {
-                        Location placed = Vars.getLocation("gemshrine.loc::" + name);
-                        if (placed != null && world.equals(placed.getWorld())) point = placed.clone().add(0, 3, 0);
-                    }
-                    if (point != null) break;
+            if (point != null && world.equals(point.getWorld())) found.put(gem, new ShrinePoint(point.clone(), "manual"));
+            if (found.containsKey(gem) || raw == null) continue;
+            for (int j = 0; j < raw.size(); j++) {
+                AwakeningShrineRules.Spot spot = AwakeningShrineRules.parse(String.valueOf(raw.get(j)));
+                if (spot == null || !spot.gem().equals(gem)) continue;
+                String name = "awgem" + (j + 1);
+                if (!Vars.getBool("awakening.shrineowned::" + name, false)) continue;
+                Location placed = Vars.getLocation("gemshrine.loc::" + name);
+                if (placed != null && world.equals(placed.getWorld())) {
+                    found.put(gem, new ShrinePoint(placed.clone().add(0, 3, 0), "managed"));
+                    break;
                 }
             }
+        }
+        // The Skript also recognizes existing item displays and shrine-tagged displays.
+        // Bukkit only inspects loaded entities; this does not force-load shrine chunks.
+        var nearby = world.getNearbyEntities(center, 70, 50, 70,
+                entity -> entity instanceof Display && entity.isValid());
+        for (Entity entity : nearby) {
+            if (!(entity instanceof ItemDisplay display) || entity.getScoreboardTags().contains("bliss_awr")) continue;
+            String gem = Bliss.getGem(display.getItemStack());
+            if (AwakeningShrineRules.displayGem(gem)) {
+                found.putIfAbsent(gem, new ShrinePoint(entity.getLocation(), "gem display"));
+            }
+        }
+        for (Entity entity : nearby) {
+            if (entity.getScoreboardTags().contains("bliss_awr")) continue;
+            for (String gem : AwakeningShrineRules.GEMS) {
+                if (!found.containsKey(gem) && AwakeningShrineRules.taggedShrine(entity.getScoreboardTags(), gem)) {
+                    found.put(gem, new ShrinePoint(entity.getLocation(), "tagged display"));
+                }
+            }
+        }
+        List<ShrinePoint> result = new ArrayList<>();
+        for (int i = 0; i < AwakeningShrineRules.GEMS.size(); i++) {
+            String gem = AwakeningShrineRules.GEMS.get(i);
+            ShrinePoint point = found.get(gem);
             if (point == null) {
                 double a = Math.toRadians(i * 45 + 22.5);
-                point = center.clone().add(15 * Math.cos(a), -2, 15 * Math.sin(a));
+                point = new ShrinePoint(center.clone().add(15 * Math.cos(a), -2, 15 * Math.sin(a)), "fallback");
             }
-            result.add(point.clone());
+            result.add(point);
         }
         return result;
     }
@@ -152,7 +198,8 @@ final class AwakeningRitual implements Listener {
         if (!validInput(held) || (expected != null && !held.equals(expected))) {
             Text.send(p, "&cHold one dormant Gold Gem with all eight fragments harvested."); return;
         }
-        owner = p.getUniqueId(); slot = itemSlot; input = held.clone(); center = c; shrines = shrinePoints(w, c); elapsed = 0;
+        List<Location> points = shrinePoints(w, c).stream().map(ShrinePoint::location).toList();
+        owner = p.getUniqueId(); slot = itemSlot; input = held.clone(); center = c; shrines = points; elapsed = 0;
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 2L);
         Text.send(p, "&6Awakening started. Keep the gem in its slot and stay within 45 blocks.");
     }
