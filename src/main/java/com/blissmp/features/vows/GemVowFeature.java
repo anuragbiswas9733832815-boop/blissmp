@@ -46,12 +46,14 @@ import java.util.UUID;
 /** Gem-vow assignment and binding core; unported abilities are never silently activated. */
 public final class GemVowFeature implements Feature, Listener {
     private final StrengthFeature strength;
+    private final WealthVowPassives wealthPassives = new WealthVowPassives();
     public GemVowFeature(StrengthFeature strength) { this.strength = strength; }
     private final Map<UUID, Integer> lastBindTick = new HashMap<>();
     private BukkitTask dolphinTask;
     @Override public String name() { return "Binding Vows/-vowcore.sk"; }
     @Override public void enable(BlissMP plugin) {
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        Bukkit.getPluginManager().registerEvents(wealthPassives, plugin);
         plugin.getCommands().register(vowCommand(), "vow", "gemvows", "vowbinds");
         plugin.getCommands().register(assignCommand(), "gemvow");
         dolphinTask = Bukkit.getScheduler().runTaskTimer(plugin, GemVowFeature::dolphinPulse, 2L, 2L);
@@ -60,6 +62,8 @@ public final class GemVowFeature implements Feature, Listener {
         if (dolphinTask != null) dolphinTask.cancel();
         dolphinTask = null;
         HandlerList.unregisterAll(this);
+        HandlerList.unregisterAll(wealthPassives);
+        wealthPassives.clear();
         lastBindTick.clear();
     }
     private static void dolphinPulse() {

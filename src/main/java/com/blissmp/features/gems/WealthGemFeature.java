@@ -770,6 +770,19 @@ public class WealthGemFeature implements Feature {
     }
 
     /** durability -= 2 (damage component += 2) on damageable armor pieces. */
+    /** Apply the vow's two points of wear without replacing unrelated item metadata. */
+    public static void applyVowArmorWear(org.bukkit.entity.LivingEntity victim) {
+        org.bukkit.inventory.EntityEquipment equipment = victim.getEquipment();
+        if (equipment == null) return;
+        ItemStack helmet = equipment.getHelmet(), chest = equipment.getChestplate();
+        ItemStack legs = equipment.getLeggings(), boots = equipment.getBoots();
+        damageArmor(helmet); damageArmor(chest); damageArmor(legs); damageArmor(boots);
+        if (helmet != null) equipment.setHelmet(helmet);
+        if (chest != null) equipment.setChestplate(chest);
+        if (legs != null) equipment.setLeggings(legs);
+        if (boots != null) equipment.setBoots(boots);
+    }
+
     static void damageArmor(ItemStack armor) {
         if (armor == null || armor.getType().isAir()) return;
         int maxDura = armor.getType().getMaxDurability();
