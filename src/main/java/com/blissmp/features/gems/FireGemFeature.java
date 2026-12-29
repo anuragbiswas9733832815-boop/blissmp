@@ -103,6 +103,8 @@ public class FireGemFeature implements Feature {
 
     /* ---------------- Fireball ---------------- */
     static final Set<UUID> FIREBALL_CHARGING = ConcurrentHashMap.newKeySet();
+    static final Set<UUID> VOW_FIREBALL_CHARGING = ConcurrentHashMap.newKeySet();
+    static final Map<UUID, Integer> FIREBALL_CAST_TICK = new ConcurrentHashMap<>();
     static final Set<UUID> INVULN_PLAYERS = ConcurrentHashMap.newKeySet();
     static final Map<UUID, BossBar> FIREBALL_BARS = new ConcurrentHashMap<>();
     static final Map<UUID, Double> LAUNCHED_FIREBALLS = new ConcurrentHashMap<>();
@@ -266,18 +268,11 @@ public class FireGemFeature implements Feature {
             if (FIREBALL_CHARGING.isEmpty()) return;
             for (UUID uuid : List.copyOf(FIREBALL_CHARGING)) {
                 Player pl = Bukkit.getPlayer(uuid);
-                if (pl == null || !pl.isOnline()) { FIREBALL_CHARGING.remove(uuid); continue; }
-                if (!FIREBALL_CHARGING.contains(uuid)) continue;
-                if (!Boolean.TRUE.equals(Vars.getTemp("-ChargingFireball::" + uuid))) {
-                    FIREBALL_CHARGING.remove(uuid);
-                    continue;
-                }
-                if (!isHoldingFireGem(pl)) {
-                    killDisplay(uuid);
-                    Vars.deleteTemp("-ChargingFireball::" + uuid);
-                    FIREBALL_CHARGING.remove(uuid);
-                    BossBar bar = FIREBALL_BARS.get(uuid);
-                    if (bar != null) bar.removeViewer(pl);
+                if (pl == null || !pl.isOnline()) { cancelFireballCharge(uuid, pl); continue; }
+                if (!Boolean.TRUE.equals(Vars.getTemp("-ChargingFireball::" + uuid))
+                        || !FireVowRules.canContinue(VOW_FIREBALL_CHARGING.contains(uuid),
+                                isHoldingFireGem(pl), hasFireVow(pl))) {
+                    cancelFireballCharge(uuid, pl);
                 } else {
                     fireballCharge(pl);
                     if (Boolean.TRUE.equals(Vars.getTemp("-ChargingFireball::" + uuid))) {
@@ -332,7 +327,10 @@ public class FireGemFeature implements Feature {
         FIREBALL_BARS.clear();
         LAUNCHED_FIREBALLS.clear();
         METEOR_FIREBALLS.clear();
+        for (UUID uuid : List.copyOf(FIREBALL_CHARGING)) Vars.deleteTemp("-ChargingFireball::" + uuid);
         FIREBALL_CHARGING.clear();
+        VOW_FIREBALL_CHARGING.clear();
+        FIREBALL_CAST_TICK.clear();
         FIRE_CD.clear();
         FIRE_DBC.clear();
         FIRE_HIT_COOLDOWN.clear();
@@ -461,6 +459,91 @@ public class FireGemFeature implements Feature {
     /* Fireball charge                                                     */
     /* ------------------------------------------------------------------ */
 
+    private static boolean hasFireVow(Player player) {
+        return !Bliss.isDisabled(player)
+                && "fire".equalsIgnoreCase(Vars.getString("vow::of::" + player.getUniqueId(), ""));
+    }
+
+    private static void cancelFireballCharge(UUID uuid, Player player) {
+        FIREBALL_CHARGING.remove(uuid);
+        VOW_FIREBALL_CHARGING.remove(uuid);
+        Vars.deleteTemp("-ChargingFireball::" + uuid);
+        FIRE_CD.remove(uuid);
+        killDisplay(uuid);
+        BossBar bar = FIREBALL_BARS.remove(uuid);
+        if (bar != null && player != null) bar.removeViewer(player);
+    }
+
+    public static void castVowFireball(Player player) {
+        if (hasFireVow(player)) castFireball(player, true);
+    }
+
+    private static void castFireball(Player p, boolean vow) {
+        UUID uuid = p.getUniqueId();
+        int tick = Bukkit.getCurrentTick();
+        if (FireVowRules.duplicateTick(FIREBALL_CAST_TICK.get(uuid), tick)) return;
+        FIREBALL_CAST_TICK.put(uuid, tick);
+        if (VOW_FIREBALL_CHARGING.contains(uuid) && !hasFireVow(p)) {
+            cancelFireballCharge(uuid, p);
+            return;
+        }
+        String key = "Fireball::" + uuid;
+        if (!Bliss.canUsePower(key)) {
+            String fb = Bliss.getActionBarCooldown(key);
+            p.sendMessage(Text.mm("<##FE8120>🔮 <##FF686F>Your &f🧨<##FE8120>Fireball &cis on cooldown for &e" + fb));
+            return;
+        }
+        if (Boolean.TRUE.equals(Vars.getTemp("-ChargingFireball::" + uuid))) {
+            Bliss.blissSetCooldown(key, 60_000L, p);
+            p.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>You have launched a <##FE8120>fireball!"));
+            Vars.setTemp("-ChargingFireball::" + uuid, false);
+            FIREBALL_CHARGING.remove(uuid);
+            VOW_FIREBALL_CHARGING.remove(uuid);
+            BossBar bar = FIREBALL_BARS.remove(uuid);
+            double chargedPct = bar != null ? pct(bar) : 0.0;
+            if (bar != null) bar.removeViewer(p);
+            // Vow casts do not toggle global invulnerability owned by other plugins.
+            boolean grantInvulnerability = !vow && !p.isInvulnerable();
+            if (grantInvulnerability) {
+                p.setInvulnerable(true);
+                INVULN_PLAYERS.add(uuid);
+            }
+            Location eye = p.getEyeLocation();
+            Vector dir = eye.getDirection();
+            LargeFireball fb = eye.getWorld().spawn(eye, LargeFireball.class);
+            fb.setShooter(p);
+            fb.setSilent(true);
+            fb.setDirection(dir);
+            fb.setVelocity(dir.clone().multiply(4));
+            UUID fbId = fb.getUniqueId();
+            LAUNCHED_FIREBALLS.put(fbId, chargedPct);
+            killDisplay(uuid);
+            if (grantInvulnerability) Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (INVULN_PLAYERS.remove(uuid) && p.isOnline()) p.setInvulnerable(false);
+            }, 2L);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> LAUNCHED_FIREBALLS.remove(fbId), 200L);
+        } else {
+            p.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>Charging &f🧨<##FE8120>fireball"));
+            Vars.setTemp("-ChargingFireball::" + uuid, true);
+            FIREBALL_CHARGING.add(uuid);
+            if (vow) VOW_FIREBALL_CHARGING.add(uuid);
+            else VOW_FIREBALL_CHARGING.remove(uuid);
+            BossBar bar = BossBar.bossBar(Text.mm("Fireball Power"), 0f,
+                    BossBar.Color.RED, BossBar.Overlay.PROGRESS);
+            FIREBALL_BARS.put(uuid, bar);
+            bar.addViewer(p);
+            FIRE_CD.remove(uuid);
+            Location above = p.getLocation().add(0, 3, 0);
+            ItemDisplay disp = above.getWorld().spawn(above, ItemDisplay.class);
+            disp.setPersistent(false);
+            disp.setItemStack(new ItemStack(Material.FIRE_CHARGE));
+            disp.setTransformation(new Transformation(
+                    new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 1),
+                    new Vector3f(1, 1, 1), new AxisAngle4f(0, 0, 0, 1)));
+            FIRE_DISPLAYS.put(uuid, disp);
+        }
+    }
+
     static boolean fireBlockBelow(Player p) {
         Material m = p.getLocation().subtract(0, 1, 0).getBlock().getType();
         return m == Material.OBSIDIAN || m == Material.FIRE || m == Material.LAVA
@@ -520,6 +603,7 @@ public class FireGemFeature implements Feature {
                 bar.removeViewer(p);
                 FIREBALL_BARS.remove(uuid);
                 FIREBALL_CHARGING.remove(uuid);
+                VOW_FIREBALL_CHARGING.remove(uuid);
                 Bliss.blissSetCooldown("Fireball::" + uuid, 60_000L, p);
             }
         }
@@ -989,6 +1073,8 @@ public class FireGemFeature implements Feature {
             if (bar != null) bar.removeViewer(victim);
             Vars.setTemp("-ChargingFireball::" + vuuid, false);
             FIREBALL_CHARGING.remove(vuuid);
+            VOW_FIREBALL_CHARGING.remove(vuuid);
+            FIREBALL_CAST_TICK.remove(vuuid);
             killDisplay(vuuid);
 
             // 4) meteor flags cleanup
@@ -1027,60 +1113,7 @@ public class FireGemFeature implements Feature {
             ItemStack held = p.getInventory().getItemInMainHand();
             if (!Bliss.isWieldingGemOrGold(held, "fire") || Bliss.getTier(held) != 2) return;
             if (!Bliss.gemNotBroken(held)) return;
-            String key = "Fireball::" + p.getUniqueId();
-            if (!Bliss.canUsePower(key)) {
-                String fb = Bliss.getActionBarCooldown(key);
-                p.sendMessage(Text.mm("<##FE8120>🔮 <##FF686F>Your &f🧨<##FE8120>Fireball &cis on cooldown for &e" + fb));
-                return;
-            }
-            UUID uuid = p.getUniqueId();
-            if (Boolean.TRUE.equals(Vars.getTemp("-ChargingFireball::" + uuid))) {
-                // launch
-                Bliss.blissSetCooldown(key, 60_000L, p);
-                p.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>You have launched a <##FE8120>fireball!"));
-                Vars.setTemp("-ChargingFireball::" + uuid, false);
-                FIREBALL_CHARGING.remove(uuid);
-                BossBar bar = FIREBALL_BARS.remove(uuid);
-                double chargedPct = bar != null ? pct(bar) : 0.0;
-                if (bar != null) bar.removeViewer(p);
-                p.setInvulnerable(true);
-                INVULN_PLAYERS.add(uuid);
-                // shoot a LargeFireball at speed 4 and track its UUID explicitly
-                Location eye = p.getEyeLocation();
-                Vector dir = eye.getDirection();
-                LargeFireball fb = eye.getWorld().spawn(eye, LargeFireball.class);
-                fb.setShooter(p);
-                fb.setSilent(true);
-                fb.setDirection(dir);
-                fb.setVelocity(dir.clone().multiply(4));
-                UUID fbId = fb.getUniqueId();
-                LAUNCHED_FIREBALLS.put(fbId, chargedPct);
-                killDisplay(uuid);
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    INVULN_PLAYERS.remove(uuid);
-                    if (p.isOnline()) p.setInvulnerable(false);
-                }, 2L);
-                Bukkit.getScheduler().runTaskLater(plugin,
-                        () -> LAUNCHED_FIREBALLS.remove(fbId), 200L);
-            } else {
-                // start charging
-                p.sendMessage(Text.mm("<##FE8120>🔮 <##B8FFFB>Charging &f🧨<##FE8120>fireball"));
-                Vars.setTemp("-ChargingFireball::" + uuid, true);
-                FIREBALL_CHARGING.add(uuid);
-                BossBar bar = BossBar.bossBar(Text.mm("Fireball Power"), 0f,
-                        BossBar.Color.RED, BossBar.Overlay.PROGRESS);
-                FIREBALL_BARS.put(uuid, bar);
-                bar.addViewer(p);
-                FIRE_CD.remove(uuid);
-                Location above = p.getLocation().add(0, 3, 0);
-                ItemDisplay disp = above.getWorld().spawn(above, ItemDisplay.class);
-                disp.setPersistent(false);
-                disp.setItemStack(new ItemStack(Material.FIRE_CHARGE));
-                disp.setTransformation(new Transformation(
-                        new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 1),
-                        new Vector3f(1, 1, 1), new AxisAngle4f(0, 0, 0, 1)));
-                FIRE_DISPLAYS.put(uuid, disp);
-            }
+            castFireball(p, false);
         }
 
         /* --- right click: campfire placement, then crisp activation --- */
@@ -1451,6 +1484,9 @@ public class FireGemFeature implements Feature {
                 p.setInvulnerable(false);
             }
             FIREBALL_CHARGING.remove(uuid);
+            VOW_FIREBALL_CHARGING.remove(uuid);
+            FIREBALL_CAST_TICK.remove(uuid);
+            Vars.deleteTemp("-ChargingFireball::" + uuid);
             ItemDisplay disp = FIRE_DISPLAYS.remove(uuid);
             if (disp != null && disp.isValid()) {
                 disp.remove();
