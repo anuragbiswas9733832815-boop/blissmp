@@ -83,7 +83,7 @@ final class AwakenedGoldPassive implements Listener {
         if (replacement != null) event.getItemDrop().setItemStack(new ItemStack(Material.valueOf(replacement), item.getAmount()));
     }
 
-    private static boolean carries(Player player) {
+    static boolean carries(Player player) {
         for (ItemStack item : player.getInventory().getContents()) {
             if (Bliss.isAwakenedGoldGem(item)) return true;
         }

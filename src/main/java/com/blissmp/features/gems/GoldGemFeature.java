@@ -96,6 +96,7 @@ public final class GoldGemFeature implements Feature {
     private GoldHarvestVisuals harvestVisuals;
     private AwakenedGoldPassive awakenedPassive;
     private AwakenedGoldCombat awakenedCombat;
+    private AwakenedGoldIchor awakenedIchor;
     private BukkitTask passiveTask;
 
     @Override
@@ -117,6 +118,8 @@ public final class GoldGemFeature implements Feature {
         awakenedPassive.enable();
         awakenedCombat = new AwakenedGoldCombat(plugin);
         awakenedCombat.enable();
+        awakenedIchor = new AwakenedGoldIchor(plugin);
+        awakenedIchor.enable();
         CommandManager commands = plugin.getCommands();
         commands.register(victimHandler(), "victim", "blissgems:victim");
         commands.register(changeSelectedHandler(), "changeselected",
@@ -146,6 +149,10 @@ public final class GoldGemFeature implements Feature {
             menus.closeAll();
             HandlerList.unregisterAll(menus);
             menus = null;
+        }
+        if (awakenedIchor != null) {
+            awakenedIchor.disable();
+            awakenedIchor = null;
         }
         if (awakenedCombat != null) {
             awakenedCombat.disable();

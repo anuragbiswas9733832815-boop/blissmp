@@ -14,6 +14,16 @@ final class AwakenedGoldRules {
         return Arrays.stream(field.split(",")).filter(GEMS::contains).collect(Collectors.toUnmodifiableSet());
     }
 
+    static boolean ichorAcquire(String type, boolean owned, double distanceSquared) {
+        return !owned && ("ENDER_PEARL".equals(type) || "WIND_CHARGE".equals(type))
+                && Double.isFinite(distanceSquared) && distanceSquared >= 0 && distanceSquared <= 16;
+    }
+
+    static boolean ichorKeep(boolean ownerAvailable, boolean sameWorld, double distanceSquared) {
+        return ownerAvailable && sameWorld && Double.isFinite(distanceSquared)
+                && distanceSquared >= 0 && distanceSquared <= 20.25;
+    }
+
     static double conduction(double previous, boolean sameTarget, double step, double maximum) {
         if (!Double.isFinite(step) || step < 0) step = .5;
         if (!Double.isFinite(maximum) || maximum < 0) maximum = 4;

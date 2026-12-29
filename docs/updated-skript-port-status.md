@@ -150,7 +150,10 @@ without resolving server-specific settings and prior branding changes.
   when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,
   and flux charged-creeper protection and conduction. Astra phasing and other
-  awakened combat effects still need porting. Midas upgrades dropped apples and carrots,
+  awakened combat effects still need porting. Ichor suspends nearby hostile ender
+  pearls and wind charges, restoring their prior gravity on release, unload, or
+  shutdown; saved recovery markers repair loaded entities after restart. Tracking
+  is capped at 256 projectiles. Midas upgrades dropped apples and carrots,
   but deliberately skips custom-metadata items to avoid destroying plugin data. The
   existing gem death system recognizes it, but source-specific inventory/drop
   protections, swapping, abilities and shrines remain incomplete. Requires
