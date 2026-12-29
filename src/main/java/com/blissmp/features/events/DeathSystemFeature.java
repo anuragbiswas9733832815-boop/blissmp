@@ -25,6 +25,7 @@ import org.bukkit.inventory.meta.SkullMeta;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -167,6 +168,18 @@ public final class DeathSystemFeature implements Feature {
         return missing;
     }
 
+    /** Consume up to requested matching units and return the unmatched remainder. */
+    public static int consumeAvailableGemUnits(Map<String, Integer> available, String identity, int requested) {
+        int count = Math.max(0, requested);
+        int present = Math.max(0, available.getOrDefault(identity, 0));
+        int matched = Math.min(count, present);
+        if (matched != 0) available.put(identity, present - matched);
+        return count - matched;
+    }
+
+    /** Different Gold variants must not mask one another during death recovery. */
+    public static String goldIdentity(boolean awakened) { return awakened ? "gold:awakened" : "gold"; }
+
     /**
      * Returns whether a victim's gem should drop a Tier-2 Upgrader on death.
      * Only standard Tier-2 gems drop upgraders, and only when not Vow-protected
@@ -185,7 +198,7 @@ public final class DeathSystemFeature implements Feature {
             return "";
         }
         if (Bliss.isGoldGem(item)) {
-            return "gold";
+            return goldIdentity(Bliss.isAwakenedGoldGem(item));
         }
         String gem = Bliss.getGem(item);
         if (gem != null && !gem.isEmpty()) {
@@ -264,20 +277,20 @@ public final class DeathSystemFeature implements Feature {
             // armor, cursor) and strip ALL gems from event.getDrops() so none can
             // ever fall on the ground or disappear.
             List<CapturedGem> capturedGems = new ArrayList<>();
-            List<String> capturedIdentities = new ArrayList<>();
+            Map<String, Integer> capturedUnits = new HashMap<>();
             PlayerInventory victimInv = victim.getInventory();
             ItemStack[] victimContents = victimInv.getContents();
             for (int slot = 0; slot < victimContents.length; slot++) {
                 ItemStack item = victimContents[slot];
                 if (item != null && !item.getType().isAir() && Bliss.isGem(item)) {
                     capturedGems.add(new CapturedGem(slot, false, item.clone()));
-                    capturedIdentities.add(gemIdentity(item));
+                    capturedUnits.merge(gemIdentity(item), item.getAmount(), Integer::sum);
                 }
             }
             ItemStack cursor = victim.getItemOnCursor();
             if (cursor != null && !cursor.getType().isAir() && Bliss.isGem(cursor)) {
                 capturedGems.add(new CapturedGem(-1, true, cursor.clone()));
-                capturedIdentities.add(gemIdentity(cursor));
+                capturedUnits.merge(gemIdentity(cursor), cursor.getAmount(), Integer::sum);
             }
 
             List<ItemStack> strippedDropGems = new ArrayList<>();
@@ -293,11 +306,13 @@ public final class DeathSystemFeature implements Feature {
             // Reconcile any gem that appeared ONLY in event.getDrops() (e.g. a
             // cursor item already moved into drops) without double-counting gems
             // already captured from the victim's inventory/cursor.
-            List<String> unmatchedCaptured = new ArrayList<>(capturedIdentities);
+            Map<String, Integer> unmatchedCaptured = new HashMap<>(capturedUnits);
             for (ItemStack dropGem : strippedDropGems) {
-                String id = gemIdentity(dropGem);
-                if (!unmatchedCaptured.remove(id)) {
-                    capturedGems.add(new CapturedGem(-1, false, dropGem));
+                int extra = consumeAvailableGemUnits(unmatchedCaptured, gemIdentity(dropGem), dropGem.getAmount());
+                if (extra > 0) {
+                    ItemStack copy = dropGem.clone();
+                    copy.setAmount(extra);
+                    capturedGems.add(new CapturedGem(-1, false, copy));
                 }
             }
 
@@ -322,14 +337,14 @@ public final class DeathSystemFeature implements Feature {
                     Object vowTemplate = Vars.getTemp("Bliss.Fire.Vow");
                     ItemStack returned = (vowTemplate instanceof ItemStack t)
                             ? t.clone() : gemItem.clone();
-                    returned.setAmount(1);
+                    returned.setAmount(gemItem.getAmount());
                     returnedEntries.add(new CapturedGem(cg.inventorySlot(), cg.fromCursor(), returned));
                     continue;
                 }
 
                 if (Bliss.isGoldGem(gemItem)) {
                     ItemStack returned = gemItem.clone();
-                    returned.setAmount(1);
+                    returned.setAmount(gemItem.getAmount());
                     returnedEntries.add(new CapturedGem(cg.inventorySlot(), cg.fromCursor(), returned));
                     continue;
                 }
@@ -370,14 +385,14 @@ public final class DeathSystemFeature implements Feature {
                     int targetTier = (keepInventory || hasVow) ? currentTier : 1;
                     ItemStack template = Bliss.gemTemplate(gemName, targetTier, newEnergy);
                     ItemStack returned = template != null ? template : gemItem.clone();
-                    returned.setAmount(1);
+                    returned.setAmount(gemItem.getAmount());
                     returnedEntries.add(new CapturedGem(cg.inventorySlot(), cg.fromCursor(), returned));
                     continue;
                 }
 
                 // Any other unrecognized gem matching Bliss.isGem: preserve intact.
                 ItemStack fallback = gemItem.clone();
-                fallback.setAmount(1);
+                fallback.setAmount(gemItem.getAmount());
                 returnedEntries.add(new CapturedGem(cg.inventorySlot(), cg.fromCursor(), fallback));
             }
 
@@ -443,7 +458,7 @@ public final class DeathSystemFeature implements Feature {
                 dropEnergyBottle(victim);
             }
 
-            // Phase 4: Bulletproof gem restoration.
+            // Phase 4: Preserve gems and keep an in-memory respawn recovery snapshot.
             if (!returnedEntries.isEmpty()) {
                 if (keepInventory) {
                     for (CapturedGem entry : returnedEntries) {
@@ -473,9 +488,10 @@ public final class DeathSystemFeature implements Feature {
 
         /**
          * Verifies that every expected gem is present in the live respawned
-         * player's inventory and restores ONLY any missing gem(s) (e.g. if
-         * another plugin cleared {@code event.getItemsToKeep()}). Never removes
-         * the recovery entry while the player is offline or still dead.
+         * player's inventory and restores missing gem units by identity (e.g. if
+         * another plugin cleared {@code event.getItemsToKeep()}). This is an
+         * in-memory guard, not crash-durable or an exact custom-metadata comparison.
+         * It retains the recovery entry while the player is offline or dead.
          */
         private void verifyAndRestorePendingGems(UUID playerId) {
             List<ItemStack> expected = pendingRespawnGems.get(playerId);
@@ -488,35 +504,30 @@ public final class DeathSystemFeature implements Feature {
                 return;
             }
 
-            List<String> presentIds = new ArrayList<>();
+            Map<String, Integer> presentUnits = new HashMap<>();
             for (ItemStack item : live.getInventory().getContents()) {
                 if (item != null && !item.getType().isAir() && Bliss.isGem(item)) {
-                    presentIds.add(gemIdentity(item));
+                    presentUnits.merge(gemIdentity(item), item.getAmount(), Integer::sum);
                 }
             }
             ItemStack cursor = live.getItemOnCursor();
             if (cursor != null && !cursor.getType().isAir() && Bliss.isGem(cursor)) {
-                presentIds.add(gemIdentity(cursor));
+                presentUnits.merge(gemIdentity(cursor), cursor.getAmount(), Integer::sum);
             }
 
-            List<String> expectedIds = new ArrayList<>(expected.size());
+            boolean restored = false;
             for (ItemStack item : expected) {
-                expectedIds.add(gemIdentity(item));
-            }
-            List<String> missingIds = computeMissingGemIdentities(expectedIds, presentIds);
-
-            if (!missingIds.isEmpty()) {
-                List<String> toDeliverIds = new ArrayList<>(missingIds);
-                for (ItemStack item : expected) {
-                    if (toDeliverIds.remove(gemIdentity(item))) {
-                        Map<Integer, ItemStack> overflow = live.getInventory().addItem(item.clone());
-                        for (ItemStack rem : overflow.values()) {
-                            live.getWorld().dropItemNaturally(live.getLocation(), rem);
-                        }
-                    }
+                int missing = consumeAvailableGemUnits(presentUnits, gemIdentity(item), item.getAmount());
+                if (missing == 0) continue;
+                ItemStack replacement = item.clone();
+                replacement.setAmount(missing);
+                Map<Integer, ItemStack> overflow = live.getInventory().addItem(replacement);
+                for (ItemStack rem : overflow.values()) {
+                    live.getWorld().dropItemNaturally(live.getLocation(), rem);
                 }
-                ActionBars.refreshPlayer(live);
+                restored = true;
             }
+            if (restored) ActionBars.refreshPlayer(live);
 
             pendingRespawnGems.remove(playerId);
         }
