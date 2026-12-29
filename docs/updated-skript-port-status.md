@@ -146,8 +146,8 @@ without resolving server-specific settings and prior branding changes.
   awakened items to avoid rebuilding them as ordinary Gold. This is only a partial
   port: `/awakenedgold [player] [gem,gem,...|none]` gives a preview item using
   the updated model and lore fields. `/aggreset [player] [snap|wrath|rayler|beast|ladder|all]` resets
-  the implemented cooldowns. Snap, Gilded Wrath and Rayler are partial;
-  other named active abilities are not implemented. The existing action-bar
+  the implemented cooldowns. Snap, Gilded Wrath, Rayler, Mark of the Beast and
+  Prophet's Ladder are partial. The existing action-bar
   pipeline displays the currently held moveset's cooldowns, with bounty and
   disabled states taking precedence; selected fragments use the normal gem HUD.
   Ready notices are sent while online.
@@ -191,11 +191,11 @@ without resolving server-specific settings and prior branding changes.
   target for six seconds with a 45-second cooldown and simplified visuals. Set 2
   left-click starts a partial Prophet's Ladder, preferring that mark then an aimed
   or nearby target. It deals one heart and 100 armor durability damage per piece
-  each second for three seconds, with a 120-second cooldown. Visuals use particles
-  rather than the source's display models, and logout/death/world change cancels
-  the effect.
-  Snap's fullscreen flash is not ported;
-  it reports recognized gem types in the affected players' inventories. Requires
+  each second for three seconds, with a 120-second cooldown. It now uses the
+  source's public column and target-only interior display, plus simplified
+  particles. Logout/death/world change cancels and removes its displays. Snap's
+  resource-pack fullscreen flash is also shown to the caster and affected players;
+  Snap reports recognized gem types in the affected players' inventories. Requires
   live-server testing.
 
 - Decorative `gemshrine.sk` shrines are partially ported: operator `/gemshrine`

@@ -55,6 +55,7 @@ final class AwakenedGoldSnap implements Listener {
     private final Map<UUID, Long> beastCooldowns = new HashMap<>();
     private final Map<UUID, Long> ladderCooldowns = new HashMap<>();
     private final Map<UUID, BukkitTask> ladderCasts = new HashMap<>();
+    private final Map<UUID, AwakenedLadderVisual> ladderVisuals = new HashMap<>();
     private record Mark(UUID target, long expires) { }
     private final Map<UUID, Mark> marks = new HashMap<>();
     private final Map<UUID, BukkitTask> markVisuals = new HashMap<>();
@@ -121,6 +122,8 @@ final class AwakenedGoldSnap implements Listener {
         raylerCasts.clear();
         for (BukkitTask task : ladderCasts.values()) task.cancel();
         ladderCasts.clear();
+        for (AwakenedLadderVisual visual : ladderVisuals.values()) visual.close();
+        ladderVisuals.clear();
         for (BukkitTask task : markVisuals.values()) task.cancel();
         markVisuals.clear();
         marks.clear();
@@ -250,7 +253,11 @@ final class AwakenedGoldSnap implements Listener {
         String names = parts.isEmpty() ? "&7&lɴᴏ ɢᴇᴍꜱ" : String.join("&f, ", parts);
         String message = "&f &fSnap disabled " + names;
         Text.send(caster, message);
-        for (Player target : targets) Text.send(target, message);
+        caster.showTitle(AwakenedGoldVisuals.snapFlash());
+        for (Player target : targets) {
+            Text.send(target, message);
+            target.showTitle(AwakenedGoldVisuals.snapFlash());
+        }
         Location origin = caster.getLocation();
         caster.getWorld().playSound(origin, "block.amethyst_block.break", 1.2f, 1.6f);
         caster.getWorld().playSound(origin, "block.bell.use", 1f, 1.8f);
@@ -344,23 +351,44 @@ final class AwakenedGoldSnap implements Listener {
         LivingEntity target = pickTarget(caster, 30, true, now);
         if (target == null) { caster.sendActionBar(Text.mm("&cNo one to judge.")); return; }
         ladderCooldowns.put(id, now + LADDER_COOLDOWN_MS);
+        UUID originalWorld = caster.getWorld().getUID();
         Text.send(caster, "&6🔮 You have activated Prophet's Ladder");
         Location at = target.getLocation();
         at.getWorld().playSound(at, "block.bell.resonate", 1.5f, 1f);
+        at.getWorld().playSound(at, "block.beacon.power_select", 1.5f, 1f);
         at.getWorld().playSound(at, "block.beacon.activate", 1.5f, .8f);
         at.getWorld().playSound(at, "entity.lightning_bolt.thunder", 1f, 1.4f);
+        at.getWorld().playSound(at, "entity.generic.explode", 1f, 1.2f);
+        try { ladderVisuals.put(id, AwakenedLadderVisual.spawn(plugin, target)); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Prophet's Ladder display failed: " + ex.getMessage()); }
         BukkitRunnable cast = new BukkitRunnable() {
             private int tick;
             @Override public void run() {
+                try { advance(); }
+                catch (RuntimeException ex) {
+                    clearLadderVisual(id);
+                    ladderCasts.remove(id);
+                    cancel();
+                    plugin.getLogger().warning("Prophet's Ladder stopped after an error: " + ex.getMessage());
+                }
+            }
+            private void advance() {
                 if (!caster.isOnline() || caster.isDead() || !target.isValid() || target.isDead()
+                        || !caster.getWorld().getUID().equals(originalWorld)
                         || !caster.getWorld().equals(target.getWorld())) {
+                    clearLadderVisual(id);
                     ladderCasts.remove(id);
                     cancel();
                     return;
                 }
                 tick++;
                 Location center = target.getLocation();
-                if (tick % 2 == 0) {
+                AwakenedLadderVisual visual = ladderVisuals.get(id);
+                if (visual != null) {
+                    if (tick == 1) visual.expand();
+                    if (tick <= 60) visual.follow(target);
+                }
+                if (tick <= 60 && tick % 2 == 0) {
                     center.getWorld().spawnParticle(Particle.DUST, center.clone().add(0, 3, 0), 8, 1.2, 2.5, 1.2, 0,
                             new Particle.DustOptions(Color.fromRGB(255, 236, 170), 1.1f));
                     center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, 3, 0), 4, 1, 2, 1, .02);
@@ -373,14 +401,23 @@ final class AwakenedGoldSnap implements Listener {
                     center.getWorld().playSound(center, "entity.item.break", 1f, .9f);
                     center.getWorld().playSound(center, "block.bell.use", 1f, .7f);
                 }
-                if (tick >= 60) {
+                if (tick == 60) {
+                    if (visual != null) visual.retract();
+                    center.getWorld().playSound(center, "block.beacon.deactivate", 1.4f, 1f);
+                }
+                if (tick >= 68) {
+                    clearLadderVisual(id);
                     ladderCasts.remove(id);
                     cancel();
-                    center.getWorld().playSound(center, "block.beacon.deactivate", 1.4f, 1f);
                 }
             }
         };
         ladderCasts.put(id, cast.runTaskTimer(plugin, 1L, 1L));
+    }
+
+    private void clearLadderVisual(UUID id) {
+        AwakenedLadderVisual visual = ladderVisuals.remove(id);
+        if (visual != null) visual.close();
     }
 
     private void startRayler(Player caster) {
@@ -491,6 +528,7 @@ final class AwakenedGoldSnap implements Listener {
         if (task != null) task.cancel();
         BukkitTask ladder = ladderCasts.remove(event.getPlayer().getUniqueId());
         if (ladder != null) ladder.cancel();
+        clearLadderVisual(event.getPlayer().getUniqueId());
         BukkitTask rayler = raylerCasts.remove(event.getPlayer().getUniqueId());
         if (rayler != null) rayler.cancel();
         UUID id = event.getPlayer().getUniqueId();
