@@ -50,6 +50,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -147,6 +148,10 @@ public final class FluxFeature implements Feature {
         session++;
         overchargeCountdowns.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
+            // Settle open deposits while the close listener is still registered.
+            if (p.getOpenInventory().getTopInventory().getHolder() instanceof WattDepositHolder) {
+                p.closeInventory();
+            }
             String uuid = p.getUniqueId().toString();
             Vars.set("fluxShootingBeam." + uuid, false);
             if (p.getWalkSpeed() > 0.2f) {
@@ -345,14 +350,44 @@ public final class FluxFeature implements Feature {
         return Vars.string(val);
     }
 
+    private static final class WattDepositHolder implements InventoryHolder {
+        private final UUID owner;
+        private final Inventory inventory;
+        WattDepositHolder(Player player) {
+            owner = player.getUniqueId();
+            inventory = Bukkit.createInventory(this, 27,
+                    Text.mm("&9Watt Deposit (" + wattDisplay(owner.toString()) + " watts)"));
+        }
+        @Override public Inventory getInventory() { return inventory; }
+    }
+
     private static void openWattGui(Player p) {
         String uuid = p.getUniqueId().toString();
         if (!Vars.isSet("fluxcharge::" + uuid)) {
             Vars.set("fluxcharge::" + uuid, 0.0);
         }
-        Inventory gui = Bukkit.createInventory(null, 27,
-                Text.mm("&9Watt Deposit (" + wattDisplay(uuid) + " watts)"));
-        p.openInventory(gui);
+        p.openInventory(new WattDepositHolder(p).getInventory());
+    }
+
+    public static void openVowWattDeposit(Player player) {
+        openWattGui(player);
+    }
+
+    public static void toggleVowCharging(Player player) {
+        String uuid = player.getUniqueId().toString();
+        if (!Vars.isSet("fluxchargepercent::" + uuid)) Vars.set("fluxchargepercent::" + uuid, 0.0);
+        if (Vars.getDouble("fluxchargepercent::" + uuid, 0.0) <= 0.0) {
+            Text.send(player, "&cYou don't have enough energy to charge! Use Watt Deposit first.");
+            return;
+        }
+        if (Boolean.TRUE.equals(Vars.getTemp("-fluxCharging::" + uuid))) {
+            Vars.setTemp("-fluxCharging::" + uuid, false);
+            Text.send(player, "&cCharging paused!");
+        } else {
+            Vars.setTemp("-fluxCharging::" + uuid, true);
+            Vars.setTemp("-fluxOvercharging::" + uuid, false);
+            Text.send(player, "&aCharging started!");
+        }
     }
 
     private static void tempListAdd(String listKey, Object value) {
@@ -2103,8 +2138,8 @@ public final class FluxFeature implements Feature {
                 return;
             }
             String uuid = p.getUniqueId().toString();
-            String expected = "Watt Deposit (" + wattDisplay(uuid) + " watts)";
-            if (!expected.equals(Text.plain(event.getView().title()))) {
+            if (!(event.getInventory().getHolder() instanceof WattDepositHolder holder)
+                    || !holder.owner.equals(p.getUniqueId())) {
                 return;
             }
             double charge = Vars.getDouble("fluxcharge::" + uuid, 0.0);

@@ -4,6 +4,7 @@ import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.gems.speed.SpeedGemFeature;
+import com.blissmp.features.gems.flux.FluxFeature;
 import com.blissmp.features.gems.StrengthFeature;
 import com.blissmp.features.gems.PuffFeature;
 import com.blissmp.features.gems.WealthGemFeature;
@@ -131,6 +132,14 @@ public final class GemVowFeature implements Feature, Listener {
                 case "dash" -> puff.castVowDash(player);
                 case "bash" -> puff.castVowBash(player, target);
                 case "groupbash" -> puff.castVowGroupBash(player);
+                default -> { return false; }
+            }
+            return true;
+        }
+        if (gem.equals("flux")) {
+            switch (ability) {
+                case "charge" -> FluxFeature.toggleVowCharging(player);
+                case "watts" -> FluxFeature.openVowWattDeposit(player);
                 default -> { return false; }
             }
             return true;

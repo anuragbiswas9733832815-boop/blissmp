@@ -26,6 +26,9 @@ class GemVowRulesTest {
         assertTrue(GemVowRules.implemented("speed", "storm"));
         assertTrue(GemVowRules.implemented("speed", "maxstorm"));
         assertFalse(GemVowRules.implemented("fire", "fireball"));
+        assertTrue(GemVowRules.implemented("flux", "charge"));
+        assertTrue(GemVowRules.implemented("flux", "watts"));
+        assertFalse(GemVowRules.implemented("flux", "beam"));
         assertTrue(GemVowRules.implemented("strength", "bounty"));
         assertTrue(GemVowRules.implemented("strength", "nullify"));
         assertTrue(GemVowRules.implemented("strength", "chad"));
