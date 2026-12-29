@@ -120,7 +120,7 @@ jobs:
           retention-days: 90
 
       - name: Create/update GitHub Release with obfuscated & non-obfuscated JARs
-        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -157,4 +157,23 @@ jobs:
             gh release create "$TAG" "$NORMAL_JAR" "$OBF_JAR" "$TOOL_JAR" \
               --title "BlissMP v${VERSION} (Paper 1.21.11)" \
               --notes "$NOTES"
+          fi
+
+      - name: Publish branch build prerelease
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(grep -E "^version\s*=" build.gradle | head -n 1 | sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/")
+          NORMAL_JAR="build/libs/BlissMP${VERSION}.jar"
+          OBF_JAR="build/libs/BlissMP-obf-${VERSION}.jar"
+          TAG="arena-build-${GITHUB_SHA:0:12}"
+          sha256sum "$NORMAL_JAR" "$OBF_JAR" > build/libs/SHA256SUMS.txt
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$NORMAL_JAR" "$OBF_JAR" build/libs/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" "$NORMAL_JAR" "$OBF_JAR" build/libs/SHA256SUMS.txt \
+              --target "$GITHUB_SHA" --prerelease \
+              --title "Branch build ${GITHUB_SHA:0:12}" \
+              --notes "Paper 1.21.11 / Java 21 branch build from commit ${GITHUB_SHA}. Not a stable release."
           fi
