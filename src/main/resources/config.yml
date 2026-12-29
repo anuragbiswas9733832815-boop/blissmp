@@ -302,3 +302,7 @@ gold-gem:
     broadcast-harvest: true
 
 
+
+# Item stays in the selected inventory slot; the ritual cancels if it changes.
+ritual-creator:
+  duration-seconds: 120

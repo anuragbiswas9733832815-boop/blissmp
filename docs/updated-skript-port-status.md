@@ -20,6 +20,14 @@ features remain active unless explicitly changed below.
   hard-coded join teleport and old Discord invite are not imported).
 - `Server Stuff/Spawn.sk`: stored spawn, respawn location, and `/spawn`,
   `/setspawn`, and `/s` commands.
+- `Server Stuff/Ritual.sk`: operator `/rcreator` (aliases `/ritualcreator`,
+  `/creator`) opens selection, start, cancel and early-finish menus, with a
+  configurable 120-second countdown, boss bar and item/text displays. This is a
+  non-escrow adaptation: the item remains in its original inventory slot, and
+  completion does **not** drop it. Changing it, owner logout/death/world change,
+  display loss or chunk unload cancels the ritual. This avoids item-removal and
+  crash-recovery duplication risks but does not reproduce the source's exposed
+  ritual item; live-server and plugin-compatibility testing are outstanding.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the
   corresponding MythicHUD font resource pack).

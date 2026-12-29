@@ -11,6 +11,7 @@ import com.blissmp.features.server.GemSkyFeature;
 import com.blissmp.features.server.MaceCapFeature;
 import com.blissmp.features.server.ServerUtilityFeature;
 import com.blissmp.features.server.SpawnFeature;
+import com.blissmp.features.server.RitualCreatorFeature;
 import com.blissmp.features.debug.PrismaticBarFeature;
 import com.blissmp.features.debug.MythicsDebugFeature;
 import com.blissmp.features.debug.ShakeDebugFeature;
@@ -79,6 +80,7 @@ public final class FeatureRegistration {
         features.add(new MaceCapFeature());        // updated/Server Stuff/Macecap.sk
         features.add(new ServerUtilityFeature());  // updated/Server Stuff/Join.sk + broadcast.sk
         features.add(new SpawnFeature());          // updated/Server Stuff/Spawn.sk
+        features.add(new RitualCreatorFeature());  // updated/Server Stuff/Ritual.sk (non-escrow)
         features.add(new ActionBarsFeature());      // actionbars.sk
         features.add(new BlissCoreFeature());       // bliss.sk
         features.add(new AstraDaggerSystem());      // Gems/astra.sk (dagger subsystem)
