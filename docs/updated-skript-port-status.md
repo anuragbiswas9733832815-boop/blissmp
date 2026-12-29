@@ -42,8 +42,15 @@ features remain active unless explicitly changed below.
   using the updated source defaults; durations are bounded to 1–720 hours and
   costs to 1–64 tokens. Tracker selection uses the updated 54-slot menu and
   deferred close, and skips compass retargeting across worlds while indicating
-  the target is elsewhere. The updated no-netherite rule and infinite armor-effect
-  rewrite are not ported; existing three-second armor buffs remain in place.
+  the target is elsewhere. Energy Set checks now run every five ticks with
+  the updated hidden-particle effect presentation. Instead of the source's
+  infinite effects, effect removal and Weaving-event override, they apply a
+  30-tick effect for chestplate, leggings and boots only when no effect of that
+  type is present; unequipping can therefore leave a brief residual buff, and
+  another effect can delay the set bonus. The helmet retains the legacy
+  continuously refreshed three-second Health Boost to avoid repeated health
+  loss from effect expiration. This does not forcibly remove other effects.
+  The updated no-netherite rule is not ported.
   Live event and plugin-compatibility testing is outstanding.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the
   corresponding MythicHUD font resource pack).

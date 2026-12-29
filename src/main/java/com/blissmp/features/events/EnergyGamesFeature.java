@@ -51,7 +51,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Conversion of {@code Events and Lore/energy_games.sk} — the Energy Games
  * event: two-team play ({@code {EnergyGames}}, {@code {participant::…}}),
- * the Energy Set (PDC-tagged netherite pieces with per-second buff refresh),
+ * the Energy Set (PDC-tagged pieces with short protection-conscious buffs),
  * the {@code /EnergyGames} subcommand tree (trade merchant, tracker, rule
  * requests with chat capture, glowing / double-energy / silence mini-events),
  * elimination death messages, the Player-Tracker compass GUI and its
@@ -102,9 +102,10 @@ public final class EnergyGamesFeature implements Feature {
         plugin.getCommands().register(energyGamesHandler(),
                 "energygames", "eg", "blissgems:energygames");
 
-        // every second — Energy Set buffs refresh for3 seconds
+        // The updated Skript checks armor every five ticks; short effects avoid
+        // indefinite buffs and do not remove effects supplied by other plugins.
         setBuffTask = plugin.getServer().getScheduler().runTaskTimer(
-                plugin, this::refreshSetBuffs, 20L, 20L);
+                plugin, this::refreshSetBuffs, 5L, 5L);
         // every second — glowing / double-energy countdowns + action bars
         countdownTask = plugin.getServer().getScheduler().runTaskTimer(
                 plugin, this::tickCountdowns, 20L, 20L);
@@ -325,33 +326,23 @@ public final class EnergyGamesFeature implements Feature {
                 getEnergyBoots());
     }
 
-    /** Every-second Energy Set buff refresh (3-second durations). */
+    /** Refresh each bonus only when no existing effect would be displaced. */
     private void refreshSetBuffs() {
         for (Player player : Bukkit.getOnlinePlayers()) {
-            String helmet = energyPieceType(
-                    player.getInventory().getHelmet());
-            if (helmet.equals("helmet")) {
-                player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.HEALTH_BOOST, 60, 0));
+            // Keep the legacy continuously refreshed Health Boost: allowing it
+            // to expire between checks can repeatedly strip a player's health.
+            if ("helmet".equals(energyPieceType(player.getInventory().getHelmet()))) {
+                player.addPotionEffect(new PotionEffect(PotionEffectType.HEALTH_BOOST, 60, 0));
             }
-            String chest = energyPieceType(
-                    player.getInventory().getChestplate());
-            if (chest.equals("chestplate")) {
-                player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.STRENGTH, 60, 0));
-            }
-            String legs = energyPieceType(
-                    player.getInventory().getLeggings());
-            if (legs.equals("leggings")) {
-                player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.WEAVING, 60, 0));
-            }
-            String boots = energyPieceType(
-                    player.getInventory().getBoots());
-            if (boots.equals("boots")) {
-                player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.SPEED, 60, 0));
-            }
+            applySetBuff(player, player.getInventory().getChestplate(), "chestplate", PotionEffectType.STRENGTH);
+            applySetBuff(player, player.getInventory().getLeggings(), "leggings", PotionEffectType.WEAVING);
+            applySetBuff(player, player.getInventory().getBoots(), "boots", PotionEffectType.SPEED);
+        }
+    }
+
+    private static void applySetBuff(Player player, ItemStack item, String piece, PotionEffectType type) {
+        if (EnergySetRules.shouldApply(piece, energyPieceType(item), player.hasPotionEffect(type))) {
+            player.addPotionEffect(new PotionEffect(type, EnergySetRules.EFFECT_TICKS, 0, false, false, true));
         }
     }
 
