@@ -5,6 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class HereticDamageTest {
     @Test
+    void crashSweepUsesUpdatedHorizontalAndVerticalBounds() {
+        org.bukkit.Location start = new org.bukkit.Location(null, 0, 0, 0);
+        assertEquals(3.5, HereticCombat.segmentHitDist(start, 4, 0, 0, 16,
+                new org.bukkit.Location(null, 2, 4, 3.5), 3.5, 4), 0.00001);
+        assertEquals(999999.0, HereticCombat.segmentHitDist(start, 4, 0, 0, 16,
+                new org.bukkit.Location(null, 2, 4.01, 0), 3.5, 4));
+        assertEquals(999999.0, HereticCombat.segmentHitDist(start, 4, 0, 0, 16,
+                new org.bukkit.Location(null, 2, 0, 3.51), 3.5, 4));
+        assertEquals(1.0, HereticCombat.segmentHitDist(start, 0, 0, 0, 0,
+                new org.bukkit.Location(null, 1, 0, 0), 3.5, 4), 0.00001);
+    }
+
+    @Test
     void puddleLinesPulseTwicePerCycle() {
         assertEquals(0.0, HereticCombat.puddleProgress(0));
         assertEquals(1.0, HereticCombat.puddleProgress(16));

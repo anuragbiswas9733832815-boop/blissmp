@@ -1,8 +1,36 @@
 package com.blissmp.features.mythical.heretic;
 
+import org.bukkit.Location;
+
 /** Pure calculations for the updated Heretic combat passives. */
 final class HereticCombat {
     private HereticCombat() { }
+
+    static double segmentHitDist(Location segStart,
+                                         double dx, double dy, double dz, double lenSq,
+                                         Location point,
+                                         double hitRadius, double verticalRadius) {
+        double t = 0.0;
+        if (lenSq > 0.000001) {
+            double px = point.getX() - segStart.getX();
+            double py = point.getY() - segStart.getY();
+            double pz = point.getZ() - segStart.getZ();
+            t = (px * dx + py * dy + pz * dz) / lenSq;
+            if (t < 0.0) {
+                t = 0.0;
+            } else if (t > 1.0) {
+                t = 1.0;
+            }
+        }
+        double sx = segStart.getX() + dx * t;
+        double sy = segStart.getY() + dy * t;
+        double sz = segStart.getZ() + dz * t;
+        double hDx = point.getX() - sx;
+        double hDz = point.getZ() - sz;
+        double hDist = Math.sqrt(hDx * hDx + hDz * hDz);
+        double vDist = Math.abs(point.getY() - sy);
+        return (hDist <= hitRadius && vDist <= verticalRadius) ? hDist : 999999.0;
+    }
 
     static double puddleProgress(int age) {
         int cycle = Math.floorMod(age, 64);

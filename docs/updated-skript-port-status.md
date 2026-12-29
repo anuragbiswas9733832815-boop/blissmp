@@ -45,8 +45,11 @@ features remain active unless explicitly changed below.
   ricochet limit, pairing window, collision steps and particle rings. Fountain throws
   start immediately and use the updated timing/damage; the old proximity bleed aura
   was removed. Hardening uses the updated 60/40 damage cap. Fountain core, helix,
-  impact, puddle and shockwave effects now follow the updated script; blood-throw
-  visuals and other Heretic mechanics still differ and require live testing.
+  impact, puddle, shockwave and blood-throw effects follow the updated script.
+- Blood Crash now uses the updated sweep radius, impact sounds, recovery time and
+  hit cooldown; link reflection resets hit invulnerability. Invisible armor stands
+  remain excluded from crash targeting to protect plugin helper entities. Other
+  Heretic mechanics still differ and require live testing.
 
 ## Still to port and validate
 

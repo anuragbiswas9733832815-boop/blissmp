@@ -1121,24 +1121,22 @@ public final class HereticFeature implements Feature {
             carrier.teleport(head);
         }
 
-        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(148, 8, 20), 1.16f);
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(75, 0, 5), 1.2f);
         if (f == 1) {
-            w.spawnParticle(Particle.DUST, from, 12, 0.07, 0.07, 0.07, 0, dust);
+            w.spawnParticle(Particle.DUST, from, 8, 0.025, 0.025, 0.025, 0, dust, true);
         }
-        w.spawnParticle(Particle.DUST, head, 8, 0.07, 0.07, 0.07, 0, dust);
-        for (int i = 1; i <= 20; i++) {
-            double tp = prog - i * 0.05;
+        w.spawnParticle(Particle.DUST, head, 4, 0.025, 0.025, 0.025, 0, dust, true);
+        for (int i = 1; i <= 6; i++) {
+            double tp = prog - i * 0.06;
             if (tp >= 0.0) {
                 double tArc = 5.2 * tp * (1.0 - tp);
-                w.spawnParticle(Particle.DUST,
-                        from.getX() + dx * tp,
-                        from.getY() + dy * tp + tArc,
-                        from.getZ() + dz * tp,
-                        2, 0.07, 0.07, 0.07, 0, dust);
+                Location point = new Location(w, from.getX() + dx * tp,
+                        from.getY() + dy * tp + tArc, from.getZ() + dz * tp);
+                w.spawnParticle(Particle.DUST, point, 1, 0.025, 0.025, 0.025, 0, dust, true);
             }
         }
         if (f == 6) {
-            w.spawnParticle(Particle.DUST, to, 12, 0.07, 0.07, 0.07, 0, dust);
+            w.spawnParticle(Particle.DUST, to, 8, 0.025, 0.025, 0.025, 0, dust, true);
         }
     }
 

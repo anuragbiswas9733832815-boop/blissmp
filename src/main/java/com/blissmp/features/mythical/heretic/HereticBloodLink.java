@@ -36,7 +36,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * Blood Crash (right-click Heretic leap / elytra dive / multi-hit chain),
  * launch droplet &amp; ground-crack {@link BlockDisplay} VFX, and Blood Link
- * shared-damage/knockback tether network for {@code Mythical/heretic.sk}.
+ * shared-damage tether network for {@code Mythical/heretic.sk}.
  */
 final class HereticBloodLink {
 
@@ -252,6 +252,8 @@ final class HereticBloodLink {
                 continue;
             }
 
+            if (st.autoDamageCooldownTicks > 0) st.autoDamageCooldownTicks--;
+
             if (p.isSneaking()) {
                 startOriginalCooldown(p);
                 continue;
@@ -382,7 +384,7 @@ final class HereticBloodLink {
     }
 
     // ------------------------------------------------------------------
-    // Predictive swept hit detection & Blood Crash hit
+    // Swept hit detection & Blood Crash hit
     // ------------------------------------------------------------------
 
     private void bloodCrashCheck(Player crasher, CrashState st) {
@@ -420,78 +422,19 @@ final class HereticBloodLink {
             st.hitDirection = null;
         }
 
-        double hitRadius = 1.38;
-        double verticalRadius = 1.85;
-        double travelDist = Math.sqrt(lenSq);
-        double searchRadius = Math.min(14.0, Math.max(12.0, travelDist + 3.0));
-
-        Vector vel = crasher.getVelocity();
-        boolean descending = dy < -0.01 || vel.getY() < -0.05;
-
-        Location futureShort = leadLocation(current, vel, 2.75, 4.0, 2.8);
-        double shortFdx = futureShort.getX() - current.getX();
-        double shortFdy = futureShort.getY() - current.getY();
-        double shortFdz = futureShort.getZ() - current.getZ();
-        double shortFutureLenSq = shortFdx * shortFdx + shortFdy * shortFdy + shortFdz * shortFdz;
-
-        Location futureLong = leadLocation(current, vel, 5.0, 4.0, 2.8);
-        double longFdx = futureLong.getX() - current.getX();
-        double longFdy = futureLong.getY() - current.getY();
-        double longFdz = futureLong.getZ() - current.getZ();
-        double longFutureLenSq = longFdx * longFdx + longFdy * longFdy + longFdz * longFdz;
-
+        double searchRadius = 6.0;
         LivingEntity bestTarget = null;
         double bestDist = 999999.0;
-
-        for (Entity e : current.getWorld().getNearbyEntities(
-                current, searchRadius, searchRadius, searchRadius)) {
-            if (!(e instanceof LivingEntity cand) || e instanceof ArmorStand) {
-                continue;
-            }
-            if (cand.isDead() || !cand.isValid() || cand.equals(crasher)) {
-                continue;
-            }
-            if (cand.getLocation().distanceSquared(current)
-                    > searchRadius * searchRadius) {
-                continue;
-            }
-            if (cand instanceof Player tp && !HereticFeature.hereticCanAffect(crasher, tp)) {
-                continue;
-            }
-
-            Location candLoc = cand.getLocation();
-            double candBest = 999999.0;
-            double tDx = candLoc.getX() - current.getX();
-            double tDz = candLoc.getZ() - current.getZ();
-            double tHorizSq = tDx * tDx + tDz * tDz;
-            double tVert = Math.abs(candLoc.getY() - current.getY());
-
-            double predTicks = 2.75;
-            if (st.armed && descending && tHorizSq <= 64.0 && tVert <= 8.0) {
-                predTicks = 5.0;
-            }
-            double fdx = predTicks == 5.0 ? longFdx : shortFdx;
-            double fdy = predTicks == 5.0 ? longFdy : shortFdy;
-            double fdz = predTicks == 5.0 ? longFdz : shortFdz;
-            double futureLenSq = predTicks == 5.0 ? longFutureLenSq : shortFutureLenSq;
-
-            candBest = Math.min(candBest, segmentHitDist(
-                    previous, dx, dy, dz, lenSq, candLoc, hitRadius, verticalRadius));
-
-            Vector cVel = cand.getVelocity();
-            Location pastLoc = leadEntity(candLoc, cVel, -predTicks * 0.50, 1.85,
-                    -predTicks * 0.36, 1.85);
-            candBest = Math.min(candBest, segmentHitDist(
-                    previous, dx, dy, dz, lenSq, pastLoc, hitRadius, verticalRadius));
-
-            Location futureCand = leadEntity(candLoc, cVel, predTicks * 0.50, 2.65,
-                    predTicks * 0.30, 1.80);
-            candBest = Math.min(candBest, segmentHitDist(
-                    current, fdx, fdy, fdz, futureLenSq, futureCand, hitRadius, verticalRadius));
-
-            if (candBest < bestDist) {
-                bestDist = candBest;
-                bestTarget = cand;
+        for (Entity entity : current.getWorld().getNearbyEntities(current, searchRadius, searchRadius, searchRadius)) {
+            // Keep invisible plugin helper stands out of the attack target set.
+            if (!(entity instanceof LivingEntity candidate) || entity instanceof ArmorStand
+                    || candidate.isDead() || !candidate.isValid() || candidate.equals(crasher)
+                    || candidate.getLocation().distanceSquared(current) > searchRadius * searchRadius) continue;
+            if (candidate instanceof Player target && !HereticFeature.hereticCanAffect(crasher, target)) continue;
+            double distance = HereticCombat.segmentHitDist(previous, dx, dy, dz, lenSq, candidate.getLocation(), 3.5, 4.0);
+            if (distance < bestDist) {
+                bestDist = distance;
+                bestTarget = candidate;
             }
         }
 
@@ -500,56 +443,9 @@ final class HereticBloodLink {
         }
     }
 
-    private static double segmentHitDist(Location segStart,
-                                         double dx, double dy, double dz, double lenSq,
-                                         Location point,
-                                         double hitRadius, double verticalRadius) {
-        double t = 0.0;
-        if (lenSq > 0.000001) {
-            double px = point.getX() - segStart.getX();
-            double py = point.getY() - segStart.getY();
-            double pz = point.getZ() - segStart.getZ();
-            t = (px * dx + py * dy + pz * dz) / lenSq;
-            if (t < 0.0) {
-                t = 0.0;
-            } else if (t > 1.0) {
-                t = 1.0;
-            }
-        }
-        double sx = segStart.getX() + dx * t;
-        double sy = segStart.getY() + dy * t;
-        double sz = segStart.getZ() + dz * t;
-        double hDx = point.getX() - sx;
-        double hDz = point.getZ() - sz;
-        double hDist = Math.sqrt(hDx * hDx + hDz * hDz);
-        double vDist = Math.abs(point.getY() - sy);
-        return (hDist <= hitRadius && vDist <= verticalRadius) ? hDist : 999999.0;
-    }
-
-    private static Location leadLocation(Location base, Vector vel,
-                                         double mult, double maxH, double maxY) {
-        Vector h = new Vector(vel.getX(), 0, vel.getZ()).multiply(mult);
-        if (h.length() > maxH) {
-            h.normalize().multiply(maxH);
-        }
-        double y = Math.max(-maxY, Math.min(maxY, vel.getY() * mult));
-        return base.clone().add(h.getX(), y, h.getZ());
-    }
-
-    private static Location leadEntity(Location base, Vector vel,
-                                       double hMult, double maxH,
-                                       double yMult, double maxY) {
-        Vector h = new Vector(vel.getX(), 0, vel.getZ()).multiply(hMult);
-        if (h.length() > maxH) {
-            h.normalize().multiply(maxH);
-        }
-        double y = Math.max(-maxY, Math.min(maxY, vel.getY() * yMult));
-        return base.clone().add(h.getX(), y, h.getZ());
-    }
-
     private void bloodCrashHit(Player crasher, CrashState st, LivingEntity victim) {
-        if (victim.isDead() || !victim.isValid() || victim instanceof ArmorStand
-                || victim.equals(crasher)) {
+        if (st.autoDamageCooldownTicks > 0 || victim.isDead() || !victim.isValid()
+                || victim instanceof ArmorStand || victim.equals(crasher)) {
             return;
         }
         if (victim instanceof Player tp && !HereticFeature.hereticCanAffect(crasher, tp)) {
@@ -569,23 +465,12 @@ final class HereticBloodLink {
         }
 
         Location impact = victim.getLocation().clone().add(0, 0.7, 0);
-        Location flameBase = victim.getLocation().clone().add(0, 0.2, 0);
         World w = victim.getWorld();
-        ThreadLocalRandom rng = ThreadLocalRandom.current();
-        for (int i = 0; i < 36; i++) {
-            double rad = Math.toRadians(rng.nextDouble(0, 360));
-            w.spawnParticle(Particle.SOUL_FIRE_FLAME,
-                    flameBase.getX() + rng.nextDouble(-0.16, 0.16),
-                    flameBase.getY() + rng.nextDouble(-0.12, 0.18),
-                    flameBase.getZ() + rng.nextDouble(-0.16, 0.16),
-                    0, Math.cos(rad), rng.nextDouble(0.15, 0.85), Math.sin(rad), 0.10);
-        }
-
         Vector rev = horizontalUnit(crasher.getLocation().getDirection()).multiply(-1);
         st.reverseDir = rev;
 
-        float pitch = (float) Math.max(0.8, 1.0 - st.crashHits * 0.05);
-        w.playSound(impact, "minecraft:item.mace.smash_ground_heavy", 0.8f, pitch);
+        w.playSound(impact, "minecraft:item.mace.smash_ground_heavy", 1.1f, 1f);
+        w.playSound(impact, "minecraft:entity.ravager.attack", 0.6f, 1f);
 
         if (victim instanceof Player tp) {
             registerLinkVictim(crasher, tp);
@@ -596,6 +481,7 @@ final class HereticBloodLink {
         } finally {
             st.autoDamageLock = false;
         }
+        st.autoDamageCooldownTicks = 20;
         victim.setNoDamageTicks(0);
 
         Vector knockDir = st.hitDirection != null
@@ -625,7 +511,7 @@ final class HereticBloodLink {
         st.crashTicks = 0;
         st.armed = false;
         st.phase = "recovery";
-        st.phaseTicks = 12;
+        st.phaseTicks = 10;
         st.hitRegain = true;
         st.finalRecovery = false;
         noFallTicks.put(cid, 40);
@@ -1205,7 +1091,6 @@ final class HereticBloodLink {
             return;
         }
 
-        Vector velBefore = sourceVictim.getVelocity().clone();
         List<Player> linked = new ArrayList<>();
         for (UUID mid : grp.members) {
             if (mid.equals(vid)) {
@@ -1217,32 +1102,16 @@ final class HereticBloodLink {
                 linked.add(m);
             }
         }
-        for (Player m : linked) {
-            try {
+        try {
+            for (Player m : linked) {
                 m.damage(actualDamage);
-            } finally {
-                reflectionLocks.remove(m.getUniqueId());
+                m.setNoDamageTicks(0);
             }
+        } finally {
+            for (Player m : linked) reflectionLocks.remove(m.getUniqueId());
         }
         sourceVictim.getWorld().playSound(sourceVictim.getLocation(),
                 "entity.player.hurt", 1.0f, 1.0f);
-
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!sourceVictim.isOnline() || sourceVictim.isDead()) {
-                return;
-            }
-            Vector delta = sourceVictim.getVelocity().clone().subtract(velBefore);
-            if (delta.length() > 0.12) {
-                if (!Bliss.isOnGround(sourceVictim)) {
-                    delta.setY(delta.getY() + 0.08);
-                }
-                for (Player m : linked) {
-                    if (m.isOnline() && !m.isDead() && m.isValid()) {
-                        m.setVelocity(m.getVelocity().add(delta));
-                    }
-                }
-            }
-        }, 1L);
     }
 
     // ------------------------------------------------------------------
@@ -1322,6 +1191,7 @@ final class HereticBloodLink {
         boolean gliding;
         boolean armed;
         boolean autoDamageLock;
+        int autoDamageCooldownTicks;
         boolean hitRegain;
         boolean finalRecovery;
         boolean launchGrace;
