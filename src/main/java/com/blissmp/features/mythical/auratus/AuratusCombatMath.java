@@ -21,6 +21,12 @@ final class AuratusCombatMath {
         return started > 0 && durationMillis > 0 && now >= started && now - started < durationMillis;
     }
 
+    static boolean liftEligible(boolean sameOwner, boolean trusted, double distanceSquared,
+                                long now, long hitAt) {
+        return sameOwner && !trusted && distanceSquared <= 16
+                && withinGrace(now, hitAt, 5000);
+    }
+
     static int extendShieldCooldown(int ticks) {
         return ticks > 0 && ticks < 90 ? ticks + 10 : ticks;
     }

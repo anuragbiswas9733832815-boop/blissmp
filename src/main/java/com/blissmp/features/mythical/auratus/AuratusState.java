@@ -80,6 +80,19 @@ public final class AuratusState {
     /** Entities currently pinned by Branched Chain (no jump) + owner mapping. */
     public final Map<UUID, UUID> branchedChainOwner = new ConcurrentHashMap<>();
 
+    /** Most recent chain hit per victim; entries expire after five seconds. */
+    public record RecentChainHit(UUID owner, long atMillis) { }
+    public final Map<UUID, RecentChainHit> recentChainHits = new ConcurrentHashMap<>();
+
+    public void recordChainHit(Player owner, LivingEntity victim) {
+        recentChainHits.put(victim.getUniqueId(), new RecentChainHit(owner.getUniqueId(), nowMs()));
+    }
+
+    public void expireChainHits() {
+        long now = nowMs();
+        recentChainHits.values().removeIf(hit -> !AuratusCombatMath.withinGrace(now, hit.atMillis(), 5000));
+    }
+
     /** Entities currently taking slam true damage (bypass shield/parry hooks). */
     public final Set<UUID> slamDamageFlag = ConcurrentHashMap.newKeySet();
 

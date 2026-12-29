@@ -232,6 +232,7 @@ public final class AuratusShieldCross {
             playSound(player.getLocation(), "block.amethyst_cluster.break", 1.35f, 1.5f);
             playSound(player.getLocation(), "block.amethyst_block.chime", 1.0f, 2.0f);
         }
+        parryLift(player);
         st.shield1Distance = 0.48;
         st.shield1Velocity = 0.12;
         st.shield1AgeTicks = 0;
@@ -355,6 +356,33 @@ public final class AuratusShieldCross {
                 finishShieldLoop(player);
             }
         }, 0L, 1L);
+    }
+
+    /** Lift nearby targets struck by this player's chain in the last five seconds. */
+    private void parryLift(Player player) {
+        Location origin = player.getLocation();
+        double damage = Vars.getDouble("bcfg::auratus::dmg-AuratusParryLift-1", 4);
+        if (!Double.isFinite(damage) || damage < 0) damage = 4;
+        for (Entity entity : player.getNearbyEntities(4, 4, 4)) {
+            if (!(entity instanceof LivingEntity target) || target instanceof ArmorStand || !alive(target)) continue;
+            AuratusState.RecentChainHit hit = s.recentChainHits.get(target.getUniqueId());
+            if (hit == null || !AuratusCombatMath.liftEligible(hit.owner().equals(player.getUniqueId()),
+                    target instanceof Player other && Bliss.isTrusted(player, other),
+                    origin.distanceSquared(target.getLocation()), nowMs(), hit.atMillis())) continue;
+            s.recentChainHits.remove(target.getUniqueId(), hit);
+            target.setVelocity(new Vector(0, 1.4, 0));
+            // Existing absorption-aware damage helper; full TDamage attribution and
+            // iframe behavior still require a shared implementation.
+            s.slamDamageFlag.add(target.getUniqueId());
+            try {
+                slamTrueDamage(target, damage);
+            } finally {
+                s.slamDamageFlag.remove(target.getUniqueId());
+            }
+            playSound(target.getLocation(), "block.chain.break", 1.0f, 0.6f);
+            target.getWorld().spawnParticle(Particle.DUST, target.getLocation(), 30,
+                    0.4, 0.8, 0.4, 0, new Particle.DustOptions(Color.fromRGB(250, 249, 198), 1.4f), true);
+        }
     }
 
     private boolean checkWindCharges(Player player, PlayerState st,

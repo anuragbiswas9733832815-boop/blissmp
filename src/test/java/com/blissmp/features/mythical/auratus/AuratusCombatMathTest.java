@@ -28,6 +28,15 @@ class AuratusCombatMathTest {
         assertFalse(AuratusCombatMath.withinGrace(1001, 1000, 0));
     }
 
+    @Test void liftRequiresRecentOwnUntrustedTargetInRadius() {
+        assertTrue(AuratusCombatMath.liftEligible(true, false, 16, 5999, 1000));
+        assertFalse(AuratusCombatMath.liftEligible(true, false, 16, 6000, 1000));
+        assertFalse(AuratusCombatMath.liftEligible(false, false, 1, 1001, 1000));
+        assertFalse(AuratusCombatMath.liftEligible(true, true, 1, 1001, 1000));
+        assertFalse(AuratusCombatMath.liftEligible(true, false, 16.01, 1001, 1000));
+        assertFalse(AuratusCombatMath.liftEligible(true, false, 1, 999, 1000));
+    }
+
     @Test void sneakShieldExtensionStopsAtTheUpdatedBoundary() {
         assertEquals(0, AuratusCombatMath.extendShieldCooldown(0));
         assertEquals(11, AuratusCombatMath.extendShieldCooldown(1));

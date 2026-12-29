@@ -133,7 +133,10 @@ public final class AuratusFeature implements Feature, Listener {
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, passives::tick, 20L, 20L));
 
         // 20-tick scheduler: global orphan chain sweeper
-        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, chains::sweepOrphanChains, 20L, 20L));
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            chains.sweepOrphanChains();
+            state.expireChainHits();
+        }, 20L, 20L));
     }
 
     @Override
@@ -170,6 +173,7 @@ public final class AuratusFeature implements Feature, Listener {
                 shieldCross.removeShieldCarrier(p);
                 state.setParryActive(p, false);
             }
+            state.recentChainHits.clear();
             state.globalChains.clear();
             state.detachedDisplays.clear();
             state.ropes.clear();

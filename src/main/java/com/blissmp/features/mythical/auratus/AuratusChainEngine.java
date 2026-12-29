@@ -2190,6 +2190,7 @@ public final class AuratusChainEngine {
                             st.slamComboPriorDamage.put(vid, 3.0);
                             st.slamDamageBudget.put(vid, 3.0);
                             slamTrueDamage(cand, 3.0);
+                            s.recordChainHit(p, cand);
                             playChainEntityHitSound(hitLoc);
                         }
                     }
