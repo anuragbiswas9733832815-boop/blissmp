@@ -126,7 +126,11 @@ features remain active unless explicitly changed below.
   the 256-stage viewer via its button or numeric page argument. The builder's
   awakened option is explicitly unavailable until Awakened Gold is ported.
   `/wirefragments` and `/fragmentcore` now give the updated ritual items,
-  with PDC and legacy model/name recognition for future ritual integration.
+  with PDC and legacy model/name recognition for future ritual integration. When
+  carrying all seven fragments and a core, players see a non-consuming crown of
+  seven orbiting displays; it is capped at 16 concurrent players, cleans up when
+  prerequisites are lost, and uses simplified spark particles. The crown is only
+  a readiness indicator: assembly and the Ferris Wheel ritual are not implemented.
   Gold harvests now use a timed display/ring animation with wobble, crosshairs and shard trails and drop shard stages 1–3
   on completion; `/testharvest <gem>` previews it. The animation respects existing
   copy/remove settings rather than forcing the Skript's delayed victim kill, and

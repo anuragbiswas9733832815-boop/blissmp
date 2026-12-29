@@ -1,0 +1,135 @@
+package com.blissmp.features.gems;
+
+import com.blissmp.BlissMP;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Non-consuming visual indicator for the source ritual's seven-fragment/core prerequisite. */
+final class GoldRitualCrown implements Listener {
+    private static final int LIMIT = 16;
+    private final BlissMP plugin;
+    private final Map<UUID, List<ItemDisplay>> active = new HashMap<>();
+    private final Map<UUID, Long> retryAfter = new HashMap<>();
+    private BukkitTask task;
+    private long tick;
+
+    GoldRitualCrown(BlissMP plugin) { this.plugin = plugin; }
+    void enable() {
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::update, 1L, 2L);
+    }
+    void disable() {
+        if (task != null) task.cancel();
+        HandlerList.unregisterAll(this);
+        for (UUID id : List.copyOf(active.keySet())) clear(id);
+        retryAfter.clear();
+    }
+    @EventHandler public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        clear(id);
+        retryAfter.remove(id);
+    }
+
+    private void update() {
+        tick += 2;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            UUID id = player.getUniqueId();
+            var inventory = Arrays.asList(player.getInventory().getContents());
+            boolean ready = player.isValid() && !player.isDead() && GoldRitualItems.hasAllFragments(inventory)
+                    && inventory.stream().anyMatch(GoldRitualItems::isCore);
+            List<ItemDisplay> displays = active.get(id);
+            if (!ready || displays != null && displays.stream().anyMatch(display -> !display.isValid()
+                    || !display.getWorld().equals(player.getWorld()))) {
+                clear(id);
+                displays = null;
+            }
+            if (!ready) { retryAfter.remove(id); continue; }
+            if (displays == null) {
+                if (active.size() >= LIMIT || tick < retryAfter.getOrDefault(id, 0L)) continue;
+                displays = spawn(player);
+                if (displays == null) { retryAfter.put(id, tick + 200); continue; }
+                active.put(id, displays);
+            }
+            try { animate(player, displays); }
+            catch (RuntimeException ex) {
+                clear(id);
+                retryAfter.put(id, tick + 200);
+                plugin.getLogger().warning("Gold ritual crown stopped: " + ex.getMessage());
+            }
+        }
+    }
+
+    private List<ItemDisplay> spawn(Player player) {
+        List<ItemDisplay> displays = new ArrayList<>();
+        try {
+            Location location = player.getEyeLocation().add(0, .42, 0);
+            for (int i = 0; i < 7; i++) {
+                int fragment = i + 1;
+                ItemDisplay display = player.getWorld().spawn(location, ItemDisplay.class, entity -> {
+                    entity.setPersistent(false);
+                    entity.addScoreboardTag("bliss_gold_ritual_crown");
+                    entity.setItemStack(GoldRitualItems.fragment(fragment));
+                    entity.setBillboard(Display.Billboard.VERTICAL);
+                    entity.setDisplayWidth(.35f);
+                    entity.setDisplayHeight(.35f);
+                    entity.setInvulnerable(true);
+                    entity.setGlowing(true);
+                    entity.setGlowColorOverride(Color.fromRGB(246, 197, 0));
+                    entity.setTeleportDuration(1);
+                });
+                displays.add(display);
+            }
+            return displays;
+        } catch (RuntimeException ex) {
+            displays.forEach(ItemDisplay::remove);
+            plugin.getLogger().warning("Gold ritual crown could not be created: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    private void animate(Player player, List<ItemDisplay> displays) {
+        Location eye = player.getEyeLocation();
+        World world = player.getWorld();
+        for (int i = 0; i < displays.size(); i++) {
+            GoldRitualCrownGeometry.Point p = GoldRitualCrownGeometry.point(tick, i);
+            Location point = eye.clone().add(p.x(), p.y(), p.z());
+            if (!world.isChunkLoaded(point.getBlockX() >> 4, point.getBlockZ() >> 4)) {
+                throw new IllegalStateException("Crown destination chunk is not loaded");
+            }
+            ItemDisplay display = displays.get(i);
+            display.teleport(point);
+            Vector3f axis = new Vector3f(GoldRitualCrownGeometry.axis(i, 0), GoldRitualCrownGeometry.axis(i, 1),
+                    GoldRitualCrownGeometry.axis(i, 2)).normalize();
+            Quaternionf rotation = new Quaternionf().fromAxisAngleRad(axis, (float) GoldRitualCrownGeometry.rotation(tick, i));
+            display.setTransformation(new Transformation(new Vector3f(), rotation, new Vector3f(.3f), new Quaternionf()));
+        }
+        // The original uses hundreds of spark displays; a small particle substitutes for them.
+        if (tick % 8 == 0) world.spawnParticle(Particle.DUST, eye.clone().add(0, .3, 0), 2,
+                .45, .1, .45, 0, new Particle.DustOptions(Color.fromRGB(246, 197, 0), .7f));
+    }
+    private void clear(UUID id) {
+        List<ItemDisplay> displays = active.remove(id);
+        if (displays != null) displays.forEach(ItemDisplay::remove);
+    }
+}
