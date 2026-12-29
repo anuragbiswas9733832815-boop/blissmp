@@ -83,6 +83,7 @@ public final class EnergyGamesFeature implements Feature {
     private BukkitTask setBuffTask;
     private BukkitTask countdownTask;
     private BukkitTask trackerTask;
+    private BukkitTask armorRuleTask;
 
     /** Tracker GUI slot maps — the Skript temps, alive until close. */
     private final Map<UUID, Inventory> openGuis = new ConcurrentHashMap<>();
@@ -109,6 +110,9 @@ public final class EnergyGamesFeature implements Feature {
         // every second — glowing / double-energy countdowns + action bars
         countdownTask = plugin.getServer().getScheduler().runTaskTimer(
                 plugin, this::tickCountdowns, 20L, 20L);
+        // The destructive inventory conversion is opt-in via an admin command.
+        armorRuleTask = plugin.getServer().getScheduler().runTaskTimer(
+                plugin, this::enforceArmorRule, 40L, 40L);
         // every10 ticks — player tracker updates
         trackerTask = plugin.getServer().getScheduler().runTaskTimer(
                 plugin, this::tickTracker, 10L, 10L);
@@ -143,6 +147,10 @@ public final class EnergyGamesFeature implements Feature {
         if (trackerTask != null) {
             trackerTask.cancel();
             trackerTask = null;
+        }
+        if (armorRuleTask != null) {
+            armorRuleTask.cancel();
+            armorRuleTask = null;
         }
         if (listener != null) {
             HandlerList.unregisterAll(listener);
@@ -324,6 +332,24 @@ public final class EnergyGamesFeature implements Feature {
                 getEnergyChestplate(),
                 getEnergyLeggings(),
                 getEnergyBoots());
+    }
+
+    /** Convert inventory, equipped armor and offhand; open containers are untouched. */
+    private void enforceArmorRule() {
+        if (!isTrue(Vars.get("eg::rule::nonetharmor"))) return;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            var inventory = player.getInventory();
+            boolean changed = false;
+            for (int slot = 0; slot <= 40; slot++) {
+                ItemStack item = inventory.getItem(slot);
+                if (item == null) continue;
+                String replacement = EnergyGamesArmorRules.diamondType(item.getType().name());
+                if (replacement == null) continue;
+                inventory.setItem(slot, item.withType(Material.valueOf(replacement)));
+                changed = true;
+            }
+            if (changed) player.playSound(player.getLocation(), Sound.BLOCK_SMITHING_TABLE_USE, 0.6f, 1.4f);
+        }
     }
 
     /** Refresh each bonus only when no existing effect would be displaced. */
@@ -559,7 +585,7 @@ public final class EnergyGamesFeature implements Feature {
                         case "event", "subevent", "sub-event" -> List.of("Glowing", "Double-Energy", "Silence");
                         case "give" -> List.of("Set", "Tracker");
                         case "rule" -> List.of(
-                                "Give", "List", "Accept", "Approve", "Deny");
+                                "Give", "List", "Accept", "Approve", "Deny", "Noneth", "Reset");
                         default -> List.of();
                     };
                 }
@@ -626,6 +652,7 @@ public final class EnergyGamesFeature implements Feature {
                     removeTeamMember(loop, Vars.getTemp("team-red"));
                 }
                 Vars.delete("EnergyGames");
+                Vars.delete("eg::rule::nonetharmor");
                 if (Vars.isSet("eg::glow::end")) {
                     stopGlow();
                 }
@@ -732,6 +759,22 @@ public final class EnergyGamesFeature implements Feature {
             player.getInventory().addItem(ruleRequestItem());
             return;
         }
+        if (sub2.equals("reset")) {
+            Vars.delete("eg::rule::nonetharmor");
+            send(player, "&e(i). &fRule effects turned off. Converted items are not restored.");
+            return;
+        }
+        if (sub2.equals("noneth")) {
+            if (isTrue(Vars.get("eg::rule::nonetharmor"))) {
+                Vars.delete("eg::rule::nonetharmor");
+                send(player, "&e(i). &fNo netherite armour is now &cOFF&f. Converted items are not restored.");
+            } else {
+                Vars.set("eg::rule::nonetharmor", true);
+                enforceArmorRule();
+                send(player, "&e(i). &fNo netherite armour is now &aON&f. Netherite armour is permanently converted to diamond.");
+            }
+            return;
+        }
         if (sub2.equals("list")) {
             int count = 0;
             for (String index : Vars.childKeys("eg::rule::pending::*")) {
@@ -785,7 +828,7 @@ public final class EnergyGamesFeature implements Feature {
             return;
         }
         send(player, "&e(i). &fCorrect Usage /EnergyGames Rule "
-                + "[Give/List/Accept/Approve/Deny] <id>");
+                + "[Give/List/Accept/Approve/Deny/Noneth/Reset] <id>");
     }
 
     private void sendRuleCard(Player recipient, String id, String rule) {

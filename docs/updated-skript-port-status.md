@@ -61,8 +61,9 @@ features remain active unless explicitly changed below.
   alias are supported alongside legacy syntax. Rule requests now show clickable
   admin accept/deny cards, preserve owner names and treat player-supplied text
   literally; submission consumes the validated held paper. Pending chat capture
-  is cleared on disconnect. Accepted rules are broadcast only; automatic rule
-  effects are not applied. Event durations and merchant costs are configurable
+  is cleared on disconnect. Accepted rules are broadcast only; the source's
+  automatic substring-based rule effects are not applied because even a rule
+  allowing netherite could trigger irreversible conversion. Event durations and merchant costs are configurable
   using the updated source defaults; durations are bounded to 1–720 hours and
   costs to 1–64 tokens. Tracker selection uses the updated 54-slot menu and
   deferred close, and skips compass retargeting across worlds while indicating
@@ -74,7 +75,13 @@ features remain active unless explicitly changed below.
   another effect can delay the set bonus. The helmet retains the legacy
   continuously refreshed three-second Health Boost to avoid repeated health
   loss from effect expiration. This does not forcibly remove other effects.
-  The updated no-netherite rule is not ported.
+  Admins can explicitly toggle `/eg rule noneth` or disable it with `/eg rule
+  reset`. While active, every two seconds and immediately on enabling, netherite
+  armor in online players' inventory slots 0–40 is irreversibly converted to
+  diamond via Paper's `withType` (including tagged Energy Set pieces); containers
+  and offline inventories are not scanned. Ending the event disables the rule,
+  but does not restore converted items. As in the source, the rule can be enabled
+  outside an active event. Metadata follows Paper's type-conversion behavior.
   Live event and plugin-compatibility testing is outstanding.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the
   corresponding MythicHUD font resource pack).
