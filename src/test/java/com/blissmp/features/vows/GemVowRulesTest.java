@@ -28,7 +28,7 @@ class GemVowRulesTest {
         assertTrue(GemVowRules.implemented("strength", "chad"));
         assertTrue(GemVowRules.implemented("wealth", "pockets"));
         assertTrue(GemVowRules.implemented("wealth", "richrush"));
-        assertFalse(GemVowRules.implemented("strength", "frailer"));
+        assertTrue(GemVowRules.implemented("strength", "frailer"));
         assertFalse(GemVowRules.gem("link"));
         assertTrue(GemVowRules.trigger("SHIFT_OFFHAND"));
         assertFalse(GemVowRules.trigger("invalid"));

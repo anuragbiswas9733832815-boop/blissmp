@@ -24,6 +24,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Entity;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -93,12 +94,16 @@ public final class GemVowFeature implements Feature, Listener {
     }
     private static boolean eligible(Player player) { return !Bliss.isDisabled(player) && player.getGameMode() != GameMode.SPECTATOR; }
     private boolean cast(Player player, String gem, String ability) {
+        return cast(player, gem, ability, player.getTargetEntity(5));
+    }
+    private boolean cast(Player player, String gem, String ability, Entity target) {
         if (!GemVowRules.ability(gem, ability)) { Text.send(player, "&cThat is not an ability of your vow."); return false; }
         if (!GemVowRules.implemented(gem, ability)) { Text.send(player, "&cThat vow ability has not been ported yet."); return false; }
         if (!eligible(player)) { Text.send(player, "&cYou cannot use vow abilities right now."); return false; }
         if (gem.equals("strength")) {
             switch (ability) {
                 case "bounty" -> strength.castVowBounty(player);
+                case "frailer" -> strength.castVowFrailer(player, target);
                 case "nullify" -> strength.castVowNullify(player);
                 case "chad" -> strength.castVowChad(player);
                 default -> { return false; }
@@ -124,6 +129,9 @@ public final class GemVowFeature implements Feature, Listener {
         return true;
     }
     private boolean fire(Player player, String trigger) {
+        return fire(player, trigger, player.getTargetEntity(5));
+    }
+    private boolean fire(Player player, String trigger, Entity target) {
         String gem = vow(player);
         if (gem.isEmpty() || !eligible(player)) return false;
         int tick = Bukkit.getCurrentTick();
@@ -132,28 +140,28 @@ public final class GemVowFeature implements Feature, Listener {
         for (String ability : GemVowRules.abilities(gem)) {
             if (GemVowRules.implemented(gem, ability) && trigger.equals(bind(player, gem, ability))) {
                 lastBindTick.put(player.getUniqueId(), tick);
-                return cast(player, gem, ability);
+                return cast(player, gem, ability, target);
             }
         }
         return false;
     }
-    private boolean hit(Player player) {
-        if (player.isSneaking() && fire(player, "shift_hit")) return true;
+    private boolean hit(Player player, Entity target) {
+        if (player.isSneaking() && fire(player, "shift_hit", target)) return true;
         Material material = player.getInventory().getItemInMainHand().getType();
-        if (material.isAir()) return fire(player, "fist");
-        if (Bliss.isSword(player.getInventory().getItemInMainHand())) return fire(player, "sword");
+        if (material.isAir()) return fire(player, "fist", target);
+        if (Bliss.isSword(player.getInventory().getItemInMainHand())) return fire(player, "sword", target);
         return false;
     }
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof Player player && !player.equals(event.getEntity())
-                && event.getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK) hit(player);
+                && event.getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK) hit(player, event.getEntity());
     }
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
         Action action = event.getAction();
-        if (action == Action.LEFT_CLICK_AIR) { hit(event.getPlayer()); return; }
+        if (action == Action.LEFT_CLICK_AIR) { hit(event.getPlayer(), event.getPlayer().getTargetEntity(5)); return; }
         if ((action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) || !event.getPlayer().isSneaking()) return;
         // Paper may mark right-click-air as denied because vanilla predicts no action.
         // A denied block interaction, however, must still respect protection plugins.

@@ -19,6 +19,8 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -75,7 +77,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * deposit hopper validates heads (owner) and named items on close and on
  * every click/drag; {@code strength.cooldown4.*} is written although
  * nothing reads it; the Frailer bar drains0.25%/tick for400 ticks and
- * snaps the victim's armor base to0 when it expires; the group-Chad
+ * uses a temporary armor modifier rather than overwriting the victim's armor base; the group-Chad
  * counter is never incremented (always smoke); {@code hit is critical}
  * has no Bukkit equivalent and is a no-op — the counter arithmetic still
  * runs.</p>
@@ -97,6 +99,42 @@ public final class StrengthFeature implements Feature {
 
     private Listener listener;
     private BukkitTask chadTask;
+    private final Map<UUID, FrailerLease> frailerLeases = new ConcurrentHashMap<>();
+
+    private static final class FrailerLease {
+        final Player victim;
+        final String attackerId;
+        final BossBar bar;
+        final AttributeInstance armor;
+        final AttributeModifier modifier;
+        BukkitTask task;
+        FrailerLease(Player victim, String attackerId, BossBar bar,
+                     AttributeInstance armor, AttributeModifier modifier) {
+            this.victim = victim;
+            this.attackerId = attackerId;
+            this.bar = bar;
+            this.armor = armor;
+            this.modifier = modifier;
+        }
+    }
+
+    private void endFrailer(UUID id) {
+        FrailerLease lease = frailerLeases.remove(id);
+        if (lease == null) return;
+        if (lease.task != null) lease.task.cancel();
+        if (lease.armor != null && lease.modifier != null) lease.armor.removeModifier(lease.modifier);
+        lease.victim.hideBossBar(lease.bar);
+        String victimId = uuidKey(lease.victim);
+        Vars.deleteTemp("-frailerbar::Attacker::" + lease.attackerId + "::Victim::" + victimId);
+        Vars.deleteTemp("-StrengthFrailerActive::" + victimId + "::" + lease.attackerId);
+        Vars.setTemp("-StrengthLine::" + lease.attackerId + "::" + victimId, false);
+    }
+
+    private void endFrailersFor(UUID victim) {
+        for (Map.Entry<UUID, FrailerLease> entry : frailerLeases.entrySet()) {
+            if (entry.getValue().victim.getUniqueId().equals(victim)) endFrailer(entry.getKey());
+        }
+    }
 
     /** GUI states — tracked explicitly alongside plain title matching. */
     private final Map<UUID, Inventory> targetGuis = new ConcurrentHashMap<>();
@@ -125,6 +163,7 @@ public final class StrengthFeature implements Feature {
     @Override
     public void disable() {
         com.blissmp.features.BlissCoreFeature.registerBountyHunterThing(null);
+        for (UUID id : List.copyOf(frailerLeases.keySet())) endFrailer(id);
         if (chadTask != null) {
             chadTask.cancel();
             chadTask = null;
@@ -832,7 +871,17 @@ public final class StrengthFeature implements Feature {
     // Frailer
     // ------------------------------------------------------------------
 
-    private void applyFrailer(Player attacker, Player victim) {
+    public void castVowFrailer(Player attacker, Entity target) {
+        if (!(target instanceof Player victim) || victim.equals(attacker)) {
+            send(attacker, "<##F10303>🔮 &cLook at an enemy player or bind Frailer to a hit.");
+            return;
+        }
+        applyFrailer(attacker, victim, true);
+    }
+
+    private void applyFrailer(Player attacker, Player victim) { applyFrailer(attacker, victim, false); }
+
+    private void applyFrailer(Player attacker, Player victim, boolean vow) {
         String aUuid = uuidKey(attacker);
         String vUuid = uuidKey(victim);
         if (!Bliss.isTrusted(attacker, victim)) {
@@ -846,8 +895,15 @@ public final class StrengthFeature implements Feature {
             }
             ItemStack held = attacker.getInventory()
                     .getItemInMainHand();
-            if (!Bliss.gemNotBroken(held)) {
+            if (!vow && !Bliss.gemNotBroken(held)) {
                 return;
+            }
+            // A cooldown override can permit a second cast from the same attacker;
+            // replace the old lease before writing its shared per-pair state.
+            for (Map.Entry<UUID, FrailerLease> active : frailerLeases.entrySet()) {
+                FrailerLease existing = active.getValue();
+                if (existing.attackerId.equals(aUuid) && existing.victim.getUniqueId().equals(victim.getUniqueId()))
+                    endFrailer(active.getKey());
             }
             if (!attacker.isInvisible()) {
                 send(victim, "<##F10303>🔮 <##B8FFFB>You have been "
@@ -873,7 +929,7 @@ public final class StrengthFeature implements Feature {
                     PotionEffectType.WEAKNESS, 20 * 20, 0));
             int energy = energyOf(held);
             long ms;
-            if (Bliss.isGoldGem(held) || energy > 4) {
+            if (vow || Bliss.isGoldGem(held) || energy > 4) {
                 ms = 90_000;
             } else if (energy == 4) {
                 ms = 95_000;
@@ -896,41 +952,24 @@ public final class StrengthFeature implements Feature {
             bar.progress(1f);
             LineParticlesFeature.strengthLine(attacker, victim);
             Vars.setTemp("-strengthLine::" + vUuid, true);
-            org.bukkit.attribute.AttributeInstance armor =
-                    victim.getAttribute(Attribute.ARMOR);
+            AttributeInstance armor = victim.getAttribute(Attribute.ARMOR);
+            UUID leaseId = UUID.randomUUID();
+            AttributeModifier modifier = null;
             if (armor != null) {
-                armor.setBaseValue(armor.getBaseValue() - 3);
+                modifier = new AttributeModifier(new NamespacedKey("blissmp", "frailer_" + leaseId),
+                        -3, AttributeModifier.Operation.ADD_NUMBER);
+                armor.addTransientModifier(modifier);
             }
-            //400-tick drain —0.25%/tick; line flag clears at iteration60
+            FrailerLease lease = new FrailerLease(victim, aUuid, bar, armor, modifier);
+            frailerLeases.put(leaseId, lease);
+            // Each cast owns its modifier, so overlapping effects cannot reset another plugin's armor.
             final int[] iteration = {0};
-            final BukkitTask[] task = new BukkitTask[1];
-            task[0] = Bukkit.getScheduler().runTaskTimer(
-                    BlissMP.getInstance(), () -> {
-                        iteration[0]++;
-                        bar.progress((float) Math.max(0,
-                                (bar.progress() * 100f - 0.25) / 100f));
-                        if (bar.progress() * 100f < 1) {
-                            victim.hideBossBar(bar);
-                            Vars.deleteTemp(
-                                    "-frailerbar::Attacker::" + aUuid
-                                            + "::Victim::" + vUuid);
-                            org.bukkit.attribute.AttributeInstance arm =
-                                    victim.getAttribute(
-                                            Attribute.ARMOR);
-                            if (arm != null) {
-                                arm.setBaseValue(0);
-                            }
-                        }
-                        if (iteration[0] == 60) {
-                            Vars.setTemp("-StrengthLine::" + aUuid
-                                    + "::" + vUuid, false);
-                        }
-                        if (iteration[0] >= 400) {
-                            Vars.deleteTemp("-StrengthFrailerActive::" + vUuid
-                                    + "::" + aUuid);
-                            task[0].cancel();
-                        }
-                    }, 0L, 1L);
+            lease.task = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(), () -> {
+                iteration[0]++;
+                bar.progress(FrailerTiming.progress(iteration[0]));
+                if (iteration[0] == FrailerTiming.LINE_TICKS) Vars.setTemp("-StrengthLine::" + aUuid + "::" + vUuid, false);
+                if (iteration[0] >= FrailerTiming.DURATION_TICKS) endFrailer(leaseId);
+            }, 1L, 1L);
         } else {
             send(attacker, "<##FFD773>🔮 <##FFE4AB>You cannot cast "
                     + "negative skills on allies!");
@@ -2016,10 +2055,16 @@ public final class StrengthFeature implements Feature {
             }
         }
 
+        @EventHandler
+        public void onFrailerQuit(PlayerQuitEvent event) {
+            endFrailersFor(event.getPlayer().getUniqueId());
+        }
+
         /** Death — Frailer bar cleanup for the victim's bars. */
         @EventHandler(ignoreCancelled = true)
         public void onFrailerDeath(PlayerDeathEvent event) {
             Player victim = event.getEntity();
+            endFrailersFor(victim.getUniqueId());
             List<Object> actives = Vars.getTempList(
                     "-StrengthFrailerActive::" + victim.getUniqueId()
                             + "::*");
