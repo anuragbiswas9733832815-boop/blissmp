@@ -145,7 +145,7 @@ without resolving server-specific settings and prior branding changes.
   or when the feature is disabled. Ordinary Gold selection and death reset skip
   awakened items to avoid rebuilding them as ordinary Gold. This is only a partial
   port: `/awakenedgold [player] [gem,gem,...|none]` gives a preview item using
-  the updated model and lore fields. `/aggreset [player] [snap|wrath|rayler|all]` resets
+  the updated model and lore fields. `/aggreset [player] [snap|wrath|rayler|beast|all]` resets
   the implemented cooldowns. Snap, Gilded Wrath and Rayler are partial;
   other named active abilities are not implemented.
   Harvested fire, speed, strength, wealth and flux provide their periodic buffs
@@ -177,8 +177,11 @@ without resolving server-specific settings and prior branding changes.
   target, an end burst and a 90-second cooldown. It stops at sampled solid blocks
   or unloaded chunks; visuals differ from the Skript and the latter skips the
   end burst. `/changegemselected [goldgem1|goldgem2]` selects or cycles the
-  Awakened moveset without rebuilding the item; set 2 powers and awakened
-  fragment swapping are not implemented, and selecting a fragment is rejected.
+  Awakened moveset without rebuilding the item. Set 2 right-click marks a living
+  target for six seconds with a 45-second cooldown and simplified visuals; the
+  mark will matter for Prophet's Ladder targeting once Ladder is implemented.
+  Set 2 left-click and awakened fragment swapping remain unimplemented, and
+  selecting a fragment is rejected.
   Snap's fullscreen flash is not ported;
   it reports recognized gem types in the affected players' inventories. Requires
   live-server testing.

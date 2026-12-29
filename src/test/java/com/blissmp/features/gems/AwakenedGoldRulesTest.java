@@ -18,6 +18,12 @@ class AwakenedGoldRulesTest {
         assertEquals(2, AwakenedGoldRules.requestedMoveset("goldgem2", 1));
         assertEquals(0, AwakenedGoldRules.requestedMoveset("fire", 1));
     }
+    @Test void markExpiresAndRequiresLivingSameWorldTarget() {
+        assertTrue(AwakenedGoldRules.validMark(true, true, 99, 100));
+        assertFalse(AwakenedGoldRules.validMark(true, true, 100, 100));
+        assertFalse(AwakenedGoldRules.validMark(false, true, 1, 100));
+        assertFalse(AwakenedGoldRules.validMark(true, false, 1, 100));
+    }
     @Test void raylerMovesInStepsAndHitsEachLivingTargetOnce() {
         assertEquals(2.6, AwakenedGoldRules.raylerNext(1.5), 1e-9);
         assertEquals(36, AwakenedGoldRules.raylerNext(35.5), 1e-9);

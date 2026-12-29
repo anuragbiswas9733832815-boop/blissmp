@@ -1395,7 +1395,7 @@ public final class GoldGemFeature implements Feature {
         player.getInventory().setItem(slot, replacement);
         Vars.set(key, set);
         send(player, "<##F6C500>🔮 &aMoveset: &fgoldgem" + set
-                + (set == 2 ? " &7(set 2 powers are not yet implemented)" : ""));
+                + (set == 2 ? " &7(Mark is partial; Ladder is not yet implemented)" : ""));
         player.playSound(player.getLocation(), "block.amethyst_block.chime", 1f, 1.6f);
     }
 

@@ -35,6 +35,10 @@ final class AwakenedGoldRules {
         return Set.copyOf(result);
     }
 
+    static boolean validMark(boolean alive, boolean sameWorld, long now, long expiry) {
+        return alive && sameWorld && now < expiry;
+    }
+
     static double raylerNext(double head) { return Math.min(36, head + 1.1); }
 
     static boolean raylerTarget(boolean self, boolean alive, boolean hitBefore, double distanceSquared, double radius) {
