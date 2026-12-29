@@ -47,9 +47,10 @@ features remain active unless explicitly changed below.
   was removed. Hardening uses the updated 60/40 damage cap. Fountain core, helix,
   impact, puddle, shockwave and blood-throw effects follow the updated script.
 - Blood Crash now uses the updated sweep radius, impact sounds, recovery time and
-  hit cooldown; link reflection resets hit invulnerability. Invisible armor stands
-  remain excluded from crash targeting to protect plugin helper entities. Other
-  Heretic mechanics still differ and require live testing.
+  hit cooldown, movement speeds and movement-event hit checks; link reflection resets
+  hit invulnerability and link particles use the updated density. Invisible armor
+  stands remain excluded from crash targeting to protect plugin helper entities.
+  Other Heretic mechanics still differ and require live testing.
 
 ## Still to port and validate
 

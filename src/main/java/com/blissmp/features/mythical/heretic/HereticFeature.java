@@ -1239,14 +1239,7 @@ public final class HereticFeature implements Feature {
 
         @EventHandler
         public void onMove(PlayerMoveEvent event) {
-            Player p = event.getPlayer();
-            if (bloodLink.isGlideActive(p.getUniqueId()) && !Bliss.isOnGround(p)) {
-                p.setGliding(true);
-                Vector steer = HereticBloodLink.unitOrZ(
-                        p.getLocation().getDirection()).multiply(2.45);
-                p.setVelocity(steer);
-                p.setFallDistance(0f);
-            }
+            bloodLink.handleMove(event.getPlayer());
         }
 
         @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

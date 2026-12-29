@@ -97,9 +97,11 @@ final class HereticBloodLink {
         return st != null && st.autoDamageLock;
     }
 
-    boolean isGlideActive(UUID id) {
-        CrashState st = crashStates.get(id);
-        return st != null && st.crashActive && "glide".equals(st.phase);
+    void handleMove(Player player) {
+        CrashState st = crashStates.get(player.getUniqueId());
+        if (st != null && st.crashActive && "glide".equals(st.phase)) {
+            bloodCrashCheck(player, st);
+        }
     }
 
     boolean hasNoFall(UUID id) {
@@ -167,13 +169,10 @@ final class HereticBloodLink {
         st.launchGrace = true;
         st.launchGraceTicks = 16;
 
-        player.getWorld().playSound(player.getLocation(),
-                "bliss:strength.fracture.splinter", 1.0f, 1.0f);
-        player.getWorld().playSound(player.getLocation(),
-                "entity.warden.sonic_charge", 1.0f, 1.0f);
+        player.getWorld().playSound(player.getLocation(), "bliss.splinter", 1.0f, 1.0f);
 
         Vector launch = horizontalUnit(player.getLocation().getDirection());
-        launch = new Vector(-launch.getX() * 0.32, 2.10, -launch.getZ() * 0.32);
+        launch = new Vector(-launch.getX() * 0.32, 1.72, -launch.getZ() * 0.32);
         player.setVelocity(launch);
         player.setGliding(false);
         player.setFallDistance(0f);
@@ -254,11 +253,6 @@ final class HereticBloodLink {
 
             if (st.autoDamageCooldownTicks > 0) st.autoDamageCooldownTicks--;
 
-            if (p.isSneaking()) {
-                startOriginalCooldown(p);
-                continue;
-            }
-
             if (st.launchGraceTicks > 0) {
                 st.launchGraceTicks--;
                 if (st.launchGraceTicks <= 0) {
@@ -278,22 +272,12 @@ final class HereticBloodLink {
                 st.crashTicks++;
 
                 if ("glide".equals(st.phase) && Bliss.isOnGround(p)) {
-                    bloodCrashCheck(p, st);
-                    if ("recovery".equals(st.phase)) {
-                        continue;
-                    }
                     p.setGliding(false);
                     startOriginalCooldown(p);
                     continue;
                 }
 
                 if (st.crashTicks >= 120 && !"recovery".equals(st.phase)) {
-                    if ("glide".equals(st.phase)) {
-                        bloodCrashCheck(p, st);
-                        if ("recovery".equals(st.phase)) {
-                            continue;
-                        }
-                    }
                     startOriginalCooldown(p);
                     continue;
                 }
@@ -302,7 +286,7 @@ final class HereticBloodLink {
                     p.setGliding(false);
                     Vector fwd = horizontalUnit(p.getLocation().getDirection());
                     p.setVelocity(new Vector(
-                            -fwd.getX() * 0.32, 2.10, -fwd.getZ() * 0.32));
+                            -fwd.getX() * 0.32, 1.72, -fwd.getZ() * 0.32));
                     p.setFallDistance(0f);
                     st.phaseTicks--;
                     if (st.phaseTicks <= 0) {
@@ -321,8 +305,8 @@ final class HereticBloodLink {
                     if (back.lengthSquared() < 0.0001) {
                         back = new Vector(0, 0, 1);
                     }
-                    back.normalize().multiply(0.55);
-                    back.setY(st.finalRecovery ? 0.30 : 1.80);
+                    back.normalize().multiply(st.reverseDir != null ? 0.72 : 1.0);
+                    back.setY(st.finalRecovery ? 0.30 : 1.68);
                     p.setVelocity(back);
                     p.setFallDistance(0f);
                     st.phaseTicks--;
@@ -333,7 +317,7 @@ final class HereticBloodLink {
                         st.previousLoc = p.getLocation().clone();
                         st.gliding = true;
                         p.getWorld().playSound(p.getLocation(),
-                                "bliss:strength.fracture.splinter", 1.0f, 0.86f);
+                                "bliss.splinter", 1.0f, 1.0f);
                     }
                 } else if ("glide".equals(st.phase)) {
                     if (Bliss.isOnGround(p)) {
@@ -343,7 +327,7 @@ final class HereticBloodLink {
                     }
                     p.setGliding(true);
                     Vector fwd = unitOrZ(p.getLocation().getDirection())
-                            .multiply(2.45);
+                            .multiply(1.85);
                     p.setVelocity(fwd);
                     p.setFallDistance(0f);
                     st.gliding = true;
@@ -952,7 +936,7 @@ final class HereticBloodLink {
                 continue;
             }
 
-            if (linkVisualTick % 3 == 0) {
+            if (linkVisualTick % 2 == 0) {
                 renderLinkNetwork(grp);
             }
             if (linkVisualTick % 20 == 0) {
@@ -1005,8 +989,8 @@ final class HereticBloodLink {
             for (int j = i + 1; j < n; j++) {
                 Player b = online.get(j);
                 if (a.getWorld() == b.getWorld()) {
-                    renderLinkSegment(a.getLocation().clone().add(0, 0.78, 0),
-                            b.getLocation().clone().add(0, 0.78, 0));
+                    renderLinkSegment(a.getLocation().clone().add(0, 1.0, 0),
+                            b.getLocation().clone().add(0, 1.0, 0));
                 }
             }
         }
@@ -1035,18 +1019,15 @@ final class HereticBloodLink {
             dist = origDist;
         }
         double dx = to.getX() - from.getX();
-        double dy = (to.getY() - from.getY()) * 0.68;
+        double dy = to.getY() - from.getY();
         double dz = to.getZ() - from.getZ();
-        int steps = Math.max(2, Math.min(40, (int) Math.round(dist * 5.0)));
+        int steps = HereticCombat.linkSteps(dist);
         World w = from.getWorld();
-        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(76, 0, 0), 1.1f);
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(75, 0, 5), 1.5f);
         for (int i = 1; i <= steps; i++) {
             double t = (double) i / (steps + 1);
-            w.spawnParticle(Particle.DUST,
-                    from.getX() + dx * t,
-                    from.getY() + dy * t - 0.18,
-                    from.getZ() + dz * t,
-                    1, 0, 0, 0, 0, dust);
+            Location point = from.clone().add(dx * t, dy * t, dz * t);
+            w.spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust, true);
         }
     }
 

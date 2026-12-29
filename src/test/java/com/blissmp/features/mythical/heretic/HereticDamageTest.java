@@ -5,6 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class HereticDamageTest {
     @Test
+    void linkParticleStepsFollowUpdatedDensityAndLimits() {
+        assertEquals(2, HereticCombat.linkSteps(0.1));
+        assertEquals(7, HereticCombat.linkSteps(2.0));
+        assertEquals(28, HereticCombat.linkSteps(100.0));
+    }
+
+    @Test
     void crashSweepUsesUpdatedHorizontalAndVerticalBounds() {
         org.bukkit.Location start = new org.bukkit.Location(null, 0, 0, 0);
         assertEquals(3.5, HereticCombat.segmentHitDist(start, 4, 0, 0, 16,

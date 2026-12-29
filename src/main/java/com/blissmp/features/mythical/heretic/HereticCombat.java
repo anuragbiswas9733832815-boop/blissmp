@@ -32,6 +32,10 @@ final class HereticCombat {
         return (hDist <= hitRadius && vDist <= verticalRadius) ? hDist : 999999.0;
     }
 
+    static int linkSteps(double distance) {
+        return Math.max(2, Math.min(28, (int) Math.round(distance * 3.5)));
+    }
+
     static double puddleProgress(int age) {
         int cycle = Math.floorMod(age, 64);
         if (cycle <= 16) return cycle / 16.0;
