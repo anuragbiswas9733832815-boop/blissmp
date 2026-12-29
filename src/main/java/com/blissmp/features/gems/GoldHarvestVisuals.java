@@ -141,6 +141,15 @@ final class GoldHarvestVisuals {
             for (int i = 1; i <= 4; i++) s.displays.add(display(at, GoldShardItems.create(s.gem, i), s.color));
             s.base.getWorld().playSound(s.base, "ritualvfx:rift", .3f, 1.8f);
         }
+        if (tick < 300 && (tick < 140 || tick >= 170)) {
+            for (int i = 0; i < s.displays.size(); i++) {
+                float angle = (float) GoldHarvestTiming.wobble(tick, i * 1.3);
+                s.displays.get(i).setTransformation(new Transformation(new Vector3f(),
+                        new AxisAngle4f((float) Math.toRadians(-45), 0, 0, 1),
+                        new Vector3f(2, 2, 2), new AxisAngle4f(angle, 1, 0, 0)));
+            }
+        }
+        if (s.ringCount < 2 && tick % 10 == 0) drawCrosshair(s);
         if (tick == 200) s.base.getWorld().playSound(s.base, "ritualvfx:buildupstart", 3f, 1f);
         if (tick == 294) s.base.getWorld().playSound(s.base, "ritualvfx:buildupend", 3f, 1f);
         if (tick == 300) {
@@ -159,6 +168,40 @@ final class GoldHarvestVisuals {
             }
         }
         drawRings(s);
+        if (tick >= 299 && tick <= 325) drawShardRays(s, attacker.getLocation().add(0, 1, 0));
+    }
+
+    private static void drawCrosshair(Session s) {
+        Location center = s.base.clone().add(0, -.6, 0);
+        Particle.DustOptions dust = new Particle.DustOptions(s.color, .8f);
+        center.getWorld().spawnParticle(Particle.DUST, center, 1, 0, 0, 0, 0, dust, true);
+        for (int i = 1; i <= 4; i++) {
+            double distance = i * .3;
+            for (int axis = 0; axis < 4; axis++) {
+                double x = axis == 0 ? distance : axis == 1 ? -distance : 0;
+                double z = axis == 2 ? distance : axis == 3 ? -distance : 0;
+                center.getWorld().spawnParticle(Particle.DUST, center.clone().add(x, 0, z), 1, 0, 0, 0, 0, dust, true);
+            }
+        }
+    }
+
+    private static void drawShardRays(Session s, Location target) {
+        Location start = s.base.clone().add(0, GoldHarvestTiming.rise(79), 0);
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(180, 80, 255), 1.6f);
+        for (int ray = 1; ray <= 5; ray++) {
+            double angle = Math.toRadians(ray * 72);
+            for (int trail = 1; trail <= 8; trail++) {
+                double q = GoldHarvestTiming.shardProgress(s.tick, trail);
+                if (q < 0) continue;
+                double ease = GoldHarvestTiming.smoothstep(q);
+                double bow = 2.5 * Math.sin(Math.PI * q);
+                Location point = start.clone().add(
+                        (target.getX() - start.getX()) * ease + Math.cos(angle) * bow,
+                        (target.getY() - start.getY()) * ease + 1.2 * Math.sin(Math.PI * q),
+                        (target.getZ() - start.getZ()) * ease + Math.sin(angle) * bow);
+                start.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust, true);
+            }
+        }
     }
 
     private static void drawRings(Session s) {
