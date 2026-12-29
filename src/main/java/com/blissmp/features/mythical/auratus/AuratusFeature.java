@@ -34,6 +34,7 @@ import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
@@ -51,6 +52,8 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -76,6 +79,8 @@ public final class AuratusFeature implements Feature, Listener {
     private AuratusChainEngine chains;
     private AuratusPassives passives;
     private final List<BukkitTask> tasks = new ArrayList<>();
+    private final Map<UUID, Long> lastLeftClick = new HashMap<>();
+    private final Map<UUID, Long> lastRightOrDrop = new HashMap<>();
 
     @Override
     public String name() {
@@ -91,6 +96,9 @@ public final class AuratusFeature implements Feature, Listener {
         this.shieldCross.setChains(chains);
         this.passives = new AuratusPassives();
         passives.initialize();
+        for (String key : List.of("en-chain", "en-double", "en-parry")) {
+            if (!Vars.isSet("bcfg::auratus::" + key)) Vars.set("bcfg::auratus::" + key, true);
+        }
         plugin.getServer().getPluginManager().registerEvents(passives, plugin);
 
         Vars.set("AuratusConfig::doubleChain", OPT_DOUBLE_CHAIN);
@@ -139,6 +147,8 @@ public final class AuratusFeature implements Feature, Listener {
             t.cancel();
         }
         tasks.clear();
+        lastLeftClick.clear();
+        lastRightOrDrop.clear();
         BlissDevFeature.setAuratusResetHook(null);
 
         if (state != null) {
@@ -327,6 +337,8 @@ public final class AuratusFeature implements Feature, Listener {
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
         UUID uid = p.getUniqueId();
+        lastLeftClick.remove(uid);
+        lastRightOrDrop.remove(uid);
         clearWindCharges(uid);
         PlayerState st = state.state(p);
         st.slamRejecting = true;
@@ -419,6 +431,7 @@ public final class AuratusFeature implements Feature, Listener {
 
     @EventHandler
     public void onDrop(PlayerDropItemEvent e) {
+        lastRightOrDrop.put(e.getPlayer().getUniqueId(), nowMs());
         scheduleSneakRefresh(e.getPlayer());
     }
 
@@ -458,23 +471,41 @@ public final class AuratusFeature implements Feature, Listener {
     // Left-Click (Branched / Double / Primary Chain) & Right-Click (Twin Shield)
     // ==================================================================
 
+    private static boolean abilityEnabled(String key) {
+        return !Boolean.FALSE.equals(Vars.get("bcfg::auratus::" + key));
+    }
+
     @EventHandler
     public void onInteract(PlayerInteractEvent e) {
-        if (e.getHand() != EquipmentSlot.HAND) {
-            return;
-        }
+        if (e.getHand() != EquipmentSlot.HAND) return;
         Player p = e.getPlayer();
-        if (!Bliss.isAuratusGem(p.getInventory().getItemInMainHand())) {
-            return;
-        }
         Action action = e.getAction();
-        if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
+        boolean right = action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK;
+        boolean left = action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK;
+        if (right) lastRightOrDrop.put(p.getUniqueId(), nowMs());
+        if (!AuratusPassives.isAuratusItem(p.getInventory().getItemInMainHand())) return;
+        if (right && abilityEnabled("en-parry")) {
             shieldCross.castTwinShield(p);
-            return;
+        } else if (left) {
+            e.setCancelled(true);
+            lastLeftClick.put(p.getUniqueId(), nowMs());
+            if (abilityEnabled("en-chain")) handleLeftClick(p);
         }
-        if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) {
-            handleLeftClick(p);
-        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onArmSwing(PlayerAnimationEvent event) {
+        Player player = event.getPlayer();
+        if (!AuratusPassives.isAuratusItem(player.getInventory().getItemInMainHand())) return;
+        UUID id = player.getUniqueId();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isOnline() || !abilityEnabled("en-chain")
+                    || !AuratusPassives.isAuratusItem(player.getInventory().getItemInMainHand())) return;
+            long now = nowMs();
+            if (!AuratusInputTiming.allowSwing(now, lastLeftClick.get(id), lastRightOrDrop.get(id))) return;
+            lastLeftClick.put(id, now);
+            handleLeftClick(player);
+        }, 1L);
     }
 
     private void handleLeftClick(Player p) {
@@ -513,7 +544,7 @@ public final class AuratusFeature implements Feature, Listener {
         }
 
         // 2. Double Chain window (<= 270ms after first left-click)
-        if (OPT_DOUBLE_CHAIN && st.doubleChainFirstShotAtMs > 0L
+        if (OPT_DOUBLE_CHAIN && abilityEnabled("en-double") && st.doubleChainFirstShotAtMs > 0L
                 && (nowMs() - st.doubleChainFirstShotAtMs) <= 270L && !st.doubleChainUsed) {
             int charges = state.getCharges(p);
             if (charges > 0) {

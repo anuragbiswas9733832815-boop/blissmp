@@ -59,6 +59,10 @@ features remain active unless explicitly changed below.
 - Added `/auratusfix [player]`, with operator-only targeting of another player, and
   transient cleanup on join, respawn and world change. Reset invalidates stale
   chain, shield and slam work without clearing ability charges or cooldowns.
+- Auratus inputs now recognize updated item models, support debounced swing
+  fallback, and honor chain/double/parry enable flags. The current ability engine
+  still uses legacy charge, combo and parry behavior rather than the updated
+  independent cooldowns and mechanics; full parity remains outstanding.
 
 ## Still to port and validate
 
