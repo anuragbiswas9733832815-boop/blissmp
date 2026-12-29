@@ -356,6 +356,7 @@ public final class FluxFeature implements Feature {
     private static final class WattDepositHolder implements InventoryHolder {
         private final UUID owner;
         private final Inventory inventory;
+        private final WattDepositSettlement settlement = new WattDepositSettlement();
         WattDepositHolder(Player player) {
             owner = player.getUniqueId();
             inventory = Bukkit.createInventory(this, 27,
@@ -2168,25 +2169,21 @@ public final class FluxFeature implements Feature {
                     || !holder.owner.equals(p.getUniqueId())) {
                 return;
             }
+            if (!holder.settlement.begin()) return;
+            ItemStack[] contents = event.getInventory().getContents();
+            // Remove the settled contents before returning items or notifying the player.
+            event.getInventory().clear();
             double charge = Vars.getDouble("fluxcharge::" + uuid, 0.0);
-            for (ItemStack item : event.getInventory().getContents()) {
-                if (item == null || item.getType().isAir()) {
-                    continue;
-                }
-                int amt = item.getAmount();
-                switch (item.getType()) {
-                    case DIAMOND_BLOCK -> charge += amt * 17352.0;
-                    case DIAMOND -> charge += amt * 1928.0;
-                    case NETHERITE_INGOT -> charge += amt * 46819.0;
-                    case NETHERITE_BLOCK -> charge += amt * 421378.0;
-                    case WITHER_SKELETON_SKULL -> charge += amt * 112047.0;
-                    case NETHER_STAR -> charge += amt * 336141.0;
-                    default -> {
-                        // Return non-watt items instead of silently deleting them
-                        Map<Integer, ItemStack> left = p.getInventory().addItem(item.clone());
-                        for (ItemStack drop : left.values()) {
-                            p.getWorld().dropItemNaturally(p.getLocation(), drop);
-                        }
+            for (ItemStack item : contents) {
+                if (item == null || item.getType().isAir()) continue;
+                int value = WattDepositSettlement.wattsPerItem(item.getType(), item.hasItemMeta());
+                if (value > 0) {
+                    charge += (double) item.getAmount() * value;
+                } else {
+                    // Preserve non-fuel and custom items, including when inventory space is full.
+                    Map<Integer, ItemStack> left = p.getInventory().addItem(item.clone());
+                    for (ItemStack drop : left.values()) {
+                        p.getWorld().dropItemNaturally(p.getLocation(), drop);
                     }
                 }
             }
