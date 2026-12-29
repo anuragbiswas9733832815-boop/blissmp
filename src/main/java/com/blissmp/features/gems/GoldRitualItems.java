@@ -75,10 +75,12 @@ final class GoldRitualItems {
         return item;
     }
 
-    static ItemStack core() {
+    static ItemStack core() { return core(720); }
+
+    static ItemStack core(int model) {
         ItemStack item = new ItemStack(Material.PRISMARINE_SHARD);
         ItemMeta meta = item.getItemMeta();
-        Bliss.setCustomModelData(meta, 720);
+        Bliss.setCustomModelData(meta, model);
         meta.displayName(Text.mm("<##F7B43D>&lғʀᴀɢᴍᴇɴᴛ ᴄᴏʀᴇ"));
         meta.lore(List.of(Text.mm("<##F4E8BD>A centerpiece of divine masterpiece")));
         meta.setEnchantmentGlintOverride(false);

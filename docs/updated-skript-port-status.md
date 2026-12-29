@@ -130,7 +130,10 @@ features remain active unless explicitly changed below.
   carrying all seven fragments and a core, players see a non-consuming crown of
   seven orbiting displays; it is capped at 16 concurrent players, cleans up when
   prerequisites are lost, and uses simplified spark particles. The crown is only
-  a readiness indicator: assembly and the Ferris Wheel ritual are not implemented.
+  a readiness indicator. Right-clicking a core with all seven fragments opens a
+  ten-second, non-consuming vertical wheel preview (up to eight players); it is
+  not the real ritual, consumes no items, and grants no reward. Dropped-fragment
+  assembly, the actual Ferris Wheel sequence and creation ritual remain unimplemented.
   Gold harvests now use a timed display/ring animation with wobble, crosshairs and shard trails and drop shard stages 1–3
   on completion; `/testharvest <gem>` previews it. The animation respects existing
   copy/remove settings rather than forcing the Skript's delayed victim kill, and

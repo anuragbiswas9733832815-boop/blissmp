@@ -95,6 +95,7 @@ public final class GoldGemFeature implements Feature {
     private GoldGemMenus menus;
     private GoldHarvestVisuals harvestVisuals;
     private GoldRitualCrown ritualCrown;
+    private GoldRitualWheelPreview ritualWheelPreview;
     private GoldGemShrines shrines;
     private AwakeningRitual awakeningRitual;
     private AwakeningSky awakeningSky;
@@ -118,6 +119,8 @@ public final class GoldGemFeature implements Feature {
         new GoldRitualItems(plugin).register();
         ritualCrown = new GoldRitualCrown(plugin);
         ritualCrown.enable();
+        ritualWheelPreview = new GoldRitualWheelPreview(plugin);
+        ritualWheelPreview.enable();
         shrines = new GoldGemShrines(plugin);
         shrines.enable();
         new AwakeningShrines(plugin).register();
@@ -193,6 +196,10 @@ public final class GoldGemFeature implements Feature {
         if (shrines != null) {
             shrines.disable();
             shrines = null;
+        }
+        if (ritualWheelPreview != null) {
+            ritualWheelPreview.disable();
+            ritualWheelPreview = null;
         }
         if (ritualCrown != null) {
             ritualCrown.disable();
