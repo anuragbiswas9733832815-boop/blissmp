@@ -41,7 +41,8 @@ class PrismaticCarveTest {
         var steps = PrismaticCarveGeometry.worldSlash(-.1, -.1, 0, 1);
         assertEquals(3, steps.size());
         assertEquals(new PrismaticCarveGeometry.Column(-1, 1), steps.get(0).primary());
-        assertEquals(new PrismaticCarveGeometry.Column(-1, 2), steps.get(1).primary());
+        assertEquals(new PrismaticCarveGeometry.Column(-1, 1), steps.get(1).primary());
+        assertEquals(new PrismaticCarveGeometry.Column(-1, 2), steps.get(2).primary());
         assertNull(steps.get(0).secondary());
         var turned = PrismaticCarveGeometry.worldSlash(0, 0, 90, 1);
         assertEquals(new PrismaticCarveGeometry.Column(-2, 0), turned.get(0).primary());
