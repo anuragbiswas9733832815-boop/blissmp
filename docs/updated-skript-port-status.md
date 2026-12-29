@@ -196,5 +196,9 @@ without resolving server-specific settings and prior branding changes.
 - Decorative `gemshrine.sk` shrines are partially ported: operator `/gemshrine`
   can create, recolor, move, list and remove persistent particle shrines. They
   render only near players in loaded chunks; names and colours are validated and
-  the count is capped at 128. Shrine placement automation for the Awakening
-  dimension, ritual linking, and full visual parity remain unimplemented.
+  the count is capped at 128. `/awakening shrines` supports source pedestal
+  defaults, world selection, place/list/add/set/reset/clear and height/ring
+  offsets, without deleting independently managed shrines. Set the loaded world
+  with `/awakening shrines world` while standing in it, then use `place`.
+  Dimension creation, ritual linking and full visual parity remain unimplemented;
+  pedestal adjustments are saved immediately but require `place` to apply.

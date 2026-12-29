@@ -1,0 +1,25 @@
+package com.blissmp.features.gems;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class AwakeningShrineRulesTest {
+    @Test void sourceLayoutParsesAndPreservesItsDuplicateStrengthPedestal() {
+        assertEquals(8, AwakeningShrineRules.DEFAULTS.size());
+        assertEquals(2, AwakeningShrineRules.DEFAULTS.stream().map(AwakeningShrineRules::parse)
+                .filter(s -> s.gem().equals("strength")).count());
+        for (String line : AwakeningShrineRules.DEFAULTS) assertEquals(line, AwakeningShrineRules.parse(line).serialize());
+    }
+    @Test void invalidSpotsAndOffsetsAreRejected() {
+        assertNull(AwakeningShrineRules.parse(null));
+        assertNull(AwakeningShrineRules.parse("1,2,3,unknown"));
+        assertNull(AwakeningShrineRules.parse("NaN,2,3,fire"));
+        assertNull(AwakeningShrineRules.parse("30000001,2,3,fire"));
+        assertNull(AwakeningShrineRules.parse("1,2,3,fire,extra"));
+        assertFalse(AwakeningShrineRules.validOffset(Double.NaN));
+        assertFalse(AwakeningShrineRules.validOffset(Double.POSITIVE_INFINITY));
+        assertFalse(AwakeningShrineRules.validOffset(1025));
+        assertTrue(AwakeningShrineRules.validOffset(-3.85));
+        assertEquals("cyan", AwakeningShrineRules.color("flux"));
+    }
+}

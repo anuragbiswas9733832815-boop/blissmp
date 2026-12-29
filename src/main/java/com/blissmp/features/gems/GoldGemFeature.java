@@ -115,6 +115,7 @@ public final class GoldGemFeature implements Feature {
         new GoldRitualItems(plugin).register();
         shrines = new GoldGemShrines(plugin);
         shrines.enable();
+        new AwakeningShrines(plugin).register();
         new AwakenedGoldItems(plugin).register();
         harvestVisuals = new GoldHarvestVisuals(plugin);
         harvestVisuals.enable();

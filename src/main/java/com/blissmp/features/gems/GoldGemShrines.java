@@ -67,6 +67,10 @@ final class GoldGemShrines {
         String action = args[0].toLowerCase(Locale.ROOT);
         String name = args[1].toLowerCase(Locale.ROOT);
         boolean exists = Vars.isSet(LOC + name);
+        if (Vars.getBool("awakening.shrineowned::" + name, false)) {
+            Text.send(p, "&cThis shrine is managed by /awakening shrines; change it there.");
+            return;
+        }
         if (action.equals("create")) {
             Integer color = GoldShrineRules.color(args.length == 3 ? args[2] : "white");
             if (color == null) { Text.send(p, "&cUnknown colour; use a preset or #RRGGBB."); return; }

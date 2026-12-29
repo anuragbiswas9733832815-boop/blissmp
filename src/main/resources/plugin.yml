@@ -144,6 +144,10 @@ commands:
     description: Give the Gold ritual fragment core.
     usage: /fragmentcore
     permission: ritual.admin
+  awakening:
+    description: Manage Awakening pedestal shrines (partial).
+    usage: /awakening shrines <place|list|set|add|reset|clear|height|ring|world>
+    permission: op
   gemshrine:
     description: Manage decorative Gold ritual gem shrines.
     usage: /gemshrine <create|color|move|remove|list> [name] [colour]
