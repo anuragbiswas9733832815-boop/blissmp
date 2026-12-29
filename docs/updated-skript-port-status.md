@@ -94,7 +94,10 @@ features remain active unless explicitly changed below.
   boss-bar HUD are also implemented. Particle-based slash arcs, parry stars and
   spin spirals approximate the script's effects. Perfect parries also spawn
   short-lived diamond displays and expanding star waves (with an optional
-  `sparkModel`); other display-entity effects and terrain carving remain unported. The optional in-world
+  `sparkModel`); other display-entity effects and terrain carving remain unported.
+  Carving geometry and a synchronous write-ahead snapshot journal are being
+  developed and tested separately; neither changes blocks yet. Recovery and
+  protection-event integration must be finished before enabling terrain edits. The optional in-world
   display bar and ground ring are implemented (off by default); they require
   live-server testing. `/pedgefx` provides operator effect previews and `/pedge
   clear` clears both implementations' displays. Fullscreen flashes and mini
