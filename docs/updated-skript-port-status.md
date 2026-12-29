@@ -135,7 +135,12 @@ features remain active unless explicitly changed below.
   begin a simplified 31-second creation sequence. Seven fragment displays orbit
   a Gold frame and fly into it in source impact order, changing the frame models
   700–707, followed by the receptacle and reward models; a bounded gold particle
-  sphere and selected source sounds accompany the sequence. Servers with the
+  sphere and selected source sounds accompany the sequence. The selected standard
+  gem is shown rising and breaking into four temporary shard displays. On a
+  successful completion, four corresponding shard items are dropped near the
+  player; unlike the source, these are not emitted during an interruptible
+  animation. The extracted gem must still match when the ritual completes.
+  Servers with the
   required pack can enable the large temporary `astral:fx/dome_gold` effect via
   `gold-gem.ritual.resource-pack-dome` (default false; existing configs may need
   the key added manually). It affects nearby viewers and is cleaned up on exit.

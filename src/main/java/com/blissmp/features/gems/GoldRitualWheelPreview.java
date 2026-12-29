@@ -47,6 +47,10 @@ final class GoldRitualWheelPreview implements Listener {
         Location hand;
         ItemDisplay flying;
         ItemDisplay gold;
+        ItemDisplay extractedGem;
+        ItemStack extractionSource;
+        Location extractionStart;
+        final List<ItemDisplay> shardDisplays = new ArrayList<>();
         final List<ItemDisplay> orbiting = new ArrayList<>();
         final List<ItemDisplay> dome = new ArrayList<>();
         int frameStage = -1;
@@ -183,6 +187,12 @@ final class GoldRitualWheelPreview implements Listener {
                 if (wheel.lodgeAt >= 0) {
                     long elapsed = tick - wheel.lodgeAt;
                     if (elapsed >= RITUAL_DURATION) {
+                        ItemStack currentGem = GoldRitualInventory.gemSnapshot(player, wheel.dropped != null);
+                        if (wheel.extractionSource == null || currentGem == null || !currentGem.isSimilar(wheel.extractionSource)) {
+                            clear(id);
+                            Text.send(player, "&cRitual cancelled: the extracted gem changed. No items were consumed.");
+                            continue;
+                        }
                         GoldRitualPlan.Result result = GoldRitualInventory.complete(player, wheel.dropped != null);
                         if (result.plan() != null && wheel.dropped != null) wheel.dropped.consume();
                         clear(id);
@@ -191,7 +201,13 @@ final class GoldRitualWheelPreview implements Listener {
                         } else {
                             try { GoldRitualTrim.apply(player); }
                             catch (RuntimeException ex) { plugin.getLogger().warning("Gold ritual armor trim failed: " + ex.getMessage()); }
+                            int failedDrops = 0;
+                            for (int shard = 1; shard <= 4; shard++) {
+                                try { player.getWorld().dropItemNaturally(player.getLocation(), GoldRitualItems.shard(result.plan().gemType(), shard)); }
+                                catch (RuntimeException ex) { failedDrops++; plugin.getLogger().warning("Gold ritual shard drop failed: " + ex.getMessage()); }
+                            }
                             Text.send(player, "&6Gold creation complete! Your " + result.plan().gemType() + " gem was absorbed.");
+                            if (failedDrops > 0) Text.send(player, "&c" + failedDrops + " ritual shard drop(s) failed; contact an administrator.");
                             player.getWorld().spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, player.getLocation().add(0, 1, 0), 60, .4, .4, .4, .3);
                             player.getWorld().playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.5f, 1f);
                         }
@@ -251,6 +267,41 @@ final class GoldRitualWheelPreview implements Listener {
                         wheel.dome.clear();
                         ritualSound(sky, "ritual.cage.shatter", 1.8f, 1f);
                     }
+                    if (visual != GoldRitualSequence.Visual.FRAME && wheel.extractionSource == null) {
+                        ItemStack extracted = GoldRitualInventory.gemSnapshot(player, wheel.dropped != null);
+                        if (extracted == null) { clear(id); Text.send(player, "&cRitual interrupted: a standard gem is required."); continue; }
+                        wheel.extractionSource = extracted;
+                        wheel.extractionStart = player.getEyeLocation().add(player.getLocation().getDirection().multiply(.6)).add(0, -.25, 0);
+                        wheel.extractedGem = spawn(wheel.extractionStart, extracted, 1.0f);
+                    }
+                    if (wheel.extractedGem != null && age < 460) {
+                        double progress = GoldRitualSequence.extractionProgress(age);
+                        Location destination = sky.clone().add(0, 2, 0);
+                        Location point = wheel.extractionStart.clone().add(destination.toVector().subtract(wheel.extractionStart.toVector()).multiply(progress));
+                        point.add(0, 2.5 * Math.sin(progress * Math.PI), 0);
+                        if (!point.getWorld().isChunkLoaded(point.getBlockX() >> 4, point.getBlockZ() >> 4)) { clear(id); continue; }
+                        wheel.extractedGem.teleport(point);
+                    }
+                    if (wheel.extractedGem != null && age >= 460) {
+                        wheel.extractedGem.remove(); wheel.extractedGem = null;
+                        GoldRitualPlan.Result shardPlan = GoldRitualInventory.inspect(player, wheel.dropped != null);
+                        ItemStack currentGem = GoldRitualInventory.gemSnapshot(player, wheel.dropped != null);
+                        if (shardPlan.plan() == null || currentGem == null || !currentGem.isSimilar(wheel.extractionSource)) {
+                            clear(id); Text.send(player, "&cRitual interrupted: the extracted gem or ingredients changed."); continue;
+                        }
+                        for (int shard = 1; shard <= 4; shard++)
+                            wheel.shardDisplays.add(spawn(sky.clone().add(0, 2, 0), GoldRitualItems.shard(shardPlan.plan().gemType(), shard), .7f));
+                        ritualSound(sky, "ritual.gem.crack", 1.8f, 1f);
+                    }
+                    for (ItemDisplay shard : wheel.shardDisplays) {
+                        if (!shard.isValid()) continue;
+                        int index = wheel.shardDisplays.indexOf(shard);
+                        var offset = GoldRitualSequence.shard(age, index);
+                        Location target = sky.clone().add(offset.x(), 2 + offset.y(), offset.z());
+                        if (!target.getWorld().isChunkLoaded(target.getBlockX() >> 4, target.getBlockZ() >> 4)) { clear(id); break; }
+                        shard.teleport(target);
+                    }
+                    if (!wheels.containsKey(id)) continue;
                     if (visual == GoldRitualSequence.Visual.REWARD && wheel.frameStage != 8) {
                         GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player, wheel.dropped != null);
                         if (plan.plan() != null) {
@@ -313,6 +364,8 @@ final class GoldRitualWheelPreview implements Listener {
             wheel.displays.forEach(ItemDisplay::remove);
             if (wheel.flying != null) wheel.flying.remove();
             if (wheel.gold != null) wheel.gold.remove();
+            if (wheel.extractedGem != null) wheel.extractedGem.remove();
+            wheel.shardDisplays.forEach(ItemDisplay::remove);
             for (ItemDisplay display : wheel.orbiting) if (display != null) display.remove();
             wheel.dome.forEach(ItemDisplay::remove);
             if (wheel.release != null) wheel.release.run();

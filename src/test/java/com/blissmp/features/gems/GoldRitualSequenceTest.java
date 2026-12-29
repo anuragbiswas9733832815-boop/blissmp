@@ -14,6 +14,18 @@ class GoldRitualSequenceTest {
         }
         assertEquals(7, GoldRitualSequence.stage(500));
     }
+    @Test void extractionAndShardMotionStayBounded() {
+        assertEquals(0, GoldRitualSequence.extractionProgress(419), 1e-9);
+        assertEquals(.5, GoldRitualSequence.extractionProgress(440), 1e-9);
+        assertEquals(1, GoldRitualSequence.extractionProgress(460), 1e-9);
+        assertEquals(1, GoldRitualSequence.extractionProgress(600), 1e-9);
+        for (int i = 0; i < 4; i++) {
+            var start = GoldRitualSequence.shard(460, i);
+            assertEquals(0, Math.hypot(start.x(), start.z()), 1e-9);
+            var end = GoldRitualSequence.shard(550, i);
+            assertEquals(2.5, Math.hypot(end.x(), end.z()), 1e-9);
+        }
+    }
     @Test void frameReceptacleAndRewardTransitionsAreOrdered() {
         assertEquals(GoldRitualSequence.Visual.FRAME, GoldRitualSequence.visual(419));
         assertEquals(GoldRitualSequence.Visual.RECEPTACLE, GoldRitualSequence.visual(420));

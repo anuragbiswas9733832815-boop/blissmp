@@ -16,6 +16,14 @@ final class GoldRitualInventory {
     static GoldRitualPlan.Result inspect(Player player, boolean dropped) {
         return plan(snapshot(player), player.getInventory().getHeldItemSlot(), dropped);
     }
+    static ItemStack gemSnapshot(Player player, boolean dropped) {
+        ItemStack[] items = snapshot(player);
+        GoldRitualPlan.Result result = plan(items, player.getInventory().getHeldItemSlot(), dropped);
+        if (result.plan() == null) return null;
+        ItemStack gem = items[result.plan().gem()].clone();
+        gem.setAmount(1);
+        return gem;
+    }
     static GoldRitualPlan.Result complete(Player player, boolean dropped) {
         ItemStack[] items = snapshot(player);
         GoldRitualPlan.Result result = plan(items, player.getInventory().getHeldItemSlot(), dropped);

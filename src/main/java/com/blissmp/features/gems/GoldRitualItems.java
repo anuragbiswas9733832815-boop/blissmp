@@ -96,6 +96,16 @@ final class GoldRitualItems {
         return item;
     }
 
+    static ItemStack shard(String gem, int stage) {
+        ItemStack item = GoldShardItems.create(gem, stage);
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(TYPE, PersistentDataType.STRING, "GEM_SHARD");
+        meta.getPersistentDataContainer().set(new NamespacedKey("goldgem_ritual", "gem_type"),
+                PersistentDataType.STRING, gem.toUpperCase(java.util.Locale.ROOT));
+        item.setItemMeta(meta);
+        return item;
+    }
+
     static ItemStack core() { return core(720); }
 
     static ItemStack core(int model) {

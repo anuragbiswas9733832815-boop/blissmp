@@ -13,6 +13,16 @@ final class GoldRitualSequence {
     }
     record Point(double x, double y, double z) { }
     private GoldRitualSequence() { }
+    static double extractionProgress(long age) {
+        double t = Math.max(0, Math.min(1, (age - 420) / 40.0));
+        return t * t * (3 - 2 * t);
+    }
+    static Point shard(long age, int index) {
+        double t = Math.max(0, Math.min(1, (age - 460) / 90.0));
+        double angle = index * Math.PI / 2 + t * 5;
+        double radius = 2.5 * t;
+        return new Point(radius * Math.cos(angle), 1.5 * t - 3 * t * t, radius * Math.sin(angle));
+    }
     static int stage(long age) {
         int completed = 0;
         for (int i = 0; i < 7; i++) if (age >= impact(i)) completed++;
