@@ -23,14 +23,15 @@ class PrismaticCarveRecoveryTest {
     static final class World implements PrismaticCarveRecovery.WorldAccess {
         Map<PrismaticCarveJournal.Position, State> states = new LinkedHashMap<>();
         int restorations, saves;
-        boolean failSave, changeAtRestore;
+        boolean failSave, changeAtRestore, unloadAtRestore;
         @Override public State inspect(PrismaticCarveJournal.Position p, PrismaticCarveJournal.Snapshot s) { return states.getOrDefault(p, State.UNAVAILABLE); }
-        @Override public boolean restore(PrismaticCarveJournal.Position p, PrismaticCarveJournal.Snapshot s) {
-            if (changeAtRestore) { states.put(p, State.CHANGED); return false; }
+        @Override public RestoreResult restore(PrismaticCarveJournal.Position p, PrismaticCarveJournal.Snapshot s) {
+            if (unloadAtRestore) { states.put(p, State.UNAVAILABLE); return RestoreResult.UNAVAILABLE; }
+            if (changeAtRestore) { states.put(p, State.CHANGED); return RestoreResult.CHANGED; }
             assertEquals(State.PLACEHOLDER, states.get(p));
             states.put(p, State.ORIGINAL);
             restorations++;
-            return true;
+            return RestoreResult.RESTORED;
         }
         @Override public void save(UUID world) throws IOException { saves++; if (failSave) throw new IOException("save failed"); }
     }
@@ -97,6 +98,35 @@ class PrismaticCarveRecoveryTest {
         assertTrue(recovery.pending().containsKey(pos(2)));
         store.fail = false;
         assertThrows(IOException.class, () -> recovery.forgetBeforeEdit(Set.of(pos(2))));
+    }
+
+    @Test void unavailableAtRestoreIsKeptForLater() throws IOException {
+        Store store = new Store();
+        var recovery = new PrismaticCarveRecovery(store);
+        recovery.prepare(Map.of(pos(1), snapshot()));
+        World world = new World();
+        world.states.put(pos(1), World.State.PLACEHOLDER);
+        world.unloadAtRestore = true;
+        recovery.recover(world, 0, true);
+        assertTrue(recovery.pending().containsKey(pos(1)));
+        assertEquals(0, world.saves);
+        world.unloadAtRestore = false;
+        world.states.put(pos(1), World.State.PLACEHOLDER);
+        recovery.recover(world, 0, true);
+        assertTrue(recovery.pending().isEmpty());
+        assertEquals(1, world.restorations);
+    }
+
+    @Test void capacityAndFailuresPreventNewCarveAttempts() throws IOException {
+        Store store = new Store();
+        var recovery = new PrismaticCarveRecovery(store);
+        assertTrue(recovery.hasCapacity(8192));
+        assertFalse(recovery.hasCapacity(8193));
+        recovery.prepare(Map.of(pos(1), snapshot()));
+        assertFalse(recovery.hasCapacity(8192));
+        store.fail = true;
+        assertThrows(IOException.class, () -> recovery.prepare(Map.of(pos(2), snapshot())));
+        assertFalse(recovery.hasCapacity(1));
     }
 
     @Test void changedBetweenInspectionAndRestoreIsNeverReplaced() throws IOException {

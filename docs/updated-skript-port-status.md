@@ -98,7 +98,8 @@ features remain active unless explicitly changed below.
   terrain carving is **off by default** (`prismatic-edge.terrain-carving` in
   config.yml). It limits edits to selected natural blocks, checks cancellable
   break events, journals before changes and restores only air. Player placement,
-  fluid, entity, growth and piston changes retire overlapping snapshots; changes
+  bucket, fluid, entity, structure growth and piston changes retire overlapping
+  snapshots; changes
   made directly by other plugins can bypass these events. Synthetic break events
   can trigger other plugins, so drops/side effects from such plugins require testing. Synchronous journal writes and world
   saves may affect tick time. This is not script parity and requires backup,

@@ -20,8 +20,9 @@ final class PrismaticCarveRecovery {
     interface WorldAccess {
         enum State { UNAVAILABLE, ORIGINAL, PLACEHOLDER, CHANGED }
         State inspect(PrismaticCarveJournal.Position pos, PrismaticCarveJournal.Snapshot snapshot) throws IOException;
-        /** Restore only if the block is still our placeholder. Return false if it changed. */
-        boolean restore(PrismaticCarveJournal.Position pos, PrismaticCarveJournal.Snapshot snapshot) throws IOException;
+        enum RestoreResult { RESTORED, CHANGED, UNAVAILABLE }
+        /** Restore only if the block is still our placeholder. */
+        RestoreResult restore(PrismaticCarveJournal.Position pos, PrismaticCarveJournal.Snapshot snapshot) throws IOException;
         /** Persist the restored or observed world state before the journal forgets it. */
         void save(UUID world) throws IOException;
     }
@@ -36,6 +37,10 @@ final class PrismaticCarveRecovery {
     }
 
     boolean contains(PrismaticCarveJournal.Position position) { return pending.containsKey(position); }
+
+    boolean hasCapacity(int maximumNewEntries) {
+        return !failed && maximumNewEntries >= 0 && maximumNewEntries <= PrismaticCarveJournal.MAX_ENTRIES - pending.size();
+    }
 
     Map<PrismaticCarveJournal.Position, PrismaticCarveJournal.Snapshot> pending() {
         return Map.copyOf(pending);
@@ -72,8 +77,9 @@ final class PrismaticCarveRecovery {
             if (!force && snapshot.restoreAtMillis() > now) continue;
             WorldAccess.State state = world.inspect(pos, snapshot);
             if (state == WorldAccess.State.UNAVAILABLE) continue;
-            if (state == WorldAccess.State.PLACEHOLDER) world.restore(pos, snapshot);
-            // A false restore result means the block changed after inspection; leave it alone.
+            if (state == WorldAccess.State.PLACEHOLDER
+                    && world.restore(pos, snapshot) == WorldAccess.RestoreResult.UNAVAILABLE) continue;
+            // CHANGED means the block changed after inspection; leave it alone.
             affectedWorlds.add(pos.world());
             next.remove(pos);
         }

@@ -8,11 +8,13 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
+import org.bukkit.block.data.Directional;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockMultiPlaceEvent;
 import org.bukkit.event.block.BlockFormEvent;
@@ -21,6 +23,8 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.world.StructureGrowEvent;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -51,6 +55,8 @@ final class PrismaticCarving implements Listener {
     void carve(Player player, boolean worldSlash, int length, long regenTicks) {
         if (!plugin.getConfig().getBoolean("prismatic-edge.terrain-carving", false)
                 || !ready.getAsBoolean() || regenTicks <= 0) return;
+        int maxBlocks = (length * 2 + 1) * (worldSlash ? 2 : 4);
+        if (!recovery.hasCapacity(maxBlocks)) return;
         Location origin = player.getLocation();
         World world = origin.getWorld();
         double slope = ThreadLocalRandom.current().nextDouble(20, 50)
@@ -163,6 +169,25 @@ final class PrismaticCarving implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onFluid(BlockFromToEvent event) {
         if (!retire(List.of(event.getToBlock()))) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBucketEmpty(PlayerBucketEmptyEvent event) {
+        if (!retire(List.of(event.getBlock()))) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDispense(BlockDispenseEvent event) {
+        if (event.getItem().getType().name().endsWith("_BUCKET")
+                && event.getBlock().getBlockData() instanceof Directional direction
+                && !retire(List.of(event.getBlock().getRelative(direction.getFacing())))) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onStructureGrow(StructureGrowEvent event) {
+        List<Block> blocks = new ArrayList<>();
+        for (BlockState state : event.getBlocks()) blocks.add(state.getBlock());
+        if (!retire(blocks)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

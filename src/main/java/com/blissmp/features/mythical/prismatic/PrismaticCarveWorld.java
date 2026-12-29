@@ -26,12 +26,13 @@ final class PrismaticCarveWorld implements PrismaticCarveRecovery.WorldAccess {
     }
 
     @Override
-    public boolean restore(PrismaticCarveJournal.Position position, PrismaticCarveJournal.Snapshot snapshot) throws IOException {
+    public RestoreResult restore(PrismaticCarveJournal.Position position, PrismaticCarveJournal.Snapshot snapshot) throws IOException {
         Block block = loadedBlock(position);
-        if (block == null || !block.getType().isAir()) return false;
+        if (block == null) return RestoreResult.UNAVAILABLE;
+        if (!block.getType().isAir()) return RestoreResult.CHANGED;
         BlockData original = blockData(snapshot);
         block.setBlockData(original, false);
-        return true;
+        return RestoreResult.RESTORED;
     }
 
     @Override
@@ -53,7 +54,7 @@ final class PrismaticCarveWorld implements PrismaticCarveRecovery.WorldAccess {
         try {
             BlockData result = Bukkit.createBlockData(snapshot.blockData());
             Material type = result.getMaterial();
-            if (type.isAir() || !type.isBlock()) throw new IllegalArgumentException("not a solid snapshot");
+            if (!PrismaticCarving.isNatural(type.name())) throw new IllegalArgumentException("unsupported snapshot material");
             return result;
         } catch (IllegalArgumentException ex) {
             throw new IOException("invalid saved carve block data: " + snapshot.blockData(), ex);

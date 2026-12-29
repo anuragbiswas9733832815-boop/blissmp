@@ -22,7 +22,7 @@ import java.util.UUID;
 final class PrismaticCarveJournal implements PrismaticCarveRecovery.Store {
     private static final int MAGIC = 0x50454447;
     private static final int VERSION = 1;
-    private static final int MAX_ENTRIES = 8192;
+    static final int MAX_ENTRIES = 8192;
     private static final int MAX_BLOCK_DATA_LENGTH = 4096;
     record Position(UUID world, int x, int y, int z) {
         Position { Objects.requireNonNull(world, "world"); }
