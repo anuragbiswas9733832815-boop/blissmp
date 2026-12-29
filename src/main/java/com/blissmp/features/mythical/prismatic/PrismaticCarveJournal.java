@@ -19,7 +19,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** Synchronous write-ahead snapshots for future temporary terrain edits. No Bukkit/world access. */
-final class PrismaticCarveJournal {
+final class PrismaticCarveJournal implements PrismaticCarveRecovery.Store {
     private static final int MAGIC = 0x50454447;
     private static final int VERSION = 1;
     private static final int MAX_ENTRIES = 8192;
@@ -38,7 +38,7 @@ final class PrismaticCarveJournal {
     private final Path file;
     PrismaticCarveJournal(Path file) { this.file = Objects.requireNonNull(file).toAbsolutePath(); }
 
-    Map<Position, Snapshot> read() throws IOException {
+    @Override public Map<Position, Snapshot> read() throws IOException {
         if (Files.notExists(file)) return Map.of();
         try (DataInputStream input = new DataInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
             if (input.readInt() != MAGIC || input.readInt() != VERSION) throw new IOException("invalid carve journal header");
@@ -60,7 +60,7 @@ final class PrismaticCarveJournal {
     }
 
     /** The caller must commit the journal before modifying blocks, and stop on any error. */
-    void write(Map<Position, Snapshot> entries) throws IOException {
+    @Override public void write(Map<Position, Snapshot> entries) throws IOException {
         Objects.requireNonNull(entries, "entries");
         if (entries.size() > MAX_ENTRIES) throw new IOException("too many pending carve blocks");
         Path directory = file.getParent();
