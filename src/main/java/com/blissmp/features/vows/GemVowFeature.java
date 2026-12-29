@@ -53,6 +53,7 @@ public final class GemVowFeature implements Feature, Listener {
     private final PuffVowPassives puffPassives = new PuffVowPassives();
     private final LifeVowPassives lifePassives = new LifeVowPassives();
     private final FireFluxVowPassives fireFluxPassives = new FireFluxVowPassives();
+    private final FireVowPickup firePickup = new FireVowPickup();
     private final WealthVowPassives wealthPassives = new WealthVowPassives();
     public GemVowFeature(StrengthFeature strength, PuffFeature puff) { this.strength = strength; this.puff = puff; }
     private final Map<UUID, Integer> lastBindTick = new HashMap<>();
@@ -64,6 +65,7 @@ public final class GemVowFeature implements Feature, Listener {
         Bukkit.getPluginManager().registerEvents(puffPassives, plugin);
         Bukkit.getPluginManager().registerEvents(lifePassives, plugin);
         Bukkit.getPluginManager().registerEvents(fireFluxPassives, plugin);
+        Bukkit.getPluginManager().registerEvents(firePickup, plugin);
         plugin.getCommands().register(vowCommand(), "vow", "gemvows", "vowbinds");
         plugin.getCommands().register(assignCommand(), "gemvow");
         dolphinTask = Bukkit.getScheduler().runTaskTimer(plugin, GemVowFeature::dolphinPulse, 2L, 2L);
@@ -76,6 +78,8 @@ public final class GemVowFeature implements Feature, Listener {
         HandlerList.unregisterAll(puffPassives);
         HandlerList.unregisterAll(lifePassives);
         HandlerList.unregisterAll(fireFluxPassives);
+        HandlerList.unregisterAll(firePickup);
+        firePickup.clear();
         puffPassives.clear();
         wealthPassives.clear();
         lastBindTick.clear();
