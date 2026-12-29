@@ -130,11 +130,18 @@ features remain active unless explicitly changed below.
   carrying all seven fragments and a core, players see a non-consuming crown of
   seven orbiting displays; it is capped at 16 concurrent players, cleans up when
   prerequisites are lost, and uses simplified spark particles. The crown is only
-  a readiness indicator. Right-clicking a core with all seven fragments opens a
-  ten-second, non-consuming vertical wheel preview (up to eight players). A
-  second right-click nearby previews the core lodging animation. These are not
-  the real ritual, consume no items, and grant no reward. Dropped-fragment
-  assembly, the actual Ferris Wheel sequence and creation ritual remain unimplemented.
+  a readiness indicator. Right-clicking a core with seven distinct fragments and
+  a standard gem starts the wheel; right-click again nearby to lodge the core and
+  begin a simplified 31-second creation sequence. At completion, one core, one
+  of each fragment and one standard gem are consumed and a Gold Gem is created
+  or an existing ordinary Gold Gem absorbs that gem; armor trims turn gold.
+  Inputs remain in inventory and are revalidated at the end, so normal logout,
+  interruption, death, or removal of prerequisites cannot consume them early.
+  Main-hand core, a reward slot, and at most one unstacked ordinary Gold are
+  required; Awakened Gold blocks this path. This differs from the source's staged
+  consumption and its Flux fallback. The inventory update is synchronous but not
+  a crash-durable transaction. The original full cinematics, dropped-fragment
+  assembly path and live-server verification remain outstanding.
   Gold harvests now use a timed display/ring animation with wobble, crosshairs and shard trails and drop shard stages 1–3
   on completion; `/testharvest <gem>` previews it. The animation respects existing
   copy/remove settings rather than forcing the Skript's delayed victim kill, and

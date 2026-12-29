@@ -30,10 +30,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** A non-consuming preview only; the creation ritual and reward are not yet available. */
+/** Gold creation sequence. Ingredients are revalidated and consumed only on completion. */
 final class GoldRitualWheelPreview implements Listener {
     private static final int LIMIT = 8;
     private static final long DURATION = 200;
+    private static final long RITUAL_DURATION = 620;
     private final BlissMP plugin;
     private final Map<UUID, Wheel> wheels = new HashMap<>();
     private BukkitTask task;
@@ -44,6 +45,7 @@ final class GoldRitualWheelPreview implements Listener {
         long lodgeAt = -1;
         Location hand;
         ItemDisplay flying;
+        ItemDisplay gold;
         Wheel(Location center, List<ItemDisplay> displays, long started) {
             this.center = center; this.displays = displays; this.started = started;
         }
@@ -78,38 +80,42 @@ final class GoldRitualWheelPreview implements Listener {
         if (existing != null) {
             if (!player.getWorld().equals(existing.center.getWorld())
                     || player.getLocation().distanceSquared(existing.center) > 5.5 * 5.5) {
-                Text.send(player, "&eMove closer to the wheel to preview lodging the core.");
+                Text.send(player, "&eMove closer to the wheel to lodge the core.");
                 return;
             }
             if (existing.lodgeAt >= 0) return;
+            GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player);
+            if (plan.plan() == null) { Text.send(player, "&c" + plan.error()); return; }
             try {
                 Location hand = player.getEyeLocation().add(player.getLocation().getDirection().multiply(.4)).add(0, -.2, 0);
                 existing.flying = spawn(hand, GoldRitualItems.core(), .55f);
                 existing.hand = hand;
                 existing.lodgeAt = tick;
-                Text.send(player, "&eCore lodging preview only. No items were consumed and no reward will be given.");
+                Text.send(player, "&eGold creation ritual started. Keep the core in your main hand and all ingredients in your inventory until it completes.");
             } catch (RuntimeException ex) {
                 clear(id);
-                plugin.getLogger().warning("Gold ritual lodging preview failed: " + ex.getMessage());
-                Text.send(player, "&cCould not start lodging preview. No items were consumed.");
+                plugin.getLogger().warning("Gold ritual lodging failed: " + ex.getMessage());
+                Text.send(player, "&cCould not start lodging. No items were consumed.");
             }
             return;
         }
         if (wheels.size() >= LIMIT) {
-            Text.send(player, "&cThe ritual preview is busy. No items were consumed.");
+            Text.send(player, "&cThe ritual is busy. No items were consumed.");
             return;
         }
+        GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player);
+        if (plan.plan() == null) { Text.send(player, "&c" + plan.error()); return; }
         Location center = player.getLocation().getBlock().getLocation().add(.5, 1.8, .5);
         List<ItemDisplay> displays = new ArrayList<>();
         try {
             displays.add(spawn(center, GoldRitualItems.core(721), .65f));
             for (int i = 1; i <= 7; i++) displays.add(spawn(center, GoldRitualItems.fragment(i), .42f));
             wheels.put(id, new Wheel(center, displays, tick));
-            Text.send(player, "&eGold ritual wheel preview only: right-click again nearby to preview lodging. No items consumed or reward given.");
+            Text.send(player, "&eGold ritual ready: right-click again nearby to lodge the core and begin.");
         } catch (RuntimeException ex) {
             displays.forEach(ItemDisplay::remove);
-            plugin.getLogger().warning("Gold ritual wheel preview failed: " + ex.getMessage());
-            Text.send(player, "&cCould not start the preview. No items were consumed.");
+            plugin.getLogger().warning("Gold ritual wheel failed: " + ex.getMessage());
+            Text.send(player, "&cCould not start the ritual. No items were consumed.");
         }
     }
     private ItemDisplay spawn(Location location, ItemStack item, float scale) {
@@ -131,18 +137,34 @@ final class GoldRitualWheelPreview implements Listener {
             Wheel wheel = wheels.get(id);
             Player player = Bukkit.getPlayer(id);
             if (player == null || !player.isOnline() || player.isDead() || !player.getWorld().equals(wheel.center.getWorld())
-                    || tick - wheel.started >= DURATION
+                    || wheel.lodgeAt < 0 && tick - wheel.started >= DURATION
                     || player.getLocation().distanceSquared(wheel.center) > 32 * 32
                     || !GoldRitualItems.isCore(player.getInventory().getItemInMainHand())
                     || !GoldRitualItems.hasAllFragments(Arrays.asList(player.getInventory().getContents()))
-                    || wheel.displays.stream().anyMatch(display -> !display.isValid())) {
+                    || wheel.displays.stream().anyMatch(display -> !display.isValid())
+                    || wheel.gold != null && !wheel.gold.isValid()) {
+                if (player != null && player.isOnline() && wheel.lodgeAt >= 0)
+                    Text.send(player, "&cGold ritual interrupted. No ingredients were consumed.");
                 clear(id);
                 continue;
             }
             try {
                 if (wheel.lodgeAt >= 0) {
                     long elapsed = tick - wheel.lodgeAt;
-                    if (elapsed >= 20) { clear(id); continue; }
+                    if (elapsed >= RITUAL_DURATION) {
+                        GoldRitualPlan.Result result = GoldRitualInventory.complete(player);
+                        clear(id);
+                        if (result.plan() == null) {
+                            Text.send(player, "&cRitual cancelled: " + result.error() + " No items were consumed.");
+                        } else {
+                            try { GoldRitualTrim.apply(player); }
+                            catch (RuntimeException ex) { plugin.getLogger().warning("Gold ritual armor trim failed: " + ex.getMessage()); }
+                            Text.send(player, "&6Gold creation complete! Your " + result.plan().gemType() + " gem was absorbed.");
+                            player.getWorld().spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, player.getLocation().add(0, 1, 0), 60, .4, .4, .4, .3);
+                            player.getWorld().playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.5f, 1f);
+                        }
+                        continue;
+                    }
                     if (elapsed >= 8 && wheel.flying != null) {
                         wheel.flying.remove();
                         wheel.flying = null;
@@ -158,6 +180,28 @@ final class GoldRitualWheelPreview implements Listener {
                     }
                 }
                 Location p = player.getLocation(), c = wheel.center;
+                if (wheel.lodgeAt >= 0 && tick - wheel.lodgeAt >= 20) {
+                    long age = tick - wheel.lodgeAt - 20;
+                    if (wheel.gold == null) {
+                        for (ItemDisplay display : wheel.displays) display.remove();
+                        wheel.displays.clear();
+                        Location sky = c.clone().add(0, 7, 0);
+                        if (!sky.getWorld().isChunkLoaded(sky.getBlockX() >> 4, sky.getBlockZ() >> 4)) { clear(id); continue; }
+                        wheel.gold = spawn(sky, GoldGemFeature.buildGoldGem(List.of(), ""), 1.0f);
+                    }
+                    Location sky = c.clone().add(0, 7 + .3 * Math.sin(age * .045), 0);
+                    if (age > RITUAL_DURATION - 90) {
+                        double progress = Math.min(1, (age - (RITUAL_DURATION - 90)) / 70.0);
+                        sky.add(player.getLocation().add(0, 1.2, 0).toVector().subtract(sky.toVector()).multiply(progress));
+                    }
+                    if (!sky.getWorld().isChunkLoaded(sky.getBlockX() >> 4, sky.getBlockZ() >> 4)) { clear(id); continue; }
+                    wheel.gold.teleport(sky);
+                    if (age % 10 == 0) {
+                        c.getWorld().spawnParticle(org.bukkit.Particle.DUST, sky, 12, 1.2, .4, 1.2, 0,
+                                new org.bukkit.Particle.DustOptions(Color.fromRGB(246, 197, 0), 1f));
+                    }
+                    continue;
+                }
                 for (int i = 0; i < 7; i++) {
                     var offset = GoldRitualWheelGeometry.point(tick - wheel.started, i, p.getX() - c.getX(), p.getZ() - c.getZ());
                     Location destination = c.clone().add(offset.x(), offset.y(), offset.z());
@@ -169,7 +213,7 @@ final class GoldRitualWheelPreview implements Listener {
                 }
             } catch (RuntimeException ex) {
                 clear(id);
-                plugin.getLogger().warning("Gold ritual wheel preview stopped: " + ex.getMessage());
+                plugin.getLogger().warning("Gold ritual wheel stopped: " + ex.getMessage());
             }
         }
     }
@@ -178,6 +222,7 @@ final class GoldRitualWheelPreview implements Listener {
         if (wheel != null) {
             wheel.displays.forEach(ItemDisplay::remove);
             if (wheel.flying != null) wheel.flying.remove();
+            if (wheel.gold != null) wheel.gold.remove();
         }
     }
 }
