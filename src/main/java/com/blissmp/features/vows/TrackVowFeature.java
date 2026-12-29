@@ -22,6 +22,7 @@ import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -274,7 +275,7 @@ public final class TrackVowFeature implements Feature, Listener, CommandManager.
     @EventHandler(priority = EventPriority.NORMAL)
     public void onInteract(PlayerInteractEvent event) {
         // Paper may pre-cancel right-click-air when vanilla has no action.
-        if (event.isCancelled() && event.getAction() != Action.RIGHT_CLICK_AIR) return;
+        if (event.useInteractedBlock() == Event.Result.DENY && event.getAction() != Action.RIGHT_CLICK_AIR) return;
         if (!Bliss.isPrimaryRightClick(event)) return;
         Player player = event.getPlayer();
         boolean holdingCompass = isCompass(player.getInventory().getItemInMainHand());
