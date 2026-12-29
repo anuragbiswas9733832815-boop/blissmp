@@ -1,7 +1,7 @@
 package com.blissmp.features.gems;
 
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 class PuffGemBashRulesTest {
     @Test void cooldownFollowsEnergy() {
@@ -11,5 +11,16 @@ class PuffGemBashRulesTest {
         assertEquals(85_000L, PuffGemBashRules.cooldownMillis(3));
         assertEquals(80_000L, PuffGemBashRules.cooldownMillis(4));
         assertEquals(75_000L, PuffGemBashRules.cooldownMillis(10));
+    }
+    @Test void groupRadiusAndSphericalBoundary() {
+        assertEquals(0.0, PuffGemBashRules.groupRadius(0));
+        assertEquals(1.5, PuffGemBashRules.groupRadius(1));
+        assertEquals(2.5, PuffGemBashRules.groupRadius(2));
+        assertEquals(2.5, PuffGemBashRules.groupRadius(3));
+        assertEquals(3.5, PuffGemBashRules.groupRadius(4));
+        assertEquals(4.0, PuffGemBashRules.groupRadius(5));
+        assertTrue(PuffGemBashRules.withinRadius(3, 4, 0, 5));
+        assertFalse(PuffGemBashRules.withinRadius(4, 4, 0, 5));
+        assertFalse(PuffGemBashRules.withinRadius(0, 0, 0, 0));
     }
 }

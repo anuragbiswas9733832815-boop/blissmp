@@ -62,6 +62,7 @@ public final class PuffFeature implements Feature {
     private Listener listener;
     private final PuffGemDash gemDash = new PuffGemDash();
     private final PuffGemBash gemBash = new PuffGemBash();
+    private final Set<BukkitTask> gemGroupBashTasks = new HashSet<>();
 
     @Override
     public String name() {
@@ -123,6 +124,8 @@ public final class PuffFeature implements Feature {
         com.blissmp.features.BlissCoreFeature.registerDoubleJumpFix(null);
         gemDash.clear();
         gemBash.clear();
+        for (BukkitTask task : gemGroupBashTasks) task.cancel();
+        gemGroupBashTasks.clear();
         for (BukkitTask t : ACTIVE_WAVE_TASKS) {
             if (!t.isCancelled()) {
                 t.cancel();
@@ -977,6 +980,8 @@ public final class PuffFeature implements Feature {
                 return;
             }
             ItemStack held = player.getInventory().getItemInMainHand();
+            if (held.getType() != Material.PRISMARINE_SHARD
+                    && held.getType() != Material.AMETHYST_SHARD && !Bliss.isGoldGem(held)) return;
             if (!Bliss.gemNotBroken(held)) {
                 return;
             }
@@ -997,32 +1002,20 @@ public final class PuffFeature implements Feature {
                         + "<##EFEFEF>" + bb);
                 return;
             }
-            event.setCancelled(true);
             int energy = energyOf(held);
-            double num;
-            long ms;
-            if (energy > 4) {
-                ms = 75_000;
-                num = 4;
-            } else if (energy == 4) {
-                ms = 80_000;
-                num = 3.5;
-            } else if (energy == 3) {
-                ms = 85_000;
-                num = 2.5;
-            } else if (energy == 2) {
-                ms = 90_000;
-                num = 2.5;
-            } else {
-                ms = 95_000;
-                num = 1.5;
-            }
-            Bliss.blissSetCooldown("BreezyBash::" + player.getUniqueId(),
-                    ms, player);
-            startGroupBash(player, num);
+            double radius = PuffGemBashRules.groupRadius(energy);
+            long cooldown = PuffGemBashRules.cooldownMillis(energy);
+            if (radius == 0 || cooldown == 0) return;
+            event.setCancelled(true);
+            Bliss.blissSetCooldown("BreezyBash::" + player.getUniqueId(), cooldown, player);
+            startGroupBash(player, radius, true);
         }
 
         private void startGroupBash(Player player, double num) {
+            startGroupBash(player, num, false);
+        }
+
+        private void startGroupBash(Player player, double num, boolean gem) {
             send(player, "<#EFEFEF>🔮 <##B8FFFB>You have activated group "
                     + "&f☁<##EFEFEF>Breazy Bash <##B8FFFB>skill "
                     + "&7(radius " + num + ")");
@@ -1033,13 +1026,24 @@ public final class PuffFeature implements Feature {
             final BukkitTask[] task = new BukkitTask[1];
             task[0] = Bukkit.getScheduler().runTaskTimer(
                     BlissMP.getInstance(), () -> {
+                        if (gem && (!player.isOnline() || player.isDead()
+                                || !player.getWorld().equals(loc.getWorld()))) {
+                            task[0].cancel();
+                            gemGroupBashTasks.remove(task[0]);
+                            return;
+                        }
                         if (round[0] >= rounds) {
                             task[0].cancel();
+                            if (gem) gemGroupBashTasks.remove(task[0]);
                             puffCircleLast(s[0], loc);
                             for (Entity loop : player.getNearbyEntities(
                                     num, num, num)) {
                                 if (loop.equals(player)) {
                                     continue;
+                                }
+                                if (gem) {
+                                    Vector delta = loop.getLocation().toVector().subtract(player.getLocation().toVector());
+                                    if (!PuffGemBashRules.withinRadius(delta.getX(), delta.getY(), delta.getZ(), num)) continue;
                                 }
                                 if (!isTrusted(player, loop)) {
                                     if (loop instanceof Player other) {
@@ -1074,6 +1078,7 @@ public final class PuffFeature implements Feature {
                         puffCircle(s[0], loc);
                         s[0] += 0.5;
                     }, 0L, 1L);
+            if (gem) gemGroupBashTasks.add(task[0]);
         }
 
         /** Double jump (flight toggle). */

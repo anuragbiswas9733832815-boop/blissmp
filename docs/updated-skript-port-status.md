@@ -33,7 +33,11 @@ features remain active unless explicitly changed below.
   late combat cancellation, then applies the lift and delayed downward velocity
   only while participants remain valid in the same world. Dash damage cannot
   trigger gem Bash; interactions with other damage listeners still need testing.
-  Vow Bash retains its prior path. Group Bash reports its actual radius.
+  Vow Bash retains its prior path. Gem Group Bash reports its actual radius,
+  uses a spherical target boundary, enforces the updated held-item type check,
+  and skips missing or zero energy. It cancels its brief animation on caster
+  death, logout, world change or feature disable. The vow group path remains
+  unchanged. Live combat and interaction testing is still needed.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join.
