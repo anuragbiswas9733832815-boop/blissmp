@@ -652,47 +652,40 @@ public class FireGemFeature implements Feature {
     /* Crisp circle visuals                                                */
     /* ------------------------------------------------------------------ */
 
-    static void crispCircle(double r, Location p) {
-        Location pl = p;
-        double circleRadius = r;
-        for (Player viewer : pl.getWorld().getNearbyPlayers(pl, 96)) {
-            String lvl = particleLevel(viewer);
-            double spacing = switch (lvl) {
-                case "less" -> 1.0;
-                case "none" -> 1.5;
-                default -> 0.5;
-            };
-            int min = switch (lvl) {
-                case "less" -> 6;
-                case "none" -> 4;
-                default -> 8;
-            };
-            int num = (int) Math.floor((2 * Math.PI * circleRadius) / spacing);
-            if (num < min) num = min;
-            for (int i = 1; i <= num; i++) {
-                double angle = i * 360.0 / num;
-                Vector v = spherical(circleRadius, angle);
-                Location ground = pl.clone().add(v);
-                viewer.spawnParticle(Particle.FLAME, ground.clone().add(0, 0.1, 0), 2,
-                        0.17, 0.16, 0.17, 0);
-                viewer.spawnParticle(Particle.DUST, ground.clone().add(0, 0.06, 0), 2,
-                        0.24, 0.14, 0.24, 0, new Particle.DustOptions(Color.fromRGB(31, 24, 22), 1.5f));
+    static int crispParticleCount(double radius, double spacing) {
+        return Math.max(16, (int) Math.floor((2 * Math.PI * radius) / spacing));
+    }
+
+    /** Updated Crisp expansion pulse, flat at the casting height. */
+    static void crispPulse(double radius, Location center) {
+        World world = center.getWorld();
+        if (world == null) return;
+        int count = crispParticleCount(radius, 0.2);
+        Particle.DustOptions orange = new Particle.DustOptions(Color.fromRGB(255, 166, 98), 0.8f);
+        for (int i = 1; i <= count; i++) {
+            Location point = center.clone().add(spherical(radius, i * 360.0 / count));
+            world.spawnParticle(Particle.DUST, point.clone().add(0, 0.4, 0), 1, 0, 0, 0, 0, orange);
+            if (ThreadLocalRandom.current().nextInt(100) < 30) {
+                world.spawnParticle(Particle.LAVA, point.clone().add(0, 0.6, 0), 1, 0.3, 0.3, 0.3, 0);
             }
         }
     }
 
-    static void crispCircleExpansion(double r, Location p) {
-        if (r <= 0) return;
-        double circleRadius = r;
-        for (Player viewer : p.getWorld().getNearbyPlayers(p, 96)) {
-            String lvl = particleLevel(viewer);
-            if (lvl.equals("none")) continue;
-            int samples = lvl.equals("less") ? 48 : 75;
-            for (int i = 1; i <= samples; i++) {
-                double angle = i * 360.0 / samples;
-                Vector v = spherical(circleRadius, angle);
-                viewer.spawnParticle(Particle.DUST, p.clone().add(v), 1,
-                        0, 0, 0, 0, new Particle.DustOptions(FIRE_ORANGE, 0.9f));
+    /** Updated rotating ash and fire ring, flat at the casting height. */
+    static void crispRing(double radius, Location center, double spin) {
+        World world = center.getWorld();
+        if (world == null) return;
+        int count = crispParticleCount(radius, 0.3);
+        Particle.DustOptions dark = new Particle.DustOptions(Color.fromRGB(15, 15, 15), 2.2f);
+        Particle.DustOptions ash = new Particle.DustOptions(Color.fromRGB(74, 74, 74), 1.8f);
+        for (int i = 1; i <= count; i++) {
+            Location point = center.clone().add(spherical(radius, spin + i * 360.0 / count));
+            Location top = point.clone().add(0, 0.35, 0);
+            world.spawnParticle(Particle.DUST, point, 1, 0.04, 0.02, 0.04, 0, dark);
+            world.spawnParticle(Particle.DUST, point, 1, 0.06, 0.04, 0.06, 0, ash);
+            world.spawnParticle(Particle.FLAME, top, 1, 0.1, 0.12, 0.1, 0.004);
+            if (ThreadLocalRandom.current().nextInt(100) < 35) {
+                world.spawnParticle(Particle.SMALL_FLAME, top, 1, 0.12, 0.08, 0.12, 0);
             }
         }
     }
@@ -1267,22 +1260,19 @@ public class FireGemFeature implements Feature {
                             }
                         }
                     }
-                    double prevR = (circleRadius * (step - 1)) / frames;
                     double curR = (circleRadius * (double) step) / frames;
-                    crispCircleExpansion(prevR + (curR - prevR) / 3, loc2);
-                    crispCircleExpansion(prevR + ((curR - prevR) * 2) / 3, loc2);
-                    crispCircleExpansion(curR, loc2);
+                    crispPulse(curR, loc2);
                     if (step >= frames) {
                         cancel();
-                        // 90 ring pulses, one every 5 ticks
+                        // 225 rotating ring pulses, one every 2 ticks.
                         new org.bukkit.scheduler.BukkitRunnable() {
                             int ring = 0;
 
                             @Override
                             public void run() {
+                                crispRing(circleRadius, loc2, (ring * 3.0) % 360);
                                 ring++;
-                                crispCircle(circleRadius, loc2);
-                                if (ring >= 90) {
+                                if (ring >= 225) {
                                     cancel();
                                     // restore blocks
                                     CRISPED.clear();
@@ -1304,7 +1294,7 @@ public class FireGemFeature implements Feature {
                                     Bliss.blissSetCooldown("Crisp::" + uuid, 30_000L, player);
                                 }
                             }
-                        }.runTaskTimer(plugin, 5L, 5L);
+                        }.runTaskTimer(plugin, 2L, 2L);
                     }
                 }
             }.runTaskTimer(plugin, 1L, 1L);
