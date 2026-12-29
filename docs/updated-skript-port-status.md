@@ -92,8 +92,9 @@ features remain active unless explicitly changed below.
   Double-forward dash and dash-chain spin handle charge, timing and movement.
   The full-charge double-swing long hit, on-hit mini effect and resource-pack
   boss-bar HUD are also implemented. Slash/spin visuals are simplified; terrain
-  carving, fragile-block
-  breaking, optional display HUD and other effects remain unported. Reach uses a
+  carving, optional display HUD and other effects remain unported. Dash/spin
+  break fragile blocks via the player break pipeline, allowing protection plugins
+  to cancel breaks; this differs from the script's natural-break behavior. Reach uses a
   removable attribute modifier rather than overwriting base reach. Requires resource pack and live-server testing.
 
 ## Still to port and validate

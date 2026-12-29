@@ -56,6 +56,13 @@ class PrismaticEdgeMathTest {
         assertFalse(PrismaticEdgeMath.inLongCone(0, 1, 1, 0, 0));
     }
 
+    @Test void fragileBlocksMatchScriptWithoutBreakingHardBlocks() {
+        for (String name : new String[]{"OAK_LEAVES", "WHITE_STAINED_GLASS_PANE", "VINE", "TALL_GRASS", "SNOW", "KELP_PLANT", "MANGROVE_ROOTS"})
+            assertTrue(PrismaticEdgeMath.fragile(name), name);
+        for (String name : new String[]{"STONE", "CHEST", "BEDROCK", "SNOW_BLOCK", "GRASS_BLOCK", "OAK_LOG"})
+            assertFalse(PrismaticEdgeMath.fragile(name), name);
+    }
+
     @Test void miniSlashCooldownUsesFractionalTickBoundary() {
         assertTrue(PrismaticEdgeMath.miniReady(-1, 0, 8));
         assertFalse(PrismaticEdgeMath.miniReady(10, 17, 8));

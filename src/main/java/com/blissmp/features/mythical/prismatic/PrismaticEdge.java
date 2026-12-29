@@ -12,6 +12,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
+import org.bukkit.block.Block;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
@@ -79,6 +80,7 @@ public final class PrismaticEdge implements Listener {
         int forwardTapTick = -1;
         int lastDashTick = -1;
         int dashCount;
+        int dashBreakRemaining;
         int spinArmedTick = -1;
         long spinCooldownUntil;
         int spinAge;
@@ -351,6 +353,7 @@ public final class PrismaticEdge implements Listener {
         int chainWindow = (int) setting("dashChainTicks", 50, 0, 1200);
         st.dashCount = PrismaticEdgeMath.nextDashCount(st.dashCount, st.lastDashTick, now, chainWindow);
         st.lastDashTick = now;
+        st.dashBreakRemaining = 6;
         if (st.dashCount >= (int) setting("dashesForSpin", 3, 1, 100)) st.spinArmedTick = now;
         player.playSound(player.getLocation(), "block.amethyst_block.step", 1f, 1f);
         player.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, player.getLocation().add(0, .4, 0),
@@ -398,6 +401,24 @@ public final class PrismaticEdge implements Listener {
         Location center = player.getLocation().add(0, 1, 0);
         center.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, center, 8, .7, .7, .7, .02);
         if (++st.spinAge > 40) st.spinAge = 0;
+    }
+
+    /** Use the server's player break pipeline so protection plugins can cancel each break. */
+    private void breakFragile(Player player) {
+        Location center = player.getLocation().add(0, 1, 0);
+        int bx = center.getBlockX(), by = center.getBlockY(), bz = center.getBlockZ();
+        for (int x = bx - 2; x <= bx + 2; x++) {
+            for (int y = by - 2; y <= by + 2; y++) {
+                if (y < player.getWorld().getMinHeight() || y >= player.getWorld().getMaxHeight()) continue;
+                for (int z = bz - 2; z <= bz + 2; z++) {
+                    if (!player.getWorld().isChunkLoaded(x >> 4, z >> 4)) continue;
+                    double dx = x + .5 - center.getX(), dy = y + .5 - center.getY(), dz = z + .5 - center.getZ();
+                    if (dx * dx + dy * dy + dz * dz > 1.6 * 1.6) continue;
+                    Block block = player.getWorld().getBlockAt(x, y, z);
+                    if (PrismaticEdgeMath.fragile(block.getType().name())) player.breakBlock(block);
+                }
+            }
+        }
     }
 
     private void triggerRiposte(Player player, EdgeState st) {
@@ -501,11 +522,16 @@ public final class PrismaticEdge implements Listener {
                 st.forwardTapTick = -1;
                 st.lastDashTick = -1;
                 st.dashCount = 0;
+                st.dashBreakRemaining = 0;
                 st.spinArmedTick = -1;
                 st.spinAge = 0;
                 st.lastLongClick = -1;
                 continue;
             }
+            boolean breaking = st.dashBreakRemaining > 0 || (st.spinAge > 0
+                    && st.spinAge <= (int) setting("spinTicks", 12, 0, 40));
+            if (st.dashBreakRemaining > 0) st.dashBreakRemaining--;
+            if (breaking && !player.isDead()) breakFragile(player);
             tickSpin(player, st);
             int now = Bukkit.getCurrentTick();
             if (st.parryAtTick >= 0 && now - st.parryAtTick > (int) setting("parryWindow", 18, 0, 1200)) {
@@ -588,6 +614,7 @@ public final class PrismaticEdge implements Listener {
             st.forwardTapTick = -1;
             st.lastDashTick = -1;
             st.dashCount = 0;
+            st.dashBreakRemaining = 0;
             st.spinAge = 0;
             st.lastLongClick = -1;
         }

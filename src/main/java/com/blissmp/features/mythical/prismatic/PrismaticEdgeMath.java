@@ -62,6 +62,16 @@ final class PrismaticEdgeMath {
         return previous < 0 || (now >= previous && now - previous >= cooldownTicks);
     }
 
+    static boolean fragile(String name) {
+        return name.contains("LEAVES") || name.contains("GLASS") || name.contains("VINE")
+                || name.contains("FERN") || name.contains("DEAD_BUSH") || name.contains("COBWEB")
+                || name.contains("HANGING_ROOTS") || name.contains("GLOW_LICHEN")
+                || name.contains("SAPLING") || name.contains("SEAGRASS") || name.contains("KELP")
+                || name.contains("LICHEN") || name.equals("SHORT_GRASS") || name.equals("TALL_GRASS")
+                || name.equals("SNOW") || name.equals("MANGROVE_ROOTS")
+                || name.equals("SPORE_BLOSSOM") || name.equals("MOSS_CARPET");
+    }
+
     static double config(Object value, double fallback, double min, double max) {
         if (!(value instanceof Number n)) return fallback;
         double number = n.doubleValue();
