@@ -144,6 +144,14 @@ commands:
     description: Give Gold ritual wire fragments.
     usage: /wirefragments [1-7|all]
     permission: ritual.admin
+  vow:
+    description: Configure and cast gem-vow abilities.
+    aliases: [gemvows, vowbinds]
+    usage: /vow [cast|pick|set|reset] [ability] [trigger]
+  gemvow:
+    description: Assign or remove an updated gem vow.
+    usage: /gemvow <player> <gem|none>
+    permission: op
   restoregem:
     description: Restore tracked stolen Gold-harvest gems for a victim.
     usage: /restoregem <username>

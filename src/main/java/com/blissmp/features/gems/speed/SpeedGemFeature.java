@@ -480,6 +480,16 @@ public class SpeedGemFeature implements Feature {
         msg(p, PREFIX + "<##FEFD17>You activated <##FF686F>Terminal Velocity");
     }
 
+    /** Binding-vow entry point: shares the normal Terminal Velocity cooldown and effects. */
+    public static void castVowTerminal(Player player) {
+        String key = "Thunder::" + uk(player.getUniqueId());
+        if (!Bliss.canUsePower(key)) {
+            msg(player, PREFIX + "<##FF686F>Terminal Velocity is on cooldown for " + Bliss.getCooldownSeconds(key));
+            return;
+        }
+        thunderSwap(player);
+    }
+
     /** Right-click Terminal Velocity: move behind a target or forwards. */
     private static void thunderSwap(Player p) {
         Location origin = p.getLocation().clone();

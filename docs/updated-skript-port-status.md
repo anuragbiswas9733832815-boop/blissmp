@@ -305,3 +305,7 @@ without resolving server-specific settings and prior branding changes.
   build schem`. `/assessment controlroom schem <filename>` selects another file.
   The existing native/NBT `build` path remains unchanged. See
   `docs/schematic-inventory.md` for reported filenames and unresolved mappings.
+
+### Gem binding-vow core (partial)
+
+`/gemvow` assigns/removes one of the seven updated gem vows without overwriting linked or custom vows. `/vow` (aliases `/gemvows`, `/vowbinds`) lists abilities and supports command casting, trigger assignment and reset. Only Speed's Terminal Velocity has been ported into this interface; the remaining 30 abilities are explicitly marked unavailable and cannot be assigned to triggers. The source dialog is represented by clickable chat. Trigger events and interactions with existing gem skills require live-server testing; assignment requires online players. Gem-vow passives are not yet ported.
