@@ -2,6 +2,7 @@ package com.blissmp.features.gems;
 
 import com.blissmp.BlissMP;
 import com.blissmp.commands.CommandManager;
+import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
@@ -156,6 +157,10 @@ final class AwakenedGoldSnap implements Listener {
             startWrath(caster);
             return;
         }
+        if (Vars.getInt("agg::set::" + caster.getUniqueId(), 1) == 2) {
+            caster.sendActionBar(Text.mm("&cMoveset 2 powers are not implemented yet."));
+            return;
+        }
         if (!AwakenedGoldRules.snapReady(true, selected, caster.isSneaking(), isSnapped(caster, now),
                 now, cooldowns.getOrDefault(caster.getUniqueId(), 0L))) return;
         event.setCancelled(true);
@@ -200,6 +205,10 @@ final class AwakenedGoldSnap implements Listener {
         if (item == null || !Bliss.goldGemField(item, "selected").isEmpty() || isSnapped(caster, now)
                 || now < raylerCooldowns.getOrDefault(caster.getUniqueId(), 0L)
                 || raylerCasts.containsKey(caster.getUniqueId()) || raylerCasts.size() >= 32) return;
+        if (Vars.getInt("agg::set::" + caster.getUniqueId(), 1) == 2) {
+            caster.sendActionBar(Text.mm("&cMoveset 2 powers are not implemented yet."));
+            return;
+        }
         raylerCooldowns.put(caster.getUniqueId(), now + RAYLER_COOLDOWN_MS);
         startRayler(caster);
     }

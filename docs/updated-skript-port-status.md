@@ -176,6 +176,9 @@ without resolving server-specific settings and prior branding changes.
   blocks per tick to at most 36 blocks with four-heart generic damage once per
   target, an end burst and a 90-second cooldown. It stops at sampled solid blocks
   or unloaded chunks; visuals differ from the Skript and the latter skips the
-  end burst. Snap's set switching and fullscreen flash are not ported;
+  end burst. `/changegemselected [goldgem1|goldgem2]` selects or cycles the
+  Awakened moveset without rebuilding the item; set 2 powers and awakened
+  fragment swapping are not implemented, and selecting a fragment is rejected.
+  Snap's fullscreen flash is not ported;
   it reports recognized gem types in the affected players' inventories. Requires
   live-server testing.

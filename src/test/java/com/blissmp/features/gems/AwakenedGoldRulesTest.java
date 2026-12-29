@@ -11,6 +11,13 @@ class AwakenedGoldRulesTest {
         assertEquals(Set.of("fire", "flux"), AwakenedGoldRules.harvests("fire,flux,fire,fires"));
         assertFalse(AwakenedGoldRules.harvests("wildfire").contains("fire"));
     }
+    @Test void awakenedMovesetsCycleOrUseExplicitSelection() {
+        assertEquals(2, AwakenedGoldRules.requestedMoveset("", 1));
+        assertEquals(1, AwakenedGoldRules.requestedMoveset(null, 2));
+        assertEquals(1, AwakenedGoldRules.requestedMoveset("goldgem1", 2));
+        assertEquals(2, AwakenedGoldRules.requestedMoveset("goldgem2", 1));
+        assertEquals(0, AwakenedGoldRules.requestedMoveset("fire", 1));
+    }
     @Test void raylerMovesInStepsAndHitsEachLivingTargetOnce() {
         assertEquals(2.6, AwakenedGoldRules.raylerNext(1.5), 1e-9);
         assertEquals(36, AwakenedGoldRules.raylerNext(35.5), 1e-9);

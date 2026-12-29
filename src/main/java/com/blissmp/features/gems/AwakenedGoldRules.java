@@ -14,6 +14,13 @@ final class AwakenedGoldRules {
         return Arrays.stream(field.split(",")).filter(GEMS::contains).collect(Collectors.toUnmodifiableSet());
     }
 
+    static int requestedMoveset(String target, int current) {
+        if (target == null || target.isEmpty()) return current == 2 ? 1 : 2;
+        if (target.equals("goldgem1")) return 1;
+        if (target.equals("goldgem2")) return 2;
+        return 0;
+    }
+
     static Set<String> snapGemTypes(String plainName) {
         if (plainName == null) return Set.of();
         String name = plainName.toLowerCase(java.util.Locale.ROOT);

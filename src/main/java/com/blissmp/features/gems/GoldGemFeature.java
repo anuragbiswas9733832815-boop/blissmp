@@ -1303,13 +1303,24 @@ public final class GoldGemFeature implements Feature {
             public List<String> tabComplete(
                     org.bukkit.command.CommandSender sender, String label,
                     String[] args) {
-                return args.length <= 1 ? List.of(TAB_GEMS) : List.of();
+                if (args.length > 1) return List.of();
+                List<String> choices = new ArrayList<>(List.of("goldgem1", "goldgem2"));
+                choices.addAll(List.of(TAB_GEMS));
+                return args.length == 1 ? CommandManager.filter(choices, args[0]) : choices;
             }
         };
     }
 
     private void changeSelected(Player player, String[] args) {
-        ItemStack gg = Bliss.goldGemOf(player);
+        ItemStack normal = Bliss.goldGemOf(player);
+        int awakenedSlot = findAwakenedSlot(player);
+        boolean holdingAwakened = Bliss.isAwakenedGoldGem(player.getInventory().getItemInMainHand())
+                || Bliss.isAwakenedGoldGem(player.getInventory().getItemInOffHand());
+        if (awakenedSlot >= 0 && (normal == null || holdingAwakened)) {
+            changeAwakenedMoveset(player, awakenedSlot, args);
+            return;
+        }
+        ItemStack gg = normal;
         if (gg == null) {
             send(player, "<##F6C500>🔮 &cYou need the Gold Gem "
                     + "somewhere in your inventory!");
@@ -1341,6 +1352,51 @@ public final class GoldGemFeature implements Feature {
                 + goldGemDisplayName(target));
         player.playSound(player.getLocation(),
                 "block.amethyst_block.resonate", 1.0f, 1.2f);
+    }
+
+    private static int findAwakenedSlot(Player player) {
+        int main = player.getInventory().getHeldItemSlot();
+        if (Bliss.isAwakenedGoldGem(player.getInventory().getItem(main))) return main;
+        if (Bliss.isAwakenedGoldGem(player.getInventory().getItemInOffHand())) return 40;
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int i = 0; i < contents.length; i++) if (Bliss.isAwakenedGoldGem(contents[i])) return i;
+        return -1;
+    }
+
+    private static void changeAwakenedMoveset(Player player, int slot, String[] args) {
+        if (args.length > 1) {
+            send(player, "&cUsage: /changegemselected [goldgem1|goldgem2]");
+            return;
+        }
+        String key = "agg::set::" + player.getUniqueId();
+        int current = Vars.getInt(key, 1);
+        String target = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        int set = AwakenedGoldRules.requestedMoveset(target, current);
+        if (set == 0) {
+            send(player, "&cAwakened fragment swapping is not implemented; choose goldgem1 or goldgem2.");
+            return;
+        }
+        ItemStack existing = player.getInventory().getItem(slot);
+        if (!Bliss.isAwakenedGoldGem(existing)) return;
+        ItemStack replacement = existing.clone();
+        ItemMeta meta = replacement.getItemMeta();
+        List<Component> lore = meta.lore();
+        List<Component> updated = lore == null ? new ArrayList<>() : new ArrayList<>(lore);
+        boolean found = false;
+        for (int i = 0; i < updated.size(); i++) {
+            if (Text.plain(updated.get(i)).startsWith("selected:")) {
+                updated.set(i, Text.mm("&8selected:"));
+                found = true;
+            }
+        }
+        if (!found) updated.add(Text.mm("&8selected:"));
+        meta.lore(updated);
+        replacement.setItemMeta(meta);
+        player.getInventory().setItem(slot, replacement);
+        Vars.set(key, set);
+        send(player, "<##F6C500>🔮 &aMoveset: &fgoldgem" + set
+                + (set == 2 ? " &7(set 2 powers are not yet implemented)" : ""));
+        player.playSound(player.getLocation(), "block.amethyst_block.chime", 1f, 1.6f);
     }
 
     /** Replace the matching gold gem item in the inventory. */
