@@ -72,8 +72,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * {@code selected:} lore fields), passive buffs every3 seconds, the
  * per-fragment combat bonuses (fire ignite, puff immunities, life undead
  * bonus + wither cancel, astra phase, flux conduction/creeper guard),
- * {@code /changeselected}, {@code /mugmswitch}, the stage preview GUI
- * ({@code /goldgemgui}), and {@code /testSky}.
+ * {@code /changeselected}, {@code /mugmswitch}, the Gold builder and stage
+ * preview GUI ({@code /goldgemgui}), shard guide, and {@code /testSky}.
  *
  * <p>Skript quirks kept: the absorption {@code {_absHearts}} local is
  * computed but never used; {@code BCSecs} is undefined in the source (the
@@ -92,6 +92,7 @@ public final class GoldGemFeature implements Feature {
     private static final int BASE_CMD = 4000;
 
     private Listener listener;
+    private GoldGemMenus menus;
     private BukkitTask passiveTask;
 
     @Override
@@ -103,6 +104,8 @@ public final class GoldGemFeature implements Feature {
     public void enable(BlissMP plugin) {
         listener = new GoldListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        menus = new GoldGemMenus(plugin);
+        menus.register();
         CommandManager commands = plugin.getCommands();
         commands.register(victimHandler(), "victim", "blissgems:victim");
         commands.register(changeSelectedHandler(), "changeselected",
@@ -124,7 +127,15 @@ public final class GoldGemFeature implements Feature {
     @Override
     public void disable() {
         com.blissmp.features.dev.MenuFeature.goldGuiHook = null;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (OPEN_GOLD_GUIS.contains(player.getOpenInventory().getTopInventory())) player.closeInventory();
+        }
         OPEN_GOLD_GUIS.clear();
+        if (menus != null) {
+            menus.closeAll();
+            HandlerList.unregisterAll(menus);
+            menus = null;
+        }
         if (passiveTask != null) {
             passiveTask.cancel();
             passiveTask = null;
@@ -1374,10 +1385,10 @@ public final class GoldGemFeature implements Feature {
                                 Integer.parseInt(args[0]));
                         return true;
                     } catch (NumberFormatException ignored) {
-                        // fall through to page1
+                        // Invalid page falls back to the builder.
                     }
                 }
-                openGoldGemGUI(player, 1);
+                menus.openBuilder(player);
                 return true;
             }
 

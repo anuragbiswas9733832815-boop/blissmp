@@ -115,7 +115,12 @@ features remain active unless explicitly changed below.
 ## Still to port and validate
 
 - The remaining Binding Vows core, Trade Vow parity, and seven gem vow ability scripts.
-- Awakened Gold, Gold rituals, shrines, fragments, and the Gold changes.
+- Gold work started: `/gemshards` opens the read-only 32-shard reference,
+  and `/goldgemgui` opens the updated normal Gold Gem builder while preserving
+  the 256-stage viewer via its button or numeric page argument. The builder's
+  awakened option is explicitly unavailable until Awakened Gold is ported.
+  Gold harvest shard animation, other Gold changes, Awakened Gold abilities,
+  rituals, shrines and fragments remain incomplete.
 - Remaining server utilities, item ritual, particle and
   action-bar systems.
 - Updated NemAstra bindings, remaining Fire changes, Puff, remaining Speed changes, trading, Auratus, Heretic,
