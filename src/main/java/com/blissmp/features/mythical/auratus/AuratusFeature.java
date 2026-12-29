@@ -64,7 +64,7 @@ import static com.blissmp.features.mythical.auratus.AuratusState.*;
  * &amp; prog5 {@code Particle.TRAIL} rendering, Multi-Pierce Entity Reel,
  * Block &amp; Sky Cross Self-Reel, Ground Slam + Leap + Ring/Pillar VFX,
  * Twin Shield &amp; Parry with Projectile Reflection &amp; Wind Charge Recoil,
- * Sky Cross Combo, Hang Sequence Combo, Branched Chain, Offhand Sneak Haste/Reach
+ * Sky Cross Combo, Hang Sequence Combo, Branched Chain, Sneak Haste
  * Boost, Shield-Break Extension, Sneak Reverse-KB, and {@code /chain}).
  */
 public final class AuratusFeature implements Feature, Listener {
@@ -73,6 +73,7 @@ public final class AuratusFeature implements Feature, Listener {
     private AuratusState state;
     private AuratusShieldCross shieldCross;
     private AuratusChainEngine chains;
+    private AuratusPassives passives;
     private final List<BukkitTask> tasks = new ArrayList<>();
 
     @Override
@@ -87,6 +88,9 @@ public final class AuratusFeature implements Feature, Listener {
         this.shieldCross = new AuratusShieldCross(state);
         this.chains = new AuratusChainEngine(state, shieldCross);
         this.shieldCross.setChains(chains);
+        this.passives = new AuratusPassives();
+        passives.initialize();
+        plugin.getServer().getPluginManager().registerEvents(passives, plugin);
 
         Vars.set("AuratusConfig::doubleChain", OPT_DOUBLE_CHAIN);
         Vars.set("AuratusConfig::crossImpactCloud", OPT_CROSS_IMPACT_CLOUD);
@@ -116,6 +120,8 @@ public final class AuratusFeature implements Feature, Listener {
         // 10-tick scheduler: active chain heartbeat watchdog
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, chains::tickHeartbeatWatchdog, 10L, 10L));
 
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, passives::tick, 20L, 20L));
+
         // 20-tick scheduler: global orphan chain sweeper
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, chains::sweepOrphanChains, 20L, 20L));
     }
@@ -123,6 +129,10 @@ public final class AuratusFeature implements Feature, Listener {
     @Override
     public void disable() {
         HandlerList.unregisterAll(this);
+        if (passives != null) {
+            HandlerList.unregisterAll(passives);
+            passives.clear();
+        }
         for (BukkitTask t : tasks) {
             t.cancel();
         }
@@ -531,6 +541,7 @@ public final class AuratusFeature implements Feature, Listener {
                     }
                     st.reelFallProtectionGraceAtMs = 0L;
                 }
+                if (AuratusPassives.holdsAuratus(vp)) e.setDamage(e.getDamage() / 6.0);
             }
             return;
         }

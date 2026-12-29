@@ -21,7 +21,6 @@ import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
@@ -489,26 +488,14 @@ public final class AuratusState {
     }
 
     // ==================================================================
-    // Sneak offhand boost (Haste II + +1 entity reach)
+    // Cleanup of legacy sneak boost state
     // ==================================================================
 
     public void setSneakBoost(Player p, boolean enabled) {
         PlayerState st = state(p);
         AttributeInstance reach = p.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
-        if (enabled && Bliss.isAuratusGem(p.getInventory().getItemInOffHand())) {
-            if (st.baseEntityReach == null && reach != null) {
-                st.baseEntityReach = reach.getBaseValue();
-            }
-            p.addPotionEffect(new PotionEffect(PotionEffectType.HASTE,
-                    PotionEffect.INFINITE_DURATION, 1, false, false, true));
-            st.sneakHasteActive = true;
-            if (!st.reachBonusActive && reach != null && st.baseEntityReach != null) {
-                reach.setBaseValue(st.baseEntityReach + 1.0);
-                st.reachBonusActive = true;
-            }
-            updateTickPlayer(p);
-            return;
-        }
+        // The updated script uses short, refreshed haste rather than an
+        // infinite offhand effect or an entity-reach base-value change.
         if (st.sneakHasteActive) {
             p.removePotionEffect(PotionEffectType.HASTE);
             st.sneakHasteActive = false;
@@ -548,7 +535,7 @@ public final class AuratusState {
     public static double applyHeldGemFallProtection(Player p, double amount) {
         if (Bliss.isAuratusGem(p.getInventory().getItemInMainHand())
                 || Bliss.isAuratusGem(p.getInventory().getItemInOffHand())) {
-            return amount * 0.10;
+            return amount / 6.0;
         }
         return amount;
     }

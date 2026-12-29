@@ -52,6 +52,11 @@ features remain active unless explicitly changed below.
   stands remain excluded from crash targeting to protect plugin helper entities.
   Other Heretic mechanics still differ and require live testing.
 
+- `Mythical/auratus.sk`: began the rewrite with model-based held-item detection for
+  cleansing, timed sneak haste, configurable armor mending and durability grasp,
+  and updated fall reduction. Legacy chain, parry, inputs and cooldowns still need
+  replacement; these passives and their interaction with other plugins need testing.
+
 ## Still to port and validate
 
 - The remaining Binding Vows core, Trade Vow parity, and seven gem vow ability scripts.

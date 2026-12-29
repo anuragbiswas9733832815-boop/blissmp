@@ -957,8 +957,8 @@ public final class HereticFeature implements Feature {
         for (int i = 0; i < 28; i++) {
             double radius = 1.3 * Math.sqrt(rng.nextDouble());
             Vector v = SpeedGemFeature.sphericalV(radius, rng.nextDouble(360), rng.nextDouble(90));
-            // Skript's "chance of 1" means one percent, not certainty.
-            if (rng.nextDouble(100) < keep) {
+            // Skript's chance without a percent sign uses a 0–1 probability.
+            if (rng.nextDouble() < keep) {
                 Location point = ground.clone().add(v.getX(), Math.abs(v.getY()) * 0.78, v.getZ());
                 world.spawnParticle(Particle.DUST_COLOR_TRANSITION, point, 1, 0, 0, 0, 0, dust, true);
             }
@@ -974,7 +974,7 @@ public final class HereticFeature implements Feature {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         for (double h = start; h <= front; h += 0.10) {
             for (int strand = 0; strand < 4; strand++) {
-                if (rng.nextDouble(100) >= 0.6) continue;
+                if (rng.nextDouble() >= 0.6) continue;
                 double yaw = h * 24 + strand * 90 - (strand % 2 == 0 ? 45 : 0);
                 Vector offset = SpeedGemFeature.sphericalV(0.75, yaw, 0);
                 Location point = ground.clone().add(offset).add(0, h + 0.15, 0);
