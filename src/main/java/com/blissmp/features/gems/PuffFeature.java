@@ -245,13 +245,7 @@ public final class PuffFeature implements Feature {
             return 1.0;
         }
         if ("puff".equals(Bliss.getGem(gem))) {
-            return switch (energyOf(gem)) {
-                case 4 -> 0.7;
-                case 3 -> 0.6;
-                case 2 -> 0.5;
-                case 1 -> 0.4;
-                default -> 1.0; // energy >4 (and0 falls through to null)
-            };
+            return PuffDoubleJumpRules.strength(energyOf(gem));
         }
         return null;
     }
@@ -1129,14 +1123,9 @@ public final class PuffFeature implements Feature {
             if (power == null) {
                 return;
             }
-            Vector vector = player.getEyeLocation().getDirection();
-            vector.setY(0);
-            if (vector.lengthSquared() > 1.0e-6) {
-                vector.normalize();
-            }
-            vector.multiply(power * 1.3);
-            vector.setY(power + 0.3);
-            player.setVelocity(vector);
+            Vector direction = player.getEyeLocation().getDirection();
+            Vector velocity = PuffDoubleJumpRules.velocity(direction, power, player.isGliding());
+            player.setVelocity(velocity);
             Vars.deleteTemp("-dj::" + player.getUniqueId());
             drawDust(player.getLocation(), org.bukkit.Color.WHITE,
                     0.5, 0.5, 0.5, 0, 20, 2, null);
