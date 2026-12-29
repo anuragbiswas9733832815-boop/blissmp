@@ -28,6 +28,14 @@ class AuratusCombatMathTest {
         assertFalse(AuratusCombatMath.withinGrace(1001, 1000, 0));
     }
 
+    @Test void chainRefundIsMeleeOnlyAndCanBeDisabled() {
+        assertTrue(AuratusCombatMath.refundChains(false, null));
+        assertTrue(AuratusCombatMath.refundChains(false, true));
+        assertFalse(AuratusCombatMath.refundChains(false, false));
+        assertFalse(AuratusCombatMath.refundChains(true, true));
+        assertFalse(AuratusCombatMath.refundChains(true, null));
+    }
+
     @Test void liftRequiresRecentOwnUntrustedTargetInRadius() {
         assertTrue(AuratusCombatMath.liftEligible(true, false, 16, 5999, 1000));
         assertFalse(AuratusCombatMath.liftEligible(true, false, 16, 6000, 1000));

@@ -11,8 +11,10 @@ import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import com.destroystokyo.paper.event.player.PlayerJumpEvent;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Particle;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.command.CommandSender;
@@ -670,6 +672,10 @@ public final class AuratusFeature implements Feature, Listener {
                 && (!(attackerSource instanceof Player ap) || !Bliss.isTrusted(vp, ap))) {
             state.state(vp).parryGraceAtMs = nowMs();
             state.setParryActive(vp, false);
+            if (AuratusCombatMath.refundChains(attacker instanceof Projectile,
+                    Vars.get("bcfg::auratus::parry-refund-chains"))) {
+                state.refundChainCharges(vp);
+            }
             if (attacker instanceof Projectile proj) {
                 Vector inVel = proj.getVelocity();
                 double inSpeed = inVel.length();
@@ -696,7 +702,11 @@ public final class AuratusFeature implements Feature, Listener {
             playSound(vloc, "block.amethyst_block.resonate", 1.8f, 1.8f);
             playSound(vloc, "entity.zombie.attack_iron_door", 1.25f, 1.5f);
 
-            whiteFlash(vp.getEyeLocation());
+            Location eye = vp.getEyeLocation();
+            whiteFlash(eye);
+            vp.getWorld().spawnParticle(Particle.FIREWORK, eye, 30, 1.4, 1.1, 1.4, 0.05, null, true);
+            vp.getWorld().spawnParticle(Particle.DUST, eye, 8, 1.0, 0.8, 1.0, 0,
+                    new Particle.DustOptions(Color.fromRGB(255, 245, 170), 0.9f), true);
             PlayerState vst = state.state(vp);
             whiteFlash(alive(vst.shield1) ? vst.shield1.getLocation() : vp.getEyeLocation());
 

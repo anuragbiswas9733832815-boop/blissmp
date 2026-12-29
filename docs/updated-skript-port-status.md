@@ -68,8 +68,10 @@ features remain active unless explicitly changed below.
   trust, projectile ownership and brief grace. Parry models, normal cooldown,
   perfect-parry timing, wind-charge shutdown and short fall protection have been
   updated. Parry lift now handles recently chain-hit targets; leash hits and full
-  `TDamage` semantics remain unported. Some legacy combo behavior also differs;
-  combat needs live-server testing.
+  `TDamage` semantics remain unported. Melee parries can refund the legacy
+  shared charge pool when enabled; the independent chain cooldowns and their
+  interaction with legacy special-ability cooldowns still differ. Some legacy
+  combo behavior also differs; combat needs live-server testing.
 
 ## Still to port and validate
 

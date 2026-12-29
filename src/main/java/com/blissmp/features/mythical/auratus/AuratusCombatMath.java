@@ -21,6 +21,10 @@ final class AuratusCombatMath {
         return started > 0 && durationMillis > 0 && now >= started && now - started < durationMillis;
     }
 
+    static boolean refundChains(boolean projectile, Object configured) {
+        return !projectile && !Boolean.FALSE.equals(configured);
+    }
+
     static boolean liftEligible(boolean sameOwner, boolean trusted, double distanceSquared,
                                 long now, long hitAt) {
         return sameOwner && !trusted && distanceSquared <= 16

@@ -404,6 +404,15 @@ public final class AuratusState {
         Vars.set("AuratusCharges::" + p.getName(), charges);
     }
 
+    /** Approximate the updated two-slot refund using the legacy shared charge pool. */
+    public void refundChainCharges(Player p) {
+        setCharges(p, 2);
+        startChargeRecharge(p); // clears the pending recharge and its HUD cooldown
+        PlayerState st = state(p);
+        st.doubleChainFirstShotAtMs = 0L;
+        st.doubleChainUsed = false;
+    }
+
     public void startChargeRecharge(Player p) {
         PlayerState st = state(p);
         int c = getCharges(p);
