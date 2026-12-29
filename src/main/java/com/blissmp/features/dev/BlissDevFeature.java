@@ -366,7 +366,7 @@ public final class BlissDevFeature implements Feature {
                     case "bmenu", "menu" -> HonoredControlRoom.filter(args[1], List.of(
                             "home", "gems", "mythics", "events", "server", "players",
                             "quick", "config", "cooldowns", "merged", "guide"));
-                    case "awakening" -> HonoredControlRoom.filter(args[1], List.of("create", "build", "tp", "leave", "set", "status", "shrines"));
+                    case "awakening" -> HonoredControlRoom.filter(args[1], List.of("create", "build", "tp", "leave", "set", "status", "sky", "shrines"));
                     case "chain" -> HonoredControlRoom.filter(args[1], List.of("prog4", "prog5"));
                     case "progportal" -> HonoredControlRoom.filter(args[1], List.of(
                             "enable", "disable", "wand", "scan", "corner1", "corner2",

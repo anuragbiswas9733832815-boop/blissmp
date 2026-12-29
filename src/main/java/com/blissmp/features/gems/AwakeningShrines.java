@@ -46,7 +46,8 @@ final class AwakeningShrines {
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) return List.of();
-                if (args.length == 1) return CommandManager.filter(List.of("create", "build", "tp", "leave", "set", "status", "shrines"), args[0]);
+                if (args.length == 1) return CommandManager.filter(List.of("create", "build", "tp", "leave", "set", "status", "sky", "shrines"), args[0]);
+                if (args.length == 2 && args[0].equalsIgnoreCase("sky")) return CommandManager.filter(List.of("build", "clear"), args[1]);
                 if (args.length == 2 && args[0].equalsIgnoreCase("build")) return CommandManager.filter(List.of("awakening.schem"), args[1]);
                 if (args.length == 3 && args[0].equalsIgnoreCase("build")) return CommandManager.filter(List.of("confirm"), args[2]);
                 if (args.length == 2 && (args[0].equalsIgnoreCase("shrine") || args[0].equalsIgnoreCase("shrines")))
@@ -81,7 +82,7 @@ final class AwakeningShrines {
                 && AwakeningDimension.command(p, args)) return;
         if (args.length < 2 || args.length > 3 || !(args[0].equalsIgnoreCase("shrines") || args[0].equalsIgnoreCase("shrine"))) {
             Text.send(p, "&6/awakening shrines <place|list|set|add|reset|clear|height|ring|world>");
-            Text.send(p, "&7Dimension creation and the awakening ritual are not yet implemented.");
+            Text.send(p, "&7Use /awakening status for dimension commands; /awr configures the partial ritual.");
             return;
         }
         String action = args[1].toLowerCase(Locale.ROOT);

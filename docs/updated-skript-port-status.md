@@ -212,8 +212,10 @@ without resolving server-specific settings and prior branding changes.
   Its input remains in the same inventory slot until one final replacement, so
   interruption aborts without escrow or item recovery. The drop trigger cancels
   the physical drop and starts only after the item returns to its slot. Visuals,
-  the source skybox, reward-command override, and full source ritual parity
-  remain unimplemented. All of this needs live-server testing;
+  full source ritual visuals and reward-command override remain unimplemented.
+  The Awakening sky display uses `skyboxes:sky_10` and the source color/radius
+  settings. It requires the resource pack; `/awakening sky build|clear` manages
+  it, and a built dimension restores it when loaded. All of this needs live-server testing;
   pedestal adjustments require `place` to apply.
 
 - The Control Room has an explicit FAWE/WorldEdit build path using the updated

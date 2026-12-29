@@ -10,6 +10,16 @@ class AwakeningShrineRulesTest {
                 .filter(s -> s.gem().equals("strength")).count());
         for (String line : AwakeningShrineRules.DEFAULTS) assertEquals(line, AwakeningShrineRules.parse(line).serialize());
     }
+    @Test void skyVariantAndRadiusAreBounded() {
+        assertEquals(200, AwakeningShrineRules.skyRadius(Double.NaN));
+        assertEquals(200, AwakeningShrineRules.skyRadius(0));
+        assertEquals(200, AwakeningShrineRules.skyRadius(2049));
+        assertEquals(150, AwakeningShrineRules.skyRadius(150));
+        assertEquals(0xffffff, AwakeningShrineRules.skyColor(0));
+        assertEquals(0xfffffe, AwakeningShrineRules.skyColor(1));
+        assertEquals(0xffffff, AwakeningShrineRules.skyColor(-1));
+        assertEquals(0xffffff, AwakeningShrineRules.skyColor(0x1000000));
+    }
     @Test void ritualRequiresOneDormantGoldWithAllEightFragments() {
         String all = String.join(",", AwakeningShrineRules.GEMS);
         assertTrue(AwakeningShrineRules.ritualInput(true, false, 1, all));

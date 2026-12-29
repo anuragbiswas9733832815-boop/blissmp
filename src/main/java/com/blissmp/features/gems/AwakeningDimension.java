@@ -23,7 +23,7 @@ final class AwakeningDimension {
 
     static boolean command(Player p, String[] args) {
         String action = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
-        if (args.length > 1 && !action.equals("build")) return false;
+        if (args.length > 1 && !action.equals("build") && !action.equals("sky")) return false;
         switch (action) {
             case "create" -> {
                 if (Bukkit.getWorld(NAME) != null) { Text.send(p, "&eAwakening world is already loaded."); return true; }
@@ -55,6 +55,8 @@ final class AwakeningDimension {
                 if (!safe(p.getLocation())) { Text.send(p, "&cStand above a solid floor with clear space to set the arrival."); return true; }
                 Vars.set(ARRIVAL, p.getLocation().clone());
                 Vars.set("aw::arrivalManual", true);
+                if (Vars.getBool("aw::built", false) && w.getName().equals(Vars.getString("aw::builtWorld", NAME))
+                        && !Vars.getBool("aw::skyOff", false)) AwakeningSky.rebuild(w);
                 Text.send(p, "&aAwakening arrival set here."); return true;
             }
             case "tp" -> {
@@ -76,7 +78,24 @@ final class AwakeningDimension {
             case "status" -> {
                 World w = AwakeningShrines.world();
                 Text.send(p, "&6Awakening world: &f" + (w == null ? "not loaded" : w.getName()) + " &7| arrival: " + (Vars.getLocation(ARRIVAL) == null ? "unset" : "set"));
-                Text.send(p, "&7/awakening create | build [file] | tp | leave | set | status | shrines"); return true;
+                Text.send(p, "&7/awakening create | build [file] | tp | leave | set | status | sky | shrines"); return true;
+            }
+            case "sky" -> {
+                World w = Vars.getBool("aw::built", false)
+                        ? Bukkit.getWorld(Vars.getString("aw::builtWorld", NAME)) : AwakeningShrines.world();
+                if (w == null) { Text.send(p, "&cThe Awakening world is not loaded."); return true; }
+                if (args.length == 1) {
+                    Text.send(p, "&7Awakening sky: " + (Vars.getBool("aw::skyOff", false) ? "off" : "on") + " &7(/awakening sky <build|clear>)");
+                } else if (args.length == 2 && (args[1].equalsIgnoreCase("clear") || args[1].equalsIgnoreCase("off"))) {
+                    Vars.set("aw::skyOff", true);
+                    AwakeningSky.clear(w);
+                    Text.send(p, "&aAwakening sky cleared.");
+                } else if (args.length == 2 && (args[1].equalsIgnoreCase("build") || args[1].equalsIgnoreCase("on"))) {
+                    Vars.delete("aw::skyOff");
+                    AwakeningSky.rebuild(w);
+                    Text.send(p, "&aAwakening sky built. The resource pack must provide skyboxes:sky_10.");
+                } else Text.send(p, "&cUsage: /awakening sky <build|clear>");
+                return true;
             }
             case "build" -> {
                 if (args.length > 3 || (args.length == 3 && !args[2].equalsIgnoreCase("confirm"))) {
@@ -101,6 +120,7 @@ final class AwakeningDimension {
                 try {
                     AwakeningPasteRules.Bounds b = AwakeningSchematic.paste(w, file);
                     Vars.set("aw::built", true);
+                    Vars.set("aw::builtWorld", w.getName());
                     Vars.delete("aw::buildIncomplete");
                     java.util.List<Object> pasted = Vars.getList("aw::pasted::*");
                     java.util.List<Object> history = pasted == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(pasted);
@@ -113,6 +133,11 @@ final class AwakeningDimension {
                     }
                     Vars.set("bcfg::awakening::shrineWorld", w.getName());
                     AwakeningShrines.placeConfigured(p);
+                    try { if (!Vars.getBool("aw::skyOff", false)) AwakeningSky.rebuild(w); }
+                    catch (RuntimeException ex) {
+                        com.blissmp.BlissMP.getInstance().getLogger().warning("Awakening sky build failed: " + ex);
+                        Text.send(p, "&eSchematic pasted, but the sky failed to build; check the log.");
+                    }
                     Text.send(p, "&aSchematic paste completed. Review the build before using /awakening tp.");
                 } catch (Exception ex) {
                     Text.send(p, "&cPaste failed: " + (ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage()));

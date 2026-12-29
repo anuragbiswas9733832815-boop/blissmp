@@ -33,6 +33,14 @@ final class AwakeningShrineRules {
         return gold && !awakened && amount == 1 && AwakenedGoldRules.harvests(harvested).containsAll(GEMS);
     }
 
+    static double skyRadius(double radius) {
+        return Double.isFinite(radius) && radius >= 1 && radius <= 2048 ? radius : 200;
+    }
+
+    static int skyColor(int variant) {
+        return variant >= 0 && variant <= 0xffffff ? 0xffffff - variant : 0xffffff;
+    }
+
     static String color(String gem) { return COLORS.get(gem); }
     static boolean validOffset(double value) { return Double.isFinite(value) && Math.abs(value) <= 1024; }
 }

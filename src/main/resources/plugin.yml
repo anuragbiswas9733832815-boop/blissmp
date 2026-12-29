@@ -146,7 +146,7 @@ commands:
     permission: ritual.admin
   awakening:
     description: Manage Awakening pedestal shrines (partial).
-    usage: /awakening <create|build|tp|leave|set|status|shrines>
+    usage: /awakening <create|build|tp|leave|set|status|sky|shrines>
     permission: op
   awakeningritual:
     description: Configure and start the partial Awakening ritual.
