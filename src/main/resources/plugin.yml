@@ -144,6 +144,10 @@ commands:
     description: Give the Gold ritual fragment core.
     usage: /fragmentcore
     permission: ritual.admin
+  gemshrine:
+    description: Manage decorative Gold ritual gem shrines.
+    usage: /gemshrine <create|color|move|remove|list> [name] [colour]
+    permission: op
   gemshards:
     description: View the Gold harvest shard reference.
   goldgemgui:

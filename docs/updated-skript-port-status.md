@@ -192,3 +192,9 @@ without resolving server-specific settings and prior branding changes.
   Snap's fullscreen flash is not ported;
   it reports recognized gem types in the affected players' inventories. Requires
   live-server testing.
+
+- Decorative `gemshrine.sk` shrines are partially ported: operator `/gemshrine`
+  can create, recolor, move, list and remove persistent particle shrines. They
+  render only near players in loaded chunks; names and colours are validated and
+  the count is capped at 128. Shrine placement automation for the Awakening
+  dimension, ritual linking, and full visual parity remain unimplemented.

@@ -1,0 +1,141 @@
+package com.blissmp.features.gems;
+
+import com.blissmp.BlissMP;
+import com.blissmp.commands.CommandManager;
+import com.blissmp.managers.Vars;
+import com.blissmp.utils.Text;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.List;
+import java.util.Locale;
+
+/** Persistent, decorative shrines from gemshrine.sk; no ritual items are consumed. */
+final class GoldGemShrines {
+    private static final String LOC = "gemshrine.loc::";
+    private static final String COL = "gemshrine.col::";
+    private static final String RING = "gemshrine.ringy::";
+    private static final int MAX_SHRINES = 128;
+    private static final List<String> COMMANDS = List.of("create", "color", "colour", "move", "remove", "list");
+    private static final List<String> COLORS = List.of("gold", "red", "orange", "green", "cyan", "blue", "purple", "magenta", "white");
+    private final BlissMP plugin;
+    private BukkitTask task;
+    private long tick;
+
+    GoldGemShrines(BlissMP plugin) { this.plugin = plugin; }
+
+    void enable() {
+        plugin.getCommands().register(new CommandManager.CommandHandler() {
+            @Override public boolean execute(CommandSender sender, String label, String[] args) {
+                if (!sender.isOp()) { Text.send(sender, "&cYou do not have permission."); return true; }
+                if (!(sender instanceof Player player)) { Text.send(sender, "&cThis command requires a player."); return true; }
+                command(player, args);
+                return true;
+            }
+            @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
+                if (!sender.isOp()) return List.of();
+                if (args.length == 1) return CommandManager.filter(COMMANDS, args[0]);
+                if (args.length == 2 && !args[0].equalsIgnoreCase("create"))
+                    return CommandManager.filter(Vars.childKeys(LOC + "*"), args[1]);
+                if (args.length == 3 && (args[0].equalsIgnoreCase("create") || args[0].equalsIgnoreCase("color") || args[0].equalsIgnoreCase("colour")))
+                    return CommandManager.filter(COLORS, args[2]);
+                return List.of();
+            }
+        }, "gemshrine");
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::draw, 2L, 2L);
+    }
+
+    void disable() { if (task != null) task.cancel(); }
+
+    private static void command(Player p, String[] args) {
+        if (args.length == 1 && args[0].equalsIgnoreCase("list")) {
+            List<String> names = Vars.childKeys(LOC + "*");
+            Text.send(p, "&6Gem shrines: &f" + (names.isEmpty() ? "none" : String.join(", ", names)));
+            return;
+        }
+        if (args.length < 2 || args.length > 3 || !GoldShrineRules.validName(args[1])) {
+            Text.send(p, "&6/gemshrine create <name> [colour] &7| &6color <name> <colour> &7| &6move/remove <name> &7| &6list");
+            Text.send(p, "&7Names may contain letters, numbers, underscores and hyphens (up to 32 characters).");
+            return;
+        }
+        String action = args[0].toLowerCase(Locale.ROOT);
+        String name = args[1].toLowerCase(Locale.ROOT);
+        boolean exists = Vars.isSet(LOC + name);
+        if (action.equals("create")) {
+            Integer color = GoldShrineRules.color(args.length == 3 ? args[2] : "white");
+            if (color == null) { Text.send(p, "&cUnknown colour; use a preset or #RRGGBB."); return; }
+            if (!exists && Vars.childKeys(LOC + "*").size() >= MAX_SHRINES) {
+                Text.send(p, "&cShrine limit reached (128)."); return;
+            }
+            Vars.set(LOC + name, p.getLocation().clone());
+            Vars.set(COL + name, color);
+            Vars.delete(RING + name);
+            Text.send(p, "&aShrine &f" + name + " &acreated here.");
+        } else if (!exists) {
+            Text.send(p, "&cNo shrine called " + name + ".");
+        } else if ((action.equals("color") || action.equals("colour")) && args.length == 3) {
+            Integer color = GoldShrineRules.color(args[2]);
+            if (color == null) { Text.send(p, "&cUnknown colour; use a preset or #RRGGBB."); return; }
+            Vars.set(COL + name, color);
+            Text.send(p, "&aShrine colour updated.");
+        } else if (action.equals("move") && args.length == 2) {
+            Vars.set(LOC + name, p.getLocation().clone());
+            Text.send(p, "&aShrine moved here.");
+        } else if (action.equals("remove") && args.length == 2) {
+            Vars.delete(LOC + name);
+            Vars.delete(COL + name);
+            Vars.delete(RING + name);
+            Text.send(p, "&aShrine removed.");
+        } else {
+            Text.send(p, "&cInvalid shrine command or arguments.");
+        }
+    }
+
+    private void draw() {
+        tick++;
+        for (String name : Vars.childKeys(LOC + "*")) {
+            Location base = Vars.getLocation(LOC + name);
+            if (base == null || base.getWorld() == null) continue;
+            World world = base.getWorld();
+            if (!world.isChunkLoaded(base.getBlockX() >> 4, base.getBlockZ() >> 4)) continue;
+            boolean near = world.getPlayers().stream().anyMatch(p -> p.getLocation().distanceSquared(base) <= 48 * 48);
+            if (!near) continue;
+            Integer savedColor = GoldShrineRules.savedColor(Vars.get(COL + name));
+            int rgb = savedColor == null ? 0xf0f0fa : savedColor;
+            Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(rgb), .9f);
+            // A vertical six-sided gem, facing the shrine's saved yaw.
+            double angle = Math.toRadians(-base.getYaw() + 90);
+            double[] xs = {0, .55, .55, 0, -.55, -.55, 0};
+            double[] ys = {1, .45, -.45, -1, -.45, .45, 1};
+            for (int edge = 0; edge < 6; edge++) {
+                for (int step = 0; step < 7; step++) {
+                    double f = step / 7.0;
+                    double x = xs[edge] + (xs[edge + 1] - xs[edge]) * f;
+                    double y = ys[edge] + (ys[edge + 1] - ys[edge]) * f;
+                    world.spawnParticle(Particle.DUST, base.getX() + x * Math.cos(angle), base.getY() + 3 + y,
+                            base.getZ() + x * Math.sin(angle), 1, 0, 0, 0, 0, dust, true);
+                }
+            }
+            double ringY = Vars.getDouble(RING + name, -4.85);
+            if (!Double.isFinite(ringY) || Math.abs(ringY) > 1024) ringY = -4.85;
+            for (int point = 0; point < 40; point++) {
+                double a = Math.toRadians(tick * 2 + point * 9);
+                world.spawnParticle(Particle.DUST, base.getX() + Math.cos(a) * 3, base.getY() + ringY,
+                        base.getZ() + Math.sin(a) * 3, 1, .05, .01, .05, 0, dust, true);
+            }
+            if (tick % 20 == 0) {
+                for (int point = 0; point < 45; point++) {
+                    double a = Math.toRadians(tick * 2 + point * 8);
+                    world.spawnParticle(Particle.CLOUD, base.getX() + Math.cos(a) * 3, base.getY() + ringY,
+                            base.getZ() + Math.sin(a) * 3, 0, 0, 1, 0, .3, null, true);
+                }
+            }
+        }
+    }
+}
