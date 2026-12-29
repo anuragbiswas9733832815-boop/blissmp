@@ -181,6 +181,8 @@ without resolving server-specific settings and prior branding changes.
   or unloaded chunks; visuals differ from the Skript and the latter skips the
   end burst. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
   the Awakened movesets and harvested fragments without rebuilding the item.
+  The no-argument command also cycles ordinary Gold fragments in harvest order;
+  both selection commands retain unrelated item metadata.
   Selected fragments use existing gem handlers where implemented; full ability
   parity is not guaranteed. Set 2 right-click marks a living
   target for six seconds with a 45-second cooldown and simplified visuals. Set 2

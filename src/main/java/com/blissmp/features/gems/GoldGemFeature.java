@@ -1348,16 +1348,26 @@ public final class GoldGemFeature implements Feature {
                     + "somewhere in your inventory!");
             return;
         }
-        if (args.length == 0) {
+        if (args.length > 1) {
+            send(player, "&cUsage: /changegemselected [fragment]");
             return;
         }
-        String target = args[0].toLowerCase(Locale.ROOT);
         String hf = Bliss.goldGemField(gg, "harvested");
         List<String> harvested = new ArrayList<>();
         if (hf != null && !hf.isEmpty()) {
             for (String part : hf.split(",")) {
                 harvested.add(part);
             }
+        }
+        String target = args.length == 0 ? nextGoldGem(harvested, Bliss.goldGemField(gg, "selected"))
+                : args[0].toLowerCase(Locale.ROOT);
+        if (target.isEmpty()) {
+            send(player, "<##F6C500>🔮 &cYou haven't harvested any gems yet!");
+            return;
+        }
+        if (target.equals("goldgem1") || target.equals("goldgem2")) {
+            send(player, "<##F6C500>🔮 &cMovesets are only for the Awakened Gold Gem.");
+            return;
         }
         if (!harvested.contains(target)) {
             send(player, "<##F6C500>🔮 &cYou haven't harvested the "
@@ -1368,7 +1378,7 @@ public final class GoldGemFeature implements Feature {
             }
             return;
         }
-        replaceGoldGem(player, gg, buildGoldGem(harvested, target));
+        replaceGoldGem(player, gg, GoldSelection.withSelected(gg, target));
         ActionBars.refreshPlayer(player);
         send(player, "<##F6C500>🔮 &aActive gem switched to "
                 + goldGemDisplayName(target));
@@ -1404,20 +1414,7 @@ public final class GoldGemFeature implements Feature {
             return;
         }
         boolean moveset = target.equals("goldgem1") || target.equals("goldgem2");
-        ItemStack replacement = existing.clone();
-        ItemMeta meta = replacement.getItemMeta();
-        List<Component> lore = meta.lore();
-        List<Component> updated = lore == null ? new ArrayList<>() : new ArrayList<>(lore);
-        boolean found = false;
-        for (int i = 0; i < updated.size(); i++) {
-            if (Text.plain(updated.get(i)).startsWith("selected:")) {
-                updated.set(i, Text.mm("&8selected:" + (moveset ? "" : target)));
-                found = true;
-            }
-        }
-        if (!found) updated.add(Text.mm("&8selected:" + (moveset ? "" : target)));
-        meta.lore(updated);
-        replacement.setItemMeta(meta);
+        ItemStack replacement = GoldSelection.withSelected(existing, moveset ? "" : target);
         player.getInventory().setItem(slot, replacement);
         if (moveset) {
             Vars.set(key, target.equals("goldgem2") ? 2 : 1);
@@ -1488,7 +1485,7 @@ public final class GoldGemFeature implements Feature {
                 }
             }
         }
-        replaceGoldGem(player, gg, buildGoldGem(harvested, randomGem));
+        replaceGoldGem(player, gg, GoldSelection.withSelected(gg, randomGem));
         ActionBars.refreshPlayer(player);
         send(player, "<##F6C500>🔮 &aRandomly switched to "
                 + goldGemDisplayName(randomGem));
