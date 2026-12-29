@@ -145,9 +145,9 @@ without resolving server-specific settings and prior branding changes.
   or when the feature is disabled. Ordinary Gold selection and death reset skip
   awakened items to avoid rebuilding them as ordinary Gold. This is only a partial
   port: `/awakenedgold [player] [gem,gem,...|none]` gives a preview item using
-  the updated model and lore fields. `/aggreset [player] [snap|all]` resets
-  the implemented Snap cooldown only. Snap is partially implemented; other named
-  active abilities are not implemented.
+  the updated model and lore fields. `/aggreset [player] [snap|wrath|all]` resets
+  the implemented Snap and Wrath cooldowns. Snap and Gilded Wrath are partial;
+  other named active abilities are not implemented.
   Harvested fire, speed, strength, wealth and flux provide their periodic buffs
   when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,
@@ -168,7 +168,10 @@ without resolving server-specific settings and prior branding changes.
   active abilities and shrines remain incomplete. Snap uses right-click while
   holding an unselected awakened item (not sneaking), locks nearby players' gem
   clicks and hand swaps for 30 seconds, and has a 120-second cooldown. It does
-  not suppress passive effects or handlers that ignore cancelled events; its
-  set switching and fullscreen flash are not ported; it reports recognized gem
-  types in the affected players' inventories. Requires
+  not suppress passive effects or handlers that ignore cancelled events.
+  Sneak-right-click starts a simplified Gilded Wrath with a 21-tick windup,
+  7-block burst, three-heart generic damage, knockback and 50-second cooldown.
+  Its visuals are simplified, and interruption by logout/death/world change
+  cancels the burst. Snap's set switching and fullscreen flash are not ported;
+  it reports recognized gem types in the affected players' inventories. Requires
   live-server testing.

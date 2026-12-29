@@ -28,6 +28,10 @@ final class AwakenedGoldRules {
         return Set.copyOf(result);
     }
 
+    static boolean wrathTarget(boolean self, boolean alive, double distanceSquared) {
+        return !self && alive && Double.isFinite(distanceSquared) && distanceSquared >= 0 && distanceSquared <= 49;
+    }
+
     static boolean snapReady(boolean holding, boolean selected, boolean sneaking, boolean blocked, long now, long expires) {
         return holding && !selected && !sneaking && !blocked && now >= expires;
     }

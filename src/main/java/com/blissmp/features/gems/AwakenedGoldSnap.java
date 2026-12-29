@@ -9,6 +9,8 @@ import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Entity;
 import org.bukkit.command.CommandSender;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -17,9 +19,12 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,13 +35,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/** Snap's first-set input and temporary interaction lock; other awakened powers are separate. */
+/** Awakened input with Snap and a partial Gilded Wrath implementation. */
 final class AwakenedGoldSnap implements Listener {
     private static final long DURATION_MS = 30_000;
     private static final long COOLDOWN_MS = 120_000;
+    private static final long WRATH_COOLDOWN_MS = 50_000;
     private final BlissMP plugin;
     private final Map<UUID, Long> snapped = new HashMap<>();
     private final Map<UUID, Long> cooldowns = new HashMap<>();
+    private final Map<UUID, Long> wrathCooldowns = new HashMap<>();
+    private final Map<UUID, BukkitTask> wrathCasts = new HashMap<>();
     private BukkitTask cleanup;
 
     AwakenedGoldSnap(BlissMP plugin) { this.plugin = plugin; }
@@ -47,29 +55,31 @@ final class AwakenedGoldSnap implements Listener {
             long now = System.currentTimeMillis();
             snapped.values().removeIf(expiry -> expiry <= now);
             cooldowns.values().removeIf(expiry -> expiry <= now);
+            wrathCooldowns.values().removeIf(expiry -> expiry <= now);
         }, 1200L, 1200L);
     }
     private void registerReset() {
         plugin.getCommands().register(new CommandManager.CommandHandler() {
             @Override public boolean execute(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) { Text.send(sender, "&cYou do not have permission."); return true; }
-                if (args.length > 2) { Text.send(sender, "&cUsage: /" + label + " [player] [snap|all]"); return true; }
+                if (args.length > 2) { Text.send(sender, "&cUsage: /" + label + " [player] [snap|wrath|all]"); return true; }
                 Player target = args.length == 0 && sender instanceof Player player ? player
                         : args.length > 0 ? Bukkit.getPlayerExact(args[0]) : null;
                 if (target == null) { Text.send(sender, "&cSpecify an online player."); return true; }
                 String ability = args.length == 2 ? args[1].toLowerCase(Locale.ROOT) : "all";
-                if (!ability.equals("snap") && !ability.equals("all")) {
-                    Text.send(sender, "&cOnly Snap has a resettable Awakened ability cooldown so far.");
+                if (!List.of("snap", "wrath", "all").contains(ability)) {
+                    Text.send(sender, "&cOnly Snap and Gilded Wrath have resettable cooldowns so far.");
                     return true;
                 }
-                cooldowns.remove(target.getUniqueId());
-                Text.send(sender, "&6Reset Snap cooldown for " + target.getName() + ".");
+                if (!ability.equals("wrath")) cooldowns.remove(target.getUniqueId());
+                if (!ability.equals("snap")) wrathCooldowns.remove(target.getUniqueId());
+                Text.send(sender, "&6Reset " + ability + " cooldown(s) for " + target.getName() + ".");
                 return true;
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) return List.of();
                 if (args.length == 1) return CommandManager.filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args[0]);
-                if (args.length == 2) return CommandManager.filter(List.of("snap", "all"), args[1]);
+                if (args.length == 2) return CommandManager.filter(List.of("snap", "wrath", "all"), args[1]);
                 return List.of();
             }
         }, "aggreset");
@@ -78,8 +88,11 @@ final class AwakenedGoldSnap implements Listener {
     void disable() {
         HandlerList.unregisterAll(this);
         if (cleanup != null) cleanup.cancel();
+        for (BukkitTask task : wrathCasts.values()) task.cancel();
+        wrathCasts.clear();
         snapped.clear();
         cooldowns.clear();
+        wrathCooldowns.clear();
     }
     private boolean isSnapped(Player player, long now) {
         return snapped.getOrDefault(player.getUniqueId(), 0L) > now;
@@ -125,6 +138,15 @@ final class AwakenedGoldSnap implements Listener {
         if (item == null) return;
         long now = System.currentTimeMillis();
         boolean selected = !Bliss.goldGemField(item, "selected").isEmpty();
+        if (selected || isSnapped(caster, now)) return;
+        if (caster.isSneaking()) {
+            if (now < wrathCooldowns.getOrDefault(caster.getUniqueId(), 0L)
+                    || wrathCasts.containsKey(caster.getUniqueId()) || wrathCasts.size() >= 32) return;
+            event.setCancelled(true);
+            wrathCooldowns.put(caster.getUniqueId(), now + WRATH_COOLDOWN_MS);
+            startWrath(caster);
+            return;
+        }
         if (!AwakenedGoldRules.snapReady(true, selected, caster.isSneaking(), isSnapped(caster, now),
                 now, cooldowns.getOrDefault(caster.getUniqueId(), 0L))) return;
         event.setCancelled(true);
@@ -158,4 +180,58 @@ final class AwakenedGoldSnap implements Listener {
         caster.getWorld().playSound(origin, "block.bell.use", 1f, 1.8f);
         caster.getWorld().playSound(origin, "entity.zombie_villager.cure", .6f, 2f);
     }
+    private void startWrath(Player caster) {
+        UUID id = caster.getUniqueId();
+        UUID world = caster.getWorld().getUID();
+        Text.send(caster, "&6🔮 You have activated Gilded Wrath");
+        Location origin = caster.getLocation();
+        caster.getWorld().playSound(origin, "block.beacon.activate", 1.5f, 1.5f);
+        caster.getWorld().playSound(origin, "block.amethyst_block.resonate", 1.5f, .8f);
+        caster.getWorld().playSound(origin, "block.respawn_anchor.charge", 1.2f, .7f);
+        BukkitRunnable cast = new BukkitRunnable() {
+            private int tick;
+            @Override public void run() {
+                if (!caster.isOnline() || caster.isDead() || !caster.getWorld().getUID().equals(world)) {
+                    wrathCasts.remove(id);
+                    cancel();
+                    return;
+                }
+                Location center = caster.getLocation();
+                if (++tick < 21) {
+                    if (tick % 2 == 0) {
+                        center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, .4, 0), 12, 3, .2, 3, 0);
+                        center.getWorld().spawnParticle(Particle.DUST, center.clone().add(0, .4, 0), 12, 3, .2, 3, 0,
+                                new Particle.DustOptions(Color.fromRGB(190, 170, 96), 1.2f));
+                    }
+                    return;
+                }
+                wrathCasts.remove(id);
+                cancel();
+                detonate(caster, center);
+            }
+        };
+        wrathCasts.put(id, cast.runTaskTimer(plugin, 1L, 1L));
+    }
+
+    private static void detonate(Player caster, Location center) {
+        center.getWorld().playSound(center, "entity.warden.sonic_boom", 1f, 1.6f);
+        center.getWorld().playSound(center, "item.mace.smash_ground_heavy", 1.2f, .7f);
+        center.getWorld().playSound(center, "block.bell.resonate", 1.2f, 1.3f);
+        center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, 1, 0), 40, .5, .5, .5, .35);
+        center.getWorld().spawnParticle(Particle.WAX_ON, center.clone().add(0, 1.5, 0), 20, 2.5, 1.2, 2.5, 0);
+        for (Entity entity : center.getWorld().getNearbyEntities(center, 7, 7, 7)) {
+            if (!(entity instanceof LivingEntity target)) continue;
+            double distance = center.distanceSquared(target.getLocation());
+            if (!AwakenedGoldRules.wrathTarget(target.equals(caster), !target.isDead(), distance)) continue;
+            target.damage(6); // Source deals three hearts without specifying an attacker.
+            Vector direction = target.getLocation().toVector().subtract(center.toVector()).setY(0);
+            if (direction.lengthSquared() > .0001) target.setVelocity(direction.normalize().multiply(1.3).setY(.6));
+        }
+    }
+
+    @EventHandler public void onQuit(PlayerQuitEvent event) {
+        BukkitTask task = wrathCasts.remove(event.getPlayer().getUniqueId());
+        if (task != null) task.cancel();
+    }
+
 }

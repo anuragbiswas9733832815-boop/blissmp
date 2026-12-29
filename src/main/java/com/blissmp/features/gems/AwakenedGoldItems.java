@@ -47,7 +47,7 @@ final class AwakenedGoldItems {
                 "&7- &f <##F7E38A>ꜱɴᴀᴘ", "&7- <##F7E38A>ɢᴏʟᴅᴇɴ ᴅʀɪʟʟ",
                 "&7- &f <##F7E38A>ᴘʀᴏᴘʜᴇᴛ'ꜱ ʟᴀᴅᴅᴇʀ", "", "&7- <##F6A849>ɢɪʟᴅᴇᴅ ʙʟɪᴛᴢ",
                 "&7- &f <##F6A849>ʀᴀʏʟᴇʀ", "&7- <##F6A849>ɢɪʟᴅᴇᴅ ᴠɪᴏʟᴀ",
-                "&7- &f <##F6A849>ᴍᴀʀᴋ ᴏꜰ ᴛʜᴇ ʙᴇᴀꜱᴛ", "", "&ePreview: Snap is available; other powers are unfinished.")) {
+                "&7- &f <##F6A849>ᴍᴀʀᴋ ᴏꜰ ᴛʜᴇ ʙᴇᴀꜱᴛ", "", "&ePreview: Snap and Wrath are partial; other powers are unfinished.")) {
             lore.add(Text.mm(line));
         }
         String names = harvested.isEmpty() ? "&7ɴᴏɴᴇ" : harvested.stream()
@@ -71,7 +71,7 @@ final class AwakenedGoldItems {
                 List<String> harvested = parseHarvests(args.length == 2 ? args[1] : null);
                 if (harvested == null) { Text.send(sender, "&cInvalid or duplicate gem. Use comma-separated gem names or none."); return true; }
                 target.getInventory().addItem(create(harvested)).values().forEach(left -> target.getWorld().dropItemNaturally(target.getLocation(), left));
-                Text.send(sender, "&6Gave " + target.getName() + " an Awakened Gold preview. Some passives and Snap work; other powers are unfinished.");
+                Text.send(sender, "&6Gave " + target.getName() + " an Awakened Gold preview. Some passives, Snap and Wrath work; other powers are unfinished.");
                 return true;
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {

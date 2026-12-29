@@ -11,6 +11,13 @@ class AwakenedGoldRulesTest {
         assertEquals(Set.of("fire", "flux"), AwakenedGoldRules.harvests("fire,flux,fire,fires"));
         assertFalse(AwakenedGoldRules.harvests("wildfire").contains("fire"));
     }
+    @Test void wrathUsesSevenBlockSphereAndExcludesCasterOrDeadTargets() {
+        assertTrue(AwakenedGoldRules.wrathTarget(false, true, 49));
+        assertFalse(AwakenedGoldRules.wrathTarget(false, true, 49.01));
+        assertFalse(AwakenedGoldRules.wrathTarget(true, true, 1));
+        assertFalse(AwakenedGoldRules.wrathTarget(false, false, 1));
+        assertFalse(AwakenedGoldRules.wrathTarget(false, true, Double.NaN));
+    }
     @Test void snapFeedbackRecognizesGemNamesWithoutMatchingOrdinaryItems() {
         assertEquals(Set.of("fire"), AwakenedGoldRules.snapGemTypes("ꜰɪʀᴇ ɢᴇᴍ"));
         assertEquals(Set.of("strength"), AwakenedGoldRules.snapGemTypes("sᴛʀᴇɴɢᴛʜ ɢᴇᴍ"));
