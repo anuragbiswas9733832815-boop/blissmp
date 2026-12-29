@@ -14,8 +14,16 @@ import java.nio.file.Path;
 import java.util.List;
 
 /** Optional WorldEdit/FAWE API bridge, loaded only when one of the plugins is enabled. */
-final class AwakeningSchematic {
+public final class AwakeningSchematic {
     private AwakeningSchematic() { }
+
+    /** Shared centered Y=40 paste used by the Awakening and Control Room Skripts. */
+    public static String pasteCentered(World world, String filename) throws Exception {
+        AwakeningPasteRules.Bounds b = paste(world, filename);
+        return b.minX() + "," + b.minY() + "," + b.minZ() + "," + b.maxX() + "," + b.maxY() + "," + b.maxZ();
+    }
+
+    public static boolean validFileName(String filename) { return AwakeningPasteRules.validFileName(filename); }
 
     static AwakeningPasteRules.Bounds paste(World world, String filename) throws Exception {
         if (!AwakeningPasteRules.validFileName(filename)) throw new IOException("Invalid schematic filename (use a plain file name).");

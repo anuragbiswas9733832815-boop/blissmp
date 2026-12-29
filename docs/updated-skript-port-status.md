@@ -215,3 +215,9 @@ without resolving server-specific settings and prior branding changes.
   the source skybox, reward-command override, and full source ritual parity
   remain unimplemented. All of this needs live-server testing;
   pedestal adjustments require `place` to apply.
+
+- The Control Room has an explicit FAWE/WorldEdit build path using the updated
+  default `control_room_bliss_not_the_best.schem`: `/assessment controlroom
+  build schem`. `/assessment controlroom schem <filename>` selects another file.
+  The existing native/NBT `build` path remains unchanged. See
+  `docs/schematic-inventory.md` for reported filenames and unresolved mappings.

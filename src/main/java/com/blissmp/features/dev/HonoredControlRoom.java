@@ -2152,6 +2152,46 @@ public final class HonoredControlRoom {
         return source;
     }
 
+    /** Explicit alternative to the existing native/NBT builder, never a silent fallback. */
+    private void pasteSchematic(Player player, boolean confirmed) {
+        if ((Vars.getBool("ho::cr::schematicBuilt", false) || Vars.getBool("ho::cr::schematicIncomplete", false)) && !confirmed) {
+            Text.send(player, "&cA prior schematic paste exists or was interrupted. Inspect the world and use /assessment controlroom build schem confirm to retry.");
+            return;
+        }
+        loadWorld();
+        World w = hoWorld();
+        if (w == null) { Text.send(player, "&cThe Control Room world could not be loaded."); return; }
+        String file = Vars.getString("bcfg::controlroom::schem", "control_room_bliss_not_the_best.schem");
+        Text.send(player, "&ePasting " + file + " into " + WORLD_NAME + "; existing blocks can be overwritten.");
+        Vars.set("ho::cr::schematicIncomplete", true);
+        try {
+            String bounds = com.blissmp.features.gems.AwakeningSchematic.pasteCentered(w, file);
+            Vars.set("ho::cr::schematicBuilt", true);
+            Vars.delete("ho::cr::schematicIncomplete");
+            Vars.set("ho::cr::schematicBounds", bounds);
+            Vars.set("ho::cr::builtWorld", WORLD_NAME);
+            // Preserve existing configured stations and manual arrivals.
+            if (Vars.getLocation("ho::cr::arrival") == null) {
+                for (int y = Math.min(250, w.getMaxHeight() - 2); y > Math.max(20, w.getMinHeight()); y--) {
+                    if (w.getBlockAt(0, y - 1, 0).getType().isSolid()
+                            && w.getBlockAt(0, y, 0).isPassable() && w.getBlockAt(0, y + 1, 0).isPassable()) {
+                        Vars.set("ho::cr::arrival", new Location(w, .5, y, .5));
+                        break;
+                    }
+                }
+            }
+            if (Vars.getLocation("ho::cr::armor") == null) Vars.set("ho::cr::armor", new Location(w, -.5, 92, 6.5, -90, 0));
+            if (Vars.getLocation("ho::cr::border") == null) Vars.set("ho::cr::border", new Location(w, -.5, 87, 7.5));
+            if (Vars.getLocation("ho::cr::enchants") == null) Vars.set("ho::cr::enchants", new Location(w, -.5, 83, 6.5, -90, 0));
+            Bukkit.getScheduler().runTaskLater(plugin, this::rebuildAll, 20L);
+            Text.send(player, "&aControl Room schematic pasted. Check station and arrival locations before teleporting.");
+        } catch (Exception ex) {
+            Text.send(player, "&cPaste failed: " + (ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage()));
+            Text.send(player, "&eThe world may be partially changed. Inspect it before a confirmed retry.");
+            plugin.getLogger().warning("Control Room schematic paste failed: " + ex);
+        }
+    }
+
     // ==================================================================
     // Void return & Kit/Rule enforcement
     // ==================================================================
@@ -2856,9 +2896,25 @@ public final class HonoredControlRoom {
                 rebuildAll();
                 Text.send(p, "&aStations anchored: arrival here, enchants 21N, potions 21S, border 21E, armor 21W, abilities 15NE.");
             }
+            case "schem", "schematic" -> {
+                if (a3.isEmpty()) {
+                    Text.send(p, "&7Control Room schematic: &f" + Vars.getString("bcfg::controlroom::schem", "control_room_bliss_not_the_best.schem"));
+                } else if (!com.blissmp.features.gems.AwakeningSchematic.validFileName(a3)) {
+                    Text.send(p, "&cUse a plain schematic filename.");
+                } else {
+                    Vars.set("bcfg::controlroom::schem", a3);
+                    Text.send(p, "&aSchematic set. Run /assessment controlroom build schem to paste it.");
+                }
+            }
             case "build" -> {
-                String src = buildRoom();
-                Text.send(p, "&aControl Room built in &f" + WORLD_NAME + " &7(&f" + src + "&7).");
+                if ("schem".equalsIgnoreCase(a3) || "schematic".equalsIgnoreCase(a3)) {
+                    pasteSchematic(p, "confirm".equalsIgnoreCase(a4));
+                } else if (!a3.isEmpty()) {
+                    Text.send(p, "&cUse /assessment controlroom build [schem [confirm]].");
+                } else {
+                    String src = buildRoom();
+                    Text.send(p, "&aControl Room built in &f" + WORLD_NAME + " &7(&f" + src + "&7).");
+                }
             }
             case "sky" -> {
                 if ("clear".equals(a3) || "off".equals(a3) || "kill".equals(a3)) {
@@ -3775,7 +3831,7 @@ public final class HonoredControlRoom {
                 case "honoredone" -> filter(args[offset + 1], List.of("set", "clear", "status"));
                 case "compass" -> filter(args[offset + 1], List.of("juggernaut", "player", "all", "clear"));
                 case "controlroom" -> filter(args[offset + 1], List.of(
-                        "set", "clear", "tp", "status", "dimension", "build", "anchor",
+                        "set", "clear", "tp", "status", "dimension", "build", "schem", "anchor",
                         "enchants", "potions", "armor", "border", "abilities", "spawn", "sky"));
                 default -> List.of();
             };
@@ -3786,6 +3842,10 @@ public final class HonoredControlRoom {
                 return onlineNames(args[offset + 2]);
             }
             if ("controlroom".equals(a1)) {
+                if ("schem".equals(a2) || "schematic".equals(a2)) {
+                    return filter(args[offset + 2], List.of("control_room_bliss_not_the_best.schem", "control.schem"));
+                }
+                if ("build".equals(a2)) return filter(args[offset + 2], List.of("schem"));
                 if ("sky".equals(a2)) {
                     return filter(args[offset + 2], List.of("build", "clear"));
                 }
