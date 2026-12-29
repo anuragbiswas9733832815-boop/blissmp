@@ -130,7 +130,11 @@ features remain active unless explicitly changed below.
   carrying all seven fragments and a core, players see a non-consuming crown of
   seven orbiting displays; it is capped at 16 concurrent players, cleans up when
   prerequisites are lost, and uses simplified spark particles. The crown is only
-  a readiness indicator. Right-clicking a core with seven distinct fragments and
+  a readiness indicator. `/goldritual start|drop|dropstop|stop|end|status`
+  provides operator controls; `stop`/`end` cancels all Gold ritual and assembly
+  sessions, including from console. Unlike the source's admin test commands,
+  `start` still requires actual inventory ingredients and `drop` requires seven
+  available dropped fragments; neither is a free test animation. Right-clicking a core with seven distinct fragments and
   a standard gem starts the wheel; right-click again nearby to lodge the core and
   begin a simplified 31-second creation sequence. Seven fragment displays orbit
   a Gold frame and fly into it in source impact order, changing the frame models

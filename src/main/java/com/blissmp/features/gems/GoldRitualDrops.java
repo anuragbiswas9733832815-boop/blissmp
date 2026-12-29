@@ -68,9 +68,9 @@ final class GoldRitualDrops implements Listener {
         }.runTaskTimer(plugin, 1L, 1L);
         checks.put(id, task);
     }
-    private void check(Player player, Location location) {
+    boolean check(Player player, Location location) {
         UUID playerId = player.getUniqueId();
-        if (wheel.active(playerId) || windups.size() >= MAX_WINDUPS || windups.containsKey(playerId)) return;
+        if (wheel.active(playerId) || windups.size() >= MAX_WINDUPS || windups.containsKey(playerId)) return false;
         Item[] found = new Item[7];
         for (Entity entity : location.getWorld().getNearbyEntities(location, 2.5, 2, 2.5)) {
             if (!(entity instanceof Item item) || reserved.contains(item.getUniqueId())) continue;
@@ -78,9 +78,9 @@ final class GoldRitualDrops implements Listener {
             if (id >= 1 && id <= 7 && found[id - 1] == null) found[id - 1] = item;
         }
         List<Item> items = new ArrayList<>();
-        for (Item item : found) { if (item == null) return; items.add(item); }
+        for (Item item : found) { if (item == null) return false; items.add(item); }
         GoldRitualDroppedInputs inputs = new GoldRitualDroppedInputs(location.getWorld(), items);
-        if (!inputs.valid()) return;
+        if (!inputs.valid()) return false;
         reserved.addAll(inputs.ids());
         windupInputs.put(playerId, inputs);
         Location center = location.getBlock().getLocation().add(.5, .2, .5);
@@ -115,11 +115,28 @@ final class GoldRitualDrops implements Listener {
             private void finish() { windups.remove(playerId); windupInputs.remove(playerId); cancel(); }
         }.runTaskTimer(plugin, 1L, 2L);
         windups.put(playerId, task);
+        return true;
+    }
+    String state(UUID id) {
+        if (windups.containsKey(id)) return "dropped-fragment assembly";
+        if (checks.containsKey(id)) return "waiting for dropped fragment";
+        return "none";
+    }
+    int stopAll() {
+        Set<UUID> players = new HashSet<>(checks.keySet());
+        players.addAll(windups.keySet());
+        for (UUID id : players) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null && player.isOnline()) Text.send(player, "&cGold fragment assembly stopped by an administrator. No items were consumed.");
+            cancelPending(id);
+        }
+        return players.size();
     }
     private void release(GoldRitualDroppedInputs inputs) { reserved.removeAll(inputs.ids()); }
-    private void cancelPending(UUID id) {
+    boolean cancelPending(UUID id) {
         BukkitTask check = checks.remove(id); if (check != null) check.cancel();
         BukkitTask windup = windups.remove(id); if (windup != null) windup.cancel();
         GoldRitualDroppedInputs inputs = windupInputs.remove(id); if (inputs != null) release(inputs);
+        return check != null || windup != null;
     }
 }

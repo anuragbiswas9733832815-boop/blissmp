@@ -89,48 +89,77 @@ final class GoldRitualWheelPreview implements Listener {
         if (existing == null && !GoldRitualItems.hasAllFragments(Arrays.asList(player.getInventory().getContents()))) return;
         event.setCancelled(true);
         if (existing != null) {
-            if (!player.getWorld().equals(existing.center.getWorld())
-                    || player.getLocation().distanceSquared(existing.center) > 5.5 * 5.5) {
-                Text.send(player, "&eMove closer to the wheel to lodge the core.");
-                return;
-            }
-            if (existing.lodgeAt >= 0) return;
-            GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player, existing.dropped != null);
-            if (existing.dropped != null && !existing.dropped.valid()) { clear(id); Text.send(player, "&cDropped fragments are no longer available."); return; }
-            if (plan.plan() == null) { Text.send(player, "&c" + plan.error()); return; }
-            try {
-                Location hand = player.getEyeLocation().add(player.getLocation().getDirection().multiply(.4)).add(0, -.2, 0);
-                existing.flying = spawn(hand, GoldRitualItems.core(), .55f);
-                existing.hand = hand;
-                existing.lodgeAt = tick;
-                Text.send(player, existing.dropped == null
-                        ? "&eGold creation started. Keep the core in your main hand and ingredients in your inventory."
-                        : "&eGold creation started. Hold the core and keep the seven fragments on the ground until completion.");
-            } catch (RuntimeException ex) {
-                clear(id);
-                plugin.getLogger().warning("Gold ritual lodging failed: " + ex.getMessage());
-                Text.send(player, "&cCould not start lodging. No items were consumed.");
-            }
+            lodge(player, existing);
             return;
         }
-        if (wheels.size() >= LIMIT) {
-            Text.send(player, "&cThe ritual is busy. No items were consumed.");
-            return;
+        beginInventory(player);
+    }
+    private boolean lodge(Player player, Wheel existing) {
+        UUID id = player.getUniqueId();
+        if (!player.getWorld().equals(existing.center.getWorld())
+                || player.getLocation().distanceSquared(existing.center) > 5.5 * 5.5) {
+            Text.send(player, "&eMove closer to the wheel to lodge the core.");
+            return false;
         }
+        if (existing.lodgeAt >= 0) { Text.send(player, "&eYour ritual is already underway."); return false; }
+        GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player, existing.dropped != null);
+        if (existing.dropped != null && !existing.dropped.valid()) { clear(id); Text.send(player, "&cDropped fragments are no longer available."); return false; }
+        if (plan.plan() == null) { Text.send(player, "&c" + plan.error()); return false; }
+        try {
+            Location hand = player.getEyeLocation().add(player.getLocation().getDirection().multiply(.4)).add(0, -.2, 0);
+            existing.flying = spawn(hand, GoldRitualItems.core(), .55f);
+            existing.hand = hand;
+            existing.lodgeAt = tick;
+            Text.send(player, existing.dropped == null
+                    ? "&eGold creation started. Keep the core in your main hand and ingredients in your inventory."
+                    : "&eGold creation started. Hold the core and keep the seven fragments on the ground until completion.");
+            return true;
+        } catch (RuntimeException ex) {
+            clear(id);
+            plugin.getLogger().warning("Gold ritual lodging failed: " + ex.getMessage());
+            Text.send(player, "&cCould not start lodging. No items were consumed.");
+            return false;
+        }
+    }
+    private boolean beginInventory(Player player) {
+        if (active(player.getUniqueId())) { Text.send(player, "&cYou already have an active Gold ritual."); return false; }
+        if (wheels.size() >= LIMIT) { Text.send(player, "&cThe ritual is busy. No items were consumed."); return false; }
         GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player);
-        if (plan.plan() == null) { Text.send(player, "&c" + plan.error()); return; }
+        if (plan.plan() == null) { Text.send(player, "&c" + plan.error()); return false; }
         Location center = player.getLocation().getBlock().getLocation().add(.5, 1.8, .5);
         List<ItemDisplay> displays = new ArrayList<>();
         try {
             displays.add(spawn(center, GoldRitualItems.core(721), .65f));
             for (int i = 1; i <= 7; i++) displays.add(spawn(center, GoldRitualItems.fragment(i), .42f));
-            wheels.put(id, new Wheel(center, displays, tick, null, null));
+            wheels.put(player.getUniqueId(), new Wheel(center, displays, tick, null, null));
             Text.send(player, "&eGold ritual ready: right-click again nearby to lodge the core and begin.");
+            return true;
         } catch (RuntimeException ex) {
             displays.forEach(ItemDisplay::remove);
             plugin.getLogger().warning("Gold ritual wheel failed: " + ex.getMessage());
             Text.send(player, "&cCould not start the ritual. No items were consumed.");
+            return false;
         }
+    }
+    boolean startFromCommand(Player player) {
+        if (!beginInventory(player)) return false;
+        if (lodge(player, wheels.get(player.getUniqueId()))) return true;
+        clear(player.getUniqueId());
+        return false;
+    }
+    int stopAll() {
+        int count = wheels.size();
+        for (UUID id : List.copyOf(wheels.keySet())) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null && player.isOnline()) Text.send(player, "&cGold ritual stopped by an administrator. No ingredients were consumed.");
+            clear(id);
+        }
+        return count;
+    }
+    String state(UUID id) {
+        Wheel wheel = wheels.get(id);
+        if (wheel == null) return "none";
+        return wheel.lodgeAt < 0 ? "wheel awaiting core" : "creation in progress";
     }
     boolean beginDropped(Player player, Location center, GoldRitualDroppedInputs dropped, Runnable release) {
         if (!player.isOnline() || player.isDead() || active(player.getUniqueId()) || wheels.size() >= LIMIT

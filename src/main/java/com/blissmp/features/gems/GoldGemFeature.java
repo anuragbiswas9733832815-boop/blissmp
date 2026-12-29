@@ -122,6 +122,7 @@ public final class GoldGemFeature implements Feature {
         ritualWheelPreview.enable();
         ritualDrops = new GoldRitualDrops(plugin, ritualWheelPreview);
         ritualDrops.enable();
+        new GoldRitualCommands(plugin, ritualWheelPreview, ritualDrops);
         ritualCrown = new GoldRitualCrown(plugin, ritualWheelPreview);
         ritualCrown.enable();
         shrines = new GoldGemShrines(plugin);
