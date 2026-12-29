@@ -5,8 +5,6 @@ import com.blissmp.managers.Vars;
 import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
@@ -40,11 +38,16 @@ final class AwakenedGoldCombat implements Listener {
     private record Phase(Player target, Set<UUID> viewers, BukkitTask endTask) { }
     private final Map<UUID, Phase> phases = new HashMap<>();
     private final BlissMP plugin;
+    private final AwakenedBlackFlash blackFlash;
 
-    AwakenedGoldCombat(BlissMP plugin) { this.plugin = plugin; }
-    void enable() { plugin.getServer().getPluginManager().registerEvents(this, plugin); }
+    AwakenedGoldCombat(BlissMP plugin) { this.plugin = plugin; this.blackFlash = new AwakenedBlackFlash(plugin); }
+    void enable() {
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        blackFlash.enable();
+    }
     void disable() {
         HandlerList.unregisterAll(this);
+        blackFlash.disable();
         for (UUID id : Set.copyOf(phases.keySet())) endPhase(id);
         flows.clear();
         for (BukkitTask task : blackFlashCooldowns.values()) task.cancel();
@@ -118,7 +121,7 @@ final class AwakenedGoldCombat implements Listener {
             BukkitTask cooldown = Bukkit.getScheduler().runTaskLater(plugin, () -> blackFlashCooldowns.remove(attackerId), 200L);
             blackFlashCooldowns.put(attackerId, cooldown);
             Text.send(attacker, "&f<##FFC23A>🔮 &0&lʙʟᴀᴄᴋ ꜰʟᴀꜱʜ");
-            blackFlashEffect(target);
+            blackFlash.play(attacker, target);
         }
         if (has(attacker, "fire") && ThreadLocalRandom.current().nextInt(100) < 15) target.setFireTicks(80);
         if (has(attacker, "life") && undead(target)) {
@@ -133,17 +136,6 @@ final class AwakenedGoldCombat implements Listener {
             flows.put(attacker.getUniqueId(), new Flow(target.getUniqueId(), stack));
             event.setDamage(event.getDamage() + stack * 2); // Skript damage values are hearts.
         }
-    }
-
-    private static void blackFlashEffect(LivingEntity target) {
-        Location center = target.getLocation().add(0, 1.1, 0);
-        var world = center.getWorld();
-        world.playSound(center, "entity.generic.explode", 1.3f, 1.5f);
-        world.playSound(center, "entity.player.attack.crit", 1.5f, .6f);
-        world.playSound(center, "block.beacon.power_select", 1.5f, 2f);
-        world.playSound(center, "entity.lightning_bolt.thunder", .6f, 1.8f);
-        world.spawnParticle(Particle.WAX_ON, center, 24, 1, 1, 1, 0);
-        world.spawnParticle(Particle.END_ROD, center, 16, .8, 1, .8, .04);
     }
 
     @EventHandler(ignoreCancelled = true)

@@ -1,0 +1,192 @@
+package com.blissmp.features.gems;
+
+import com.blissmp.BlissMP;
+import com.blissmp.commands.CommandManager;
+import com.blissmp.utils.Text;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Transformation;
+import org.bukkit.util.Vector;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.UUID;
+
+/** Capped, temporary Black Flash animation, shared by combat and the preview command. */
+final class AwakenedBlackFlash {
+    private static final int MAX_EFFECTS = 16;
+    private static final int MAX_VIEWERS = 32;
+    private static final int[] RED = {255, 255, 250, 235, 210, 180, 150, 120, 90, 60, 35, 15, 0};
+    private static final int[] GREEN = {0, 0, 20, 60, 110, 150, 185, 210, 225, 235, 240, 245, 250};
+    private static final Particle.DustOptions GOLD = new Particle.DustOptions(Color.fromRGB(255, 205, 70), 1.4f);
+    private static final Particle.DustOptions CREAM = new Particle.DustOptions(Color.fromRGB(255, 246, 210), 1.2f);
+    private final BlissMP plugin;
+    private final List<Effect> effects = new ArrayList<>();
+    private final List<ItemStack> frames = new ArrayList<>();
+    private BukkitTask task;
+
+    private static final class Viewer {
+        final UUID player;
+        final ItemDisplay display;
+        Viewer(UUID player, ItemDisplay display) { this.player = player; this.display = display; }
+    }
+    private static final class Effect {
+        final Entity target;
+        final World world;
+        final Vector forward;
+        final Vector side;
+        final List<Viewer> viewers = new ArrayList<>();
+        int age;
+        Effect(Entity target, World world, Vector forward, Vector side) {
+            this.target = target; this.world = world; this.forward = forward; this.side = side;
+        }
+    }
+
+    AwakenedBlackFlash(BlissMP plugin) { this.plugin = plugin; }
+
+    void enable() {
+        for (int i = 0; i < RED.length; i++) {
+            ItemStack item = new ItemStack(Material.PAPER);
+            ItemMeta meta = item.getItemMeta();
+            meta.setItemModel(new NamespacedKey("astral", "fx/vfx_flash"));
+            var data = meta.getCustomModelDataComponent();
+            data.setColors(List.of(Color.fromRGB(RED[i], GREEN[i], 0)));
+            meta.setCustomModelDataComponent(data);
+            item.setItemMeta(meta);
+            frames.add(item);
+        }
+        plugin.getCommands().register(new CommandManager.CommandHandler() {
+            @Override public boolean execute(CommandSender sender, String label, String[] args) {
+                if (!sender.isOp()) { Text.send(sender, "&cYou do not have permission."); return true; }
+                if (!(sender instanceof Player player)) { Text.send(sender, "&cThis command requires a player."); return true; }
+                if (args.length > 1) { Text.send(sender, "&cUsage: /blackflash [player|entity-uuid]"); return true; }
+                Entity target = args.length == 0 ? player.getTargetEntity(20) : resolve(args[0]);
+                if (args.length == 0 && target == null) target = player;
+                if (target == null || !target.isValid() || !target.getWorld().equals(player.getWorld())) {
+                    Text.send(sender, "&cTarget not found in your world."); return true;
+                }
+                if (!play(player, target)) Text.send(player, "&cToo many Black Flash effects are active; try again shortly.");
+                return true;
+            }
+            @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
+                return sender.isOp() && args.length == 1
+                        ? CommandManager.filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args[0]) : List.of();
+            }
+        }, "blackflash");
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+    }
+
+    private static Entity resolve(String input) {
+        Player player = Bukkit.getPlayerExact(input);
+        if (player != null) return player;
+        try { return Bukkit.getEntity(UUID.fromString(input)); } catch (IllegalArgumentException ex) { return null; }
+    }
+
+    void disable() {
+        if (task != null) task.cancel();
+        for (Effect effect : effects) remove(effect);
+        effects.clear();
+        frames.clear();
+    }
+
+    boolean play(Player source, Entity target) {
+        if (effects.size() >= MAX_EFFECTS || !target.isValid() || !source.getWorld().equals(target.getWorld())) return false;
+        World world = target.getWorld();
+        Vector forward = target.getLocation().toVector().subtract(source.getLocation().toVector()).setY(0);
+        if (forward.lengthSquared() < .0025) forward = new Vector(0, 0, 1);
+        else forward.normalize();
+        Vector side = forward.clone().crossProduct(new Vector(0, 1, 0)).normalize();
+        Effect effect = new Effect(target, world, forward, side);
+        effects.add(effect);
+        Location center = target.getLocation().add(0, 1.1, 0);
+        world.playSound(center, "entity.generic.explode", 1.3f, 1.5f);
+        world.playSound(center, "entity.player.attack.crit", 1.5f, .6f);
+        world.playSound(center, "block.beacon.power_select", 1.5f, 2f);
+        world.playSound(center, "entity.lightning_bolt.thunder", .6f, 1.8f);
+        for (Player viewer : world.getPlayers()) {
+            if (effect.viewers.size() >= MAX_VIEWERS) break;
+            if (viewer.getLocation().distanceSquared(center) > 30 * 30) continue;
+            ItemDisplay display = world.spawn(viewer.getEyeLocation(), ItemDisplay.class, entity -> {
+                entity.addScoreboardTag("bliss_agg_flash");
+                entity.setVisibleByDefault(false);
+                entity.setPersistent(false);
+                entity.setBrightness(new Display.Brightness(15, 15));
+                entity.setTeleportDuration(1);
+                entity.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                        new Vector3f(-6, -6, -6), new Quaternionf()));
+                entity.setItemStack(frames.get(0));
+            });
+            effect.viewers.add(new Viewer(viewer.getUniqueId(), display));
+            viewer.showEntity(plugin, display);
+        }
+        return true;
+    }
+
+    private void tick() {
+        Iterator<Effect> it = effects.iterator();
+        while (it.hasNext()) {
+            Effect effect = it.next();
+            if (!effect.target.isValid() || !effect.target.getWorld().equals(effect.world) || ++effect.age > 29) {
+                remove(effect); it.remove(); continue;
+            }
+            for (Viewer viewer : effect.viewers) {
+                Player player = Bukkit.getPlayer(viewer.player);
+                if (effect.age > 13 || player == null || !player.isOnline() || !player.getWorld().equals(effect.world)) {
+                    if (viewer.display.isValid()) viewer.display.remove();
+                    continue;
+                }
+                if (viewer.display.isValid()) {
+                    viewer.display.teleport(player.getEyeLocation());
+                    viewer.display.setItemStack(frames.get(effect.age - 1));
+                }
+            }
+            Location center = effect.target.getLocation().add(0, 1.1, 0);
+            if (effect.age == 3) {
+                effect.world.playSound(center, "block.amethyst_block.resonate", 1.5f, 1.4f);
+                effect.world.playSound(center, "entity.firework_rocket.twinkle", 1.2f, 1.2f);
+            }
+            int t = effect.age - 3;
+            if (t < 1) continue;
+            if (t <= 20 && t % 2 == 1) drawStar(effect, center, t);
+            if (t <= 18) {
+                effect.world.spawnParticle(Particle.WAX_ON, center, 3, 2, 2, 2, 0);
+                effect.world.spawnParticle(Particle.END_ROD, center, 2, 1.2, 1.5, 1.2, .04);
+            }
+        }
+    }
+
+    private static void drawStar(Effect effect, Location center, int tick) {
+        Location star = center.clone().add(effect.forward.clone().multiply(1.2)).add(0, .8, 0);
+        double radius = BlackFlashGeometry.radius(tick);
+        for (int i = 0; i < 10; i++) {
+            BlackFlashGeometry.Point a = BlackFlashGeometry.point(i, radius, tick * 1.5);
+            BlackFlashGeometry.Point b = BlackFlashGeometry.point(i + 1, radius, tick * 1.5);
+            for (int step = 0; step < 9; step++) {
+                double f = step / 9.0, x = a.x() + (b.x() - a.x()) * f, y = a.y() + (b.y() - a.y()) * f;
+                effect.world.spawnParticle(Particle.DUST, star.getX() + effect.side.getX() * x, star.getY() + y,
+                        star.getZ() + effect.side.getZ() * x, 1, 0, 0, 0, .04, (step % 4 == 0 ? CREAM : GOLD), true);
+            }
+        }
+    }
+
+    private static void remove(Effect effect) {
+        for (Viewer viewer : effect.viewers) if (viewer.display.isValid()) viewer.display.remove();
+        effect.viewers.clear();
+    }
+}

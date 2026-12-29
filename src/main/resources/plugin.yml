@@ -128,6 +128,10 @@ commands:
     description: Give a partial Awakened Gold Gem for testing.
     usage: /awakenedgold [player] [gem,gem,...]
     permission: op
+  blackflash:
+    description: Preview the Awakened Gold Black Flash effect.
+    usage: /blackflash [player|entity-uuid]
+    permission: op
   aggreset:
     description: Reset the implemented Awakened Gold cooldowns.
     usage: /aggreset [player] [snap|wrath|rayler|beast|ladder|all]

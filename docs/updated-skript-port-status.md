@@ -158,8 +158,11 @@ without resolving server-specific settings and prior branding changes.
   Phase shares the existing phase flag and restores only viewers it hid, but
   same-plugin visibility effects may still overlap. Other awakened combat effects
   still need porting. Black Flash adds three hearts of damage on a 10% melee
-  proc with a 10-second tick cooldown; sounds and particles are simplified and
-  the source's shader/star animation and `/blackflash` preview are not ported.
+  proc with a 10-second tick cooldown. A bounded star/particle animation and
+  per-viewer shader display are shared by combat and the operator `/blackflash
+  [player|entity-uuid]` visual preview. The effect caps concurrent animations and
+  viewers, cleans up displays on interruption, and needs the `astral:fx/vfx_flash`
+  resource-pack model; some source dust trails remain simplified.
   Ichor suspends nearby hostile ender
   pearls and wind charges, restoring their prior gravity on release, unload, or
   shutdown; saved recovery markers repair loaded entities after restart. Tracking
