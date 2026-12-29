@@ -204,6 +204,7 @@ public final class Bliss {
 
     /** Skript: {@code IsGem(i)}. */
     public static boolean isGem(ItemStack item) {
+        if (isAwakenedGoldGem(item)) return true;
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return false;
         }
@@ -421,6 +422,7 @@ public final class Bliss {
      * returned unset (no branch matched).
      */
     public static String getMythical(ItemStack item) {
+        if (isAwakenedGoldGem(item)) return "gold";
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return null;
         }

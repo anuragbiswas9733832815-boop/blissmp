@@ -124,6 +124,10 @@ commands:
     usage: /changeselected <gem>
   mugmswitch:
     description: Randomly switch the Gold Gem's active fragment.
+  awakenedgold:
+    description: Give a partial Awakened Gold Gem for testing.
+    usage: /awakenedgold [player] [gem,gem,...]
+    permission: op
   testharvest:
     description: Preview a Gold Gem harvest animation.
     usage: /testharvest <gem>

@@ -109,6 +109,7 @@ public final class GoldGemFeature implements Feature {
         menus = new GoldGemMenus(plugin);
         menus.register();
         new GoldRitualItems(plugin).register();
+        new AwakenedGoldItems(plugin).register();
         harvestVisuals = new GoldHarvestVisuals(plugin);
         harvestVisuals.enable();
         awakenedPassive = new AwakenedGoldPassive(plugin);

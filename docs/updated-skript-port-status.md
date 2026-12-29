@@ -144,5 +144,8 @@ without resolving server-specific settings and prior branding changes.
   one grants the source's +20 max-health modifier, removed when no longer carried
   or when the feature is disabled. Ordinary Gold selection and death reset skip
   awakened items to avoid rebuilding them as ordinary Gold. This is only a partial
-  port: awakened item creation, abilities, inventory/death protection, swapping,
-  and shrines remain unimplemented and require live-server testing.
+  port: `/awakenedgold [player] [gem,gem,...|none]` gives a preview item using
+  the updated model and lore fields; named abilities are not implemented. The
+  existing gem death system recognizes it, but source-specific inventory/drop
+  protections, swapping, abilities and shrines remain incomplete. Requires
+  live-server testing.
