@@ -8,6 +8,8 @@ softdepend: [Citizens, VexBot, PlayerKits, UltimateAdvancementAPI]
 load: POSTWORLD
 
 commands:
+  discord:
+    description: Show the configured Discord link.
   gemsky:
     description: Set a gem-themed skybox.
     usage: /gemsky <gem|off> [player|all]

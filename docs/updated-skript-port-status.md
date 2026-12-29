@@ -15,8 +15,9 @@ features remain active unless explicitly changed below.
   are disabled; no unconditional inventory deletion on join.
 - `Server Stuff/Macecap.sk`: direct player mace hits are capped and lethal
   base damage is reduced or cancelled per the Skript.
-- `Server Stuff/Join.sk` and `broadcast.sk`: egg-holder glow, `/eggroll`,
-  and `/broadcast` (the source's hard-coded join teleport is not ported).
+- `Server Stuff/Join.sk`, `broadcast.sk`, and `discord.sk`: egg-holder glow,
+  `/eggroll`, `/broadcast`, and a configurable `/discord` link (the source
+  hard-coded join teleport and old Discord invite are not imported).
 - `Server Stuff/Spawn.sk`: stored spawn, respawn location, and `/spawn`,
   `/setspawn`, and `/s` commands.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.

@@ -1,5 +1,9 @@
 debug: false
 
+# Public Discord link shown by /discord.
+server:
+  discord-url: "https://discord.gg"
+
 # Discord webhook used by the original scripts ({-webhook}).
 # Can also be set in-game through the original admin flows.
 webhook: "Your Discord Webhook Url"

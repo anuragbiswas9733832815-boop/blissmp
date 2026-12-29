@@ -39,7 +39,7 @@ public final class ServerUtilityFeature implements Feature, CommandManager.Comma
     @Override
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
-        plugin.getCommands().register(this, "eggroll", "broadcast");
+        plugin.getCommands().register(this, "eggroll", "broadcast", "discord");
         glowTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (player.getInventory().contains(Material.DRAGON_EGG)) {
@@ -61,13 +61,25 @@ public final class ServerUtilityFeature implements Feature, CommandManager.Comma
 
     @Override
     public boolean execute(CommandSender sender, String label, String[] args) {
+        String command = label.toLowerCase(java.util.Locale.ROOT);
+        int colon = command.indexOf(':');
+        if (colon >= 0) command = command.substring(colon + 1);
+        if (command.equals("discord")) {
+            sender.sendMessage(Component.empty());
+            sender.sendMessage(Component.text("Discord", NamedTextColor.BLUE, TextDecoration.BOLD));
+            String url = plugin.getConfig().getString("server.discord-url", "https://discord.gg");
+            sender.sendMessage(Component.text("Join our Discord: ", NamedTextColor.WHITE)
+                    .append(Component.text(url, NamedTextColor.AQUA, TextDecoration.UNDERLINED)));
+            sender.sendMessage(Component.empty());
+            if (sender instanceof Player player) {
+                player.playSound(player.getLocation(), "block.note_block.pling", 1f, 1f);
+            }
+            return true;
+        }
         if (!sender.isOp()) {
             sender.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
             return true;
         }
-        String command = label.toLowerCase(java.util.Locale.ROOT);
-        int colon = command.indexOf(':');
-        if (colon >= 0) command = command.substring(colon + 1);
         if (command.equals("broadcast")) {
             if (args.length == 0) return false;
             Bukkit.broadcast(Component.empty());
