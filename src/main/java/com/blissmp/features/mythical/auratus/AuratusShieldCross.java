@@ -207,6 +207,7 @@ public final class AuratusShieldCross {
 
         ItemDisplay shield1 = spawnTaggedDisplay(initialLoc);
         setDisplayModel(shield1, 6);
+        shield1.setBrightness(new Display.Brightness(15, 15));
         setDisplayTransform(shield1, new Vector3f(0, 0, 0), new Vector3f(3.85f, 3.85f, 3.85f));
         shield1.setTeleportDuration(2);
         shield1.setInterpolationDuration(2);
@@ -214,6 +215,7 @@ public final class AuratusShieldCross {
 
         ItemDisplay shield2 = spawnTaggedDisplay(initialLoc);
         setDisplayModel(shield2, 5);
+        shield2.setBrightness(new Display.Brightness(15, 15));
         setDisplayTransform(shield2, new Vector3f(0, 0, 0), new Vector3f(3.85f, 3.85f, 3.85f));
         shield2.setTeleportDuration(2);
         shield2.setInterpolationDuration(2);

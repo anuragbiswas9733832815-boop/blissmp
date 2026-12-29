@@ -750,14 +750,7 @@ public final class AuratusState {
     }
 
     public static void setDisplayModel(ItemDisplay e, int model) {
-        int cmd = switch (model) {
-            case 12345 -> 4;
-            case 12346 -> 6;
-            case 12347 -> 5;
-            case 12348 -> 3;
-            case 12349 -> 2;
-            default -> 0;
-        };
+        int cmd = AuratusDisplayModels.modelData(model);
         ItemStack item = new ItemStack(Material.COMMAND_BLOCK);
         if (cmd > 0) {
             ItemMeta m = item.getItemMeta();
@@ -765,7 +758,7 @@ public final class AuratusState {
             item.setItemMeta(m);
         }
         e.setItemStack(item);
-        if (model == 12346 || model == 12347) {
+        if (AuratusDisplayModels.isShield(cmd)) {
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             e.setBillboard(Display.Billboard.FIXED);
             setDisplayTransform(e, new Vector3f(0, 0, 0), new Vector3f(1, 1, 1));
