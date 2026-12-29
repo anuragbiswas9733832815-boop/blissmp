@@ -59,6 +59,14 @@ features remain active unless explicitly changed below.
   with the owner, permission and open view rechecked before acting. Start and
   end sounds/titles and layered flame effects approximate the source; live-server
   and plugin-compatibility testing are outstanding.
+- `Dev/sky.sk`: `/emp` now places a persistent model on solid ground under the
+  targeted block (or player), with the updated diagonal pop-in and pop-out.
+  `/emp clear` removes only loaded tagged orbs within 120 blocks in the same
+  world; delayed work is scoped to each display. Unlike the source, placement
+  fails if no solid ground is found within 30 blocks rather than floating, and
+  does not load chunks. The terrain-following wave tiles and block-update
+  rebuilding are not yet ported. The orb model needs the source resource pack;
+  live visual and chunk-lifecycle testing are outstanding.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Events & lore/energy_games.sk`: updated `/eg` alias, `event`, `subevent`
   and `sub-event` command forms, `/energygames give tracker` and rule `accept`

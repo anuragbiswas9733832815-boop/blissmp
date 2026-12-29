@@ -48,6 +48,7 @@ public final class SkyFeature implements Feature {
     private BlissMP plugin;
     private BukkitTask follower;
     private Listener listener;
+    private EmpDisplays emps;
 
     @Override
     public String name() {
@@ -57,6 +58,7 @@ public final class SkyFeature implements Feature {
     @Override
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
+        emps = new EmpDisplays(plugin);
         plugin.getCommands().register(new SkyCommand(), "sky");
         plugin.getCommands().register(new GlobeCommand(), "globe");
         plugin.getCommands().register(new BlissPointCommand(), "blisspoint");
@@ -68,6 +70,10 @@ public final class SkyFeature implements Feature {
 
     @Override
     public void disable() {
+        if (emps != null) {
+            emps.disable();
+            emps = null;
+        }
         if (follower != null) {
             follower.cancel();
             follower = null;
@@ -410,9 +416,27 @@ public final class SkyFeature implements Feature {
     private final class EmpCommand implements CommandManager.CommandHandler {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
-            return placeDisplay(sender, args, 1.0, 6.0, "bliss_emp",
-                    "mom:orb", 8, PREFIX + " emp placed",
-                    20, "cleared the emps near you");
+            if (!(sender instanceof Player player)) return true;
+            if (args.length > 0 && args[0].equalsIgnoreCase("clear")) {
+                int count = emps.clear(player);
+                Text.send(sender, PREFIX + " clearing " + count + " loaded emps near you");
+                return true;
+            }
+            double size = 1.0;
+            if (args.length > 0) {
+                try { size = Double.parseDouble(args[0]); }
+                catch (NumberFormatException ex) {
+                    Text.send(sender, PREFIX + " &c/emp [size|clear]");
+                    return true;
+                }
+            }
+            if (!EmpDisplayRules.validSize(size)) {
+                Text.send(sender, PREFIX + " &csize has to be 0.25-10");
+                return true;
+            }
+            if (emps.place(player, size)) Text.send(sender, PREFIX + " emp placed");
+            else Text.send(sender, PREFIX + " &cNo solid ground found within 30 blocks.");
+            return true;
         }
     }
 
@@ -421,6 +445,10 @@ public final class SkyFeature implements Feature {
     // ------------------------------------------------------------------
 
     private final class SkyListener implements Listener {
+        @EventHandler(ignoreCancelled = true)
+        public void onChunkUnload(org.bukkit.event.world.ChunkUnloadEvent event) {
+            if (emps != null) emps.chunkUnloading(event.getChunk());
+        }
 
         @EventHandler
         public void onJoin(PlayerJoinEvent event) {
