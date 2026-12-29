@@ -1,6 +1,7 @@
 package com.blissmp.features.gems;
 
 import com.blissmp.BlissMP;
+import com.blissmp.commands.CommandManager;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
@@ -8,6 +9,7 @@ import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
+import org.bukkit.command.CommandSender;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -19,7 +21,11 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -36,12 +42,39 @@ final class AwakenedGoldSnap implements Listener {
     AwakenedGoldSnap(BlissMP plugin) { this.plugin = plugin; }
     void enable() {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        registerReset();
         cleanup = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             long now = System.currentTimeMillis();
             snapped.values().removeIf(expiry -> expiry <= now);
             cooldowns.values().removeIf(expiry -> expiry <= now);
         }, 1200L, 1200L);
     }
+    private void registerReset() {
+        plugin.getCommands().register(new CommandManager.CommandHandler() {
+            @Override public boolean execute(CommandSender sender, String label, String[] args) {
+                if (!sender.isOp()) { Text.send(sender, "&cYou do not have permission."); return true; }
+                if (args.length > 2) { Text.send(sender, "&cUsage: /" + label + " [player] [snap|all]"); return true; }
+                Player target = args.length == 0 && sender instanceof Player player ? player
+                        : args.length > 0 ? Bukkit.getPlayerExact(args[0]) : null;
+                if (target == null) { Text.send(sender, "&cSpecify an online player."); return true; }
+                String ability = args.length == 2 ? args[1].toLowerCase(Locale.ROOT) : "all";
+                if (!ability.equals("snap") && !ability.equals("all")) {
+                    Text.send(sender, "&cOnly Snap has a resettable Awakened ability cooldown so far.");
+                    return true;
+                }
+                cooldowns.remove(target.getUniqueId());
+                Text.send(sender, "&6Reset Snap cooldown for " + target.getName() + ".");
+                return true;
+            }
+            @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
+                if (!sender.isOp()) return List.of();
+                if (args.length == 1) return CommandManager.filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args[0]);
+                if (args.length == 2) return CommandManager.filter(List.of("snap", "all"), args[1]);
+                return List.of();
+            }
+        }, "aggreset");
+    }
+
     void disable() {
         HandlerList.unregisterAll(this);
         if (cleanup != null) cleanup.cancel();
@@ -96,18 +129,30 @@ final class AwakenedGoldSnap implements Listener {
                 now, cooldowns.getOrDefault(caster.getUniqueId(), 0L))) return;
         event.setCancelled(true);
         cooldowns.put(caster.getUniqueId(), now + COOLDOWN_MS);
-        int count = 0;
+        List<Player> targets = new ArrayList<>();
+        Set<String> types = new HashSet<>();
         for (Player target : caster.getWorld().getPlayers()) {
             if (target.equals(caster) || caster.getLocation().distanceSquared(target.getLocation()) > 144) continue;
             snapped.put(target.getUniqueId(), now + DURATION_MS);
-            count++;
-            Text.send(target, "&f <##F6A849>Your gem interactions were snapped for 30 seconds.");
+            targets.add(target);
+            for (ItemStack carried : target.getInventory().getContents()) {
+                if (carried != null && carried.hasItemMeta() && carried.getItemMeta().displayName() != null) {
+                    types.addAll(AwakenedGoldRules.snapGemTypes(Text.plain(carried.getItemMeta().displayName())));
+                }
+            }
             Location location = target.getLocation().add(0, 1, 0);
             target.getWorld().spawnParticle(Particle.DUST, location, 25, .5, .5, .5, 0,
                     new Particle.DustOptions(Color.fromRGB(242, 200, 110), 2));
             target.getWorld().spawnParticle(Particle.END_ROD, location, 12, .4, .6, .4, .05);
         }
-        Text.send(caster, "&f <##F6A849>Snap affected &f" + count + " &6player(s).");
+        List<String> parts = new ArrayList<>();
+        for (String type : List.of("wealth", "puff", "astra", "fire", "flux", "life", "speed", "strength")) {
+            if (types.contains(type)) parts.add(GoldGemFeature.goldGemDisplayName(type));
+        }
+        String names = parts.isEmpty() ? "&7&lɴᴏ ɢᴇᴍꜱ" : String.join("&f, ", parts);
+        String message = "&f &fSnap disabled " + names;
+        Text.send(caster, message);
+        for (Player target : targets) Text.send(target, message);
         Location origin = caster.getLocation();
         caster.getWorld().playSound(origin, "block.amethyst_block.break", 1.2f, 1.6f);
         caster.getWorld().playSound(origin, "block.bell.use", 1f, 1.8f);

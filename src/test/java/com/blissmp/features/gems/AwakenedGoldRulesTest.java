@@ -11,6 +11,13 @@ class AwakenedGoldRulesTest {
         assertEquals(Set.of("fire", "flux"), AwakenedGoldRules.harvests("fire,flux,fire,fires"));
         assertFalse(AwakenedGoldRules.harvests("wildfire").contains("fire"));
     }
+    @Test void snapFeedbackRecognizesGemNamesWithoutMatchingOrdinaryItems() {
+        assertEquals(Set.of("fire"), AwakenedGoldRules.snapGemTypes("ꜰɪʀᴇ ɢᴇᴍ"));
+        assertEquals(Set.of("strength"), AwakenedGoldRules.snapGemTypes("sᴛʀᴇɴɢᴛʜ ɢᴇᴍ"));
+        assertEquals(Set.of("puff", "life"), AwakenedGoldRules.snapGemTypes("Puff Life Gem"));
+        assertEquals(Set.of(), AwakenedGoldRules.snapGemTypes("Fire Sword"));
+        assertEquals(Set.of(), AwakenedGoldRules.snapGemTypes(null));
+    }
     @Test void snapRequiresValidInputAndExpiredCooldown() {
         assertTrue(AwakenedGoldRules.snapReady(true, false, false, false, 100, 100));
         assertFalse(AwakenedGoldRules.snapReady(true, false, false, false, 99, 100));

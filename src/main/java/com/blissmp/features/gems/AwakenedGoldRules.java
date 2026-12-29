@@ -14,6 +14,20 @@ final class AwakenedGoldRules {
         return Arrays.stream(field.split(",")).filter(GEMS::contains).collect(Collectors.toUnmodifiableSet());
     }
 
+    static Set<String> snapGemTypes(String plainName) {
+        if (plainName == null) return Set.of();
+        String name = plainName.toLowerCase(java.util.Locale.ROOT);
+        if (!name.contains("ɢᴇᴍ") && !name.contains("gem")) return Set.of();
+        String normalized = name.replace('ꜰ', 'ғ').replace('ꜱ', 's');
+        String[] labels = {"wealth", "puff", "astra", "fire", "flux", "life", "speed", "strength"};
+        String[] small = {"ᴡᴇᴀʟᴛʜ", "ᴘᴜғғ", "ᴀsᴛʀᴀ", "ғɪʀᴇ", "ғʟᴜx", "ʟɪғᴇ", "sᴘᴇᴇᴅ", "sᴛʀᴇɴɢᴛʜ"};
+        Set<String> result = new java.util.HashSet<>();
+        for (int i = 0; i < labels.length; i++) {
+            if (normalized.contains(labels[i]) || normalized.contains(small[i])) result.add(labels[i]);
+        }
+        return Set.copyOf(result);
+    }
+
     static boolean snapReady(boolean holding, boolean selected, boolean sneaking, boolean blocked, long now, long expires) {
         return holding && !selected && !sneaking && !blocked && now >= expires;
     }

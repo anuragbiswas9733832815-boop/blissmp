@@ -145,7 +145,8 @@ without resolving server-specific settings and prior branding changes.
   or when the feature is disabled. Ordinary Gold selection and death reset skip
   awakened items to avoid rebuilding them as ordinary Gold. This is only a partial
   port: `/awakenedgold [player] [gem,gem,...|none]` gives a preview item using
-  the updated model and lore fields. Snap is partially implemented; other named
+  the updated model and lore fields. `/aggreset [player] [snap|all]` resets
+  the implemented Snap cooldown only. Snap is partially implemented; other named
   active abilities are not implemented.
   Harvested fire, speed, strength, wealth and flux provide their periodic buffs
   when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
@@ -168,5 +169,6 @@ without resolving server-specific settings and prior branding changes.
   holding an unselected awakened item (not sneaking), locks nearby players' gem
   clicks and hand swaps for 30 seconds, and has a 120-second cooldown. It does
   not suppress passive effects or handlers that ignore cancelled events; its
-  set switching, target list and fullscreen flash are not ported. Requires
+  set switching and fullscreen flash are not ported; it reports recognized gem
+  types in the affected players' inventories. Requires
   live-server testing.

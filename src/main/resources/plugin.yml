@@ -128,6 +128,10 @@ commands:
     description: Give a partial Awakened Gold Gem for testing.
     usage: /awakenedgold [player] [gem,gem,...]
     permission: op
+  aggreset:
+    description: Reset the implemented Awakened Gold cooldowns.
+    usage: /aggreset [player] [snap|all]
+    permission: op
   testharvest:
     description: Preview a Gold Gem harvest animation.
     usage: /testharvest <gem>
