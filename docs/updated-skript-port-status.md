@@ -9,6 +9,7 @@ features remain active unless explicitly changed below.
 - `Gems/life.sk`: dragon egg increases Life's normal base to 20 hearts.
 - `Gems/astra.sk`: dagger throw sound pitch is 2.
 - `Gems/fire.sk`: updated Crisp expansion pulse and rotating ring visuals/timing.
+- `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join.
@@ -30,7 +31,7 @@ features remain active unless explicitly changed below.
 - Awakened Gold, Gold rituals, shrines, fragments, and the Gold changes.
 - Prophet/Wisp, remaining server utilities, item ritual, particle and
   action-bar systems.
-- Updated NemAstra bindings, remaining Fire changes, Puff, Speed, trading, Auratus, Heretic,
+- Updated NemAstra bindings, remaining Fire changes, Puff, remaining Speed changes, trading, Auratus, Heretic,
   Prismatic, Energy Games, progression, advancement, developer and config
   features, and remaining core/options/item changes.
 - Verify changed or absent scripts, command conflicts, data migration, and

@@ -416,8 +416,37 @@ public class SpeedGemFeature implements Feature {
 
     private static void thunderBurst(Location l) {
         Location c = l.clone().add(0, 1, 0);
-        draw(Particle.ELECTRIC_SPARK, c, 25, new Vector(0.3, 0.6, 0.3), 0.15);
-        drawDust(c, 10, new Vector(0.4, 0.6, 0.4), 1.5f, Color.fromRGB(254, 253, 23));
+        draw(Particle.ELECTRIC_SPARK, c, 20, new Vector(0.3, 0.6, 0.3), 0.15);
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int i = 0; i < 4; i++) {
+            Location point = l.clone().add(random.nextDouble(-0.5, 0.5), 0,
+                    random.nextDouble(-0.5, 0.5));
+            for (int j = 0; j < 9; j++) {
+                point.add(random.nextDouble(-0.22, 0.22), 0.25, random.nextDouble(-0.22, 0.22));
+                drawDust(point, 1, new Vector(), 1.3f, Color.fromRGB(254, 236, 40));
+                drawDust(point, 1, new Vector(0.08, 0.08, 0.08), 0.9f, Color.fromRGB(200, 170, 30));
+            }
+        }
+        drawDust(c, 14, new Vector(0.5, 0.7, 0.5), 1.6f, Color.fromRGB(196, 182, 255));
+        drawDust(c, 10, new Vector(0.5, 0.7, 0.5), 1.4f, Color.fromRGB(245, 244, 255));
+    }
+
+    /** Updated right-click ability teleports behind the target rather than swapping them. */
+    private static Location thunderBehind(Entity target) {
+        Location targetLocation = target.getLocation();
+        Location flat = targetLocation.clone();
+        flat.setPitch(0);
+        Vector facing = flat.getDirection();
+        for (double distance = 1.6; distance > 0.2; distance -= 0.4) {
+            Location candidate = targetLocation.clone().add(-facing.getX() * distance, 0, -facing.getZ() * distance);
+            if (!candidate.getBlock().getType().isSolid()
+                    && !candidate.getBlock().getRelative(0, 1, 0).getType().isSolid()) {
+                candidate.setYaw(targetLocation.getYaw());
+                candidate.setPitch(0);
+                return candidate;
+            }
+        }
+        return targetLocation;
     }
 
     /** {@code thunderStep(l)} — speed.sk:610 (spherical cloud ring). */
@@ -427,9 +456,9 @@ public class SpeedGemFeature implements Feature {
         double pitch = ll.getPitch();
         double angle = 0;
         while (angle < 360) {
-            angle += 2;
+            angle += 4;
             Vector v = sphericalV(0.1, y, pitch);
-            Vector v2 = sphericalV(2.5, y, angle);
+            Vector v2 = sphericalV(1.2, y, angle);
             rotateAround(v2, "x", pitch);
             rotateAround(v2, "z", pitch);
             rotateAround(v, "x", pitch);
@@ -444,39 +473,23 @@ public class SpeedGemFeature implements Feature {
         p.setVelocity(new Vector(0, 0, 0));
         thunderBurst(loc1);
         thunderBurst(dest);
-        soundAt(p, "entity.breeze.death", 1f, 1.2f);
-        soundAt(p, "entity.warden.attack_impact", 1f, 1.4f);
-        Bliss.setDCooldown("Thunder::" + uk(p.getUniqueId()), 31_000);
-        msg(p, PREFIX + "<##FEFD17>You activated <##FF686F>Thunder Step");
-    }
-
-    /** Right-click Thunder Step (swap variant) — speed.sk:44. */
-    private static void thunderSwap(Player p) {
-        Location loc1 = p.getLocation().clone();
-        Location loc2 = p.getLocation().clone();
-        Entity targetEnt = p.getTargetEntity(5);
-        if (targetEnt instanceof LivingEntity
-                && !(targetEnt instanceof org.bukkit.entity.ArmorStand)) {
-            Location tLoc = targetEnt.getLocation().clone();
-            targetEnt.teleport(loc1);
-            p.teleport(tLoc);
-            // Skript also subtracts 360 yaw from both (a no-op rotation)
-        } else {
-            Location dest = thunderDestination(p, 6.5);
-            if (loc1.distance(dest) < 1) {
-                msg(p, PREFIX + "<##FF686F>Thunder Step has no room to teleport!");
-                return;
-            }
-            thunderDoTeleport(p, dest, loc1);
-            return;
-        }
-        thunderBurst(loc1);
-        thunderBurst(loc2);
         thunderStep(loc1);
         soundAt(p, "entity.breeze.death", 1f, 1.2f);
         soundAt(p, "entity.warden.attack_impact", 1f, 1.4f);
         Bliss.setDCooldown("Thunder::" + uk(p.getUniqueId()), 31_000);
-        msg(p, PREFIX + "<##FEFD17>You activated <##FF686F>Thunder Step");
+        msg(p, PREFIX + "<##FEFD17>You activated <##FF686F>Terminal Velocity");
+    }
+
+    /** Right-click Terminal Velocity: move behind a target or forwards. */
+    private static void thunderSwap(Player p) {
+        Location origin = p.getLocation().clone();
+        Entity target = p.getTargetEntity(5);
+        Location destination = target != null ? thunderBehind(target) : thunderDestination(p, 6.5);
+        if (target == null && origin.distance(destination) < 1) {
+            msg(p, PREFIX + "<##FF686F>Terminal Velocity has no room to teleport!");
+            return;
+        }
+        thunderDoTeleport(p, destination, origin);
     }
 
     // ==================================================================
@@ -504,7 +517,7 @@ public class SpeedGemFeature implements Feature {
         if (!Bliss.gemNotBroken(off)) return;
         if (!Bliss.canUsePower("Thunder::" + uuid)) {
             int secs = Bliss.getCooldownSeconds("Thunder::" + uuid);
-            msg(p, PREFIX + "<##FF686F>Thunder Step is on cooldown for " + secs);
+            msg(p, PREFIX + "<##FF686F>Terminal Velocity is on cooldown for " + secs);
             return;
         }
         Location loc1 = p.getLocation().clone();
@@ -544,7 +557,7 @@ public class SpeedGemFeature implements Feature {
         if (dir.lengthSquared() <= 1.0e-12) return;
         Location dest = thunderDestinationDir(p, 6.5, dir);
         if (loc1.distance(dest) < 1) {
-            msg(p, PREFIX + "<##FF686F>Thunder Step has no room to teleport!");
+            msg(p, PREFIX + "<##FF686F>Terminal Velocity has no room to teleport!");
             return;
         }
         thunderDoTeleport(p, dest, loc1);
@@ -753,7 +766,7 @@ public class SpeedGemFeature implements Feature {
         boolean attackerInvis = attacker.isInvisible();
         boolean victimInvis = victim.isInvisible();
         if (!attackerInvis) {
-            msg(victim, PREFIX + "<##12302e>You have been affected by <##FEFD17>Blur <##B8FFFB>by <##FEFD17>"
+            msg(victim, PREFIX + "<##B8FFFB>You have been affected by <##FEFD17>Blur <##B8FFFB>by <##FEFD17>"
                     + attacker.getName());
         } else {
             msg(victim, PREFIX + "<##B8FFFB>You have been affected by <##FEFD17>Blur <##B8FFFB>by <##FEFD17>&k???");
@@ -1846,10 +1859,10 @@ public class SpeedGemFeature implements Feature {
             String key = "thunderstep::rightclick::" + uuid;
             if (Boolean.FALSE.equals(Vars.get(key))) {
                 Vars.set(key, true);
-                msg(p, PREFIX + "<##B8FFFB>Thunder Step right-click <##FEFD17>enabled");
+                msg(p, PREFIX + "<##B8FFFB>Terminal Velocity right-click <##FEFD17>enabled");
             } else {
                 Vars.set(key, false);
-                msg(p, PREFIX + "<##B8FFFB>Thunder Step right-click <##FF686F>disabled");
+                msg(p, PREFIX + "<##B8FFFB>Terminal Velocity right-click <##FF686F>disabled");
             }
             return true;
         }
@@ -1863,10 +1876,10 @@ public class SpeedGemFeature implements Feature {
             String key = "thunderstep::keys::" + uuid;
             if (Boolean.TRUE.equals(Vars.get(key))) {
                 Vars.set(key, false);
-                msg(p, PREFIX + "<##B8FFFB>Thunder Step keys <##FF686F>disabled");
+                msg(p, PREFIX + "<##B8FFFB>Terminal Velocity keys <##FF686F>disabled");
             } else {
                 Vars.set(key, true);
-                msg(p, PREFIX + "<##B8FFFB>Thunder Step keys <##FEFD17>enabled "
+                msg(p, PREFIX + "<##B8FFFB>Terminal Velocity keys <##FEFD17>enabled "
                         + "<##B8FFFB>- double-tap W, A, S or D (hold a second key for diagonals)");
             }
             return true;
@@ -1954,7 +1967,7 @@ public class SpeedGemFeature implements Feature {
                             thunderSwap(p);
                         } else {
                             int secs = Bliss.getCooldownSeconds("Thunder::" + uuid);
-                            msg(p, PREFIX + "<##FF686F>Thunder Step is on cooldown for " + secs);
+                            msg(p, PREFIX + "<##FF686F>Terminal Velocity is on cooldown for " + secs);
                         }
                     }
                 }
