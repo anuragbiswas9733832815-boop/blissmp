@@ -95,10 +95,11 @@ features remain active unless explicitly changed below.
   spin spirals approximate the script's effects. Perfect parries also spawn
   short-lived diamond displays and expanding star waves (with an optional
   `sparkModel`); other display-entity effects and terrain carving remain unported.
-  Carving geometry, a synchronous write-ahead journal, and a separately tested
-  recovery state machine are present but do not change blocks yet. The Paper
-  world adapter, protection-event integration, and live recovery tests remain
-  before terrain edits can be enabled. The optional in-world
+  Carving geometry, a synchronous write-ahead journal, recovery state machine,
+  and a Paper recovery adapter are present. Recovery restores only air and
+  leaves unavailable chunks pending; world saving and journal replacement may
+  be synchronous. The actual carve operation and protection-event integration
+  are not enabled, and recovery needs live-server testing. The optional in-world
   display bar and ground ring are implemented (off by default); they require
   live-server testing. `/pedgefx` provides operator effect previews and `/pedge
   clear` clears both implementations' displays. Fullscreen flashes and mini

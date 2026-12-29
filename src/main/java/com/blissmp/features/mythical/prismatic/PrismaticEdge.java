@@ -59,6 +59,10 @@ public final class PrismaticEdge implements Listener {
     private final PrismaticEdgeStarVisuals starVisuals = new PrismaticEdgeStarVisuals();
     private BlissMP plugin;
     private PrismaticEdgeDisplays displays;
+    private PrismaticCarveRecovery carveRecovery;
+    private final PrismaticCarveWorld carveWorld = new PrismaticCarveWorld();
+    private boolean recoveringCarve;
+    private boolean carveWarningLogged;
     private boolean enabled;
     private static final Color[] COLORS = {
             Color.fromRGB(241, 1, 3), Color.fromRGB(254, 253, 23),
@@ -104,6 +108,15 @@ public final class PrismaticEdge implements Listener {
         this.plugin = plugin;
         this.displays = new PrismaticEdgeDisplays(plugin);
         this.enabled = true;
+        try {
+            carveRecovery = new PrismaticCarveRecovery(new PrismaticCarveJournal(
+                    plugin.getDataFolder().toPath().resolve("prismatic-carve-journal.dat")));
+            recoveringCarve = !carveRecovery.pending().isEmpty();
+            recoverCarve(true);
+        } catch (java.io.IOException ex) {
+            plugin.getLogger().severe("Cannot load Prismatic carving journal; terrain carving remains disabled: " + ex.getMessage());
+            carveRecovery = null;
+        }
         defaultValue("reachEnabled", true);
         defaultValue("reachBase", 3);
         defaultValue("reachStep", .25);
@@ -146,6 +159,20 @@ public final class PrismaticEdge implements Listener {
         defaultValue("hitSlashCd", .4);
         defaultValue("hitSlashPlayersOnly", true);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+    }
+
+    private void recoverCarve(boolean force) {
+        if (carveRecovery == null) return;
+        try {
+            carveRecovery.recover(carveWorld, System.currentTimeMillis(), force);
+            if (carveRecovery.pending().isEmpty()) recoveringCarve = false;
+            carveWarningLogged = false;
+        } catch (java.io.IOException ex) {
+            if (!carveWarningLogged) {
+                plugin.getLogger().severe("Prismatic terrain recovery deferred; journal retained: " + ex.getMessage());
+                carveWarningLogged = true;
+            }
+        }
     }
 
     private static void defaultValue(String key, Object value) {
@@ -475,6 +502,7 @@ public final class PrismaticEdge implements Listener {
     }
 
     public void clearVisuals() {
+        recoverCarve(true);
         trails.clear();
         starVisuals.clear();
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -655,6 +683,7 @@ public final class PrismaticEdge implements Listener {
     }
 
     public void tick() {
+        if (Bukkit.getCurrentTick() % 20 == 0) recoverCarve(recoveringCarve);
         starVisuals.tick();
         tickTrails();
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -787,6 +816,7 @@ public final class PrismaticEdge implements Listener {
     }
 
     public void disable() {
+        recoverCarve(true);
         enabled = false;
         trails.clear();
         starVisuals.clear();

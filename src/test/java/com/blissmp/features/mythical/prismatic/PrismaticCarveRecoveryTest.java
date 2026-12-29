@@ -38,6 +38,12 @@ class PrismaticCarveRecoveryTest {
     private PrismaticCarveJournal.Position pos(int x) { return new PrismaticCarveJournal.Position(worldId, x, 65, 2); }
     private PrismaticCarveJournal.Snapshot snapshot() { return new PrismaticCarveJournal.Snapshot("minecraft:stone", 200); }
 
+    @Test void paperAdapterOnlyRestoresAirAndDoesNotTouchOtherBlocks() {
+        assertEquals(World.State.ORIGINAL, PrismaticCarveWorld.classify(false, true));
+        assertEquals(World.State.PLACEHOLDER, PrismaticCarveWorld.classify(true, false));
+        assertEquals(World.State.CHANGED, PrismaticCarveWorld.classify(false, false));
+    }
+
     @Test void writesBeforeMutationAndRejectsOverlappingSnapshots() throws IOException {
         Store store = new Store();
         var recovery = new PrismaticCarveRecovery(store);
