@@ -261,6 +261,12 @@ public final class PuffFeature implements Feature {
             if (armed) resetDoubleJumpFlight(player);
             return;
         }
+        ItemStack gem = Bliss.isWieldingGemOrGold(player.getInventory().getItemInMainHand(), "puff")
+                ? player.getInventory().getItemInMainHand() : player.getInventory().getItemInOffHand();
+        if (!Bliss.gemNotBroken(gem) || energyOf(gem) == 0 || !Bliss.canUsePower("DoubleJump::" + id)) {
+            if (armed) resetDoubleJumpFlight(player);
+            return;
+        }
         Object timestamp = Vars.getTemp("-djArm::" + id);
         if (armed && timestamp instanceof Number n && PuffDoubleJumpRules.expired(n.longValue(), System.currentTimeMillis())) {
             resetDoubleJumpFlight(player);
@@ -272,9 +278,6 @@ public final class PuffFeature implements Feature {
             return;
         }
         if (armed || player.isInWater() || player.isFlying() || player.getAllowFlight()) return;
-        ItemStack gem = Bliss.isWieldingGemOrGold(player.getInventory().getItemInMainHand(), "puff")
-                ? player.getInventory().getItemInMainHand() : player.getInventory().getItemInOffHand();
-        if (!Bliss.gemNotBroken(gem) || energyOf(gem) == 0 || !Bliss.canUsePower("DoubleJump::" + id)) return;
         player.setAllowFlight(true);
         Vars.setTemp("-dj::" + id, true);
         Vars.setTemp("-djArm::" + id, System.currentTimeMillis());
