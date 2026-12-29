@@ -11,6 +11,13 @@ class AwakenedGoldRulesTest {
         assertEquals(Set.of("fire", "flux"), AwakenedGoldRules.harvests("fire,flux,fire,fires"));
         assertFalse(AwakenedGoldRules.harvests("wildfire").contains("fire"));
     }
+    @Test void protectsAllContainerMovementPathsButAllowsPersonalInventory() {
+        assertTrue(AwakenedGoldRules.protectInventoryMove(false, true, false, false));
+        assertTrue(AwakenedGoldRules.protectInventoryMove(false, false, true, false));
+        assertTrue(AwakenedGoldRules.protectInventoryMove(false, false, false, true));
+        assertFalse(AwakenedGoldRules.protectInventoryMove(false, false, false, false));
+        assertFalse(AwakenedGoldRules.protectInventoryMove(true, true, true, true));
+    }
     @Test void blackFlashRequiresCarryCooldownAndTenPercentRoll() {
         assertTrue(AwakenedGoldRules.blackFlashTriggers(true, false, 0));
         assertTrue(AwakenedGoldRules.blackFlashTriggers(true, false, 9));

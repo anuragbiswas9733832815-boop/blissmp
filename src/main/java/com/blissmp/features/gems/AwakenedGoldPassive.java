@@ -2,6 +2,7 @@ package com.blissmp.features.gems;
 
 import com.blissmp.BlissMP;
 import com.blissmp.utils.Bliss;
+import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Material;
@@ -9,6 +10,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import java.util.Set;
@@ -77,10 +82,36 @@ final class AwakenedGoldPassive implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
-        if (!carries(event.getPlayer())) return;
         ItemStack item = event.getItemDrop().getItemStack();
+        if (Bliss.isAwakenedGoldGem(item)) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(Text.mm("<##F6A849>You can't drop your gem."));
+            return;
+        }
+        if (!carries(event.getPlayer())) return;
         String replacement = AwakenedGoldRules.midas(item.getType().name(), item.hasItemMeta());
         if (replacement != null) event.getItemDrop().setItemStack(new ItemStack(Material.valueOf(replacement), item.getAmount()));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        boolean personal = event.getView().getTopInventory().getType() == InventoryType.CRAFTING;
+        boolean swapped = false;
+        if (event.getHotbarButton() >= 0) {
+            swapped = Bliss.isAwakenedGoldGem(player.getInventory().getItem(event.getHotbarButton()));
+        } else if (event.getClick() == ClickType.SWAP_OFFHAND) {
+            swapped = Bliss.isAwakenedGoldGem(player.getInventory().getItemInOffHand());
+        }
+        if (AwakenedGoldRules.protectInventoryMove(personal, Bliss.isAwakenedGoldGem(event.getCurrentItem()),
+                Bliss.isAwakenedGoldGem(event.getCursor()), swapped)) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        boolean personal = event.getView().getTopInventory().getType() == InventoryType.CRAFTING;
+        if (AwakenedGoldRules.protectInventoryMove(personal, false,
+                Bliss.isAwakenedGoldGem(event.getOldCursor()), false)) event.setCancelled(true);
     }
 
     static boolean carries(Player player) {

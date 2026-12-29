@@ -160,6 +160,7 @@ without resolving server-specific settings and prior branding changes.
   shutdown; saved recovery markers repair loaded entities after restart. Tracking
   is capped at 256 projectiles. Midas upgrades dropped apples and carrots,
   but deliberately skips custom-metadata items to avoid destroying plugin data. The
-  existing gem death system recognizes it, but source-specific inventory/drop
-  protections, swapping, abilities and shrines remain incomplete. Requires
-  live-server testing.
+  existing gem death system recognizes it. Player drops and container transfers
+  involving an Awakened Gold Gem are blocked, including drag and hotbar/offhand
+  swaps; personal crafting inventory rearrangement remains allowed. Gem swapping,
+  active abilities and shrines remain incomplete. Requires live-server testing.
