@@ -96,8 +96,13 @@ public final class GemVowFeature implements Feature, Listener {
         if (!GemVowRules.ability(gem, ability)) { Text.send(player, "&cThat is not an ability of your vow."); return false; }
         if (!GemVowRules.implemented(gem, ability)) { Text.send(player, "&cThat vow ability has not been ported yet."); return false; }
         if (!eligible(player)) { Text.send(player, "&cYou cannot use vow abilities right now."); return false; }
-        if (gem.equals("strength") && ability.equals("bounty")) {
-            strength.castVowBounty(player);
+        if (gem.equals("strength")) {
+            switch (ability) {
+                case "bounty" -> strength.castVowBounty(player);
+                case "nullify" -> strength.castVowNullify(player);
+                case "chad" -> strength.castVowChad(player);
+                default -> { return false; }
+            }
             return true;
         }
         if (gem.equals("wealth")) {
@@ -150,8 +155,10 @@ public final class GemVowFeature implements Feature, Listener {
         Action action = event.getAction();
         if (action == Action.LEFT_CLICK_AIR) { hit(event.getPlayer()); return; }
         if ((action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) || !event.getPlayer().isSneaking()) return;
-        if (event.useItemInHand() == Event.Result.DENY || action == Action.RIGHT_CLICK_BLOCK
-                && event.useInteractedBlock() == Event.Result.DENY) return;
+        // Paper may mark right-click-air as denied because vanilla predicts no action.
+        // A denied block interaction, however, must still respect protection plugins.
+        if (action == Action.RIGHT_CLICK_BLOCK && (event.useItemInHand() == Event.Result.DENY
+                || event.useInteractedBlock() == Event.Result.DENY)) return;
         if (fire(event.getPlayer(), "shift_right")) event.setCancelled(true);
     }
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

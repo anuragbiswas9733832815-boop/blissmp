@@ -426,6 +426,30 @@ public final class StrengthFeature implements Feature {
         openTargetPicker(player);
     }
 
+    /** Energy-10 Strength vow Nullify; shares the Frailer cooldown. */
+    public void castVowNullify(Player player) {
+        String key = "Frailer::" + uuidKey(player);
+        if (!Bliss.canUsePower(key)) {
+            send(player, "<##F10303>🔮 &cNullify is on cooldown for " + Bliss.getActionBarCooldown(key));
+            return;
+        }
+        send(player, "<##F10303>🔮 <##B8FFFB>You have used &f🤺<##F10303>Nullify &7(radius 5)");
+        Bliss.blissSetCooldown(key, 120_000L, player);
+        castNullify(player, 5);
+    }
+
+    /** Energy-10 Strength vow Chad uses the existing solo/group damage state. */
+    public void castVowChad(Player player) {
+        String key = "ChadStrength::" + uuidKey(player);
+        if (!Bliss.canUsePower(key)) {
+            send(player, "<##F10303>🔮 &cChad Strength is on cooldown for " + Bliss.getActionBarCooldown(key));
+            return;
+        }
+        Entity target = player.getTargetEntity(5);
+        if (target == null) activateChad(player, true);
+        else activateChadGroup(player, target, true);
+    }
+
     /** Open the target picker immediately (capped at 54 slots, zero race/leak). */
     private void openTargetPicker(Player player) {
         UUID hunterUuid = player.getUniqueId();
@@ -940,9 +964,10 @@ public final class StrengthFeature implements Feature {
     }
 
     private void applyNullify(Player player, double num, Location loc) {
-        for (Entity loop : player.getWorld().getNearbyEntities(
+        if (loc.getWorld() == null) return;
+        for (Entity loop : loc.getWorld().getNearbyEntities(
                 loc, num, num, num)) {
-            if (loop.equals(player)) {
+            if (loop.equals(player) || loop.getLocation().distanceSquared(loc) > num * num) {
                 continue;
             }
             if (!(loop instanceof Player victim)) {
@@ -1098,14 +1123,16 @@ public final class StrengthFeature implements Feature {
     // Chad Strength
     // ------------------------------------------------------------------
 
-    private void activateChad(Player player) {
+    private void activateChad(Player player) { activateChad(player, false); }
+
+    private void activateChad(Player player, boolean vow) {
         String uuid = uuidKey(player);
         ItemStack held = player.getInventory().getItemInMainHand();
         send(player, "<##F10303>🔮 <##B8FFFB>You have activated "
                 + "&f⚔<##F10303>Chad Strength");
         int energy = energyOf(held);
         long ms;
-        if (Bliss.isGoldGem(held) || energy > 4) {
+        if (vow || Bliss.isGoldGem(held) || energy > 4) {
             ms = 150_000;
         } else if (energy == 4) {
             ms = 155_000;
@@ -1137,7 +1164,9 @@ public final class StrengthFeature implements Feature {
         activateChadGroup(player, player.getTargetEntity(5));
     }
 
-    private void activateChadGroup(Player player, Entity explicitTarget) {
+    private void activateChadGroup(Player player, Entity explicitTarget) { activateChadGroup(player, explicitTarget, false); }
+
+    private void activateChadGroup(Player player, Entity explicitTarget, boolean vow) {
         String uuid = uuidKey(player);
         ItemStack held = player.getInventory().getItemInMainHand();
         Vars.deleteTemp("-ChadCounter::" + uuid);
@@ -1150,7 +1179,7 @@ public final class StrengthFeature implements Feature {
                 + "&f⚔<##F10303>Chad Strength &7(radius 2)");
         int energy = energyOf(held);
         long ms;
-        if (Bliss.isGoldGem(held) || energy > 4) {
+        if (vow || Bliss.isGoldGem(held) || energy > 4) {
             ms = 150_000;
         } else if (energy == 4) {
             ms = 155_000;
