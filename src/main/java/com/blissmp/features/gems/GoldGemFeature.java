@@ -94,6 +94,7 @@ public final class GoldGemFeature implements Feature {
     private Listener listener;
     private GoldGemMenus menus;
     private GoldHarvestVisuals harvestVisuals;
+    private AwakenedGoldPassive awakenedPassive;
     private BukkitTask passiveTask;
 
     @Override
@@ -110,6 +111,8 @@ public final class GoldGemFeature implements Feature {
         new GoldRitualItems(plugin).register();
         harvestVisuals = new GoldHarvestVisuals(plugin);
         harvestVisuals.enable();
+        awakenedPassive = new AwakenedGoldPassive(plugin);
+        awakenedPassive.enable();
         CommandManager commands = plugin.getCommands();
         commands.register(victimHandler(), "victim", "blissgems:victim");
         commands.register(changeSelectedHandler(), "changeselected",
@@ -139,6 +142,10 @@ public final class GoldGemFeature implements Feature {
             menus.closeAll();
             HandlerList.unregisterAll(menus);
             menus = null;
+        }
+        if (awakenedPassive != null) {
+            awakenedPassive.disable();
+            awakenedPassive = null;
         }
         if (harvestVisuals != null) {
             harvestVisuals.disable();
@@ -1720,17 +1727,17 @@ public final class GoldGemFeature implements Feature {
                 List<String> none = new ArrayList<>();
                 ItemStack[] contents = victim.getInventory().getContents();
                 for (int i = 0; i < contents.length; i++) {
-                    if (contents[i] != null && Bliss.isGoldGem(contents[i])) {
+                    if (contents[i] != null && Bliss.isGoldGem(contents[i]) && !Bliss.isAwakenedGoldGem(contents[i])) {
                         victim.getInventory().setItem(i, buildGoldGem(none, ""));
                     }
                 }
                 ItemStack cursor = victim.getItemOnCursor();
-                if (cursor != null && Bliss.isGoldGem(cursor)) {
+                if (cursor != null && Bliss.isGoldGem(cursor) && !Bliss.isAwakenedGoldGem(cursor)) {
                     victim.setItemOnCursor(buildGoldGem(none, ""));
                 }
                 List<ItemStack> goldDrops = new ArrayList<>();
                 for (ItemStack drop : event.getDrops()) {
-                    if (Bliss.isGoldGem(drop)) {
+                    if (Bliss.isGoldGem(drop) && !Bliss.isAwakenedGoldGem(drop)) {
                         goldDrops.add(drop);
                     }
                 }

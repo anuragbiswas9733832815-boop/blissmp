@@ -456,10 +456,19 @@ public final class Bliss {
         return "gold".equals(getMythical(item));
     }
 
-    /** Skript: {@code goldGemOf(p)} — first gold gem in the inventory, or null. */
+    /** Updated Awakened Gold uses a distinct model and must not be rebuilt as normal Gold. */
+    public static boolean isAwakenedGoldGem(ItemStack item) {
+        if (item == null || item.getType() != Material.PRISMARINE_CRYSTALS || !item.hasItemMeta()) return false;
+        ItemMeta meta = item.getItemMeta();
+        List<Component> lore = meta.lore();
+        return AwakenedGoldIdentity.matches(true, getCustomModelData(meta),
+                lore == null ? null : lore.stream().map(line -> line == null ? "" : Text.plain(line)).toList());
+    }
+
+    /** First ordinary Gold Gem; Awakened Gold has its own separate mechanics. */
     public static ItemStack goldGemOf(Player p) {
         for (ItemStack item : p.getInventory().getContents()) {
-            if (item != null && isGoldGem(item)) {
+            if (item != null && isGoldGem(item) && !isAwakenedGoldGem(item)) {
                 return item;
             }
         }

@@ -139,3 +139,10 @@ features remain active unless explicitly changed below.
 The reference scripts include a hard-coded Discord invitation and teleport
 coordinates, and outdated contact/attribution text. Do not silently import them
 without resolving server-specific settings and prior branding changes.
+
+- Awakened Gold: recognized by its updated crystal model or Awakened lore; carrying
+  one grants the source's +20 max-health modifier, removed when no longer carried
+  or when the feature is disabled. Ordinary Gold selection and death reset skip
+  awakened items to avoid rebuilding them as ordinary Gold. This is only a partial
+  port: awakened item creation, abilities, inventory/death protection, swapping,
+  and shrines remain unimplemented and require live-server testing.
