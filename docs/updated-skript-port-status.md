@@ -83,6 +83,13 @@ features remain active unless explicitly changed below.
   interaction with legacy special-ability cooldowns still differ. Some legacy
   combo behavior also differs; combat needs live-server testing.
 
+- Initial updated Prismatic Edge item (`/pedge edge [player]`) and separate
+  netherite-model detection, charge gain/decay and hit-combo reach are present.
+  The legacy diamond blade and `/pedge give` remain unchanged. Updated Edge
+  parry, dash, spin, riposte, HUD and other abilities are not yet ported; the
+  reach bonus uses a removable attribute modifier rather than overwriting base
+  reach. Requires resource pack and live-server testing.
+
 ## Still to port and validate
 
 - The remaining Binding Vows core, Trade Vow parity, and seven gem vow ability scripts.

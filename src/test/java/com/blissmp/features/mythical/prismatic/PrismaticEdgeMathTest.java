@@ -1,0 +1,22 @@
+package com.blissmp.features.mythical.prismatic;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class PrismaticEdgeMathTest {
+    @Test void comboUsesInclusiveWindowAndReachIsCapped() {
+        assertEquals(2, PrismaticEdgeMath.nextCombo(1, 40, 40));
+        assertEquals(1, PrismaticEdgeMath.nextCombo(1, 41, 40));
+        assertEquals(1, PrismaticEdgeMath.nextCombo(1, -1, 40));
+        assertEquals(.25, PrismaticEdgeMath.reachBonus(1, 3, .25, 5));
+        assertEquals(2, PrismaticEdgeMath.reachBonus(30, 3, .25, 5));
+    }
+
+    @Test void chargeAndConfigurationAreBounded() {
+        assertEquals(9, PrismaticEdgeMath.charge(8.5, 1));
+        assertEquals(0, PrismaticEdgeMath.charge(.5, -1));
+        assertEquals(1.25, PrismaticEdgeMath.charge(1, .25));
+        assertEquals(3, PrismaticEdgeMath.config(Double.NaN, 3, 0, 10));
+        assertEquals(3, PrismaticEdgeMath.config(11, 3, 0, 10));
+    }
+}

@@ -2,6 +2,7 @@ package com.blissmp.features.mythical;
 
 import com.blissmp.BlissMP;
 import com.blissmp.Feature;
+import com.blissmp.features.mythical.prismatic.PrismaticEdge;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Text;
@@ -65,6 +66,7 @@ public final class PrismaticFeature implements Feature {
     private static final int BLADE_CMD = 14;
 
     private Listener listener;
+    private PrismaticEdge edge;
     private BukkitTask clockTask;
     private BukkitTask regenTask;
     private BukkitTask ringTask;
@@ -93,7 +95,9 @@ public final class PrismaticFeature implements Feature {
         Vars.deleteTemp("-prism::active::*");
         Vars.deleteTemp("-prism::dots::*");
         Vars.deleteTemp("-prism::cd::*");
-        Vars.setTemp("-item::PEdgeItem", buildBladeItem());
+        Vars.setTemp("-item::PEdgeItem", PrismaticEdge.createItem());
+        edge = new PrismaticEdge();
+        edge.enable(plugin);
         clearDisplays();
 
         listener = new PrismaticListener();
@@ -108,6 +112,7 @@ public final class PrismaticFeature implements Feature {
                     Object c = Vars.getTemp("-prism::clock");
                     int clock = c instanceof Number n ? n.intValue() : 0;
                     Vars.setTemp("-prism::clock", clock + 1);
+                    edge.tick();
                 }, 1L, 1L);
         // every5 ticks — mana regen + ring start/stop
         regenTask = plugin.getServer().getScheduler().runTaskTimer(
@@ -130,6 +135,10 @@ public final class PrismaticFeature implements Feature {
         if (ringTask != null) {
             ringTask.cancel();
             ringTask = null;
+        }
+        if (edge != null) {
+            edge.disable();
+            edge = null;
         }
         restoreAll();
         clearDisplays();
@@ -938,6 +947,18 @@ public final class PrismaticFeature implements Feature {
                         Text.send(sender, "<##A3FFDC>Cleared active Prismatic Blade VFX & displays.");
                         return true;
                     }
+                    if ("edge".equals(sub)) {
+                        Player target = args.length >= 2
+                                ? com.blissmp.utils.Bliss.resolveOnlinePlayer(args[1])
+                                : (sender instanceof Player p ? p : null);
+                        if (target == null) {
+                            Text.send(sender, "&cUsage: /" + label + " edge [player]");
+                            return true;
+                        }
+                        target.getInventory().addItem(PrismaticEdge.createItem());
+                        Text.send(sender, "<##A3FFDC>Gave the partially ported Prismatic Edge to &f" + target.getName());
+                        return true;
+                    }
                     if ("give".equals(sub)) {
                         Player target = args.length >= 2
                                 ? com.blissmp.utils.Bliss.resolveOnlinePlayer(args[1])
@@ -974,12 +995,12 @@ public final class PrismaticFeature implements Feature {
             public List<String> tabComplete(org.bukkit.command.CommandSender sender,
                                             String label, String[] args) {
                 if (args.length == 1) {
-                    List<String> opts = new ArrayList<>(List.of("give", "cd", "clear"));
+                    List<String> opts = new ArrayList<>(List.of("give", "edge", "cd", "clear"));
                     for (Player p : Bukkit.getOnlinePlayers()) opts.add(p.getName());
                     return CommandManager.filter(opts, args[0]);
                 }
                 if (args.length == 2 && ("give".equalsIgnoreCase(args[0])
-                        || "cd".equalsIgnoreCase(args[0]))) {
+                        || "edge".equalsIgnoreCase(args[0]) || "cd".equalsIgnoreCase(args[0]))) {
                     List<String> names = new ArrayList<>();
                     for (Player p : Bukkit.getOnlinePlayers()) names.add(p.getName());
                     return CommandManager.filter(names, args[1]);

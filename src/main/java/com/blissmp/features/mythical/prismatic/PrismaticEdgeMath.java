@@ -1,0 +1,23 @@
+package com.blissmp.features.mythical.prismatic;
+
+final class PrismaticEdgeMath {
+    private PrismaticEdgeMath() { }
+
+    static int nextCombo(int previous, int elapsed, int window) {
+        return elapsed >= 0 && elapsed <= window ? Math.min(previous + 1, 1000) : 1;
+    }
+
+    static double reachBonus(int combo, double base, double step, double max) {
+        return Math.max(0, Math.min(max, base + combo * step) - base);
+    }
+
+    static double charge(double current, double added) {
+        return Math.max(0, Math.min(9, current + added));
+    }
+
+    static double config(Object value, double fallback, double min, double max) {
+        if (!(value instanceof Number n)) return fallback;
+        double number = n.doubleValue();
+        return Double.isFinite(number) && number >= min && number <= max ? number : fallback;
+    }
+}
