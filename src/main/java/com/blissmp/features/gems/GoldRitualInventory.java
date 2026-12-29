@@ -12,10 +12,13 @@ import java.util.Locale;
 final class GoldRitualInventory {
     private static final List<String> GEMS = List.of("strength", "fire", "speed", "wealth", "flux", "astra", "life", "puff");
     private GoldRitualInventory() { }
-    static GoldRitualPlan.Result inspect(Player player) { return plan(snapshot(player), player.getInventory().getHeldItemSlot()); }
-    static GoldRitualPlan.Result complete(Player player) {
+    static GoldRitualPlan.Result inspect(Player player) { return inspect(player, false); }
+    static GoldRitualPlan.Result inspect(Player player, boolean dropped) {
+        return plan(snapshot(player), player.getInventory().getHeldItemSlot(), dropped);
+    }
+    static GoldRitualPlan.Result complete(Player player, boolean dropped) {
         ItemStack[] items = snapshot(player);
-        GoldRitualPlan.Result result = plan(items, player.getInventory().getHeldItemSlot());
+        GoldRitualPlan.Result result = plan(items, player.getInventory().getHeldItemSlot(), dropped);
         if (result.plan() == null) return result;
         GoldRitualPlan.Plan p = result.plan();
         ItemStack reward;
@@ -52,10 +55,10 @@ final class GoldRitualInventory {
         result[storage.length] = player.getInventory().getItemInOffHand();
         return result;
     }
-    private static GoldRitualPlan.Result plan(ItemStack[] items, int held) {
+    private static GoldRitualPlan.Result plan(ItemStack[] items, int held, boolean dropped) {
         List<GoldRitualPlan.Slot> slots = new ArrayList<>();
         for (ItemStack item : items) slots.add(classify(item));
-        return GoldRitualPlan.create(slots, held);
+        return GoldRitualPlan.create(slots, held, dropped);
     }
     private static GoldRitualPlan.Slot classify(ItemStack item) {
         if (item == null || item.getType().isAir() || item.getAmount() < 1)

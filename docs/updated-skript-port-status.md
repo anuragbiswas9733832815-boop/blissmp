@@ -135,13 +135,19 @@ features remain active unless explicitly changed below.
   begin a simplified 31-second creation sequence. At completion, one core, one
   of each fragment and one standard gem are consumed and a Gold Gem is created
   or an existing ordinary Gold Gem absorbs that gem; armor trims turn gold.
-  Inputs remain in inventory and are revalidated at the end, so normal logout,
-  interruption, death, or removal of prerequisites cannot consume them early.
+  Alternatively, dropping seven distinct fragments close together starts a
+  simplified 216-tick assembly animation, then the wheel. The seven ground
+  stacks must remain present until completion; pickup, despawn, merging or
+  removal can interrupt the ritual. As in the Skript, nearby fragments need not
+  belong to the triggering player, so use this path only with consenting players.
+  Inputs are revalidated at the end, so normal logout, interruption, death, or
+  removal of prerequisites cannot consume them early.
   Main-hand core, a reward slot, and at most one unstacked ordinary Gold are
   required; Awakened Gold blocks this path. This differs from the source's staged
-  consumption and its Flux fallback. The inventory update is synchronous but not
-  a crash-durable transaction. The original full cinematics, dropped-fragment
-  assembly path and live-server verification remain outstanding.
+  consumption and its Flux fallback. Inventory and world-entity updates are
+  synchronous but not crash-durable or atomic across saves; crashes may cause
+  item loss or duplication. The original full cinematics and live-server
+  verification remain outstanding.
   Gold harvests now use a timed display/ring animation with wobble, crosshairs and shard trails and drop shard stages 1–3
   on completion; `/testharvest <gem>` previews it. The animation respects existing
   copy/remove settings rather than forcing the Skript's delayed victim kill, and

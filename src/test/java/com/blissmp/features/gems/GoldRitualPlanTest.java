@@ -33,6 +33,15 @@ class GoldRitualPlanTest {
         s = ready(1); s.set(9, slot(GoldRitualPlan.Kind.GOLD, 2, 0, null));
         assertNull(GoldRitualPlan.create(s, 0).plan());
     }
+    @Test void externalFragmentsAreNotTakenFromInventory() {
+        var s = ready(1);
+        for (int i = 1; i <= 7; i++) s.set(i, slot(GoldRitualPlan.Kind.OTHER, 1, 0, null));
+        assertNull(GoldRitualPlan.create(s, 0).plan());
+        var p = GoldRitualPlan.create(s, 0, true).plan();
+        assertNotNull(p);
+        assertTrue(p.fragments().isEmpty());
+        assertEquals(0, p.output());
+    }
     @Test void existingGoldReceivesTheRewardWithoutAnEmptySlot() {
         var s = ready(2); s.set(9, slot(GoldRitualPlan.Kind.GOLD, 1, 0, null));
         var p = GoldRitualPlan.create(s, 0).plan();

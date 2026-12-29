@@ -11,6 +11,9 @@ final class GoldRitualPlan {
     record Result(Plan plan, String error) { }
     private GoldRitualPlan() { }
     static Result create(List<Slot> slots, int held) {
+        return create(slots, held, false);
+    }
+    static Result create(List<Slot> slots, int held, boolean droppedFragments) {
         if (held < 0 || held >= slots.size() || slots.get(held).kind() != Kind.CORE || slots.get(held).amount() < 1)
             return new Result(null, "Hold a Fragment Core in your main hand.");
         int[] fragments = {-1, -1, -1, -1, -1, -1, -1};
@@ -28,7 +31,7 @@ final class GoldRitualPlan {
             }
         }
         List<Integer> chosen = new ArrayList<>();
-        for (int index : fragments) {
+        if (!droppedFragments) for (int index : fragments) {
             if (index < 0) return new Result(null, "Seven different wire fragments are required.");
             chosen.add(index);
         }

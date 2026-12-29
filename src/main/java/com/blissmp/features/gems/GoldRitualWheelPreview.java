@@ -46,8 +46,11 @@ final class GoldRitualWheelPreview implements Listener {
         Location hand;
         ItemDisplay flying;
         ItemDisplay gold;
-        Wheel(Location center, List<ItemDisplay> displays, long started) {
+        final GoldRitualDroppedInputs dropped;
+        final Runnable release;
+        Wheel(Location center, List<ItemDisplay> displays, long started, GoldRitualDroppedInputs dropped, Runnable release) {
             this.center = center; this.displays = displays; this.started = started;
+            this.dropped = dropped; this.release = release;
         }
     }
     private long tick;
@@ -72,11 +75,11 @@ final class GoldRitualWheelPreview implements Listener {
         if (event.useItemInHand() == Event.Result.DENY
                 || event.getAction() == Action.RIGHT_CLICK_BLOCK && event.isCancelled()) return;
         Player player = event.getPlayer();
-        if (!GoldRitualItems.isCore(player.getInventory().getItemInMainHand())
-                || !GoldRitualItems.hasAllFragments(Arrays.asList(player.getInventory().getContents()))) return;
-        event.setCancelled(true);
+        if (!GoldRitualItems.isCore(player.getInventory().getItemInMainHand())) return;
         UUID id = player.getUniqueId();
         Wheel existing = wheels.get(id);
+        if (existing == null && !GoldRitualItems.hasAllFragments(Arrays.asList(player.getInventory().getContents()))) return;
+        event.setCancelled(true);
         if (existing != null) {
             if (!player.getWorld().equals(existing.center.getWorld())
                     || player.getLocation().distanceSquared(existing.center) > 5.5 * 5.5) {
@@ -84,14 +87,17 @@ final class GoldRitualWheelPreview implements Listener {
                 return;
             }
             if (existing.lodgeAt >= 0) return;
-            GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player);
+            GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player, existing.dropped != null);
+            if (existing.dropped != null && !existing.dropped.valid()) { clear(id); Text.send(player, "&cDropped fragments are no longer available."); return; }
             if (plan.plan() == null) { Text.send(player, "&c" + plan.error()); return; }
             try {
                 Location hand = player.getEyeLocation().add(player.getLocation().getDirection().multiply(.4)).add(0, -.2, 0);
                 existing.flying = spawn(hand, GoldRitualItems.core(), .55f);
                 existing.hand = hand;
                 existing.lodgeAt = tick;
-                Text.send(player, "&eGold creation ritual started. Keep the core in your main hand and all ingredients in your inventory until it completes.");
+                Text.send(player, existing.dropped == null
+                        ? "&eGold creation started. Keep the core in your main hand and ingredients in your inventory."
+                        : "&eGold creation started. Hold the core and keep the seven fragments on the ground until completion.");
             } catch (RuntimeException ex) {
                 clear(id);
                 plugin.getLogger().warning("Gold ritual lodging failed: " + ex.getMessage());
@@ -110,12 +116,31 @@ final class GoldRitualWheelPreview implements Listener {
         try {
             displays.add(spawn(center, GoldRitualItems.core(721), .65f));
             for (int i = 1; i <= 7; i++) displays.add(spawn(center, GoldRitualItems.fragment(i), .42f));
-            wheels.put(id, new Wheel(center, displays, tick));
+            wheels.put(id, new Wheel(center, displays, tick, null, null));
             Text.send(player, "&eGold ritual ready: right-click again nearby to lodge the core and begin.");
         } catch (RuntimeException ex) {
             displays.forEach(ItemDisplay::remove);
             plugin.getLogger().warning("Gold ritual wheel failed: " + ex.getMessage());
             Text.send(player, "&cCould not start the ritual. No items were consumed.");
+        }
+    }
+    boolean beginDropped(Player player, Location center, GoldRitualDroppedInputs dropped, Runnable release) {
+        if (!player.isOnline() || player.isDead() || active(player.getUniqueId()) || wheels.size() >= LIMIT
+                || !player.getWorld().equals(center.getWorld()) || !dropped.valid()) return false;
+        GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player, true);
+        if (plan.plan() == null) { Text.send(player, "&c" + plan.error()); return false; }
+        List<ItemDisplay> displays = new ArrayList<>();
+        try {
+            Location wheelCenter = center.clone().add(0, 1.8, 0);
+            displays.add(spawn(wheelCenter, GoldRitualItems.core(721), .65f));
+            for (int i = 1; i <= 7; i++) displays.add(spawn(wheelCenter, GoldRitualItems.fragment(i), .42f));
+            wheels.put(player.getUniqueId(), new Wheel(wheelCenter, displays, tick, dropped, release));
+            Text.send(player, "&eDropped fragments assembled. Keep them on the ground and right-click the core nearby to begin.");
+            return true;
+        } catch (RuntimeException ex) {
+            displays.forEach(ItemDisplay::remove);
+            plugin.getLogger().warning("Dropped Gold ritual wheel failed: " + ex.getMessage());
+            return false;
         }
     }
     private ItemDisplay spawn(Location location, ItemStack item, float scale) {
@@ -140,7 +165,8 @@ final class GoldRitualWheelPreview implements Listener {
                     || wheel.lodgeAt < 0 && tick - wheel.started >= DURATION
                     || player.getLocation().distanceSquared(wheel.center) > 32 * 32
                     || !GoldRitualItems.isCore(player.getInventory().getItemInMainHand())
-                    || !GoldRitualItems.hasAllFragments(Arrays.asList(player.getInventory().getContents()))
+                    || (wheel.dropped == null ? !GoldRitualItems.hasAllFragments(Arrays.asList(player.getInventory().getContents()))
+                            : !wheel.dropped.valid())
                     || wheel.displays.stream().anyMatch(display -> !display.isValid())
                     || wheel.gold != null && !wheel.gold.isValid()) {
                 if (player != null && player.isOnline() && wheel.lodgeAt >= 0)
@@ -152,7 +178,8 @@ final class GoldRitualWheelPreview implements Listener {
                 if (wheel.lodgeAt >= 0) {
                     long elapsed = tick - wheel.lodgeAt;
                     if (elapsed >= RITUAL_DURATION) {
-                        GoldRitualPlan.Result result = GoldRitualInventory.complete(player);
+                        GoldRitualPlan.Result result = GoldRitualInventory.complete(player, wheel.dropped != null);
+                        if (result.plan() != null && wheel.dropped != null) wheel.dropped.consume();
                         clear(id);
                         if (result.plan() == null) {
                             Text.send(player, "&cRitual cancelled: " + result.error() + " No items were consumed.");
@@ -223,6 +250,7 @@ final class GoldRitualWheelPreview implements Listener {
             wheel.displays.forEach(ItemDisplay::remove);
             if (wheel.flying != null) wheel.flying.remove();
             if (wheel.gold != null) wheel.gold.remove();
+            if (wheel.release != null) wheel.release.run();
         }
     }
 }
