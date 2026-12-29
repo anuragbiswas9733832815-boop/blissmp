@@ -13,6 +13,13 @@ class LifeVowPassiveRulesTest {
         assertFalse(LifeVowPassiveRules.undead(EntityType.CREEPER));
         assertFalse(LifeVowPassiveRules.undead(EntityType.PLAYER));
     }
+    @Test void bonemealExcludesSourceTerrain() {
+        assertFalse(LifeVowPassiveRules.bonemealTarget(Material.GRASS_BLOCK));
+        assertFalse(LifeVowPassiveRules.bonemealTarget(Material.SAND));
+        assertFalse(LifeVowPassiveRules.bonemealTarget(Material.GRAVEL));
+        assertFalse(LifeVowPassiveRules.bonemealTarget(Material.MOSS_BLOCK));
+        assertTrue(LifeVowPassiveRules.bonemealTarget(Material.WHEAT));
+    }
     @Test void appleLevelsAndSaturation() {
         assertEquals(1, LifeVowPassiveRules.absorptionAmplifier(Material.GOLDEN_APPLE));
         assertEquals(4, LifeVowPassiveRules.absorptionAmplifier(Material.ENCHANTED_GOLDEN_APPLE));

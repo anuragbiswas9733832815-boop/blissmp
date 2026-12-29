@@ -7,6 +7,11 @@ import org.bukkit.entity.EntityType;
 final class LifeVowPassiveRules {
     private LifeVowPassiveRules() { }
 
+    static boolean bonemealTarget(Material type) {
+        return type != Material.GRASS_BLOCK && type != Material.SAND
+                && type != Material.GRAVEL && type != Material.MOSS_BLOCK;
+    }
+
     static boolean undead(EntityType type) {
         return switch (type) {
             case WITHER_SKELETON, WITHER, ZOMBIE, STRAY, HUSK, DROWNED, PHANTOM,
