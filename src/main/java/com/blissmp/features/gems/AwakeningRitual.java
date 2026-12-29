@@ -29,6 +29,9 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +52,8 @@ final class AwakeningRitual implements Listener {
     private int elapsed;
     private Location center;
     private List<Location> shrines;
+    private ItemDisplay ritualDisplay;
+    private Location displayOrigin;
 
     AwakeningRitual(BlissMP plugin) { this.plugin = plugin; }
 
@@ -100,7 +105,7 @@ final class AwakeningRitual implements Listener {
                     Text.send(p, "&e" + AwakeningShrineRules.GEMS.get(i) + " &7(" + point.source() + "): &f" + pointText(point.location()));
                 }
             }
-            case "test" -> { if (!arg.isEmpty()) { help(p); return; } start(p, p.getInventory().getHeldItemSlot(), null); }
+            case "test" -> { if (!arg.isEmpty()) { help(p); return; } start(p, p.getInventory().getHeldItemSlot(), null, p.getEyeLocation()); }
             case "stop" -> {
                 if (!arg.isEmpty()) { help(p); return; }
                 if (owner == null) Text.send(p, "&7No ritual is active.");
@@ -188,7 +193,7 @@ final class AwakeningRitual implements Listener {
         return result;
     }
 
-    private void start(Player p, int itemSlot, ItemStack expected) {
+    private void start(Player p, int itemSlot, ItemStack expected, Location from) {
         if (owner != null) { Text.send(p, "&cAn Awakening ritual is already active."); return; }
         World w = AwakeningShrines.world();
         if (w == null || !w.equals(p.getWorld())) { Text.send(p, "&cYou must be in the Awakening world."); return; }
@@ -200,6 +205,20 @@ final class AwakeningRitual implements Listener {
         }
         List<Location> points = shrinePoints(w, c).stream().map(ShrinePoint::location).toList();
         owner = p.getUniqueId(); slot = itemSlot; input = held.clone(); center = c; shrines = points; elapsed = 0;
+        displayOrigin = from.clone();
+        try {
+            ritualDisplay = w.spawn(displayOrigin, ItemDisplay.class, display -> {
+                display.setPersistent(false);
+                display.addScoreboardTag("bliss_awr");
+                display.setItemStack(input);
+                display.setBillboard(Display.Billboard.VERTICAL);
+                display.setBrightness(new Display.Brightness(15, 15));
+                display.setTeleportDuration(1);
+                setDisplayScale(display, .7);
+            });
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Awakening ritual display unavailable: " + ex.getMessage());
+        }
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 2L);
         Text.send(p, "&6Awakening started. Keep the gem in its slot and stay within 45 blocks.");
     }
@@ -211,6 +230,7 @@ final class AwakeningRitual implements Listener {
                 || !input.equals(p.getInventory().getItem(slot))) { stop(true); return; }
         elapsed += 2;
         World world = center.getWorld();
+        updateDisplay(p);
         if (elapsed % 4 == 0 && world.isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) {
             world.spawnParticle(Particle.END_ROD, center, 4, .4, .4, .4, .01);
             for (int i = 0; i < shrines.size(); i++) {
@@ -236,6 +256,44 @@ final class AwakeningRitual implements Listener {
         stop(false);
     }
 
+    private static void setDisplayScale(ItemDisplay display, double size) {
+        float scale = (float) size;
+        display.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                new Vector3f(scale, scale, scale), new Quaternionf()));
+    }
+
+    private void updateDisplay(Player player) {
+        if (ritualDisplay == null) return;
+        try {
+            if (!ritualDisplay.isValid()) { ritualDisplay = null; return; }
+            Location position;
+            if (elapsed <= 54) {
+                double progress = AwakeningRitualMotion.arrival(elapsed);
+                position = displayOrigin.clone().add(center.toVector().subtract(displayOrigin.toVector()).multiply(progress));
+                position.add(0, AwakeningRitualMotion.arrivalArc(elapsed), 0);
+            } else if (elapsed < 630) {
+                position = center.clone().add(0, AwakeningRitualMotion.bob(elapsed), 0);
+            } else {
+                Location eye = player.getEyeLocation();
+                Location target = eye.clone().add(eye.getDirection().multiply(1.2));
+                double progress = AwakeningRitualMotion.departure(elapsed);
+                position = center.clone().add(target.toVector().subtract(center.toVector()).multiply(progress));
+            }
+            if (!position.getWorld().isChunkLoaded(position.getBlockX() >> 4, position.getBlockZ() >> 4)) {
+                ritualDisplay.remove();
+                ritualDisplay = null;
+                return; // Visuals must not force-load chunks.
+            }
+            ritualDisplay.teleport(position);
+            setDisplayScale(ritualDisplay, AwakeningRitualMotion.scale(elapsed));
+            if (elapsed == 480) ritualDisplay.setItemStack(awaken(input));
+        } catch (RuntimeException ex) {
+            if (ritualDisplay != null) ritualDisplay.remove();
+            ritualDisplay = null;
+            plugin.getLogger().warning("Awakening ritual display stopped: " + ex.getMessage());
+        }
+    }
+
     private static ItemStack awaken(ItemStack input) {
         ItemStack reward = input.clone();
         ItemMeta meta = reward.getItemMeta();
@@ -258,6 +316,8 @@ final class AwakeningRitual implements Listener {
 
     private void stop(boolean notify) {
         if (task != null) { task.cancel(); task = null; }
+        if (ritualDisplay != null) { ritualDisplay.remove(); ritualDisplay = null; }
+        displayOrigin = null;
         if (notify && owner != null) {
             Player p = Bukkit.getPlayer(owner);
             if (p != null && p.isOnline()) Text.send(p, "&eAwakening interrupted; no item was consumed.");
@@ -274,8 +334,9 @@ final class AwakeningRitual implements Listener {
                 || p.getLocation().distanceSquared(center(w)) > 45 * 45) return;
         int heldSlot = p.getInventory().getHeldItemSlot();
         ItemStack snapshot = dropped.clone();
+        Location from = event.getItemDrop().getLocation().clone();
         event.setCancelled(true);
-        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) start(p, heldSlot, snapshot); });
+        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) start(p, heldSlot, snapshot, from); });
     }
 
     @EventHandler public void onQuit(PlayerQuitEvent event) {
