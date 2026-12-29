@@ -8,6 +8,11 @@ softdepend: [Citizens, VexBot, PlayerKits, UltimateAdvancementAPI]
 load: POSTWORLD
 
 commands:
+  track:
+    description: Get your Track Vow Soul Compass.
+  trackclear:
+    description: Clear Soul Compass displays.
+    permission: op
   discord:
     description: Show the configured Discord link.
   gemsky:

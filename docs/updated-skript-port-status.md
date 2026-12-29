@@ -23,6 +23,8 @@ features remain active unless explicitly changed below.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the
   corresponding MythicHUD font resource pack).
+- `Binding Vows/-trackvow.sk`: Soul Compass placement, target menu,
+  tracking displays and cleanup; assign via `/blissdev bindingvow custom track`.
 - `Binding Vows/-linkvow.sk`: linked health, shared death, gem sync and
   `/blissdev bindingvow merged <player> <partner>`.
 - `Binding Vows/-pinityvow.sk`: Pinity damage/effect behavior, with admin
@@ -30,7 +32,7 @@ features remain active unless explicitly changed below.
 
 ## Still to port and validate
 
-- The remaining Binding Vows core, track/trade vows, and seven gem vow ability scripts.
+- The remaining Binding Vows core, trade vow, and seven gem vow ability scripts.
 - Awakened Gold, Gold rituals, shrines, fragments, and the Gold changes.
 - Prophet/Wisp, remaining server utilities, item ritual, particle and
   action-bar systems.

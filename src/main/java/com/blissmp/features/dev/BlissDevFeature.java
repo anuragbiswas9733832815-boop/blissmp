@@ -4,6 +4,7 @@ import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.vows.LinkVowFeature;
+import com.blissmp.features.vows.TrackVowFeature;
 import com.blissmp.features.events.DragonGamesFeature;
 import com.blissmp.features.events.ProgFeature;
 import com.blissmp.features.events.ProgPortalFeature;
@@ -191,8 +192,8 @@ public final class BlissDevFeature implements Feature {
                         return true;
                     }
                     if ("custom".equalsIgnoreCase(a1) || "give".equalsIgnoreCase(a1)) {
-                        if (!"pinity".equalsIgnoreCase(a2)) {
-                            Text.send(sender, "&cOnly the Pinity custom vow has been ported so far.");
+                        if (!"pinity".equalsIgnoreCase(a2) && !"track".equalsIgnoreCase(a2)) {
+                            Text.send(sender, "&cAvailable custom vows: pinity, track.");
                             return true;
                         }
                         Player target = a3 == null ? player : Bukkit.getPlayerExact(a3);
@@ -202,14 +203,15 @@ public final class BlissDevFeature implements Feature {
                         }
                         String key = "vow::of::" + target.getUniqueId();
                         String existing = Vars.getString(key, "");
-                        if (!existing.isEmpty() && !"pinity".equalsIgnoreCase(existing)) {
-                            Text.send(sender, "&cThat player already has a vow; remove it before assigning Pinity.");
+                        if (!existing.isEmpty() && !a2.equalsIgnoreCase(existing)) {
+                            Text.send(sender, "&cThat player already has a vow; remove it before assigning another.");
                             return true;
                         }
-                        Vars.set(key, "pinity");
+                        String vow = a2.toLowerCase(Locale.ROOT);
+                        Vars.set(key, vow);
                         Vars.set("vow::name::" + target.getUniqueId(), target.getName());
-                        Text.send(sender, "&aPinity vow assigned to " + target.getName() + ".");
-                        Text.send(target, "&aYour Pinity binding vow is active.");
+                        Text.send(sender, "&a" + vow + " vow assigned to " + target.getName() + ".");
+                        Text.send(target, "&aYour " + vow + " binding vow is active.");
                         return true;
                     }
                     if ("remove".equalsIgnoreCase(a1)) {
@@ -224,14 +226,16 @@ public final class BlissDevFeature implements Feature {
                             Text.send(sender, "&aLinked vow removed from " + target.getName() + ".");
                             return true;
                         }
-                        if (!"pinity".equalsIgnoreCase(Vars.getString(key, ""))) {
-                            Text.send(sender, "&cThat player does not have a Pinity vow.");
+                        String existing = Vars.getString(key, "");
+                        if (!"pinity".equalsIgnoreCase(existing) && !"track".equalsIgnoreCase(existing)) {
+                            Text.send(sender, "&cThat player does not have a supported vow.");
                             return true;
                         }
+                        if ("track".equalsIgnoreCase(existing)) TrackVowFeature.clearPlayer(target);
                         Vars.delete(key);
                         Vars.delete("vow::name::" + target.getUniqueId());
-                        Text.send(sender, "&aPinity vow removed from " + target.getName() + ".");
-                        Text.send(target, "&7Your Pinity binding vow was removed.");
+                        Text.send(sender, "&a" + existing + " vow removed from " + target.getName() + ".");
+                        Text.send(target, "&7Your " + existing + " binding vow was removed.");
                         return true;
                     }
                     if (player == null) {
@@ -382,7 +386,7 @@ public final class BlissDevFeature implements Feature {
                     case "bindingvow", "bindingvows" -> ("remove".equalsIgnoreCase(args[1])
                             || "merged".equalsIgnoreCase(args[1]) || "link".equalsIgnoreCase(args[1]))
                             ? HonoredControlRoom.onlineNames(args[2])
-                            : HonoredControlRoom.filter(args[2], List.of("pinity"));
+                            : HonoredControlRoom.filter(args[2], List.of("pinity", "track"));
                     case "flower" -> HonoredControlRoom.filter(args[2], List.of("2", "3", "4"));
                     case "recipe" -> HonoredControlRoom.filter(args[2], List.of("ON", "OFF"));
                     case "set-tier" -> HonoredControlRoom.onlineNames(args[2]);
