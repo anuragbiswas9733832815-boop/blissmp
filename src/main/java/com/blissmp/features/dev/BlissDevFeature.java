@@ -5,6 +5,7 @@ import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.vows.LinkVowFeature;
 import com.blissmp.features.vows.TrackVowFeature;
+import com.blissmp.features.vows.TradeVowFeature;
 import com.blissmp.features.events.DragonGamesFeature;
 import com.blissmp.features.events.ProgFeature;
 import com.blissmp.features.events.ProgPortalFeature;
@@ -192,8 +193,9 @@ public final class BlissDevFeature implements Feature {
                         return true;
                     }
                     if ("custom".equalsIgnoreCase(a1) || "give".equalsIgnoreCase(a1)) {
-                        if (!"pinity".equalsIgnoreCase(a2) && !"track".equalsIgnoreCase(a2)) {
-                            Text.send(sender, "&cAvailable custom vows: pinity, track.");
+                        if (!"pinity".equalsIgnoreCase(a2) && !"track".equalsIgnoreCase(a2)
+                                && !"trade".equalsIgnoreCase(a2)) {
+                            Text.send(sender, "&cAvailable custom vows: pinity, track, trade.");
                             return true;
                         }
                         Player target = a3 == null ? player : Bukkit.getPlayerExact(a3);
@@ -227,11 +229,13 @@ public final class BlissDevFeature implements Feature {
                             return true;
                         }
                         String existing = Vars.getString(key, "");
-                        if (!"pinity".equalsIgnoreCase(existing) && !"track".equalsIgnoreCase(existing)) {
+                        if (!"pinity".equalsIgnoreCase(existing) && !"track".equalsIgnoreCase(existing)
+                                && !"trade".equalsIgnoreCase(existing)) {
                             Text.send(sender, "&cThat player does not have a supported vow.");
                             return true;
                         }
                         if ("track".equalsIgnoreCase(existing)) TrackVowFeature.clearPlayer(target);
+                        if ("trade".equalsIgnoreCase(existing)) TradeVowFeature.cancelSession(target.getUniqueId());
                         Vars.delete(key);
                         Vars.delete("vow::name::" + target.getUniqueId());
                         Text.send(sender, "&a" + existing + " vow removed from " + target.getName() + ".");
@@ -386,7 +390,7 @@ public final class BlissDevFeature implements Feature {
                     case "bindingvow", "bindingvows" -> ("remove".equalsIgnoreCase(args[1])
                             || "merged".equalsIgnoreCase(args[1]) || "link".equalsIgnoreCase(args[1]))
                             ? HonoredControlRoom.onlineNames(args[2])
-                            : HonoredControlRoom.filter(args[2], List.of("pinity", "track"));
+                            : HonoredControlRoom.filter(args[2], List.of("pinity", "track", "trade"));
                     case "flower" -> HonoredControlRoom.filter(args[2], List.of("2", "3", "4"));
                     case "recipe" -> HonoredControlRoom.filter(args[2], List.of("ON", "OFF"));
                     case "set-tier" -> HonoredControlRoom.onlineNames(args[2]);

@@ -23,6 +23,9 @@ features remain active unless explicitly changed below.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the
   corresponding MythicHUD font resource pack).
+- `Binding Vows/-tradevow.sk`: energy-based cooldown, break risk, and a safe
+  single-gem reroll. The original model-changing animation and all-gems reroll
+  are not reproduced; the held gem is left untouched until the reroll completes.
 - `Binding Vows/-trackvow.sk`: Soul Compass placement, target menu,
   tracking displays and cleanup; assign via `/blissdev bindingvow custom track`.
 - `Binding Vows/-linkvow.sk`: linked health, shared death, gem sync and
@@ -32,7 +35,7 @@ features remain active unless explicitly changed below.
 
 ## Still to port and validate
 
-- The remaining Binding Vows core, trade vow, and seven gem vow ability scripts.
+- The remaining Binding Vows core, Trade Vow parity, and seven gem vow ability scripts.
 - Awakened Gold, Gold rituals, shrines, fragments, and the Gold changes.
 - Prophet/Wisp, remaining server utilities, item ritual, particle and
   action-bar systems.

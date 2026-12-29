@@ -8,6 +8,8 @@ softdepend: [Citizens, VexBot, PlayerKits, UltimateAdvancementAPI]
 load: POSTWORLD
 
 commands:
+  trade:
+    description: Reroll a gem using the Trade Vow.
   track:
     description: Get your Track Vow Soul Compass.
   trackclear:

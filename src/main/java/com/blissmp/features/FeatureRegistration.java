@@ -4,6 +4,7 @@ import com.blissmp.BlissMP;
 import com.blissmp.features.vows.PinityVowFeature;
 import com.blissmp.features.vows.LinkVowFeature;
 import com.blissmp.features.vows.TrackVowFeature;
+import com.blissmp.features.vows.TradeVowFeature;
 import com.blissmp.features.server.GemSkyFeature;
 import com.blissmp.features.server.MaceCapFeature;
 import com.blissmp.features.server.ServerUtilityFeature;
@@ -83,6 +84,7 @@ public final class FeatureRegistration {
         features.add(new PinityVowFeature());       // updated/Binding Vows/-pinityvow.sk
         features.add(new LinkVowFeature());         // updated/Binding Vows/-linkvow.sk
         features.add(new TrackVowFeature());        // updated/Binding Vows/-trackvow.sk
+        features.add(new TradeVowFeature());        // updated/Binding Vows/-tradevow.sk
         features.add(new StrengthFeature());         // Gems/strength.sk
         features.add(new GoldGemFeature());          // Gems/gold.sk
         features.add(new LostSoulsFeature());        // Dev/lost_souls.sk
