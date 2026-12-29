@@ -8,6 +8,12 @@ server:
 # Can also be set in-game through the original admin flows.
 webhook: "Your Discord Webhook Url"
 
+# Experimental: changes real blocks during Prismatic Edge long slashes/ripostes.
+# Uses synchronous journal/world saves; test on a backed-up server first.
+# Only selected natural blocks are affected. Default is deliberately off.
+prismatic-edge:
+  terrain-carving: false
+
 # Variable persistence
 variables:
   autosave-seconds: 30

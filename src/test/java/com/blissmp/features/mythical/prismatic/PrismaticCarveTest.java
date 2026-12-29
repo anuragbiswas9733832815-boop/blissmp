@@ -37,6 +37,15 @@ class PrismaticCarveTest {
         assertThrows(IllegalArgumentException.class, () -> new PrismaticCarveJournal.Snapshot("", 1));
     }
 
+    @Test void terrainWhitelistExcludesContainersOresAndGravityBlocks() {
+        assertTrue(PrismaticCarving.isNatural("STONE"));
+        assertTrue(PrismaticCarving.isNatural("GRASS_BLOCK"));
+        assertFalse(PrismaticCarving.isNatural("DIAMOND_ORE"));
+        assertFalse(PrismaticCarving.isNatural("CHEST"));
+        assertFalse(PrismaticCarving.isNatural("SAND"));
+        assertFalse(PrismaticCarving.isNatural("OBSIDIAN"));
+    }
+
     @Test void worldSlashSamplesScriptDistanceAndNegativeFloor() {
         var steps = PrismaticCarveGeometry.worldSlash(-.1, -.1, 0, 1);
         assertEquals(3, steps.size());

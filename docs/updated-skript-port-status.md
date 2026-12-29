@@ -94,12 +94,15 @@ features remain active unless explicitly changed below.
   boss-bar HUD are also implemented. Particle-based slash arcs, parry stars and
   spin spirals approximate the script's effects. Perfect parries also spawn
   short-lived diamond displays and expanding star waves (with an optional
-  `sparkModel`); other display-entity effects and terrain carving remain unported.
-  Carving geometry, a synchronous write-ahead journal, recovery state machine,
-  and a Paper recovery adapter are present. Recovery restores only air and
-  leaves unavailable chunks pending; world saving and journal replacement may
-  be synchronous. The actual carve operation and protection-event integration
-  are not enabled, and recovery needs live-server testing. The optional in-world
+  `sparkModel`); other display-entity effects remain incomplete. Experimental
+  terrain carving is **off by default** (`prismatic-edge.terrain-carving` in
+  config.yml). It limits edits to selected natural blocks, checks cancellable
+  break events, journals before changes and restores only air. Player placement,
+  fluid, entity, growth and piston changes retire overlapping snapshots; changes
+  made directly by other plugins can bypass these events. Synthetic break events
+  can trigger other plugins, so drops/side effects from such plugins require testing. Synchronous journal writes and world
+  saves may affect tick time. This is not script parity and requires backup,
+  protection-plugin, crash-recovery and live-server testing before use. The optional in-world
   display bar and ground ring are implemented (off by default); they require
   live-server testing. `/pedgefx` provides operator effect previews and `/pedge
   clear` clears both implementations' displays. Fullscreen flashes and mini

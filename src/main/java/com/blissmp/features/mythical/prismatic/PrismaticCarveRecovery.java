@@ -35,6 +35,8 @@ final class PrismaticCarveRecovery {
         this.pending = new LinkedHashMap<>(store.read());
     }
 
+    boolean contains(PrismaticCarveJournal.Position position) { return pending.containsKey(position); }
+
     Map<PrismaticCarveJournal.Position, PrismaticCarveJournal.Snapshot> pending() {
         return Map.copyOf(pending);
     }

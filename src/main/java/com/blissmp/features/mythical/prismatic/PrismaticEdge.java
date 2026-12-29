@@ -60,6 +60,7 @@ public final class PrismaticEdge implements Listener {
     private BlissMP plugin;
     private PrismaticEdgeDisplays displays;
     private PrismaticCarveRecovery carveRecovery;
+    private PrismaticCarving carving;
     private final PrismaticCarveWorld carveWorld = new PrismaticCarveWorld();
     private boolean recoveringCarve;
     private boolean carveWarningLogged;
@@ -113,6 +114,8 @@ public final class PrismaticEdge implements Listener {
                     plugin.getDataFolder().toPath().resolve("prismatic-carve-journal.dat")));
             recoveringCarve = !carveRecovery.pending().isEmpty();
             recoverCarve(true);
+            carving = new PrismaticCarving(plugin, carveRecovery, () -> !recoveringCarve);
+            plugin.getServer().getPluginManager().registerEvents(carving, plugin);
         } catch (java.io.IOException ex) {
             plugin.getLogger().severe("Cannot load Prismatic carving journal; terrain carving remains disabled: " + ex.getMessage());
             carveRecovery = null;
@@ -156,9 +159,19 @@ public final class PrismaticEdge implements Listener {
         defaultValue("hudDisplays", false);
         defaultValue("hudPrivate", true);
         defaultValue("sparkModel", "");
+        defaultValue("carve", true);
+        defaultValue("carvelen", 6);
+        defaultValue("regen", 200);
         defaultValue("hitSlashCd", .4);
         defaultValue("hitSlashPlayersOnly", true);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+    }
+
+    private void carve(Player player, boolean worldSlash) {
+        if (carving == null || Boolean.FALSE.equals(Vars.get(PREFIX + "carve"))) return;
+        int length = (int) setting("carvelen", 6, 0, 32);
+        long regen = (long) setting("regen", 200, 0, 12000);
+        carving.carve(player, worldSlash, length, regen);
     }
 
     private void recoverCarve(boolean force) {
@@ -359,6 +372,7 @@ public final class PrismaticEdge implements Listener {
             st.ownDamage = false;
         }
         player.playSound(origin, "prismatic:prismaticblade.slash", 1f, 1f);
+        carve(player, false);
         slashArc(player, false);
     }
 
@@ -484,11 +498,13 @@ public final class PrismaticEdge implements Listener {
             case "mini" -> miniSlash(player);
             case "slash", "long" -> {
                 player.playSound(player.getLocation(), "prismatic:prismaticblade.slash", 1f, 1f);
+                carve(player, false);
                 slashArc(player, false);
             }
             case "world" -> {
                 player.playSound(player.getLocation(), "prismatic:prismaticblade.slash", 1f, .8f);
                 flash(player);
+                carve(player, true);
                 slashArc(player, true);
             }
             case "spin" -> {
@@ -606,6 +622,7 @@ public final class PrismaticEdge implements Listener {
         player.playSound(player.getLocation(), "prismatic:prismaticblade.slash.scraping", 10f, .1f);
         flash(player);
         player.playSound(player.getLocation(), "prismatic:prismaticblade.slash", 1f, .8f);
+        carve(player, true);
         slashArc(player, true);
         // The Skript applies the hit one tick after the input.
         Bukkit.getScheduler().runTask(plugin, () -> {
@@ -821,6 +838,7 @@ public final class PrismaticEdge implements Listener {
         trails.clear();
         starVisuals.clear();
         HandlerList.unregisterAll(this);
+        if (carving != null) HandlerList.unregisterAll(carving);
         for (var entry : players.entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
             if (player != null) {
