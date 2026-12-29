@@ -865,56 +865,44 @@ public final class GoldGemFeature implements Feature {
      */
     public static int returnStolenGemsForHarvester(UUID harvesterUuid, String harvesterName) {
         String hKey = harvesterUuid.toString();
-        List<Object> idx = Vars.getList("GoldStolenIndex::" + hKey + "::*");
+        String indexKey = "GoldStolenIndex::" + hKey + "::*";
+        List<Object> index = Vars.getList(indexKey);
+        if (index == null || index.isEmpty()) return 0;
+        List<Object> remaining = new ArrayList<>(index);
         int count = 0;
-        if (idx != null) {
-            for (Object raw : new ArrayList<>(idx)) {
-                String entry = String.valueOf(raw);
-                int sep = entry.indexOf('|');
-                if (sep <= 0 || sep >= entry.length() - 1) {
-                    continue;
-                }
-                String vKey = entry.substring(0, sep);
-                String fragment = entry.substring(sep + 1);
-                String itemKey = "GoldStolenItem::" + hKey + "::" + vKey + "::" + fragment;
-                ItemStack stolen = Vars.getItem(itemKey);
-                Vars.delete(itemKey);
-                if (stolen == null || stolen.getType().isAir()) {
-                    continue;
-                }
-                count++;
-                UUID victimUuid;
-                try {
-                    victimUuid = UUID.fromString(vKey);
-                } catch (IllegalArgumentException ex) {
-                    continue;
-                }
-                Player online = Bukkit.getPlayer(victimUuid);
-                if (online != null && online.isOnline() && !online.isDead()) {
-                    deliverReturnedGem(online, stolen, fragment, harvesterName);
-                } else {
-                    queuePendingReturnedGem(victimUuid, fragment, stolen);
-                }
-            }
+        for (Object raw : new ArrayList<>(index)) {
+            GoldRestoreRules.Entry entry = GoldRestoreRules.parse(raw);
+            if (entry == null) continue;
+            UUID victimUuid = entry.victim();
+            String fragment = entry.fragment();
+            String itemKey = "GoldStolenItem::" + hKey + "::" + victimUuid + "::" + fragment;
+            ItemStack stolen = Vars.getItem(itemKey);
+            if (stolen == null || stolen.getType().isAir()) continue;
+            Player online = Bukkit.getPlayer(victimUuid);
+            if (online != null && online.isOnline() && !online.isDead() && online.getInventory().firstEmpty() >= 0)
+                deliverReturnedGem(online, stolen, fragment, harvesterName);
+            else queuePendingReturnedGem(victimUuid, fragment, stolen);
+            Vars.delete(itemKey);
+            remaining.remove(raw);
+            count++;
         }
-        Vars.delete("GoldStolenIndex::" + hKey + "::*");
-
-        List<Object> harvesters = Vars.getList("GoldHarvestersWithStolen::*");
-        if (harvesters != null && harvesters.contains(hKey)) {
-            List<Object> hCopy = new ArrayList<>(harvesters);
-            hCopy.remove(hKey);
-            if (hCopy.isEmpty()) {
-                Vars.delete("GoldHarvestersWithStolen::*");
-            } else {
-                Vars.set("GoldHarvestersWithStolen::*", hCopy);
+        if (count == 0) return 0;
+        if (remaining.isEmpty()) {
+            Vars.delete(indexKey);
+            List<Object> harvesters = Vars.getList("GoldHarvestersWithStolen::*");
+            if (harvesters != null) {
+                List<Object> copy = new ArrayList<>(harvesters);
+                copy.removeIf(value -> hKey.equals(String.valueOf(value)));
+                if (copy.isEmpty()) Vars.delete("GoldHarvestersWithStolen::*");
+                else Vars.set("GoldHarvestersWithStolen::*", copy);
             }
-        }
+        } else Vars.set(indexKey, remaining);
         return count;
     }
 
     private record VictimRestoreResult(int restored, int skipped) { }
 
-    /** Restores only tracked Java snapshots for one victim; ambiguous/colliding records remain untouched. */
+    /** Restores only tracked Java snapshots for one victim; invalid or missing records remain untouched. */
     private static VictimRestoreResult restoreStolenGemsForVictim(UUID victimUuid) {
         String victimKey = victimUuid.toString();
         List<Object> harvesters = Vars.getList("GoldHarvestersWithStolen::*");
@@ -939,9 +927,6 @@ public final class GoldGemFeature implements Feature {
                 if (player != null && player.isOnline() && !player.isDead() && player.getInventory().firstEmpty() >= 0) {
                     deliverReturnedGem(player, item, fragment, null);
                 } else {
-                    // The existing pending-return store is keyed by fragment; do not overwrite one.
-                    String pendingKey = "GoldPendingReturnItem::" + victimKey + "::" + fragment;
-                    if (Vars.isSet(pendingKey)) { skipped++; continue; }
                     queuePendingReturnedGem(victimUuid, fragment, item);
                 }
                 Vars.delete(itemKey);
@@ -983,7 +968,7 @@ public final class GoldGemFeature implements Feature {
                 VictimRestoreResult result = restoreStolenGemsForVictim(target.getUniqueId());
                 if (result.restored() == 0) Text.send(sender, "&eNo tracked stolen gem was restored for " + args[0] + ".");
                 else Text.send(sender, "&aRestored or queued " + result.restored() + " tracked gem(s) for " + args[0] + ".");
-                if (result.skipped() > 0) Text.send(sender, "&c" + result.skipped() + " record(s) were left untouched (missing item or pending-return collision).");
+                if (result.skipped() > 0) Text.send(sender, "&c" + result.skipped() + " record(s) were left untouched (missing item).");
                 return true;
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
@@ -1032,13 +1017,17 @@ public final class GoldGemFeature implements Feature {
     private static void queuePendingReturnedGem(UUID victimUuid, String fragment,
                                                 ItemStack gemItem) {
         String vKey = victimUuid.toString();
-        Vars.set("GoldPendingReturnItem::" + vKey + "::" + fragment, gemItem.clone());
+        String token;
+        String itemKey;
+        do {
+            token = GoldPendingReturnRules.token(fragment, UUID.randomUUID());
+            itemKey = "GoldPendingReturnItem::" + vKey + "::" + token;
+        } while (Vars.isSet(itemKey));
+        Vars.set(itemKey, gemItem.clone());
         List<Object> keys = Vars.getList("GoldPendingReturnKeys::" + vKey + "::*");
         List<Object> copy = keys == null ? new ArrayList<>() : new ArrayList<>(keys);
-        if (!copy.contains(fragment)) {
-            copy.add(fragment);
-            Vars.set("GoldPendingReturnKeys::" + vKey + "::*", copy);
-        }
+        copy.add(token);
+        Vars.set("GoldPendingReturnKeys::" + vKey + "::*", copy);
     }
 
     private static void deliverReturnedGem(Player victim, ItemStack gemItem,
@@ -1067,16 +1056,21 @@ public final class GoldGemFeature implements Feature {
         if (keys == null || keys.isEmpty()) {
             return;
         }
+        List<Object> remaining = new ArrayList<>(keys);
         for (Object raw : new ArrayList<>(keys)) {
-            String fragment = String.valueOf(raw);
-            String itemKey = "GoldPendingReturnItem::" + vKey + "::" + fragment;
+            String fragment = GoldPendingReturnRules.fragment(raw);
+            if (fragment == null || player.getInventory().firstEmpty() < 0) continue;
+            String itemKey = "GoldPendingReturnItem::" + vKey + "::" + raw;
             ItemStack gem = Vars.getItem(itemKey);
+            if (gem == null || gem.getType().isAir()) continue;
+            deliverReturnedGem(player, gem, fragment, null);
             Vars.delete(itemKey);
-            if (gem != null && !gem.getType().isAir()) {
-                deliverReturnedGem(player, gem, fragment, null);
-            }
+            remaining.remove(raw);
         }
-        Vars.delete("GoldPendingReturnKeys::" + vKey + "::*");
+        if (remaining.size() != keys.size()) {
+            if (remaining.isEmpty()) Vars.delete("GoldPendingReturnKeys::" + vKey + "::*");
+            else Vars.set("GoldPendingReturnKeys::" + vKey + "::*", remaining);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -1085,6 +1079,7 @@ public final class GoldGemFeature implements Feature {
 
     private void tickPassives() {
         for (Player player : Bukkit.getOnlinePlayers()) {
+            if (Vars.isSet("GoldPendingReturnKeys::" + player.getUniqueId() + "::*")) deliverPendingReturnedGems(player);
             ItemStack gg = Bliss.goldGemOf(player);
             if (gg == null) {
                 continue;

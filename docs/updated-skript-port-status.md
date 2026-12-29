@@ -137,8 +137,10 @@ features remain active unless explicitly changed below.
   available dropped fragments; neither is a free test animation. `/restoregem
   <username>` restores or queues this Java plugin's tracked stolen-item snapshots
   for that victim, retaining item metadata and energy rather than applying the
-  source's energy penalty; records with missing items or colliding pending
-  returns are left untouched. It does not import Skript-only temporary harvest
+  source's energy penalty; records with missing items are left untouched. Pending
+  returns use unique IDs, including multiple gems of the same type, and retain
+  compatibility with older fragment-only queue keys. Full inventories keep
+  returns queued and retry while the player is online. It does not import Skript-only temporary harvest
   state and is subject to the existing asynchronous persistence limitations.
   Right-clicking a core with seven distinct fragments and
   a standard gem starts the wheel; right-click again nearby to lodge the core and
