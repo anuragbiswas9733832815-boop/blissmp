@@ -181,8 +181,9 @@ without resolving server-specific settings and prior branding changes.
   cancels the burst. Left-click casts a simplified Rayler beam, advancing 1.1
   blocks per tick to at most 36 blocks with four-heart generic damage once per
   target, an end burst and a 90-second cooldown. It stops at sampled solid blocks
-  or unloaded chunks; visuals differ from the Skript and the latter skips the
-  end burst. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
+  or unloaded chunks; the latter skips the end burst. The moving beam includes
+  multicolored core particles, twin helices and gem-shaped rings, but other source
+  particle effects remain simplified. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
   the Awakened movesets and harvested fragments without rebuilding the item.
   The no-argument command also cycles ordinary Gold fragments in harvest order;
   both selection commands retain unrelated item metadata.

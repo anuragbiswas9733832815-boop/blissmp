@@ -437,6 +437,9 @@ final class AwakenedGoldSnap implements Listener {
         Location origin = caster.getEyeLocation();
         UUID world = origin.getWorld().getUID();
         Vector direction = origin.getDirection().normalize();
+        Vector referenceUp = Math.abs(direction.getY()) > .95 ? new Vector(1, 0, 0) : new Vector(0, 1, 0);
+        Vector right = direction.clone().crossProduct(referenceUp).normalize();
+        Vector up = right.clone().crossProduct(direction).normalize();
         Set<UUID> hit = new HashSet<>();
         hit.add(id);
         Text.send(caster, "&6🔮 You have activated Rayler");
@@ -445,6 +448,7 @@ final class AwakenedGoldSnap implements Listener {
         origin.getWorld().playSound(origin, "block.amethyst_block.resonate", 1.5f, .6f);
         BukkitRunnable cast = new BukkitRunnable() {
             private double head = 1.5;
+            private int tick;
             @Override public void run() {
                 if (!caster.isOnline() || caster.isDead() || !caster.getWorld().getUID().equals(world)) {
                     raylerCasts.remove(id);
@@ -458,7 +462,13 @@ final class AwakenedGoldSnap implements Listener {
                     cancel(); // Do not load chunks or detonate beyond the loaded world.
                     return;
                 }
+                RaylerVisuals.segment(origin, direction, right, up, head, next);
                 head = next;
+                tick++;
+                if (tick % 3 == 0) {
+                    at.getWorld().playSound(at, "block.amethyst_block.chime", 1f, .6f + tick * .04f);
+                    at.getWorld().playSound(at, "entity.firework_rocket.twinkle_far", .6f, 1.4f);
+                }
                 at.getWorld().spawnParticle(Particle.END_ROD, at, 6, .35, .35, .35, .02);
                 at.getWorld().spawnParticle(Particle.DUST, at, 8, .5, .5, .5, 0,
                         new Particle.DustOptions(Color.fromRGB(216, 168, 72), 1.3f));
@@ -468,6 +478,7 @@ final class AwakenedGoldSnap implements Listener {
                     cancel();
                     at.getWorld().playSound(at, "entity.generic.explode", 1.2f, 1.3f);
                     at.getWorld().playSound(at, "entity.firework_rocket.large_blast", 1.5f, .9f);
+                    at.getWorld().playSound(at, "block.amethyst_block.resonate", 1.5f, 1.6f);
                     raylerHit(at, caster, direction, hit, 4, false);
                 }
             }
@@ -482,7 +493,10 @@ final class AwakenedGoldSnap implements Listener {
                     center.distanceSquared(target.getLocation()), radius)) continue;
             hit.add(target.getUniqueId());
             target.damage(8); // Four Skript hearts; no attacker attribution in the source.
-            if (knockback) target.setVelocity(direction.clone().multiply(.8).add(new Vector(0, .3, 0)));
+            if (knockback) {
+                target.setVelocity(direction.clone().multiply(.8).add(new Vector(0, .3, 0)));
+                target.getWorld().playSound(target.getLocation(), "entity.firework_rocket.blast", 1f, 1.2f);
+            }
         }
     }
 
