@@ -21,6 +21,7 @@ import org.bukkit.entity.Firework;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -69,7 +70,7 @@ import java.util.concurrent.ThreadLocalRandom;
  *       projectiles);</li>
  *   <li>Blood Crash &amp; Blood Link right-click chain ({@link HereticBloodLink});</li>
  *   <li>Offhand passives: Enduring Strength (16m Strength I / 8m Strength II),
- *       Bleeding (+50% melee damage), Ground Crit (+50% melee damage + 48
+ *       Bleeding (double damage), Ground Crit (+50% melee damage + 128
  *       crit particles), and Hardening (caps incoming hit damage at 6.5 hearts).</li>
  * </ul>
  */
@@ -121,7 +122,7 @@ public final class HereticFeature implements Feature {
                 this.listener, plugin);
 
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::tick1, 1L, 1L));
-        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::tick2, 2L, 2L));
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::tick3, 3L, 3L));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::tick5, 5L, 5L));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::tick20, 20L, 20L));
     }
@@ -442,13 +443,14 @@ public final class HereticFeature implements Feature {
     private void tick5() {
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
-            if (!Bliss.mythicIsGem(p.getInventory().getItemInOffHand(), "heretic")) {
-                enduringStrengthAmp.remove(id);
-                continue;
-            }
             PotionEffect active = p.getPotionEffect(PotionEffectType.STRENGTH);
             if (active == null) {
                 enduringStrengthAmp.remove(id);
+                continue;
+            }
+            // Retain the last amplified level while unequipped. Re-equipping the
+            // same effect must not repeatedly reset its duration.
+            if (!Bliss.mythicIsGem(p.getInventory().getItemInOffHand(), "heretic")) {
                 continue;
             }
             int amp = active.getAmplifier();
@@ -472,13 +474,13 @@ public final class HereticFeature implements Feature {
         }
     }
 
-    private void tick2() {
+    private void tick3() {
         if (bleedingSeconds.isEmpty()) {
             return;
         }
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        Particle.DustOptions bright = new Particle.DustOptions(Color.fromRGB(255, 0, 18), 1.0f);
-        Particle.DustOptions dark = new Particle.DustOptions(Color.fromRGB(190, 0, 12), 1.0f);
+        Particle.DustOptions bright = new Particle.DustOptions(Color.fromRGB(235, 0, 10), 0.72f);
+        Particle.DustOptions dark = new Particle.DustOptions(Color.fromRGB(150, 0, 4), 0.58f);
 
         Iterator<Map.Entry<UUID, Integer>> it = bleedingSeconds.entrySet().iterator();
         while (it.hasNext()) {
@@ -491,14 +493,20 @@ public final class HereticFeature implements Feature {
             }
             Location base = p.getLocation();
             World w = base.getWorld();
-            double by = base.getY() + 0.08;
-            for (int i = 0; i < 4; i++) {
-                double px = base.getX() + rng.nextDouble(-0.42, 0.42);
-                double py = by + rng.nextDouble(0.12, 1.82);
-                double pz = base.getZ() + rng.nextDouble(-0.42, 0.42);
-                w.spawnParticle(Particle.DUST, px, py, pz, 1, 0, 0, 0, 0,
-                        rng.nextInt(3) == 0 ? bright : dark);
+            double by = base.getY() + 0.12;
+            for (int i = 0; i < 10; i++) {
+                double px = base.getX() + rng.nextDouble(-0.48, 0.48);
+                double py = by + rng.nextDouble(0.18, 1.78);
+                double pz = base.getZ() + rng.nextDouble(-0.48, 0.48);
                 w.spawnParticle(Particle.BLOCK, px, py, pz, 1, 0, 0, 0, 0, REDSTONE_DATA);
+            }
+            for (int i = 0; i < 14; i++) {
+                double px = base.getX() + rng.nextDouble(-0.68, 0.68);
+                double py = by + rng.nextDouble(0.05, 1.95);
+                double pz = base.getZ() + rng.nextDouble(-0.68, 0.68);
+                boolean light = rng.nextBoolean();
+                w.spawnParticle(Particle.DUST, new Location(w, px, py, pz), 1,
+                        0, 0, 0, light ? 0.02 : 0.015, light ? bright : dark, true);
             }
         }
     }
@@ -1523,52 +1531,32 @@ public final class HereticFeature implements Feature {
             if (!(event instanceof EntityDamageByEntityEvent byEntity)) {
                 return;
             }
-            if (!(byEntity.getDamager() instanceof Player attacker)) {
-                return;
-            }
+            Entity damager = byEntity.getDamager();
+            Player attacker = damager instanceof Player player ? player
+                    : damager instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter
+                    ? shooter : null;
+            if (attacker == null) return;
             UUID aid = attacker.getUniqueId();
+            boolean projectile = damager instanceof Projectile;
 
-            // Cancel attacker's normal hits while Blood Crash is active (unless auto-damage)
-            if (bloodLink.isCrashActive(aid)) {
-                if (!bloodLink.isAutoDamageLocked(aid)) {
-                    event.setCancelled(true);
-                    return;
-                }
-            }
-
-            // Offhand Heretic bleeding + ground-crit melee multiplier
-            if (fountainDamageLock.contains(victim.getUniqueId())) {
+            // Blood Crash only suppresses the player's own direct attacks.
+            if (!projectile && bloodLink.isCrashActive(aid) && !bloodLink.isAutoDamageLocked(aid)) {
+                event.setCancelled(true);
                 return;
             }
-            if (event.getCause() == EntityDamageEvent.DamageCause.PROJECTILE) {
-                return;
-            }
-            if (!Bliss.mythicIsGem(attacker.getInventory().getItemInOffHand(), "heretic")) {
-                return;
-            }
-
-            double base = event.getDamage();
-            double mult = 1.0;
-            if (!bloodLink.isAutoDamageLocked(aid) && victim instanceof Player vp) {
-                Integer bSec = bleedingSeconds.get(vp.getUniqueId());
-                if (bSec != null && bSec > 0) {
-                    mult += 0.5;
-                }
-            }
-            if (Bliss.isOnGround(attacker)) {
-                if (attacker.getAttackCooldown() <= 0.85f) {
-                    if (mult > 1.0) {
-                        event.setDamage(base * mult);
-                    }
-                    return;
-                }
-                mult += 0.5;
-                event.setDamage(base * mult);
+            // Preserve the existing guard for plugin-generated fountain damage.
+            if (fountainDamageLock.contains(victim.getUniqueId())
+                    || !Bliss.mythicIsGem(attacker.getInventory().getItemInOffHand(), "heretic")) return;
+            boolean bleeding = victim instanceof Player vp
+                    && bleedingSeconds.getOrDefault(vp.getUniqueId(), 0) > 0
+                    && !bloodLink.isAutoDamageLocked(aid);
+            boolean groundCrit = !projectile && Bliss.isOnGround(attacker);
+            double multiplier = damageMultiplier(bleeding, groundCrit);
+            if (multiplier != 1.0) event.setDamage(event.getDamage() * multiplier);
+            if (groundCrit) {
                 spawnGroundCritParticles(victim);
                 victim.getWorld().playSound(victim.getLocation(),
-                        "entity.player.attack.crit", 1.0f, 1.06f);
-            } else if (mult > 1.0) {
-                event.setDamage(base * mult);
+                        "entity.player.attack.crit", 1.2f, 1.06f);
             }
         }
 
@@ -1628,29 +1616,22 @@ public final class HereticFeature implements Feature {
         }
     }
 
+    static double damageMultiplier(boolean bleeding, boolean groundCrit) {
+        return (bleeding ? 2.0 : 1.0) * (groundCrit ? 1.5 : 1.0);
+    }
+
     private static void spawnGroundCritParticles(Entity victim) {
         BoundingBox box = victim.getBoundingBox();
-        double h = Math.max(0.25, box.getHeight());
-        double minX = box.getMinX(), maxX = box.getMaxX();
-        double minY = box.getMinY();
-        double minZ = box.getMinZ(), maxZ = box.getMaxZ();
-        double xLow = minX - 0.32, xHigh = maxX + 0.32;
-        double zLow = minZ - 0.32, zHigh = maxZ + 0.32;
-        World w = victim.getWorld();
+        double height = Math.max(0.25, box.getHeight());
+        double radiusX = box.getWidthX() / 2 + 0.42;
+        double radiusZ = box.getWidthZ() / 2 + 0.42;
+        Location base = victim.getLocation();
+        World world = victim.getWorld();
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-
-        for (int i = 0; i < 48; i++) {
-            int side = rng.nextInt(1, 5);
-            double margin = rng.nextDouble(0.12, 0.34);
-            double px, pz;
-            switch (side) {
-                case 1 -> { px = minX - margin; pz = rng.nextDouble(zLow, zHigh); }
-                case 2 -> { px = maxX + margin; pz = rng.nextDouble(zLow, zHigh); }
-                case 3 -> { pz = minZ - margin; px = rng.nextDouble(xLow, xHigh); }
-                default -> { pz = maxZ + margin; px = rng.nextDouble(xLow, xHigh); }
-            }
-            double py = minY + h * rng.nextDouble(0.04, 1.02);
-            w.spawnParticle(Particle.CRIT, px, py, pz, 1, 0, 0, 0, 0.00001);
+        for (int i = 0; i < 128; i++) {
+            Location point = base.clone().add(rng.nextDouble(-radiusX, radiusX),
+                    rng.nextDouble(-0.12, height + 0.55), rng.nextDouble(-radiusZ, radiusZ));
+            world.spawnParticle(Particle.CRIT, point, 1, 0, 0, 0, 0.00001, null, true);
         }
     }
 

@@ -38,6 +38,10 @@ features remain active unless explicitly changed below.
   treats messages as literal text, and replaces any active dialogue for the same recipient.
   Live Paper visual and plugin-compatibility testing is still needed.
 
+- `Mythical/heretic.sk`: updated bleeding multiplier, grounded critical multiplier
+  and particles, bleeding visuals, and Enduring Strength equip behavior. Other
+  Heretic ability rewrites remain; validate combat on a live server.
+
 ## Still to port and validate
 
 - The remaining Binding Vows core, Trade Vow parity, and seven gem vow ability scripts.
