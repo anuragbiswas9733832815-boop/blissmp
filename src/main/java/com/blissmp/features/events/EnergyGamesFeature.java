@@ -86,6 +86,7 @@ public final class EnergyGamesFeature implements Feature {
     private BukkitTask countdownTask;
     private BukkitTask trackerTask;
     private BukkitTask armorRuleTask;
+    private final EnergyRuleCapture ruleCapture = new EnergyRuleCapture();
 
     /** Tracker GUI slot maps — the Skript temps, alive until close. */
     private final Map<UUID, Inventory> openGuis = new ConcurrentHashMap<>();
@@ -135,6 +136,7 @@ public final class EnergyGamesFeature implements Feature {
 
     @Override
     public void disable() {
+        ruleCapture.clear();
         for (Player player : Bukkit.getOnlinePlayers()) {
             Inventory gui = openGuis.get(player.getUniqueId());
             if (gui != null && player.getOpenInventory().getTopInventory() == gui) player.closeInventory();
@@ -1004,7 +1006,7 @@ public final class EnergyGamesFeature implements Feature {
             setRefreshBatch.remove(event.getPlayer().getUniqueId());
             openGuis.remove(event.getPlayer().getUniqueId());
             guiSlots.remove(event.getPlayer().getUniqueId());
-            Vars.deleteTemp("-eg::rule::typing::" + event.getPlayer().getUniqueId());
+            ruleCapture.remove(event.getPlayer().getUniqueId());
         }
 
         @EventHandler
@@ -1067,10 +1069,7 @@ public final class EnergyGamesFeature implements Feature {
             }
             event.setCancelled(true);
             UUID uuid = player.getUniqueId();
-            if (isTrue(Vars.getTemp("-eg::rule::typing::" + uuid))) {
-                return;
-            }
-            Vars.setTemp("-eg::rule::typing::" + uuid, true);
+            if (!ruleCapture.arm(uuid)) return;
             send(player, "&e(i). &fType your rule in chat. Type &ecancel "
                     + "&fto cancel.");
         }
@@ -1187,17 +1186,25 @@ public final class EnergyGamesFeature implements Feature {
         public void onChat(AsyncChatEvent event) {
             Player player = event.getPlayer();
             UUID uuid = player.getUniqueId();
-            if (isTrue(Vars.getTemp("-eg::rule::typing::" + uuid))) {
+            EnergyRuleCapture.Claim capture = ruleCapture.claim(uuid);
+            if (capture.status() != EnergyRuleCapture.Status.NOT_ARMED) {
                 event.setCancelled(true);
+                if (capture.status() == EnergyRuleCapture.Status.ALREADY_CLAIMED) return;
                 String message = plain(event.message());
-                Vars.deleteTemp("-eg::rule::typing::" + uuid);
-                if (message.equals("cancel")) {
-                    send(player, "&cRule request cancelled.");
-                    return;
+                // Inventory and messaging work runs on the server thread. The token
+                // prevents an old message surviving quit, disable, or a new session.
+                try {
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                        if (!ruleCapture.finish(uuid, capture.token()) || !player.isOnline()) return;
+                        if (message.equals("cancel")) {
+                            send(player, "&cRule request cancelled.");
+                        } else {
+                            finishRuleRequest(player, message);
+                        }
+                    }, 1L);
+                } catch (org.bukkit.plugin.IllegalPluginAccessException ex) {
+                    ruleCapture.finish(uuid, capture.token());
                 }
-                // Skript's `wait 1 tick` — continue on the main thread
-                Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(),
-                        () -> finishRuleRequest(player, message), 1L);
                 return;
             }
             if (isTrue(Vars.get("eg::silence")) && !Bliss.isOpOrAdmin(player)) {

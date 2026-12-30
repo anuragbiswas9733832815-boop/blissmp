@@ -146,7 +146,9 @@ features remain active unless explicitly changed below.
   alias are supported alongside legacy syntax. Rule requests now show clickable
   admin accept/deny cards, preserve owner names and treat player-supplied text
   literally; submission consumes the validated held paper. Pending chat capture
-  is cleared on disconnect. Participant eliminations now announce deaths from
+  is now a single-use, thread-safe session: concurrent extra messages are
+  cancelled while submission is pending, and logout or feature disable invalidates
+  deferred submissions. The held item is still checked on the next server tick. Participant eliminations now announce deaths from
   any cause, not only player kills; player-kill weapon names are displayed as
   literal text rather than interpreted as formatting or click events. Accepted rules are broadcast only; the source's
   automatic substring-based rule effects are not applied because even a rule
