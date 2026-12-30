@@ -13,6 +13,8 @@ import org.bukkit.advancement.Advancement;
 import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
@@ -97,7 +99,7 @@ public final class AdvancementsFeature implements Feature {
             new AdvDef(ROOT_KEY, Material.PRISMARINE_SHARD, 4, null,
                     "<dark_purple>Bliss Smp", "<gray>Welcome to Bliss SMP",
                     "TASK", 0f, 7f, 1, true),
-            new AdvDef("shattered", Material.AMETHYST_SHARD, 100, null,
+            new AdvDef("shattered", Material.AMETHYST_SHARD, 99, null,
                     "Shattered", "<gray>Reach the broken gem status",
                     "TASK", 1f, 5f, 1, false),
             new AdvDef("next_level", Material.NETHER_STAR, null, "upgrader",
@@ -717,7 +719,7 @@ public final class AdvancementsFeature implements Feature {
             initializePlayer(event.getPlayer());
         }
 
-        @EventHandler
+        @EventHandler(priority = EventPriority.HIGHEST)
         public void onRightClick(PlayerInteractEvent event) {
             if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
                 return;
@@ -738,11 +740,11 @@ public final class AdvancementsFeature implements Feature {
             if (!(held.getType().isAir() || Bliss.isSword(held) || Bliss.isAxe(held))) {
                 return;
             }
-            Integer offhandEnergy = Bliss.getEnergy(p.getInventory().getItemInOffHand());
-            if (offhandEnergy == null || offhandEnergy <= 3) {
-                return;
-            }
-            if (!Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "flux")) {
+            ItemStack offhand = p.getInventory().getItemInOffHand();
+            boolean itemDenied = event.useItemInHand() == Event.Result.DENY;
+            boolean blockDenied = event.getAction() == Action.RIGHT_CLICK_BLOCK
+                    && event.useInteractedBlock() == Event.Result.DENY;
+            if (!ZipAwayRules.eligible(Bliss.getGem(offhand), Bliss.getEnergy(offhand), itemDenied, blockDenied)) {
                 return;
             }
             String below = p.getLocation().getBlock().getRelative(
@@ -756,8 +758,13 @@ public final class AdvancementsFeature implements Feature {
             org.bukkit.Location loc = target.getLocation().add(0, 1, 0);
             loc.setYaw(p.getLocation().getYaw());
             loc.setPitch(p.getLocation().getPitch());
-            p.teleport(loc);
-            addProgress(p, "bliss/zip_away", 1);
+            boolean teleported = p.teleport(loc);
+            org.bukkit.Location actual = p.getLocation();
+            boolean sameWorld = loc.getWorld() != null && loc.getWorld().equals(actual.getWorld());
+            double distanceSquared = sameWorld ? loc.distanceSquared(actual) : Double.POSITIVE_INFINITY;
+            if (ZipAwayRules.reached(teleported, p.isOnline(), !p.isDead(), sameWorld, distanceSquared)) {
+                addProgress(p, "bliss/zip_away", 1);
+            }
         }
     }
 

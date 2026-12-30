@@ -72,6 +72,13 @@ features remain active unless explicitly changed below.
   in `messages.yml`, chooses the highest active phase, and does not import the
   source's server-specific branding. Existing MOTD behavior is unchanged when
   this option is off; ping/reload and plugin compatibility testing is outstanding.
+- `Events & lore/advancements.sk`: the Shattered icon uses the updated broken
+  gem model 99, and the copper Zip Away interaction now requires a real Flux
+  gem recognized by `getGem` in the offhand, as in the updated source, rather
+  than an active Gold fragment. It respects already-denied item/block interactions and only grants progress
+  if the teleport succeeds within 0.5 block of the intended destination. This
+  protection-aware progress check is stricter than the source; live teleport,
+  protection-plugin and advancement-backend testing is outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join.
