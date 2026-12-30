@@ -6,11 +6,11 @@ import java.util.UUID;
 
 /** One pending offer per recipient; identity tokens prevent old timers expiring replacements. */
 final class SwapOfferBook<T> {
-    record Offer<T>(UUID id, UUID sender, UUID recipient, T senderGem, T recipientGem) {}
+    record Offer<T>(UUID id, UUID sender, UUID recipient, T senderGem, T recipientGem, boolean requiresTrader) {}
     private final Map<UUID, Offer<T>> pending = new HashMap<>();
 
-    Offer<T> put(UUID sender, UUID recipient, T senderGem, T recipientGem) {
-        Offer<T> offer = new Offer<>(UUID.randomUUID(), sender, recipient, senderGem, recipientGem);
+    Offer<T> put(UUID sender, UUID recipient, T senderGem, T recipientGem, boolean requiresTrader) {
+        Offer<T> offer = new Offer<>(UUID.randomUUID(), sender, recipient, senderGem, recipientGem, requiresTrader);
         pending.put(recipient, offer);
         return offer;
     }

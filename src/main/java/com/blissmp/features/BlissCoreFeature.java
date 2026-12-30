@@ -608,7 +608,8 @@ public final class BlissCoreFeature implements Feature {
                 Text.send(p, "That player has a mythic gem, they can't trade it");
                 return;
             }
-            if (BlissCommands.findSwapTrader(p) < 0) {
+            boolean requiresTrader = TradingOptions.swapRequiresTrader(plugin.getConfig());
+            if (requiresTrader && BlissCommands.findSwapTrader(p) < 0) {
                 Text.send(p, "<##FFE188>🔮 &cYou need a Trader to send a gem swap.");
                 return;
             }
@@ -628,13 +629,18 @@ public final class BlissCoreFeature implements Feature {
                 Text.send(p, "<##FFE188>🔮 &cBoth players need a recognizable gem to swap!");
                 return;
             }
-            var offer = SWAP_OFFERS.put(p.getUniqueId(), other.getUniqueId(), senderGem, recipientGem);
+            var offer = SWAP_OFFERS.put(p.getUniqueId(), other.getUniqueId(), senderGem, recipientGem, requiresTrader);
             Text.send(other, "<##FFE188>🔮 🔒 ᴛʀᴀᴅᴇ ᴏꜰꜰᴇʀ 🔒");
             Text.send(other, "<##FFE188>🔮 &e" + p.getName() + " &bwants to trade <##FFE188>gems");
             Text.send(other, "<##FFE188>🔮 &bYou receive a " + fmt(gem1)
                     + " &7Tier &b" + Bliss.getTier(senderGem.item()) + " <##FFE188>gem");
             Text.send(other, "<##FFE188>🔮 &bThey receive your " + fmt(gem2)
                     + " &7Tier &b" + Bliss.getTier(recipientGem.item()) + " <##FFE188>gem");
+            Text.send(other, requiresTrader
+                    ? "&7The sender will use one Trader to complete this swap."
+                    : "&7This swap does not use a Trader.");
+            Text.send(p, requiresTrader ? "&7This offer will use one of your Traders on acceptance."
+                    : "&7This offer will not use a Trader.");
             Text.send(other, "<click:run_command:'/swapgem " + p.getName() + " " + offer.id()
                     + "'><hover:show_text:'&aClick to accept!'>"
                     + "<##FFE188>&aAccept</hover></click> &7| <click:run_command:'/swapgem decline "

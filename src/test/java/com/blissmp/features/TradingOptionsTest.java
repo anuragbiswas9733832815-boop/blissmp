@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class TradingOptionsTest {
     @Test void masterAndModeSwitchesBothApplyWithSafeDefaults() {
         var config = new MemoryConfiguration();
+        assertTrue(TradingOptions.swapRequiresTrader(config));
+        config.set("trading.swap.require-trader", false);
+        assertFalse(TradingOptions.swapRequiresTrader(config));
         assertTrue(TradingOptions.enabled(config, "reroll"));
         assertTrue(TradingOptions.enabled(config, "ultimate"));
         assertTrue(TradingOptions.enabled(config, "swap"));

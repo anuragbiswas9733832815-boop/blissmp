@@ -227,9 +227,11 @@ features remain active unless explicitly changed below.
   pending offers. Offer lifetime is configurable with `trading.swap.offer-seconds`
   (1–300, default 10); the value is captured when the offer is made. The
   `/gemtrade <player|accept|decline>` and `/gemtradeaccept` commands are now
-  supported; the sender must have a Trader both when offering and when the
-  recipient accepts. The
-  `trading.swap.enabled` config option controls new offers and acceptance but
+  supported. `trading.swap.require-trader` defaults true, requiring the sender
+  to have a Trader at offer and acceptance; set it false for free swaps. Cards
+  state the cost. An offer made free is rejected if the setting changes to paid,
+  requiring a new offer; a paid offer keeps its original cost if the setting
+  becomes free. The `trading.swap.enabled` config option controls new offers and acceptance but
   still permits declines. Manual `/swapgem <player>` remains available. The
   source's `/trade` alias and generic `/decline` command are not registered to
   avoid command conflicts; `/trade` retains its existing behavior. Inventory

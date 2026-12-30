@@ -1,6 +1,7 @@
 package com.blissmp.features;
 
 import com.blissmp.commands.CommandManager;
+import com.blissmp.BlissMP;
 import com.blissmp.managers.ProgressionConfig;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
@@ -1094,17 +1095,23 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         int slot2 = recipientGem.slot();
         ItemStack gemStack1 = senderGem.item();
         ItemStack gemStack2 = recipientGem.item();
-        // Consume one Trader item from the requester (other).
-        int traderSlot = findSwapTrader(other);
-        if (traderSlot < 0) {
-            send(self, "<##FFE188>🔮 &c" + other.getName() + " no longer has a Trader item.");
-            send(other, "<##FFE188>🔮 &cYou need a Trader item to complete the swap.");
+        SwapPaymentRules.Action payment = SwapPaymentRules.resolve(offer.requiresTrader(),
+                TradingOptions.swapRequiresTrader(BlissMP.getInstance().getConfig()));
+        if (payment == SwapPaymentRules.Action.REOFFER) {
+            send(self, "&cSwap costs changed. Please request a new offer.");
+            send(other, "&cSwap costs changed. Please send a new offer.");
             return true;
         }
-        ItemStack traderStack = other.getInventory().getItem(traderSlot);
-        if (traderStack != null) {
+        if (payment == SwapPaymentRules.Action.CONSUME) {
+            int traderSlot = findSwapTrader(other);
+            if (traderSlot < 0) {
+                send(self, "<##FFE188>🔮 &c" + other.getName() + " no longer has a Trader item.");
+                send(other, "<##FFE188>🔮 &cYou need a Trader item to complete the swap.");
+                return true;
+            }
+            ItemStack traderStack = other.getInventory().getItem(traderSlot);
             if (traderStack.getAmount() <= 1) {
-                other.getInventory().setItem(traderSlot, new ItemStack(Material.AIR));
+                other.getInventory().setItem(traderSlot, null);
             } else {
                 traderStack.setAmount(traderStack.getAmount() - 1);
                 other.getInventory().setItem(traderSlot, traderStack);

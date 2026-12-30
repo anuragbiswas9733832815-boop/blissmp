@@ -338,6 +338,9 @@ trading:
   swap:
     # Controls gem-swap offers and acceptance; does not affect Trade Vows.
     enabled: true
+    # Whether the sender must spend a Trader on a gem swap (default true).
+    # Offers show their cost; changes from free to paid require a fresh offer.
+    require-trader: true
     # Offer lifetime in seconds, clamped to 1-300. Existing offers keep their timer.
     offer-seconds: 10
 
