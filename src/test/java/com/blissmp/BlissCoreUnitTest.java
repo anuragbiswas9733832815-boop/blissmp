@@ -948,8 +948,13 @@ class BlissCoreUnitTest {
         String tradingSrc = java.nio.file.Files.readString(
                 java.nio.file.Path.of("src/main/java/com/blissmp/features/gems/TradingFeature.java"),
                 StandardCharsets.UTF_8);
-        assertTrue(tradingSrc.contains("Bliss.isGem(it)") && tradingSrc.contains("openTradeGuis"),
-                "TradingFeature must verify Bliss.isGem before tier-2 check and track open GUIs");
+        String snapshotSrc = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/com/blissmp/features/SwapGemSnapshot.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(snapshotSrc.contains("Bliss.isGem(")
+                        && tradingSrc.contains("SwapGemSnapshot.capture(p)")
+                        && tradingSrc.contains("openTradeGuis"),
+                "TradingFeature must select a real gem before the tier check and track open GUIs");
     }
 
     @Test
