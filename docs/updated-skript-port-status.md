@@ -101,7 +101,10 @@ features remain active unless explicitly changed below.
   on the first refresh after one second while its loop runs; the previous cycle counter never
   advanced, so unchanged messages could expire. Bounty/Awakened Gold overlays
   invalidate the displaced HUD cache. This monotonic-time resend differs from
-  the source implementation and still needs live HUD/plugin-interaction testing.
+  the source implementation. Auratus HUD detection also accepts command blocks
+  with model 1 and repeating command blocks with model 101, in addition to the
+  existing name fallback, and its item signature tracks model eligibility.
+  Live HUD/plugin-interaction testing remains outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent

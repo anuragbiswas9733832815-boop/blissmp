@@ -8,6 +8,7 @@ import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -803,10 +804,10 @@ public final class ActionBarsFeature implements Feature {
     /** Skript: {@code AuratusAction(p)}. */
     public static void auratusAction(Player p) {
         ItemStack item = p.getInventory().getItemInMainHand();
-        if (!Bliss.isAuratusGem(item)) {
+        if (!isAuratusHudItem(item)) {
             item = p.getInventory().getItemInOffHand();
         }
-        if (!Bliss.isAuratusGem(item)) {
+        if (!isAuratusHudItem(item)) {
             return;
         }
         String name = p.getName();
@@ -902,6 +903,17 @@ public final class ActionBarsFeature implements Feature {
     // Mode resolution & dispatch
     // ------------------------------------------------------------------
 
+    /** Updated script checks model identity in addition to the legacy name fallback. */
+    private static boolean isAuratusModel(ItemStack item) {
+        if (item == null || (item.getType() != Material.COMMAND_BLOCK
+                && item.getType() != Material.REPEATING_COMMAND_BLOCK)) return false;
+        return AuratusHudRules.matchesModel(item.getType(), Bliss.getCustomModelData(item.getItemMeta()));
+    }
+
+    private static boolean isAuratusHudItem(ItemStack item) {
+        return isAuratusModel(item) || Bliss.isAuratusGem(item);
+    }
+
     /** Skript: {@code actionbarItemKey(i)}. */
     public static String itemKey(ItemStack i) {
         if (i == null || i.getType().isAir()) {
@@ -913,7 +925,8 @@ public final class ActionBarsFeature implements Feature {
             String goldSelected = Bliss.goldGemField(i, "selected");
             return type + "|" + name + "|gold:" + goldSelected;
         }
-        return type + "|" + name;
+        // Model changes can alter HUD eligibility even when type/name are unchanged.
+        return type + "|" + name + "|auratus-model:" + isAuratusModel(i);
     }
 
     /** Skript: {@code actionbarGemType(i)}. */
@@ -940,7 +953,7 @@ public final class ActionBarsFeature implements Feature {
         String heldGem = gemType(h);
         String offhandGem = gemType(o);
 
-        if (Bliss.isAuratusGem(h)) {
+        if (isAuratusHudItem(h)) {
             return "auratus-held";
         }
         if (strIs(heldGem, "VowGem")) {
@@ -974,7 +987,7 @@ public final class ActionBarsFeature implements Feature {
             return "heretic-held";
         }
 
-        if (Bliss.isAuratusGem(o)) {
+        if (isAuratusHudItem(o)) {
             return "auratus-offhand";
         }
         if (strIs(offhandGem, "VowGem")) {
