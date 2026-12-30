@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -25,6 +26,7 @@ final class GoldGemMenus implements Listener {
     private static final class Menu implements InventoryHolder {
         final boolean builder;
         final Inventory inventory;
+        final GoldMenuActionGate gate = new GoldMenuActionGate();
         int mask;
         Menu(boolean builder) {
             this.builder = builder;
@@ -107,6 +109,23 @@ final class GoldGemMenus implements Listener {
         if (!menu.builder || !(event.getWhoClicked() instanceof Player player) || !player.isOp()) return;
         int slot = event.getRawSlot();
         if (slot < 0 || slot >= menu.inventory.getSize()) return;
+        if (slot == 17) {
+            Text.send(player, "&cAwakened Gold is not implemented yet.");
+            return;
+        }
+        if (!((slot >= 9 && slot <= 16) || slot == 29 || slot == 31 || slot == 33 || slot == 35)) return;
+        Object token = menu.gate.begin();
+        if (token == null) return;
+        // Bukkit inventory views and their contents must not be changed during a click transaction.
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            boolean valid = player.isOnline() && player.isOp()
+                    && player.getOpenInventory().getTopInventory() == menu.inventory;
+            if (!menu.gate.finish(token, valid)) return;
+            handleBuilderAction(player, menu, slot);
+        });
+    }
+
+    private void handleBuilderAction(Player player, Menu menu, int slot) {
         if (slot >= 9 && slot <= 16) {
             menu.mask ^= 1 << (slot - 9);
             player.playSound(player.getLocation(), "block.amethyst_block.chime", 1f, 1.2f);
@@ -123,9 +142,11 @@ final class GoldGemMenus implements Listener {
             player.closeInventory();
             Text.send(player, "<##F6C500>🔮 &aGave a Gold Gem with &f" + selected.size() + "&a fragment(s).");
             player.playSound(player.getLocation(), "entity.item.pickup", 1f, 1.4f);
-        } else if (slot == 17) {
-            Text.send(player, "&cAwakened Gold is not implemented yet.");
         }
+    }
+
+    @EventHandler public void onClose(InventoryCloseEvent event) {
+        if (event.getInventory().getHolder() instanceof Menu menu) menu.gate.cancel();
     }
 
     @EventHandler public void onDrag(InventoryDragEvent event) {

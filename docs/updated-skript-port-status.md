@@ -288,8 +288,12 @@ features remain active unless explicitly changed below.
 - The remaining Binding Vows core, Trade Vow parity, and seven gem vow ability scripts.
 - Gold work started: `/gemshards` opens the read-only 32-shard reference,
   and `/goldgemgui` opens the updated normal Gold Gem builder while preserving
-  the 256-stage viewer via its button or numeric page argument. The builder's
-  awakened option is explicitly unavailable until Awakened Gold is ported.
+  the 256-stage viewer via its button or numeric page argument. Builder updates,
+  grants and menu transitions now run on the next tick after rechecking the open
+  view and operator status. Duplicate pending clicks and actions from closed
+  menus are discarded; the separate stage viewer is unchanged. The builder's
+  awakened option remains explicitly unavailable because Awakened Gold is only
+  partially ported. Live inventory and permission testing is outstanding.
   `/wirefragments` and `/fragmentcore` now give the updated ritual items,
   with PDC and legacy model/name recognition for future ritual integration. When
   carrying all seven fragments and a core, players see a non-consuming crown of
