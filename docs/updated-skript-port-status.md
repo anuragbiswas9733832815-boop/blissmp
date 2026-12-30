@@ -125,6 +125,12 @@ features remain active unless explicitly changed below.
   before the delayed check can leave stale markers and no custom drop. Creative
   breaks use the same delayed cleanup without a custom drop. Live protection-
   plugin, item-drop cancellation and multiplayer testing remain outstanding.
+  Placement now waits one tick after an allowed place event before marking the
+  block or spawning its legacy shulker, and later observed breaks/placements
+  invalidate that pending check. It only checks loaded chunks and actual obsidian;
+  shutdown, chunk unload or unobserved same-tick world edits can still prevent or
+  misidentify setup, and the block has no special protection during that tick.
+  Existing stored marker cleanup is best-effort and live tests remain necessary.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent

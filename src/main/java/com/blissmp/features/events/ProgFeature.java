@@ -218,6 +218,7 @@ public class ProgFeature implements Feature {
     private final ProgressionTabNames tabNames = new ProgressionTabNames();
     private final ProgressionGlowOwnership glowOwnership = new ProgressionGlowOwnership();
     private final EnchantedObsidianBreakStages obsidianBreakStages = new EnchantedObsidianBreakStages();
+    private final EnchantedObsidianPlacements obsidianPlacements = new EnchantedObsidianPlacements();
     private final Set<BlockBreakEvent> obsidianSecondBreaks = Collections.newSetFromMap(new IdentityHashMap<>());
     private org.bukkit.scheduler.BukkitRunnable teamTask;
     private org.bukkit.scheduler.BukkitRunnable glowTask;
@@ -284,6 +285,7 @@ public class ProgFeature implements Feature {
         for (Player player : Bukkit.getOnlinePlayers()) releaseProgressionGlow(player);
         glowOwnership.clear();
         obsidianBreakStages.clear();
+        obsidianPlacements.clear();
         obsidianSecondBreaks.clear();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
@@ -1156,31 +1158,7 @@ public class ProgFeature implements Feature {
         @EventHandler(ignoreCancelled = true)
         public void onPlace(BlockPlaceEvent e) {
             Block placed = e.getBlockPlaced();
-            Player player = e.getPlayer();
             if (placed.getType() == Material.OBSIDIAN) {
-                ItemStack tool = e.getItemInHand();
-                if (isEnchantedObsidian(tool)) {
-                    org.bukkit.Location blockLoc = placed.getLocation();
-                    org.bukkit.Location center = blockLoc.clone().add(0.5, 0.5, 0.5);
-                    String key = enchantedObsidianKey(blockLoc);
-                    obsidianBreakStages.forgetBlock(key);
-                    Vars.set("EnchantedObsidianBlock::" + key, true);
-                    World w = placed.getWorld();
-                    if (w != null) {
-                        Shulker s = w.spawn(center, Shulker.class, sh -> {
-                            sh.setAI(false);
-                            sh.setPeek(0f); // Skript "visibility" — no invisible-flag API; closed shell
-                            sh.setGravity(false);
-                            sh.setInvulnerable(true);
-                            sh.addScoreboardTag("enchobi-glow");
-                            sh.setGlowing(true);
-                        });
-                        addToTeamStatic("-team-enchanted-obsidian", s);
-                        Vars.set("EnchantedObsidianGlowEntity::" + key,
-                                s.getUniqueId().toString());
-                    }
-                    refreshEnchantedObsidianGlow(player);
-                }
                 if (on("Prog1")
                         && ProgressionConfig.rules().prog1BlockObsidianPlacement()
                         && !isEnchantedObsidian(e.getItemInHand())) {
@@ -1196,12 +1174,52 @@ public class ProgFeature implements Feature {
             }
         }
 
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onObsidianPlaceResult(BlockPlaceEvent e) {
+            if (!e.canBuild()) return;
+            Location loc = e.getBlockPlaced().getLocation();
+            String key = enchantedObsidianKey(loc);
+            obsidianPlacements.invalidate(key);
+            if (e.getBlockPlaced().getType() != Material.OBSIDIAN
+                    || !isEnchantedObsidian(e.getItemInHand())) return;
+            Object token = obsidianPlacements.begin(key);
+            Player player = e.getPlayer();
+            later(1, () -> {
+                if (!obsidianPlacements.take(key, token)) return;
+                World world = loc.getWorld();
+                if (world == null || !world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)
+                        || loc.getBlock().getType() != Material.OBSIDIAN) return;
+                // Replace a stale tracked marker only once the placement survived.
+                cleanupEnchantedObsidianBlock(loc);
+                Vars.set("EnchantedObsidianBlock::" + key, true);
+                try {
+                    Shulker shulker = world.spawn(loc.clone().add(0.5, 0.5, 0.5), Shulker.class, sh -> {
+                        sh.setAI(false);
+                        sh.setPeek(0f);
+                        sh.setGravity(false);
+                        sh.setInvulnerable(true);
+                        sh.addScoreboardTag("enchobi-glow");
+                        sh.setGlowing(true);
+                    });
+                    if (shulker.isValid()) {
+                        addToTeamStatic("-team-enchanted-obsidian", shulker);
+                        Vars.set("EnchantedObsidianGlowEntity::" + key, shulker.getUniqueId().toString());
+                    }
+                } catch (RuntimeException ex) {
+                    plugin().getLogger().warning("Could not create enchanted obsidian glow: " + ex.getMessage());
+                }
+                refreshEnchantedObsidianGlow(player);
+            });
+        }
+
         @EventHandler(priority = EventPriority.MONITOR)
         public void onObsidianBreakResult(BlockBreakEvent e) {
             boolean customDrop = obsidianSecondBreaks.remove(e);
-            if (e.isCancelled() || e.getBlock().getType() != Material.OBSIDIAN) return;
+            if (e.isCancelled()) return;
             Location loc = e.getBlock().getLocation();
             String key = enchantedObsidianKey(loc);
+            obsidianPlacements.invalidate(key);
+            if (e.getBlock().getType() != Material.OBSIDIAN) return;
             if (!on("EnchantedObsidianBlock::" + key)) return;
             Object marker = Vars.get("EnchantedObsidianGlowEntity::" + key);
             // If another listener restored vanilla drops, do not also issue ours.
