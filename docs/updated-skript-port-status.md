@@ -105,7 +105,11 @@ features remain active unless explicitly changed below.
   automatic substring-based rule effects are not applied because even a rule
   allowing netherite could trigger irreversible conversion. Event durations and merchant costs are configurable
   using the updated source defaults; durations are bounded to 1–720 hours and
-  costs to 1–64 tokens. Tracker selection uses the updated 54-slot menu and
+  costs to 1–64 tokens. Merchant setup retains the five-tick delay and eight-second
+  lifetime, but now closes on summoner logout, death, world change, feature disable
+  or setup failure; a cancelled spawn does not consume the summon cooldown. This
+  lifecycle cleanup is stricter than the source and needs live merchant testing.
+  Tracker selection uses the updated 54-slot menu and
   deferred close, and skips compass retargeting across worlds while indicating
   the target is elsewhere. Energy Set checks now run every five ticks with
   the updated hidden-particle effect presentation. Inventory clicks, drags and

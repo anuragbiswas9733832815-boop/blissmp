@@ -121,7 +121,17 @@ public final class EnergyGamesFeature implements Feature {
     }
 
     private final Map<UUID, Long> merchantCooldowns = new ConcurrentHashMap<>();
-    private final java.util.Set<Villager> activeMerchants = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, MerchantSession> activeMerchants = new java.util.HashMap<>();
+    private static final class MerchantSession {
+        final UUID owner;
+        final Villager villager;
+        BukkitTask opening;
+        BukkitTask expiry;
+        MerchantSession(UUID owner, Villager villager) {
+            this.owner = owner;
+            this.villager = villager;
+        }
+    }
 
     @Override
     public void disable() {
@@ -131,12 +141,7 @@ public final class EnergyGamesFeature implements Feature {
         }
         openGuis.clear();
         guiSlots.clear();
-        for (Villager v : activeMerchants) {
-            if (v.isValid()) {
-                v.remove();
-            }
-        }
-        activeMerchants.clear();
+        for (UUID id : java.util.Set.copyOf(activeMerchants.keySet())) closeMerchant(id);
         merchantCooldowns.clear();
         if (setRefreshTask != null) {
             setRefreshTask.cancel();
@@ -878,11 +883,28 @@ public final class EnergyGamesFeature implements Feature {
         recipient.sendMessage(EnergyGamesRuleCards.controls(id));
     }
 
+    private void closeMerchant(UUID id) {
+        MerchantSession session = activeMerchants.remove(id);
+        if (session == null) return;
+        if (session.opening != null) session.opening.cancel();
+        if (session.expiry != null) session.expiry.cancel();
+        if (session.villager.isValid()) session.villager.remove();
+    }
+
+    private void closeOwnedMerchants(UUID owner) {
+        for (MerchantSession session : List.copyOf(activeMerchants.values())) {
+            if (session.owner.equals(owner)) closeMerchant(session.villager.getUniqueId());
+        }
+    }
+
     /** The {@code trade} branch — merchant villager. */
     private void spawnMerchant(Player player) {
-        activeMerchants.removeIf(v -> !v.isValid());
+        for (MerchantSession session : List.copyOf(activeMerchants.values())) {
+            if (!session.villager.isValid()) closeMerchant(session.villager.getUniqueId());
+        }
         long now = System.currentTimeMillis();
-        if (!Bliss.isOpOrAdmin(player)) {
+        boolean limited = !Bliss.isOpOrAdmin(player);
+        if (limited) {
             Long last = merchantCooldowns.get(player.getUniqueId());
             if (last != null && now - last < 10_000L) {
                 long remainSec = Math.max(1L, (10_000L - (now - last) + 999L) / 1000L);
@@ -893,40 +915,41 @@ public final class EnergyGamesFeature implements Feature {
                 send(player, "&cToo many Energy Merchants are active right now. Try again shortly.");
                 return;
             }
-            merchantCooldowns.put(player.getUniqueId(), now);
         }
         Location spawnAt = player.getLocation();
-        Villager villager = player.getWorld().spawn(spawnAt,
-                Villager.class, v -> {
-                    v.customName(Text.mm("&e&lEnergy Merchant"));
-                    v.setCustomNameVisible(true);
-                    v.setProfession(Villager.Profession.TOOLSMITH);
-                    v.setVillagerLevel(5);
-                    v.setPersistent(false);
-                });
-        activeMerchants.add(villager);
+        Villager villager = player.getWorld().spawn(spawnAt, Villager.class, v -> {
+            v.customName(Text.mm("&e&lEnergy Merchant"));
+            v.setCustomNameVisible(true);
+            v.setProfession(Villager.Profession.TOOLSMITH);
+            v.setVillagerLevel(5);
+            v.setPersistent(false);
+        });
+        if (!villager.isValid()) {
+            send(player, "&cUnable to summon an Energy Merchant here.");
+            return;
+        }
+        if (limited) merchantCooldowns.put(player.getUniqueId(), now);
+        UUID id = villager.getUniqueId();
+        MerchantSession session = new MerchantSession(player.getUniqueId(), villager);
+        activeMerchants.put(id, session);
         Vector dir = spawnAt.getDirection();
-        Vector flat = Bliss.safeNormalize(new Vector(dir.getX(), 0, dir.getZ())).multiply(0.4);
-        villager.setVelocity(flat);
-        // wait5 ticks → setupTrades → open merchant → wait8s → kill
-        Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
-            if (!villager.isValid()) {
-                activeMerchants.remove(villager);
+        villager.setVelocity(Bliss.safeNormalize(new Vector(dir.getX(), 0, dir.getZ())).multiply(0.4));
+        // Register expiration before opening, so a failed setup cannot leak a villager.
+        session.expiry = Bukkit.getScheduler().runTaskLater(plugin, () -> closeMerchant(id), 165L);
+        session.opening = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            session.opening = null;
+            if (!EnergyMerchantRules.mayOpen(villager.isValid(), player.isOnline(), !player.isDead(),
+                    player.getWorld().equals(villager.getWorld()))) {
+                closeMerchant(id);
                 return;
             }
-            if (!player.isOnline()) {
-                villager.remove();
-                activeMerchants.remove(villager);
-                return;
+            try {
+                setupTrades(villager);
+                Bliss.openMerchant(player, villager);
+            } catch (RuntimeException ex) {
+                closeMerchant(id);
+                plugin.getLogger().warning("Energy Merchant could not open: " + ex.getMessage());
             }
-            setupTrades(villager);
-            Bliss.openMerchant(player, villager);
-            Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
-                if (villager.isValid()) {
-                    villager.remove();
-                }
-                activeMerchants.remove(villager);
-            }, 8L * 20L);
         }, 5L);
     }
 
@@ -977,10 +1000,21 @@ public final class EnergyGamesFeature implements Feature {
 
         @EventHandler
         public void onQuit(PlayerQuitEvent event) {
+            closeOwnedMerchants(event.getPlayer().getUniqueId());
             setRefreshBatch.remove(event.getPlayer().getUniqueId());
             openGuis.remove(event.getPlayer().getUniqueId());
             guiSlots.remove(event.getPlayer().getUniqueId());
             Vars.deleteTemp("-eg::rule::typing::" + event.getPlayer().getUniqueId());
+        }
+
+        @EventHandler
+        public void onMerchantWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+            closeOwnedMerchants(event.getPlayer().getUniqueId());
+        }
+
+        @EventHandler
+        public void onMerchantOwnerDeath(PlayerDeathEvent event) {
+            closeOwnedMerchants(event.getEntity().getUniqueId());
         }
 
         @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
