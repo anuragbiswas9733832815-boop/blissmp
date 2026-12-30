@@ -356,7 +356,7 @@ public final class BlissCoreFeature implements Feature {
             joinLoops.put(p.getUniqueId(), tasks);
         }
 
-        @EventHandler(priority = EventPriority.NORMAL)
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
         public void onJump(PlayerJumpEvent event) {
             BlissOrbSystem.onJump(event.getPlayer());
         }

@@ -646,25 +646,7 @@ public final class BlissOrbSystem {
                 double distanceSquared = dx * dx + dz * dz;
                 if (distanceSquared <= radiusSq
                         && !Vars.isTempSet("BlissPointGliding::" + jumpId)) {
-                    double maxY = candidate.getWorld().getMaxHeight() + 80.0d;
-                    Location launch = candidate.getLocation().clone();
-                    launch.setY(Math.min(maxY, launch.getY() + lift));
-                    Vars.set("noFallDamage::" + jumpId, true);
-                    Vars.setTemp("BlissPointGliding::" + jumpId, true);
-                    Vars.setTemp("BlissPointGlidingStart::" + jumpId, System.currentTimeMillis());
-                    candidate.teleport(launch);
-                    soundAt(candidate.getLocation(),
-                            "entity.firework_rocket.large_blast", 1f, 1f);
-                    candidate.setVelocity(new Vector(0, -0.1, 0));
-                    candidate.setGliding(true);
-                    List<Object> gliding = tempList("BlissPointGlidingPlayers::*");
-                    gliding.add(candidate);
-                    setTempList("BlissPointGlidingPlayers::*", gliding);
-                    Vars.setTemp("BlissTrailStart::" + jumpId,
-                            System.currentTimeMillis());
-                    soundAt(candidate.getLocation(),
-                            "block.respawn_anchor.deplete", 0.8f, 2f);
-                    teleportAnimation(candidate);
+                    tryLaunch(candidate, jumpId, lift);
                 }
             }
             // Every branch of the original ends with these two statements.
@@ -673,6 +655,32 @@ public final class BlissOrbSystem {
             pending.removeIf(x -> x instanceof Player pl && pl.getUniqueId().equals(jumpId));
             setTempList("BlissPointJumpPendingPlayers::*", pending);
         }
+    }
+
+    /** Begin flight only when a teleport reaches the requested destination. */
+    private static void tryLaunch(Player candidate, UUID id, double lift) {
+        Location origin = candidate.getLocation();
+        Location launch = origin.clone();
+        double maxY = candidate.getWorld().getMaxHeight() + 80.0d;
+        launch.setY(Math.min(maxY, origin.getY() + lift));
+        if (!BlissOrbLaunchRules.attemptedLift(origin.getY(), launch.getY())) return;
+        boolean teleported = candidate.teleport(launch);
+        Location actual = candidate.getLocation();
+        boolean sameWorld = actual.getWorld() != null && actual.getWorld().equals(launch.getWorld());
+        double error = sameWorld ? actual.distanceSquared(launch) : Double.NaN;
+        if (!BlissOrbLaunchRules.accepted(teleported, candidate.isOnline(), !candidate.isDead(), sameWorld, error)) return;
+        Vars.set("noFallDamage::" + id, true);
+        Vars.setTemp("BlissPointGliding::" + id, true);
+        Vars.setTemp("BlissPointGlidingStart::" + id, System.currentTimeMillis());
+        soundAt(actual, "entity.firework_rocket.large_blast", 1f, 1f);
+        candidate.setVelocity(new Vector(0, -0.1, 0));
+        candidate.setGliding(true);
+        List<Object> gliding = tempList("BlissPointGlidingPlayers::*");
+        if (!gliding.contains(candidate)) gliding.add(candidate);
+        setTempList("BlissPointGlidingPlayers::*", gliding);
+        Vars.setTemp("BlissTrailStart::" + id, System.currentTimeMillis());
+        soundAt(actual, "block.respawn_anchor.deplete", 0.8f, 2f);
+        teleportAnimation(candidate);
     }
 
     private static void tickGliding() {

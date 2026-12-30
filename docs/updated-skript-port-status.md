@@ -131,8 +131,12 @@ features remain active unless explicitly changed below.
   updated resource pack can opt into paper model 571 and scale 8 using
   `bliss-point.use-resource-pack-model: true` and `resource-pack-style: updated`;
   the style applies on orb reactivation or respawn. Existing pack users keep the
-  legacy sky model unless they opt in. Visual and flight-plugin compatibility
-  require live-server testing.
+  legacy sky model unless they opt in. Cancelled jump events are ignored, and
+  launch state, velocity and no-fall protection are now set only after a
+  successful teleport reaches the intended location (within half a block); a
+  cancelled or substantially redirected teleport is left to the other plugin.
+  This stricter protection-aware behavior differs from the source. Visual,
+  teleport-protection and flight-plugin compatibility require live-server testing.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Events & lore/energy_games.sk`: updated `/eg` alias, `event`, `subevent`
   and `sub-event` command forms, `/energygames give tracker` and rule `accept`
