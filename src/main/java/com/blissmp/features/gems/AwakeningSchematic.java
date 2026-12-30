@@ -25,7 +25,12 @@ public final class AwakeningSchematic {
 
     public static boolean validFileName(String filename) { return AwakeningPasteRules.validFileName(filename); }
 
-    static AwakeningPasteRules.Bounds paste(World world, String filename) throws Exception {
+    private record Source(Plugin plugin, Path file) { }
+
+    /** Check dependencies and file existence before creating worlds or recording a paste attempt. */
+    public static void checkAvailable(String filename) throws IOException { source(filename); }
+
+    private static Source source(String filename) throws IOException {
         if (!AwakeningPasteRules.validFileName(filename)) throw new IOException("Invalid schematic filename (use a plain file name).");
         Plugin we = Bukkit.getPluginManager().getPlugin("FastAsyncWorldEdit");
         if (we == null || !we.isEnabled()) we = Bukkit.getPluginManager().getPlugin("WorldEdit");
@@ -33,7 +38,13 @@ public final class AwakeningSchematic {
         Path root = BlissMP.getInstance().getDataFolder().toPath().getParent();
         Path file = find(root, filename);
         if (file == null) throw new IOException("Schematic not found in plugins/FastAsyncWorldEdit/schematics or plugins/WorldEdit/schematics.");
-        ClassLoader loader = we.getClass().getClassLoader();
+        return new Source(we, file);
+    }
+
+    static AwakeningPasteRules.Bounds paste(World world, String filename) throws Exception {
+        Source source = source(filename);
+        Path file = source.file();
+        ClassLoader loader = source.plugin().getClass().getClassLoader();
         try {
             return runPaste(loader, file.toFile(), world);
         } catch (InvocationTargetException e) {

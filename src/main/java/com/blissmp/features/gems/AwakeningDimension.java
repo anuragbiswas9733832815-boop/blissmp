@@ -128,6 +128,12 @@ final class AwakeningDimension {
                 if ((Vars.getBool("aw::built", false) || Vars.getBool("aw::buildIncomplete", false)) && args.length != 3) {
                     Text.send(p, "&cA build already exists or a previous paste was interrupted. Review the world, then use /awakening build " + file + " confirm to paste again."); return true;
                 }
+                try { AwakeningSchematic.checkAvailable(file); }
+                catch (java.io.IOException ex) {
+                    Text.send(p, "&cCannot start paste: " + ex.getMessage());
+                    Text.send(p, "&7No paste was attempted; add the file or enable WorldEdit/FAWE and retry.");
+                    return true;
+                }
                 World w = Bukkit.getWorld(NAME);
                 if (w == null) {
                     command(p, new String[]{"create"});

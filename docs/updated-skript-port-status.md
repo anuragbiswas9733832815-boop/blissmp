@@ -592,6 +592,14 @@ without resolving server-specific settings and prior branding changes.
   Snap reports recognized gem types in the affected players' inventories. Requires
   live-server testing.
 
+- `Dev/blissdev.sk`: Golden Dream world management now supports explicit
+  `/blissdev goldendream world create|status|tp|leave [player]`. A new world uses
+  normal generation; existing worlds are not intentionally modified. Unlike the
+  source, it is not automatically loaded/created, the optional bot commands are
+  not implemented, and a missing return does not fall back to the main world.
+  Spawn and return checks cannot detect every hazard. Live world-manager and
+  teleport-plugin testing remains outstanding.
+
 - Decorative `gemshrine.sk` shrines are partially ported: operator `/gemshrine`
   can create, recolor, move, list and remove persistent particle shrines. They
   render only near players in loaded chunks; names and colours are validated and
@@ -604,7 +612,9 @@ without resolving server-specific settings and prior branding changes.
   uses an installed FAWE or WorldEdit
   plugin and loads the actual schematic from its schematics directory, using the
   source's centered paste at minimum Y 40 and skipping air. It can overwrite
-  blocks; an existing or failed build requires `confirm` to retry. Pasting is not
+  blocks; an existing or failed build requires `confirm` to retry. Missing files
+  or disabled FAWE/WorldEdit are now reported before starting a paste or marking
+  it incomplete for both Awakening and Control Room. Pasting is not
   rollback-safe and automatic removal is intentionally unavailable. Arrival and
   return commands check world height, world border, clear space and solid footing;
   they do not guarantee protection from all hazards. If an existing world has no

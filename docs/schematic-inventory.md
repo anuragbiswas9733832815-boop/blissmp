@@ -39,3 +39,22 @@ file, then `/assessment controlroom build schem`. A repeated or interrupted
 schematic paste requires `confirm` after `schem`. Existing station locations are
 preserved; inspect and adjust them after pasting. This bridge and the actual
 server files need live Paper/FAWE testing.
+
+## Worlds referenced by updated scripts
+
+| World | Updated source | Java port |
+|---|---|---|
+| `bliss_controlvoid` / `bliss:controlvoid` | Void Control Room world; loaded at Skript startup. Uses either an NBT structure or the optional Control Room schematic. | Legacy Java world is **`bliss_controlroom`**, automatically loaded/created on feature startup; it is not automatically migrated to or from the source world. Build is explicit; see above. |
+| `bliss_awakening` / `bliss:awakening` | Void Awakening world; loaded at Skript startup. Uses `awakening.schem`. | `/awakening create` and `/awakening build awakening.schem` as described above. |
+| `bliss_goldendream` / `bliss:goldendream` | Normal Golden Dream world; loaded at Skript startup. No schematic for it was found. | `/blissdev goldendream world create`, then `tp [player]`, `leave [player]`, or `status`. Explicit loading differs from the source. Bot commands are not ported. |
+| `world` | Main world used for join coordinates and return fallbacks. | Existing server world; optional join teleport remains disabled by default. |
+
+Golden Dream spawn/return checks cover world border, height, passable blocks and
+solid footing, not every hazard. Creating a new normal world generates terrain;
+it can consume disk space and take time. Existing blocks are not intentionally
+modified by the command. If a source namespaced world is not loaded and uses a
+different folder name, load it with your world manager first to avoid creating a
+separate `bliss_goldendream` world; there is no automatic migration. Unlike the source, an unset return does not fall back to
+the main world. Awakening and Golden Dream are not automatically created on
+startup; the existing Java Control Room world is. These paths and
+all schematic integrations need live Paper/FAWE/WorldEdit and backup testing.

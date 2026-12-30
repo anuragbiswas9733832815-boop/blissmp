@@ -2153,10 +2153,16 @@ public final class HonoredControlRoom {
             Text.send(player, "&cA prior schematic paste exists or was interrupted. Inspect the world and use /assessment controlroom build schem confirm to retry.");
             return;
         }
+        String file = Vars.getString("bcfg::controlroom::schem", "control_room_bliss_not_the_best.schem");
+        try { com.blissmp.features.gems.AwakeningSchematic.checkAvailable(file); }
+        catch (java.io.IOException ex) {
+            Text.send(player, "&cCannot start paste: " + ex.getMessage());
+            Text.send(player, "&7No paste was attempted; add the file or enable WorldEdit/FAWE and retry.");
+            return;
+        }
         loadWorld();
         World w = hoWorld();
         if (w == null) { Text.send(player, "&cThe Control Room world could not be loaded."); return; }
-        String file = Vars.getString("bcfg::controlroom::schem", "control_room_bliss_not_the_best.schem");
         Text.send(player, "&ePasting " + file + " into " + WORLD_NAME + "; existing blocks can be overwritten.");
         Vars.set("ho::cr::schematicIncomplete", true);
         try {

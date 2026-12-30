@@ -59,7 +59,7 @@ public final class BlissDevFeature implements Feature {
             "addenergy", "set-energy", "mythiccancel", "chaincancel",
             "megamace", "prismaticblade", "testprophet", "flower", "config",
             "bmenu", "guide", "blade", "bindingvows", "vows", "bvtrade",
-            "bvlink", "bvhotbar", "bvstatus", "bvreset", "reload", "awakening");
+            "bvlink", "bvhotbar", "bvstatus", "bvreset", "reload", "awakening", "goldendream");
 
     private static final List<String> NORMAL_GEMS = List.of(
             "strength", "speed", "fire", "life", "puff", "wealth", "astra", "flux");
@@ -302,6 +302,7 @@ public final class BlissDevFeature implements Feature {
                     chainCancel();
                     Text.send(sender, "&aAll active Auratus chains have been cancelled and reset.");
                 }
+                case "goldendream" -> GoldenDreamWorld.command(sender, args);
                 case "awakening" -> {
                     if (player == null) {
                         Text.send(sender, "&cRun this in game.");
@@ -367,6 +368,7 @@ public final class BlissDevFeature implements Feature {
                             "home", "gems", "mythics", "events", "server", "players",
                             "quick", "config", "cooldowns", "merged", "guide"));
                     case "awakening" -> HonoredControlRoom.filter(args[1], List.of("create", "build", "tp", "leave", "set", "status", "sky", "shrines"));
+                    case "goldendream" -> HonoredControlRoom.filter(args[1], List.of("world"));
                     case "chain" -> HonoredControlRoom.filter(args[1], List.of("prog4", "prog5"));
                     case "progportal" -> HonoredControlRoom.filter(args[1], List.of(
                             "enable", "disable", "wand", "scan", "corner1", "corner2",
@@ -400,6 +402,8 @@ public final class BlissDevFeature implements Feature {
                             || "merged".equalsIgnoreCase(args[1]) || "link".equalsIgnoreCase(args[1]))
                             ? HonoredControlRoom.onlineNames(args[2])
                             : HonoredControlRoom.filter(args[2], List.of("pinity", "track", "trade"));
+                    case "goldendream" -> "world".equalsIgnoreCase(args[1])
+                            ? HonoredControlRoom.filter(args[2], List.of("create", "status", "tp", "leave")) : List.of();
                     case "awakening" -> "build".equalsIgnoreCase(args[1])
                             ? HonoredControlRoom.filter(args[2], List.of("awakening.schem")) : List.of();
                     case "flower" -> HonoredControlRoom.filter(args[2], List.of("2", "3", "4"));
@@ -409,6 +413,10 @@ public final class BlissDevFeature implements Feature {
                             List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"));
                     default -> List.of();
                 };
+            }
+            if ("goldendream".equals(a1) && args.length == 4 && "world".equalsIgnoreCase(args[1])
+                    && ("tp".equalsIgnoreCase(args[2]) || "leave".equalsIgnoreCase(args[2]))) {
+                return HonoredControlRoom.onlineNames(args[3]);
             }
             if (("bindingvow".equals(a1) || "bindingvows".equals(a1)) && args.length == 4
                     && ("custom".equalsIgnoreCase(args[1]) || "give".equalsIgnoreCase(args[1])
