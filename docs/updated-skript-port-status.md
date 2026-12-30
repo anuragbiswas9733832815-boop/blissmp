@@ -83,6 +83,12 @@ features remain active unless explicitly changed below.
   logout and feature shutdown. The native Paper backend still syncs immediately,
   and UAA's own player-loading hook may grant or show the tab earlier. Live
   teleport, protection-plugin and advancement-backend testing is outstanding.
+- `Particles/Hourglass.sk`: operator `/hourglasstest [width] [height]`
+  previews the horizontal outline, ring, swirl and sparkles for 80 steps every
+  two ticks. Sizes are restricted to 0.25–8, one preview per operator and eight
+  globally; outline points use one particle instead of the source's 30. It stops
+  on logout, chunk unload or plugin disable. The separate end-rod circle preview
+  is not ported. Live visual and particle-load testing remains outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent

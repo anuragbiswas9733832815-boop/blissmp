@@ -24,6 +24,7 @@ import com.blissmp.features.events.DeathSystemFeature;
 import com.blissmp.features.events.DragonGamesFeature;
 import com.blissmp.features.events.EnergyGamesFeature;
 import com.blissmp.features.particles.BeamsFeature;
+import com.blissmp.features.particles.HourglassPreviewFeature;
 import com.blissmp.features.particles.DomeParticlesFeature;
 import com.blissmp.features.particles.LineParticlesFeature;
 import com.blissmp.features.debug.ShaderDebugFeature;
@@ -120,6 +121,7 @@ public final class FeatureRegistration {
         features.add(new DragonGamesFeature());     // Events and Lore/dragon_games.sk
         features.add(new DeathSystemFeature());     // Events and Lore/death_system.sk
         features.add(new ShakeDebugFeature());      // Debug/shake.sk
+        features.add(new HourglassPreviewFeature()); // updated/Particles/Hourglass.sk preview
         features.add(new DomeParticlesFeature());    // Particles/domeparticles.sk
         features.add(new LineParticlesFeature());    // Particles/line_particles.sk
         features.add(new BeamsFeature());            // Particles/beams.sk
