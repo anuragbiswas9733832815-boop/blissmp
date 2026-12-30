@@ -210,6 +210,7 @@ public class ProgFeature implements Feature {
     // ------------------------------------------------------------------
     // Feature lifecycle
     // ------------------------------------------------------------------
+    private final ProgressionTabNames tabNames = new ProgressionTabNames();
     private org.bukkit.scheduler.BukkitRunnable teamTask;
     private org.bukkit.scheduler.BukkitRunnable glowTask;
     private org.bukkit.scheduler.BukkitRunnable orbitTask;
@@ -263,6 +264,7 @@ public class ProgFeature implements Feature {
             @Override
             public void run() {
                 orbitTick();
+                tabNames.tick(p);
             }
         };
         orbitTask.runTaskTimer(p, 20L, 20L);
@@ -270,6 +272,7 @@ public class ProgFeature implements Feature {
 
     @Override
     public void disable() {
+        tabNames.close();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -1021,6 +1024,7 @@ public class ProgFeature implements Feature {
         @EventHandler
         public void onQuit(PlayerQuitEvent e) {
             Player p = e.getPlayer();
+            tabNames.release(p);
             for (ItemStack it : p.getInventory().getContents()) {
                 if (it != null && Bliss.isGem(it)) {
                     Vars.setTemp("g::" + p.getUniqueId(), Bliss.getGem(it));

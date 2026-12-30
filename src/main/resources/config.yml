@@ -86,6 +86,9 @@ progression:
     prog1-disable-auto-enchanting: true
     # Prog 2 mechanics
     prog2-tier2-gem-glow: true
+    # Optional updated phase / Energy Games tab colors. Off by default to avoid
+    # competing with other tab-list plugins; does not replace decorated names.
+    tab-colors: false
     # Enchantment limit toggle ({-prog::enchant::limits})
     enchant-limits: true
     # Phase ceremony sound & title timing

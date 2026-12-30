@@ -57,6 +57,15 @@ features remain active unless explicitly changed below.
   and skips missing or zero energy. It cancels its brief animation on caster
   death, logout, world change or feature disable. The vow group path remains
   unchanged. Live combat and interaction testing is still needed.
+- `Events & lore/prog.sk`: optional `progression.rules.tab-colors` applies the
+  updated Energy Games, phase-one obsidian and phase-two tier-2 gem tab colors
+  once per second. It defaults off for compatibility, yields to Dragon Games,
+  skips names already decorated by other plugins, and restores only its own last
+  value when disabled, no longer applicable, on logout or feature shutdown.
+  Leading `<#RRGGBB>` / `<##RRGGBB>` gem-name colors are supported; other formats
+  use source fallback colors. This does not port the updated per-viewer glow
+  system; legacy glow/team behavior remains. Live tab-plugin compatibility and
+  phase transition testing are outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join.
