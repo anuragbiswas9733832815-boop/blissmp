@@ -455,6 +455,16 @@ public final class SkyFeature implements Feature {
             if (emps != null) emps.blockChanged(event.getBlock().getLocation());
         }
 
+        @EventHandler
+        public void onEmpEntitiesLoad(org.bukkit.event.world.EntitiesLoadEvent event) {
+            if (emps != null) emps.entitiesLoaded(event.getEntities());
+        }
+
+        @EventHandler
+        public void onEmpChunkLoad(org.bukkit.event.world.ChunkLoadEvent event) {
+            if (emps != null) emps.chunkLoaded(event.getChunk());
+        }
+
         @EventHandler(ignoreCancelled = true)
         public void onChunkUnload(org.bukkit.event.world.ChunkUnloadEvent event) {
             if (emps != null) emps.chunkUnloading(event.getChunk());

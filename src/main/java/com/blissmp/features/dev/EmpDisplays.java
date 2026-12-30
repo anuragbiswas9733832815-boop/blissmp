@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
@@ -27,12 +28,17 @@ import java.util.UUID;
 final class EmpDisplays {
     private static final String TAG = "bliss_emp";
     private final Plugin plugin;
+    private final NamespacedKey ringSizeKey;
     private final EmpRings rings;
     private final Map<UUID, BukkitTask> tasks = new HashMap<>();
     private final Map<UUID, ItemDisplay> clearing = new HashMap<>();
     private final Map<UUID, ItemDisplay> popping = new HashMap<>();
 
-    EmpDisplays(Plugin plugin) { this.plugin = plugin; this.rings = new EmpRings(plugin); }
+    EmpDisplays(Plugin plugin) {
+        this.plugin = plugin;
+        this.ringSizeKey = new NamespacedKey(plugin, "emp_ring_size");
+        this.rings = new EmpRings(plugin);
+    }
 
     boolean place(Player player, double size) {
         Block target = player.getTargetBlockExact(30);
@@ -56,6 +62,7 @@ final class EmpDisplays {
         model.setItemMeta(meta);
         ItemDisplay display = world.spawn(at, ItemDisplay.class, entity -> {
             entity.addScoreboardTag(TAG);
+            entity.getPersistentDataContainer().set(ringSizeKey, PersistentDataType.DOUBLE, size);
             entity.setItemStack(model);
             entity.setBrightness(new Display.Brightness(15, 15));
             entity.setViewRange(8f);
@@ -100,6 +107,17 @@ final class EmpDisplays {
     }
 
     void blockChanged(Location location) { rings.blockChanged(location); }
+
+    void chunkLoaded(org.bukkit.Chunk chunk) { rings.chunkLoaded(chunk); }
+
+    void entitiesLoaded(Iterable<Entity> entities) {
+        for (Entity entity : entities) {
+            if (!(entity instanceof ItemDisplay display) || !display.getScoreboardTags().contains(TAG)
+                    || clearing.containsKey(display.getUniqueId())) continue;
+            Double size = display.getPersistentDataContainer().get(ringSizeKey, PersistentDataType.DOUBLE);
+            if (size != null && EmpDisplayRules.validSize(size)) rings.start(display, size);
+        }
+    }
 
     void chunkUnloading(org.bukkit.Chunk chunk) {
         rings.chunkUnloading(chunk);

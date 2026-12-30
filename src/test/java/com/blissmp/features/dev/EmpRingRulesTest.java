@@ -32,4 +32,10 @@ class EmpRingRulesTest {
         assertFalse(EmpRingRules.continueCliff(false, true, 1));
         assertFalse(EmpRingRules.continueCliff(true, false, 1));
     }
+    @Test void chunkTouchIncludesNeighborAcrossPositiveAndNegativeBoundaries() {
+        assertTrue(EmpRingRules.touchesChunk(15, 0, new EmpRingRules.Offset(0, 0), 1, 0));
+        assertFalse(EmpRingRules.touchesChunk(14, 0, new EmpRingRules.Offset(0, 0), 1, 0));
+        assertTrue(EmpRingRules.touchesChunk(0, 0, new EmpRingRules.Offset(0, 0), -1, 0));
+        assertFalse(EmpRingRules.touchesChunk(1, 1, new EmpRingRules.Offset(0, 0), -1, -1));
+    }
 }

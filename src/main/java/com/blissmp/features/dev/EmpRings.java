@@ -28,7 +28,8 @@ final class EmpRings {
     EmpRings(Plugin plugin) { this.plugin = plugin; }
 
     boolean start(ItemDisplay orb, double size) {
-        if (rings.size() >= EmpRingRules.MAX_RINGS) return false;
+        if (rings.containsKey(orb.getUniqueId())) return true;
+        if (rings.size() >= EmpRingRules.MAX_RINGS || !EmpDisplayRules.validSize(size)) return false;
         Ring ring = new Ring(orb, size);
         rings.put(orb.getUniqueId(), ring);
         ring.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(ring), 1L, 1L);
@@ -124,8 +125,28 @@ final class EmpRings {
 
     void chunkUnloading(org.bukkit.Chunk chunk) {
         for (Ring ring : List.copyOf(rings.values())) {
-            if (inChunk(ring.center, chunk) || ring.tiles.values().stream().flatMap(List::stream).anyMatch(tile -> inChunk(tile.getLocation(), chunk))) {
+            if (inChunk(ring.center, chunk)) {
                 remove(ring.orb.getUniqueId());
+                continue;
+            }
+            // Remove only tiles in the unloading chunk; keep other chunks intact.
+            var iterator = ring.tiles.entrySet().iterator();
+            while (iterator.hasNext()) {
+                var column = iterator.next();
+                if (column.getValue().isEmpty() || !inChunk(column.getValue().get(0).getLocation(), chunk)) continue;
+                for (ItemDisplay tile : column.getValue()) if (tile.isValid()) tile.remove();
+                iterator.remove();
+            }
+        }
+    }
+
+    void chunkLoaded(org.bukkit.Chunk chunk) {
+        int tick = Bukkit.getCurrentTick();
+        for (Ring ring : rings.values()) {
+            if (!ring.center.getWorld().equals(chunk.getWorld())) continue;
+            for (EmpRingRules.Offset offset : ring.columns) {
+                if (EmpRingRules.touchesChunk(ring.center.getBlockX(), ring.center.getBlockZ(), offset,
+                        chunk.getX(), chunk.getZ())) ring.updates.mark(offset, tick);
             }
         }
     }

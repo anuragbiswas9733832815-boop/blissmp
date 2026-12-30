@@ -72,8 +72,13 @@ features remain active unless explicitly changed below.
   rings of at most 192 sampled columns each, built eight columns per tick in loaded chunks.
   Each sampled column has at most three shells (one top and two exposed cliff
   sides), rather than the source's six; this caps each ring at 576 displays.
-  Rings are nonpersistent and removed on clear, orb removal, chunk unload or
-  feature disable; they do not rebuild on reload. Player block place and break
+  Rings are nonpersistent; clearing, orb removal, orb-chunk unload or feature
+  disable removes them. A newly placed orb stores its size and rebuilds its ring
+  when its entity loads, subject to the four-ring limit. Neighboring chunk unloads
+  remove only their own tiles; loading them queues sampled columns and boundary
+  neighbors for rebuilding. Existing older orbs without the size marker, orbs
+  already loaded when the feature is enabled, and orbs skipped at the ring limit
+  are not automatically restored until a later eligible entity load. Player block place and break
   events queue next-tick updates for sampled columns and their horizontal
   neighbors, coalesced and limited to the same eight-column-per-tick budget.
   Other terrain changes are not detected, and unloaded neighboring chunks are

@@ -13,6 +13,15 @@ final class EmpRingRules {
     record Offset(int x, int z) { }
     private EmpRingRules() { }
 
+    static boolean touchesChunk(int centerX, int centerZ, Offset offset, int chunkX, int chunkZ) {
+        int x = centerX + offset.x(), z = centerZ + offset.z();
+        return inChunk(x, z, chunkX, chunkZ) || inChunk(x + 1, z, chunkX, chunkZ)
+                || inChunk(x - 1, z, chunkX, chunkZ) || inChunk(x, z + 1, chunkX, chunkZ)
+                || inChunk(x, z - 1, chunkX, chunkZ);
+    }
+    private static boolean inChunk(int x, int z, int chunkX, int chunkZ) {
+        return (x >> 4) == chunkX && (z >> 4) == chunkZ;
+    }
     static boolean continueCliff(boolean solid, boolean exposed, int shellsAlreadyPlaced) {
         return solid && exposed && shellsAlreadyPlaced < MAX_SHELLS_PER_COLUMN;
     }
