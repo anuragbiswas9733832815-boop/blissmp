@@ -24,7 +24,9 @@ features remain active unless explicitly changed below.
   The deferred check is cancelled on disconnect, death, world change or disable.
   Existing concurrent cooldowns are not shortened. Other Dash and
   double-jump rewrites remain incomplete. Gem Dash now checks airborne targets
-  each tick and impacts on landing or after eight grounded ticks; its updated
+  each tick and impacts on landing or after eight grounded ticks; air and impact
+  targeting now filter the nearby-entity box to a 2.5-block spherical radius using
+  entity locations. Its updated
   visuals include a capped transient ground-distortion display and particle ring
   using only loaded chunks; some source particles remain simplified. Damage uses Bukkit's
   cancellable armor-aware pipeline rather than the source's bypass helper. Only

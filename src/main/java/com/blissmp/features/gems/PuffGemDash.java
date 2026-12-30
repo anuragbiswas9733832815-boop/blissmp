@@ -58,8 +58,11 @@ final class PuffGemDash {
                 world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, 1.8, 0), 2, .1, .6, .1, 0);
                 if (tick[0] % 5 == 0) swirl(player.getLocation());
                 if (tick[0] % 3 == 0) world.spawnParticle(Particle.SNOWFLAKE, player.getLocation().add(0, 1, 0), 2, .5, 1, .5, 0);
-                for (Entity entity : player.getNearbyEntities(2.5, 2.5, 2.5)) {
-                    if (entity instanceof LivingEntity target && !trusted(player, target) && hit.add(target.getUniqueId())) {
+                Location center = player.getLocation();
+                double radius = PuffGemDashRules.TARGET_RADIUS;
+                for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
+                    if (entity instanceof LivingEntity target && withinRadius(center, target)
+                            && !trusted(player, target) && hit.add(target.getUniqueId())) {
                         damage(player, target, 2);
                     }
                 }
@@ -87,6 +90,12 @@ final class PuffGemDash {
         try { target.damage(amount, player); }
         finally { if (added) damaging.remove(id); }
     }
+    private static boolean withinRadius(Location center, LivingEntity target) {
+        Location at = target.getLocation();
+        if (!center.getWorld().equals(at.getWorld())) return false;
+        return PuffGemDashRules.withinRadius(at.getX() - center.getX(),
+                at.getY() - center.getY(), at.getZ() - center.getZ());
+    }
     private static boolean trusted(Player caster, LivingEntity target) {
         return target.equals(caster) || (target instanceof Player player && Bliss.isTrusted(caster, player));
     }
@@ -111,8 +120,9 @@ final class PuffGemDash {
             world.spawnParticle(Particle.DUST, at.clone().add(Math.cos(a) * radius, 0, Math.sin(a) * radius), 1,
                     0, .1, 0, .08, new Particle.DustOptions(Color.WHITE, 2));
         }
-        for (Entity entity : caster.getNearbyEntities(2.5, 2.5, 2.5)) {
-            if (!(entity instanceof LivingEntity target) || trusted(caster, target)) continue;
+        double radius = PuffGemDashRules.TARGET_RADIUS;
+        for (Entity entity : caster.getNearbyEntities(radius, radius, radius)) {
+            if (!(entity instanceof LivingEntity target) || !withinRadius(at, target) || trusted(caster, target)) continue;
             double before = target.getHealth() + target.getAbsorptionAmount();
             damage(caster, target, ThreadLocalRandom.current().nextDouble(4, 6));
             if (!target.isValid() || target.getHealth() + target.getAbsorptionAmount() >= before) continue;
