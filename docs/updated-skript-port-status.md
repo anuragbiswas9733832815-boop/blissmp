@@ -138,8 +138,10 @@ features remain active unless explicitly changed below.
   This stricter protection-aware behavior differs from the source. The orb's
   automatic respawn and particles now wait for its chunk and entity data to be
   loaded, without loading chunks on every tick; queued jumps are discarded while
-  unavailable, but existing glide cleanup continues. Visual, chunk lifecycle,
-  teleport-protection and flight-plugin compatibility require live-server testing.
+  unavailable, but existing glide cleanup continues. If another plugin cancels
+  or a failure prevents display spawning, recovery retries at most once every
+  100 loaded ticks and does not persist the invalid entity ID. Visual, chunk
+  lifecycle, teleport-protection and flight-plugin compatibility require live-server testing.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Events & lore/energy_games.sk`: updated `/eg` alias, `event`, `subevent`
   and `sub-event` command forms, `/energygames give tracker` and rule `accept`

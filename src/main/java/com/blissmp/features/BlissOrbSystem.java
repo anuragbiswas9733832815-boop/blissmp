@@ -48,6 +48,8 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class BlissOrbSystem {
 
+    private static final BlissOrbRecovery RECOVERY = new BlissOrbRecovery();
+
     private BlissOrbSystem() {
     }
 
@@ -282,8 +284,18 @@ public final class BlissOrbSystem {
             e.setInterpolationDuration(style == BlissOrbVisual.Style.UPDATED_PACK ? 2 : 3);
             e.setPersistent(true);
         });
+        if (!display.isValid() || display.isDead()) return null;
         setOrb(display);
         return display;
+    }
+
+    private static ItemDisplay trySpawnOrb(Location location) {
+        try {
+            return spawnOrbEntity(location);
+        } catch (RuntimeException ex) {
+            Bukkit.getLogger().warning("[BlissMP] Could not spawn Bliss Point display: " + ex.getMessage());
+            return null;
+        }
     }
 
     /** Skript: {@code activateBlissPoint()} — spawns the launch orb above {@code PedestalLoc}. */
@@ -296,6 +308,7 @@ public final class BlissOrbSystem {
         if (baseLocation == null || baseLocation.getWorld() == null) {
             return false;
         }
+        RECOVERY.reset();
         Vars.set("BlissPointActive", false);
         Entity old = resolveOrb();
         if (old != null && old.isValid()) {
@@ -319,7 +332,7 @@ public final class BlissOrbSystem {
         Vars.set("BlissPointDetectionRadiusSquared", radius * radius);
         initOrbitState();
 
-        ItemDisplay spawned = spawnOrbEntity(orbLoc);
+        ItemDisplay spawned = trySpawnOrb(orbLoc);
         if (spawned == null) {
             return false;
         }
@@ -334,6 +347,7 @@ public final class BlissOrbSystem {
 
     /** Skript: {@code deactivateBlissPoint()}. */
     public static void deactivate() {
+        RECOVERY.reset();
         Location oldLoc = Vars.getLocation("BlissPointLoc");
         Entity orb = resolveOrb();
         if (orb != null && orb.isValid()) {
@@ -610,15 +624,16 @@ public final class BlissOrbSystem {
                 Location bobLoc = orbLoc.clone();
                 bobLoc.setY(bobLoc.getY() + BlissOrbMotion.offset(phase));
                 Entity orb = resolveOrb();
-                if (orb == null || !orb.isValid()) {
-                    orb = spawnOrbEntity(bobLoc);
+                if (orb == null || !orb.isValid() || orb.isDead()) {
+                    if (RECOVERY.shouldAttempt()) orb = trySpawnOrb(bobLoc);
                 }
-                if (orb == null || !orb.isValid()) {
+                if (orb == null || !orb.isValid() || orb.isDead()) {
                     clearPendingJumps();
                     tickGliding();
                     tickCleanup();
                     return;
                 }
+                RECOVERY.reset();
                 orb.teleport(bobLoc);
                 orbit(bobLoc);
                 // Core orb aura so the Bliss Point is vividly visible on all clients
