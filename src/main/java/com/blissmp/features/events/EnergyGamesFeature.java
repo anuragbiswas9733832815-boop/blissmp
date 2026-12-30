@@ -67,8 +67,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class EnergyGamesFeature implements Feature {
 
-    /** {@code getRuleRequest()} — the paper. */
-    static final String RULE_NAME = "ʀᴜʟᴇ ʀᴇǫᴜᴇsᴛ";
 
     private static final String[] TAB1 = {
             "Start", "End", "Tracker", "Give", "Rule", "Trade",
@@ -277,13 +275,9 @@ public final class EnergyGamesFeature implements Feature {
         return item != null && item.getAmount() > 0 && item.isSimilar(trackerItem());
     }
 
-    /** {@code isRuleRequest(i)} — paper named like {@code getRuleRequest()}. */
+    /** Match the request item template, ignoring only stack amount. */
     private static boolean isRuleRequest(ItemStack item) {
-        if (item == null || item.getType() != Material.PAPER || !item.hasItemMeta()) {
-            return false;
-        }
-        ItemMeta meta = item.getItemMeta();
-        return meta != null && plain(meta.displayName()).equals(RULE_NAME);
+        return item != null && item.getAmount() > 0 && item.isSimilar(ruleRequestItem());
     }
 
     /**
@@ -1199,8 +1193,9 @@ public final class EnergyGamesFeature implements Feature {
                 // prevents an old message surviving quit, disable, or a new session.
                 try {
                     Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                        if (!ruleCapture.finish(uuid, capture.token()) || !player.isOnline()) return;
-                        if (message.equals("cancel")) {
+                        if (!ruleCapture.finish(uuid, capture.token()) || !player.isOnline()
+                                || Bukkit.getPlayer(uuid) != player) return;
+                        if (EnergyRuleCapture.isCancellation(message)) {
                             send(player, "&cRule request cancelled.");
                         } else {
                             finishRuleRequest(player, message);

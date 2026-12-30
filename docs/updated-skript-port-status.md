@@ -196,7 +196,10 @@ features remain active unless explicitly changed below.
   literally; submission consumes the validated held paper. Pending chat capture
   is now a single-use, thread-safe session: concurrent extra messages are
   cancelled while submission is pending, and logout or feature disable invalidates
-  deferred submissions. The held item is still checked on the next server tick. Participant eliminations now announce deaths from
+  deferred submissions. Both activation and next-tick consumption require the
+  exact Rule Request template apart from stack size, so renamed or customized
+  lookalike papers no longer qualify; cancellation is case-insensitive. Live
+  item-compatibility testing remains outstanding. Participant eliminations now announce deaths from
   any cause, not only player kills; player-kill weapon names are displayed as
   literal text rather than interpreted as formatting or click events. Accepted rules are broadcast only; the source's
   automatic substring-based rule effects are not applied because even a rule

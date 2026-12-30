@@ -7,6 +7,15 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EnergyRuleCaptureTest {
+    @Test void cancellationIsCaseInsensitiveButRequiresTheWholeMessage() {
+        assertTrue(EnergyRuleCapture.isCancellation("cancel"));
+        assertTrue(EnergyRuleCapture.isCancellation("CANCEL"));
+        assertTrue(EnergyRuleCapture.isCancellation("CaNcEl"));
+        assertFalse(EnergyRuleCapture.isCancellation("cancel please"));
+        assertFalse(EnergyRuleCapture.isCancellation(" cancel"));
+        assertFalse(EnergyRuleCapture.isCancellation(null));
+    }
+
     @Test void claimIsSingleUseAndInvalidatedBySessionReplacement() {
         var capture = new EnergyRuleCapture();
         UUID player = UUID.randomUUID();

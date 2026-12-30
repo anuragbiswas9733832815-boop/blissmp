@@ -11,6 +11,11 @@ final class EnergyRuleCapture {
     private record Session(UUID token, boolean claimed) { }
     private final ConcurrentHashMap<UUID, Session> sessions = new ConcurrentHashMap<>();
 
+    /** Skript text equality is case-insensitive; whitespace is significant. */
+    static boolean isCancellation(String message) {
+        return "cancel".equalsIgnoreCase(message);
+    }
+
     boolean arm(UUID player) {
         return sessions.putIfAbsent(player, new Session(UUID.randomUUID(), false)) == null;
     }
