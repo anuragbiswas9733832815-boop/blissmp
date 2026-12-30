@@ -209,6 +209,17 @@ features remain active unless explicitly changed below.
   changed or unavailable gems are rejected. The inventory changes are still not
   crash-atomic. Menu items remain protected even if trade state clears. Live
   multi-gem, inventory, energy and trade testing remains essential.
+- Gem-swap offers now use the updated one-offer-per-recipient model and
+  offhand-first gem selection. The clickable card and expiry timer are tied to
+  that specific offer, so replaced offers cannot be accepted or expired by stale
+  cards/timers. Accepting revalidates the exact unstacked gem in each original
+  slot before consuming the sender's Trader; logout and feature shutdown clear
+  pending offers. Offer lifetime is configurable with `trading.swap.offer-seconds`
+  (1–300, default 10); the value is captured when the offer is made. Manual
+  `/swapgem <player>` still accepts the current offer for compatibility. Unlike
+  the updated source, the `/gemtrade` command and `/trade` alias are not yet
+  ported; `/trade` is already used by the existing Trade Vow. Inventory changes
+  are not crash-atomic. Live offer, reconnect, protection and swap tests remain.
 - The ordinary trader can reroll a carried non-awakened Gold Gem with one to
   seven valid harvested fragments, retaining the count and unrelated metadata.
   It consumes the trader and replaces the Gold Gem immediately, rather than

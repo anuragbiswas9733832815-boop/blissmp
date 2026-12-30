@@ -86,6 +86,7 @@ public final class BlissCoreFeature implements Feature {
         };
     }
 
+    static final SwapOfferBook<SwapGemSnapshot> SWAP_OFFERS = new SwapOfferBook<>();
     private BlissMP plugin;
     private Listener listener;
     private BukkitTask orbTick;
@@ -141,6 +142,7 @@ public final class BlissCoreFeature implements Feature {
         }
         joinLoops.clear();
         BlissCommands.OPEN_TRUSTED_GUIS.clear();
+        SWAP_OFFERS.clear();
     }
 
     private static void cancel(BukkitTask task) {
@@ -306,6 +308,7 @@ public final class BlissCoreFeature implements Feature {
         @EventHandler(priority = EventPriority.NORMAL)
         public void onQuit(PlayerQuitEvent event) {
             Player p = event.getPlayer();
+            SWAP_OFFERS.removePlayer(p.getUniqueId());
             List<BukkitTask> tasks = joinLoops.remove(p.getUniqueId());
             if (tasks != null) {
                 for (BukkitTask task : tasks) {
@@ -522,6 +525,10 @@ public final class BlissCoreFeature implements Feature {
         }
 
         private void sendSwapOffer(Player p, Player other) {
+            if (p.equals(other)) {
+                Text.send(p, "<##FFE188>🔮 &cYou can't swap with yourself.");
+                return;
+            }
             if (BlissGemOps.blissHasRestrictedMythic(p)) {
                 Text.send(p, "You have a mythic gem, you can't trade it");
                 return;
@@ -530,62 +537,43 @@ public final class BlissCoreFeature implements Feature {
                 Text.send(p, "That player has a mythic gem, they can't trade it");
                 return;
             }
-            String gem1 = null;
-            boolean gem1Tier2 = false;
-            for (ItemStack it : p.getInventory().getContents()) {
-                if (it != null && Bliss.isGem(it)) {
-                    gem1 = BlissGemOps.gemText(p, it);
-                    gem1Tier2 = Bliss.getTier(it) == 2;
-                }
-            }
-            String gem2 = null;
-            boolean gem2Tier2 = false;
-            for (ItemStack it : other.getInventory().getContents()) {
-                if (it != null && Bliss.isGem(it)) {
-                    gem2 = BlissGemOps.gemText(other, it);
-                    gem2Tier2 = Bliss.getTier(it) == 2;
-                }
-            }
-            if (gem1 == null || gem1.isEmpty()) {
-                Text.send(p, "<##FFE188>🔮 &cYou need a gem to swap!");
+            SwapGemSnapshot senderGem = SwapGemSnapshot.capture(p);
+            SwapGemSnapshot recipientGem = SwapGemSnapshot.capture(other);
+            if (senderGem == null || recipientGem == null) {
+                Text.send(p, "<##FFE188>🔮 &cBoth players need a gem to swap!");
                 return;
             }
-            if (gem2 == null || gem2.isEmpty()) {
-                Text.send(p, "<##FFE188>🔮 &cThat player does not have a gem to swap!");
+            if (senderGem.item().getAmount() != 1 || recipientGem.item().getAmount() != 1) {
+                Text.send(p, "<##FFE188>🔮 &cStacked gems cannot be swapped.");
                 return;
             }
-            String offerKey = "-swapOffer::" + other.getUniqueId() + "::" + p.getUniqueId();
-            Vars.setTemp(offerKey, true);
+            String gem1 = BlissGemOps.gemText(p, senderGem.item());
+            String gem2 = BlissGemOps.gemText(other, recipientGem.item());
+            if (gem1 == null || gem1.isEmpty() || gem2 == null || gem2.isEmpty()) {
+                Text.send(p, "<##FFE188>🔮 &cBoth players need a recognizable gem to swap!");
+                return;
+            }
+            var offer = SWAP_OFFERS.put(p.getUniqueId(), other.getUniqueId(), senderGem, recipientGem);
             Text.send(other, "<##FFE188>🔮 🔒 ᴛʀᴀᴅᴇ ᴏꜰꜰᴇʀ 🔒");
-            Text.send(other, "<##FFE188>🔮 &e" + p.getName()
-                    + " &bwants to trade <##FFE188>gems");
-            Text.send(other, gem1Tier2
-                    ? "<##FFE188>🔮 &bYou receive a " + fmt(gem1)
-                    + " &7Tier &b2 <##FFE188>gem"
-                    : "<##FFE188>🔮 &bYou receive a " + fmt(gem1)
-                    + " &7Tier &b1 <##FFE188>gem");
-            Text.send(other, gem2Tier2
-                    ? "<##FFE188>🔮 &bThey receive your " + fmt(gem2)
-                    + " &7Tier &b2 <##FFE188>gem"
-                    : "<##FFE188>🔮 &bThey receive your " + fmt(gem2)
-                    + " &7Tier &b1 <##FFE188>gem");
-            Text.send(other, "<click:run_command:'/swapgem " + p.getName()
+            Text.send(other, "<##FFE188>🔮 &e" + p.getName() + " &bwants to trade <##FFE188>gems");
+            Text.send(other, "<##FFE188>🔮 &bYou receive a " + fmt(gem1)
+                    + " &7Tier &b" + Bliss.getTier(senderGem.item()) + " <##FFE188>gem");
+            Text.send(other, "<##FFE188>🔮 &bThey receive your " + fmt(gem2)
+                    + " &7Tier &b" + Bliss.getTier(recipientGem.item()) + " <##FFE188>gem");
+            Text.send(other, "<click:run_command:'/swapgem " + p.getName() + " " + offer.id()
                     + "'><hover:show_text:'&aClick to accept!'>"
                     + "<##FFE188>&aAccept</hover></click> &7| <click:run_command:'/swapgem decline "
-                    + p.getName() + "'><hover:show_text:'&cClick to decline'>"
+                    + p.getName() + " " + offer.id() + "'><hover:show_text:'&cClick to decline'>"
                     + "<##FFE188>&cDecline</hover></click>");
             Text.send(p, "<##FFE188>🔮 Sent gem swap request to " + fmt(other.getName()));
+            int seconds = Math.max(1, Math.min(300, plugin.getConfig().getInt("trading.swap.offer-seconds", 10)));
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (Boolean.TRUE.equals(Vars.getTemp(offerKey))) {
-                    Vars.deleteTemp(offerKey);
-                    if (p.isOnline()) {
-                        Text.send(p, "<##FFE188>🔮 &cSwap offer has expired");
-                    }
-                    if (other.isOnline()) {
-                        Text.send(other, "<##FFE188>🔮 &cSwap offer has expired");
-                    }
-                }
-            }, 200L);
+                if (!SWAP_OFFERS.expire(offer)) return;
+                Player sender = Bukkit.getPlayer(offer.sender());
+                Player recipient = Bukkit.getPlayer(offer.recipient());
+                if (sender != null && sender.isOnline()) Text.send(sender, "<##FFE188>🔮 &cSwap offer has expired");
+                if (recipient != null && recipient.isOnline()) Text.send(recipient, "<##FFE188>🔮 &cSwap offer has expired");
+            }, seconds * 20L);
         }
 
         private void onRightClick(Player p, PlayerInteractEvent event) {

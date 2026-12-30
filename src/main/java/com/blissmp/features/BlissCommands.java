@@ -40,8 +40,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * verbatim: {@code /bliss gem} re-checks its arguments, {@code /bliss withdraw}
  * loops every gem without stopping, {@code /bliss item energy} looks up the
  * energy-bottle template under the executor's <em>name</em> (the join handler
- * stores it under the UUID, so the template misses and nothing is given), and
- * {@code /swapgem} ends in dead assignments that never perform a swap.</p>
+ * stores it under the UUID, so the template misses and nothing is given).</p>
  */
 public final class BlissCommands implements CommandManager.CommandHandler {
 
@@ -1053,9 +1052,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             String requesterName = arg(args, 1);
             Player requester = requesterName != null ? Bukkit.getPlayerExact(requesterName) : null;
             if (requester != null) {
-                String offerKey = "-swapOffer::" + self.getUniqueId() + "::" + requester.getUniqueId();
-                if (Boolean.TRUE.equals(Vars.getTemp(offerKey))) {
-                    Vars.deleteTemp(offerKey);
+                if (BlissCoreFeature.SWAP_OFFERS.take(self.getUniqueId(), requester.getUniqueId(), arg(args, 2)) != null) {
                     send(self, "<##FFE188>🔮 &cYou declined the gem swap offer from &e" + requester.getName());
                     send(requester, "<##FFE188>🔮 &e" + self.getName() + " &cdeclined your gem swap offer");
                     return true;
@@ -1077,54 +1074,28 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             send(self, "That player has a mythic gem, they can't trade it");
             return true;
         }
-        String offerKey = "-swapOffer::" + self.getUniqueId() + "::" + other.getUniqueId();
-        if (!Boolean.TRUE.equals(Vars.getTemp(offerKey))) {
+        var offer = BlissCoreFeature.SWAP_OFFERS.take(self.getUniqueId(), other.getUniqueId(), arg(args, 1));
+        if (offer == null) {
             send(self, "<##FFE188>🔮 &cNo active gem swap offer from &e" + other.getName());
             return true;
         }
-        Vars.deleteTemp(offerKey);
-
-        int slot1 = -1;
-        ItemStack gemStack1 = null;
-        if (Bliss.isGem(other.getInventory().getItemInOffHand())) {
-            gemStack1 = other.getInventory().getItemInOffHand();
-            slot1 = 40;
-        } else {
-            for (int i = 0; i < other.getInventory().getSize(); i++) {
-                ItemStack it = other.getInventory().getItem(i);
-                if (it != null && Bliss.isGem(it)) {
-                    gemStack1 = it;
-                    slot1 = i;
-                    break;
-                }
-            }
-        }
-        int slot2 = -1;
-        ItemStack gemStack2 = null;
-        if (Bliss.isGem(self.getInventory().getItemInOffHand())) {
-            gemStack2 = self.getInventory().getItemInOffHand();
-            slot2 = 40;
-        } else {
-            for (int i = 0; i < self.getInventory().getSize(); i++) {
-                ItemStack it = self.getInventory().getItem(i);
-                if (it != null && Bliss.isGem(it)) {
-                    gemStack2 = it;
-                    slot2 = i;
-                    break;
-                }
-            }
-        }
-        if (gemStack1 == null || gemStack2 == null) {
-            send(self, "<##FFE188>🔮 &cBoth players must have a gem to complete the swap.");
-            send(other, "<##FFE188>🔮 &cBoth players must have a gem to complete the swap.");
+        SwapGemSnapshot senderGem = offer.senderGem();
+        SwapGemSnapshot recipientGem = offer.recipientGem();
+        if (!senderGem.isUnchanged(other) || !recipientGem.isUnchanged(self)) {
+            send(self, "<##FFE188>🔮 &cThe offered gems changed. Request a new swap.");
+            send(other, "<##FFE188>🔮 &cThe offered gems changed. Request a new swap.");
             return true;
         }
+        int slot1 = senderGem.slot();
+        int slot2 = recipientGem.slot();
+        ItemStack gemStack1 = senderGem.item();
+        ItemStack gemStack2 = recipientGem.item();
         // Consume one Trader item from the requester (other)
         int traderSlot = -1;
         String traderPlain = Text.plain(Text.mm("<##E9C2FF>&lᴛʀᴀᴅᴇʀ"));
         for (int i = 0; i < other.getInventory().getSize(); i++) {
             ItemStack it = other.getInventory().getItem(i);
-            if (it != null && !it.getType().isAir()
+            if (it != null && !it.getType().isAir() && !Bliss.isGem(it)
                     && Text.plain(Bliss.itemName(it)).contains(traderPlain)) {
                 traderSlot = i;
                 break;
