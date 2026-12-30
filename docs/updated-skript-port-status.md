@@ -85,7 +85,11 @@ features remain active unless explicitly changed below.
   teleport, protection-plugin and advancement-backend testing is outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
-  are disabled; no unconditional inventory deletion on join.
+  are disabled; no unconditional inventory deletion on join. The independent
+  cursor-gem/bundle click checks now apply to every click type in both
+  directions, as in the source (including its broad text-based bundle match).
+  Live inventory testing is still needed; this is not a comprehensive dupe
+  prevention guarantee.
 - `Server Stuff/Macecap.sk`: direct player mace hits are capped and lethal
   base damage is reduced or cancelled per the Skript.
 - `Server Stuff/Join.sk`, `broadcast.sk`, and `discord.sk`: egg-holder glow,

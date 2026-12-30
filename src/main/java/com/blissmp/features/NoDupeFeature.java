@@ -102,6 +102,12 @@ public final class NoDupeFeature implements Feature {
                 .contains(needle.toLowerCase(Locale.ROOT));
     }
 
+    /** The two Skript bundle/gem guards apply to every InventoryClickEvent. */
+    static boolean blocksBundleGemClick(boolean clickedBundle, boolean cursorGem,
+                                        boolean cursorBundle, boolean clickedGem) {
+        return (clickedBundle && cursorGem) || (cursorBundle && clickedGem);
+    }
+
     private static boolean actionIs(ClickType click, ClickType... any) {
         for (ClickType type : any) {
             if (click == type) {
@@ -265,14 +271,10 @@ public final class NoDupeFeature implements Feature {
                 event.setCancelled(true);
             }
 
-            // --- bundle vs gem swaps (both directions) ---
-            if (actionIs(click, ClickType.LEFT, ClickType.RIGHT)) {
-                if (itemContains(currentItem, "bundle") && Bliss.isGem(cursor)) {
-                    event.setCancelled(true);
-                }
-                if (itemContains(cursor, "bundle") && Bliss.isGem(currentItem)) {
-                    event.setCancelled(true);
-                }
+            // --- bundle vs gem clicks (both directions, regardless of click type) ---
+            if (blocksBundleGemClick(itemContains(currentItem, "bundle"), Bliss.isGem(cursor),
+                    itemContains(cursor, "bundle"), Bliss.isGem(currentItem))) {
+                event.setCancelled(true);
             }
 
             // --- gem pickup into a full inventory (can't hold a water bucket) ---
