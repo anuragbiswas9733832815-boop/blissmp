@@ -9,6 +9,27 @@ generic:
 motd:
   line-1: "<gradient:#E43A96:#FF81C5>ʙʟɪѕѕ ѕᴍ</gradient><gradient:#FF81C5:#FFFFFF>ᴘ →</gradient><gradient:#FFFFFF:#FF93E2> </gradient><gradient:#FF93E2:#FF93E2>ᴄʜᴀᴘᴛᴇʀ 3</gradient>"
   line-2: "<gradient:#64F5E3:#8EC6F3>ʀᴇɴʏᴏᴡʜɪ</gradient><gradient:#8EC6F3:#C9E4DE>ʟᴇ ʏᴏᴜ ᴄᴀɴ</gradient>"
+  # Used only when progression.motd.enabled and BlissMotd are both enabled.
+  progression:
+    header: "<gray>BlissMP</gray> <dark_gray>|</dark_gray> "
+    starting:
+      label: "<#F9F4D3>Starting soon</#F9F4D3>"
+      detail: "<gray>The gems are waiting</gray>"
+    phase-1:
+      label: "<#CAFCA4>Progression 1</#CAFCA4>"
+      detail: "<gray>The creation of everything</gray>"
+    phase-2:
+      label: "<#FF5555>Progression 2</#FF5555>"
+      detail: "<gray>Into the fire</gray>"
+    phase-3:
+      label: "<#EB2ED8>Progression 3</#EB2ED8>"
+      detail: "<gray>The next journey</gray>"
+    phase-4:
+      label: "<#7CDAA0>Progression 4</#7CDAA0>"
+      detail: "<gray>Village and pillage</gray>"
+    phase-5:
+      label: "<#E040E0>Progression 5</#E040E0>"
+      detail: "<gray>The balance will be tested</gray>"
 
 crafting:
   mace-blocked: "<##FF686F>❌ <##C7C7C7>You cannot craft this item!"

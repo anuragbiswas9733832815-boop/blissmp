@@ -159,6 +159,18 @@ public final class OptionsFeature implements Feature {
             if (!Vars.getBool("BlissMotd", false)) {
                 return;
             }
+            if (plugin.getConfig().getBoolean("progression.motd.enabled", false)) {
+                int phase = ProgressionMotd.phase(i -> Vars.getBool("Prog" + i, false));
+                String key = phase == 0 ? "starting" : "phase-" + phase;
+                String header = plugin.getMessages().message("motd.progression.header",
+                        "<gray>BlissMP</gray> <dark_gray>|</dark_gray> ");
+                String label = plugin.getMessages().message("motd.progression." + key + ".label",
+                        ProgressionMotd.defaultLabel(phase));
+                String detail = plugin.getMessages().message("motd.progression." + key + ".detail",
+                        ProgressionMotd.defaultDetail(phase));
+                event.motd(MiniMessage.miniMessage().deserialize(header + label + "\n" + detail));
+                return;
+            }
             String line1 = plugin.getMessages().message("motd.line-1",
                     "<gradient:#E43A96:#FF81C5>ʙʟɪѕѕ ѕᴍ</gradient>"
                             + "<gradient:#FF81C5:#FFFFFF>ᴘ →</gradient>"

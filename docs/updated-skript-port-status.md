@@ -66,7 +66,12 @@ features remain active unless explicitly changed below.
   legacy color codes in gem names are supported; unrecognized formats use source
   fallback colors. Text formatting is deliberately not copied to player names. This does not port the updated per-viewer glow
   system; legacy glow/team behavior remains. Live tab-plugin compatibility and
-  phase transition testing are outstanding.
+  phase transition testing are outstanding. The updated phase-aware server-list
+  MOTD is also available behind `progression.motd.enabled` (default false) and
+  the existing `BlissMotd` toggle. It uses customizable `motd.progression` text
+  in `messages.yml`, chooses the highest active phase, and does not import the
+  source's server-specific branding. Existing MOTD behavior is unchanged when
+  this option is off; ping/reload and plugin compatibility testing is outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join.

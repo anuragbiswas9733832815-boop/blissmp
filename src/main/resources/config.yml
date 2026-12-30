@@ -36,6 +36,10 @@ features:
 #   /prog border apply [1-5]
 #   /prog border info
 progression:
+  # Optional phase-aware server-list MOTD. The existing BlissMotd setting must
+  # also be enabled; edit motd.progression in messages.yml to customize text.
+  motd:
+    enabled: false
   # Global world border customization settings
   border:
     # Set to false if you manage the world border manually and do not want
