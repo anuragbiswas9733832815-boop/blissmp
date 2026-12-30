@@ -81,7 +81,10 @@ features remain active unless explicitly changed below.
   `/eggroll`, `/broadcast`, and a configurable `/discord` link (the source
   hard-coded join teleport and old Discord invite are not imported).
 - `Server Stuff/Spawn.sk`: stored spawn, respawn location, and `/spawn`,
-  `/setspawn`, and `/s` commands.
+  `/setspawn`, and `/s` commands. Pending countdowns are cancelled on death,
+  world change, logout, disable, or a successful `/s`, rather than surviving
+  into a new player state. Cancelled or redirected teleports no longer report
+  arrival at spawn (within 0.5 block); live protection-plugin testing remains.
 - `Server Stuff/Ritual.sk`: operator `/rcreator` (aliases `/ritualcreator`,
   `/creator`) opens selection, start, cancel and early-finish menus, with a
   configurable 120-second countdown, boss bar and item/text displays. This is a

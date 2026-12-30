@@ -14,6 +14,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -61,10 +63,40 @@ public final class SpawnFeature implements Feature, Listener, CommandManager.Com
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        BukkitTask task = pending.remove(id);
-        if (task != null) task.cancel();
+        cancelCountdown(id);
         spawnCooldowns.remove(id);
         instantCooldowns.remove(id);
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        cancelCountdown(event.getEntity().getUniqueId());
+    }
+
+    @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        cancelCountdown(event.getPlayer().getUniqueId());
+    }
+
+    private void cancelCountdown(UUID id) {
+        BukkitTask task = pending.remove(id);
+        if (task != null) task.cancel();
+    }
+
+    private boolean teleportToSpawn(Player player, Location spawn) {
+        if (!player.teleport(spawn)) {
+            player.sendActionBar(Component.text("Spawn teleport was cancelled.", NamedTextColor.RED));
+            return false;
+        }
+        Location actual = player.getLocation();
+        boolean sameWorld = spawn.getWorld().equals(actual.getWorld());
+        double distanceSquared = sameWorld ? spawn.distanceSquared(actual) : Double.POSITIVE_INFINITY;
+        if (SpawnTeleportRules.reachedDestination(sameWorld, distanceSquared)) {
+            player.sendActionBar(Component.text("Teleported!", NamedTextColor.GREEN));
+        } else {
+            player.sendActionBar(Component.text("Spawn destination was changed.", NamedTextColor.RED));
+        }
+        return true;
     }
 
     @Override
@@ -106,8 +138,7 @@ public final class SpawnFeature implements Feature, Listener, CommandManager.Com
             return true;
         }
         if (command.equals("s")) {
-            player.teleport(spawn);
-            player.sendActionBar(Component.text("Teleported!", NamedTextColor.GREEN));
+            if (teleportToSpawn(player, spawn)) cancelCountdown(player.getUniqueId());
             return true;
         }
         if (pending.containsKey(player.getUniqueId())) {
@@ -125,7 +156,9 @@ public final class SpawnFeature implements Feature, Listener, CommandManager.Com
             Player player = Bukkit.getPlayer(id);
             if (player == null || !player.isOnline()) return;
             Location current = player.getLocation();
-            if (!start.getWorld().equals(current.getWorld()) || start.distanceSquared(current) > 0.01) {
+            boolean sameWorld = start.getWorld().equals(current.getWorld());
+            double distanceSquared = sameWorld ? start.distanceSquared(current) : Double.POSITIVE_INFINITY;
+            if (SpawnTeleportRules.moved(sameWorld, distanceSquared)) {
                 player.sendMessage(Component.text("You moved! Teleport cancelled.", NamedTextColor.RED));
                 player.sendActionBar(Component.text("Teleportation cancelled!", NamedTextColor.RED));
                 return;
@@ -141,8 +174,7 @@ public final class SpawnFeature implements Feature, Listener, CommandManager.Com
                 player.sendMessage(Component.text("The spawn point is no longer available.", NamedTextColor.RED));
                 return;
             }
-            player.teleport(spawn);
-            player.sendActionBar(Component.text("Teleported!", NamedTextColor.GREEN));
+            teleportToSpawn(player, spawn);
         }, 20L);
         pending.put(id, task);
     }
