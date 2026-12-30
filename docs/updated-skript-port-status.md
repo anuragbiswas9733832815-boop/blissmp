@@ -208,7 +208,10 @@ features remain active unless explicitly changed below.
   lifecycle cleanup is stricter than the source and needs live merchant testing.
   Tracker selection uses the updated 54-slot menu and
   deferred close, and skips compass retargeting across worlds while indicating
-  the target is elsewhere. Tracker status is now shown only to the tracking
+  the target is elsewhere. Tracker use now requires an exact template match
+  (apart from stack size), matching the item removed on expiry; renamed or
+  customized lookalikes no longer activate it. Target selection accepts ordinary
+  top-menu clicks only and rechecks the held tracker and current view next tick. Tracker status is now shown only to the tracking
   player, matching the updated script; it no longer overwrites the target's
   action bar or warns them that they are being tracked. The target name is
   rendered literally, and expiration still precedes offline-target handling. Energy Set checks now run every five ticks with

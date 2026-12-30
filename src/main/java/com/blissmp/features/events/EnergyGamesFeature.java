@@ -67,8 +67,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class EnergyGamesFeature implements Feature {
 
-    /** {@code getTracker()} — the compass. */
-    static final String TRACKER_NAME = "ᴘʟᴀʏᴇʀ ᴛʀᴀᴄᴋᴇʀ";
     /** {@code getRuleRequest()} — the paper. */
     static final String RULE_NAME = "ʀᴜʟᴇ ʀᴇǫᴜᴇsᴛ";
 
@@ -274,13 +272,9 @@ public final class EnergyGamesFeature implements Feature {
                 .build();
     }
 
-    /** {@code isTracker(i)} — compass named like {@code getTracker()}. */
+    /** Match the same item template used for expiry, ignoring only stack amount. */
     private static boolean isTracker(ItemStack item) {
-        if (item == null || item.getType() != Material.COMPASS || !item.hasItemMeta()) {
-            return false;
-        }
-        ItemMeta meta = item.getItemMeta();
-        return meta != null && plain(meta.displayName()).equals(TRACKER_NAME);
+        return item != null && item.getAmount() > 0 && item.isSimilar(trackerItem());
     }
 
     /** {@code isRuleRequest(i)} — paper named like {@code getRuleRequest()}. */
@@ -1136,18 +1130,28 @@ public final class EnergyGamesFeature implements Feature {
             if (!event.getInventory().equals(gui)) {
                 return;
             }
+            boolean previouslyCancelled = event.isCancelled();
             event.setCancelled(true);
-            Player target = guiSlots.getOrDefault(uuid, Map.of())
-                    .get(event.getRawSlot());
-            if (target == null) {
-                return;
-            }
+            Player target = guiSlots.getOrDefault(uuid, Map.of()).get(event.getRawSlot());
+            boolean normalClick = event.getClick() == org.bukkit.event.inventory.ClickType.LEFT
+                    || event.getClick() == org.bukkit.event.inventory.ClickType.RIGHT;
+            if (!EnergyTrackerRules.selectable(previouslyCancelled, event.getClickedInventory() == gui,
+                    normalClick, target != null)) return;
             // Inventory views must not be closed inside the click event.
             Bukkit.getScheduler().runTask(plugin, () -> {
-                if (!player.isOnline() || openGuis.get(uuid) != gui
-                        || player.getOpenInventory().getTopInventory() != gui) return;
+                boolean sameView = openGuis.get(uuid) == gui
+                        && player.getOpenInventory().getTopInventory() == gui;
+                boolean online = player.isOnline() && Bukkit.getPlayer(uuid) == player;
+                if (!EnergyTrackerRules.canStart(online, sameView,
+                        isTracker(player.getInventory().getItemInMainHand()))) {
+                    if (online && sameView) {
+                        player.closeInventory();
+                        send(player, "&cHold your Player Tracker to select a target.");
+                    }
+                    return;
+                }
                 player.closeInventory();
-                if (!target.isOnline()) {
+                if (!target.isOnline() || Bukkit.getPlayer(target.getUniqueId()) != target) {
                     send(player, "&cThat player is no longer online.");
                     return;
                 }
