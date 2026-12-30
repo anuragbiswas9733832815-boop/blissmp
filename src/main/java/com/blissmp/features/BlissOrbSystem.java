@@ -528,6 +528,8 @@ public final class BlissOrbSystem {
         if (!Boolean.TRUE.equals(Vars.get("BlissPointActive"))) {
             return;
         }
+        Entity orb = resolveOrb();
+        if (orb == null || !orb.isValid() || orb.isDead()) return;
         Location pointLoc = Vars.getLocation("BlissPointCurrentLoc");
         if (pointLoc == null) {
             pointLoc = Vars.getLocation("BlissPointLoc");
@@ -588,6 +590,18 @@ public final class BlissOrbSystem {
         if (active) {
             Location orbLoc = Vars.getLocation("BlissPointLoc");
             if (orbLoc != null && orbLoc.getWorld() != null) {
+                World world = orbLoc.getWorld();
+                int chunkX = orbLoc.getBlockX() >> 4;
+                int chunkZ = orbLoc.getBlockZ() >> 4;
+                // Location#getChunk may load an absent chunk; query the world first.
+                boolean ready = BlissOrbChunkRules.entitiesReady(world.isChunkLoaded(chunkX, chunkZ),
+                        () -> world.getChunkAt(chunkX, chunkZ).isEntitiesLoaded());
+                if (!ready) {
+                    clearPendingJumps();
+                    tickGliding();
+                    tickCleanup();
+                    return;
+                }
                 if (!Vars.isSet("BlissOrbitSpeed") || !Vars.isSet("BlissPointBobSpeed")) {
                     initOrbitState();
                 }
@@ -596,14 +610,17 @@ public final class BlissOrbSystem {
                 Location bobLoc = orbLoc.clone();
                 bobLoc.setY(bobLoc.getY() + BlissOrbMotion.offset(phase));
                 Entity orb = resolveOrb();
-                if ((orb == null || !orb.isValid()) && orbLoc.getChunk().isLoaded()) {
+                if (orb == null || !orb.isValid()) {
                     orb = spawnOrbEntity(bobLoc);
                 }
-                if (orb != null && orb.isValid()) {
-                    orb.teleport(bobLoc);
+                if (orb == null || !orb.isValid()) {
+                    clearPendingJumps();
+                    tickGliding();
+                    tickCleanup();
+                    return;
                 }
+                orb.teleport(bobLoc);
                 orbit(bobLoc);
-                World world = orbLoc.getWorld();
                 // Core orb aura so the Bliss Point is vividly visible on all clients
                 dust(bobLoc.clone().add(rand(-0.45, 0.45), rand(-0.45, 0.45), rand(-0.45, 0.45)),
                         128, 255, 255, 1.8);
@@ -627,6 +644,11 @@ public final class BlissOrbSystem {
             Vars.delete("BlissPointCurrentLoc");
         }
         tickCleanup();
+    }
+
+    private static void clearPendingJumps() {
+        Vars.deleteTemp("BlissPointJumpPending::*");
+        Vars.deleteTemp("BlissPointJumpPendingPlayers::*");
     }
 
     private static void tickPending(Location orbLoc) {

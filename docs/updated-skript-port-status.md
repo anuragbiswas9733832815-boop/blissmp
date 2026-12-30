@@ -135,7 +135,10 @@ features remain active unless explicitly changed below.
   launch state, velocity and no-fall protection are now set only after a
   successful teleport reaches the intended location (within half a block); a
   cancelled or substantially redirected teleport is left to the other plugin.
-  This stricter protection-aware behavior differs from the source. Visual,
+  This stricter protection-aware behavior differs from the source. The orb's
+  automatic respawn and particles now wait for its chunk and entity data to be
+  loaded, without loading chunks on every tick; queued jumps are discarded while
+  unavailable, but existing glide cleanup continues. Visual, chunk lifecycle,
   teleport-protection and flight-plugin compatibility require live-server testing.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Events & lore/energy_games.sk`: updated `/eg` alias, `event`, `subevent`
