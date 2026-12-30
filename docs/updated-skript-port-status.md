@@ -97,6 +97,11 @@ features remain active unless explicitly changed below.
   defers navigation until the next tick with a view/session check. The source's
   decorative Back and Close buttons now work; only ordinary left/right clicks
   on the top menu navigate. Live menu and plugin-compatibility testing remains.
+- `System/actionbar.sk`: unchanged ordinary gem HUD text is resent at least
+  on the first refresh after one second while its loop runs; the previous cycle counter never
+  advanced, so unchanged messages could expire. Bounty/Awakened Gold overlays
+  invalidate the displaced HUD cache. This monotonic-time resend differs from
+  the source implementation and still needs live HUD/plugin-interaction testing.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent

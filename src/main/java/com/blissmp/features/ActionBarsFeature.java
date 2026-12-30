@@ -34,10 +34,9 @@ import java.util.function.BiConsumer;
 
 /**
  * Conversion of {@code Main system/actionbars.sk} — the gem HUD pipeline:
- * change-detection ({@code actionbarSendIfChanged}), per-gem mode resolution,
- * cooldown rendering for every gem/mythic, and the per-player 4-tick / 40-tick
- * refresh loops (the {@code every}-blocks in the script are commented out and
- * therefore not ported).
+ * change-detection with periodic resend, per-gem mode resolution, cooldown
+ * rendering and per-player refresh loops. The resend uses a monotonic clock
+ * rather than the source's non-advancing refresh-cycle variable.
  *
  * <p>{@code WealthAction} lives in {@code Gems/wealth.sk} and is registered
  * later via {@link #registerWealthAction}; until then it is a no-op.</p>
@@ -151,24 +150,14 @@ public final class ActionBarsFeature implements Feature {
             return;
         }
         UUID uuid = p.getUniqueId();
-        if (!Vars.isTempSet("-ActionBarRefreshCycle")) {
-            Vars.setTemp("-ActionBarRefreshCycle", 0);
-        }
-        int cycle = Vars.getTempInt("-ActionBarRefreshCycle", 0);
+        long now = System.nanoTime();
         String lastText = (String) Vars.getTemp("-ActionBarLastText::" + uuid);
-        if (strIs(lastText, message)) {
-            Object lastSend = Vars.getTemp("-ActionBarLastSendCycle::" + uuid);
-            if (lastSend != null) {
-                int elapsed = cycle - ((Number) lastSend).intValue();
-                if (elapsed < 4) {
-                    Vars.setTemp("-ActionBarVisible::" + uuid, true);
-                    return;
-                }
-            }
-        }
-        Vars.setTemp("-ActionBarLastText::" + uuid, message);
-        Vars.setTemp("-ActionBarLastSendCycle::" + uuid, cycle);
+        Object lastRaw = Vars.getTemp("-ActionBarLastSendNanos::" + uuid);
+        Long lastSent = lastRaw instanceof Number n ? n.longValue() : null;
         Vars.setTemp("-ActionBarVisible::" + uuid, true);
+        if (!ActionBarRefreshRules.shouldSend(lastText, message, lastSent, now)) return;
+        Vars.setTemp("-ActionBarLastText::" + uuid, message);
+        Vars.setTemp("-ActionBarLastSendNanos::" + uuid, now);
         p.sendActionBar(Text.parse(message));
     }
 
@@ -1188,7 +1177,7 @@ public final class ActionBarsFeature implements Feature {
                 if (Boolean.TRUE.equals(Vars.getTemp("-ActionBarVisible::" + uuid))) {
                     Vars.deleteTemp("-ActionBarVisible::" + uuid);
                     Vars.deleteTemp("-ActionBarLastText::" + uuid);
-                    Vars.deleteTemp("-ActionBarLastSendCycle::" + uuid);
+                    Vars.deleteTemp("-ActionBarLastSendNanos::" + uuid);
                 }
                 if (!Vars.isTempSet("-ActionBarBountyPlayers::" + uuid)) {
                     Vars.deleteTemp("-ActionBarActivePlayers::" + uuid);
@@ -1199,7 +1188,7 @@ public final class ActionBarsFeature implements Feature {
 
         Vars.setTemp("-ActionBarSignature::" + uuid, signature);
         Vars.deleteTemp("-ActionBarLastText::" + uuid);
-        Vars.deleteTemp("-ActionBarLastSendCycle::" + uuid);
+        Vars.deleteTemp("-ActionBarLastSendNanos::" + uuid);
         String mode = resolveMode(p);
 
         if (strIs(mode, "none")) {
@@ -1244,8 +1233,9 @@ public final class ActionBarsFeature implements Feature {
             if (bountyText != null && !bountyText.isEmpty()) {
                 Vars.setTemp("-ActionBarVisible::" + uuid, true);
                 Vars.setTemp("-ActionBarLastText::" + uuid, bountyText);
-                Vars.setTemp("-ActionBarLastSendCycle::" + uuid,
-                        Vars.getTempInt("-ActionBarRefreshCycle", 0));
+                Vars.deleteTemp("-ActionBarLastSendNanos::" + uuid);
+                Vars.deleteTemp("-AwakenedHudTime::" + uuid);
+                Vars.deleteTemp("-AwakenedHudText::" + uuid);
                 Vars.setTemp("-ActionBarSent::" + uuid, true);
                 p.sendActionBar(Text.parse(bountyText));
                 Vars.deleteTemp("-ActionBarSent::" + uuid);
@@ -1258,6 +1248,9 @@ public final class ActionBarsFeature implements Feature {
             String awakened = ActionBars.awakenedGoldText(p);
             if (awakened != null) {
                 Vars.setTemp("-ActionBarVisible::" + uuid, true);
+                // The ordinary HUD may have been displaced even if its text is unchanged.
+                Vars.deleteTemp("-ActionBarLastText::" + uuid);
+                Vars.deleteTemp("-ActionBarLastSendNanos::" + uuid);
                 long now = nowMs();
                 Object lastTime = Vars.getTemp("-AwakenedHudTime::" + uuid);
                 Object lastText = Vars.getTemp("-AwakenedHudText::" + uuid);
@@ -1322,7 +1315,7 @@ public final class ActionBarsFeature implements Feature {
         Vars.deleteTemp("-AwakenedHudTime::" + uuid);
         Vars.deleteTemp("-AwakenedHudText::" + uuid);
         Vars.deleteTemp("-ActionBarLastText::" + uuid);
-        Vars.deleteTemp("-ActionBarLastSendCycle::" + uuid);
+        Vars.deleteTemp("-ActionBarLastSendNanos::" + uuid);
         Vars.deleteTemp("-ActionBarSent::" + uuid);
         Vars.deleteTemp("-ActionBarSignature::" + uuid);
         Vars.deleteTemp("-ActionBarVisible::" + uuid);
