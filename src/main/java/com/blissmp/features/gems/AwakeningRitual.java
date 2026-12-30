@@ -289,7 +289,12 @@ final class AwakeningRitual implements Listener {
                 }
                 ItemDisplay display = orbitDisplays[i];
                 if (display != null && display.isValid()) {
-                    if (!display.teleport(point)) { display.remove(); orbitDisplays[i] = null; }
+                    try {
+                        if (!display.teleport(point)) { display.remove(); orbitDisplays[i] = null; }
+                    } catch (RuntimeException ex) {
+                        display.remove(); orbitDisplays[i] = null;
+                        plugin.getLogger().warning("Awakening orbit display stopped: " + ex.getMessage());
+                    }
                 } else {
                     orbitDisplays[i] = null;
                     Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(AwakeningRitualMotion.color(i)), 1.1f);
