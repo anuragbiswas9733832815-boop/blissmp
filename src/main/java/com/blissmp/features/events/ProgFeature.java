@@ -62,6 +62,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Objects;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -214,6 +218,7 @@ public class ProgFeature implements Feature {
     private final ProgressionTabNames tabNames = new ProgressionTabNames();
     private final ProgressionGlowOwnership glowOwnership = new ProgressionGlowOwnership();
     private final EnchantedObsidianBreakStages obsidianBreakStages = new EnchantedObsidianBreakStages();
+    private final Set<BlockBreakEvent> obsidianSecondBreaks = Collections.newSetFromMap(new IdentityHashMap<>());
     private org.bukkit.scheduler.BukkitRunnable teamTask;
     private org.bukkit.scheduler.BukkitRunnable glowTask;
     private org.bukkit.scheduler.BukkitRunnable orbitTask;
@@ -279,6 +284,7 @@ public class ProgFeature implements Feature {
         for (Player player : Bukkit.getOnlinePlayers()) releaseProgressionGlow(player);
         glowOwnership.clear();
         obsidianBreakStages.clear();
+        obsidianSecondBreaks.clear();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -1190,18 +1196,32 @@ public class ProgFeature implements Feature {
             }
         }
 
-        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-        public void onCreativeObsidianBreak(BlockBreakEvent e) {
-            if (e.getPlayer().getGameMode() != org.bukkit.GameMode.CREATIVE
-                    || e.getBlock().getType() != Material.OBSIDIAN) return;
-            String key = enchantedObsidianKey(e.getBlock().getLocation());
-            if (on("EnchantedObsidianBlock::" + key)) {
-                cleanupEnchantedObsidianBlock(e.getBlock().getLocation());
-            }
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onObsidianBreakResult(BlockBreakEvent e) {
+            boolean customDrop = obsidianSecondBreaks.remove(e);
+            if (e.isCancelled() || e.getBlock().getType() != Material.OBSIDIAN) return;
+            Location loc = e.getBlock().getLocation();
+            String key = enchantedObsidianKey(loc);
+            if (!on("EnchantedObsidianBlock::" + key)) return;
+            Object marker = Vars.get("EnchantedObsidianGlowEntity::" + key);
+            // If another listener restored vanilla drops, do not also issue ours.
+            Object template = customDrop && !e.isDropItems() ? Vars.getTemp("enchobi") : null;
+            ItemStack drop = template instanceof ItemStack item ? item.clone() : null;
+            // Vanilla removes the block after the event. Do not remove it ourselves:
+            // a later protection listener may still cancel the break.
+            later(1, () -> {
+                World world = loc.getWorld();
+                if (world == null || !world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)
+                        || !loc.getBlock().getType().isAir()
+                        || !on("EnchantedObsidianBlock::" + key)
+                        || !Objects.equals(marker, Vars.get("EnchantedObsidianGlowEntity::" + key))) return;
+                cleanupEnchantedObsidianBlock(loc);
+                if (drop != null) world.dropItemNaturally(loc, drop);
+            });
         }
 
         // ---- block break: two-stage EO break + wither-structure protection ----
-        @EventHandler(ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
         public void onBreak(BlockBreakEvent e) {
             Block block = e.getBlock();
             Player player = e.getPlayer();
@@ -1213,14 +1233,9 @@ public class ProgFeature implements Feature {
                         return; // Cleanup only after other listeners allow the break.
                     }
                     if (obsidianBreakStages.secondHit(player.getUniqueId(), key)) {
-                        cleanupEnchantedObsidianBlock(loc);
-                        e.setCancelled(true);
-                        block.setType(Material.AIR);
-                        Object enchobi = Vars.getTemp("enchobi");
-                        if (enchobi instanceof ItemStack item && loc.getWorld() != null) {
-                            loc.getWorld().dropItemNaturally(loc, item.clone());
-                        }
-                        refreshEnchantedObsidianGlow(player);
+                        e.setDropItems(false);
+                        e.setExpToDrop(0);
+                        obsidianSecondBreaks.add(e);
                         return;
                     }
                     e.setCancelled(true);

@@ -116,9 +116,15 @@ features remain active unless explicitly changed below.
   obsidian's two-hit break stage is now session-local, limited to one target per
   player and cleared on block cleanup/replacement, death, logout or shutdown;
   legacy persisted break-stage values are ignored. This is stricter than the
-  source's per-player/per-location persistent stages. Creative cleanup runs at
-  monitor priority only for uncancelled breaks. Live protection-plugin and
-  multiplayer break testing remain outstanding.
+  source's per-player/per-location persistent stages. On the second hit the
+  normal block-break event runs, vanilla drops are suppressed, and cleanup plus
+  the custom drop happen next tick only if the event was allowed, the chunk is
+  loaded, the block is air and the stored marker is unchanged. If another listener
+  restores vanilla drops before the monitor, the custom drop is skipped. This respects late
+  cancellation but is not crash-atomic: shutdown, chunk unload or replacement
+  before the delayed check can leave stale markers and no custom drop. Creative
+  breaks use the same delayed cleanup without a custom drop. Live protection-
+  plugin, item-drop cancellation and multiplayer testing remain outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent
