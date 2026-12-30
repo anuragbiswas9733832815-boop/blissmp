@@ -23,7 +23,7 @@ class ProgressionGlowOwnershipTest {
         assertEquals(DISABLE, state.update(player, TIER_TWO_GEM, false, true, false));
         assertEquals(NONE, state.release(player, true, false));
     }
-    @Test void eventOrPotionGlowIsNotClearedAndCanBeReasserted() {
+    @Test void eventGlowIsNotClearedAndCanBeReasserted() {
         var state = new ProgressionGlowOwnership();
         var player = UUID.randomUUID();
         assertEquals(ENABLE, state.update(player, OBSIDIAN, true, false, false));

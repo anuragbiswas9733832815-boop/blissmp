@@ -350,19 +350,22 @@ public class ProgFeature implements Feature {
         }
     }
 
-    private static boolean otherNeedsGlow(Player player) {
-        return Vars.isSet("eg::glow::end") || player.hasPotionEffect(PotionEffectType.GLOWING);
+    private static boolean otherNeedsGlow() {
+        // Potion effects have their own lifecycle; retaining the entity flag for
+        // a potion would leave it set after the potion expires. Energy Games,
+        // unlike a potion, also writes the entity flag directly.
+        return Vars.isSet("eg::glow::end");
     }
 
     private void updateProgressionGlow(Player player, ProgressionGlowOwnership.Reason reason, boolean active) {
         var change = glowOwnership.update(player.getUniqueId(), reason, active,
-                player.isGlowing(), otherNeedsGlow(player));
+                player.isGlowing(), otherNeedsGlow());
         if (change == ProgressionGlowOwnership.Change.ENABLE) player.setGlowing(true);
         else if (change == ProgressionGlowOwnership.Change.DISABLE) player.setGlowing(false);
     }
 
     private void releaseProgressionGlow(Player player) {
-        if (glowOwnership.release(player.getUniqueId(), player.isGlowing(), otherNeedsGlow(player))
+        if (glowOwnership.release(player.getUniqueId(), player.isGlowing(), otherNeedsGlow())
                 == ProgressionGlowOwnership.Change.DISABLE) player.setGlowing(false);
     }
 

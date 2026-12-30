@@ -107,8 +107,9 @@ features remain active unless explicitly changed below.
   Live HUD/plugin-interaction testing remains outstanding.
 - `Events & lore/prog.sk`: the existing global progression glow now tracks
   its obsidian and tier-two-gem reasons separately instead of clearing every
-  non-holder's glow each refresh. Pre-existing glow, active Energy Games glow
-  and Glowing potion effects are not deliberately cleared. Other plugins that
+  non-holder's glow each refresh. Pre-existing glow and active Energy Games
+  glow are not deliberately cleared. Potion effects are not removed; the owned
+  entity flag is cleared independently so it does not outlast a potion. Other plugins that
   set the same global flag after progression acquired it cannot be reliably
   distinguished; per-viewer updated glow is still unported. Live overlap,
   event, logout and plugin-compatibility testing remains outstanding.
