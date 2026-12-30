@@ -444,9 +444,11 @@ without resolving server-specific settings and prior branding changes.
   default `control_room_bliss_not_the_best.schem`: `/assessment controlroom
   build schem`. `/assessment controlroom schem <filename>` selects another file.
   The existing native/NBT `build` path remains unchanged. The updated Potion
-  Limit station includes Glowing in its selectable effects. Its cap settings are
-  stored but **not enforced** by the current Java port; the station-open and
-  save messages and broadcast now explicitly say so. See `docs/schematic-inventory.md` for
+  Limit station includes Glowing in its selectable effects. Potion and
+  enchantment station cap settings are stored but **not enforced** by the current
+  Java port; station-open and save messages, broadcasts and Control Room status
+  now explicitly say so. Other legacy progression enchantment restrictions are
+  separate and unchanged. See `docs/schematic-inventory.md` for
   reported filenames and unresolved mappings. Live testing is outstanding.
 
 ### Gem binding-vow core (partial)

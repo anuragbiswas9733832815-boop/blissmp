@@ -1135,9 +1135,9 @@ public final class HonoredControlRoom {
         Vars.set("ho::enchCap::" + key, enchEditLevel);
         enchEditing = null;
         hoKill("BlissEnchantEditor");
-        Text.send(p, "&7Enchantment limit saved.");
+        Text.send(p, ControlRoomLimitStatus.savedNotice(ControlRoomLimitStatus.Kind.ENCHANTMENT));
         String v = enchEditLevel == 0 ? "banned" : "max " + enchEditLevel;
-        broadcast("&e✦ &6Enchantment Limit set: &e" + pretty(key) + " &7→ &f" + v);
+        broadcast(ControlRoomLimitStatus.broadcast(ControlRoomLimitStatus.Kind.ENCHANTMENT, pretty(key), v));
     }
 
     // --- Potion station ---
@@ -1258,9 +1258,9 @@ public final class HonoredControlRoom {
         potionEditing = null;
         hoKill("BlissPotionEditor");
         // The Java port currently stores these values but has no enforcement listener.
-        Text.send(p, "&ePotion limit saved, but potion limits are not enforced yet.");
+        Text.send(p, ControlRoomLimitStatus.savedNotice(ControlRoomLimitStatus.Kind.POTION));
         String v = potionEditLevel == 0 ? "banned" : "max " + potionEditLevel;
-        broadcast("&e✦ &6Potion Limit configured (not enforced): &e" + pretty(key) + " &7→ &f" + v);
+        broadcast(ControlRoomLimitStatus.broadcast(ControlRoomLimitStatus.Kind.POTION, pretty(key), v));
     }
 
     // --- Armor & Kit station ---
@@ -3014,6 +3014,7 @@ public final class HonoredControlRoom {
                 for (String k : List.of("enchants", "potions", "armor", "abilities", "border")) {
                     spotStatus(k, labels.get(k), p);
                 }
+                Text.send(p, "&eEnchantment and potion station caps are stored only; they are not enforced.");
             }
         }
     }
@@ -3367,6 +3368,7 @@ public final class HonoredControlRoom {
                         if (enchOpen) {
                             enchCollapse();
                         } else {
+                            Text.send(p, ControlRoomLimitStatus.openNotice(ControlRoomLimitStatus.Kind.ENCHANTMENT));
                             enchExpand();
                         }
                     }
@@ -3395,7 +3397,7 @@ public final class HonoredControlRoom {
                         if (potionOpen) {
                             potionCollapse();
                         } else {
-                            Text.send(p, "&ePotion limits are stored only and are not enforced yet.");
+                            Text.send(p, ControlRoomLimitStatus.openNotice(ControlRoomLimitStatus.Kind.POTION));
                             potionExpand();
                         }
                     }
