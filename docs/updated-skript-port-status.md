@@ -438,8 +438,11 @@ without resolving server-specific settings and prior branding changes.
 - The Control Room has an explicit FAWE/WorldEdit build path using the updated
   default `control_room_bliss_not_the_best.schem`: `/assessment controlroom
   build schem`. `/assessment controlroom schem <filename>` selects another file.
-  The existing native/NBT `build` path remains unchanged. See
-  `docs/schematic-inventory.md` for reported filenames and unresolved mappings.
+  The existing native/NBT `build` path remains unchanged. The updated Potion
+  Limit station includes Glowing in its selectable effects. Its cap settings are
+  stored but **not enforced** by the current Java port; the station-open and
+  save messages and broadcast now explicitly say so. See `docs/schematic-inventory.md` for
+  reported filenames and unresolved mappings. Live testing is outstanding.
 
 ### Gem binding-vow core (partial)
 

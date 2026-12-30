@@ -108,12 +108,6 @@ public final class HonoredControlRoom {
             "lure", "luck_of_the_sea", "bane_of_arthropods",
             "fire_protection", "smite", "projectile_protection");
 
-    private static final Set<String> POTION_SKIP = Set.of(
-            "oozing", "hero_of_the_village", "absorption", "bad_omen",
-            "conduit_power", "jump_boost", "levitation", "luck", "glowing",
-            "unluck", "wither", "weakness", "water_breathing", "wind_charged",
-            "nausea", "raid_omen", "hunger", "infested");
-
     private static final int[] BORDER_STEPS = {3000, 5000, 10000, 15000};
     private static final List<String> ARMOR_PIECES = List.of(
             "HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS");
@@ -868,7 +862,7 @@ public final class HonoredControlRoom {
         List<String> out = new ArrayList<>();
         RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT).forEach(eff -> {
             String k = eff.getKey().getKey();
-            if (!POTION_SKIP.contains(k)) {
+            if (HonoredPotionRules.listed(k)) {
                 out.add(k);
             }
         });
@@ -1263,9 +1257,10 @@ public final class HonoredControlRoom {
         Vars.set("ho::potionCap::" + key, potionEditLevel);
         potionEditing = null;
         hoKill("BlissPotionEditor");
-        Text.send(p, "&7Potion limit saved.");
+        // The Java port currently stores these values but has no enforcement listener.
+        Text.send(p, "&ePotion limit saved, but potion limits are not enforced yet.");
         String v = potionEditLevel == 0 ? "banned" : "max " + potionEditLevel;
-        broadcast("&e✦ &6Potion Limit set: &e" + pretty(key) + " &7→ &f" + v);
+        broadcast("&e✦ &6Potion Limit configured (not enforced): &e" + pretty(key) + " &7→ &f" + v);
     }
 
     // --- Armor & Kit station ---
@@ -3400,6 +3395,7 @@ public final class HonoredControlRoom {
                         if (potionOpen) {
                             potionCollapse();
                         } else {
+                            Text.send(p, "&ePotion limits are stored only and are not enforced yet.");
                             potionExpand();
                         }
                     }
