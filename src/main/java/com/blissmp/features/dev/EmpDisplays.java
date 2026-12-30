@@ -19,7 +19,10 @@ import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -30,6 +33,7 @@ final class EmpDisplays {
     private final Plugin plugin;
     private final NamespacedKey ringSizeKey;
     private final EmpRings rings;
+    private BukkitTask startupScan;
     private final Map<UUID, BukkitTask> tasks = new HashMap<>();
     private final Map<UUID, ItemDisplay> clearing = new HashMap<>();
     private final Map<UUID, ItemDisplay> popping = new HashMap<>();
@@ -38,6 +42,33 @@ final class EmpDisplays {
         this.plugin = plugin;
         this.ringSizeKey = new NamespacedKey(plugin, "emp_ring_size");
         this.rings = new EmpRings(plugin);
+    }
+
+    /** Scan only a bounded snapshot of already loaded chunks, spreading work over ticks. */
+    void restoreLoadedOrbs() {
+        if (startupScan != null) startupScan.cancel();
+        List<org.bukkit.Chunk> chunks = new ArrayList<>();
+        for (World world : Bukkit.getWorlds()) {
+            for (org.bukkit.Chunk chunk : world.getLoadedChunks()) {
+                if (chunks.size() == EmpDisplayRules.MAX_STARTUP_CHUNKS) break;
+                chunks.add(chunk);
+            }
+            if (chunks.size() == EmpDisplayRules.MAX_STARTUP_CHUNKS) break;
+        }
+        if (chunks.isEmpty()) return;
+        int[] cursor = {0};
+        startupScan = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            int end = EmpDisplayRules.startupBatchEnd(cursor[0], chunks.size());
+            while (cursor[0] < end) {
+                org.bukkit.Chunk chunk = chunks.get(cursor[0]++);
+                // Do not load chunks or force their entity data into memory.
+                if (chunk.isLoaded() && chunk.isEntitiesLoaded()) entitiesLoaded(Arrays.asList(chunk.getEntities()));
+            }
+            if (cursor[0] >= chunks.size()) {
+                startupScan.cancel();
+                startupScan = null;
+            }
+        }, 1L, 1L);
     }
 
     boolean place(Player player, double size) {
@@ -146,6 +177,10 @@ final class EmpDisplays {
     }
 
     void disable() {
+        if (startupScan != null) {
+            startupScan.cancel();
+            startupScan = null;
+        }
         rings.clear();
         for (UUID id : Set.copyOf(tasks.keySet())) cancel(id);
         for (ItemDisplay display : clearing.values()) if (display.isValid()) display.remove();

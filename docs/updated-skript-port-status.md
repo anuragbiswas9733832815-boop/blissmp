@@ -76,9 +76,12 @@ features remain active unless explicitly changed below.
   disable removes them. A newly placed orb stores its size and rebuilds its ring
   when its entity loads, subject to the four-ring limit. Neighboring chunk unloads
   remove only their own tiles; loading them queues sampled columns and boundary
-  neighbors for rebuilding. Existing older orbs without the size marker, orbs
-  already loaded when the feature is enabled, and orbs skipped at the ring limit
-  are not automatically restored until a later eligible entity load. Player block place and break
+  neighbors for rebuilding. On feature enable, a snapshot of up to 4096 already
+  loaded chunks is checked four chunks per tick without loading entity data;
+  marked orbs found there can also rebuild, subject to the same ring cap. Older
+  orbs without a size marker, chunks beyond the startup scan cap, and orbs skipped
+  at the ring limit are not automatically restored until a later eligible entity
+  load (older orbs must be replaced). Player block place and break
   events queue next-tick updates for sampled columns and their horizontal
   neighbors, coalesced and limited to the same eight-column-per-tick budget.
   Other terrain changes are not detected, and unloaded neighboring chunks are

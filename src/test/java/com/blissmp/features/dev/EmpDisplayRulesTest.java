@@ -14,4 +14,10 @@ class EmpDisplayRulesTest {
         assertTrue(EmpDisplayRules.inClearRadius(120 * 120));
         assertFalse(EmpDisplayRules.inClearRadius(120 * 120 + 1));
     }
+    @Test void startupScanUsesSmallBoundedBatches() {
+        assertEquals(4, EmpDisplayRules.startupBatchEnd(0, 10));
+        assertEquals(8, EmpDisplayRules.startupBatchEnd(4, 10));
+        assertEquals(10, EmpDisplayRules.startupBatchEnd(8, 10));
+        assertTrue(EmpDisplayRules.MAX_STARTUP_CHUNKS <= 4096);
+    }
 }

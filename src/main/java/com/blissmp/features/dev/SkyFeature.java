@@ -65,6 +65,7 @@ public final class SkyFeature implements Feature {
         plugin.getCommands().register(new EmpCommand(), "emp");
         listener = new SkyListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        emps.restoreLoadedOrbs();
         follower = Bukkit.getScheduler().runTaskTimer(plugin, this::followSkies, 5L, 5L);
     }
 
