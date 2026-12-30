@@ -24,16 +24,36 @@ import java.util.UUID;
 final class EmpRings {
     private final Plugin plugin;
     private final Map<UUID, Ring> rings = new HashMap<>();
+    private final EmpRingWaitlist waiting = new EmpRingWaitlist();
+    private final BukkitTask retryTask;
 
-    EmpRings(Plugin plugin) { this.plugin = plugin; }
+    EmpRings(Plugin plugin) {
+        this.plugin = plugin;
+        retryTask = Bukkit.getScheduler().runTaskTimer(plugin, this::retryWaiting, 20L, 20L);
+    }
 
     boolean start(ItemDisplay orb, double size) {
         if (rings.containsKey(orb.getUniqueId())) return true;
-        if (rings.size() >= EmpRingRules.MAX_RINGS || !EmpDisplayRules.validSize(size)) return false;
+        if (!EmpDisplayRules.validSize(size)) return false;
+        if (rings.size() >= EmpRingRules.MAX_RINGS) {
+            waiting.offer(orb.getUniqueId(), size);
+            return false;
+        }
+        waiting.remove(orb.getUniqueId());
         Ring ring = new Ring(orb, size);
         rings.put(orb.getUniqueId(), ring);
         ring.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(ring), 1L, 1L);
         return true;
+    }
+
+    private void retryWaiting() {
+        for (int i = 0; i < EmpRingWaitlist.CHECKS_PER_TICK && rings.size() < EmpRingRules.MAX_RINGS; i++) {
+            EmpRingWaitlist.Candidate candidate = waiting.poll();
+            if (candidate == null) return;
+            org.bukkit.entity.Entity entity = Bukkit.getEntity(candidate.id());
+            if (entity instanceof ItemDisplay orb && orb.isValid()
+                    && orb.getScoreboardTags().contains("bliss_emp")) start(orb, candidate.size());
+        }
     }
 
     private void tick(Ring ring) {
@@ -102,6 +122,7 @@ final class EmpRings {
     }
 
     void remove(UUID orb) {
+        waiting.remove(orb);
         Ring ring = rings.remove(orb);
         if (ring == null) return;
         if (ring.task != null) ring.task.cancel();
@@ -157,6 +178,8 @@ final class EmpRings {
     }
 
     void clear() {
+        retryTask.cancel();
+        waiting.clear();
         for (UUID id : Set.copyOf(rings.keySet())) remove(id);
     }
 

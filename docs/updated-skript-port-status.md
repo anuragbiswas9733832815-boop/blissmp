@@ -79,9 +79,12 @@ features remain active unless explicitly changed below.
   neighbors for rebuilding. On feature enable, a snapshot of up to 4096 already
   loaded chunks is checked four chunks per tick without loading entity data;
   marked orbs found there can also rebuild, subject to the same ring cap. Older
-  orbs without a size marker, chunks beyond the startup scan cap, and orbs skipped
-  at the ring limit are not automatically restored until a later eligible entity
-  load (older orbs must be replaced). Player block place and break
+  orbs without a size marker and chunks beyond the startup scan cap are not
+  automatically restored until a later eligible entity load (older orbs must be
+  replaced). Orbs skipped at the ring limit join a bounded FIFO waitlist of 128
+  IDs; when slots open, up to eight candidates are checked each second, without
+  loading entities. Missing or unloaded candidates are discarded and can rejoin
+  on a later entity load; overflow waits for a later load as well. Player block place and break
   events queue next-tick updates for sampled columns and their horizontal
   neighbors, coalesced and limited to the same eight-column-per-tick budget.
   Other terrain changes are not detected, and unloaded neighboring chunks are

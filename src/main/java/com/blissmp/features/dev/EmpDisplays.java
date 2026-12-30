@@ -101,7 +101,7 @@ final class EmpDisplays {
             entity.setTransformation(transform((float) size, true));
         });
         if (!rings.start(display, size)) {
-            player.sendMessage("EMP ring limit reached; the orb was placed without a ring.");
+            player.sendMessage("EMP ring limit reached; the orb was placed without a ring for now.");
         }
         UUID id = display.getUniqueId();
         popping.put(id, display);
