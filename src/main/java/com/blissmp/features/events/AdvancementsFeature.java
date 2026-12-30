@@ -21,6 +21,8 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
@@ -38,6 +40,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -157,6 +160,8 @@ public final class AdvancementsFeature implements Feature {
 
     private BlissMP plugin;
     private Listener listener;
+    private final AdvancementJoinSessions joinSessions = new AdvancementJoinSessions();
+    private final Map<UUID, BukkitTask> joinTasks = new HashMap<>();
 
     @Override
     public String name() {
@@ -188,6 +193,9 @@ public final class AdvancementsFeature implements Feature {
 
     @Override
     public void disable() {
+        for (BukkitTask task : joinTasks.values()) task.cancel();
+        joinTasks.clear();
+        joinSessions.clear();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -601,15 +609,19 @@ public final class AdvancementsFeature implements Feature {
             return;
         }
         if (Uaa.tabReady) {
-            // Delay slightly so UltimateAdvancementAPI finishes loading player data on join
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!p.isOnline() || !Uaa.tabReady) {
-                    return;
-                }
+            // Updated script waits two seconds; replace any previous login's pending sync.
+            UUID id = p.getUniqueId();
+            cancelJoinSync(id);
+            Object token = joinSessions.begin(id);
+            BukkitTask task = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!joinSessions.finish(id, token)) return;
+                joinTasks.remove(id);
+                if (!p.isOnline() || Bukkit.getPlayer(id) != p || !Uaa.tabReady) return;
                 Uaa.showTabToPlayer(p);
                 Uaa.grantRoot(p);
                 addProgress(p, "bliss/my_root", 1);
-            }, 20L);
+            }, 40L);
+            joinTasks.put(id, task);
             return;
         }
         // Native Paper mode: grant root immediately so the Bliss Smp tab is visible in L
@@ -623,6 +635,12 @@ public final class AdvancementsFeature implements Feature {
                 syncNativeAdvancement(p, def, stored);
             }
         }
+    }
+
+    private void cancelJoinSync(UUID id) {
+        joinSessions.remove(id);
+        BukkitTask task = joinTasks.remove(id);
+        if (task != null) task.cancel();
     }
 
     // ------------------------------------------------------------------
@@ -717,6 +735,11 @@ public final class AdvancementsFeature implements Feature {
         @EventHandler
         public void onJoin(PlayerJoinEvent event) {
             initializePlayer(event.getPlayer());
+        }
+
+        @EventHandler
+        public void onQuit(PlayerQuitEvent event) {
+            cancelJoinSync(event.getPlayer().getUniqueId());
         }
 
         @EventHandler(priority = EventPriority.HIGHEST)

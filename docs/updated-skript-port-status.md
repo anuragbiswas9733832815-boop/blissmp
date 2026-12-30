@@ -77,8 +77,12 @@ features remain active unless explicitly changed below.
   gem recognized by `getGem` in the offhand, as in the updated source, rather
   than an active Gold fragment. It respects already-denied item/block interactions and only grants progress
   if the teleport succeeds within 0.5 block of the intended destination. This
-  protection-aware progress check is stricter than the source; live teleport,
-  protection-plugin and advancement-backend testing is outstanding.
+  protection-aware progress check is stricter than the source. When using the
+  optional UltimateAdvancementAPI backend, the join root/tab sync now waits the
+  updated two seconds; pending syncs are replaced or cancelled on reconnect,
+  logout and feature shutdown. The native Paper backend still syncs immediately,
+  and UAA's own player-loading hook may grant or show the tab earlier. Live
+  teleport, protection-plugin and advancement-backend testing is outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join.
