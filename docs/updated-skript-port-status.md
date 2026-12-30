@@ -637,6 +637,11 @@ without resolving server-specific settings and prior branding changes.
   interruption aborts without escrow or item recovery. The drop trigger cancels
   the physical drop and starts only after the item returns to its slot. A temporary
   display follows the source's arrival, hover, transformation and return timings.
+  The Awakening ritual also shows up to eight temporary orbiting gem displays
+  from loaded shrine item displays during ticks 130–311, with colored dust
+  fallback, selected timed sounds and bounded milestone bursts. Displays are
+  nonpersistent and removed on completion or interruption; this remains a
+  simplified cinematic, not full source parity, and needs live-server testing.
   Shrine beams now use the source's gem order, staggered timings and colors,
   with bounded-density particles and simplified end swirls;
   it is removed on interruption or if its destination chunk is unloaded. Full source ritual visuals and reward-command override remain unimplemented.

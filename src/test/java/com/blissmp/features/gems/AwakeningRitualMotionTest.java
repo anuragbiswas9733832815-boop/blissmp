@@ -29,6 +29,14 @@ class AwakeningRitualMotionTest {
             assertTrue(AwakeningRitualMotion.crosses(end - 1, end + 1, end));
         }
     }
+    @Test void orbitDisplaysExistOnlyDuringTheSourceWindow() {
+        assertFalse(AwakeningRitualMotion.orbitActive(129));
+        assertTrue(AwakeningRitualMotion.orbitActive(130));
+        assertTrue(AwakeningRitualMotion.orbitActive(311));
+        assertFalse(AwakeningRitualMotion.orbitActive(312));
+        assertTrue(AwakeningRitualMotion.crosses(454, 456, 455));
+        assertFalse(AwakeningRitualMotion.crosses(456, 458, 455));
+    }
     @Test void orbitUsesTiltedRotatingSourceGeometry() {
         var first = AwakeningRitualMotion.orbit(0, 0);
         assertEquals(1.7, first.x(), 1e-9);

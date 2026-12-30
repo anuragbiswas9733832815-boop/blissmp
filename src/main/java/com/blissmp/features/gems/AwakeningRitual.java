@@ -53,6 +53,8 @@ final class AwakeningRitual implements Listener {
     private Location center;
     private List<Location> shrines;
     private ItemDisplay ritualDisplay;
+    private final ItemDisplay[] orbitDisplays = new ItemDisplay[8];
+    private final ItemStack[] orbitIcons = new ItemStack[8];
     private Location displayOrigin;
 
     AwakeningRitual(BlissMP plugin) { this.plugin = plugin; }
@@ -139,7 +141,7 @@ final class AwakeningRitual implements Listener {
         return new Location(w, .5, arrival != null && w.equals(arrival.getWorld()) ? arrival.getY() + 7 : 70, .5);
     }
 
-    private record ShrinePoint(Location location, String source) { }
+    private record ShrinePoint(Location location, String source, ItemStack icon) { }
 
     private static List<ShrinePoint> shrinePoints(World world, Location center) {
         List<Object> raw = Vars.getList("bcfg::awakening::spots::*");
@@ -147,7 +149,7 @@ final class AwakeningRitual implements Listener {
         // Explicit overrides and our managed pedestal positions take priority.
         for (String gem : AwakeningRitualMotion.GEMS) {
             Location point = Vars.getLocation("bcfg::awakening::shrine::" + gem);
-            if (point != null && world.equals(point.getWorld())) found.put(gem, new ShrinePoint(point.clone(), "manual"));
+            if (point != null && world.equals(point.getWorld())) found.put(gem, new ShrinePoint(point.clone(), "manual", null));
             if (found.containsKey(gem) || raw == null) continue;
             for (int j = 0; j < raw.size(); j++) {
                 AwakeningShrineRules.Spot spot = AwakeningShrineRules.parse(String.valueOf(raw.get(j)));
@@ -156,7 +158,7 @@ final class AwakeningRitual implements Listener {
                 if (!Vars.getBool("awakening.shrineowned::" + name, false)) continue;
                 Location placed = Vars.getLocation("gemshrine.loc::" + name);
                 if (placed != null && world.equals(placed.getWorld())) {
-                    found.put(gem, new ShrinePoint(placed.clone().add(0, 3, 0), "managed"));
+                    found.put(gem, new ShrinePoint(placed.clone().add(0, 3, 0), "managed", null));
                     break;
                 }
             }
@@ -169,14 +171,19 @@ final class AwakeningRitual implements Listener {
             if (!(entity instanceof ItemDisplay display) || entity.getScoreboardTags().contains("bliss_awr")) continue;
             String gem = Bliss.getGem(display.getItemStack());
             if (AwakeningShrineRules.displayGem(gem)) {
-                found.putIfAbsent(gem, new ShrinePoint(entity.getLocation(), "gem display"));
+                ShrinePoint existing = found.get(gem);
+                if (existing == null) {
+                    found.put(gem, new ShrinePoint(entity.getLocation(), "gem display", display.getItemStack().clone()));
+                } else if (existing.icon() == null) {
+                    found.put(gem, new ShrinePoint(existing.location(), existing.source(), display.getItemStack().clone()));
+                }
             }
         }
         for (Entity entity : nearby) {
             if (entity.getScoreboardTags().contains("bliss_awr")) continue;
             for (String gem : AwakeningRitualMotion.GEMS) {
                 if (!found.containsKey(gem) && AwakeningShrineRules.taggedShrine(entity.getScoreboardTags(), gem)) {
-                    found.put(gem, new ShrinePoint(entity.getLocation(), "tagged display"));
+                    found.put(gem, new ShrinePoint(entity.getLocation(), "tagged display", null));
                 }
             }
         }
@@ -186,7 +193,7 @@ final class AwakeningRitual implements Listener {
             ShrinePoint point = found.get(gem);
             if (point == null) {
                 double a = Math.toRadians(i * 45 + 22.5);
-                point = new ShrinePoint(center.clone().add(15 * Math.cos(a), -2, 15 * Math.sin(a)), "fallback");
+                point = new ShrinePoint(center.clone().add(15 * Math.cos(a), -2, 15 * Math.sin(a)), "fallback", null);
             }
             result.add(point);
         }
@@ -203,7 +210,12 @@ final class AwakeningRitual implements Listener {
         if (!validInput(held) || (expected != null && !held.equals(expected))) {
             Text.send(p, "&cHold one dormant Gold Gem with all eight fragments harvested."); return;
         }
-        List<Location> points = shrinePoints(w, c).stream().map(ShrinePoint::location).toList();
+        List<ShrinePoint> resolved = shrinePoints(w, c);
+        List<Location> points = resolved.stream().map(ShrinePoint::location).toList();
+        for (int i = 0; i < orbitIcons.length; i++) {
+            ItemStack icon = resolved.get(i).icon();
+            orbitIcons[i] = icon == null ? null : icon.clone();
+        }
         owner = p.getUniqueId(); slot = itemSlot; input = held.clone(); center = c; shrines = points; elapsed = 0;
         displayOrigin = from.clone();
         try {
@@ -219,6 +231,9 @@ final class AwakeningRitual implements Listener {
         } catch (RuntimeException ex) {
             plugin.getLogger().warning("Awakening ritual display unavailable: " + ex.getMessage());
         }
+        ritualSound("block.beacon.activate", 2f, .7f);
+        ritualSound("froggers:ritual.riser_start", 1.6f, 1f);
+        ritualSound("block.amethyst_block.resonate", 2f, .6f);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 2L);
         Text.send(p, "&6Awakening started. Keep the gem in its slot and stay within 45 blocks.");
     }
@@ -231,9 +246,11 @@ final class AwakeningRitual implements Listener {
         elapsed += 2;
         World world = center.getWorld();
         updateDisplay(p);
+        if (elapsed >= 312) clearOrbitDisplays();
         if (world.isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) {
             if (elapsed % 4 == 0) world.spawnParticle(Particle.END_ROD, center, 4, .4, .4, .4, .01);
             drawShrineSequence(world);
+            drawOrbitAndMilestones(world);
         }
         if (elapsed < DURATION) return;
         // One slot mutation is the commit point: interruption before it leaves the input intact.
@@ -242,6 +259,68 @@ final class AwakeningRitual implements Listener {
         Text.send(p, "&6Your Gold Gem has awakened!");
         p.playSound(p.getLocation(), "entity.player.levelup", 1f, 1f);
         stop(false);
+    }
+
+    private void drawOrbitAndMilestones(World world) {
+        if (AwakeningRitualMotion.orbitActive(elapsed)) {
+            boolean spawnIcons = AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 130);
+            for (int i = 0; i < orbitIcons.length; i++) {
+                AwakeningRitualMotion.Point offset = AwakeningRitualMotion.orbit(elapsed, i);
+                Location point = center.clone().add(offset.x(), offset.y(), offset.z());
+                if (!world.isChunkLoaded(point.getBlockX() >> 4, point.getBlockZ() >> 4)) {
+                    if (orbitDisplays[i] != null) { orbitDisplays[i].remove(); orbitDisplays[i] = null; }
+                    continue;
+                }
+                if (spawnIcons && orbitIcons[i] != null) {
+                    try {
+                        ItemStack icon = orbitIcons[i];
+                        orbitDisplays[i] = world.spawn(point, ItemDisplay.class, display -> {
+                            display.setItemStack(icon);
+                            display.setBillboard(Display.Billboard.CENTER);
+                            display.setBrightness(new Display.Brightness(15, 15));
+                            display.setTeleportDuration(1);
+                            display.setPersistent(false);
+                            display.addScoreboardTag("bliss_awr");
+                            setDisplayScale(display, .32);
+                        });
+                    } catch (RuntimeException ex) {
+                        plugin.getLogger().warning("Awakening orbit display unavailable: " + ex.getMessage());
+                    }
+                }
+                ItemDisplay display = orbitDisplays[i];
+                if (display != null && display.isValid()) {
+                    if (!display.teleport(point)) { display.remove(); orbitDisplays[i] = null; }
+                } else {
+                    orbitDisplays[i] = null;
+                    Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(AwakeningRitualMotion.color(i)), 1.1f);
+                    world.spawnParticle(Particle.DUST, point, 3, .05, .05, .05, 0, dust, true);
+                }
+            }
+        }
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 130)) {
+            ritualSound("block.amethyst_cluster.place", 1.6f, 1.2f);
+            ritualSound("block.beacon.power_select", 1.2f, 1.5f);
+        }
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 196))
+            ritualSound("froggers:ritual.impact_resonance", 2f, 1f);
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 300))
+            ritualSound("froggers:ritual.explosion_2", 2f, 1f);
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 312)
+                || AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 480)) {
+            world.spawnParticle(Particle.DUST, center, 100, 1.4, 1.4, 1.4, 0,
+                    new Particle.DustOptions(Color.fromRGB(255, 235, 190), 1.8f), true);
+            ritualSound("froggers:ritual.gem.gem_explosion", 2f, 1f);
+        }
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 394))
+            ritualSound("froggers:ritual.explosion.peak", 2f, 1f);
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 455))
+            ritualSound("froggers:ritual.heavy_implosion", 2f, 1f);
+    }
+
+    private void clearOrbitDisplays() {
+        for (int i = 0; i < orbitDisplays.length; i++) {
+            if (orbitDisplays[i] != null) { orbitDisplays[i].remove(); orbitDisplays[i] = null; }
+        }
     }
 
     private void drawShrineSequence(World world) {
@@ -364,6 +443,8 @@ final class AwakeningRitual implements Listener {
     private void stop(boolean notify) {
         if (task != null) { task.cancel(); task = null; }
         if (ritualDisplay != null) { ritualDisplay.remove(); ritualDisplay = null; }
+        clearOrbitDisplays();
+        java.util.Arrays.fill(orbitIcons, null);
         displayOrigin = null;
         if (notify && owner != null) {
             Player p = Bukkit.getPlayer(owner);

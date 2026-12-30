@@ -17,6 +17,7 @@ final class AwakeningRitualMotion {
     }
     static double beamProgress(int tick, int index) { return Math.max(0, Math.min(1, (tick - beamStart(index)) / 10.0)); }
     static boolean swirlActive(int tick, int index) { return tick >= beamEnd(index) && tick <= beamEnd(index) + 18 && tick <= 300; }
+    static boolean orbitActive(int tick) { return tick >= 130 && tick < 312; }
     static boolean crosses(int previous, int current, int eventTick) { return previous < eventTick && current >= eventTick; }
 
     static Point orbit(int tick, int index) {
