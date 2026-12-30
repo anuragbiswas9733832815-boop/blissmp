@@ -13,13 +13,14 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Sparse nonpersistent top-surface rings; never loads chunks or edits blocks. */
+/** Sparse nonpersistent terrain rings; never loads chunks or edits blocks. */
 final class EmpRings {
     private final Plugin plugin;
     private final Map<UUID, Ring> rings = new HashMap<>();
@@ -49,8 +50,8 @@ final class EmpRings {
     }
 
     private void replaceColumn(Ring ring, EmpRingRules.Offset offset) {
-        ItemDisplay previous = ring.tiles.remove(offset);
-        if (previous != null && previous.isValid()) previous.remove();
+        List<ItemDisplay> previous = ring.tiles.remove(offset);
+        if (previous != null) for (ItemDisplay tile : previous) if (tile.isValid()) tile.remove();
         spawnColumn(ring, offset);
     }
 
@@ -70,21 +71,41 @@ final class EmpRings {
         data.setColors(List.of(Color.fromRGB(EmpRingRules.color(offset.x(), offset.z(), ring.size))));
         meta.setCustomModelDataComponent(data);
         model.setItemMeta(meta);
-        ItemDisplay tile = world.spawn(new Location(world, x + .5, y + .5, z + .5), ItemDisplay.class, entity -> {
-            entity.addScoreboardTag("bliss_emp_ring");
-            entity.setItemStack(model);
-            entity.setBrightness(new Display.Brightness(15, 15));
-            entity.setViewRange(4f);
-            entity.setPersistent(false);
-        });
-        ring.tiles.put(offset, tile);
+        List<ItemDisplay> tiles = new ArrayList<>();
+        // The top is always shown. A few exposed solid blocks beneath it get
+        // shells as well, bounded below the source's six per column.
+        do {
+            ItemDisplay tile = world.spawn(new Location(world, x + .5, y + .5, z + .5), ItemDisplay.class, entity -> {
+                entity.addScoreboardTag("bliss_emp_ring");
+                entity.setItemStack(model);
+                entity.setBrightness(new Display.Brightness(15, 15));
+                entity.setViewRange(4f);
+                entity.setPersistent(false);
+            });
+            tiles.add(tile);
+            y--;
+        } while (y >= bottom && EmpRingRules.continueCliff(
+                world.getBlockAt(x, y, z).getType().isSolid(), exposed(world, x, y, z), tiles.size()));
+        ring.tiles.put(offset, tiles);
+    }
+
+    private static boolean exposed(World world, int x, int y, int z) {
+        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] direction : directions) {
+            int nx = x + direction[0], nz = z + direction[1];
+            // Unknown unloaded neighbors are treated as solid, never loaded.
+            if (world.isChunkLoaded(nx >> 4, nz >> 4)
+                    && !world.getBlockAt(nx, y, nz).getType().isSolid()) return true;
+        }
+        return false;
     }
 
     void remove(UUID orb) {
         Ring ring = rings.remove(orb);
         if (ring == null) return;
         if (ring.task != null) ring.task.cancel();
-        for (ItemDisplay tile : ring.tiles.values()) if (tile.isValid()) tile.remove();
+        for (List<ItemDisplay> column : ring.tiles.values())
+            for (ItemDisplay tile : column) if (tile.isValid()) tile.remove();
     }
 
     void blockChanged(Location location) {
@@ -94,12 +115,16 @@ final class EmpRings {
             EmpRingRules.Offset offset = new EmpRingRules.Offset(
                     location.getBlockX() - ring.center.getBlockX(), location.getBlockZ() - ring.center.getBlockZ());
             ring.updates.mark(offset, now);
+            ring.updates.mark(new EmpRingRules.Offset(offset.x() + 1, offset.z()), now);
+            ring.updates.mark(new EmpRingRules.Offset(offset.x() - 1, offset.z()), now);
+            ring.updates.mark(new EmpRingRules.Offset(offset.x(), offset.z() + 1), now);
+            ring.updates.mark(new EmpRingRules.Offset(offset.x(), offset.z() - 1), now);
         }
     }
 
     void chunkUnloading(org.bukkit.Chunk chunk) {
         for (Ring ring : List.copyOf(rings.values())) {
-            if (inChunk(ring.center, chunk) || ring.tiles.values().stream().anyMatch(tile -> inChunk(tile.getLocation(), chunk))) {
+            if (inChunk(ring.center, chunk) || ring.tiles.values().stream().flatMap(List::stream).anyMatch(tile -> inChunk(tile.getLocation(), chunk))) {
                 remove(ring.orb.getUniqueId());
             }
         }
@@ -119,7 +144,7 @@ final class EmpRings {
         final Location center;
         final double size;
         final List<EmpRingRules.Offset> columns;
-        final Map<EmpRingRules.Offset, ItemDisplay> tiles = new HashMap<>();
+        final Map<EmpRingRules.Offset, List<ItemDisplay>> tiles = new HashMap<>();
         final EmpRingUpdates updates;
         int cursor;
         BukkitTask task;

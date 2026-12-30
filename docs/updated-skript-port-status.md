@@ -67,14 +67,17 @@ features remain active unless explicitly changed below.
   `/emp clear` removes only loaded tagged orbs within 120 blocks in the same
   world; delayed work is scoped to each display. Unlike the source, placement
   fails if no solid ground is found within 30 blocks rather than floating, and
-  does not load chunks. A sparse terrain-following top-surface ring uses the
+  does not load chunks. A sparse terrain-following ring uses the
   updated model, color encoding and reach, but is limited to four concurrent
-  rings of at most 192 tiles each, built eight columns per tick in loaded chunks.
+  rings of at most 192 sampled columns each, built eight columns per tick in loaded chunks.
+  Each sampled column has at most three shells (one top and two exposed cliff
+  sides), rather than the source's six; this caps each ring at 576 displays.
   Rings are nonpersistent and removed on clear, orb removal, chunk unload or
   feature disable; they do not rebuild on reload. Player block place and break
-  events queue next-tick updates for sampled columns, coalesced and limited to the
-  same eight-column-per-tick budget. Other terrain changes are not detected, and
-  cliff-side shells are omitted. Larger rings are sampled and can appear sparse. The orb
+  events queue next-tick updates for sampled columns and their horizontal
+  neighbors, coalesced and limited to the same eight-column-per-tick budget.
+  Other terrain changes are not detected, and unloaded neighboring chunks are
+  treated as solid for exposure checks. Larger rings are sampled and can appear sparse. The orb
   and ring models need the source resource pack; live visual, performance and
   chunk-lifecycle testing are outstanding.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.

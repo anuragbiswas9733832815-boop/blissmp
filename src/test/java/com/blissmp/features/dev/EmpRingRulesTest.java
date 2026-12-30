@@ -25,4 +25,11 @@ class EmpRingRulesTest {
         }
         assertTrue(EmpRingRules.columns(Double.NaN).isEmpty());
     }
+    @Test void cliffShellsRequireExposedSolidAndRespectBound() {
+        assertTrue(EmpRingRules.continueCliff(true, true, 1));
+        assertTrue(EmpRingRules.continueCliff(true, true, 2));
+        assertFalse(EmpRingRules.continueCliff(true, true, 3));
+        assertFalse(EmpRingRules.continueCliff(false, true, 1));
+        assertFalse(EmpRingRules.continueCliff(true, false, 1));
+    }
 }

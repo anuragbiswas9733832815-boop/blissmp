@@ -9,9 +9,13 @@ final class EmpRingRules {
     static final int MAX_COLUMNS = 192;
     static final int MAX_RINGS = 4;
     static final int COLUMNS_PER_TICK = 8;
+    static final int MAX_SHELLS_PER_COLUMN = 3;
     record Offset(int x, int z) { }
     private EmpRingRules() { }
 
+    static boolean continueCliff(boolean solid, boolean exposed, int shellsAlreadyPlaced) {
+        return solid && exposed && shellsAlreadyPlaced < MAX_SHELLS_PER_COLUMN;
+    }
     static double reach(double size) {
         double radius = 1.29 * size;
         return Math.min(radius * 3.5 + 1, radius + 16);
