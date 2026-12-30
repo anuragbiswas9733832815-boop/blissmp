@@ -56,7 +56,6 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -113,7 +112,7 @@ public final class GoldGemFeature implements Feature {
 
     @Override
     public void enable(BlissMP plugin) {
-        listener = new GoldListener();
+        listener = new GoldListener(plugin);
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         menus = new GoldGemMenus(plugin);
         menus.register();
@@ -159,14 +158,19 @@ public final class GoldGemFeature implements Feature {
         com.blissmp.features.dev.MenuFeature.goldGuiHook = GoldGemFeature::openGoldGemGUI;
     }
 
-    private static final Set<Inventory> OPEN_GOLD_GUIS =
-            Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Map<Inventory, GoldStageView> OPEN_GOLD_GUIS = new WeakHashMap<>();
+
+    private static final class GoldStageView {
+        final int page;
+        final GoldMenuActionGate gate = new GoldMenuActionGate();
+        GoldStageView(int page) { this.page = page; }
+    }
 
     @Override
     public void disable() {
         com.blissmp.features.dev.MenuFeature.goldGuiHook = null;
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (OPEN_GOLD_GUIS.contains(player.getOpenInventory().getTopInventory())) player.closeInventory();
+            if (OPEN_GOLD_GUIS.containsKey(player.getOpenInventory().getTopInventory())) player.closeInventory();
         }
         OPEN_GOLD_GUIS.clear();
         if (menus != null) {
@@ -1189,7 +1193,6 @@ public final class GoldGemFeature implements Feature {
         if (page > totalPages) {
             page = totalPages;
         }
-        final int pageFinal = page;
         Inventory gui = Bukkit.createInventory(null, 54, Text.mm(
                 "<##F6C500>&lGold Gem &7Stages &8(" + page + "/"
                         + totalPages + ")"));
@@ -1230,8 +1233,7 @@ public final class GoldGemFeature implements Feature {
             gui.setItem(53, named(new ItemStack(Material.ARROW),
                     "&a&lNext Page →"));
         }
-        Vars.setTemp("-GoldGemGUIPage::" + p.getUniqueId(), pageFinal);
-        OPEN_GOLD_GUIS.add(gui);
+        OPEN_GOLD_GUIS.put(gui, new GoldStageView(page));
         p.openInventory(gui);
     }
 
@@ -1870,6 +1872,8 @@ public final class GoldGemFeature implements Feature {
     // ------------------------------------------------------------------
 
     private final class GoldListener implements Listener {
+        private final BlissMP plugin;
+        private GoldListener(BlissMP plugin) { this.plugin = plugin; }
 
         /** Lethal hit → harvest (Copy or Remove mode per config) the victim's unharvested gem. */
         @EventHandler(ignoreCancelled = true)
@@ -2315,72 +2319,59 @@ public final class GoldGemFeature implements Feature {
             event.setDamage(event.getDamage() + (stack * 2.0)); // Skript hearts -> HP
         }
 
-        /** GUI — page arrows and stage give. */
+        /** GUI — defer view changes and grants until after the inventory transaction. */
         @EventHandler
         public void onGuiClick(InventoryClickEvent event) {
             Inventory top = event.getView().getTopInventory();
-            if (!OPEN_GOLD_GUIS.contains(top)) {
-                return;
-            }
+            GoldStageView view = OPEN_GOLD_GUIS.get(top);
+            if (view == null) return;
             event.setCancelled(true);
-            if (!(event.getWhoClicked() instanceof Player player)) {
-                return;
-            }
-            if (!player.isOp() && !player.hasPermission("op")
-                    && !player.hasPermission("bliss.menu")) {
-                player.closeInventory();
-                return;
-            }
-            if (!top.equals(event.getClickedInventory())) {
-                return;
-            }
-            ItemStack item = event.getCurrentItem();
-            if (item == null || item.getType().isAir()) {
-                return;
-            }
-            if (item.getType() == Material.ARROW) {
-                Object pageObj = Vars.getTemp(
-                        "-GoldGemGUIPage::" + player.getUniqueId());
-                int page = pageObj instanceof Number n ? n.intValue() : 1;
-                String name = item.hasItemMeta()
-                        && item.getItemMeta().displayName() != null
-                        ? Text.plain(item.getItemMeta().displayName())
-                        : "";
-                if (name.contains("Previous")) {
-                    openGoldGemGUI(player, page - 1);
-                } else if (name.contains("Next")) {
-                    openGoldGemGUI(player, page + 1);
-                }
-                return;
-            }
-            if (item.getType() == Material.PRISMARINE_CRYSTALS) {
-                Integer cmd = Bliss.getCustomModelData(item.getItemMeta());
-                if (cmd == null || cmd < BASE_CMD) {
+            if (!(event.getWhoClicked() instanceof Player player)) return;
+            boolean authorized = canUseGoldStageView(player);
+            int slot = event.getRawSlot();
+            if (authorized && !GoldStageViewRules.isAction(view.page, slot)) return;
+            Object token = view.gate.begin();
+            if (token == null) return;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                boolean valid = player.isOnline() && OPEN_GOLD_GUIS.get(top) == view
+                        && player.getOpenInventory().getTopInventory() == top;
+                if (!view.gate.finish(token, valid)) return;
+                if (!canUseGoldStageView(player)) {
+                    player.closeInventory();
                     return;
                 }
-                int idx = cmd - BASE_CMD;
-                List<String> h = goldGemHarvestList(idx);
-                String sel = h.isEmpty() ? "" : h.get(0);
-                player.getInventory().addItem(
-                        buildGoldGem(h, sel));
-                send(player, "<##F6C500>🔮 &aGold gem stage &6" + idx
-                        + "&a given.");
-                player.playSound(player.getLocation(),
-                        "entity.item.pickup", 1.0f, 1.4f);
-            }
+                // A click made without permission may only close the view, never grant an item.
+                if (!authorized) return;
+                if (slot == 45 || slot == 53) {
+                    openGoldGemGUI(player, view.page + (slot == 45 ? -1 : 1));
+                    return;
+                }
+                int idx = GoldStageViewRules.stage(view.page, slot);
+                List<String> fragments = goldGemHarvestList(idx);
+                String selected = fragments.isEmpty() ? "" : fragments.get(0);
+                player.getInventory().addItem(buildGoldGem(fragments, selected)).values()
+                        .forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
+                send(player, "<##F6C500>🔮 &aGold gem stage &6" + idx + "&a given.");
+                player.playSound(player.getLocation(), "entity.item.pickup", 1.0f, 1.4f);
+            });
+        }
+
+        private boolean canUseGoldStageView(Player player) {
+            return player.isOp() || player.hasPermission("op") || player.hasPermission("bliss.menu");
         }
 
         /** GUI — no drags. */
         @EventHandler
         public void onGuiDrag(InventoryDragEvent event) {
-            if (OPEN_GOLD_GUIS.contains(event.getView().getTopInventory())) {
+            if (OPEN_GOLD_GUIS.containsKey(event.getView().getTopInventory())) {
                 event.setCancelled(true);
             }
         }
 
         @EventHandler
         public void onGuiClose(InventoryCloseEvent event) {
-            OPEN_GOLD_GUIS.remove(event.getInventory());
+            GoldStageView view = OPEN_GOLD_GUIS.remove(event.getInventory());
+            if (view != null) view.gate.cancel();
         }
     }
 }

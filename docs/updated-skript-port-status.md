@@ -291,8 +291,10 @@ features remain active unless explicitly changed below.
   the 256-stage viewer via its button or numeric page argument. Builder updates,
   grants and menu transitions now run on the next tick after rechecking the open
   view and operator status. Duplicate pending clicks and actions from closed
-  menus are discarded; the separate stage viewer is unchanged. The builder's
-  awakened option remains explicitly unavailable because Awakened Gold is only
+  menus are discarded. The stage viewer likewise defers navigation and grants,
+  rechecks permissions, and retains its page per view rather than per player.
+  Full-inventory stage grants drop leftovers at the player instead of losing
+  them. The builder's awakened option remains explicitly unavailable because Awakened Gold is only
   partially ported. Live inventory and permission testing is outstanding.
   `/wirefragments` and `/fragmentcore` now give the updated ritual items,
   with PDC and legacy model/name recognition for future ritual integration. When
