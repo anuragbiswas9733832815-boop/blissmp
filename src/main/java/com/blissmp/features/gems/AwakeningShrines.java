@@ -47,6 +47,7 @@ final class AwakeningShrines {
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) return List.of();
                 if (args.length == 1) return CommandManager.filter(List.of("create", "build", "tp", "leave", "set", "status", "sky", "shrines"), args[0]);
+                if (args.length == 2 && args[0].equalsIgnoreCase("tp")) return CommandManager.filter(List.of("spawn"), args[1]);
                 if (args.length == 2 && args[0].equalsIgnoreCase("sky")) return CommandManager.filter(List.of("build", "clear"), args[1]);
                 if (args.length == 2 && args[0].equalsIgnoreCase("build")) return CommandManager.filter(List.of("awakening.schem"), args[1]);
                 if (args.length == 3 && args[0].equalsIgnoreCase("build")) return CommandManager.filter(List.of("confirm"), args[2]);

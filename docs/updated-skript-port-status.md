@@ -606,7 +606,13 @@ without resolving server-specific settings and prior branding changes.
   source's centered paste at minimum Y 40 and skipping air. It can overwrite
   blocks; an existing or failed build requires `confirm` to retry. Pasting is not
   rollback-safe and automatic removal is intentionally unavailable. Arrival and
-  return commands validate safe landing locations. `/awr` links the ritual to managed shrines or manual beam
+  return commands check world height, world border, clear space and solid footing;
+  they do not guarantee protection from all hazards. If an existing world has no
+  arrival, operator `/awakening tp spawn` uses its world spawn only if these checks
+  pass, without saving it; `/awakening set` saves the player's current location.
+  Missing-world errors now suggest `/awakening create` (or loading the configured
+  custom world). Cancelled or redirected teleports do not overwrite return state.
+  World-manager, teleport-plugin and spawn-safety testing is still needed. `/awr` links the ritual to managed shrines or manual beam
   points and converts a single fully harvested dormant Gold Gem after 646 ticks.
   Beam points resolve from manual overrides, managed pedestals, loaded gem item
   displays, shrine-tagged displays, then a fallback ring. `/awr status` reports

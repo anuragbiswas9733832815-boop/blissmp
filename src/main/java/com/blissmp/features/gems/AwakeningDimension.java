@@ -23,10 +23,13 @@ final class AwakeningDimension {
 
     static boolean command(Player p, String[] args) {
         String action = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
-        if (args.length > 1 && !action.equals("build") && !action.equals("sky")) return false;
+        if (args.length > 1 && !action.equals("build") && !action.equals("sky") && !action.equals("tp")) return false;
         switch (action) {
             case "create" -> {
-                if (Bukkit.getWorld(NAME) != null) { Text.send(p, "&eAwakening world is already loaded."); return true; }
+                if (Bukkit.getWorld(NAME) != null) {
+                    Text.send(p, "&eAwakening world is already loaded. Use /awakening status to check the configured world and arrival.");
+                    return true;
+                }
                 boolean fresh = !Files.exists(Bukkit.getWorldContainer().toPath().resolve(NAME));
                 WorldCreator creator = new WorldCreator(NAME).environment(World.Environment.NORMAL).type(WorldType.FLAT)
                         .generateStructures(false).generatorSettings("{\"layers\":[],\"biome\":\"minecraft:the_void\"}");
@@ -51,7 +54,8 @@ final class AwakeningDimension {
             }
             case "set" -> {
                 World w = AwakeningShrines.world();
-                if (w == null || !p.getWorld().equals(w)) { Text.send(p, "&cStand in the configured Awakening world first."); return true; }
+                if (w == null) { Text.send(p, "&cThe configured Awakening world is not loaded. Use /awakening create or load your configured shrine world first."); return true; }
+                if (!p.getWorld().equals(w)) { Text.send(p, "&cStand in the configured Awakening world first. Try /awakening tp spawn."); return true; }
                 if (!safe(p.getLocation())) { Text.send(p, "&cStand above a solid floor with clear space to set the arrival."); return true; }
                 Vars.set(ARRIVAL, p.getLocation().clone());
                 Vars.set("aw::arrivalManual", true);
@@ -60,30 +64,45 @@ final class AwakeningDimension {
                 Text.send(p, "&aAwakening arrival set here."); return true;
             }
             case "tp" -> {
+                if (args.length > 2 || (args.length == 2 && !args[1].equalsIgnoreCase("spawn"))) {
+                    Text.send(p, "&cUsage: /awakening tp [spawn]"); return true;
+                }
                 World w = AwakeningShrines.world();
-                Location arrival = Vars.getLocation(ARRIVAL);
-                if (w == null || arrival == null || arrival.getWorld() == null || !arrival.getWorld().equals(w) || !safe(arrival)) {
-                    Text.send(p, "&cNo safe arrival is configured in the loaded Awakening world. Use /awakening set there."); return true;
+                boolean spawn = args.length == 2;
+                Location arrival = w == null ? null : spawn ? w.getSpawnLocation() : Vars.getLocation(ARRIVAL);
+                var state = AwakeningArrivalRules.state(w != null, arrival != null && arrival.getWorld() != null,
+                        w != null && arrival != null && w.equals(arrival.getWorld()), safe(arrival));
+                if (state != AwakeningArrivalRules.State.READY) {
+                    if (state == AwakeningArrivalRules.State.WORLD_UNLOADED)
+                        Text.send(p, "&cThe configured Awakening world is not loaded. Use /awakening create or load your configured shrine world first.");
+                    else if (spawn)
+                        Text.send(p, "&cThe world's spawn has no clear space above a solid floor. Use another world manager to reach a safe location, then /awakening set.");
+                    else Text.send(p, "&cThe saved arrival is missing or unsafe. Try /awakening tp spawn, then /awakening set from a safe location.");
+                    return true;
                 }
                 Location before = p.getLocation().clone();
-                if (p.teleport(arrival) && !before.getWorld().equals(w)) Vars.set(BACK + p.getUniqueId(), before);
+                if (p.teleport(arrival) && arrived(p, arrival)) {
+                    if (!before.getWorld().equals(w)) Vars.set(BACK + p.getUniqueId(), before);
+                    if (spawn) Text.send(p, "&aArrived at world spawn. Stand at the intended landing and use /awakening set.");
+                } else Text.send(p, "&cTeleport was cancelled or redirected; return location was not changed.");
                 return true;
             }
             case "leave" -> {
                 Location back = Vars.getLocation(BACK + p.getUniqueId());
                 if (back == null || back.getWorld() == null || !safe(back)) { Text.send(p, "&cNo safe return location is available."); return true; }
-                if (p.teleport(back)) Vars.delete(BACK + p.getUniqueId());
+                if (p.teleport(back) && arrived(p, back)) Vars.delete(BACK + p.getUniqueId());
+                else Text.send(p, "&cReturn teleport was cancelled or redirected; the return location was retained.");
                 return true;
             }
             case "status" -> {
                 World w = AwakeningShrines.world();
                 Text.send(p, "&6Awakening world: &f" + (w == null ? "not loaded" : w.getName()) + " &7| arrival: " + (Vars.getLocation(ARRIVAL) == null ? "unset" : "set"));
-                Text.send(p, "&7/awakening create | build [file] | tp | leave | set | status | sky | shrines"); return true;
+                Text.send(p, "&7/awakening create | build [file] | tp [spawn] | leave | set | status | sky | shrines"); return true;
             }
             case "sky" -> {
                 World w = Vars.getBool("aw::built", false)
                         ? Bukkit.getWorld(Vars.getString("aw::builtWorld", NAME)) : AwakeningShrines.world();
-                if (w == null) { Text.send(p, "&cThe Awakening world is not loaded."); return true; }
+                if (w == null) { Text.send(p, "&cThe Awakening world is not loaded. Use /awakening create or load the built world first."); return true; }
                 if (args.length == 1) {
                     Text.send(p, "&7Awakening sky: " + (Vars.getBool("aw::skyOff", false) ? "off" : "on") + " &7(/awakening sky <build|clear>)");
                 } else if (args.length == 2 && (args[1].equalsIgnoreCase("clear") || args[1].equalsIgnoreCase("off"))) {
@@ -150,8 +169,17 @@ final class AwakeningDimension {
         }
     }
 
+    private static boolean arrived(Player player, Location destination) {
+        Location actual = player.getLocation();
+        return actual.getWorld() != null && actual.getWorld().equals(destination.getWorld())
+                && actual.distanceSquared(destination) <= 0.25;
+    }
+
     private static boolean safe(Location loc) {
         if (loc == null || loc.getWorld() == null) return false;
+        World w = loc.getWorld();
+        if (loc.getBlockY() <= w.getMinHeight() || loc.getBlockY() + 1 >= w.getMaxHeight()
+                || !w.getWorldBorder().isInside(loc)) return false;
         Location feet = loc.clone();
         return feet.getBlock().isPassable() && feet.clone().add(0, 1, 0).getBlock().isPassable()
                 && feet.clone().subtract(0, 1, 0).getBlock().getType().isSolid();

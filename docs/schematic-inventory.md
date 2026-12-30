@@ -15,6 +15,19 @@ not bundled in this repository; names are case-sensitive on many servers.
 | `spawn.schem` | Reported server file; no direct filename reference found in `updated/`; intended placement unknown. |
 | `wispspawn.schem` | Reported server file; no direct filename reference found in `updated/`; intended placement unknown. |
 
+## Awakening setup
+
+1. Run `/awakening create` as an operator to load or create `bliss_awakening`.
+   A new world gets a small temporary platform and saved arrival; an existing
+   world is not modified. `/awakening status` shows the configured world.
+2. Put `awakening.schem` in `plugins/FastAsyncWorldEdit/schematics/` (or
+   `plugins/WorldEdit/schematics/`) and run `/awakening build awakening.schem`.
+   This is a BlissMP command, not `//schem load`; the file is not bundled here.
+3. Run `/awakening tp`. If an existing world has no usable saved arrival, try
+   `/awakening tp spawn`, then stand in a safe place and run `/awakening set`.
+   If spawn is also unsafe, use your world manager to reach a safe place first.
+   A previous/failed paste requires `confirm` after the filename; inspect first.
+
 The schematic paste uses FAWE or WorldEdit if installed. It centers the clipboard
 bounds horizontally around zero, sets the bottom to Y=40, and ignores air,
 matching the Awakening and Control Room Skript functions. It can overwrite
