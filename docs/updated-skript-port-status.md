@@ -112,7 +112,13 @@ features remain active unless explicitly changed below.
   entity flag is cleared independently so it does not outlast a potion. Other plugins that
   set the same global flag after progression acquired it cannot be reliably
   distinguished; per-viewer updated glow is still unported. Live overlap,
-  event, logout and plugin-compatibility testing remains outstanding.
+  event, logout and plugin-compatibility testing remains outstanding. Enchanted
+  obsidian's two-hit break stage is now session-local, limited to one target per
+  player and cleared on block cleanup/replacement, death, logout or shutdown;
+  legacy persisted break-stage values are ignored. This is stricter than the
+  source's per-player/per-location persistent stages. Creative cleanup runs at
+  monitor priority only for uncancelled breaks. Live protection-plugin and
+  multiplayer break testing remain outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent

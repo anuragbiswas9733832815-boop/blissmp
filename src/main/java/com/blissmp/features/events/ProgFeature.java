@@ -30,6 +30,7 @@ import org.bukkit.entity.Shulker;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.Wither;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
@@ -212,6 +213,7 @@ public class ProgFeature implements Feature {
     // ------------------------------------------------------------------
     private final ProgressionTabNames tabNames = new ProgressionTabNames();
     private final ProgressionGlowOwnership glowOwnership = new ProgressionGlowOwnership();
+    private final EnchantedObsidianBreakStages obsidianBreakStages = new EnchantedObsidianBreakStages();
     private org.bukkit.scheduler.BukkitRunnable teamTask;
     private org.bukkit.scheduler.BukkitRunnable glowTask;
     private org.bukkit.scheduler.BukkitRunnable orbitTask;
@@ -276,6 +278,7 @@ public class ProgFeature implements Feature {
         tabNames.close();
         for (Player player : Bukkit.getOnlinePlayers()) releaseProgressionGlow(player);
         glowOwnership.clear();
+        obsidianBreakStages.clear();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -478,6 +481,7 @@ public class ProgFeature implements Feature {
     /** {@code cleanupEnchantedObsidianBlock(l)} — prog.sk:172. */
     static void cleanupEnchantedObsidianBlock(org.bukkit.Location l) {
         String key = enchantedObsidianKey(l);
+        if (instance != null) instance.obsidianBreakStages.forgetBlock(key);
         if (on("EnchantedObsidianBlock::" + key)) {
             Vars.delete("EnchantedObsidianBlock::" + key);
             Object glowId = Vars.get("EnchantedObsidianGlowEntity::" + key);
@@ -1050,6 +1054,7 @@ public class ProgFeature implements Feature {
             Player p = e.getPlayer();
             tabNames.release(p);
             releaseProgressionGlow(p);
+            obsidianBreakStages.forgetPlayer(p.getUniqueId());
             for (ItemStack it : p.getInventory().getContents()) {
                 if (it != null && Bliss.isGem(it)) {
                     Vars.setTemp("g::" + p.getUniqueId(), Bliss.getGem(it));
@@ -1137,6 +1142,7 @@ public class ProgFeature implements Feature {
             Player victim = e.getEntity();
             removeFromTeamStatic("-team-enchanted-obsidian", victim);
             releaseProgressionGlow(victim);
+            obsidianBreakStages.forgetPlayer(victim.getUniqueId());
             Vars.delete("EnchantedObsidianPlayer::" + victim.getUniqueId());
         }
 
@@ -1151,6 +1157,7 @@ public class ProgFeature implements Feature {
                     org.bukkit.Location blockLoc = placed.getLocation();
                     org.bukkit.Location center = blockLoc.clone().add(0.5, 0.5, 0.5);
                     String key = enchantedObsidianKey(blockLoc);
+                    obsidianBreakStages.forgetBlock(key);
                     Vars.set("EnchantedObsidianBlock::" + key, true);
                     World w = placed.getWorld();
                     if (w != null) {
@@ -1183,6 +1190,16 @@ public class ProgFeature implements Feature {
             }
         }
 
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onCreativeObsidianBreak(BlockBreakEvent e) {
+            if (e.getPlayer().getGameMode() != org.bukkit.GameMode.CREATIVE
+                    || e.getBlock().getType() != Material.OBSIDIAN) return;
+            String key = enchantedObsidianKey(e.getBlock().getLocation());
+            if (on("EnchantedObsidianBlock::" + key)) {
+                cleanupEnchantedObsidianBlock(e.getBlock().getLocation());
+            }
+        }
+
         // ---- block break: two-stage EO break + wither-structure protection ----
         @EventHandler(ignoreCancelled = true)
         public void onBreak(BlockBreakEvent e) {
@@ -1193,13 +1210,9 @@ public class ProgFeature implements Feature {
                 String key = enchantedObsidianKey(loc);
                 if (on("EnchantedObsidianBlock::" + key)) {
                     if (player.getGameMode() == org.bukkit.GameMode.CREATIVE) {
-                        cleanupEnchantedObsidianBlock(loc);
-                        return;
+                        return; // Cleanup only after other listeners allow the break.
                     }
-                    String stageKey = "EnchantedObsidianBreakStage::"
-                            + player.getUniqueId() + "::" + key;
-                    if (on(stageKey)) {
-                        Vars.delete(stageKey);
+                    if (obsidianBreakStages.secondHit(player.getUniqueId(), key)) {
                         cleanupEnchantedObsidianBlock(loc);
                         e.setCancelled(true);
                         block.setType(Material.AIR);
@@ -1211,7 +1224,6 @@ public class ProgFeature implements Feature {
                         return;
                     }
                     e.setCancelled(true);
-                    Vars.set(stageKey, true);
                     return;
                 }
             }
