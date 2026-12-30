@@ -8,6 +8,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Item;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -16,7 +17,7 @@ import org.bukkit.persistence.PersistentDataType;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Item identity and operator item-giving commands; no ritual or inventory consumption yet. */
+/** Item identity and operator item-giving commands for the Gold ritual. */
 final class GoldRitualItems {
     private static final NamespacedKey TYPE = new NamespacedKey("goldgem_ritual", "ritual_item_type");
     private static final NamespacedKey FRAGMENT = new NamespacedKey("goldgem_ritual", "wire_fragment_id");
@@ -30,16 +31,19 @@ final class GoldRitualItems {
                 if (!sender.hasPermission("ritual.admin")) { Text.send(sender, "&cYou do not have permission."); return true; }
                 if (!(sender instanceof Player player)) { Text.send(sender, "&cOnly players can receive ritual items."); return true; }
                 if (args.length > 1) { Text.send(sender, "&cUsage: /" + label + " [1-7|all]"); return true; }
+                GoldRitualDeliveryReport report = new GoldRitualDeliveryReport();
                 if (args.length == 0 || args[0].equalsIgnoreCase("all")) {
-                    for (int id = 1; id <= 7; id++) give(player, fragment(id));
+                    for (int id = 1; id <= 7; id++) report.record(id, give(player, fragment(id)));
                 } else {
                     int id;
                     try { id = Integer.parseInt(args[0]); }
                     catch (NumberFormatException ex) { Text.send(sender, "&cUsage: /" + label + " [1-7|all]"); return true; }
                     if (id < 1 || id > 7) { Text.send(sender, "&cFragment ID must be 1 through 7."); return true; }
-                    give(player, fragment(id));
+                    report.record(id, give(player, fragment(id)));
                 }
-                Text.send(sender, "&6Wire fragment(s) given.");
+                if (report.complete()) Text.send(sender, "&6Wire fragment(s) given or dropped nearby.");
+                else Text.send(sender, "&cCould not confirm delivery of fragment IDs " + report.unconfirmed()
+                        + ". Check your inventory and nearby drops before retrying each ID.");
                 return true;
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
@@ -51,15 +55,24 @@ final class GoldRitualItems {
                 if (!sender.hasPermission("ritual.admin")) { Text.send(sender, "&cYou do not have permission."); return true; }
                 if (!(sender instanceof Player player)) { Text.send(sender, "&cOnly players can receive ritual items."); return true; }
                 if (args.length > 0) { Text.send(sender, "&cUsage: /" + label); return true; }
-                give(player, core());
-                Text.send(sender, "&6Fragment Core given.");
+                if (give(player, core())) Text.send(sender, "&6Fragment Core given or dropped nearby.");
+                else Text.send(sender, "&cCould not confirm delivery. Check your inventory and nearby drops before retrying.");
                 return true;
             }
         }, "fragmentcore", "goldgem_ritual:fragmentcore");
     }
 
-    private static void give(Player player, ItemStack item) {
-        player.getInventory().addItem(item).values().forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
+    private boolean give(Player player, ItemStack item) {
+        try {
+            for (ItemStack left : player.getInventory().addItem(item).values()) {
+                Item dropped = player.getWorld().dropItemNaturally(player.getLocation(), left);
+                if (dropped == null || !dropped.isValid() || dropped.isDead()) return false;
+            }
+            return true;
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Could not confirm Gold ritual item delivery: " + ex.getMessage());
+            return false;
+        }
     }
 
     static ItemStack fragment(int id) {

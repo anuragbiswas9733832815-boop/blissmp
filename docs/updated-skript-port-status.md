@@ -442,7 +442,14 @@ features remain active unless explicitly changed below.
   them. The builder's awakened option remains explicitly unavailable because Awakened Gold is only
   partially ported. Live inventory and permission testing is outstanding.
   `/wirefragments` and `/fragmentcore` now give the updated ritual items,
-  with PDC and legacy model/name recognition for future ritual integration. When
+  with PDC and legacy model/name recognition for ritual integration. The
+  craftable Restoration Core is also recognized by its name, as in the source;
+  no player-acquisition path for the seven Wire Fragments was found in the
+  updated Skripts. If inventory overflow drops fail or are cancelled, the admin
+  commands report unconfirmed IDs rather than unconditional success; successful
+  earlier grants are not rolled back, so check inventory and nearby drops before
+  retrying. Delivery is not crash-atomic and live protection-plugin testing is
+  outstanding. When
   carrying all seven fragments and a core, players see a non-consuming crown of
   seven orbiting displays; it is capped at 16 concurrent players, cleans up when
   prerequisites are lost, and uses simplified spark particles. The crown is only

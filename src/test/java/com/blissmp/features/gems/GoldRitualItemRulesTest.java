@@ -22,6 +22,7 @@ class GoldRitualItemRulesTest {
         assertTrue(GoldRitualItemRules.core("FRAGMENT_CORE", null, ""));
         assertTrue(GoldRitualItemRules.core(null, 721, ""));
         assertTrue(GoldRitualItemRules.core(null, null, "Fragment Core"));
+        assertTrue(GoldRitualItemRules.core(null, null, "ʀᴇꜱᴛᴏʀᴀᴛɪᴏɴ ᴄᴏʀᴇ"));
         assertFalse(GoldRitualItemRules.core(null, 719, "ordinary"));
     }
 }
