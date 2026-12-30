@@ -62,10 +62,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Objects;
-import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -219,7 +217,7 @@ public class ProgFeature implements Feature {
     private final ProgressionGlowOwnership glowOwnership = new ProgressionGlowOwnership();
     private final EnchantedObsidianBreakStages obsidianBreakStages = new EnchantedObsidianBreakStages();
     private final EnchantedObsidianPlacements obsidianPlacements = new EnchantedObsidianPlacements();
-    private final Set<BlockBreakEvent> obsidianSecondBreaks = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Map<BlockBreakEvent, ItemStack> obsidianSecondBreaks = new IdentityHashMap<>();
     private org.bukkit.scheduler.BukkitRunnable teamTask;
     private org.bukkit.scheduler.BukkitRunnable glowTask;
     private org.bukkit.scheduler.BukkitRunnable orbitTask;
@@ -1214,7 +1212,7 @@ public class ProgFeature implements Feature {
 
         @EventHandler(priority = EventPriority.MONITOR)
         public void onObsidianBreakResult(BlockBreakEvent e) {
-            boolean customDrop = obsidianSecondBreaks.remove(e);
+            ItemStack stagedDrop = obsidianSecondBreaks.remove(e);
             if (e.isCancelled()) return;
             Location loc = e.getBlock().getLocation();
             String key = enchantedObsidianKey(loc);
@@ -1223,8 +1221,8 @@ public class ProgFeature implements Feature {
             if (!on("EnchantedObsidianBlock::" + key)) return;
             Object marker = Vars.get("EnchantedObsidianGlowEntity::" + key);
             // If another listener restored vanilla drops, do not also issue ours.
-            Object template = customDrop && !e.isDropItems() ? Vars.getTemp("enchobi") : null;
-            ItemStack drop = template instanceof ItemStack item ? item.clone() : null;
+            ItemStack drop = EnchantedObsidianDropRules.customDrop(stagedDrop != null, e.isCancelled(), e.isDropItems())
+                    ? stagedDrop : null;
             // Vanilla removes the block after the event. Do not remove it ourselves:
             // a later protection listener may still cancel the break.
             later(1, () -> {
@@ -1251,9 +1249,18 @@ public class ProgFeature implements Feature {
                         return; // Cleanup only after other listeners allow the break.
                     }
                     if (obsidianBreakStages.secondHit(player.getUniqueId(), key)) {
+                        Object value = Vars.getTemp("enchobi");
+                        ItemStack template = value instanceof ItemStack item ? item : null;
+                        if (!EnchantedObsidianDropRules.usable(template != null,
+                                template == null || template.getType().isAir(),
+                                template == null ? 0 : template.getAmount())) {
+                            e.setCancelled(true);
+                            msg(player, "&cEnchanted obsidian is unavailable; please contact an administrator.");
+                            return;
+                        }
                         e.setDropItems(false);
                         e.setExpToDrop(0);
-                        obsidianSecondBreaks.add(e);
+                        obsidianSecondBreaks.put(e, template.clone());
                         return;
                     }
                     e.setCancelled(true);

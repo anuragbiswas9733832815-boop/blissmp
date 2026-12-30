@@ -120,7 +120,9 @@ features remain active unless explicitly changed below.
   normal block-break event runs, vanilla drops are suppressed, and cleanup plus
   the custom drop happen next tick only if the event was allowed, the chunk is
   loaded, the block is air and the stored marker is unchanged. If another listener
-  restores vanilla drops before the monitor, the custom drop is skipped. This respects late
+  restores vanilla drops before the monitor, the custom drop is skipped. A missing
+  or empty custom-drop template cancels the break instead of consuming the block;
+  an eligible template is snapshotted before the event completes. This respects late
   cancellation but is not crash-atomic: shutdown, chunk unload or replacement
   before the delayed check can leave stale markers and no custom drop. Creative
   breaks use the same delayed cleanup without a custom drop. Live protection-
