@@ -205,9 +205,11 @@ public final class ServerUtilityFeature implements Feature, Listener, CommandMan
     /** Deliver first so cancelled world drops do not destroy the old eggs. */
     private boolean deliverEgg(Player winner) {
         PlayerInventory inventory = winner.getInventory();
-        List<Material> storage = java.util.Arrays.stream(inventory.getStorageContents())
-                .map(item -> item == null ? Material.AIR : item.getType()).toList();
-        if (!EggRollDeliveryRules.fitsInStorage(storage)) {
+        ItemStack[] storage = inventory.getStorageContents();
+        if (!EggRollDeliveryRules.fitsInStorage(storage.length, slot -> {
+            ItemStack item = storage[slot];
+            return item == null || item.getType().isAir() || item.getType() == Material.DRAGON_EGG;
+        })) {
             Item dropped;
             try {
                 dropped = winner.getWorld().dropItemNaturally(winner.getLocation(), new ItemStack(Material.DRAGON_EGG));
