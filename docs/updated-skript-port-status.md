@@ -133,6 +133,12 @@ features remain active unless explicitly changed below.
   shutdown, chunk unload or unobserved same-tick world edits can still prevent or
   misidentify setup, and the block has no special protection during that tick.
   Existing stored marker cleanup is best-effort and live tests remain necessary.
+  The updated obsidian item-display marker is available for new placements via
+  `progression.enchanted-obsidian.visual: item-display`; `legacy` remains the
+  default. It uses a globally glowing yellow display centered on the block, not
+  the source's per-viewer packets and exact positioning. Existing legacy shulkers
+  are not migrated, and both marker types are cleaned on tracked block removal.
+  Resource-pack, rendering, persistence and plugin compatibility tests remain.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent

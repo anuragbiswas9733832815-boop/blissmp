@@ -25,6 +25,7 @@ import org.bukkit.block.Orientation;
 import org.bukkit.block.data.type.Jigsaw;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Shulker;
 import org.bukkit.entity.Villager;
@@ -492,9 +493,12 @@ public class ProgFeature implements Feature {
             Vars.delete("EnchantedObsidianBlock::" + key);
             Object glowId = Vars.get("EnchantedObsidianGlowEntity::" + key);
             if (glowId != null) {
-                Entity shulker = resolveEntity(glowId);
-                if (shulker instanceof Shulker s && s.isValid()) {
-                    s.setHealth(0.0);
+                Entity marker = resolveEntity(glowId);
+                if (marker instanceof Shulker s && s.isValid()) {
+                    s.setHealth(0.0); // Legacy markers, including those placed before the option existed.
+                } else if (marker instanceof ItemDisplay display && display.isValid()
+                        && display.getScoreboardTags().contains("enchobi-glow")) {
+                    display.remove();
                 }
                 Vars.delete("EnchantedObsidianGlowEntity::" + key);
             }
@@ -1191,17 +1195,32 @@ public class ProgFeature implements Feature {
                 cleanupEnchantedObsidianBlock(loc);
                 Vars.set("EnchantedObsidianBlock::" + key, true);
                 try {
-                    Shulker shulker = world.spawn(loc.clone().add(0.5, 0.5, 0.5), Shulker.class, sh -> {
-                        sh.setAI(false);
-                        sh.setPeek(0f);
-                        sh.setGravity(false);
-                        sh.setInvulnerable(true);
-                        sh.addScoreboardTag("enchobi-glow");
-                        sh.setGlowing(true);
-                    });
-                    if (shulker.isValid()) {
-                        addToTeamStatic("-team-enchanted-obsidian", shulker);
-                        Vars.set("EnchantedObsidianGlowEntity::" + key, shulker.getUniqueId().toString());
+                    Location center = loc.clone().add(0.5, 0.5, 0.5);
+                    String style = plugin().getConfig().getString("progression.enchanted-obsidian.visual", "legacy");
+                    Entity marker;
+                    if (EnchantedObsidianVisualStyle.useItemDisplay(style)) {
+                        marker = world.spawn(center, ItemDisplay.class, display -> {
+                            display.setItemStack(new ItemStack(Material.OBSIDIAN));
+                            display.setGravity(false);
+                            display.setInvulnerable(true);
+                            display.setPersistent(true);
+                            display.addScoreboardTag("enchobi-glow");
+                            display.setGlowColorOverride(Color.YELLOW);
+                            display.setGlowing(true);
+                        });
+                    } else {
+                        marker = world.spawn(center, Shulker.class, sh -> {
+                            sh.setAI(false);
+                            sh.setPeek(0f);
+                            sh.setGravity(false);
+                            sh.setInvulnerable(true);
+                            sh.addScoreboardTag("enchobi-glow");
+                            sh.setGlowing(true);
+                        });
+                    }
+                    if (marker.isValid()) {
+                        if (marker instanceof Shulker) addToTeamStatic("-team-enchanted-obsidian", marker);
+                        Vars.set("EnchantedObsidianGlowEntity::" + key, marker.getUniqueId().toString());
                     }
                 } catch (RuntimeException ex) {
                     plugin().getLogger().warning("Could not create enchanted obsidian glow: " + ex.getMessage());

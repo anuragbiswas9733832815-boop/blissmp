@@ -43,6 +43,11 @@ features:
 #   /prog border apply [1-5]
 #   /prog border info
 progression:
+  # Visual for newly placed enchanted obsidian: legacy or item-display.
+  # Existing markers are not migrated. The item-display uses global yellow glow;
+  # test it with your resource pack and other visual plugins before enabling.
+  enchanted-obsidian:
+    visual: legacy
   # Optional phase-aware server-list MOTD. The existing BlissMotd setting must
   # also be enabled; edit motd.progression in messages.yml to customize text.
   motd:
