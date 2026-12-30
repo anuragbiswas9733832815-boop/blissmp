@@ -917,14 +917,9 @@ public final class EnergyGamesFeature implements Feature {
         /** Elimination death message. */
         @EventHandler
         public void onDeath(PlayerDeathEvent event) {
-            if (!isTrue(Vars.get("EnergyGames"))) {
-                return;
-            }
             Player victim = event.getEntity();
-            if (!Boolean.TRUE.equals(Vars.get(
-                    "participant::" + victim.getUniqueId()))) {
-                return;
-            }
+            if (!EnergyGamesElimination.shouldEliminate(isTrue(Vars.get("EnergyGames")),
+                    Boolean.TRUE.equals(Vars.get("participant::" + victim.getUniqueId())))) return;
             Vars.set("participant::" + victim.getUniqueId(), false);
             Player attacker = victim.getKiller();
             if (attacker != null && attacker != victim) {
@@ -934,11 +929,9 @@ public final class EnergyGamesFeature implements Feature {
                         ? tool.getType().name().toLowerCase(Locale.ROOT)
                                 .replace('_', ' ')
                         : plain(toolMeta.displayName());
-                event.deathMessage(Text.mm("&f" + victim.getName()
-                        + " was slain by " + attacker.getName()
-                        + " using [" + weapon + "&f]"));
-                broadcast("&c&lA Player Has Been Eliminated");
+                event.deathMessage(EnergyGamesElimination.deathMessage(victim.getName(), attacker.getName(), weapon));
             }
+            broadcast("&c&lA Player Has Been Eliminated");
             egSetTeam(victim);
         }
 
