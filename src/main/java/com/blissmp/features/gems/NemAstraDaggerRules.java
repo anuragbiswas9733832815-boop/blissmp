@@ -4,6 +4,9 @@ package com.blissmp.features.gems;
 final class NemAstraDaggerRules {
     static final long SHOT_DELAY_TICKS = 10L;
     private NemAstraDaggerRules() { }
+    static boolean sameSession(Object scheduled, Object current) {
+        return scheduled != null && scheduled.equals(current);
+    }
     static int standForAmount(int amount) {
         return switch (amount) {
             case 5 -> 5;

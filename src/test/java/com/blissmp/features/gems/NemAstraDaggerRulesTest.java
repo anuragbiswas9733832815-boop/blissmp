@@ -4,6 +4,14 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NemAstraDaggerRulesTest {
+    @Test void delayedResetOnlyAppliesToOriginalLiveSession() {
+        java.util.UUID original = java.util.UUID.randomUUID();
+        assertTrue(NemAstraDaggerRules.sameSession(original, original));
+        assertFalse(NemAstraDaggerRules.sameSession(original, java.util.UUID.randomUUID()));
+        assertFalse(NemAstraDaggerRules.sameSession(original, null));
+        assertFalse(NemAstraDaggerRules.sameSession(null, null));
+    }
+
     @Test void shotOrderAndIntervalMatchUpdatedCommand() {
         assertEquals(5, NemAstraDaggerRules.standForAmount(5));
         assertEquals(3, NemAstraDaggerRules.standForAmount(4));

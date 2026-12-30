@@ -150,6 +150,13 @@ public final class AstraFeature implements Feature {
             task.cancel();
         }
         tasks.clear();
+        List<Object> daggerPlayers = Vars.getTempList("-AstraDaggerPlayers::*");
+        if (daggerPlayers != null) {
+            for (Object entry : new ArrayList<>(daggerPlayers)) {
+                if (entry instanceof Player player) cleanupDaggerSession(player, true);
+            }
+        }
+        Vars.deleteTemp("-AstraDaggerPlayers::*");
         CitizensSkinsBridge.resetRegistry();
     }
 
@@ -1075,15 +1082,39 @@ public final class AstraFeature implements Feature {
                 }
                 Vars.setTemp("-daggerAmount::" + uuid, 0);
                 Vars.setTemp("-Daggers::" + uuid, false);
+                Vars.deleteTemp("-NemDaggerSession::" + uuid);
                 Vars.deleteTemp("-daggersBossBarProgress::" + uuid);
                 Bliss.blissSetCooldown("Daggers::" + uuid,
                         Bliss.toMilliseconds(4, 35), p);
-                Vars.deleteTemp("-Daggering");
+                if (p.equals(Vars.getTemp("-Daggering"))) Vars.deleteTemp("-Daggering");
                 changed = true;
             }
         }
         if (changed) {
             Vars.setTemp("-AstraDaggerPlayers::*", keep);
+        }
+    }
+
+    /** End an interrupted shared dagger session without leaving displays or a boss bar behind. */
+    private static void cleanupDaggerSession(Player player, boolean applyCooldown) {
+        UUID uuid = player.getUniqueId();
+        boolean active = Boolean.TRUE.equals(Vars.getTemp("-Daggers::" + uuid));
+        Object bar = Vars.getTemp("-daggersBossBar::" + uuid);
+        if (bar instanceof BossBar bossBar) player.hideBossBar(bossBar);
+        for (int i = 1; i <= 5; i++) {
+            killDaggerStand(uuid, i);
+            Vars.deleteTemp("-Dagger" + i + "::" + uuid);
+            Vars.deleteTemp("-ShotDagger" + i + "::" + uuid);
+        }
+        Vars.deleteTemp("-daggersBossBar::" + uuid);
+        Vars.deleteTemp("-daggersBossBarProgress::" + uuid);
+        Vars.deleteTemp("-daggerAmount::" + uuid);
+        Vars.deleteTemp("-daggercooldown::" + uuid);
+        Vars.deleteTemp("-NemDaggerSession::" + uuid);
+        Vars.deleteTemp("-Daggers::" + uuid);
+        if (player.equals(Vars.getTemp("-Daggering"))) Vars.deleteTemp("-Daggering");
+        if (active && applyCooldown) {
+            Bliss.blissSetCooldown("Daggers::" + uuid, Bliss.toMilliseconds(4, 35), player);
         }
     }
 
@@ -2433,6 +2464,7 @@ public final class AstraFeature implements Feature {
             Vars.deleteTemp("-AstraDriftJumpKeyDown::" + uuid);
 
             removeFromTempList("-AstraUnboundedPlayers::*", player);
+            cleanupDaggerSession(player, true);
             removeFromTempList("-AstraDaggerPlayers::*", player);
             removeFromTempList("-AstraTagOwners::*", player);
             Vars.deleteTemp("-AstraProjectionTicks::" + uuid);

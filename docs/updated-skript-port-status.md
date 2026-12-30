@@ -12,10 +12,13 @@ features remain active unless explicitly changed below.
   spectators, uses the updated shot order, ten-tick shot interval and sound pitch,
   tags glinting nonpersistent displays, and registers with the shared Astra orbit
   and boss-bar lifecycle. Global `-Daggering` is not set for this path to avoid
-  one player overwriting another's state. The shared timeout currently applies
-  Astra's 4m35s cooldown rather than NemAstra's 1m30s timeout; fifth-shot
-  cooldown remains 1m30s. NemAstra bindings remain unfinished; shared
-  standard/Nem dagger interactions and cleanup need live testing.
+  one player overwriting another's state. The shared Astra timer applies the
+  source's 4m35s timeout cooldown; the Nem fifth-shot cooldown is 1m30s.
+  Shared Astra/Nem dagger sessions now remove their displays and boss bar on
+  logout or feature disable and apply the 4m35s timeout cooldown when interrupted;
+  this interruption policy is stricter than the source. Pending Nem shot resets
+  are session-scoped. NemAstra bindings remain unfinished; shared interactions,
+  interruption and visual behavior need live testing.
 - `Gems/fire.sk`: updated Crisp expansion pulse and rotating ring visuals/timing.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
 - `Gems/puff.sk`: broken held gems are rejected before Dash tier/cooldown

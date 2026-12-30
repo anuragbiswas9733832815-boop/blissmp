@@ -175,6 +175,7 @@ public final class NemAstraFeature implements Feature {
             Vars.setTemp("-daggersBossBarProgress::" + uuid, 100);
             player.showBossBar(bar);
             Vars.setTemp("-daggerAmount::" + uuid, 5);
+            Vars.setTemp("-NemDaggerSession::" + uuid, UUID.randomUUID());
             Vars.setTemp("-Daggers::" + uuid, true);
             Vars.setTemp("-daggercooldown::" + uuid, false);
             List<Object> existingPlayers = Vars.getTempList("-AstraDaggerPlayers::*");
@@ -202,13 +203,20 @@ public final class NemAstraFeature implements Feature {
         AstraDaggerSystem.launchDagger(player);
         if (amount == 1) {
             Vars.setTemp("-Daggers::" + uuid, false);
+            Vars.deleteTemp("-NemDaggerSession::" + uuid);
+            Vars.setTemp("-daggercooldown::" + uuid, false);
             Vars.deleteTemp("-daggersBossBarProgress::" + uuid);
             Object barObj = Vars.getTemp("-daggersBossBar::" + uuid);
             if (barObj instanceof BossBar bar) player.hideBossBar(bar);
             Bliss.blissSetCooldown("Daggers::" + uuid, ms(1, 30), player);
+        } else {
+            Object session = Vars.getTemp("-NemDaggerSession::" + uuid);
+            later(NemAstraDaggerRules.SHOT_DELAY_TICKS, () -> {
+                if (NemAstraDaggerRules.sameSession(session, Vars.getTemp("-NemDaggerSession::" + uuid))) {
+                    Vars.setTemp("-daggercooldown::" + uuid, false);
+                }
+            });
         }
-        later(NemAstraDaggerRules.SHOT_DELAY_TICKS,
-                () -> Vars.setTemp("-daggercooldown::" + uuid, false));
         return true;
     }
 
