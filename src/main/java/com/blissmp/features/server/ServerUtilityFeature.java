@@ -9,8 +9,15 @@ import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -19,12 +26,15 @@ import org.bukkit.scheduler.BukkitTask;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Ports the dragon-egg roll, carrier glow and broadcast server utilities. */
-public final class ServerUtilityFeature implements Feature, CommandManager.CommandHandler {
+public final class ServerUtilityFeature implements Feature, Listener, CommandManager.CommandHandler {
     private BlissMP plugin;
+    private final Map<UUID, BukkitTask> joinTeleports = new HashMap<>();
     private BukkitTask glowTask;
     private BukkitTask rollTask;
     private UUID winnerId;
@@ -39,6 +49,7 @@ public final class ServerUtilityFeature implements Feature, CommandManager.Comma
     @Override
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
         plugin.getCommands().register(this, "eggroll", "broadcast", "discord");
         glowTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -51,12 +62,56 @@ public final class ServerUtilityFeature implements Feature, CommandManager.Comma
 
     @Override
     public void disable() {
+        HandlerList.unregisterAll(this);
+        for (BukkitTask task : joinTeleports.values()) task.cancel();
+        joinTeleports.clear();
         if (glowTask != null) {
             glowTask.cancel();
             glowTask = null;
         }
         clearRoll();
         plugin = null;
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        if (!plugin.getConfig().getBoolean("server.join-teleport.enabled", false)) return;
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        cancelJoinTeleport(id);
+        joinTeleports.put(id, Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            joinTeleports.remove(id);
+            if (!player.isOnline() || player.isDead() || Bukkit.getPlayer(id) != player
+                    || !plugin.getConfig().getBoolean("server.join-teleport.enabled", false)) return;
+            String path = "server.join-teleport.";
+            World world = Bukkit.getWorld(plugin.getConfig().getString(path + "world", "world"));
+            if (world == null) {
+                plugin.getLogger().warning("Join teleport skipped: configured world is not loaded.");
+                return;
+            }
+            double x = plugin.getConfig().getDouble(path + "x", 691.5);
+            double y = plugin.getConfig().getDouble(path + "y", 244.0);
+            double z = plugin.getConfig().getDouble(path + "z", 298.5);
+            if (!JoinTeleportRules.validCoordinates(x, y, z, world.getMinHeight(), world.getMaxHeight())) {
+                plugin.getLogger().warning("Join teleport skipped: invalid coordinates or world height.");
+                return;
+            }
+            Location destination = new Location(world, x, y, z, player.getLocation().getYaw(), player.getLocation().getPitch());
+            if (!world.getWorldBorder().isInside(destination)) {
+                plugin.getLogger().warning("Join teleport skipped: destination is outside the world border.");
+                return;
+            }
+            // Respect cancellations or redirects by other teleport listeners.
+            player.teleport(destination);
+        }, 1L));
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) { cancelJoinTeleport(event.getPlayer().getUniqueId()); }
+
+    private void cancelJoinTeleport(UUID id) {
+        BukkitTask task = joinTeleports.remove(id);
+        if (task != null) task.cancel();
     }
 
     @Override

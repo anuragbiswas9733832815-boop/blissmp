@@ -78,8 +78,14 @@ features remain active unless explicitly changed below.
 - `Server Stuff/Macecap.sk`: direct player mace hits are capped and lethal
   base damage is reduced or cancelled per the Skript.
 - `Server Stuff/Join.sk`, `broadcast.sk`, and `discord.sk`: egg-holder glow,
-  `/eggroll`, `/broadcast`, and a configurable `/discord` link (the source
-  hard-coded join teleport and old Discord invite are not imported).
+  `/eggroll`, `/broadcast`, and a configurable `/discord` link (the source's
+  old Discord invite is not imported). The source's one-tick join teleport is
+  available only by opting into `server.join-teleport.enabled`; its world and
+  coordinates default to the source values but are configurable. Existing
+  configs may need the keys added manually. Verify the landing location first:
+  the teleport can load chunks and does not check for safe footing. Invalid,
+  unloaded-world and outside-border destinations are skipped, and cancelled
+  teleports are respected. Live join and plugin-compatibility testing remains.
 - `Server Stuff/Spawn.sk`: stored spawn, respawn location, and `/spawn`,
   `/setspawn`, and `/s` commands. Pending countdowns are cancelled on death,
   world change, logout, disable, or a successful `/s`, rather than surviving

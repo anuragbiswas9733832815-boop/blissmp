@@ -3,6 +3,13 @@ debug: false
 # Public Discord link shown by /discord.
 server:
   discord-url: "https://discord.gg"
+  # Opt in to the updated Join.sk one-tick teleport. Check the destination first.
+  join-teleport:
+    enabled: false
+    world: "world"
+    x: 691.5
+    y: 244.0
+    z: 298.5
 
 # Discord webhook used by the original scripts ({-webhook}).
 # Can also be set in-game through the original admin flows.
