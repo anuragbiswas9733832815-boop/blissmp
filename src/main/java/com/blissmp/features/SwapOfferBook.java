@@ -15,6 +15,8 @@ final class SwapOfferBook<T> {
         return offer;
     }
 
+    Offer<T> peek(UUID recipient) { return pending.get(recipient); }
+
     Offer<T> take(UUID recipient, UUID sender, String token) {
         Offer<T> offer = pending.get(recipient);
         if (offer == null || !offer.sender().equals(sender)

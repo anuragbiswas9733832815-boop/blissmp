@@ -342,6 +342,12 @@ commands:
     usage: /bliss <subcommand>
     aliases:
       - blissgems
+  gemtrade:
+    description: Send, accept or decline a gem swap offer.
+    usage: /gemtrade <player|accept|decline>
+  gemtradeaccept:
+    description: Accept your current gem swap offer.
+    usage: /gemtradeaccept
   swapgem:
     description: Accept a gem swap offer.
     usage: /swapgem <player>

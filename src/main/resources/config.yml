@@ -330,6 +330,8 @@ trading:
     # Minimum energy remaining after exclusions, clamped to 1-10 (source: 3).
     minimum-remaining-energy: 3
   swap:
+    # Controls gem-swap offers and acceptance; does not affect Trade Vows.
+    enabled: true
     # Offer lifetime in seconds, clamped to 1-300. Existing offers keep their timer.
     offer-seconds: 10
 

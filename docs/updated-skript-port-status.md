@@ -215,11 +215,16 @@ features remain active unless explicitly changed below.
   cards/timers. Accepting revalidates the exact unstacked gem in each original
   slot before consuming the sender's Trader; logout and feature shutdown clear
   pending offers. Offer lifetime is configurable with `trading.swap.offer-seconds`
-  (1–300, default 10); the value is captured when the offer is made. Manual
-  `/swapgem <player>` still accepts the current offer for compatibility. Unlike
-  the updated source, the `/gemtrade` command and `/trade` alias are not yet
-  ported; `/trade` is already used by the existing Trade Vow. Inventory changes
-  are not crash-atomic. Live offer, reconnect, protection and swap tests remain.
+  (1–300, default 10); the value is captured when the offer is made. The
+  `/gemtrade <player|accept|decline>` and `/gemtradeaccept` commands are now
+  supported; the sender must have a Trader both when offering and when the
+  recipient accepts. The
+  `trading.swap.enabled` config option controls new offers and acceptance but
+  still permits declines. Manual `/swapgem <player>` remains available. The
+  source's `/trade` alias and generic `/decline` command are not registered to
+  avoid command conflicts; `/trade` retains its existing behavior. Inventory
+  changes are not crash-atomic. Live offer, reconnect, protection and swap tests
+  remain.
 - The ordinary trader can reroll a carried non-awakened Gold Gem with one to
   seven valid harvested fragments, retaining the count and unrelated metadata.
   It consumes the trader and replaces the Gold Gem immediately, rather than

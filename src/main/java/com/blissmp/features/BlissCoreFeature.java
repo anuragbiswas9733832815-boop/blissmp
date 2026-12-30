@@ -2,6 +2,8 @@ package com.blissmp.features;
 
 import com.blissmp.BlissMP;
 import com.blissmp.Feature;
+import com.blissmp.commands.CommandManager;
+import org.bukkit.command.CommandSender;
 import com.blissmp.managers.Vars;
 import com.blissmp.features.gems.GoldTrader;
 import com.blissmp.utils.Bliss;
@@ -102,8 +104,10 @@ public final class BlissCoreFeature implements Feature {
     @Override
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
-        listener = new CoreListener();
+        CoreListener core = new CoreListener();
+        listener = core;
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        plugin.getCommands().register(core, "gemtrade", "gemtradeaccept");
         plugin.getCommands().register(BlissCommands.INSTANCE,
                 "bliss", "blissgems", "blissgems:bliss", "blissgems:blissgems",
                 "swapgem", "set-tier", "addenergy",
@@ -265,7 +269,60 @@ public final class BlissCoreFeature implements Feature {
     // listener
     // ------------------------------------------------------------------
 
-    private final class CoreListener implements Listener {
+    static boolean swapEnabled() {
+        BlissMP instance = BlissMP.getInstance();
+        return instance != null && instance.getConfig().getBoolean("trading.swap.enabled", true);
+    }
+
+    private final class CoreListener implements Listener, CommandManager.CommandHandler {
+        @Override
+        public boolean execute(CommandSender sender, String label, String[] args) {
+            if (!(sender instanceof Player player)) {
+                Text.send(sender, "&cOnly players can use gem swaps.");
+                return true;
+            }
+            switch (GemTradeCommand.parse(label, args)) {
+                case ACCEPT: return respondToOffer(player, true);
+                case DECLINE: return respondToOffer(player, false);
+                case HELP:
+                    Text.send(player, "&e/gemtrade <player> &7| &e/gemtrade accept &7| &e/gemtrade decline");
+                    return true;
+                case SEND: break;
+            }
+            Player target = Bukkit.getPlayerExact(args[0]);
+            if (target == null || !target.isOnline()) {
+                Text.send(player, "<##FFE188>🔮 &cThat player isn't online.");
+                return true;
+            }
+            sendSwapOffer(player, target);
+            return true;
+        }
+
+        private boolean respondToOffer(Player player, boolean accept) {
+            var offer = SWAP_OFFERS.peek(player.getUniqueId());
+            if (offer == null) {
+                Text.send(player, "<##FFE188>🔮 &cYou don't have an active swap offer.");
+                return true;
+            }
+            Player requester = Bukkit.getPlayer(offer.sender());
+            if (requester == null || !requester.isOnline()) {
+                SWAP_OFFERS.take(player.getUniqueId(), offer.sender(), offer.id().toString());
+                Text.send(player, "<##FFE188>🔮 &cThat player is no longer online.");
+                return true;
+            }
+            String[] args = accept ? new String[]{requester.getName(), offer.id().toString()}
+                    : new String[]{"decline", requester.getName(), offer.id().toString()};
+            return BlissCommands.INSTANCE.swapgem(player, args);
+        }
+
+        @Override
+        public List<String> tabComplete(CommandSender sender, String label, String[] args) {
+            if (!label.equalsIgnoreCase("gemtrade") || args.length != 1) return List.of();
+            List<String> choices = new ArrayList<>(List.of("accept", "decline", "deny"));
+            for (Player online : Bukkit.getOnlinePlayers()) choices.add(online.getName());
+            return CommandManager.filter(choices, args[0]);
+        }
+
 
         // ---- join / quit / jump --------------------------------------
 
@@ -525,6 +582,11 @@ public final class BlissCoreFeature implements Feature {
         }
 
         private void sendSwapOffer(Player p, Player other) {
+            if (!swapEnabled() || p.isDead() || other.isDead() || hasNoTraderCurse(p.getUniqueId().toString())
+                    || !tempNotSet("-trading::" + p.getUniqueId())) {
+                Text.send(p, "<##FFE188>🔮 &cGem swaps are unavailable right now.");
+                return;
+            }
             if (p.equals(other)) {
                 Text.send(p, "<##FFE188>🔮 &cYou can't swap with yourself.");
                 return;
@@ -535,6 +597,10 @@ public final class BlissCoreFeature implements Feature {
             }
             if (BlissGemOps.blissHasRestrictedMythic(other)) {
                 Text.send(p, "That player has a mythic gem, they can't trade it");
+                return;
+            }
+            if (BlissCommands.findSwapTrader(p) < 0) {
+                Text.send(p, "<##FFE188>🔮 &cYou need a Trader to send a gem swap.");
                 return;
             }
             SwapGemSnapshot senderGem = SwapGemSnapshot.capture(p);

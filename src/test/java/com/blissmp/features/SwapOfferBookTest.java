@@ -21,8 +21,10 @@ class SwapOfferBookTest {
         UUID first = UUID.randomUUID(), second = UUID.randomUUID(), recipient = UUID.randomUUID();
         book.put(first, recipient, "fire", "life");
         var offer = book.put(second, recipient, "speed", "life");
+        assertSame(offer, book.peek(recipient));
         assertNull(book.take(recipient, first, null));
         assertSame(offer, book.take(recipient, second, null));
+        assertNull(book.peek(recipient));
         assertNull(book.take(recipient, second, null));
     }
 

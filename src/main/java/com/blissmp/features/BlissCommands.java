@@ -1040,7 +1040,7 @@ public final class BlissCommands implements CommandManager.CommandHandler {
     // /swapgem
     // ------------------------------------------------------------------
 
-    private boolean swapgem(CommandSender sender, String[] args) {
+    boolean swapgem(CommandSender sender, String[] args) {
         if (!(sender instanceof Player self)) {
             return true;
         }
@@ -1074,6 +1074,10 @@ public final class BlissCommands implements CommandManager.CommandHandler {
             send(self, "That player has a mythic gem, they can't trade it");
             return true;
         }
+        if (!BlissCoreFeature.swapEnabled() || self.isDead() || other.isDead()) {
+            send(self, "<##FFE188>🔮 &cGem swaps are unavailable right now.");
+            return true;
+        }
         var offer = BlissCoreFeature.SWAP_OFFERS.take(self.getUniqueId(), other.getUniqueId(), arg(args, 1));
         if (offer == null) {
             send(self, "<##FFE188>🔮 &cNo active gem swap offer from &e" + other.getName());
@@ -1090,17 +1094,8 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         int slot2 = recipientGem.slot();
         ItemStack gemStack1 = senderGem.item();
         ItemStack gemStack2 = recipientGem.item();
-        // Consume one Trader item from the requester (other)
-        int traderSlot = -1;
-        String traderPlain = Text.plain(Text.mm("<##E9C2FF>&lᴛʀᴀᴅᴇʀ"));
-        for (int i = 0; i < other.getInventory().getSize(); i++) {
-            ItemStack it = other.getInventory().getItem(i);
-            if (it != null && !it.getType().isAir() && !Bliss.isGem(it)
-                    && Text.plain(Bliss.itemName(it)).contains(traderPlain)) {
-                traderSlot = i;
-                break;
-            }
-        }
+        // Consume one Trader item from the requester (other).
+        int traderSlot = findSwapTrader(other);
         if (traderSlot < 0) {
             send(self, "<##FFE188>🔮 &c" + other.getName() + " no longer has a Trader item.");
             send(other, "<##FFE188>🔮 &cYou need a Trader item to complete the swap.");
@@ -1132,6 +1127,16 @@ public final class BlissCommands implements CommandManager.CommandHandler {
         send(self, "<##FFE188>🔮 &aGem swap completed with &e" + other.getName() + "&a!");
         send(other, "<##FFE188>🔮 &aGem swap completed with &e" + self.getName() + "&a!");
         return true;
+    }
+
+    static int findSwapTrader(Player player) {
+        String traderPlain = Text.plain(Text.mm("<##E9C2FF>&lᴛʀᴀᴅᴇʀ"));
+        for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
+            ItemStack item = player.getInventory().getItem(slot);
+            if (item != null && !item.getType().isAir() && !Bliss.isGem(item)
+                    && Text.plain(Bliss.itemName(item)).contains(traderPlain)) return slot;
+        }
+        return -1;
     }
 
     // ------------------------------------------------------------------
