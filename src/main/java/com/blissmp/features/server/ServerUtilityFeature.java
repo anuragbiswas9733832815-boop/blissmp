@@ -13,12 +13,14 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Item;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
@@ -186,15 +188,64 @@ public final class ServerUtilityFeature implements Feature, Listener, CommandMan
             clearRoll();
             return;
         }
+        if (!deliverEgg(winner)) {
+            Bukkit.broadcast(Component.text("Dragon egg roll cancelled: the egg could not be delivered.", NamedTextColor.RED));
+            clearRoll();
+            return;
+        }
+        // The winner's eggs were already removed (or the new egg was dropped).
         for (Player player : Bukkit.getOnlinePlayers()) {
-            player.getInventory().remove(Material.DRAGON_EGG);
+            if (player != winner) player.getInventory().remove(Material.DRAGON_EGG);
         }
         showTitle(winner.getName(), true);
         playForAll("entity.ender_dragon.growl");
-        for (ItemStack left : winner.getInventory().addItem(new ItemStack(Material.DRAGON_EGG)).values()) {
-            winner.getWorld().dropItemNaturally(winner.getLocation(), left);
-        }
         clearRoll();
+    }
+
+    /** Deliver first so cancelled world drops do not destroy the old eggs. */
+    private boolean deliverEgg(Player winner) {
+        PlayerInventory inventory = winner.getInventory();
+        List<Material> storage = java.util.Arrays.stream(inventory.getStorageContents())
+                .map(item -> item == null ? Material.AIR : item.getType()).toList();
+        if (!EggRollDeliveryRules.fitsInStorage(storage)) {
+            Item dropped;
+            try {
+                dropped = winner.getWorld().dropItemNaturally(winner.getLocation(), new ItemStack(Material.DRAGON_EGG));
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Dragon egg roll drop failed: " + ex.getMessage());
+                return false;
+            }
+            if (!dropped.isValid() || dropped.isDead()) return false;
+            if (!winner.isOnline()) { dropped.remove(); return false; }
+            ItemStack[] original = snapshot(inventory);
+            try {
+                inventory.remove(Material.DRAGON_EGG);
+                return true;
+            } catch (RuntimeException ex) {
+                dropped.remove();
+                inventory.setContents(original);
+                plugin.getLogger().warning("Dragon egg roll inventory cleanup failed: " + ex.getMessage());
+                return false;
+            }
+        }
+
+        ItemStack[] original = snapshot(inventory);
+        try {
+            inventory.remove(Material.DRAGON_EGG);
+            if (inventory.addItem(new ItemStack(Material.DRAGON_EGG)).isEmpty()) return true;
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Dragon egg roll inventory delivery failed: " + ex.getMessage());
+        }
+        inventory.setContents(original);
+        return false;
+    }
+
+    private static ItemStack[] snapshot(PlayerInventory inventory) {
+        ItemStack[] contents = inventory.getContents();
+        for (int i = 0; i < contents.length; i++) {
+            if (contents[i] != null) contents[i] = contents[i].clone();
+        }
+        return contents;
     }
 
     private static void showTitle(String name, boolean result) {

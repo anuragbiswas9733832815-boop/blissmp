@@ -116,7 +116,10 @@ features remain active unless explicitly changed below.
   base damage is reduced or cancelled per the Skript.
 - `Server Stuff/Join.sk`, `broadcast.sk`, and `discord.sk`: egg-holder glow,
   `/eggroll`, `/broadcast`, and a configurable `/discord` link (the source's
-  old Discord invite is not imported). The source's one-tick join teleport is
+  old Discord invite is not imported). Egg rolls now deliver to the winner
+  before removing other players' eggs; if their storage is full, a cancelled or
+  failed world drop aborts the roll without deliberately removing the old eggs.
+  This is not crash-atomic and needs live full-inventory and protection-plugin testing. The source's one-tick join teleport is
   available only by opting into `server.join-teleport.enabled`; its world and
   coordinates default to the source values but are configurable. Existing
   configs may need the keys added manually. Verify the landing location first:
