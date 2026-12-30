@@ -141,6 +141,7 @@ public final class NemAstraFeature implements Feature {
             send(player, "<##A01FFF>🔮 &cYou aren't cursed.");
             return true;
         }
+        if (player.getGameMode() == GameMode.SPECTATOR) return true;
         if (Boolean.TRUE.equals(Vars.getTemp("-AstralProjection::" + uuid))) {
             return true;
         }
@@ -171,11 +172,17 @@ public final class NemAstraFeature implements Feature {
                     net.kyori.adventure.bossbar.BossBar.Color.BLUE,
                     net.kyori.adventure.bossbar.BossBar.Overlay.PROGRESS);
             Vars.setTemp("-daggersBossBar::" + uuid, bar);
+            Vars.setTemp("-daggersBossBarProgress::" + uuid, 100);
             player.showBossBar(bar);
             Vars.setTemp("-daggerAmount::" + uuid, 5);
             Vars.setTemp("-Daggers::" + uuid, true);
             Vars.setTemp("-daggercooldown::" + uuid, false);
+            List<Object> existingPlayers = Vars.getTempList("-AstraDaggerPlayers::*");
+            List<Object> daggerPlayers = existingPlayers == null ? new ArrayList<>() : new ArrayList<>(existingPlayers);
+            if (!daggerPlayers.contains(player)) daggerPlayers.add(player);
+            Vars.setTemp("-AstraDaggerPlayers::*", daggerPlayers);
             for (int i = 1; i <= 5; i++) {
+                Vars.setTemp("-ShotDagger" + i + "::" + uuid, false);
                 spawnDaggerStand(player, i);
             }
             return true;
@@ -183,50 +190,25 @@ public final class NemAstraFeature implements Feature {
         if (Boolean.TRUE.equals(Vars.getTemp("-daggercooldown::" + uuid))) {
             return true;
         }
-        player.playSound(player.getLocation(), "item.trident.throw", 1f, 1f);
         Object amountObj = Vars.getTemp("-daggerAmount::" + uuid);
         int amount = amountObj instanceof Number n ? n.intValue() : 0;
-        if (amount == 5) {
-            Vars.setTemp("-daggerAmount::" + uuid, 4);
-            killDaggerStand(player, 5);
-            AstraDaggerSystem.launchDagger(player);
-        } else if (amount == 4) {
-            Vars.setTemp("-daggerAmount::" + uuid, 3);
-            killDaggerStand(player, 3);
-            AstraDaggerSystem.launchDagger(player);
-        } else if (amount == 3) {
-            Vars.setTemp("-daggerAmount::" + uuid, 2);
-            killDaggerStand(player, 1);
-            AstraDaggerSystem.launchDagger(player);
-        } else if (amount == 2) {
-            Vars.setTemp("-daggerAmount::" + uuid, 1);
-            killDaggerStand(player, 2);
-            AstraDaggerSystem.launchDagger(player);
-        } else if (amount == 1) {
-            Vars.setTemp("-daggerAmount::" + uuid, 0);
-            killDaggerStand(player, 4);
-            AstraDaggerSystem.launchDagger(player);
-            // Fully reset the NemGem dagger state after the fifth shot.
-            Vars.setTemp("-Daggers::" + uuid, false);
-            Vars.setTemp("-daggerAmount::" + uuid, 0);
-            for (int i = 1; i <= 5; i++) {
-                killDaggerStand(player, i);
-            }
-            Object barObj = Vars.getTemp("-daggersBossBar::" + uuid);
-            if (barObj instanceof BossBar bar) {
-                bar.progress(0f);
-                player.hideBossBar(bar);
-                BossBar empty = BossBar.bossBar(Component.text("Daggers"), 0f,
-                        net.kyori.adventure.bossbar.BossBar.Color.BLUE,
-                        net.kyori.adventure.bossbar.BossBar.Overlay.PROGRESS);
-                Vars.setTemp("-daggersBossBar::" + uuid, empty);
-            }
-            Vars.setTemp("-daggercooldown::" + uuid, false);
-            Bliss.blissSetCooldown("Daggers::" + uuid, ms(1, 30), player);
-            return true;
-        }
+        int standIndex = NemAstraDaggerRules.standForAmount(amount);
+        if (standIndex == 0) return true;
+        player.playSound(player.getLocation(), "item.trident.throw", 1f, 2f);
         Vars.setTemp("-daggercooldown::" + uuid, true);
-        later(7L, () -> Vars.setTemp("-daggercooldown::" + uuid, false));
+        Vars.setTemp("-daggerAmount::" + uuid, amount - 1);
+        Vars.setTemp("-ShotDagger" + standIndex + "::" + uuid, true);
+        killDaggerStand(player, standIndex);
+        AstraDaggerSystem.launchDagger(player);
+        if (amount == 1) {
+            Vars.setTemp("-Daggers::" + uuid, false);
+            Vars.deleteTemp("-daggersBossBarProgress::" + uuid);
+            Object barObj = Vars.getTemp("-daggersBossBar::" + uuid);
+            if (barObj instanceof BossBar bar) player.hideBossBar(bar);
+            Bliss.blissSetCooldown("Daggers::" + uuid, ms(1, 30), player);
+        }
+        later(NemAstraDaggerRules.SHOT_DELAY_TICKS,
+                () -> Vars.setTemp("-daggercooldown::" + uuid, false));
         return true;
     }
 
@@ -235,6 +217,7 @@ public final class NemAstraFeature implements Feature {
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
             com.blissmp.utils.Bliss.setCustomModelData(meta, 230);
+            meta.setEnchantmentGlintOverride(true);
             item.setItemMeta(meta);
         }
         return item;
@@ -247,6 +230,11 @@ public final class NemAstraFeature implements Feature {
                     as.setMarker(true);
                     as.setInvisible(true);
                     as.setInvulnerable(true);
+                    as.setPersistent(false);
+                    as.addScoreboardTag("astra_phantom_dagger_display");
+                    as.addDisabledSlots(org.bukkit.inventory.EquipmentSlot.HEAD, org.bukkit.inventory.EquipmentSlot.CHEST,
+                            org.bukkit.inventory.EquipmentSlot.LEGS, org.bukkit.inventory.EquipmentSlot.FEET,
+                            org.bukkit.inventory.EquipmentSlot.HAND, org.bukkit.inventory.EquipmentSlot.OFF_HAND);
                     as.getEquipment().setHelmet(helmet.clone());
                 });
         Vars.setTemp("-Dagger" + index + "::" + player.getUniqueId(), stand);

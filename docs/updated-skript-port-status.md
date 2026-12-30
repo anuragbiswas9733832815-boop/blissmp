@@ -8,6 +8,14 @@ features remain active unless explicitly changed below.
 
 - `Gems/life.sk`: dragon egg increases Life's normal base to 20 hearts.
 - `Gems/astra.sk`: dagger throw sound pitch is 2.
+- `Gems/NemAstra.sk`: the command-based Phantom Daggers path now blocks
+  spectators, uses the updated shot order, ten-tick shot interval and sound pitch,
+  tags glinting nonpersistent displays, and registers with the shared Astra orbit
+  and boss-bar lifecycle. Global `-Daggering` is not set for this path to avoid
+  one player overwriting another's state. The shared timeout currently applies
+  Astra's 4m35s cooldown rather than NemAstra's 1m30s timeout; fifth-shot
+  cooldown remains 1m30s. NemAstra bindings remain unfinished; shared
+  standard/Nem dagger interactions and cleanup need live testing.
 - `Gems/fire.sk`: updated Crisp expansion pulse and rotating ring visuals/timing.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
 - `Gems/puff.sk`: broken held gems are rejected before Dash tier/cooldown
