@@ -244,24 +244,31 @@ public final class BlissOrbSystem {
         if (!orbLoc.getChunk().isLoaded()) {
             orbLoc.getChunk().load();
         }
-        boolean usePack = useResourcePackModel(currentConfig());
+        FileConfiguration config = currentConfig();
+        BlissOrbVisual.Style style = BlissOrbVisual.select(useResourcePackModel(config),
+                config != null ? config.getString("bliss-point.resource-pack-style", "legacy") : "legacy");
         ItemStack stack;
         float scale;
-        if (usePack) {
+        if (style == BlissOrbVisual.Style.VANILLA) {
+            stack = new ItemStack(Material.NETHER_STAR);
+            scale = 2.0f;
+        } else {
             stack = new ItemStack(Material.PAPER);
             ItemMeta meta = stack.getItemMeta();
             if (meta != null) {
-                meta.setItemModel(new NamespacedKey("skyboxes", "sky_2"));
+                if (style == BlissOrbVisual.Style.UPDATED_PACK) {
+                    Bliss.setCustomModelData(meta, 571);
+                } else {
+                    meta.setItemModel(new NamespacedKey("skyboxes", "sky_2"));
+                }
                 stack.setItemMeta(meta);
             }
-            scale = 3.0f;
-        } else {
-            stack = new ItemStack(Material.NETHER_STAR);
-            scale = 2.0f;
+            scale = style == BlissOrbVisual.Style.UPDATED_PACK ? 8.0f : 3.0f;
         }
         ItemDisplay display = world.spawn(orbLoc, ItemDisplay.class, e -> {
             e.addScoreboardTag("bliss_orb");
             e.addScoreboardTag("blisspoint");
+            if (style == BlissOrbVisual.Style.UPDATED_PACK) e.addScoreboardTag("orbtest");
             e.setBillboard(Display.Billboard.CENTER);
             e.setBrightness(new Display.Brightness(15, 15));
             e.setItemStack(stack);
@@ -271,8 +278,8 @@ public final class BlissOrbSystem {
                     new Vector3f(scale, scale, scale),
                     new Quaternionf(0f, 0f, 0f, 1f)));
             e.setViewRange(18.0f);
-            e.setTeleportDuration(2);
-            e.setInterpolationDuration(3);
+            e.setTeleportDuration(style == BlissOrbVisual.Style.UPDATED_PACK ? 1 : 2);
+            e.setInterpolationDuration(style == BlissOrbVisual.Style.UPDATED_PACK ? 2 : 3);
             e.setPersistent(true);
         });
         setOrb(display);

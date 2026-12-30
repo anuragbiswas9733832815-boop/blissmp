@@ -127,8 +127,12 @@ features remain active unless explicitly changed below.
   existing horizontal detection and avoid per-tick persistent writes, the jump
   trigger remains centered on the fixed orb location rather than following the
   bob or using the source's three-dimensional radius. Existing optional
-  resource-pack model and fallback remain unchanged. Visual and flight-plugin
-  compatibility require live-server testing.
+  resource-pack model and fallback remain unchanged by default. Servers with the
+  updated resource pack can opt into paper model 571 and scale 8 using
+  `bliss-point.use-resource-pack-model: true` and `resource-pack-style: updated`;
+  the style applies on orb reactivation or respawn. Existing pack users keep the
+  legacy sky model unless they opt in. Visual and flight-plugin compatibility
+  require live-server testing.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Events & lore/energy_games.sk`: updated `/eg` alias, `event`, `subevent`
   and `sub-event` command forms, `/energygames give tracker` and rule `accept`

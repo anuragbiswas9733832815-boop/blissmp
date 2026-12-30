@@ -262,6 +262,10 @@ bliss-point:
   # the "skyboxes:sky_2" item model. When false, renders a glowing Nether Star
   # display + particle core so it is always visible on vanilla clients.
   use-resource-pack-model: false
+  # With the resource-pack option enabled, "legacy" keeps skyboxes:sky_2;
+  # "updated" selects the updated script's paper custom model data 571.
+  # Changes take effect when the orb is reactivated or respawned.
+  resource-pack-style: legacy
   # Horizontal jump-trigger radius (in blocks) underneath the orb.
   detection-radius: 2.5
   # Height (in blocks) players are launched upward when jumping under the orb.
