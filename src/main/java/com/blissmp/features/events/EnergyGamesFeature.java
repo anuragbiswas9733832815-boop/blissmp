@@ -74,7 +74,7 @@ public final class EnergyGamesFeature implements Feature {
 
     private static final String[] TAB1 = {
             "Start", "End", "Tracker", "Give", "Rule", "Trade",
-            "Event", "Glowing", "Double-Energy", "Silence"};
+            "Event", "Glowing", "Double-Energy", "Silence", "Armor", "Armour"};
     private static final NamespacedKey PIECE_KEY =
             NamespacedKey.fromString("energygames:set_piece");
 
@@ -572,7 +572,7 @@ public final class EnergyGamesFeature implements Feature {
                     org.bukkit.command.CommandSender sender, String label,
                     String[] args) {
                 if (!Bliss.isOpOrAdmin(sender)) {
-                    return args.length <= 1 ? List.of("Trade") : List.of();
+                    return args.length <= 1 ? List.of("Trade", "Armor", "Armour") : List.of();
                 }
                 if (args.length <= 1) {
                     return List.of(TAB1);
@@ -612,6 +612,11 @@ public final class EnergyGamesFeature implements Feature {
         String sub = args[0].toLowerCase(Locale.ROOT);
         String sub2 = args.length >= 2
                 ? args[1].toLowerCase(Locale.ROOT) : "";
+
+        if (sub.equals("armor") || sub.equals("armour")) {
+            armorDiagnostics(player);
+            return;
+        }
 
         if (sub.equals("trade")) {
             if (!isTrue(Vars.get("EnergyGames"))) {
@@ -750,6 +755,16 @@ public final class EnergyGamesFeature implements Feature {
             }
             default -> send(player, "&cIncorrect Argument");
         }
+    }
+
+    /** Inspect current state without changing anyone's potion effects. */
+    private static void armorDiagnostics(Player player) {
+        String tag = energyPieceType(player.getInventory().getLeggings());
+        PotionEffect effect = player.getPotionEffect(PotionEffectType.WEAVING);
+        player.sendMessage(EnergyGamesArmorDiagnostics.leggingsTag(tag));
+        player.sendMessage(EnergyGamesArmorDiagnostics.weaving(effect != null,
+                effect != null && effect.isInfinite(), effect == null ? 0 : effect.getAmplifier(),
+                effect == null ? 0 : effect.getDuration()));
     }
 
     private void ruleCommand(Player player, String[] args) {

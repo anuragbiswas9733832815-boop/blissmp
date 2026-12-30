@@ -115,6 +115,9 @@ features remain active unless explicitly changed below.
   another effect can delay the set bonus. The helmet retains the legacy
   continuously refreshed three-second Health Boost to avoid repeated health
   loss from effect expiration. This does not forcibly remove other effects.
+  `/eg armor` and `/eg armour` provide read-only leggings-tag and current Weaving
+  diagnostics to the player, including duration and amplifier. Unlike the source,
+  they do not apply an infinite effect or intercept/log potion-effect events.
   Admins can explicitly toggle `/eg rule noneth` or disable it with `/eg rule
   reset`. While active, every two seconds and immediately on enabling, netherite
   armor in online players' inventory slots 0–40 is irreversibly converted to
