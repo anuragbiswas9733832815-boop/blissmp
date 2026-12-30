@@ -29,7 +29,7 @@ public final class HourglassPreviewFeature implements Feature, Listener, Command
     @Override public void enable(BlissMP plugin) {
         this.plugin = plugin;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
-        plugin.getCommands().register(this, "hourglasstest");
+        plugin.getCommands().register(this, "hourglasstest", "testendrodcircle");
     }
     @Override public void disable() {
         HandlerList.unregisterAll(this);
@@ -49,6 +49,10 @@ public final class HourglassPreviewFeature implements Feature, Listener, Command
             return true;
         }
         if (!sender.isOp()) { sender.sendMessage("You must be an operator."); return true; }
+        String command = label.toLowerCase(java.util.Locale.ROOT);
+        int colon = command.indexOf(':');
+        if (colon >= 0) command = command.substring(colon + 1);
+        if (command.equals("testendrodcircle")) return startCircle(player, args);
         double width = 4, height = 4.4;
         try {
             if (args.length > 2) throw new IllegalArgumentException();
@@ -85,6 +89,35 @@ public final class HourglassPreviewFeature implements Feature, Listener, Command
             }
         }.runTaskTimer(plugin, 0L, 2L);
         sessions.put(id, task);
+        return true;
+    }
+
+    private boolean startCircle(Player player, String[] args) {
+        if (args.length > 1) { player.sendMessage("Usage: /testendrodcircle [player]"); return true; }
+        Player target = args.length == 0 ? player : Bukkit.getPlayerExact(args[0]);
+        if (target == null) { player.sendMessage("Player not found online."); return true; }
+        UUID id = player.getUniqueId();
+        if (!sessions.containsKey(id) && sessions.size() >= MAX_SESSIONS) {
+            player.sendMessage("Too many hourglass previews are already running.");
+            return true;
+        }
+        cancel(id);
+        Location center = target.getLocation().clone();
+        BukkitTask task = new BukkitRunnable() {
+            int tick;
+            @Override public void run() {
+                if (!player.isOnline() || Bukkit.getPlayer(id) != player
+                        || center.getWorld() == null || !center.isChunkLoaded()) {
+                    sessions.remove(id);
+                    cancel();
+                    return;
+                }
+                EndRodCircleVisual.draw(center, tick++);
+                if (tick >= EndRodCircleGeometry.DURATION) { sessions.remove(id); cancel(); }
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+        sessions.put(id, task);
+        player.sendMessage("End rod circle at " + target.getName());
         return true;
     }
 

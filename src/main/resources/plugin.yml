@@ -471,6 +471,10 @@ commands:
     description: Preview the updated hourglass particle effect.
     usage: /hourglasstest [width] [height]
     permission: op
+  testendrodcircle:
+    description: Preview the end-rod circle at a player.
+    usage: /testendrodcircle [player]
+    permission: op
 
 permissions:
   op:
