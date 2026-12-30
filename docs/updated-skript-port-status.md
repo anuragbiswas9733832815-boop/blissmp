@@ -122,6 +122,13 @@ features remain active unless explicitly changed below.
   treated as solid for exposure checks. Larger rings are sampled and can appear sparse. The orb
   and ring models need the source resource pack; live visual, performance and
   chunk-lifecycle testing are outstanding.
+- `System/bliss.sk`: the Bliss Point display and its orbit/end-rod particles now
+  follow the updated one-block, 160-tick bob. To preserve the Java launch pad's
+  existing horizontal detection and avoid per-tick persistent writes, the jump
+  trigger remains centered on the fixed orb location rather than following the
+  bob or using the source's three-dimensional radius. Existing optional
+  resource-pack model and fallback remain unchanged. Visual and flight-plugin
+  compatibility require live-server testing.
 - `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
 - `Events & lore/energy_games.sk`: updated `/eg` alias, `event`, `subevent`
   and `sub-event` command forms, `/energygames give tracker` and rule `accept`

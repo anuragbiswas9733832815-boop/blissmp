@@ -584,15 +584,10 @@ public final class BlissOrbSystem {
                 if (!Vars.isSet("BlissOrbitSpeed") || !Vars.isSet("BlissPointBobSpeed")) {
                     initOrbitState();
                 }
-                double phase = num(Vars.getTemp("-BlissPointBobPhase"))
-                        + num(Vars.get("BlissPointBobSpeed"));
-                if (phase >= 360) {
-                    phase -= 360;
-                }
+                int phase = BlissOrbMotion.nextPhase((int) num(Vars.getTemp("-BlissPointBobPhase")));
                 Vars.setTemp("-BlissPointBobPhase", phase);
                 Location bobLoc = orbLoc.clone();
-                bobLoc.setY(bobLoc.getY()
-                        + sinDeg(phase) * num(Vars.get("BlissPointBobHeight")));
+                bobLoc.setY(bobLoc.getY() + BlissOrbMotion.offset(phase));
                 Entity orb = resolveOrb();
                 if ((orb == null || !orb.isValid()) && orbLoc.getChunk().isLoaded()) {
                     orb = spawnOrbEntity(bobLoc);
@@ -600,19 +595,19 @@ public final class BlissOrbSystem {
                 if (orb != null && orb.isValid()) {
                     orb.teleport(bobLoc);
                 }
-                orbit(orbLoc);
+                orbit(bobLoc);
                 World world = orbLoc.getWorld();
                 // Core orb aura so the Bliss Point is vividly visible on all clients
                 dust(bobLoc.clone().add(rand(-0.45, 0.45), rand(-0.45, 0.45), rand(-0.45, 0.45)),
                         128, 255, 255, 1.8);
                 dust(bobLoc.clone().add(rand(-0.35, 0.35), rand(-0.35, 0.35), rand(-0.35, 0.35)),
                         255, 215, 115, 1.5);
-                Location endLoc = orbLoc.clone().add(
+                Location endLoc = bobLoc.clone().add(
                         rand(-0.6, 0.6), rand(-0.6, 0.6), rand(-0.6, 0.6));
                 world.spawnParticle(Particle.END_ROD, endLoc, 1, 0, 0, 0, 0.12, null);
 
                 // Subtle ground jump-pad ring directly underneath the orb
-                double ringAngle = phase * 3.0;
+                double ringAngle = phase * 4.5;
                 double ringR = Math.min(2.2, detectionRadius(currentConfig()));
                 Location padPoint = orbLoc.clone().add(
                         cosDeg(ringAngle) * ringR, -5.35, sinDeg(ringAngle) * ringR);
