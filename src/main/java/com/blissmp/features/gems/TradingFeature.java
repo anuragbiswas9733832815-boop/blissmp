@@ -27,6 +27,7 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -43,10 +44,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * tier-2 gem; {@code {-atenergy}} keeps the <em>last</em> gem's energy;
  * {@code TradeGUIChance} is {@code floor(100 / remaining gems)} which lines up
  * exactly with the {@code tradegui::<gem>2::<chance>} template keys built by
- * {@code items.sk} ({@code 100, 50, 33, 25, 20, 16, 14, 12}); slot indices are
- * matched against {@code event.getSlot()} (so bottom-inventory clicks with the
- * same index also trigger, as in the original); and both inventory-close
- * handlers run, leaving {@code gemnames} ultimately unset.</p>
+ * {@code items.sk} ({@code 100, 50, 33, 25, 20, 16, 14, 12}). Only top-menu
+ * slots are actionable; all carried standard gem types are locked as owned.</p>
  */
 public final class TradingFeature implements Feature {
 
@@ -75,6 +74,7 @@ public final class TradingFeature implements Feature {
 
     private final Set<Inventory> openTradeGuis =
             Collections.newSetFromMap(new WeakHashMap<>());
+    private final Map<Inventory, Set<String>> ownedGemTypes = new WeakHashMap<>();
     private final Map<UUID, Long> tradeSessionSeq = new ConcurrentHashMap<>();
     private Listener listener;
 
@@ -92,7 +92,11 @@ public final class TradingFeature implements Feature {
 
     @Override
     public void disable() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (openTradeGuis.contains(player.getOpenInventory().getTopInventory())) player.closeInventory();
+        }
         openTradeGuis.clear();
+        ownedGemTypes.clear();
         tradeSessionSeq.clear();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
@@ -131,17 +135,6 @@ public final class TradingFeature implements Feature {
         List<Object> names = gemNames(uuid);
         names.removeIf(v -> String.valueOf(v).equals(gem));
         setGemNames(uuid, names);
-    }
-
-    /** Skript: {@code TradeGUIChance(p)}. */
-    private static void tradeGuiChance(Player p) {
-        int remaining = gemNames(p.getUniqueId()).size();
-        if (remaining <= 0) {
-            // Skript: 100 / 0 fails → {-numgemchance} stays unset; the follow-up
-            // loop over the (empty) gemnames list then does nothing.
-            return;
-        }
-        Vars.setTemp("-numgemchance::" + p.getUniqueId(), 100 / remaining);
     }
 
     /** Skript: {@code ClearTradeState(p)}. */
@@ -231,6 +224,13 @@ public final class TradingFeature implements Feature {
             setGemNames(p.getUniqueId(), new java.util.ArrayList<>(GEM_NAME_POOL));
             Inventory gui = Bukkit.createInventory(null, 27, Text.mm(MENU_TITLE_MINI));
             openTradeGuis.add(gui);
+            Set<String> owned = new HashSet<>();
+            for (ItemStack item : p.getInventory().getContents()) {
+                String gem = item == null ? null : Bliss.getGem(item);
+                if (gem != null && GEM_SLOT_INDEX.containsKey(gem)) owned.add(gem);
+            }
+            ownedGemTypes.put(gui, owned);
+            Vars.setTemp("-energyrequired::" + uuid, 0);
             tradeSessionSeq.merge(p.getUniqueId(), 1L, Long::sum);
             p.openInventory(gui);
             Vars.setTemp("-trading::" + uuid, true);
@@ -263,6 +263,8 @@ public final class TradingFeature implements Feature {
                 }
                 fillMenu(gui, gem, "14");
             }
+            redrawTradeMenu(gui, gemNames(p.getUniqueId()), owned, 0,
+                    Vars.getTempInt("-atenergy::" + uuid, 0));
         }
 
         /** Slots 9–17 with the player's own gem marked {@code ::02}. */
@@ -290,6 +292,7 @@ public final class TradingFeature implements Feature {
             }
             Inventory closed = event.getInventory();
             boolean wasTracked = openTradeGuis.remove(closed);
+            ownedGemTypes.remove(closed);
             String uuid = p.getUniqueId().toString();
             if (!wasTracked || !tempTrue("-trading::" + uuid)) {
                 return;
@@ -427,50 +430,46 @@ public final class TradingFeature implements Feature {
                     break;
                 }
             }
-            // Ignore clicks on already-excluded slots, the player's own gem, or when only 1 gem remains
-            if (!inPool || currentPool.size() <= 1) {
+            int energyRequired = Vars.getTempInt("-energyrequired::" + uuid, 0);
+            int atEnergy = Vars.getTempInt("-atenergy::" + uuid, 0);
+            Set<String> owned = ownedGemTypes.getOrDefault(top, Set.of());
+            TradeSelectionRules.Action action = TradeSelectionRules.choose(
+                    owned.contains(gem), inPool, currentPool.size(), atEnergy, energyRequired);
+            if (action == TradeSelectionRules.Action.NONE) {
+                sound(p, "block.note_block.pling", 1f, 0.5f);
                 return;
             }
-            int energyRequired = (Vars.getTemp("-energyrequired::" + uuid) instanceof Number n)
-                    ? n.intValue() : 0;
-            energyRequired += 1;
-            Vars.setTemp("-energyrequired::" + uuid, energyRequired);
-            int atEnergy = (Vars.getTemp("-atenergy::" + uuid) instanceof Number n)
-                    ? n.intValue() : 0;
-            atEnergy -= 1;
-            if (atEnergy < 0) {
-                atEnergy = 0;
-            }
-            Vars.setTemp("-atenergy::" + uuid, atEnergy);
-            // slot 13 = stack of "energyrequired" trade-shells in the current state
-            ItemStack trade = temp("energyitem::trade::" + atEnergy);
-            if (energyRequired <= 0 || trade == null) {
-                top.setItem(13, new ItemStack(Material.AIR));
+            if (action == TradeSelectionRules.Action.EXCLUDE) {
+                currentPool.removeIf(entry -> gem.equals(String.valueOf(entry)));
+                energyRequired++;
+                atEnergy--;
             } else {
+                currentPool.add(gem);
+                energyRequired--;
+                atEnergy++;
+            }
+            setGemNames(p.getUniqueId(), currentPool);
+            Vars.setTemp("-energyrequired::" + uuid, energyRequired);
+            Vars.setTemp("-atenergy::" + uuid, atEnergy);
+            redrawTradeMenu(top, currentPool, owned, energyRequired, atEnergy);
+            sound(p, "ui.button.click", 0.6f, 1.4f);
+        }
+
+        private void redrawTradeMenu(Inventory gui, List<Object> pool, Set<String> owned,
+                                     int energyRequired, int atEnergy) {
+            int chance = 100 / Math.max(1, pool.size());
+            for (var entry : GEM_SLOT_INDEX.entrySet()) {
+                String gem = entry.getKey();
+                String variant = owned.contains(gem) ? "02" : pool.contains(gem) ? String.valueOf(chance) : "0";
+                ItemStack template = temp("tradegui::" + gem + "2::" + variant);
+                if (template != null) gui.setItem(entry.getValue(), template.clone());
+            }
+            ItemStack trade = energyRequired > 0 ? temp("energyitem::trade::" + atEnergy) : null;
+            if (trade == null) trade = temp("energyitem::broken");
+            if (trade != null) {
                 ItemStack stack = trade.clone();
-                stack.setAmount(Math.min(energyRequired, stack.getMaxStackSize()));
-                top.setItem(13, stack);
-            }
-
-            ItemStack brokenVariant = temp("tradegui::" + gem + "2::0");
-            if (brokenVariant != null) {
-                top.setItem(event.getSlot(), brokenVariant.clone());
-            }
-            removeGemName(p.getUniqueId(), gem);
-            tradeGuiChance(p);
-
-            Integer chance = (Vars.getTemp("-numgemchance::" + uuid) instanceof Number n)
-                    ? n.intValue() : null;
-            for (Object o : gemNames(p.getUniqueId())) {
-                String name = String.valueOf(o);
-                Integer slot = GEM_SLOT_INDEX.get(name);
-                if (slot == null || chance == null) {
-                    continue;
-                }
-                ItemStack template = temp("tradegui::" + name + "2::" + chance);
-                if (template != null) {
-                    top.setItem(slot, template.clone());
-                }
+                if (energyRequired > 0) stack.setAmount(Math.min(energyRequired, stack.getMaxStackSize()));
+                gui.setItem(13, stack);
             }
         }
 
@@ -478,15 +477,7 @@ public final class TradingFeature implements Feature {
 
         @EventHandler(priority = EventPriority.NORMAL)
         public void onCancelAnyClick(InventoryClickEvent event) {
-            if (!(event.getWhoClicked() instanceof Player p)) {
-                return;
-            }
-            String uuid = p.getUniqueId().toString();
-            if (tempTrue("-trading::" + uuid)
-                    && Text.plain(event.getView().title()).equals(
-                    Text.plain(Text.mm(MENU_TITLE_MINI)))) {
-                event.setCancelled(true);
-            }
+            if (openTradeGuis.contains(event.getView().getTopInventory())) event.setCancelled(true);
         }
 
         @EventHandler(priority = EventPriority.NORMAL)

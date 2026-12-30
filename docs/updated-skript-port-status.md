@@ -197,6 +197,13 @@ features remain active unless explicitly changed below.
   Live event and plugin-compatibility testing is outstanding.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the
   corresponding MythicHUD font resource pack).
+- The ultimate Trader's selection grid now supports the updated reversible
+  exclusion toggle: excluding costs one energy, restoring refunds one, and at
+  least one outcome remains. Unlike the updated single-gem flow, the legacy
+  menu still treats every carried standard gem type as owned/locked; its trade
+  execution remains legacy and the wider trading rewrite is incomplete. Menu
+  items remain protected even if trade state clears. Live multi-gem, inventory,
+  energy and trade testing remains essential.
 - The ordinary trader can reroll a carried non-awakened Gold Gem with one to
   seven valid harvested fragments, retaining the count and unrelated metadata.
   It consumes the trader and replaces the Gold Gem immediately, rather than
