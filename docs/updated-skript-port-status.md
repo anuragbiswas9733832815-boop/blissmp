@@ -158,7 +158,10 @@ features remain active unless explicitly changed below.
   lifecycle cleanup is stricter than the source and needs live merchant testing.
   Tracker selection uses the updated 54-slot menu and
   deferred close, and skips compass retargeting across worlds while indicating
-  the target is elsewhere. Energy Set checks now run every five ticks with
+  the target is elsewhere. Tracker status is now shown only to the tracking
+  player, matching the updated script; it no longer overwrites the target's
+  action bar or warns them that they are being tracked. The target name is
+  rendered literally, and expiration still precedes offline-target handling. Energy Set checks now run every five ticks with
   the updated hidden-particle effect presentation. Inventory clicks, drags and
   closes, right-click, drops, joins and respawns additionally trigger a batched
   next-tick equipment recheck; the periodic check remains as a fallback. Instead of the source's

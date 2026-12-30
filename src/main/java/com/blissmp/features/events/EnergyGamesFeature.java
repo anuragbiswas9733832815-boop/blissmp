@@ -447,26 +447,26 @@ public final class EnergyGamesFeature implements Feature {
             long endAt = endNumber.longValue();
             Player target = asPlayer(
                     Vars.get("eg::track::target::" + player.getUniqueId()));
-            if (now() >= endAt) {
-                send(player, "&cYour tracker has expired.");
-                removeSimilar(player, trackerItem());
-                Vars.delete("eg::track::end::" + player.getUniqueId());
-                Vars.delete("eg::track::target::"
-                        + player.getUniqueId());
-            } else if (target == null || !target.isOnline()) {
-                send(player, "&cYour target went offline.");
-                Vars.delete("eg::track::end::" + player.getUniqueId());
-                Vars.delete("eg::track::target::"
-                        + player.getUniqueId());
-            } else {
-                long left = endAt - now();
-                boolean sameWorld = player.getWorld().equals(target.getWorld());
-                if (sameWorld) player.setCompassTarget(target.getLocation());
-                if (!busyHand(player)) {
-                    actionbar(player, "&c&lTracking &4" + target.getName()
-                            + (sameWorld ? " &c- " : " &c(different world) - ") + egTime(left));
-                    actionbar(target, "&4&lYou are being tracked - &c"
-                            + egTime(left));
+            long time = now();
+            switch (EnergyTrackerRules.state(time, endAt, target != null && target.isOnline())) {
+                case EXPIRED -> {
+                    send(player, "&cYour tracker has expired.");
+                    removeSimilar(player, trackerItem());
+                    Vars.delete("eg::track::end::" + player.getUniqueId());
+                    Vars.delete("eg::track::target::" + player.getUniqueId());
+                }
+                case TARGET_OFFLINE -> {
+                    send(player, "&cYour target went offline.");
+                    Vars.delete("eg::track::end::" + player.getUniqueId());
+                    Vars.delete("eg::track::target::" + player.getUniqueId());
+                }
+                case TRACKING -> {
+                    boolean sameWorld = player.getWorld().equals(target.getWorld());
+                    if (sameWorld) player.setCompassTarget(target.getLocation());
+                    if (!busyHand(player)) {
+                        player.sendActionBar(EnergyTrackerMessages.hunterStatus(
+                                target.getName(), sameWorld, egTime(endAt - time)));
+                    }
                 }
             }
         }
