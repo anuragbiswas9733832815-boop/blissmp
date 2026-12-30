@@ -11,7 +11,6 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 /** Optional tab colors without claiming decorated names owned by another plugin. */
@@ -54,12 +53,12 @@ final class ProgressionTabNames {
             }
             Component current = player.playerListName();
             Applied previous = applied.get(player.getUniqueId());
-            if (previous != null && !Objects.equals(current, previous.ours())) {
+            if (previous != null && !ProgressionTabRules.stillOwned(current, previous.ours())) {
                 // Somebody else replaced our value; never restore or overwrite it.
                 applied.remove(player.getUniqueId());
                 continue;
             }
-            if (previous == null && current != null && !current.equals(Component.text(player.getName()))) {
+            if (previous == null && !ProgressionTabRules.mayClaim(current, Component.text(player.getName()))) {
                 continue;
             }
             Component next = Component.text(player.getName(), TextColor.color(rgb));
@@ -70,7 +69,7 @@ final class ProgressionTabNames {
 
     void release(Player player) {
         Applied state = applied.remove(player.getUniqueId());
-        if (state != null && Objects.equals(player.playerListName(), state.ours())) {
+        if (state != null && ProgressionTabRules.stillOwned(player.playerListName(), state.ours())) {
             player.playerListName(state.previous());
         }
     }

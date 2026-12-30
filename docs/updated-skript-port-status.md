@@ -62,8 +62,9 @@ features remain active unless explicitly changed below.
   once per second. It defaults off for compatibility, yields to Dragon Games,
   skips names already decorated by other plugins, and restores only its own last
   value when disabled, no longer applicable, on logout or feature shutdown.
-  Leading `<#RRGGBB>` / `<##RRGGBB>` gem-name colors are supported; other formats
-  use source fallback colors. This does not port the updated per-viewer glow
+  Leading `<#RRGGBB>` / `<##RRGGBB>`, legacy `&x` / `§x` hex and standard
+  legacy color codes in gem names are supported; unrecognized formats use source
+  fallback colors. Text formatting is deliberately not copied to player names. This does not port the updated per-viewer glow
   system; legacy glow/team behavior remains. Live tab-plugin compatibility and
   phase transition testing are outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
