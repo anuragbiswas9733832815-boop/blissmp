@@ -81,6 +81,8 @@ public final class EnergyGamesFeature implements Feature {
     private BlissMP plugin;
     private Listener listener;
     private BukkitTask setBuffTask;
+    private BukkitTask setRefreshTask;
+    private final EnergySetRefreshBatch setRefreshBatch = new EnergySetRefreshBatch();
     private BukkitTask countdownTask;
     private BukkitTask trackerTask;
     private BukkitTask armorRuleTask;
@@ -136,6 +138,11 @@ public final class EnergyGamesFeature implements Feature {
         }
         activeMerchants.clear();
         merchantCooldowns.clear();
+        if (setRefreshTask != null) {
+            setRefreshTask.cancel();
+            setRefreshTask = null;
+        }
+        setRefreshBatch.clear();
         if (setBuffTask != null) {
             setBuffTask.cancel();
             setBuffTask = null;
@@ -352,18 +359,35 @@ public final class EnergyGamesFeature implements Feature {
         }
     }
 
-    /** Refresh each bonus only when no existing effect would be displaced. */
+    /** Periodic fallback also covers equipment changes made by other plugins. */
     private void refreshSetBuffs() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            // Keep the legacy continuously refreshed Health Boost: allowing it
-            // to expire between checks can repeatedly strip a player's health.
-            if ("helmet".equals(energyPieceType(player.getInventory().getHelmet()))) {
-                player.addPotionEffect(new PotionEffect(PotionEffectType.HEALTH_BOOST, 60, 0));
-            }
-            applySetBuff(player, player.getInventory().getChestplate(), "chestplate", PotionEffectType.STRENGTH);
-            applySetBuff(player, player.getInventory().getLeggings(), "leggings", PotionEffectType.WEAVING);
-            applySetBuff(player, player.getInventory().getBoots(), "boots", PotionEffectType.SPEED);
+        for (Player player : Bukkit.getOnlinePlayers()) refreshSetBuffs(player);
+    }
+
+    /** Refresh each bonus only when no existing effect would be displaced. */
+    private static void refreshSetBuffs(Player player) {
+        if (!player.isOnline() || player.isDead()) return;
+        // Keep the legacy continuously refreshed Health Boost: allowing it
+        // to expire between checks can repeatedly strip a player's health.
+        if ("helmet".equals(energyPieceType(player.getInventory().getHelmet()))) {
+            player.addPotionEffect(new PotionEffect(PotionEffectType.HEALTH_BOOST, 60, 0));
         }
+        applySetBuff(player, player.getInventory().getChestplate(), "chestplate", PotionEffectType.STRENGTH);
+        applySetBuff(player, player.getInventory().getLeggings(), "leggings", PotionEffectType.WEAVING);
+        applySetBuff(player, player.getInventory().getBoots(), "boots", PotionEffectType.SPEED);
+    }
+
+    /** Re-read equipment after event processing, batching multiple events per tick. */
+    private void requestSetRefresh(Player player) {
+        setRefreshBatch.mark(player.getUniqueId());
+        if (setRefreshTask != null) return;
+        setRefreshTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            setRefreshTask = null;
+            for (UUID id : setRefreshBatch.drain()) {
+                Player online = Bukkit.getPlayer(id);
+                if (online != null) refreshSetBuffs(online);
+            }
+        }, 1L);
     }
 
     private static void applySetBuff(Player player, ItemStack item, String piece, PotionEffectType type) {
@@ -915,6 +939,7 @@ public final class EnergyGamesFeature implements Feature {
         @EventHandler
         public void onJoin(PlayerJoinEvent event) {
             Player player = event.getPlayer();
+            requestSetRefresh(player);
             if (isTrue(Vars.get("EnergyGames"))) {
                 if (!Vars.isSet("participant::" + player.getUniqueId())) {
                     Vars.set("participant::" + player.getUniqueId(), true);
@@ -952,9 +977,42 @@ public final class EnergyGamesFeature implements Feature {
 
         @EventHandler
         public void onQuit(PlayerQuitEvent event) {
+            setRefreshBatch.remove(event.getPlayer().getUniqueId());
             openGuis.remove(event.getPlayer().getUniqueId());
             guiSlots.remove(event.getPlayer().getUniqueId());
             Vars.deleteTemp("-eg::rule::typing::" + event.getPlayer().getUniqueId());
+        }
+
+        @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+        public void onArmorClick(InventoryClickEvent event) {
+            if (event.getWhoClicked() instanceof Player player) requestSetRefresh(player);
+        }
+
+        @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+        public void onArmorDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+            if (event.getWhoClicked() instanceof Player player) requestSetRefresh(player);
+        }
+
+        @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+        public void onArmorClose(InventoryCloseEvent event) {
+            if (event.getPlayer() instanceof Player player) requestSetRefresh(player);
+        }
+
+        @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+        public void onArmorInteract(PlayerInteractEvent event) {
+            if (event.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_AIR
+                    || event.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK)
+                requestSetRefresh(event.getPlayer());
+        }
+
+        @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+        public void onArmorDrop(org.bukkit.event.player.PlayerDropItemEvent event) {
+            requestSetRefresh(event.getPlayer());
+        }
+
+        @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+        public void onArmorRespawn(org.bukkit.event.player.PlayerRespawnEvent event) {
+            requestSetRefresh(event.getPlayer());
         }
 
         /** Rule request — type your rule in chat. */

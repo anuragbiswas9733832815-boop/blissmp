@@ -108,7 +108,9 @@ features remain active unless explicitly changed below.
   costs to 1–64 tokens. Tracker selection uses the updated 54-slot menu and
   deferred close, and skips compass retargeting across worlds while indicating
   the target is elsewhere. Energy Set checks now run every five ticks with
-  the updated hidden-particle effect presentation. Instead of the source's
+  the updated hidden-particle effect presentation. Inventory clicks, drags and
+  closes, right-click, drops, joins and respawns additionally trigger a batched
+  next-tick equipment recheck; the periodic check remains as a fallback. Instead of the source's
   infinite effects, effect removal and Weaving-event override, they apply a
   30-tick effect for chestplate, leggings and boots only when no effect of that
   type is present; unequipping can therefore leave a brief residual buff, and
