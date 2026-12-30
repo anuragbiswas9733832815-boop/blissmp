@@ -321,10 +321,13 @@ gold-gem:
 
 
 
-# Ultimate Trader and gem-swap settings. Ordinary rerolls are separate.
+# Trader reroll, ultimate menu, and gem-swap settings.
 # Reload config with /bliss reload or restart. Existing server configs may need
 # this section added manually; the defaults below apply when keys are missing.
 trading:
+  reroll:
+    # Controls ordinary Trader rerolls (including Gold); does not affect swaps.
+    enabled: true
   ultimate:
     enabled: true
     # Minimum energy remaining after exclusions, clamped to 1-10 (source: 3).

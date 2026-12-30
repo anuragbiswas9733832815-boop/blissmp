@@ -91,6 +91,7 @@ public final class BlissCoreFeature implements Feature {
     static final SwapOfferBook<SwapGemSnapshot> SWAP_OFFERS = new SwapOfferBook<>();
     private BlissMP plugin;
     private Listener listener;
+    private TraderReroll traderReroll;
     private BukkitTask orbTick;
     private BukkitTask spawnDisableTick;
     private BukkitTask heartLockTick;
@@ -107,6 +108,8 @@ public final class BlissCoreFeature implements Feature {
         CoreListener core = new CoreListener();
         listener = core;
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        traderReroll = new TraderReroll(plugin);
+        traderReroll.enable();
         plugin.getCommands().register(core, "gemtrade", "gemtradeaccept");
         plugin.getCommands().register(BlissCommands.INSTANCE,
                 "bliss", "blissgems", "blissgems:bliss", "blissgems:blissgems",
@@ -129,6 +132,10 @@ public final class BlissCoreFeature implements Feature {
 
     @Override
     public void disable() {
+        if (traderReroll != null) {
+            traderReroll.disable();
+            traderReroll = null;
+        }
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -366,6 +373,7 @@ public final class BlissCoreFeature implements Feature {
         public void onQuit(PlayerQuitEvent event) {
             Player p = event.getPlayer();
             SWAP_OFFERS.removePlayer(p.getUniqueId());
+            traderReroll.cancel(p.getUniqueId());
             List<BukkitTask> tasks = joinLoops.remove(p.getUniqueId());
             if (tasks != null) {
                 for (BukkitTask task : tasks) {
@@ -445,6 +453,7 @@ public final class BlissCoreFeature implements Feature {
         public void onDeath(PlayerDeathEvent event) {
             Player victim = event.getEntity();
             UUID uuid = victim.getUniqueId();
+            traderReroll.cancel(uuid);
 
             // Skript: trading death → mark died, clear after 5 seconds.
             if (tempFlag("-trading::" + uuid)) {
@@ -651,6 +660,10 @@ public final class BlissCoreFeature implements Feature {
                     && heldNameContains(p, "<##E9C2FF>&lᴛʀᴀᴅᴇʀ")
                     && !hasNoTraderCurse(uuid)) {
                 event.setCancelled(true);
+                if (!traderReroll.enabled()) {
+                    Text.send(p, "&cTrader rerolls are disabled.");
+                    return;
+                }
                 GoldTrader.Plan gold = GoldTrader.prepare(p);
                 if (gold.status() == GoldTrader.Status.BLOCKED) {
                     Text.send(p, "&cYou cannot trade while carrying an awakened, restricted or invalid mythic gem.");
@@ -658,6 +671,10 @@ public final class BlissCoreFeature implements Feature {
                 }
                 ItemStack held = p.getInventory().getItemInMainHand();
                 if (gold.status() == GoldTrader.Status.READY) {
+                    if (gold.slot() == p.getInventory().getHeldItemSlot() || Bliss.isGem(held)) {
+                        Text.send(p, "&cThe Trader and gem must be separate items.");
+                        return;
+                    }
                     // Prepare both replacements first; no inventory is removed during an animation.
                     ItemStack trader = held.clone();
                     trader.setAmount(trader.getAmount() - 1);
@@ -673,30 +690,7 @@ public final class BlissCoreFeature implements Feature {
                     Text.send(p, "You have a mythic gem, you can't trade it");
                     return;
                 }
-                if (!tempFlag("-trading::" + uuid)) {
-                    List<int[]> actions = new ArrayList<>(); // {tier, useOffhand}
-                    for (ItemStack it : p.getInventory().getContents()) {
-                        if (it == null || !Bliss.isGem(it)) {
-                            continue;
-                        }
-                        int tier = Bliss.getTier(it);
-                        if (tier == 2 || tier == 1) {
-                            boolean offhandIsGem = Bliss.isGem(
-                                    p.getInventory().getItemInOffHand());
-                            actions.add(new int[]{tier, offhandIsGem ? 1 : 0});
-                        }
-                    }
-                    if (actions.isEmpty()) {
-                        Text.send(p, "<##FFD773>🔮 <##FF686F>You don't have a gem to trade");
-                        return;
-                    }
-                    Vars.setTemp("-trading::" + uuid, true);
-                    removeOne(p, held);
-                    Vars.setTemp("-gemnames::" + uuid + "::*", new ArrayList<>(List.of(
-                            "strength", "fire", "speed", "wealth", "flux", "astra",
-                            "puff", "life")));
-                    runTraderAnimation(p, actions, 0);
-                }
+                traderReroll.start(p);
                 return;
             }
 
@@ -874,79 +868,6 @@ public final class BlissCoreFeature implements Feature {
                     p.getInventory().addItem(give);
                 }
             }
-        }
-
-        // ---- trader animation chain ----------------------------------
-
-        /**
-         * Skript: the six-step {@code loop6 times} CMD shuffle, chained with
-         * 0.5 s waits, then {@code RandomGem} + reset + advancement.
-         */
-        private void runTraderAnimation(Player p, List<int[]> actions, int actionIndex) {
-            if (actionIndex >= actions.size()) {
-                BlissGemOps.randomGem(p);
-                sound(p, "entity.player.levelup", 1f, 1f);
-                String uuid = p.getUniqueId().toString();
-                Vars.deleteTemp("-trading::" + uuid);
-                Bliss.resetCooldown(p);
-                BlissGemOps.advance(p, "bliss/trader");
-                return;
-            }
-            int[] action = actions.get(actionIndex);
-            int tier = action[0];
-            boolean useOffhand = action[1] == 1;
-            // Find the current gem stack matching this tier.
-            ItemStack newGem = null;
-            for (ItemStack it : p.getInventory().getContents()) {
-                if (it != null && Bliss.isGem(it) && Bliss.getTier(it) == tier) {
-                    newGem = it.clone();
-                    break;
-                }
-            }
-            if (newGem == null) {
-                runTraderAnimation(p, actions, actionIndex + 1);
-                return;
-            }
-            int[] finalCmd = {tier == 2 ? 2 : 1};
-            stepTrader(p, actions, actionIndex, tier, useOffhand, newGem, finalCmd, 0);
-        }
-
-        private void stepTrader(Player p, List<int[]> actions, int actionIndex, int tier,
-                                boolean useOffhand, ItemStack newGem, int[] cmd, int step) {
-            String uuid = p.getUniqueId().toString();
-            if (!p.isOnline()) {
-                Vars.deleteTemp("-trading::" + uuid);
-                return;
-            }
-            if (step >= 6) {
-                runTraderAnimation(p, actions, actionIndex + 1);
-                return;
-            }
-            boolean died = tempFlag("-died::" + uuid);
-            if (!died) {
-                removeOne(p, newGem);
-                ItemMeta meta = newGem.getItemMeta();
-                if (meta != null) {
-                    int base = tier == 2 ? 2 : 1;
-                    int[] choices = tier == 2
-                            ? new int[]{2, 4, 6, 8, 10, 12, 14, 16}
-                            : new int[]{1, 3, 5, 7, 9, 11, 13, 15};
-                    int pick = choices[java.util.concurrent.ThreadLocalRandom.current()
-                            .nextInt(choices.length)];
-                    Bliss.setCustomModelData(meta, pick);
-                    newGem.setItemMeta(meta);
-                    cmd[0] = pick;
-                }
-                if (useOffhand) {
-                    p.getInventory().setItemInOffHand(newGem.clone());
-                } else {
-                    p.getInventory().addItem(newGem.clone());
-                }
-                sound(p, "block.amethyst_block.break", 20f, 2f);
-            }
-            Bukkit.getScheduler().runTaskLater(plugin, () ->
-                    stepTrader(p, actions, actionIndex, tier, useOffhand, newGem, cmd,
-                            step + 1), 10L);
         }
 
         // ---- protection guards ---------------------------------------

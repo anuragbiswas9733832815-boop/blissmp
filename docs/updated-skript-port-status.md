@@ -225,6 +225,16 @@ features remain active unless explicitly changed below.
   avoid command conflicts; `/trade` retains its existing behavior. Inventory
   changes are not crash-atomic. Live offer, reconnect, protection and swap tests
   remain.
+- Ordinary Trader rerolls now follow the updated offhand-first, single-gem
+  selection and retain that gem's tier and energy. The six half-second sounds
+  run without removing or visually modifying either input; the held Trader and
+  selected gem must remain unchanged in their slots until completion. Logout,
+  death, world change, restrictions, input changes or disable cancel without
+  consuming them. A missing result template also cancels. This deliberately
+  differs from the source's early Trader removal, and from the legacy Java
+  multi-gem/model-shuffle animation. `trading.reroll.enabled` controls ordinary
+  and Gold rerolls; it does not control swaps or the ultimate menu. Inventory
+  writes remain non-crash-atomic; live combat, inventory and logout tests remain.
 - The ordinary trader can reroll a carried non-awakened Gold Gem with one to
   seven valid harvested fragments, retaining the count and unrelated metadata.
   It consumes the trader and replaces the Gold Gem immediately, rather than
