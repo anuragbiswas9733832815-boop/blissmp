@@ -105,6 +105,13 @@ features remain active unless explicitly changed below.
   with model 1 and repeating command blocks with model 101, in addition to the
   existing name fallback, and its item signature tracks model eligibility.
   Live HUD/plugin-interaction testing remains outstanding.
+- `Events & lore/prog.sk`: the existing global progression glow now tracks
+  its obsidian and tier-two-gem reasons separately instead of clearing every
+  non-holder's glow each refresh. Pre-existing glow, active Energy Games glow
+  and Glowing potion effects are not deliberately cleared. Other plugins that
+  set the same global flag after progression acquired it cannot be reliably
+  distinguished; per-viewer updated glow is still unported. Live overlap,
+  event, logout and plugin-compatibility testing remains outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent

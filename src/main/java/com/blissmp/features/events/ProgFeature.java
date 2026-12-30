@@ -211,6 +211,7 @@ public class ProgFeature implements Feature {
     // Feature lifecycle
     // ------------------------------------------------------------------
     private final ProgressionTabNames tabNames = new ProgressionTabNames();
+    private final ProgressionGlowOwnership glowOwnership = new ProgressionGlowOwnership();
     private org.bukkit.scheduler.BukkitRunnable teamTask;
     private org.bukkit.scheduler.BukkitRunnable glowTask;
     private org.bukkit.scheduler.BukkitRunnable orbitTask;
@@ -273,6 +274,8 @@ public class ProgFeature implements Feature {
     @Override
     public void disable() {
         tabNames.close();
+        for (Player player : Bukkit.getOnlinePlayers()) releaseProgressionGlow(player);
+        glowOwnership.clear();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -300,6 +303,8 @@ public class ProgFeature implements Feature {
     private void teamTick() {
         if (on("Prog2") && ProgressionConfig.rules().prog2Tier2GemGlow()) {
             if (on("DragonGames") || on("EnergyGames")) {
+                for (Player player : Bukkit.getOnlinePlayers())
+                    updateProgressionGlow(player, ProgressionGlowOwnership.Reason.TIER_TWO_GEM, false);
                 return;
             }
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -316,11 +321,11 @@ public class ProgFeature implements Feature {
                     }
                 }
                 boolean eo = on("EnchantedObsidianPlayer::" + p.getUniqueId());
+                updateProgressionGlow(p, ProgressionGlowOwnership.Reason.TIER_TWO_GEM, found);
                 if (found) {
                     // Skript clears the gem teams inside the item loop before
                     // re-adding; normalise in one pass (addEntry is idempotent).
                     removeGemTeams(p);
-                    p.setGlowing(true);
                     if (eo) {
                         addToTeam("-team-enchanted-obsidian", p);
                     } else if (gem != null) {
@@ -330,7 +335,6 @@ public class ProgFeature implements Feature {
                         }
                     }
                 } else if (!eo) {
-                    p.setGlowing(false);
                     removeGemTeams(p);
                 } else {
                     // EO holder without a tier-2 gem: keep them off gem teams
@@ -338,11 +342,28 @@ public class ProgFeature implements Feature {
                     removeGemTeams(p);
                 }
             }
-        } else if (!on("Prog1") && !on("EnergyGames") && !on("DragonGames")) {
+        } else {
             for (Player p : Bukkit.getOnlinePlayers()) {
-                removeGemTeams(p);
+                updateProgressionGlow(p, ProgressionGlowOwnership.Reason.TIER_TWO_GEM, false);
+                if (!on("Prog1") && !on("EnergyGames") && !on("DragonGames")) removeGemTeams(p);
             }
         }
+    }
+
+    private static boolean otherNeedsGlow(Player player) {
+        return Vars.isSet("eg::glow::end") || player.hasPotionEffect(PotionEffectType.GLOWING);
+    }
+
+    private void updateProgressionGlow(Player player, ProgressionGlowOwnership.Reason reason, boolean active) {
+        var change = glowOwnership.update(player.getUniqueId(), reason, active,
+                player.isGlowing(), otherNeedsGlow(player));
+        if (change == ProgressionGlowOwnership.Change.ENABLE) player.setGlowing(true);
+        else if (change == ProgressionGlowOwnership.Change.DISABLE) player.setGlowing(false);
+    }
+
+    private void releaseProgressionGlow(Player player) {
+        if (glowOwnership.release(player.getUniqueId(), player.isGlowing(), otherNeedsGlow(player))
+                == ProgressionGlowOwnership.Change.DISABLE) player.setGlowing(false);
     }
 
     // ------------------------------------------------------------------
@@ -426,11 +447,11 @@ public class ProgFeature implements Feature {
         UUID u = p.getUniqueId();
         if (hasObsidian) {
             addToTeamStatic("-team-enchanted-obsidian", p);
-            p.setGlowing(true);
+            if (instance != null) instance.updateProgressionGlow(p, ProgressionGlowOwnership.Reason.OBSIDIAN, true);
             Vars.set("EnchantedObsidianPlayer::" + u, true);
         } else {
             removeFromTeamStatic("-team-enchanted-obsidian", p);
-            p.setGlowing(false);
+            if (instance != null) instance.updateProgressionGlow(p, ProgressionGlowOwnership.Reason.OBSIDIAN, false);
             Vars.delete("EnchantedObsidianPlayer::" + u);
         }
     }
@@ -1025,6 +1046,7 @@ public class ProgFeature implements Feature {
         public void onQuit(PlayerQuitEvent e) {
             Player p = e.getPlayer();
             tabNames.release(p);
+            releaseProgressionGlow(p);
             for (ItemStack it : p.getInventory().getContents()) {
                 if (it != null && Bliss.isGem(it)) {
                     Vars.setTemp("g::" + p.getUniqueId(), Bliss.getGem(it));
@@ -1111,7 +1133,7 @@ public class ProgFeature implements Feature {
         public void onPlayerDeath(PlayerDeathEvent e) {
             Player victim = e.getEntity();
             removeFromTeamStatic("-team-enchanted-obsidian", victim);
-            victim.setGlowing(false);
+            releaseProgressionGlow(victim);
             Vars.delete("EnchantedObsidianPlayer::" + victim.getUniqueId());
         }
 
