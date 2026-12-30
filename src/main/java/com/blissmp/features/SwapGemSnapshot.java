@@ -5,18 +5,13 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /** The exact single gem shown in a swap offer, selected offhand first. */
-record SwapGemSnapshot(int slot, ItemStack item) {
-    static SwapGemSnapshot capture(Player player) {
-        ItemStack offhand = player.getInventory().getItemInOffHand();
-        if (Bliss.isGem(offhand)) return new SwapGemSnapshot(40, offhand.clone());
-        for (int slot = 0; slot < 36; slot++) {
-            ItemStack item = player.getInventory().getItem(slot);
-            if (Bliss.isGem(item)) return new SwapGemSnapshot(slot, item.clone());
-        }
-        return null;
+public record SwapGemSnapshot(int slot, ItemStack item) {
+    public static SwapGemSnapshot capture(Player player) {
+        int slot = GemSlotRules.firstGem(index -> Bliss.isGem(player.getInventory().getItem(index)));
+        return slot < 0 ? null : new SwapGemSnapshot(slot, player.getInventory().getItem(slot).clone());
     }
 
-    boolean isUnchanged(Player player) {
+    public boolean isUnchanged(Player player) {
         ItemStack current = player.getInventory().getItem(slot);
         return item.getAmount() == 1 && item.equals(current);
     }

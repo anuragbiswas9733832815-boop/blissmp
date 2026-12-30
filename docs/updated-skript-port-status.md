@@ -199,16 +199,17 @@ features remain active unless explicitly changed below.
   corresponding MythicHUD font resource pack).
 - The ultimate Trader's selection grid now supports the updated reversible
   exclusion toggle: excluding costs one energy, restoring refunds one, and at
-  least one outcome remains. Unlike the updated single-gem flow, the legacy
-  menu still treats every carried standard gem type as owned/locked; its trade
-  execution remains legacy and the wider trading rewrite is incomplete. The
-  `trading.ultimate` config section can disable this menu or set its minimum
-  remaining energy (1–10, default 3); it does not govern other trading paths.
-  Confirmation now rechecks the same open session, settings, gem snapshots and
-  every possible result template before consuming a Trader. Stacked, unknown,
-  changed or unavailable gems are rejected. The inventory changes are still not
-  crash-atomic. Menu items remain protected even if trade state clears. Live
-  multi-gem, inventory, energy and trade testing remains essential.
+  least one outcome remains. The menu now selects one gem offhand-first, then
+  the first inventory slot, matching the updated flow; only that tier-2 gem is
+  locked in the pool and replaced, even if other gems are carried. Its energy
+  determines the preview and result. The `trading.ultimate` config section can
+  disable this menu or set its minimum remaining energy (1–10, default 3); it
+  does not govern other trading paths. Confirmation rechecks the same open
+  session, settings, selected gem snapshot and every possible result template
+  before consuming a Trader. Stacked, unknown, changed or unavailable gems are
+  rejected. The inventory changes are still not crash-atomic. Menu items remain
+  protected even if trade state clears. Live multi-gem, inventory, energy and
+  trade testing remains essential.
 - Gem-swap offers now use the updated one-offer-per-recipient model and
   offhand-first gem selection. The clickable card and expiry timer are tied to
   that specific offer, so replaced offers cannot be accepted or expired by stale
