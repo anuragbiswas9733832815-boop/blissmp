@@ -21,6 +21,9 @@ features remain active unless explicitly changed below.
   interruption and visual behavior need live testing.
 - `Gems/fire.sk`: updated Crisp expansion pulse and rotating ring visuals/timing.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
+  Directional double-tap now uses the updated 33-second cooldown; right-click
+  retains its 31-second cooldown. Both use the same cooldown key, so switching
+  input does not bypass it. Live input and cooldown testing remains outstanding.
 - `Gems/puff.sk`: broken held gems are rejected before Dash tier/cooldown
   checks. Farmland protection handles player physical interactions and checks
   the actual farmland block; each hand's energy must belong to its own Puff gem.

@@ -468,7 +468,8 @@ public class SpeedGemFeature implements Feature {
         }
     }
 
-    private static void thunderDoTeleport(Player p, Location dest, Location loc1) {
+    private static void thunderDoTeleport(Player p, Location dest, Location loc1,
+                                          boolean directionalKeys) {
         p.teleport(dest);
         p.setVelocity(new Vector(0, 0, 0));
         thunderBurst(loc1);
@@ -476,7 +477,8 @@ public class SpeedGemFeature implements Feature {
         thunderStep(loc1);
         soundAt(p, "entity.breeze.death", 1f, 1.2f);
         soundAt(p, "entity.warden.attack_impact", 1f, 1.4f);
-        Bliss.setDCooldown("Thunder::" + uk(p.getUniqueId()), 31_000);
+        Bliss.setDCooldown("Thunder::" + uk(p.getUniqueId()),
+                TerminalVelocityRules.cooldownMillis(directionalKeys));
         msg(p, PREFIX + "<##FEFD17>You activated <##FF686F>Terminal Velocity");
     }
 
@@ -499,7 +501,7 @@ public class SpeedGemFeature implements Feature {
             msg(p, PREFIX + "<##FF686F>Terminal Velocity has no room to teleport!");
             return;
         }
-        thunderDoTeleport(p, destination, origin);
+        thunderDoTeleport(p, destination, origin, false);
     }
 
     // ==================================================================
@@ -570,7 +572,7 @@ public class SpeedGemFeature implements Feature {
             msg(p, PREFIX + "<##FF686F>Terminal Velocity has no room to teleport!");
             return;
         }
-        thunderDoTeleport(p, dest, loc1);
+        thunderDoTeleport(p, dest, loc1, true);
     }
 
     // ==================================================================
