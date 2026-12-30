@@ -13,42 +13,43 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 /**
  * Conversion of {@code Gems/geminfo.sk} — the {@code /gemtutorial} guide book:
  * a main gem list plus eight per-gem ability pages, and the click handlers
- * that navigate or blanket-cancel them.
- *
- * <p>All item names/lores are transcribed verbatim (Skript's {@code %%} escape
- * becomes a single {@code %}). {@code menuGem} comes from {@code Dev/menu.sk}
- * (including the VowGem lore branch). Guide titles are compared via plain
- * text, symmetric with item construction through {@link Text#mm}.</p>
+ * that navigate and protect them. Inventories use dedicated holders and
+ * defer navigation until after the inventory event. {@code menuGem} remains
+ * available to the separate admin menu, including its VowGem lore branch.
  */
 public final class GemInfoFeature implements Feature {
 
     private static final String MAIN_TITLE = "<##FFD773>&lGem Tutorial";
     private static final String BACK_LORE = "&7return to gem list";
 
-    private static final String[] GUIDE_TITLES = {
-            "<##FFD773>&lGem Tutorial",
-            "<##A01FFF>&lAstra &7Guide",
-            "<##0EC912>&lWealth &7Guide",
-            "<##EFEFEF>&lPuff &7Guide",
-            "<##FEFD17>&lSpeed &7Guide",
-            "<##FE04B4>&lLife &7Guide",
-            "<##F10103>&lStrength &7Guide",
-            "<##5ED7FF>&lFlux &7Guide",
-            "<##FE8120>&lFire &7Guide",
-    };
+    private static final class TutorialMenu implements InventoryHolder {
+        final boolean main;
+        final Inventory inventory;
+        final GoldMenuActionGate gate = new GoldMenuActionGate();
+        TutorialMenu(boolean main, String title) {
+            this.main = main;
+            inventory = Bukkit.createInventory(this, main ? 36 : 45, Text.mm(title));
+        }
+        @Override public Inventory getInventory() { return inventory; }
+    }
 
     /** One item placement inside a guide inventory. */
     private record Entry(int slot, Material material, String name, String... lore) {
     }
 
     private Listener listener;
+    private BlissMP plugin;
 
     @Override
     public String name() {
@@ -57,7 +58,8 @@ public final class GemInfoFeature implements Feature {
 
     @Override
     public void enable(BlissMP plugin) {
-        plugin.getCommands().register(new GemTutorialCommand(plugin), "gemtutorial");
+        this.plugin = plugin;
+        plugin.getCommands().register(new GemTutorialCommand(), "gemtutorial");
         listener = new GemInfoListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
     }
@@ -68,6 +70,7 @@ public final class GemInfoFeature implements Feature {
             HandlerList.unregisterAll(listener);
             listener = null;
         }
+        plugin = null;
     }
 
     // ------------------------------------------------------------------
@@ -97,7 +100,7 @@ public final class GemInfoFeature implements Feature {
 
     private static Inventory openGuide(Player p, String title, Material pane,
                                        Entry... entries) {
-        Inventory inv = Bukkit.createInventory(null, 45, Text.mm(title));
+        Inventory inv = new TutorialMenu(false, title).inventory;
         fillPanes(inv, pane, 45);
         for (Entry e : entries) {
             inv.setItem(e.slot(), item(e.material(), e.name(), e.lore()));
@@ -116,7 +119,7 @@ public final class GemInfoFeature implements Feature {
     // ------------------------------------------------------------------
 
     private static void openMain(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 36, Text.mm(MAIN_TITLE));
+        Inventory inv = new TutorialMenu(true, MAIN_TITLE).inventory;
         fillPanes(inv, Material.GRAY_STAINED_GLASS_PANE, 36);
 
         inv.setItem(13, shard(14, "<##A01FFF>&lᴀsᴛʀᴀ <##FFD773>ɢᴇᴍ",
@@ -136,7 +139,7 @@ public final class GemInfoFeature implements Feature {
         inv.setItem(25, shard(12, "<##0EC912>&lᴡᴇᴀʟᴛʜ <##FFD773>ɢᴇᴍ",
                 "&7Click to view the", "<##0EC912>Wealth Gem&7's ability guide"));
 
-        inv.setItem(29, item(Material.WRITTEN_BOOK,
+        inv.setItem(29, item(Material.BOOK,
                 "<##FFD773>&lHow To Read This Guide",
                 "&7Each gem page lists its",
                 "&7&lAbility&7 and &lPowers&7, the",
@@ -672,12 +675,6 @@ public final class GemInfoFeature implements Feature {
     // ------------------------------------------------------------------
 
     private static final class GemTutorialCommand implements CommandManager.CommandHandler {
-        private final BlissMP plugin;
-
-        private GemTutorialCommand(BlissMP plugin) {
-            this.plugin = plugin;
-        }
-
         @Override
         public boolean execute(org.bukkit.command.CommandSender sender, String label,
                                String[] args) {
@@ -689,46 +686,42 @@ public final class GemInfoFeature implements Feature {
     }
 
     private final class GemInfoListener implements Listener {
-
         @EventHandler(priority = EventPriority.NORMAL)
-        public void onMenuClick(InventoryClickEvent event) {
-            if (!(event.getWhoClicked() instanceof Player p)) {
-                return;
-            }
-            if (!Text.plain(event.getView().title()).equals(
-                    Text.plain(Text.mm(MAIN_TITLE)))) {
-                return;
-            }
-            if (event.getCurrentItem() == null
-                    || event.getCurrentItem().getType() != Material.PRISMARINE_SHARD) {
-                return;
-            }
-            String gem = menuGem(event.getCurrentItem());
-            if (gem != null) {
-                openPage(p, gem);
-            }
+        public void onClick(InventoryClickEvent event) {
+            Inventory top = event.getView().getTopInventory();
+            if (!(top.getHolder() instanceof TutorialMenu menu)) return;
+            boolean previouslyCancelled = event.isCancelled();
+            event.setCancelled(true);
+            if (previouslyCancelled || !(event.getWhoClicked() instanceof Player player)
+                    || event.getClickedInventory() != top
+                    || (event.getClick() != ClickType.LEFT && event.getClick() != ClickType.RIGHT)) return;
+            String action = GemTutorialNavigation.action(menu.main, event.getRawSlot());
+            if (action == null) return;
+            Object token = menu.gate.begin();
+            if (token == null) return;
+            BlissMP owner = plugin;
+            Bukkit.getScheduler().runTask(owner, () -> {
+                boolean valid = plugin == owner && owner.isEnabled() && player.isOnline()
+                        && Bukkit.getPlayer(player.getUniqueId()) == player
+                        && player.getOpenInventory().getTopInventory() == top;
+                if (!menu.gate.finish(token, valid)) return;
+                switch (action) {
+                    case "close" -> player.closeInventory();
+                    case "back" -> openMain(player);
+                    default -> openPage(player, action);
+                }
+            });
         }
 
         @EventHandler(priority = EventPriority.NORMAL)
-        public void onCancelClick(InventoryClickEvent event) {
-            String title = Text.plain(event.getView().title());
-            for (String raw : GUIDE_TITLES) {
-                if (title.contains(Text.plain(Text.mm(raw)))) {
-                    event.setCancelled(true);
-                    return;
-                }
-            }
+        public void onDrag(InventoryDragEvent event) {
+            if (event.getView().getTopInventory().getHolder() instanceof TutorialMenu)
+                event.setCancelled(true);
         }
 
-        @EventHandler(priority = EventPriority.NORMAL)
-        public void onCancelDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
-            String title = Text.plain(event.getView().title());
-            for (String raw : GUIDE_TITLES) {
-                if (title.contains(Text.plain(Text.mm(raw)))) {
-                    event.setCancelled(true);
-                    return;
-                }
-            }
+        @EventHandler
+        public void onClose(InventoryCloseEvent event) {
+            if (event.getInventory().getHolder() instanceof TutorialMenu menu) menu.gate.cancel();
         }
     }
 }

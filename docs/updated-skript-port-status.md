@@ -92,6 +92,11 @@ features remain active unless explicitly changed below.
   shared session limits and cleanup. It sends particles to viewers within 120
   blocks; unlike the source, previews stop when their operator logs out or the
   center chunk unloads. Live visual and particle-load testing remains outstanding.
+- `Gems/geminfo.sk`: the tutorial now uses its own inventory holders, cancels
+  clicks and drags without affecting other inventories with the same title, and
+  defers navigation until the next tick with a view/session check. The source's
+  decorative Back and Close buttons now work; only ordinary left/right clicks
+  on the top menu navigate. Live menu and plugin-compatibility testing remains.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent
