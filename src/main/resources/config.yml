@@ -321,6 +321,15 @@ gold-gem:
 
 
 
+# Ultimate Trader menu only. Ordinary rerolls and other trading paths are separate.
+# Reload config with /bliss reload or restart. Existing server configs may need
+# this section added manually; the defaults below apply when keys are missing.
+trading:
+  ultimate:
+    enabled: true
+    # Minimum energy remaining after exclusions, clamped to 1-10 (source: 3).
+    minimum-remaining-energy: 3
+
 # Item stays in the selected inventory slot; the ritual cancels if it changes.
 ritual-creator:
   duration-seconds: 120

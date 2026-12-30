@@ -201,9 +201,14 @@ features remain active unless explicitly changed below.
   exclusion toggle: excluding costs one energy, restoring refunds one, and at
   least one outcome remains. Unlike the updated single-gem flow, the legacy
   menu still treats every carried standard gem type as owned/locked; its trade
-  execution remains legacy and the wider trading rewrite is incomplete. Menu
-  items remain protected even if trade state clears. Live multi-gem, inventory,
-  energy and trade testing remains essential.
+  execution remains legacy and the wider trading rewrite is incomplete. The
+  `trading.ultimate` config section can disable this menu or set its minimum
+  remaining energy (1–10, default 3); it does not govern other trading paths.
+  Confirmation now rechecks the same open session, settings, gem snapshots and
+  every possible result template before consuming a Trader. Stacked, unknown,
+  changed or unavailable gems are rejected. The inventory changes are still not
+  crash-atomic. Menu items remain protected even if trade state clears. Live
+  multi-gem, inventory, energy and trade testing remains essential.
 - The ordinary trader can reroll a carried non-awakened Gold Gem with one to
   seven valid harvested fragments, retaining the count and unrelated metadata.
   It consumes the trader and replaces the Gold Gem immediately, rather than

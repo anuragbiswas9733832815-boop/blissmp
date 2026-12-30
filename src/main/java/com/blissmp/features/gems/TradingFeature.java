@@ -26,8 +26,10 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -75,6 +77,7 @@ public final class TradingFeature implements Feature {
     private final Set<Inventory> openTradeGuis =
             Collections.newSetFromMap(new WeakHashMap<>());
     private final Map<Inventory, Set<String>> ownedGemTypes = new WeakHashMap<>();
+    private final Map<Inventory, Map<Integer, ItemStack>> tradeGems = new WeakHashMap<>();
     private final Map<UUID, Long> tradeSessionSeq = new ConcurrentHashMap<>();
     private Listener listener;
 
@@ -93,10 +96,15 @@ public final class TradingFeature implements Feature {
     @Override
     public void disable() {
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (openTradeGuis.contains(player.getOpenInventory().getTopInventory())) player.closeInventory();
+            if (openTradeGuis.contains(player.getOpenInventory().getTopInventory())) {
+                player.closeInventory();
+                clearTradeState(player);
+                Vars.deleteTemp("-tradeExecuting::" + player.getUniqueId());
+            }
         }
         openTradeGuis.clear();
         ownedGemTypes.clear();
+        tradeGems.clear();
         tradeSessionSeq.clear();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
@@ -168,6 +176,45 @@ public final class TradingFeature implements Feature {
                 net.kyori.adventure.sound.Sound.Source.MASTER, volume, pitch));
     }
 
+    private boolean ultimateEnabled() {
+        return plugin.getConfig().getBoolean("trading.ultimate.enabled", true);
+    }
+
+    private int minimumEnergy() {
+        return TradeSelectionRules.minimumEnergy(plugin.getConfig().getInt("trading.ultimate.minimum-remaining-energy", 3));
+    }
+
+    private static Map<Integer, ItemStack> snapshotGems(Player p) {
+        Map<Integer, ItemStack> gems = new HashMap<>();
+        for (int slot = 0; slot < p.getInventory().getSize(); slot++) {
+            ItemStack item = p.getInventory().getItem(slot);
+            if (Bliss.isGem(item)) gems.put(slot, item.clone());
+        }
+        return gems;
+    }
+
+    /** Check every possible legacy outcome before consuming a Trader item. */
+    private boolean canComplete(Player player, Inventory gui) {
+        Map<Integer, ItemStack> expected = tradeGems.get(gui);
+        Map<Integer, ItemStack> current = snapshotGems(player);
+        if (expected == null || expected.isEmpty() || !expected.equals(current)) return false;
+        String uuid = player.getUniqueId().toString();
+        int spent = Vars.getTempInt("-energyrequired::" + uuid, 0);
+        List<TradeRollRules.Gem> gems = new ArrayList<>();
+        for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
+            ItemStack gem = current.get(slot);
+            if (gem == null) continue;
+            gems.add(new TradeRollRules.Gem(Bliss.getGem(gem), Bliss.getGemTier(gem),
+                    Bliss.getEnergy(gem), gem.getAmount()));
+        }
+        List<String> pool = gemNames(player.getUniqueId()).stream().map(String::valueOf).toList();
+        return TradeRollRules.canRoll(gems, pool, spent, Vars.getTempInt("-atenergy::" + uuid, -1),
+                (name, tier, energy) -> {
+                    ItemStack result = temp("gem::" + name + "::" + tier + "::" + energy);
+                    return result != null && !result.getType().isAir();
+                });
+    }
+
     // ------------------------------------------------------------------
     // listener
     // ------------------------------------------------------------------
@@ -189,6 +236,10 @@ public final class TradingFeature implements Feature {
             String uuid = p.getUniqueId().toString();
             if (!loreContains(p.getInventory().getItemInMainHand(),
                     "&7ʟᴇғᴛ ᴄʟɪᴄᴋ ғᴏʀ ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ")) {
+                return;
+            }
+            if (!ultimateEnabled()) {
+                Text.send(p, "&cUltimate trading is disabled.");
                 return;
             }
             if (BlissGemOps.blissHasRestrictedMythic(p)) {
@@ -230,9 +281,17 @@ public final class TradingFeature implements Feature {
                 if (gem != null && GEM_SLOT_INDEX.containsKey(gem)) owned.add(gem);
             }
             ownedGemTypes.put(gui, owned);
+            tradeGems.put(gui, snapshotGems(p));
             Vars.setTemp("-energyrequired::" + uuid, 0);
             tradeSessionSeq.merge(p.getUniqueId(), 1L, Long::sum);
             p.openInventory(gui);
+            if (p.getOpenInventory().getTopInventory() != gui) {
+                openTradeGuis.remove(gui);
+                ownedGemTypes.remove(gui);
+                tradeGems.remove(gui);
+                clearTradeState(p);
+                return;
+            }
             Vars.setTemp("-trading::" + uuid, true);
 
             int slot = 0;
@@ -293,6 +352,7 @@ public final class TradingFeature implements Feature {
             Inventory closed = event.getInventory();
             boolean wasTracked = openTradeGuis.remove(closed);
             ownedGemTypes.remove(closed);
+            tradeGems.remove(closed);
             String uuid = p.getUniqueId().toString();
             if (!wasTracked || !tempTrue("-trading::" + uuid)) {
                 return;
@@ -337,62 +397,53 @@ public final class TradingFeature implements Feature {
             if (tempTrue("-tradeExecuting::" + uuid)) {
                 return;
             }
-            Integer atEnergy = (Vars.getTemp("-atenergy::" + uuid) instanceof Number n)
-                    ? n.intValue() : null;
-            boolean enough = atEnergy != null && atEnergy > 2;
-            if (enough) {
-                Vars.setTemp("-tradeExecuting::" + uuid, true);
-                Vars.setTemp("-trading::" + uuid, true);
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    try {
-                        if (!p.isOnline()) {
-                            Vars.deleteTemp("-trading::" + uuid);
-                            return;
-                        }
-                        p.closeInventory();
-                        ItemStack traderHead = null;
-                        for (ItemStack it : p.getInventory().getContents()) {
-                            if (it != null && Text.plain(Bliss.itemName(it))
-                                    .contains(Text.plain(Text.mm("<##E9C2FF>&lᴛʀᴀᴅᴇʀ")))) {
-                                traderHead = it;
-                                break;
-                            }
-                        }
-                        if (traderHead == null) {
-                            Vars.deleteTemp("-trading::" + uuid);
-                            Text.send(p, "&cYou need a Trader item to complete this trade!");
-                            return;
-                        }
-                        removeOne(p, traderHead);
-                        BlissGemOps.tradingGem(p);
-                        sound(p, "entity.player.levelup", 1f, 1f);
-                        Vars.deleteTemp("-trading::" + uuid);
-                        Bliss.resetCooldown(p);
-                    } finally {
-                        Vars.deleteTemp("-tradeExecuting::" + uuid);
+            long session = tradeSessionSeq.getOrDefault(p.getUniqueId(), 0L);
+            Vars.setTemp("-tradeExecuting::" + uuid, true);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                try {
+                    if (!p.isOnline() || p.isDead() || p.getOpenInventory().getTopInventory() != top
+                            || !openTradeGuis.contains(top) || !tempTrue("-trading::" + uuid)
+                            || tradeSessionSeq.getOrDefault(p.getUniqueId(), 0L) != session) return;
+                    if (!ultimateEnabled() || Vars.isSet("NoTrader::" + uuid)
+                            || tempSet("-NoTrader::" + uuid) || BlissGemOps.blissHasRestrictedMythic(p)) {
+                        Text.send(p, "&cUltimate trading is no longer available.");
+                        return;
                     }
-                }, 1L);
-            } else {
-                p.closeInventory();
-                sound(p, "block.note_block.pling", 3f, 0.5f);
-                Text.send(p, "&cYou don't have enough energy!");
-            }
+                    int energy = Vars.getTempInt("-atenergy::" + uuid, -1);
+                    if (energy < minimumEnergy()) {
+                        sound(p, "block.note_block.pling", 3f, 0.5f);
+                        Text.send(p, "&cYou don't have enough energy!");
+                        return;
+                    }
+                    if (!canComplete(p, top)) {
+                        Text.send(p, "&cYour gems changed or a trade result is unavailable. Reopen the menu.");
+                        return;
+                    }
+                    if (!removeOneTrader(p)) {
+                        Text.send(p, "&cYou need a Trader item to complete this trade!");
+                        return;
+                    }
+                    BlissGemOps.tradingGem(p);
+                    Bliss.resetCooldown(p);
+                    p.closeInventory();
+                } finally {
+                    Vars.deleteTemp("-tradeExecuting::" + uuid);
+                }
+            }, 1L);
         }
 
-        private void removeOne(Player p, ItemStack template) {
+        private boolean removeOneTrader(Player p) {
             var inv = p.getInventory();
+            String name = Text.plain(Text.mm("<##E9C2FF>&lᴛʀᴀᴅᴇʀ"));
             for (int i = 0; i < inv.getSize(); i++) {
-                ItemStack it = inv.getItem(i);
-                if (it != null && !it.getType().isAir() && it.isSimilar(template)) {
-                    if (it.getAmount() <= 1) {
-                        inv.setItem(i, new ItemStack(Material.AIR));
-                    } else {
-                        it.setAmount(it.getAmount() - 1);
-                        inv.setItem(i, it);
-                    }
-                    return;
-                }
+                ItemStack item = inv.getItem(i);
+                if (item == null || item.getType().isAir() || Bliss.isGem(item)
+                        || !Text.plain(Bliss.itemName(item)).contains(name)) continue;
+                if (item.getAmount() <= 1) inv.setItem(i, null);
+                else { item.setAmount(item.getAmount() - 1); inv.setItem(i, item); }
+                return true;
             }
+            return false;
         }
 
         // ---- prismarine shard: select a gem to trade -------------------
@@ -411,7 +462,7 @@ public final class TradingFeature implements Feature {
                 return;
             }
             String uuid = p.getUniqueId().toString();
-            if (!tempTrue("-trading::" + uuid)) {
+            if (!tempTrue("-trading::" + uuid) || tempTrue("-tradeExecuting::" + uuid)) {
                 return;
             }
             event.setCancelled(true);
@@ -540,6 +591,7 @@ public final class TradingFeature implements Feature {
         public void onQuit(PlayerQuitEvent event) {
             Player p = event.getPlayer();
             tradeSessionSeq.remove(p.getUniqueId());
+            Vars.deleteTemp("-tradeExecuting::" + p.getUniqueId());
             if (tempSet("-trading::" + p.getUniqueId())) {
                 clearTradeState(p);
             }
