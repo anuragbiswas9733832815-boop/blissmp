@@ -260,6 +260,15 @@ shop:
       price: 75
 
 # ==============================================================================
+# Item resource-pack compatibility
+# ==============================================================================
+items:
+  # "legacy" retains the existing Heretic string model. "updated" also adds
+  # numeric custom model data 20 for packs matching the updated Skript.
+  # Applies to newly created templates after a server restart; does not migrate items.
+  heretic-model-style: legacy
+
+# ==============================================================================
 # Bliss Point Orb (/bliss point activate|deactivate|status)
 # ==============================================================================
 # Controls the floating launch orb above the Restoration Pedestal (/pedestal set).

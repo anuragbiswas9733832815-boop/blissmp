@@ -53,6 +53,13 @@ public final class ItemsFeature implements Feature {
         Vars.setTemp("Bliss.Heretic.Gem",         ItemBuilder.of(Material.REPEATING_COMMAND_BLOCK).name("&x&8&7&1&6&1&B&lʜᴇʀᴇᴛɪᴄ &x&F&F&D&7&7&3ɢᴇᴍ")
         .lore("&f&lꜰᴇᴀʀ ɪѕ ᴛʜᴇ ᴏɴʟʏ ѕᴀʟᴠᴀᴛɪᴏɴ", "&f(&x&8&B&6&5&D&DMythic&f)", "", "&x&6&F&0&B&0&B🔮 &x&F&F&E&4&A&Bᴘᴀѕѕɪᴠᴇѕ", "&7- Hemorrhage", "&7- Enduring Strength", "&7- Auto Crit", "&7- Blood Hardening", "", "&x&6&F&0&B&0&B🔮 &x&B&8&F&F&F&Bᴘᴏᴡᴇʀѕ", "&7- &x&5&6&0&E&0&F ʙʟᴏᴏᴅѕᴀᴡѕ", "", "&7- &x&7&E&0&8&0&D ʙʟᴏᴏᴅʟɪɴᴋɪɴɢ").build());
         applyCmdString("Bliss.Heretic.Gem", "hereticGem");
+        Integer hereticModel = HereticItemModel.numericModel(
+                plugin.getConfig().getString("items.heretic-model-style", "legacy"));
+        if (hereticModel != null) {
+            ItemStack item = (ItemStack) Vars.getTemp("Bliss.Heretic.Gem");
+            // ItemBuilder edits only the float list and preserves the legacy string model.
+            Vars.setTemp("Bliss.Heretic.Gem", ItemBuilder.of(item).customModelData(hereticModel).build());
+        }
         Vars.setTemp("Bliss.Gold.Gem",         ItemBuilder.of(Material.PRISMARINE_CRYSTALS).name("&x&F&D&B&1&3&0&lɢᴏʟᴅ &x&F&F&D&7&7&3ɢᴇᴍ")
         .lore("&f&lᴛʜᴇ ᴘɪɴɴᴀᴄʟᴇ ᴏғ ʙʟɪss", "&f(&x&F&F&D&7&7&3Awakened&f)", "&f(&x&B&9&9&A&6&4Dormant&f)", "", "&x&F&D&B&1&3&0🔮 &x&F&F&E&4&A&Bᴘᴀѕѕɪᴠᴇѕ", "&7- &x&B&C&B&C&B&C&keeeeeeee eeee", "&7- &x&B&C&B&C&B&C&keeeeee!eeee", "&7- &x&B&C&B&C&B&C&kee!eeee eeeee", "&7- &x&B&C&B&C&B&C&keee!!e eeeeeee", "", "&x&F&D&B&1&3&0🔮 &x&F&B&7&2&4&4&lᴀʙɪʟɪᴛʏ", "&7- &x&F&6&9&8&1&8&keeeeee eeee", "", "&x&F&D&B&1&3&0🔮 &x&F&D&B&1&3&0&lᴘᴏᴡᴇʀѕ", "&7- &x&F&C&E&4&7&B&keeeeeeee", "&7- &x&F&C&E&4&7&B&keeeeeee eeeeeeee", "", "&7- &x&F&9&A&9&4&B&keeeeeeeeeeeee", "&7- &x&F&9&A&9&4&B&keeeeeeeeeeee!eeeee")
         .customModelData(10).build());
