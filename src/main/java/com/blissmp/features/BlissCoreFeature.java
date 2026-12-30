@@ -278,7 +278,7 @@ public final class BlissCoreFeature implements Feature {
 
     static boolean swapEnabled() {
         BlissMP instance = BlissMP.getInstance();
-        return instance != null && instance.getConfig().getBoolean("trading.swap.enabled", true);
+        return instance != null && TradingOptions.enabled(instance.getConfig(), "swap");
     }
 
     private final class CoreListener implements Listener, CommandManager.CommandHandler {

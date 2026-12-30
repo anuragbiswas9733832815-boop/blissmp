@@ -325,6 +325,9 @@ gold-gem:
 # Reload config with /bliss reload or restart. Existing server configs may need
 # this section added manually; the defaults below apply when keys are missing.
 trading:
+  # Master switch for Trader rerolls, the ultimate menu and gem swaps.
+  # This does not change Trade Vow or administrative gem commands.
+  enabled: true
   reroll:
     # Controls ordinary Trader rerolls (including Gold); does not affect swaps.
     enabled: true

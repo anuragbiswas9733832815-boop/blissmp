@@ -4,6 +4,7 @@ import com.blissmp.BlissMP;
 import com.blissmp.Feature;
 import com.blissmp.features.BlissGemOps;
 import com.blissmp.features.SwapGemSnapshot;
+import com.blissmp.features.TradingOptions;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
@@ -15,6 +16,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
@@ -159,6 +161,11 @@ public final class TradingFeature implements Feature {
         return false;
     }
 
+    private static boolean isTraderItem(ItemStack item) {
+        if (item == null || item.getType().isAir()) return false;
+        return TraderItemRules.hasTraderLore(Bliss.loreOf(item).stream().map(Text::plain).toList());
+    }
+
     private static void sound(Player p, String key, float volume, float pitch) {
         p.playSound(net.kyori.adventure.sound.Sound.sound(
                 net.kyori.adventure.key.Key.key(key),
@@ -166,7 +173,7 @@ public final class TradingFeature implements Feature {
     }
 
     private boolean ultimateEnabled() {
-        return plugin.getConfig().getBoolean("trading.ultimate.enabled", true);
+        return TradingOptions.enabled(plugin.getConfig(), "ultimate");
     }
 
     private int minimumEnergy() {
@@ -209,8 +216,7 @@ public final class TradingFeature implements Feature {
             }
             Player p = event.getPlayer();
             String uuid = p.getUniqueId().toString();
-            if (!loreContains(p.getInventory().getItemInMainHand(),
-                    "&7ʟᴇғᴛ ᴄʟɪᴄᴋ ғᴏʀ ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ")) {
+            if (!isTraderItem(p.getInventory().getItemInMainHand())) {
                 return;
             }
             if (!ultimateEnabled()) {
@@ -516,10 +522,15 @@ public final class TradingFeature implements Feature {
                     && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
                 return;
             }
-            if (loreContains(event.getPlayer().getInventory().getItemInMainHand(),
-                    "&7ʟᴇғᴛ ᴄʟɪᴄᴋ ғᴏʀ ᴜʟᴛɪᴍᴀᴛᴇ ᴛʀᴀᴅɪɴɢ ᴍᴇɴᴜ")) {
+            if (isTraderItem(event.getPlayer().getInventory().getItemInMainHand())) {
                 event.setCancelled(true);
             }
+        }
+
+        /** Prevent the Trader head from being placed, regardless of which hand placed it. */
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+        public void onTraderPlace(BlockPlaceEvent event) {
+            if (isTraderItem(event.getItemInHand())) event.setCancelled(true);
         }
 
         // ---- lifecycle cleanup ----------------------------------------

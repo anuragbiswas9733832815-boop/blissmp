@@ -197,6 +197,15 @@ features remain active unless explicitly changed below.
   Live event and plugin-compatibility testing is outstanding.
 - `Debug/prismaticbar.sk`: `/prismaticbar` action-bar test HUD (requires the
   corresponding MythicHUD font resource pack).
+- Updated Trader controls now include `trading.enabled`, a master switch for
+  ordinary rerolls, the ultimate menu and gem swaps; the individual mode switches
+  still apply. Disabling it during a reroll cancels that session without consuming
+  its inputs; pending swap offers may still be declined or expire. It does not
+  disable Trade Vows or unrelated administrative gem commands. Trader heads with
+  the matching instruction lore can no longer be placed as blocks. The guard
+  checks the actual item being placed (main or offhand), rather than blocking an
+  unrelated block merely because the other hand holds a Trader as in the source.
+  Live placement and configuration-reload testing remains outstanding.
 - The ultimate Trader's selection grid now supports the updated reversible
   exclusion toggle: excluding costs one energy, restoring refunds one, and at
   least one outcome remains. The menu now selects one gem offhand-first, then

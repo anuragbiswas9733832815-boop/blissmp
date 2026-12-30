@@ -42,7 +42,7 @@ final class TraderReroll implements Listener {
 
     TraderReroll(BlissMP plugin) { this.plugin = plugin; }
     void enable() { plugin.getServer().getPluginManager().registerEvents(this, plugin); }
-    boolean enabled() { return plugin.getConfig().getBoolean("trading.reroll.enabled", true); }
+    boolean enabled() { return TradingOptions.enabled(plugin.getConfig(), "reroll"); }
 
     void start(Player player) {
         UUID id = player.getUniqueId();
