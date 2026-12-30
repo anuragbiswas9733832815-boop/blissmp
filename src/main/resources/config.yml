@@ -11,6 +11,13 @@ server:
     y: 244.0
     z: 298.5
 
+# Opt in to loading existing canonical special-world folders at startup.
+# Never creates a new world if level.dat is missing. Source namespaced worlds in
+# different folders must be loaded by your world manager; no migration occurs.
+world-loading:
+  awakening: false
+  golden-dream: false
+
 # Discord webhook used by the original scripts ({-webhook}).
 # Can also be set in-game through the original admin flows.
 webhook: "Your Discord Webhook Url"

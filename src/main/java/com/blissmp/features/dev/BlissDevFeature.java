@@ -83,6 +83,7 @@ public final class BlissDevFeature implements Feature {
         this.plugin = plugin;
         this.controlRoom = new HonoredControlRoom(plugin);
         this.controlRoom.enable();
+        SpecialWorldAutoLoad.restore(plugin);
         plugin.getCommands().register(new BlissDevCommand(), "blissdev");
     }
 

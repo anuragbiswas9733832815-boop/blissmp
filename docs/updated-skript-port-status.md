@@ -598,7 +598,13 @@ without resolving server-specific settings and prior branding changes.
   source, it is not automatically loaded/created, the optional bot commands are
   not implemented, and a missing return does not fall back to the main world.
   Spawn and return checks cannot detect every hazard. Live world-manager and
-  teleport-plugin testing remains outstanding.
+  teleport-plugin testing remains outstanding. Optional startup loading of
+  existing canonical Awakening and Golden Dream folders is available through
+  `world-loading.awakening` and `world-loading.golden-dream` (both default
+  false). It requires `level.dat`, never creates missing worlds, and does not
+  discover differently named world folders. Awakening uses this plugin's void
+  generator settings; generation of unexplored chunks and world-manager
+  compatibility require backup and live testing.
 
 - Decorative `gemshrine.sk` shrines are partially ported: operator `/gemshrine`
   can create, recolor, move, list and remove persistent particle shrines. They

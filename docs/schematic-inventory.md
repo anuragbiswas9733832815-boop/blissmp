@@ -56,5 +56,12 @@ modified by the command. If a source namespaced world is not loaded and uses a
 different folder name, load it with your world manager first to avoid creating a
 separate `bliss_goldendream` world; there is no automatic migration. Unlike the source, an unset return does not fall back to
 the main world. Awakening and Golden Dream are not automatically created on
-startup; the existing Java Control Room world is. These paths and
+startup by default; the existing Java Control Room world is. To opt in to
+loading existing canonical folders on startup, set `world-loading.awakening`
+and/or `world-loading.golden-dream` to `true` in `config.yml` and restart. The
+loader requires an existing `level.dat`, does not create a missing world, does not
+apply gamerules, and does not discover different namespaced world folders. For
+Awakening it supplies the plugin's void generator settings when loading, which
+may affect generation of previously unexplored chunks. Back up and verify your
+world configuration before opting in. These paths and
 all schematic integrations need live Paper/FAWE/WorldEdit and backup testing.
