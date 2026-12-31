@@ -64,6 +64,7 @@ final class AwakenedGoldSnap implements Listener {
     private final Map<UUID, BukkitTask> wrathCasts = new HashMap<>();
     private final Map<UUID, BukkitTask> wrathAftermath = new HashMap<>();
     private final Map<UUID, BukkitTask> raylerCasts = new HashMap<>();
+    private final Map<UUID, BukkitTask> raylerAftermath = new HashMap<>();
     private BukkitTask cleanup;
     private BukkitTask readyNotices;
 
@@ -132,6 +133,8 @@ final class AwakenedGoldSnap implements Listener {
         wrathAftermath.clear();
         for (BukkitTask task : raylerCasts.values()) task.cancel();
         raylerCasts.clear();
+        for (BukkitTask task : raylerAftermath.values()) task.cancel();
+        raylerAftermath.clear();
         for (BukkitTask task : ladderCasts.values()) task.cancel();
         ladderCasts.clear();
         for (UUID id : Set.copyOf(ladderVisuals.keySet())) clearLadderVisual(id);
@@ -606,11 +609,43 @@ final class AwakenedGoldSnap implements Listener {
                         at.getWorld().playSound(at, "block.amethyst_block.resonate", 1.5f, 1.6f);
                     } catch (RuntimeException ex) { plugin.getLogger().warning("Rayler end sound failed: " + ex.getMessage()); }
                     raylerHit(at, caster, direction, hit, 4, false);
+                    startRaylerAftermath(caster, origin, at, direction, head);
                 }
             }
         };
         try { raylerCasts.put(id, cast.runTaskTimer(plugin, 1L, 1L)); }
         catch (RuntimeException ex) { plugin.getLogger().warning("Rayler could not start: " + ex.getMessage()); }
+    }
+
+    private void startRaylerAftermath(Player caster, Location origin, Location end, Vector direction, double head) {
+        UUID id = caster.getUniqueId();
+        BukkitTask old = raylerAftermath.remove(id);
+        if (old != null) old.cancel();
+        if (raylerAftermath.size() >= 32) return;
+        Location start = origin.clone(), center = end.clone();
+        Vector axis = direction.clone();
+        UUID world = center.getWorld().getUID();
+        BukkitRunnable effect = new BukkitRunnable() {
+            private int tick;
+            @Override public void run() {
+                try {
+                    if (!caster.isOnline() || caster.isDead() || !caster.getWorld().getUID().equals(world)
+                            || !center.getWorld().isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) {
+                        raylerAftermath.remove(id); cancel(); return;
+                    }
+                    tick++;
+                    if (RaylerAftermathGeometry.burstTick(tick)) RaylerVisuals.ending(center, axis);
+                    if (RaylerAftermathGeometry.traceTick(tick)) RaylerVisuals.trace(start, axis, head);
+                    if (tick >= 30) { raylerAftermath.remove(id); cancel(); }
+                } catch (RuntimeException ex) {
+                    raylerAftermath.remove(id);
+                    cancel();
+                    plugin.getLogger().warning("Rayler aftermath stopped: " + ex.getMessage());
+                }
+            }
+        };
+        try { raylerAftermath.put(id, effect.runTaskTimer(plugin, 1L, 1L)); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Rayler aftermath could not start: " + ex.getMessage()); }
     }
 
     private void raylerHit(Location center, Player caster, Vector direction, Set<UUID> hit, double radius, boolean knockback) {
@@ -727,6 +762,8 @@ final class AwakenedGoldSnap implements Listener {
         clearLadderVisual(event.getPlayer().getUniqueId());
         BukkitTask rayler = raylerCasts.remove(event.getPlayer().getUniqueId());
         if (rayler != null) rayler.cancel();
+        BukkitTask raylerEnd = raylerAftermath.remove(event.getPlayer().getUniqueId());
+        if (raylerEnd != null) raylerEnd.cancel();
         UUID id = event.getPlayer().getUniqueId();
         BukkitTask mark = markVisuals.remove(id);
         if (mark != null) mark.cancel();

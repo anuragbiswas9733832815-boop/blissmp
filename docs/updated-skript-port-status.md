@@ -609,8 +609,12 @@ without resolving server-specific settings and prior branding changes.
   push. Visual errors no longer stop later beam hits, and failed cast tasks
   release their active slot. Damage, cancellation and scheduler interactions
   require live Paper testing. The moving beam includes multicolored core
-  particles, twin helices and gem-shaped rings, but other source particle effects
-  remain simplified. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
+  particles, twin helices and gem-shaped rings. A reduced, purely visual
+  30-tick ending now adds three gold burst/spike pulses and two sparse beam
+  traces at the source timings. It is capped at 32 concurrent endings, skips
+  unloaded chunks and stops on logout, death, world change or plugin disable;
+  it adds no damage. Particle density and other source effects remain simplified
+  and need live visual testing. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
   the Awakened movesets and harvested fragments without rebuilding the item.
   The no-argument command also cycles ordinary Gold fragments in harvest order;
   both selection commands retain unrelated item metadata. Ordinary Gold harvest

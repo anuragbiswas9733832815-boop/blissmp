@@ -53,6 +53,36 @@ final class RaylerVisuals {
         }
     }
 
+    static void ending(Location center, Vector direction) {
+        Color[] gold = {Color.fromRGB(200, 152, 56), Color.fromRGB(184, 136, 44),
+                Color.fromRGB(216, 168, 72), Color.fromRGB(224, 184, 88)};
+        for (int i = 0; i < RaylerAftermathGeometry.GOLD_POINTS; i++) {
+            RaylerAftermathGeometry.Point point = RaylerAftermathGeometry.burst(i);
+            Location at = center.clone().add(point.x(), point.y(), point.z());
+            if (loaded(at)) dust(at, gold[i % gold.length], 1.6f, 0);
+        }
+        if (loaded(center)) center.getWorld().spawnParticle(Particle.END_ROD, center, 8, 1.8, 1.8, 1.8, .01);
+        for (int ray = 0; ray < 4; ray++) {
+            double angle = Math.toRadians(ray * 90 + 25);
+            Vector outward = new Vector(Math.cos(angle), .6, Math.sin(angle)).add(direction.clone().multiply(.6)).normalize();
+            for (int step = 1; step <= 5; step++) {
+                Location at = center.clone().add(outward.clone().multiply(3 + step * 1.1));
+                if (loaded(at)) dust(at, step % 3 == 0 ? Color.fromRGB(220, 220, 228) : gold[ray], 1.6f, .05);
+            }
+        }
+    }
+
+    static void trace(Location origin, Vector direction, double head) {
+        for (int i = 0; i < RaylerAftermathGeometry.TRACE_POINTS; i++) {
+            Location at = origin.clone().add(direction.clone().multiply(RaylerAftermathGeometry.traceDistance(i, head)));
+            if (loaded(at)) dust(at, CORE[i % CORE.length], 1.4f, .15);
+        }
+    }
+
+    private static boolean loaded(Location at) {
+        return at.getWorld() != null && at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4);
+    }
+
     private static Location point(Location origin, Vector direction, Vector right, Vector up,
                                   double forward, double horizontal, double vertical) {
         return origin.clone().add(direction.clone().multiply(forward))
