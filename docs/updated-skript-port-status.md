@@ -392,6 +392,14 @@ features remain active unless explicitly changed below.
   and replaces any active dialogue for the same recipient. Live Paper visual,
   viewer range and plugin-compatibility testing is still needed.
 
+- Revival display models: the eight shard materials, model IDs and source
+  offsets are now captured in a tested plan. Display failures are isolated per
+  shard, failed displays are removed when possible, and unloaded chunks are
+  skipped; a failed visual does not itself stop the restoration timeline.
+  Displays are nonpersistent, and glow model matching no longer rounds
+  fractional floats. The restoration flow, resource-pack visuals, cleanup on
+  unusual plugin failures and server interactions still need live testing.
+
 - `System/items.sk`: newly generated Heretic templates default to the updated
   numeric model 20 with `items.heretic-model-style: updated`; explicitly set
   `legacy` to retain the previous string-only model. Both retain `hereticGem` in

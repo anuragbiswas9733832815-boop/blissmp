@@ -307,7 +307,7 @@ public class RevivalFeature implements Feature {
 
     private static int gemCmd(ItemStack it) {
         if (it == null) return -1;
-        Integer cmd = Bliss.getCustomModelData(it.getItemMeta());
+        Integer cmd = Bliss.getExactCustomModelData(it.getItemMeta());
         return cmd != null ? cmd : -1;
     }
 
@@ -2361,40 +2361,42 @@ public class RevivalFeature implements Feature {
         Location gems = gemsLoc();
         if (gems == null || gems.getWorld() == null) return;
         String uuid = p.getUniqueId().toString();
-        record Shard(String gem, Location loc, int cmd, String team) { }
-        List<Shard> plan = List.of(
-                new Shard("puff", gems.clone().add(0, 0, 6), 6, null),
-                new Shard("flux", gems.clone().add(6, 0, 0), 16, "-team-light-blue"),
-                new Shard("astra", gems.clone().add(0, 0, -6), 14, "-team-purple"),
-                new Shard("strength", gems.clone().add(-4, 0, 4), 10, "-team-red"),
-                new Shard("life", gems.clone().add(4, 0, 4), 4, "-team-light-purple"),
-                new Shard("speed", gems.clone().add(-4, 0, -4), 8, "-team-yellow"),
-                new Shard("fire", gems.clone().add(4, 0, -4), 2, "-team-gold"),
-                new Shard("wealth", gems.clone().add(-6, 0, 0), 12, "-team-lime"));
-        for (Shard s : plan) {
-            ItemDisplay disp = (ItemDisplay) gems.getWorld().spawnEntity(
-                    s.loc(), EntityType.ITEM_DISPLAY);
-            ItemStack it = new ItemStack(Material.PRISMARINE_SHARD);
-            ItemMeta im = it.getItemMeta();
-            if (im != null) {
-                Bliss.setCustomModelData(im, s.cmd());
-                it.setItemMeta(im);
-            }
-            disp.setItemStack(it);
-            disp.setGravity(false);
-            disp.setGlowing(true);
-            disp.addScoreboardTag(SHARD_TAG);
-            disp.setTransformation(new org.bukkit.util.Transformation(
-                    new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 1),
-                    new Vector3f(1, 1, 1), new AxisAngle4f(0, 0, 0, 1)));
-            Vars.setTemp("-" + s.gem() + "Armor::" + uuid, disp.getUniqueId().toString());
-            if (s.team() != null) {
-                List<Object> team = Vars.getTempList(s.team() + "::*");
-                List<Object> next = team == null ? new ArrayList<>() : new ArrayList<>(team);
-                if (!next.contains(disp.getUniqueId().toString())) {
-                    next.add(disp.getUniqueId().toString());
+        for (RevivalShardModels.Shard shard : RevivalShardModels.PLAN) {
+            Location at = gems.clone().add(shard.x(), 0, shard.z());
+            if (!at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) continue;
+            ItemDisplay display = null;
+            try {
+                display = (ItemDisplay) at.getWorld().spawnEntity(at, EntityType.ITEM_DISPLAY);
+                display.setPersistent(false);
+                display.addScoreboardTag(SHARD_TAG);
+                ItemStack item = new ItemStack(Material.PRISMARINE_SHARD);
+                ItemMeta meta = item.getItemMeta();
+                if (meta != null) {
+                    Bliss.setCustomModelData(meta, shard.model());
+                    item.setItemMeta(meta);
                 }
-                Vars.setTemp(s.team() + "::*", next);
+                display.setItemStack(item);
+                display.setGravity(false);
+                display.setGlowing(true);
+                display.setTransformation(new org.bukkit.util.Transformation(
+                        new Vector3f(0, 0, 0), new AxisAngle4f(0, 0, 0, 1),
+                        new Vector3f(1, 1, 1), new AxisAngle4f(0, 0, 0, 1)));
+                Vars.setTemp("-" + shard.gem() + "Armor::" + uuid, display.getUniqueId().toString());
+                if (shard.team() != null) {
+                    List<Object> team = Vars.getTempList(shard.team() + "::*");
+                    List<Object> next = team == null ? new ArrayList<>() : new ArrayList<>(team);
+                    if (!next.contains(display.getUniqueId().toString())) next.add(display.getUniqueId().toString());
+                    Vars.setTemp(shard.team() + "::*", next);
+                }
+            } catch (RuntimeException ex) {
+                if (display != null) {
+                    try { display.remove(); }
+                    catch (RuntimeException cleanup) { ex.addSuppressed(cleanup); }
+                }
+                try { Vars.deleteTemp("-" + shard.gem() + "Armor::" + uuid); }
+                catch (RuntimeException cleanup) { ex.addSuppressed(cleanup); }
+                BlissMP instance = plugin();
+                if (instance != null) instance.getLogger().warning("Revival shard " + shard.gem() + " failed: " + ex.getMessage());
             }
         }
     }

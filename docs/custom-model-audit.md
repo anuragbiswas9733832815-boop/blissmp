@@ -51,6 +51,12 @@ items are not automatically reclassified or modified.
   numeric ranges are adjacent. These were not runtime-tested.
 * Control Room preview displays use paper **730/731**; the Bliss orb uses paper
   **571**; menu gem fragment and energy icons use nautilus shell **240/300**.
+* Revival's eight temporary displays use prismarine shards with models
+  **2, 4, 6, 8, 10, 12, 14, 16**, at the source offsets. Pure tests verify the
+  mapping; one failed display is cleaned up when possible and does not prevent
+  other displays or the ritual timeline. Points in unloaded chunks are skipped,
+  displays are nonpersistent, and glow color matching requires exact integer
+  model data. Live restoration and client rendering still require testing.
 * Astra and NemAstra dagger displays/projectiles use nautilus shell **230**;
   Auratus command-block effect models map legacy IDs to **2–6**, while Heretic's
   Blood Saw uses command block **12347** and its particle item **22**.
