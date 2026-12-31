@@ -47,6 +47,17 @@ class AwakenedSnapBatchTest {
         assertEquals(List.of("bell", "firework", "end rods", "wax"), effects);
         assertEquals(1, failures.size());
     }
+    @Test void failedReadyNoticeDoesNotPreventOtherAbilitiesOrPlayers() {
+        List<String> notices = new ArrayList<>();
+        List<RuntimeException> errors = new ArrayList<>();
+        AwakenedSnapBatch.each(List.of("one", "two"), player ->
+                AwakenedSnapBatch.each(List.<Runnable>of(
+                        () -> { if (player.equals("one")) throw new IllegalStateException("notice");
+                                notices.add(player + " snap"); },
+                        () -> notices.add(player + " wrath")), Runnable::run, errors::add), errors::add);
+        assertEquals(List.of("one wrath", "two snap", "two wrath"), notices);
+        assertEquals(1, errors.size());
+    }
     @Test void separateVisualAndMessagePassesCannotUndoGameplay() {
         List<Integer> marked = new ArrayList<>(), messaged = new ArrayList<>();
         List<String> errors = new ArrayList<>();

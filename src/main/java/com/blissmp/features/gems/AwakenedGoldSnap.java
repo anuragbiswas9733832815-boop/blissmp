@@ -167,13 +167,15 @@ final class AwakenedGoldSnap implements Listener {
 
     private void notifyReady() {
         long now = System.currentTimeMillis();
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            ready(player, cooldowns, now, "&f <##E7D38F>Snap is Ready");
-            ready(player, wrathCooldowns, now, "&6🔮 <##E7D38F>Gilded Wrath is Ready");
-            ready(player, raylerCooldowns, now, "&f <##E7D38F>Rayler is Ready");
-            ready(player, beastCooldowns, now, "&f <##E7D38F>Mark of the Beast is Ready");
-            ready(player, ladderCooldowns, now, "&f <##E7D38F>Prophet's Ladder is Ready");
-        }
+        AwakenedSnapBatch.each(Bukkit.getOnlinePlayers(), player ->
+                AwakenedSnapBatch.each(List.<Runnable>of(
+                        () -> ready(player, cooldowns, now, "&f <##E7D38F>Snap is Ready"),
+                        () -> ready(player, wrathCooldowns, now, "&6🔮 <##E7D38F>Gilded Wrath is Ready"),
+                        () -> ready(player, raylerCooldowns, now, "&f <##E7D38F>Rayler is Ready"),
+                        () -> ready(player, beastCooldowns, now, "&f <##E7D38F>Mark of the Beast is Ready"),
+                        () -> ready(player, ladderCooldowns, now, "&f <##E7D38F>Prophet's Ladder is Ready")
+                ), Runnable::run, ex -> plugin.getLogger().warning("Awakened Gold ready notice failed: " + ex)),
+                ex -> plugin.getLogger().warning("Awakened Gold ready update failed: " + ex));
     }
 
     private static void ready(Player player, Map<UUID, Long> deadlines, long now, String message) {
@@ -182,6 +184,11 @@ final class AwakenedGoldSnap implements Listener {
             deadlines.remove(player.getUniqueId());
             Text.send(player, message);
         }
+    }
+
+    private void notifySafely(Runnable notification) {
+        try { notification.run(); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Awakened Gold notification failed: " + ex); }
     }
 
     private boolean isSnapped(Player player, long now) {
@@ -316,7 +323,7 @@ final class AwakenedGoldSnap implements Listener {
         beastCooldowns.put(id, now + BEAST_COOLDOWN_MS);
         Mark activeMark = new Mark(target.getUniqueId(), now + MARK_DURATION_MS);
         marks.put(id, activeMark);
-        Text.send(caster, "&6🔮 Mark of the Beast: &f" + target.getName());
+        notifySafely(() -> Text.send(caster, "&6🔮 Mark of the Beast: &f" + target.getName()));
         try {
             Location at = target.getLocation();
             at.getWorld().playSound(at, "entity.wither.ambient", .8f, 1.6f);
@@ -326,7 +333,7 @@ final class AwakenedGoldSnap implements Listener {
         }
         // The visual budget must not prevent the six-second mark from working.
         if (!AwakenedGoldRules.markVisualAllowed(markVisuals.size())) {
-            Text.send(caster, "&eYour mark is active, but its visual was skipped because too many effects are running.");
+            notifySafely(() -> Text.send(caster, "&eYour mark is active, but its visual was skipped because too many effects are running."));
             return;
         }
         BukkitRunnable visual = new BukkitRunnable() {
@@ -369,7 +376,7 @@ final class AwakenedGoldSnap implements Listener {
         try { markVisuals.put(id, visual.runTaskTimer(plugin, 1L, 1L)); }
         catch (RuntimeException ex) {
             plugin.getLogger().warning("Mark of the Beast visual could not start: " + ex.getMessage());
-            Text.send(caster, "&eYour mark is active, but its visual could not start.");
+            notifySafely(() -> Text.send(caster, "&eYour mark is active, but its visual could not start."));
         }
     }
 
@@ -412,7 +419,7 @@ final class AwakenedGoldSnap implements Listener {
         if (target == null) { caster.sendActionBar(Text.mm("&cNo one to judge.")); return; }
         ladderCooldowns.put(id, now + LADDER_COOLDOWN_MS);
         UUID originalWorld = caster.getWorld().getUID();
-        Text.send(caster, "&6🔮 You have activated Prophet's Ladder");
+        notifySafely(() -> Text.send(caster, "&6🔮 You have activated Prophet's Ladder"));
         Location at = target.getLocation();
         try {
             at.getWorld().playSound(at, "block.bell.resonate", 1.5f, 1f);
@@ -568,7 +575,7 @@ final class AwakenedGoldSnap implements Listener {
         Vector up = right.clone().crossProduct(direction).normalize();
         Set<UUID> hit = new HashSet<>();
         hit.add(id);
-        Text.send(caster, "&6🔮 You have activated Rayler");
+        notifySafely(() -> Text.send(caster, "&6🔮 You have activated Rayler"));
         try {
             origin.getWorld().playSound(origin, "block.beacon.power_select", 1.5f, 1.4f);
             origin.getWorld().playSound(origin, "entity.illusioner.cast_spell", 1.2f, .8f);
@@ -687,7 +694,7 @@ final class AwakenedGoldSnap implements Listener {
     private void startWrath(Player caster) {
         UUID id = caster.getUniqueId();
         UUID world = caster.getWorld().getUID();
-        Text.send(caster, "&6🔮 You have activated Gilded Wrath");
+        notifySafely(() -> Text.send(caster, "&6🔮 You have activated Gilded Wrath"));
         Location origin = caster.getLocation();
         try {
             caster.getWorld().playSound(origin, "block.beacon.activate", 1.5f, 1.5f);
@@ -700,6 +707,14 @@ final class AwakenedGoldSnap implements Listener {
             private int tick;
             private boolean visualsEnabled = true;
             @Override public void run() {
+                try { advance(); }
+                catch (RuntimeException ex) {
+                    wrathCasts.remove(id);
+                    cancel();
+                    plugin.getLogger().warning("Wrath stopped after an error: " + ex.getMessage());
+                }
+            }
+            private void advance() {
                 if (!caster.isOnline() || caster.isDead() || !caster.getWorld().getUID().equals(world)) {
                     wrathCasts.remove(id);
                     cancel();
@@ -722,7 +737,8 @@ final class AwakenedGoldSnap implements Listener {
                 startWrathAftermath(id, center);
             }
         };
-        wrathCasts.put(id, cast.runTaskTimer(plugin, 1L, 1L));
+        try { wrathCasts.put(id, cast.runTaskTimer(plugin, 1L, 1L)); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Wrath could not start: " + ex.getMessage()); }
     }
 
     private void startWrathAftermath(UUID id, Location origin) {
@@ -746,7 +762,8 @@ final class AwakenedGoldSnap implements Listener {
                 if (tick >= 40) { wrathAftermath.remove(id); cancel(); }
             }
         };
-        wrathAftermath.put(id, visual.runTaskTimer(plugin, 1L, 1L));
+        try { wrathAftermath.put(id, visual.runTaskTimer(plugin, 1L, 1L)); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Wrath aftermath could not start: " + ex.getMessage()); }
     }
 
     private void detonate(Player caster, Location center) {

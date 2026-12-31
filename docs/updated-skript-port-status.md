@@ -712,6 +712,9 @@ without resolving server-specific settings and prior branding changes.
   pipeline displays the currently held moveset's cooldowns, with bounty and
   disabled states taking precedence; selected fragments use the normal gem HUD.
   Ready notices are sent while online; expired offline cooldowns are pruned.
+  A failed ready notice no longer prevents other abilities' or players' notices,
+  and an activation-message failure no longer blocks Mark, Ladder, Rayler or
+  Wrath after their cooldown has been set. A failed notice is not retried.
   Unselected Awakened Gold in the main hand cancels vanilla right-click use even
   when the ability is on cooldown; an offhand gem does not cancel the main-hand
   item's vanilla use. Selected fragments continue through existing handlers.
@@ -824,7 +827,9 @@ without resolving server-specific settings and prior branding changes.
   Aftermath begins one tick after detonation rather than immediately. Concurrent
   aftermath visuals are capped at 32 (the detonation burst still renders); they
   skip unloaded chunks and stop on logout or plugin disable. Interruption by
-  logout/death/world change during windup cancels the burst. Left-click casts a simplified Rayler beam, advancing 1.1
+  logout/death/world change during windup cancels the burst. Unexpected Wrath
+  task failures retire its active slot; failed scheduling retains its cooldown.
+  Left-click casts a simplified Rayler beam, advancing 1.1
   blocks per tick to at most 36 blocks with four-heart generic damage once per
   target, an end burst and a 90-second cooldown. It stops at sampled solid blocks
   or unloaded chunks; the latter skips the end burst. Beam knockback is only
