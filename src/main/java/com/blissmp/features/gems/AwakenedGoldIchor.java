@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -120,12 +121,15 @@ final class AwakenedGoldIchor implements Listener {
         });
         if (result.status() == IchorAcquisition.Status.ACQUIRED) {
             held.put(id, new Held(projectile, owner.getUniqueId(), false));
-            try {
+            // Sound and dust are independent; neither failure should undo acquisition or suppress the other.
+            AwakenedSnapBatch.each(List.<Runnable>of(() -> {
                 Location location = projectile.getLocation();
                 location.getWorld().playSound(location, "block.amethyst_block.resonate", .6f, 2f);
+            }, () -> {
+                Location location = projectile.getLocation();
                 location.getWorld().spawnParticle(Particle.DUST, location, 2, .15, .15, .15, 0,
-                        new Particle.DustOptions(Color.fromRGB(255, 215, 120), .8f));
-            } catch (RuntimeException ex) { plugin.getLogger().warning("Ichor visuals failed: " + ex); }
+                        new Particle.DustOptions(Color.fromRGB(255, 215, 120), .8f), true);
+            }), Runnable::run, ex -> plugin.getLogger().warning("Ichor visual effect failed: " + ex));
             return;
         }
         if (result.failure() != null) warn(id, result.failure());

@@ -26,6 +26,16 @@ class AwakenedSnapBatchTest {
         assertEquals(List.of("fire", "strength", "flux"), applied);
         assertEquals(1, failures.size());
     }
+    @Test void ichorSoundFailureDoesNotPreventDustOrUndoAcquisition() {
+        List<String> actions = new ArrayList<>();
+        List<RuntimeException> failures = new ArrayList<>();
+        actions.add("acquired");
+        AwakenedSnapBatch.each(List.<Runnable>of(
+                () -> { throw new IllegalStateException("sound"); },
+                () -> actions.add("dust")), Runnable::run, failures::add);
+        assertEquals(List.of("acquired", "dust"), actions);
+        assertEquals(1, failures.size());
+    }
     @Test void separateVisualAndMessagePassesCannotUndoGameplay() {
         List<Integer> marked = new ArrayList<>(), messaged = new ArrayList<>();
         List<String> errors = new ArrayList<>();

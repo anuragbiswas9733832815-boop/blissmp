@@ -732,6 +732,9 @@ without resolving server-specific settings and prior branding changes.
   4 Flux maximum) when unset. Invalid, negative, non-finite or overflowing
   settings/results skip the affected bonus instead of applying unsafe damage or
   updating the Flux stack. Live entity and protection-plugin testing is needed.
+  Awakened Ichor acquisition dust requests forced visibility like the source;
+  sound and dust failures are isolated from each other and from projectile
+  suspension. Appearance and projectile behavior still need live Paper testing.
   Ordinary and Awakened Gold Astra phase share a ten-tick lifecycle that
   restores only viewers it hid, including on logout, failed setup and feature
   shutdown. Viewers joining during a phase are checked on the next tick and
