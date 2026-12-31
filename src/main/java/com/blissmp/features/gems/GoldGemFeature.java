@@ -100,6 +100,7 @@ public final class GoldGemFeature implements Feature {
     private AwakeningSky awakeningSky;
     private AwakenedGoldPassive awakenedPassive;
     private AwakenedGoldCombat awakenedCombat;
+    private GoldPhase goldPhase;
     private AwakenedGoldIchor awakenedIchor;
     private AwakenedGoldSnap awakenedSnap;
     private BukkitTask passiveTask;
@@ -111,6 +112,8 @@ public final class GoldGemFeature implements Feature {
 
     @Override
     public void enable(BlissMP plugin) {
+        goldPhase = new GoldPhase(plugin);
+        goldPhase.enable();
         listener = new GoldListener(plugin);
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         menus = new GoldGemMenus(plugin);
@@ -135,7 +138,7 @@ public final class GoldGemFeature implements Feature {
         harvestVisuals.enable();
         awakenedPassive = new AwakenedGoldPassive(plugin);
         awakenedPassive.enable();
-        awakenedCombat = new AwakenedGoldCombat(plugin);
+        awakenedCombat = new AwakenedGoldCombat(plugin, goldPhase);
         awakenedCombat.enable();
         awakenedIchor = new AwakenedGoldIchor(plugin);
         awakenedIchor.enable();
@@ -189,6 +192,10 @@ public final class GoldGemFeature implements Feature {
         if (awakenedCombat != null) {
             awakenedCombat.disable();
             awakenedCombat = null;
+        }
+        if (goldPhase != null) {
+            goldPhase.disable();
+            goldPhase = null;
         }
         if (awakenedPassive != null) {
             awakenedPassive.disable();
@@ -2224,54 +2231,17 @@ public final class GoldGemFeature implements Feature {
             if (!(event.getEntity() instanceof Player victim)) {
                 return;
             }
-            if (Boolean.TRUE.equals(Vars.getTemp(
-                    "-phasing::" + victim.getUniqueId()))) {
-                return;
-            }
-            // Skript `victim is not attacker` — no attacker (e.g. fall)
-            // skips the branch entirely
             Entity damager = event.getDamager();
-            if (damager == null || damager.equals(victim)) {
-                return;
+            boolean self = damager.equals(victim)
+                    || damager instanceof Projectile projectile && victim.equals(projectile.getShooter());
+            boolean alreadyPhasing = Boolean.TRUE.equals(Vars.getTemp("-phasing::" + victim.getUniqueId()));
+            if (!AwakenedGoldRules.phaseTriggers(Bliss.goldGemHasGem(victim, "astra"), alreadyPhasing,
+                    self, ThreadLocalRandom.current().nextInt(100))) return;
+            event.setCancelled(true);
+            boolean started = goldPhase.start(victim);
+            if (started && victim.getHealth() < 4.0) { // Skript < 2 hearts = < 4 HP
+                AdvancementsFeature.addProgress(victim, "bliss/phase", 1);
             }
-            if (!Bliss.goldGemHasGem(victim, "astra")) {
-                return;
-            }
-            if (victim.getHealth() < 4.0) { // Skript < 2 hearts = < 4 HP
-                if (ThreadLocalRandom.current().nextInt(100) >= 10) {
-                    return;
-                }
-                event.setCancelled(true);
-                phase(victim);
-                AdvancementsFeature.addProgress(victim, "bliss/phase",
-                        1);
-            } else {
-                if (ThreadLocalRandom.current().nextInt(100) >= 10) {
-                    return;
-                }
-                event.setCancelled(true);
-                phase(victim);
-            }
-        }
-
-        private void phase(Player victim) {
-            Vars.setTemp("-phasing::" + victim.getUniqueId(), true);
-            for (Player viewer : Bukkit.getOnlinePlayers()) {
-                if (!viewer.equals(victim)) {
-                    viewer.hidePlayer(BlissMP.getInstance(), victim);
-                }
-            }
-            Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(),
-                    () -> {
-                        for (Player viewer : Bukkit.getOnlinePlayers()) {
-                            if (!viewer.equals(victim)) {
-                                viewer.showPlayer(BlissMP.getInstance(),
-                                        victim);
-                            }
-                        }
-                        Vars.setTemp("-phasing::" + victim.getUniqueId(),
-                                false);
-                    }, 10L);
         }
 
         /** Flux fragment — charged arrow flag (20%). */

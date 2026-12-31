@@ -554,8 +554,11 @@ without resolving server-specific settings and prior branding changes.
   when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,
   flux charged-creeper protection and conduction, and Astra's 10% phase.
-  Phase shares the existing phase flag and restores only viewers it hid, but
-  same-plugin visibility effects may still overlap. Other awakened combat effects
+  Ordinary and Awakened Gold Astra phase share a ten-tick lifecycle that
+  restores only viewers it hid, including on logout, failed setup and feature
+  shutdown. Self-fired projectiles do not trigger ordinary Gold phase. Both
+  share the existing phase flag, but same-plugin visibility effects may still
+  overlap; Paper visibility, reconnect and disable behavior need live testing. Other awakened combat effects
   still need porting. Black Flash adds three hearts of damage on a 10% melee
   proc with a 10-second tick cooldown. A bounded star/particle animation and
   per-viewer shader display are shared by combat and the operator `/blackflash

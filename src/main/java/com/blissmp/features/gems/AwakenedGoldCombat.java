@@ -26,8 +26,6 @@ import org.bukkit.scheduler.BukkitTask;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Harvested fragment combat effects; does not implement awakened active powers. */
@@ -35,12 +33,13 @@ final class AwakenedGoldCombat implements Listener {
     private record Flow(UUID target, double stack) { }
     private final Map<UUID, Flow> flows = new HashMap<>();
     private final Map<UUID, BukkitTask> blackFlashCooldowns = new HashMap<>();
-    private record Phase(Player target, Set<UUID> viewers, BukkitTask endTask) { }
-    private final Map<UUID, Phase> phases = new HashMap<>();
     private final BlissMP plugin;
     private final AwakenedBlackFlash blackFlash;
+    private final GoldPhase goldPhase;
 
-    AwakenedGoldCombat(BlissMP plugin) { this.plugin = plugin; this.blackFlash = new AwakenedBlackFlash(plugin); }
+    AwakenedGoldCombat(BlissMP plugin, GoldPhase goldPhase) {
+        this.plugin = plugin; this.goldPhase = goldPhase; this.blackFlash = new AwakenedBlackFlash(plugin);
+    }
     void enable() {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         blackFlash.enable();
@@ -48,7 +47,6 @@ final class AwakenedGoldCombat implements Listener {
     void disable() {
         HandlerList.unregisterAll(this);
         blackFlash.disable();
-        for (UUID id : Set.copyOf(phases.keySet())) endPhase(id);
         flows.clear();
         for (BukkitTask task : blackFlashCooldowns.values()) task.cancel();
         blackFlashCooldowns.clear();
@@ -85,28 +83,7 @@ final class AwakenedGoldCombat implements Listener {
         if (!AwakenedGoldRules.phaseTriggers(has(player, "astra"), alreadyPhasing, self,
                 ThreadLocalRandom.current().nextInt(100))) return;
         event.setCancelled(true);
-        UUID id = player.getUniqueId();
-        Vars.setTemp("-phasing::" + id, true);
-        Set<UUID> viewers = new HashSet<>();
-        for (Player viewer : Bukkit.getOnlinePlayers()) {
-            if (!viewer.equals(player) && viewer.canSee(player)) {
-                viewer.hidePlayer(plugin, player);
-                viewers.add(viewer.getUniqueId());
-            }
-        }
-        BukkitTask task = Bukkit.getScheduler().runTaskLater(plugin, () -> endPhase(id), 10L);
-        phases.put(id, new Phase(player, viewers, task));
-    }
-
-    private void endPhase(UUID id) {
-        Phase phase = phases.remove(id);
-        if (phase == null) return;
-        phase.endTask().cancel();
-        for (UUID viewerId : phase.viewers()) {
-            Player viewer = Bukkit.getPlayer(viewerId);
-            if (viewer != null) viewer.showPlayer(plugin, phase.target());
-        }
-        Vars.setTemp("-phasing::" + id, false);
+        goldPhase.start(player);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -164,7 +141,5 @@ final class AwakenedGoldCombat implements Listener {
     @EventHandler public void quit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         flows.remove(id);
-        endPhase(id);
-        for (Phase phase : phases.values()) phase.viewers().remove(id);
     }
 }
