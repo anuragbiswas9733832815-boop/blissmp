@@ -711,9 +711,11 @@ without resolving server-specific settings and prior branding changes.
   left-click starts a partial Prophet's Ladder, preferring that mark then an aimed
   or nearby target. It deals one heart and 100 armor durability damage per piece
   each second for three seconds, with a 120-second cooldown. It now uses the
-  source's public column and target-only interior display, plus a 120-particle
-  opening shockwave and simplified ongoing particles. Display, particle and sound
-  failures are isolated from subsequent damage pulses; cancelled or redirected
+  source's public column and target-only interior display, a 120-particle opening
+  shockwave, and four dust points every two ticks on the source's 1.8-block-radius
+  column (0–6 blocks high). Points in unloaded chunks are skipped; particle
+  randomness and visual presentation still need live testing. Display, particle
+  and sound failures are isolated from subsequent damage pulses; cancelled or redirected
   display teleports remove the affected display. Logout/death/world change
   cancels and removes its displays. Additional armor wear is applied only after
   a single observed, uncancelled positive-damage event is confirmed as the

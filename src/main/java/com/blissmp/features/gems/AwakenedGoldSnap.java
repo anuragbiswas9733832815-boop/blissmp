@@ -468,11 +468,16 @@ final class AwakenedGoldSnap implements Listener {
                         plugin.getLogger().warning("Prophet's Ladder display stopped: " + ex.getMessage());
                     }
                 }
-                if (particlesActive && tick <= 60 && tick % 2 == 0) {
+                if (particlesActive && LadderGeometry.columnPulse(tick)) {
                     try {
-                        center.getWorld().spawnParticle(Particle.DUST, center.clone().add(0, 3, 0), 8, 1.2, 2.5, 1.2, 0,
-                                new Particle.DustOptions(Color.fromRGB(255, 236, 170), 1.1f));
-                        center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, 3, 0), 4, 1, 2, 1, .02);
+                        var random = java.util.concurrent.ThreadLocalRandom.current();
+                        for (int particle = 0; particle < 4; particle++) {
+                            var offset = LadderGeometry.column(random.nextDouble(Math.PI * 2), random.nextDouble(6));
+                            Location point = center.clone().add(offset.x(), offset.y(), offset.z());
+                            if (!point.getWorld().isChunkLoaded(point.getBlockX() >> 4, point.getBlockZ() >> 4)) continue;
+                            var dust = new Particle.DustOptions(Color.fromRGB(255, 236, 170), (float) random.nextDouble(.7, 1.2));
+                            point.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust);
+                        }
                     } catch (RuntimeException ex) {
                         particlesActive = false;
                         plugin.getLogger().warning("Prophet's Ladder particles stopped: " + ex.getMessage());
