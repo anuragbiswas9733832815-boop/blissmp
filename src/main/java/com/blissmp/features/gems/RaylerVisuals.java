@@ -104,21 +104,45 @@ final class RaylerVisuals {
     }
 
     static void ending(Location center, Vector direction) {
-        Color[] gold = {Color.fromRGB(200, 152, 56), Color.fromRGB(184, 136, 44),
-                Color.fromRGB(216, 168, 72), Color.fromRGB(224, 184, 88)};
+        ThreadLocalRandom random = ThreadLocalRandom.current();
         for (int i = 0; i < RaylerAftermathGeometry.GOLD_POINTS; i++) {
-            RaylerAftermathGeometry.Point point = RaylerAftermathGeometry.burst(i);
-            Location at = center.clone().add(point.x(), point.y(), point.z());
-            if (loaded(at)) dust(at, gold[i % gold.length], 1.6f, 0);
+            var p = RaylerAftermathGeometry.burst(random.nextDouble(-1, 1), random.nextDouble(-1, 1),
+                    random.nextDouble(-1, 1), random.nextDouble());
+            if (p != null) dust(center.clone().add(p.x(), p.y(), p.z()), GOLD[random.nextInt(GOLD.length)],
+                    (float) random.nextDouble(1.3, 2), 0);
         }
-        if (loaded(center)) center.getWorld().spawnParticle(Particle.END_ROD, center, 8, 1.8, 1.8, 1.8, .01);
-        for (int ray = 0; ray < 4; ray++) {
-            double angle = Math.toRadians(ray * 90 + 25);
-            Vector outward = new Vector(Math.cos(angle), .6, Math.sin(angle)).add(direction.clone().multiply(.6)).normalize();
-            for (int step = 1; step <= 5; step++) {
-                Location at = center.clone().add(outward.clone().multiply(3 + step * 1.1));
-                if (loaded(at)) dust(at, step % 3 == 0 ? Color.fromRGB(220, 220, 228) : gold[ray], 1.6f, .05);
+        for (int i = 0; i < 12; i++) {
+            int gray = random.nextInt(195, 231);
+            dust(center.clone().add(random.nextDouble(-2.4, 2.4), random.nextDouble(-2.6, 1.8),
+                    random.nextDouble(-2.4, 2.4)), Color.fromRGB(gray, gray, gray + 8),
+                    (float) random.nextDouble(2.2, 3), .15);
+        }
+        for (int i = 0; i < 25; i++)
+            dust(center.clone().add(random.nextDouble(-3, 3), random.nextDouble(-3, 3), random.nextDouble(-3, 3)),
+                    Color.WHITE, .7f, 0);
+        if (loaded(center)) center.getWorld().spawnParticle(Particle.END_ROD, center, 8, 1.8, 1.8, 1.8, .01, null, true);
+        for (int ray = 0; ray < 8; ray++) {
+            Vector outward = new Vector(random.nextDouble(-1, 1), random.nextDouble(.4, 1.6), random.nextDouble(-1, 1))
+                    .add(direction.clone().multiply(.6));
+            if (outward.lengthSquared() < 1e-12) continue;
+            outward.normalize();
+            for (int step = 1; step <= 9; step++) {
+                Location at = center.clone().add(outward.clone().multiply(3 + step * .6));
+                Color color = step % 3 == 0 ? Color.fromRGB(220, 220, 228) : GOLD[random.nextInt(GOLD.length)];
+                dust(at, color, 1.6f, .05);
             }
+            Location tip = center.clone().add(outward.clone().multiply(8.6));
+            if (random.nextDouble() < .5 && loaded(tip))
+                tip.getWorld().spawnParticle(Particle.END_ROD, tip, 1, 0, 0, 0, 0, null, true);
+        }
+        int[] castPalette = {0, 1, 2, 3, 5};
+        for (int i = 0; i < 14; i++)
+            dust(center.clone().add(random.nextDouble(-3, 3), random.nextDouble(-2.5, 2), random.nextDouble(-3, 3)),
+                    CAST[castPalette[random.nextInt(castPalette.length)]], (float) random.nextDouble(2.4, 3.4), 0);
+        Location wake = center.clone().add(direction.clone().multiply(5.5));
+        for (int i = 0; i < 14; i++) {
+            int gray = random.nextInt(200, 236);
+            dust(wake, Color.fromRGB(gray, gray, gray + 6), (float) random.nextDouble(1.6, 2.4), .45);
         }
     }
 

@@ -10,14 +10,16 @@ class RaylerAftermathGeometryTest {
             assertEquals(tick == 12 || tick == 24, RaylerAftermathGeometry.traceTick(tick));
         }
     }
-    @Test void burstPointsAreFiniteAndBounded() {
-        for (int i = 0; i < RaylerAftermathGeometry.GOLD_POINTS; i++) {
-            var point = RaylerAftermathGeometry.burst(i);
-            assertTrue(Double.isFinite(point.x()) && Double.isFinite(point.y()) && Double.isFinite(point.z()));
-            assertTrue(Math.sqrt(point.x() * point.x() + point.y() * point.y() + point.z() * point.z()) <= 4.86);
-        }
-        assertThrows(IllegalArgumentException.class, () -> RaylerAftermathGeometry.burst(-1));
-        assertThrows(IllegalArgumentException.class, () -> RaylerAftermathGeometry.burst(RaylerAftermathGeometry.GOLD_POINTS));
+    @Test void burstMatchesSourceDirectionRadiusAndDownwardStretch() {
+        assertNull(RaylerAftermathGeometry.burst(.01, .01, .01, 1));
+        var p = RaylerAftermathGeometry.burst(3, -4, 0, .25);
+        assertEquals(1.08, p.x(), 1e-9);
+        assertEquals(-1.944, p.y(), 1e-9);
+        assertEquals(0, p.z(), 1e-9);
+        var upper = RaylerAftermathGeometry.burst(0, 1, 0, 1);
+        assertEquals(3.6, upper.y(), 1e-9);
+        var center = RaylerAftermathGeometry.burst(1, 0, 0, 0);
+        assertEquals(0, center.x(), 1e-9);
     }
     @Test void beamTraceStaysBetweenStartAndEnd() {
         assertEquals(1, RaylerAftermathGeometry.traceDistance(0, 36), 1e-9);

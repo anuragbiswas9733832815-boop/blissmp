@@ -745,9 +745,11 @@ without resolving server-specific settings and prior branding changes.
   require live Paper testing. The moving beam includes multicolored core
   particles, twin helices and gem-shaped rings. Its casting flare, expanding
   arcs and moving gold front now follow the source particle counts, palettes and
-  geometry; sampled dust positions skip unloaded chunks. A reduced, purely visual
-  30-tick ending now adds three gold burst/spike pulses and two sparse beam
-  traces at the source timings. It is capped at 32 concurrent endings, skips
+  geometry; sampled dust positions skip unloaded chunks. Its purely visual
+  30-tick ending adds three randomized source-shaped gold burst/spike pulses,
+  gray and white dust, and colored wake effects. Two beam traces remain sparse
+  approximations. Ending pulses start one tick later than the source; endings are
+  capped at 32 concurrent casts, skip
   unloaded chunks and stops on logout, death, world change or plugin disable;
   it adds no damage. Particle density and other source effects remain simplified
   and need live visual testing. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
