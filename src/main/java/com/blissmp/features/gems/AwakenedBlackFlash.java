@@ -48,14 +48,23 @@ final class AwakenedBlackFlash {
         Viewer(UUID player, ItemDisplay display) { this.player = player; this.display = display; }
     }
     private static final class Effect {
+        final Player source;
         final Entity target;
         final World world;
-        final Vector forward;
-        final Vector side;
+        final Location soundCenter;
+        Vector forward;
+        Vector side;
         final List<Viewer> viewers = new ArrayList<>();
         int age;
-        Effect(Entity target, World world, Vector forward, Vector side) {
-            this.target = target; this.world = world; this.forward = forward; this.side = side;
+        Effect(Player source, Entity target, World world, Location soundCenter) {
+            this.source = source; this.target = target; this.world = world; this.soundCenter = soundCenter;
+            updateDirection();
+        }
+        void updateDirection() {
+            var offset = target.getLocation().toVector().subtract(source.getLocation().toVector());
+            var direction = BlackFlashGeometry.forward(offset.getX(), offset.getZ());
+            forward = new Vector(direction.x(), 0, direction.y());
+            side = forward.clone().crossProduct(new Vector(0, 1, 0));
         }
     }
 
@@ -109,14 +118,10 @@ final class AwakenedBlackFlash {
     boolean play(Player source, Entity target) {
         if (effects.size() >= MAX_EFFECTS || !target.isValid() || !source.getWorld().equals(target.getWorld())) return false;
         World world = target.getWorld();
-        Vector forward = target.getLocation().toVector().subtract(source.getLocation().toVector()).setY(0);
-        if (forward.lengthSquared() < .0025) forward = new Vector(0, 0, 1);
-        else forward.normalize();
-        Vector side = forward.clone().crossProduct(new Vector(0, 1, 0)).normalize();
-        Effect effect = new Effect(target, world, forward, side);
+        Location center = target.getLocation().add(0, 1.1, 0);
+        Effect effect = new Effect(source, target, world, center.clone());
         effects.add(effect);
         try {
-            Location center = target.getLocation().add(0, 1.1, 0);
             world.playSound(center, "entity.generic.explode", 1.3f, 1.5f);
             world.playSound(center, "entity.player.attack.crit", 1.5f, .6f);
             world.playSound(center, "block.beacon.power_select", 1.5f, 2f);
@@ -151,7 +156,7 @@ final class AwakenedBlackFlash {
         while (it.hasNext()) {
             Effect effect = it.next();
             try {
-                if (!effect.target.isValid() || !effect.target.getWorld().equals(effect.world) || ++effect.age > 29) {
+                if (!effect.target.isValid() || !effect.target.getWorld().equals(effect.world) || ++effect.age > 28) {
                     remove(effect); it.remove(); continue;
                 }
                 for (Viewer viewer : effect.viewers) {
@@ -170,10 +175,11 @@ final class AwakenedBlackFlash {
                 }
                 Location center = effect.target.getLocation().add(0, 1.1, 0);
                 if (effect.age == 3) {
-                    effect.world.playSound(center, "block.amethyst_block.resonate", 1.5f, 1.4f);
-                    effect.world.playSound(center, "entity.firework_rocket.twinkle", 1.2f, 1.2f);
+                    effect.world.playSound(effect.soundCenter, "block.amethyst_block.resonate", 1.5f, 1.4f);
+                    effect.world.playSound(effect.soundCenter, "entity.firework_rocket.twinkle", 1.2f, 1.2f);
+                    if (effect.source.isOnline() && effect.source.getWorld().equals(effect.world)) effect.updateDirection();
                 }
-                int t = effect.age - 3;
+                int t = effect.age - 2;
                 if (t < 1) continue;
                 if (t <= 20 && t % 2 == 1) drawStar(effect, center, t);
                 if (t <= 8) drawTrails(effect, center, t);

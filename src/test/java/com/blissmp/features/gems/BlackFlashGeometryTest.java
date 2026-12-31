@@ -4,6 +4,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BlackFlashGeometryTest {
+    @Test void horizontalDirectionUsesSourceFallbackAndNormalization() {
+        assertEquals(new BlackFlashGeometry.Point(0, 1), BlackFlashGeometry.forward(.01, .01));
+        var forward = BlackFlashGeometry.forward(3, 4);
+        assertEquals(.6, forward.x(), 1e-9);
+        assertEquals(.8, forward.y(), 1e-9);
+        assertEquals(-1, BlackFlashGeometry.forward(-.05, 0).x(), 1e-9);
+    }
     @Test void starAlternatesOuterAndInnerRadiusAndWraps() {
         double radius = 3.4;
         for (int i = 0; i < 10; i++) {

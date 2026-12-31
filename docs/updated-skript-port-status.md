@@ -718,7 +718,10 @@ without resolving server-specific settings and prior branding changes.
   viewers, cleans up displays on interruption, and needs the `astral:fx/vfx_flash`
   resource-pack model. The star now has randomized source-colored edges and
   interior sparks, plus the source's rising and side dust trails; sampled dust
-  skips unloaded chunks. Visual setup
+  skips unloaded chunks. Direction is resampled after the three-tick pause and
+  the later sounds use the original impact location; if the source leaves that
+  world or disconnects during the pause, the initial direction is retained.
+  Visual setup
   and per-animation runtime failures are isolated from combat and other running
   Black Flash animations; display teleport cancellation removes that display.
   Fault handling and cleanup still require live Paper and plugin-interaction tests.

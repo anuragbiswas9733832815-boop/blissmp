@@ -6,6 +6,12 @@ final class BlackFlashGeometry {
     record Point(double x, double y) { }
     record Point3(double x, double y, double z) { }
 
+    /** Horizontal direction sampled after the source's three-tick pause. */
+    static Point forward(double x, double z) {
+        double length = Math.hypot(x, z);
+        return length < .05 ? new Point(0, 1) : new Point(x / length, z / length);
+    }
+
     /** One-based six arms and three trailing samples during ticks 1 through 8. */
     static Point3 risingTrail(int tick, int arm, int sample) {
         if (tick < 1 || tick > 8 || arm < 1 || arm > 6 || sample < 1 || sample > 3)
