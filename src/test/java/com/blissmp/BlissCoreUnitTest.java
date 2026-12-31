@@ -929,6 +929,14 @@ class BlissCoreUnitTest {
                         itemsSrc.indexOf("energytoken") + 260).contains("customModelData(302)"),
                 "Energy Token must use CMD 301 to match EnergyGames/Prog villager trades");
 
+        int dormant = itemsSrc.indexOf("Vars.setTemp(\"Bliss.Gold.Gem\"");
+        int awakened = itemsSrc.indexOf("Vars.setTemp(\"Bliss.Gold.Full.Gem\"");
+        assertTrue(dormant >= 0 && awakened > dormant);
+        String dormantTemplate = itemsSrc.substring(dormant, awakened);
+        assertTrue(dormantTemplate.contains("Dormant"));
+        assertFalse(dormantTemplate.contains("Awakened"));
+        assertTrue(dormantTemplate.contains("customModelData(10)"));
+
         String dgSrc = java.nio.file.Files.readString(
                 java.nio.file.Path.of("src/main/java/com/blissmp/features/events/DragonGamesFeature.java"),
                 StandardCharsets.UTF_8);

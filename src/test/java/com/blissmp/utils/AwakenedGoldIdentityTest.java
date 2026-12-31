@@ -12,6 +12,11 @@ class AwakenedGoldIdentityTest {
         assertFalse(AwakenedGoldIdentity.matches(true, 4000, List.of("harvested:fire"), false));
         assertFalse(AwakenedGoldIdentity.matches(true, null, null, false));
     }
+    @Test void dormantTemplateLoreIsNotAwakenedButOldItemsAreNotReclassified() {
+        assertFalse(AwakenedGoldIdentity.matches(true, 10, List.of("(Dormant)"), false));
+        assertTrue(AwakenedGoldIdentity.matches(true, 10, List.of("(Awakened)", "(Dormant)"), false));
+        assertTrue(AwakenedGoldIdentity.matches(true, 11, List.of("(Awakened)"), false));
+    }
     @Test void originalRitualMarkerRecognizesOnlyCrystalsAndRetainsHarvests() {
         assertTrue(AwakenedGoldIdentity.matches(true, 11, null, true));
         assertFalse(AwakenedGoldIdentity.matches(false, 11, null, true));

@@ -392,12 +392,16 @@ features remain active unless explicitly changed below.
   and replaces any active dialogue for the same recipient. Live Paper visual,
   viewer range and plugin-compatibility testing is still needed.
 
-- `System/items.sk`: newly generated Heretic templates can opt into the updated
-  numeric model 20 with `items.heretic-model-style: updated`. The default
-  `legacy` retains the previous string-only model; both retain `hereticGem` in
-  the model string list. This setting is read on startup and does not migrate
-  existing items. Updated lore and the remaining mythical abilities are not
-  implied by this visual option; resource-pack testing is outstanding.
+- `System/items.sk`: newly generated Heretic templates default to the updated
+  numeric model 20 with `items.heretic-model-style: updated`; explicitly set
+  `legacy` to retain the previous string-only model. Both retain `hereticGem` in
+  the model string list. Existing explicit settings remain effective. This
+  setting is read on startup and does not migrate existing items. New model-10
+  dormant Gold templates no longer include contradictory Awakened lore; older
+  items are not rewritten or automatically reclassified. Updated lore and the
+  remaining mythical abilities are not implied by the Heretic visual option;
+  resource-pack testing is outstanding. See `docs/custom-model-audit.md` for
+  checked models, the conflicting Energy Token source values, and audit limits.
 - `Mythical/heretic.sk`: updated bleeding multiplier, grounded critical multiplier
   and particles, bleeding visuals, and Enduring Strength equip behavior. Other
   Heretic ability rewrites remain; validate combat on a live server.
