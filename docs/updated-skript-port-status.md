@@ -27,7 +27,12 @@ features remain active unless explicitly changed below.
 - `Gems/puff.sk`: broken held gems are rejected before Dash tier/cooldown
   checks. Farmland protection handles player physical interactions and checks
   the actual farmland block; each hand's energy must belong to its own Puff gem.
-  The source's cross-hand typo is intentionally not reproduced. Gem double jump
+  The source's cross-hand typo is intentionally not reproduced. Puff fall
+  protection skips events already cancelled by earlier listeners and awards no
+  advancement credit for zero or sub-half-point damage (progress is integer and
+  rounded); the protection itself still cancels eligible falls. Later listeners
+  can change the event after progress is awarded, so protection-plugin interactions
+  still need live testing. Gem double jump
   now uses the updated energy-based and gliding launch vectors. Its airborne
   arming expires after three seconds with a five-second cooldown, disarms on
   landing or loss of eligibility, and does not claim flight that was already
