@@ -743,7 +743,9 @@ without resolving server-specific settings and prior branding changes.
   push. Visual errors no longer stop later beam hits, and failed cast tasks
   release their active slot. Damage, cancellation and scheduler interactions
   require live Paper testing. The moving beam includes multicolored core
-  particles, twin helices and gem-shaped rings. A reduced, purely visual
+  particles, twin helices and gem-shaped rings. Its casting flare, expanding
+  arcs and moving gold front now follow the source particle counts, palettes and
+  geometry; sampled dust positions skip unloaded chunks. A reduced, purely visual
   30-tick ending now adds three gold burst/spike pulses and two sparse beam
   traces at the source timings. It is capped at 32 concurrent endings, skips
   unloaded chunks and stops on logout, death, world change or plugin disable;

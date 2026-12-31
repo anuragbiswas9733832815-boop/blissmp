@@ -597,14 +597,13 @@ final class AwakenedGoldSnap implements Listener {
                 }
                 if (visualsActive) {
                     try {
+                        RaylerVisuals.cast(origin, direction, right, up, tick + 1, next);
                         RaylerVisuals.segment(origin, direction, right, up, head, next);
+                        RaylerVisuals.front(at);
                         if ((tick + 1) % 3 == 0) {
                             at.getWorld().playSound(at, "block.amethyst_block.chime", 1f, .6f + (tick + 1) * .04f);
                             at.getWorld().playSound(at, "entity.firework_rocket.twinkle_far", .6f, 1.4f);
                         }
-                        at.getWorld().spawnParticle(Particle.END_ROD, at, 6, .35, .35, .35, .02);
-                        at.getWorld().spawnParticle(Particle.DUST, at, 8, .5, .5, .5, 0,
-                                new Particle.DustOptions(Color.fromRGB(216, 168, 72), 1.3f));
                     } catch (RuntimeException ex) {
                         visualsActive = false;
                         plugin.getLogger().warning("Rayler visuals stopped: " + ex.getMessage());

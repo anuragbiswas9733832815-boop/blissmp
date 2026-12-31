@@ -19,7 +19,57 @@ final class RaylerVisuals {
             Color.fromRGB(200, 186, 112), Color.fromRGB(210, 190, 120), Color.fromRGB(176, 160, 100),
             Color.fromRGB(190, 172, 104), Color.fromRGB(222, 204, 140)
     };
+    private static final Color[] CAST = {
+            Color.fromRGB(184,168,208), Color.fromRGB(200,190,222), Color.fromRGB(154,154,168),
+            Color.fromRGB(136,144,168), Color.fromRGB(200,160,112), Color.fromRGB(216,192,160),
+            Color.fromRGB(168,184,144), Color.fromRGB(224,220,232), Color.fromRGB(176,136,104), Color.fromRGB(150,170,180)
+    };
+    private static final Color[] GOLD = {
+            Color.fromRGB(200,152,56), Color.fromRGB(184,136,44), Color.fromRGB(216,168,72),
+            Color.fromRGB(224,184,88), Color.fromRGB(168,120,40), Color.fromRGB(240,200,104), Color.fromRGB(208,160,64)
+    };
     private RaylerVisuals() { }
+
+    static void cast(Location origin, Vector direction, Vector right, Vector up, int tick, double head) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        if (tick <= 3) {
+            for (int i = 0; i < 22; i++)
+                dust(point(origin, direction, right, up, 2.6 + random.nextDouble(-.8, .8),
+                        random.nextDouble(-2, 2), random.nextDouble(-1.8, 1.8)),
+                        CAST[random.nextInt(CAST.length)], (float) random.nextDouble(3.2, 4), 0);
+            double angle = random.nextDouble(10);
+            for (int i = 0; i < 40; i++) {
+                angle += 9;
+                double radians = Math.toRadians(angle);
+                dust(point(origin, direction, right, up, 2.6, Math.cos(radians) * 2.7, Math.sin(radians) * 2.7),
+                        Color.fromRGB(164, 144, 60), 1.5f, .04);
+            }
+        }
+        if (tick >= 2 && tick <= 9) {
+            double spread = 1.2 + tick * .6;
+            for (int i = 0; i < 14; i++)
+                dust(point(origin, direction, right, up, 2.6 + tick * .35, random.nextDouble(-spread, spread),
+                        random.nextDouble(-.5, .5)), CAST[random.nextInt(CAST.length)], (float) (4 - tick * .3), 0);
+        }
+        if (tick <= 14) for (int strand = 1; strand <= 7; strand++) {
+            var arc = RaylerGeometry.castArc(tick, strand);
+            Location at = point(origin, direction, right, up, arc.forward(), arc.horizontal(), arc.vertical());
+            dust(at, Color.fromRGB(172, 150, 58), 1.3f, .06, 2);
+            dust(at.clone().add(direction.clone().multiply(-.35)), Color.fromRGB(128, 108, 40), 1.1f, .06);
+        }
+        if (tick <= 24 && head > 3) for (int i = 0; i < 5; i++)
+            dust(point(origin, direction, right, up, random.nextDouble(3, head), 0, random.nextDouble(-.6, .3)),
+                    CAST[random.nextInt(CAST.length)], (float) random.nextDouble(1.6, 2.6), .25);
+    }
+
+    static void front(Location head) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int i = 0; i < 18; i++) {
+            Location at = head.clone().add(random.nextDouble(-1.3, 1.3), random.nextDouble(-1.3, 1.3), random.nextDouble(-1.3, 1.3));
+            dust(at, GOLD[random.nextInt(GOLD.length)], (float) random.nextDouble(1.3, 1.9), 0);
+        }
+        if (loaded(head)) head.getWorld().spawnParticle(Particle.END_ROD, head, 1, .6, .6, .6, .02, null, true);
+    }
 
     static void segment(Location origin, Vector direction, Vector right, Vector up, double previous, double head) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
@@ -90,7 +140,11 @@ final class RaylerVisuals {
     }
 
     private static void dust(Location at, Color color, float size, double spread) {
-        at.getWorld().spawnParticle(Particle.DUST, at, 1, spread, spread, spread, 0,
-                new Particle.DustOptions(color, size));
+        dust(at, color, size, spread, 1);
+    }
+
+    private static void dust(Location at, Color color, float size, double spread, int count) {
+        if (loaded(at)) at.getWorld().spawnParticle(Particle.DUST, at, count, spread, spread, spread, 0,
+                new Particle.DustOptions(color, size), true);
     }
 }

@@ -4,6 +4,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RaylerGeometryTest {
+    @Test void castArcsFollowSourceEnvelope() {
+        var middle = RaylerGeometry.castArc(7, 1);
+        assertEquals(8.5, middle.forward(), 1e-9);
+        assertEquals(4, Math.hypot(middle.horizontal(), middle.vertical()), 1e-9);
+        var end = RaylerGeometry.castArc(14, 7);
+        assertEquals(14.5, end.forward(), 1e-9);
+        assertEquals(.6, Math.hypot(end.horizontal(), end.vertical()), 1e-9);
+        assertThrows(IllegalArgumentException.class, () -> RaylerGeometry.castArc(0, 1));
+        assertThrows(IllegalArgumentException.class, () -> RaylerGeometry.castArc(1, 8));
+    }
+
     @Test void helixHasOppositeStrands() {
         var first = RaylerGeometry.helix(3, 1);
         var second = RaylerGeometry.helix(3, 2);

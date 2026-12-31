@@ -7,6 +7,16 @@ final class RaylerGeometry {
     private RaylerGeometry() { }
     record Point(double x, double y) { }
 
+    record Arc(double forward, double horizontal, double vertical) { }
+
+    static Arc castArc(int tick, int strand) {
+        if (tick < 1 || tick > 14 || strand < 1 || strand > 7) throw new IllegalArgumentException();
+        double fraction = tick / 14.0;
+        double angle = Math.toRadians(strand * 51.0 + 20);
+        double radius = .6 + Math.sin(fraction * Math.PI) * 3.4;
+        return new Arc(2.5 + fraction * 12, Math.cos(angle) * radius, Math.sin(angle) * radius);
+    }
+
     static Point helix(double distance, int strand) {
         double angle = Math.toRadians(distance * 40 + strand * 180);
         return new Point(Math.cos(angle) * 2.8, Math.sin(angle) * 2.8);
