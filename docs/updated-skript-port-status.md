@@ -647,9 +647,13 @@ without resolving server-specific settings and prior branding changes.
   compatibility require backup and live testing.
 
 - Decorative `gemshrine.sk` shrines are partially ported: operator `/gemshrine`
-  can create, recolor, move, list and remove persistent particle shrines. They
-  render only near players in loaded chunks; names and colours are validated and
-  the count is capped at 128. `/awakening shrines` supports source pedestal
+  can create, recolor, move, list and remove persistent particle shrines. List
+  reports each saved colour (or an invalid/unset fallback), and the dust ring
+  uses the source's 1.1 particle size. Numeric saved colours must be finite,
+  integral and within the RGB range; imported comma-separated source colours
+  remain supported. They render only near players in loaded chunks; names and
+  colours are validated and the count is capped at 128. Live visual testing is
+  still needed. `/awakening shrines` supports source pedestal
   defaults, world selection, place/list/add/set/reset/clear and height/ring
   offsets, without deleting independently managed shrines. Set the loaded world
   with `/awakening shrines world` while standing in it, then use `place`. This

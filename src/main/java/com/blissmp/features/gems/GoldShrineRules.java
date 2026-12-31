@@ -19,8 +19,9 @@ final class GoldShrineRules {
 
     static Integer savedColor(Object input) {
         if (input instanceof Number number) {
-            int value = number.intValue();
-            return value >= 0 && value <= 0xffffff ? value : null;
+            double value = number.doubleValue();
+            return Double.isFinite(value) && value >= 0 && value <= 0xffffff && value == Math.rint(value)
+                    ? (int) value : null;
         }
         if (!(input instanceof String text)) return null;
         String[] parts = text.split(",", -1);

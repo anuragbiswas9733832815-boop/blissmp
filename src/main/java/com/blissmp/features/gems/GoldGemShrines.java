@@ -56,7 +56,13 @@ final class GoldGemShrines {
     private static void command(Player p, String[] args) {
         if (args.length == 1 && args[0].equalsIgnoreCase("list")) {
             List<String> names = Vars.childKeys(LOC + "*");
-            Text.send(p, "&6Gem shrines: &f" + (names.isEmpty() ? "none" : String.join(", ", names)));
+            Text.send(p, "&6Gem shrines:" + (names.isEmpty() ? " &7none" : ""));
+            for (String name : names) {
+                Integer color = GoldShrineRules.savedColor(Vars.get(COL + name));
+                String colorLabel = color == null ? "invalid or unset (white fallback)"
+                        : String.format(Locale.ROOT, "#%06X", color);
+                Text.send(p, "&7- &f" + name + " &7(" + colorLabel + ")");
+            }
             return;
         }
         if (args.length < 2 || args.length > 3 || !GoldShrineRules.validName(args[1])) {
@@ -113,6 +119,7 @@ final class GoldGemShrines {
             Integer savedColor = GoldShrineRules.savedColor(Vars.get(COL + name));
             int rgb = savedColor == null ? 0xf0f0fa : savedColor;
             Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(rgb), .9f);
+            Particle.DustOptions ringDust = new Particle.DustOptions(Color.fromRGB(rgb), 1.1f);
             // A vertical six-sided gem, facing the shrine's saved yaw.
             double angle = Math.toRadians(-base.getYaw() + 90);
             double[] xs = {0, .55, .55, 0, -.55, -.55, 0};
@@ -131,7 +138,7 @@ final class GoldGemShrines {
             for (int point = 0; point < 40; point++) {
                 double a = Math.toRadians(tick * 2 + point * 9);
                 world.spawnParticle(Particle.DUST, base.getX() + Math.cos(a) * 3, base.getY() + ringY,
-                        base.getZ() + Math.sin(a) * 3, 1, .05, .01, .05, 0, dust, true);
+                        base.getZ() + Math.sin(a) * 3, 1, .05, .01, .05, 0, ringDust, true);
             }
             if (tick % 20 == 0) {
                 for (int point = 0; point < 45; point++) {

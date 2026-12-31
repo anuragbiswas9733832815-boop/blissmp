@@ -22,6 +22,13 @@ class GoldShrineRulesTest {
         assertNull(GoldShrineRules.color(null));
         assertEquals(0xffd73c, GoldShrineRules.savedColor("255,215,60"));
         assertEquals(0x123456, GoldShrineRules.savedColor(0x123456));
+        assertEquals(0xffffff, GoldShrineRules.savedColor(0xffffffL));
+        assertEquals(42, GoldShrineRules.savedColor(42.0));
+        assertNull(GoldShrineRules.savedColor(0x100000000L));
+        assertNull(GoldShrineRules.savedColor(-0x100000000L));
+        assertNull(GoldShrineRules.savedColor(1.5));
+        assertNull(GoldShrineRules.savedColor(Double.NaN));
+        assertNull(GoldShrineRules.savedColor(Double.POSITIVE_INFINITY));
         assertNull(GoldShrineRules.savedColor("256,1,2"));
         assertNull(GoldShrineRules.savedColor("1,no,2"));
     }
