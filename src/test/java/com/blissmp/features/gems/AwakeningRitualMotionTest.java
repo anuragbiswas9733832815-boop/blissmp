@@ -46,6 +46,39 @@ class AwakeningRitualMotionTest {
         assertEquals(1.7 * Math.sin(Math.toRadians(18)), side.y(), 1e-9);
         assertEquals(1.7 * Math.cos(Math.toRadians(18)), side.z(), 1e-9);
     }
+    @Test void cinematicPhasesUseSourceBoundaries() {
+        assertFalse(AwakeningRitualMotion.shellPhase(63));
+        assertTrue(AwakeningRitualMotion.shellPhase(64));
+        assertTrue(AwakeningRitualMotion.shellPhase(300));
+        assertFalse(AwakeningRitualMotion.shellPhase(301));
+        assertFalse(AwakeningRitualMotion.ringPhase(99));
+        assertTrue(AwakeningRitualMotion.ringPhase(316));
+        assertFalse(AwakeningRitualMotion.ringPhase(317));
+        assertTrue(AwakeningRitualMotion.ringPhase(570));
+        assertFalse(AwakeningRitualMotion.ringPhase(630));
+        assertFalse(AwakeningRitualMotion.trailsPhase(315));
+        assertTrue(AwakeningRitualMotion.trailsPhase(316));
+        assertTrue(AwakeningRitualMotion.trailsPhase(392));
+        assertFalse(AwakeningRitualMotion.trailsPhase(393));
+        assertFalse(AwakeningRitualMotion.vortexPhase(395));
+        assertTrue(AwakeningRitualMotion.vortexPhase(480));
+        assertFalse(AwakeningRitualMotion.vortexPhase(481));
+        assertFalse(AwakeningRitualMotion.rainPhase(481));
+        assertTrue(AwakeningRitualMotion.rainPhase(482));
+        assertTrue(AwakeningRitualMotion.rainPhase(570));
+        assertFalse(AwakeningRitualMotion.rainPhase(571));
+    }
+    @Test void trailGeometryAndShellRemainBounded() {
+        for (int tick = 316; tick <= 392; tick++) for (int gem = 0; gem < 8; gem++)
+            for (int trail = 1; trail <= 2; trail++) for (int segment = 0; segment < 8; segment++) {
+                var point = AwakeningRitualMotion.trail(tick, gem, trail, segment);
+                double radius = Math.hypot(point.x(), point.z());
+                assertTrue(radius >= .899999 && radius <= 3.500001);
+                assertTrue(point.y() >= -1.600001 && point.y() <= 1.810001);
+            }
+        assertTrue(AwakeningRitualMotion.shellRadius(200) > 2.6);
+        assertTrue(AwakeningRitualMotion.shellRadius(201) < 2.4);
+    }
     @Test void returnEasesToPlayerAndRemainsBounded() {
         assertEquals(0, AwakeningRitualMotion.departure(630), 1e-9);
         assertEquals(.5, AwakeningRitualMotion.departure(638), 1e-9);

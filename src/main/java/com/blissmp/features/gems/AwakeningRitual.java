@@ -56,6 +56,7 @@ final class AwakeningRitual implements Listener {
     private final ItemDisplay[] orbitDisplays = new ItemDisplay[8];
     private final ItemStack[] orbitIcons = new ItemStack[8];
     private Location displayOrigin;
+    private boolean visualFailed;
 
     AwakeningRitual(BlissMP plugin) { this.plugin = plugin; }
 
@@ -218,6 +219,7 @@ final class AwakeningRitual implements Listener {
         }
         owner = p.getUniqueId(); slot = itemSlot; input = held.clone(); center = c; shrines = points; elapsed = 0;
         displayOrigin = from.clone();
+        visualFailed = false;
         try {
             ritualDisplay = w.spawn(displayOrigin, ItemDisplay.class, display -> {
                 display.setPersistent(false);
@@ -245,12 +247,23 @@ final class AwakeningRitual implements Listener {
                 || !input.equals(p.getInventory().getItem(slot))) { stop(true); return; }
         elapsed += 2;
         World world = center.getWorld();
-        updateDisplay(p);
-        if (elapsed >= 312) clearOrbitDisplays();
-        if (world.isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) {
-            if (elapsed % 4 == 0) world.spawnParticle(Particle.END_ROD, center, 4, .4, .4, .4, .01);
-            drawShrineSequence(world);
-            drawOrbitAndMilestones(world);
+        if (!visualFailed) {
+            try {
+                updateDisplay(p);
+                if (elapsed >= 312) clearOrbitDisplays();
+                if (world.isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) {
+                    if (elapsed % 4 == 0) world.spawnParticle(Particle.END_ROD, center, 4, .4, .4, .4, .01);
+                    drawShrineSequence(world);
+                    drawOrbitAndMilestones(world);
+                    drawPhases(world);
+                }
+            } catch (RuntimeException ex) {
+                // Visual failures must never strand the input or prevent the final slot replacement.
+                visualFailed = true;
+                plugin.getLogger().warning("Awakening ritual visuals stopped: " + ex.getMessage());
+                if (ritualDisplay != null) { ritualDisplay.remove(); ritualDisplay = null; }
+                clearOrbitDisplays();
+            }
         }
         if (elapsed < DURATION) return;
         // One slot mutation is the commit point: interruption before it leaves the input intact.
@@ -308,18 +321,119 @@ final class AwakeningRitual implements Listener {
         }
         if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 196))
             ritualSound("froggers:ritual.impact_resonance", 2f, 1f);
-        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 300))
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 300)) {
             ritualSound("froggers:ritual.explosion_2", 2f, 1f);
+            burst(world, 70, 2, 0xffd26e);
+        }
         if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 312)
                 || AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 480)) {
             world.spawnParticle(Particle.DUST, center, 100, 1.4, 1.4, 1.4, 0,
                     new Particle.DustOptions(Color.fromRGB(255, 235, 190), 1.8f), true);
             ritualSound("froggers:ritual.gem.gem_explosion", 2f, 1f);
         }
-        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 394))
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 394)) {
             ritualSound("froggers:ritual.explosion.peak", 2f, 1f);
+            burst(world, 90, 3, 0xfffceb);
+        }
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 480))
+            ritualSound("froggers:ritual.explosion.peak", 2f, 1.1f);
         if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 455))
             ritualSound("froggers:ritual.heavy_implosion", 2f, 1f);
+    }
+
+    private void drawPhases(World world) {
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 56)) {
+            ritualSound("froggers:ritual.big_impact_3", 2f, 1f);
+            ritualSound("froggers:ritual.gemambient1", 1.8f, 1f);
+            burst(world, 60, 1.5, 0xfffceb);
+        }
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 70)) {
+            ritualSound("froggers:ritual.gemambient2", 1.6f, 1f);
+            ritualSound("froggers:ritual.cage.ambient", 1.4f, 1f);
+        }
+        if (elapsed >= 316 && elapsed <= 392 && (elapsed - 316) % 20 == 0) {
+            ritualSound("entity.warden.heartbeat", 2f, 1f);
+            ritualSound("froggers:heartbeat", 1.4f, 1f);
+        }
+        if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, 600))
+            ritualSound("froggers:ritual.gemambient1", 1.6f, 1.2f);
+        // Render at most once per four ticks; no generated point force-loads a chunk.
+        if (elapsed % 4 != 0) return;
+        if (elapsed >= 58 && elapsed <= 64)
+            shell(world, .6 + (elapsed - 58) / 6.0 * 2.2, 0xf0ba40, 36);
+        if (AwakeningRitualMotion.shellPhase(elapsed))
+            shell(world, AwakeningRitualMotion.shellRadius(elapsed), 0xf0ba40, 36);
+        if (elapsed >= 196 && elapsed <= 202)
+            shell(world, 2 + (elapsed - 196) / 6.0 * 4, 0xffd26e, 36);
+        if (elapsed >= 455 && elapsed <= 462)
+            shell(world, 7 - (elapsed - 455) / 7.0 * 6.5, 0x966014, 36);
+        if (AwakeningRitualMotion.ringPhase(elapsed)) {
+            boolean finalRing = elapsed >= 570;
+            ring(world, finalRing ? 1.3 : 1.7, finalRing ? 70 : 18,
+                    elapsed * (finalRing ? 4 : 3), 0xffffff);
+        }
+        if (AwakeningRitualMotion.trailsPhase(elapsed)) {
+            for (int gem = 0; gem < 8; gem++) {
+                Particle.DustOptions dust = dust(AwakeningRitualMotion.color(gem), 1.1f);
+                for (int trail = 1; trail <= 2; trail++) {
+                    for (int segment = 0; segment < 8; segment += 2) {
+                        AwakeningRitualMotion.Point point = AwakeningRitualMotion.trail(elapsed, gem, trail, segment);
+                        dustPoint(world, point.x(), point.y(), point.z(), dust);
+                    }
+                }
+            }
+        }
+        if (AwakeningRitualMotion.vortexPhase(elapsed)) {
+            Particle.DustOptions gold = dust(0xf0ba40, 1.2f);
+            // Bounded spiral approximation of the source's randomized gold vortex.
+            for (int i = 0; i < 24; i++) {
+                double radius = 1 + (i % 9);
+                double angle = Math.toRadians(i * 137.5 + elapsed * 6 + 120 / radius);
+                dustPoint(world, radius * Math.cos(angle), -3 + (i % 8), radius * Math.sin(angle), gold);
+            }
+        }
+        if (AwakeningRitualMotion.rainPhase(elapsed)) {
+            world.spawnParticle(Particle.FALLING_DUST, center.clone().add(0, 6, 0), 8, 10, 1.5, 10, 0,
+                    Material.GOLD_BLOCK.createBlockData(), true);
+            shell(world, 1, 0xf0ba40, 16);
+        }
+    }
+
+    private static Particle.DustOptions dust(int rgb, float size) {
+        return new Particle.DustOptions(Color.fromRGB(rgb), size);
+    }
+
+    private void burst(World world, int count, double spread, int rgb) {
+        world.spawnParticle(Particle.DUST, center, count, spread, spread, spread, 0, dust(rgb, 1.8f), true);
+    }
+
+    private void shell(World world, double radius, int rgb, int count) {
+        Particle.DustOptions dust = dust(rgb, 1.2f);
+        for (int i = 0; i < count; i++) {
+            double y = 1 - 2 * (i + .5) / count;
+            double r = Math.sqrt(1 - y * y);
+            double angle = i * 2.399963229728653;
+            dustPoint(world, radius * r * Math.cos(angle), radius * y, radius * r * Math.sin(angle), dust);
+        }
+    }
+
+    private void ring(World world, double radius, double tiltDegrees, double spinDegrees, int rgb) {
+        Particle.DustOptions dust = dust(rgb, .7f);
+        double tilt = Math.toRadians(tiltDegrees), spin = Math.toRadians(spinDegrees);
+        for (int i = 0; i < 24; i++) {
+            double angle = Math.PI * 2 * i / 24;
+            double x = radius * Math.cos(angle), z = radius * Math.sin(angle);
+            double y = z * Math.sin(tilt);
+            z *= Math.cos(tilt);
+            dustPoint(world, x * Math.cos(spin) - z * Math.sin(spin), y,
+                    x * Math.sin(spin) + z * Math.cos(spin), dust);
+        }
+    }
+
+    private void dustPoint(World world, double x, double y, double z, Particle.DustOptions dust) {
+        Location point = center.clone().add(x, y, z);
+        if (world.isChunkLoaded(point.getBlockX() >> 4, point.getBlockZ() >> 4))
+            world.spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust, true);
     }
 
     private void clearOrbitDisplays() {

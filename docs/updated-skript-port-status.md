@@ -639,12 +639,15 @@ without resolving server-specific settings and prior branding changes.
   display follows the source's arrival, hover, transformation and return timings.
   The Awakening ritual also shows up to eight temporary orbiting gem displays
   from loaded shrine item displays during ticks 130–311, with colored dust
-  fallback, selected timed sounds and bounded milestone bursts. Displays are
-  nonpersistent and removed on completion or interruption; this remains a
-  simplified cinematic, not full source parity, and needs live-server testing.
-  Shrine beams now use the source's gem order, staggered timings and colors,
-  with bounded-density particles and simplified end swirls;
-  it is removed on interruption or if its destination chunk is unloaded. Full source ritual visuals and reward-command override remain unimplemented.
+  fallback, timed sounds and bounded milestone bursts. Bounded approximations of
+  the source's shells, rings, colored trails, vortex and gold rain run at reduced
+  density; generated point effects skip unloaded chunks. Displays are
+  nonpersistent and removed on completion, interruption or an unloaded destination.
+  Visual failures stop the effects without deliberately interrupting the item
+  transaction. Shrine beams use the source's gem order, staggered timings and
+  colors, with bounded-density particles and simplified end swirls. Full source
+  cinematic parity and reward-command override remain unimplemented; live-server
+  testing is still needed.
   The Awakening sky display uses `skyboxes:sky_10` and the source color/radius
   settings. It requires the resource pack; `/awakening sky build|clear` manages
   it, and a built dimension restores it when loaded. All of this needs live-server testing;

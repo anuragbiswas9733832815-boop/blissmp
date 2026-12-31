@@ -30,6 +30,21 @@ final class AwakeningRitualMotion {
         return new Point(x * Math.cos(spin) - z * Math.sin(spin), y,
                 x * Math.sin(spin) + z * Math.cos(spin));
     }
+    static boolean shellPhase(int tick) { return tick >= 64 && tick <= 300; }
+    static boolean ringPhase(int tick) { return (tick >= 100 && tick <= 316) || (tick >= 570 && tick < 630); }
+    static boolean trailsPhase(int tick) { return tick >= 316 && tick <= 392; }
+    static boolean vortexPhase(int tick) { return tick >= 396 && tick <= 480; }
+    static boolean rainPhase(int tick) { return tick >= 482 && tick <= 570; }
+    static double shellRadius(int tick) {
+        return (tick > 200 ? 2.2 : 2.8) + .12 * Math.sin(Math.toRadians(tick * 9.0));
+    }
+    // The source uses two colored trails for each gem. trail is 1 or 2, segment 0..7.
+    static Point trail(int tick, int gem, int trail, int segment) {
+        double angle = Math.toRadians(gem * 45.0 + tick * (9 + trail) + trail * 160 - segment * 5.0);
+        double radius = 2.2 + 1.3 * Math.sin(Math.toRadians(tick * 7.0 + gem * 40.0 + trail * 90.0));
+        double y = 1.6 * Math.sin(Math.toRadians(tick * 5.0 + gem * 45.0)) + segment * .03;
+        return new Point(radius * Math.cos(angle), y, radius * Math.sin(angle));
+    }
     static double ease(double value) {
         double x = Math.max(0, Math.min(1, value));
         return x * x * (3 - 2 * x);
