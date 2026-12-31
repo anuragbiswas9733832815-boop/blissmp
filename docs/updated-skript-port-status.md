@@ -847,7 +847,10 @@ without resolving server-specific settings and prior branding changes.
   nonpersistent and removed on completion, interruption or an unloaded destination.
   Visual failures stop the effects without deliberately interrupting the item
   transaction. Shrine beams use the source's gem order, staggered timings and
-  colors, with bounded-density particles and simplified end swirls. Full source
+  colors, with bounded-density particles, a colored leading-tip burst while the
+  beam grows, and a 40% end-rod spark chance per rendered two-tick sample.
+  Beam points, tips and sparks skip unloaded chunks; end swirls include the
+  source's end-rod accent at reduced cadence and remain simplified. Full source
   cinematic parity and reward-command override remain unimplemented; live-server
   testing is still needed.
   The Awakening sky display uses `skyboxes:sky_10` and the source color/radius

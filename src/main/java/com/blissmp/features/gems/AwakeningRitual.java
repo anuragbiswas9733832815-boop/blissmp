@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** Simplified Awakening ritual. The input stays in its slot until the final replacement. */
 final class AwakeningRitual implements Listener {
@@ -540,7 +541,8 @@ final class AwakeningRitual implements Listener {
         if (elapsed < 206 || elapsed > 300) return;
         for (int i = 0; i < shrines.size(); i++) {
             Location shrine = shrines.get(i);
-            if (shrine.distanceSquared(center) > 128 * 128) continue;
+            double shrineDistance = shrine.distanceSquared(center);
+            if (!Double.isFinite(shrineDistance) || shrineDistance > 128 * 128) continue;
             if (AwakeningRitualMotion.crosses(elapsed - 2, elapsed, AwakeningRitualMotion.beamStart(i))) {
                 ritualSound("froggers:ritual.electric_impact_small", 1.2f, .8f + i * .08f);
             }
@@ -553,20 +555,40 @@ final class AwakeningRitual implements Listener {
                 AwakeningRitualMotion.Point orbit = AwakeningRitualMotion.orbit(elapsed, i);
                 Location start = center.clone().add(orbit.x(), orbit.y(), orbit.z());
                 double progress = AwakeningRitualMotion.beamProgress(elapsed, i);
-                int count = Math.min(96, Math.max(2, (int) (start.distance(shrine) * 2.6 * progress)));
+                double length = start.distance(shrine);
+                int count = AwakeningRitualMotion.beamSegments(length, progress);
+                if (count == 0) continue;
                 for (int n = 0; n <= count; n++) {
-                    double t = n * progress / count;
-                    world.spawnParticle(Particle.DUST, start.getX() + (shrine.getX() - start.getX()) * t,
-                            start.getY() + (shrine.getY() - start.getY()) * t,
-                            start.getZ() + (shrine.getZ() - start.getZ()) * t,
+                    double t = AwakeningRitualMotion.beamFraction(n, count, progress);
+                    Location point = beamPoint(start, shrine, t);
+                    if (loaded(world, point)) world.spawnParticle(Particle.DUST, point,
                             2, .06, .06, .06, 0, dust, true);
+                }
+                if (AwakeningRitualMotion.beamTipVisible(progress)) {
+                    Location tip = beamPoint(start, shrine, progress);
+                    if (loaded(world, tip)) world.spawnParticle(Particle.DUST, tip, 5, .12, .12, .12, 0,
+                            new Particle.DustOptions(Color.fromRGB(AwakeningRitualMotion.color(i)), 1.8f), true);
+                }
+                if (AwakeningRitualMotion.beamSpark(ThreadLocalRandom.current().nextInt(100))) {
+                    Location spark = beamPoint(start, shrine, ThreadLocalRandom.current().nextDouble() * progress);
+                    if (loaded(world, spark)) world.spawnParticle(Particle.END_ROD, spark, 1, .05, .05, .05, .005, null, true);
                 }
             } else if (elapsed % 4 == 0 && AwakeningRitualMotion.swirlActive(elapsed, i)
                     && world.isChunkLoaded(shrine.getBlockX() >> 4, shrine.getBlockZ() >> 4)) {
                 int age = elapsed - AwakeningRitualMotion.beamEnd(i);
                 drawShrineSwirl(world, shrine, dust, age);
+                world.spawnParticle(Particle.END_ROD, shrine, 2, .6, .6, .6, .02, null, true);
             }
         }
+    }
+
+    private static Location beamPoint(Location start, Location end, double fraction) {
+        return start.clone().add((end.getX() - start.getX()) * fraction,
+                (end.getY() - start.getY()) * fraction, (end.getZ() - start.getZ()) * fraction);
+    }
+
+    private static boolean loaded(World world, Location point) {
+        return world.isChunkLoaded(point.getBlockX() >> 4, point.getBlockZ() >> 4);
     }
 
     private static void drawShrineSwirl(World world, Location center, Particle.DustOptions dust, int age) {

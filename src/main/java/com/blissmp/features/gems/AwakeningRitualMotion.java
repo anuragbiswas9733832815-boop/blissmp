@@ -16,6 +16,21 @@ final class AwakeningRitualMotion {
         return tick >= beamStart(index) && tick < beamEnd(index) && tick <= 300;
     }
     static double beamProgress(int tick, int index) { return Math.max(0, Math.min(1, (tick - beamStart(index)) / 10.0)); }
+    /** Number of line segments, bounded below the source density for busy servers. */
+    static int beamSegments(double length, double progress) {
+        if (!Double.isFinite(length) || length < .1 || length > 132 || !Double.isFinite(progress)
+                || progress < 0 || progress > 1) return 0;
+        return Math.min(96, Math.max(2, (int) (length * 2.6 * progress)));
+    }
+    static double beamFraction(int point, int segments, double progress) {
+        if (segments <= 0 || point < 0 || point > segments || !Double.isFinite(progress)
+                || progress < 0 || progress > 1) return Double.NaN;
+        return (double) point / segments * progress;
+    }
+    static boolean beamTipVisible(double progress) {
+        return Double.isFinite(progress) && progress >= 0 && progress < 1;
+    }
+    static boolean beamSpark(int roll) { return roll >= 0 && roll < 40; }
     static boolean swirlActive(int tick, int index) { return tick >= beamEnd(index) && tick <= beamEnd(index) + 18 && tick <= 300; }
     static boolean orbitActive(int tick) { return tick >= 130 && tick < 312; }
     static boolean crosses(int previous, int current, int eventTick) { return previous < eventTick && current >= eventTick; }

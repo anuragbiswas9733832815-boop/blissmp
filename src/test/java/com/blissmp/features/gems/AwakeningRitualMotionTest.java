@@ -29,6 +29,27 @@ class AwakeningRitualMotionTest {
             assertTrue(AwakeningRitualMotion.crosses(end - 1, end + 1, end));
         }
     }
+    @Test void beamSegmentsAndHeadFollowSourceProgressWithinBudget() {
+        assertEquals(2, AwakeningRitualMotion.beamSegments(15, 0));
+        assertEquals(19, AwakeningRitualMotion.beamSegments(15, .5));
+        assertEquals(39, AwakeningRitualMotion.beamSegments(15, 1));
+        assertEquals(96, AwakeningRitualMotion.beamSegments(120, 1));
+        assertEquals(0, AwakeningRitualMotion.beamSegments(.09, .5));
+        assertEquals(0, AwakeningRitualMotion.beamSegments(Double.NaN, .5));
+        assertEquals(0, AwakeningRitualMotion.beamSegments(15, Double.NaN));
+        assertEquals(0, AwakeningRitualMotion.beamFraction(0, 20, .5), 1e-9);
+        assertEquals(.25, AwakeningRitualMotion.beamFraction(10, 20, .5), 1e-9);
+        assertEquals(.5, AwakeningRitualMotion.beamFraction(20, 20, .5), 1e-9);
+        assertTrue(Double.isNaN(AwakeningRitualMotion.beamFraction(21, 20, .5)));
+        assertTrue(AwakeningRitualMotion.beamTipVisible(0));
+        assertTrue(AwakeningRitualMotion.beamTipVisible(.999));
+        assertFalse(AwakeningRitualMotion.beamTipVisible(1));
+        assertFalse(AwakeningRitualMotion.beamTipVisible(Double.NaN));
+        assertTrue(AwakeningRitualMotion.beamSpark(0));
+        assertTrue(AwakeningRitualMotion.beamSpark(39));
+        assertFalse(AwakeningRitualMotion.beamSpark(40));
+        assertFalse(AwakeningRitualMotion.beamSpark(-1));
+    }
     @Test void orbitDisplaysExistOnlyDuringTheSourceWindow() {
         assertFalse(AwakeningRitualMotion.orbitActive(129));
         assertTrue(AwakeningRitualMotion.orbitActive(130));
