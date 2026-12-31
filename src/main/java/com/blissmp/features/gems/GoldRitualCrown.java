@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** Non-consuming visual indicator for the source ritual's seven-fragment/core prerequisite. */
 final class GoldRitualCrown implements Listener {
@@ -32,6 +33,8 @@ final class GoldRitualCrown implements Listener {
     private final GoldRitualWheelPreview wheelPreview;
     private final Map<UUID, List<ItemDisplay>> active = new HashMap<>();
     private final Map<UUID, Long> retryAfter = new HashMap<>();
+    private final Map<UUID, GoldCrownSparks> sparks = new HashMap<>();
+    private final Map<UUID, Long> sparkRetryAfter = new HashMap<>();
     private BukkitTask task;
     private long tick;
 
@@ -48,6 +51,7 @@ final class GoldRitualCrown implements Listener {
         HandlerList.unregisterAll(this);
         for (UUID id : List.copyOf(active.keySet())) clear(id);
         retryAfter.clear();
+        sparkRetryAfter.clear();
     }
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
@@ -80,6 +84,15 @@ final class GoldRitualCrown implements Listener {
                 clear(id);
                 retryAfter.put(id, tick + 200);
                 plugin.getLogger().warning("Gold ritual crown stopped: " + ex.getMessage());
+                continue;
+            }
+            if (tick >= sparkRetryAfter.getOrDefault(id, 0L)) {
+                try { animateSparks(player); }
+                catch (RuntimeException ex) {
+                    sparks.remove(id);
+                    sparkRetryAfter.put(id, tick + 200);
+                    plugin.getLogger().warning("Gold ritual crown sparks stopped: " + ex.getMessage());
+                }
             }
         }
     }
@@ -122,17 +135,37 @@ final class GoldRitualCrown implements Listener {
                 throw new IllegalStateException("Crown destination chunk is not loaded");
             }
             ItemDisplay display = displays.get(i);
-            display.teleport(point);
+            if (!display.teleport(point) || !display.getWorld().equals(world)
+                    || display.getLocation().distanceSquared(point) > .25)
+                throw new IllegalStateException("Crown display teleport cancelled or redirected");
             Vector3f axis = new Vector3f(GoldRitualCrownGeometry.axis(i, 0), GoldRitualCrownGeometry.axis(i, 1),
                     GoldRitualCrownGeometry.axis(i, 2)).normalize();
             Quaternionf rotation = new Quaternionf().fromAxisAngleRad(axis, (float) GoldRitualCrownGeometry.rotation(tick, i));
             display.setTransformation(new Transformation(new Vector3f(), rotation, new Vector3f(.3f), new Quaternionf()));
         }
-        // The original uses hundreds of spark displays; a small particle substitutes for them.
-        if (tick % 8 == 0) world.spawnParticle(Particle.DUST, eye.clone().add(0, .3, 0), 2,
-                .45, .1, .45, 0, new Particle.DustOptions(Color.fromRGB(246, 197, 0), .7f));
+    }
+
+    private void animateSparks(Player player) {
+        UUID id = player.getUniqueId();
+        GoldCrownSparks current = sparks.computeIfAbsent(id, ignored -> new GoldCrownSparks());
+        Location eye = player.getEyeLocation();
+        Location feet = player.getLocation();
+        World world = player.getWorld();
+        if (tick % 8 == 0) {
+            var point = GoldRitualCrownGeometry.point(tick, ThreadLocalRandom.current().nextInt(7));
+            current.add(eye.getX() + point.x(), eye.getY() + point.y(), eye.getZ() + point.z());
+        }
+        Particle.DustOptions gold = new Particle.DustOptions(Color.fromRGB(246, 197, 0), .7f);
+        for (GoldCrownSparks.Spark spark : current.advance(feet.getX(), feet.getY(), feet.getZ(), eye.getY())) {
+            int chunkX = ((int) Math.floor(spark.x())) >> 4;
+            int chunkZ = ((int) Math.floor(spark.z())) >> 4;
+            if (world.isChunkLoaded(chunkX, chunkZ))
+                world.spawnParticle(Particle.DUST, spark.x(), spark.y(), spark.z(), 1, 0, 0, 0, 0, gold);
+        }
     }
     private void clear(UUID id) {
+        sparks.remove(id);
+        sparkRetryAfter.remove(id);
         List<ItemDisplay> displays = active.remove(id);
         if (displays != null) displays.forEach(ItemDisplay::remove);
     }

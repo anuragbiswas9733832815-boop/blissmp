@@ -458,9 +458,15 @@ features remain active unless explicitly changed below.
   retrying. Delivery is not crash-atomic and live protection-plugin testing is
   outstanding. When
   carrying all seven fragments and a core, players see a non-consuming crown of
-  seven orbiting displays; it is capped at 16 concurrent players, cleans up when
-  prerequisites are lost, and uses simplified spark particles. The crown is only
-  a readiness indicator. `/goldritual start|drop|dropstop|stop|end|status`
+  seven orbiting displays; it is capped at 16 concurrent players and cleans up
+  when prerequisites are lost. A bounded falling gold-dust approximation follows
+  the source's eight-tick spark cadence, falling speed, lifetime and movement
+  checks, with at most six spark points per crown and no new display entities.
+  Sparks skip unloaded chunks, and visual errors back off without stopping the
+  crown; the source's animated spark models and feet effects remain unported.
+  Cancelled or redirected crown-display teleports stop that crown and retry after
+  a delay. Appearance, movement and plugin interaction need live testing. The
+  crown is only a readiness indicator. `/goldritual start|drop|dropstop|stop|end|status`
   provides operator controls; `stop`/`end` cancels all Gold ritual and assembly
   sessions, including from console. Unlike the source's admin test commands,
   `start` still requires actual inventory ingredients and `drop` requires seven
