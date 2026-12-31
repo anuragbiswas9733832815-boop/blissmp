@@ -154,6 +154,7 @@ public final class FluxFeature implements Feature {
     public void disable() {
         session++;
         overchargeCountdowns.clear();
+        FluxArrowCharges.clear();
         vowChargedArrows.clear();
         vowBurstLedgers.clear();
         vowOverdriveLinks.clear();
@@ -1796,7 +1797,6 @@ public final class FluxFeature implements Feature {
             boolean vow = FluxVowRules.active(Vars.getString("vow::of::" + shooter.getUniqueId(), ""), false);
             if (!gem && !vow) return;
             UUID arrowId = arrow.getUniqueId();
-            String arrowKey = "-fluxShot::" + arrowId;
             if (vow && FluxVowRules.arrowProc(ThreadLocalRandom.current().nextInt(100))) {
                 vowChargedArrows.add(arrowId);
                 // Bound retained state even if the arrow never collides or despawns unusually.
@@ -1804,8 +1804,8 @@ public final class FluxFeature implements Feature {
             }
             if (gem && energyOf(off) > 3 && Bliss.gemNotBroken(off)) {
                 if (ThreadLocalRandom.current().nextInt(100) < 15) {
-                    Vars.setTemp("-fluxShot1::" + shooter.getUniqueId(), true);
-                    Vars.setTemp(arrowKey, true);
+                    FluxArrowCharges.mark(arrowId);
+                    later(1L, () -> { if (event.isCancelled()) FluxArrowCharges.forget(arrowId); });
                 }
             }
             // Trail task (100 ticks, checking every tick)
@@ -1816,7 +1816,7 @@ public final class FluxFeature implements Feature {
                 if (tick[0] >= 100 || !arrow.isValid() || arrow.isDead()) {
                     return;
                 }
-                if (Boolean.TRUE.equals(Vars.getTemp(arrowKey)) || vowChargedArrows.contains(arrowId)) {
+                if (FluxArrowCharges.marked(arrowId) || vowChargedArrows.contains(arrowId)) {
                     drawDust(arrow.getLocation(), 1, 0, 0, 0, TINY_EXTRA, DUST_2_0);
                     tick[0]++;
                     if (tick[0] < 100) {
@@ -1830,9 +1830,9 @@ public final class FluxFeature implements Feature {
         @EventHandler
         public void onProjectileHit(ProjectileHitEvent event) {
             if (event.getEntity() instanceof Arrow arrow) {
-                Vars.setTemp("-fluxShot::" + arrow.getUniqueId(), false);
                 // The hit callback may precede the damage callback for entity collisions.
                 UUID arrowId = arrow.getUniqueId();
+                later(1L, () -> FluxArrowCharges.forget(arrowId));
                 later(1L, () -> vowChargedArrows.remove(arrowId));
             }
         }
@@ -1947,10 +1947,10 @@ public final class FluxFeature implements Feature {
             if (event.getDamager() instanceof Arrow arrow
                     && arrow.getShooter() instanceof Player shooter
                     && !Bliss.isDisabled(shooter)
-                    && (Boolean.TRUE.equals(Vars.getTemp("-fluxShot1::" + shooter.getUniqueId()))
+                    && (FluxArrowCharges.marked(arrow.getUniqueId())
                         || vowChargedArrows.contains(arrow.getUniqueId()))) {
                 boolean vowProc = vowChargedArrows.remove(arrow.getUniqueId());
-                boolean gemProc = Boolean.TRUE.equals(Vars.getTemp("-fluxShot1::" + shooter.getUniqueId()));
+                boolean gemProc = FluxArrowCharges.consume(arrow.getUniqueId());
                 if (vowProc && !gemProc) {
                     // Keep the vow's bonus inside the damage event so protections can cancel it.
                     event.setDamage(event.getDamage() + 1.0);
@@ -1968,8 +1968,6 @@ public final class FluxFeature implements Feature {
                     }
                     stun(victim, 2.0);
                 }
-                Vars.setTemp("-fluxShot::" + arrow.getUniqueId(), false);
-                Vars.setTemp("-fluxShot1::" + shooter.getUniqueId(), false);
             }
 
             Player attacker = resolveAttacker(event.getDamager());

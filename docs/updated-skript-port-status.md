@@ -583,7 +583,13 @@ without resolving server-specific settings and prior branding changes.
   Fire melee proc can ignite non-player entities. Its Fire/Flux bow procs now
   ignore already-cancelled shots and require arrows rather than fireworks; a
   plugin that cancels an event later may still race these effects. Live combat
-  and protection-plugin testing is needed. A stacked ordinary Gold Gem cannot initiate a harvest, and
+  and protection-plugin testing is needed. Normal and harvested Gold Flux arrow
+  charges are now keyed to the individual arrow instead of the shooter: an
+  uncharged arrow cannot consume another arrow's charge. Marks are in-memory,
+  expire after two minutes, are capped at 4,096 and clear shortly after impact;
+  the cap or expiry can suppress a proc. The existing Flux damage effect and
+  later-cancellation behavior have not otherwise been rewritten. Live testing
+  must verify Paper's projectile-hit/damage event ordering. A stacked ordinary Gold Gem cannot initiate a harvest, and
   Awakened Gold is never used as the ordinary harvest destination. When no
   ordinary Gold is carried, an Awakened Gold Gem can also harvest missing fragments.
   This uses the existing `gold-gem.harvest` copy/steal, return, lock and broadcast
