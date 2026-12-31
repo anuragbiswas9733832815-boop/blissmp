@@ -13,7 +13,9 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 
 /** Persistent, decorative shrines from gemshrine.sk; no ritual items are consumed. */
@@ -26,6 +28,8 @@ final class GoldGemShrines {
     private static final List<String> COLORS = List.of("gold", "red", "orange", "green", "cyan", "blue", "purple", "magenta", "white");
     private final BlissMP plugin;
     private BukkitTask task;
+    private final Set<String> failedShrines = new HashSet<>();
+    private boolean furtherFailuresSuppressed;
     private long tick;
 
     GoldGemShrines(BlissMP plugin) { this.plugin = plugin; }
@@ -51,7 +55,11 @@ final class GoldGemShrines {
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::draw, 2L, 2L);
     }
 
-    void disable() { if (task != null) task.cancel(); }
+    void disable() {
+        if (task != null) task.cancel();
+        failedShrines.clear();
+        furtherFailuresSuppressed = false;
+    }
 
     private static void command(Player p, String[] args) {
         if (args.length == 1 && args[0].equalsIgnoreCase("list")) {
@@ -61,7 +69,12 @@ final class GoldGemShrines {
                 Integer color = GoldShrineRules.savedColor(Vars.get(COL + name));
                 String colorLabel = color == null ? "invalid or unset (white fallback)"
                         : String.format(Locale.ROOT, "#%06X", color);
-                Text.send(p, "&7- &f" + name + " &7(" + colorLabel + ")");
+                Location at = Vars.getLocation(LOC + name);
+                String location = at == null || at.getWorld() == null ? "missing or unloaded world/location"
+                        : !validLocation(at) ? "invalid coordinates"
+                        : String.format(Locale.ROOT, "%s %.1f, %.1f, %.1f", at.getWorld().getName(), at.getX(), at.getY(), at.getZ());
+                String managed = Vars.getBool("awakening.shrineowned::" + name, false) ? ", Awakening-managed" : "";
+                Text.send(p, "&7- &f" + name + " &7(" + colorLabel + ", " + location + managed + ")");
             }
             return;
         }
@@ -107,45 +120,65 @@ final class GoldGemShrines {
         }
     }
 
+    private static boolean validLocation(Location at) {
+        return GoldShrineRules.validLocation(at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
+    }
+
     private void draw() {
         tick++;
-        for (String name : Vars.childKeys(LOC + "*")) {
-            Location base = Vars.getLocation(LOC + name);
-            if (base == null || base.getWorld() == null) continue;
-            World world = base.getWorld();
-            if (!world.isChunkLoaded(base.getBlockX() >> 4, base.getBlockZ() >> 4)) continue;
-            boolean near = world.getPlayers().stream().anyMatch(p -> p.getLocation().distanceSquared(base) <= 48 * 48);
-            if (!near) continue;
-            Integer savedColor = GoldShrineRules.savedColor(Vars.get(COL + name));
-            int rgb = savedColor == null ? 0xf0f0fa : savedColor;
-            Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(rgb), .9f);
-            Particle.DustOptions ringDust = new Particle.DustOptions(Color.fromRGB(rgb), 1.1f);
-            // A vertical six-sided gem, facing the shrine's saved yaw.
-            double angle = Math.toRadians(-base.getYaw() + 90);
-            double[] xs = {0, .55, .55, 0, -.55, -.55, 0};
-            double[] ys = {1, .45, -.45, -1, -.45, .45, 1};
-            for (int edge = 0; edge < 6; edge++) {
-                for (int step = 0; step < 7; step++) {
-                    double f = step / 7.0;
-                    double x = xs[edge] + (xs[edge + 1] - xs[edge]) * f;
-                    double y = ys[edge] + (ys[edge + 1] - ys[edge]) * f;
-                    world.spawnParticle(Particle.DUST, base.getX() + x * Math.cos(angle), base.getY() + 3 + y,
-                            base.getZ() + x * Math.sin(angle), 1, 0, 0, 0, 0, dust, true);
+        List<String> names = Vars.childKeys(LOC + "*");
+        failedShrines.retainAll(new HashSet<>(names));
+        if (failedShrines.size() < MAX_SHRINES) furtherFailuresSuppressed = false;
+        for (String name : names) {
+            try { drawShrine(name); failedShrines.remove(name); }
+            catch (RuntimeException ex) {
+                if (failedShrines.contains(name)) continue;
+                if (failedShrines.size() < MAX_SHRINES) {
+                    failedShrines.add(name);
+                    plugin.getLogger().warning("Could not render gem shrine " + name + ": " + ex);
+                } else if (!furtherFailuresSuppressed) {
+                    furtherFailuresSuppressed = true;
+                    plugin.getLogger().warning("Additional gem shrine render failures suppressed; inspect saved shrine data.");
                 }
             }
-            double ringY = Vars.getDouble(RING + name, -4.85);
-            if (!Double.isFinite(ringY) || Math.abs(ringY) > 1024) ringY = -4.85;
-            for (int point = 0; point < 40; point++) {
-                double a = Math.toRadians(tick * 2 + point * 9);
-                world.spawnParticle(Particle.DUST, base.getX() + Math.cos(a) * 3, base.getY() + ringY,
-                        base.getZ() + Math.sin(a) * 3, 1, .05, .01, .05, 0, ringDust, true);
+        }
+    }
+    private void drawShrine(String name) {
+        Location base = Vars.getLocation(LOC + name);
+        if (base == null || base.getWorld() == null || !validLocation(base)) return;
+        World world = base.getWorld();
+        if (!world.isChunkLoaded(base.getBlockX() >> 4, base.getBlockZ() >> 4)) return;
+        boolean near = world.getPlayers().stream().anyMatch(p -> p.getLocation().distanceSquared(base) <= 48 * 48);
+        if (!near) return;
+        Integer savedColor = GoldShrineRules.savedColor(Vars.get(COL + name));
+        int rgb = savedColor == null ? 0xf0f0fa : savedColor;
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(rgb), .9f);
+        Particle.DustOptions ringDust = new Particle.DustOptions(Color.fromRGB(rgb), 1.1f);
+        // A vertical six-sided gem, facing the shrine's saved yaw.
+        double angle = Math.toRadians(-base.getYaw() + 90);
+        double[] xs = {0, .55, .55, 0, -.55, -.55, 0};
+        double[] ys = {1, .45, -.45, -1, -.45, .45, 1};
+        for (int edge = 0; edge < 6; edge++) {
+            for (int step = 0; step < 7; step++) {
+                double f = step / 7.0;
+                double x = xs[edge] + (xs[edge + 1] - xs[edge]) * f;
+                double y = ys[edge] + (ys[edge + 1] - ys[edge]) * f;
+                world.spawnParticle(Particle.DUST, base.getX() + x * Math.cos(angle), base.getY() + 3 + y,
+                        base.getZ() + x * Math.sin(angle), 1, 0, 0, 0, 0, dust, true);
             }
-            if (tick % 20 == 0) {
-                for (int point = 0; point < 45; point++) {
-                    double a = Math.toRadians(tick * 2 + point * 8);
-                    world.spawnParticle(Particle.CLOUD, base.getX() + Math.cos(a) * 3, base.getY() + ringY,
-                            base.getZ() + Math.sin(a) * 3, 0, 0, 1, 0, .3, null, true);
-                }
+        }
+        double ringY = Vars.getDouble(RING + name, -4.85);
+        if (!Double.isFinite(ringY) || Math.abs(ringY) > 1024) ringY = -4.85;
+        for (int point = 0; point < 40; point++) {
+            double a = Math.toRadians(tick * 2 + point * 9);
+            world.spawnParticle(Particle.DUST, base.getX() + Math.cos(a) * 3, base.getY() + ringY,
+                    base.getZ() + Math.sin(a) * 3, 1, .05, .01, .05, 0, ringDust, true);
+        }
+        if (tick % 20 == 0) {
+            for (int point = 0; point < 45; point++) {
+                double a = Math.toRadians(tick * 2 + point * 8);
+                world.spawnParticle(Particle.CLOUD, base.getX() + Math.cos(a) * 3, base.getY() + ringY,
+                        base.getZ() + Math.sin(a) * 3, 0, 0, 1, 0, .3, null, true);
             }
         }
     }

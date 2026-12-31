@@ -12,6 +12,16 @@ class GoldShrineRulesTest {
         assertFalse(GoldShrineRules.validName(null));
     }
 
+    @Test void savedLocationsMustBeFiniteAndInsideCoordinateBounds() {
+        assertTrue(GoldShrineRules.validLocation(1.5, -64, 38.398, 179.4f, 1.3f));
+        assertTrue(GoldShrineRules.validLocation(30_000_000, 0, -30_000_000, 0, 0));
+        assertFalse(GoldShrineRules.validLocation(30_000_001, 0, 0, 0, 0));
+        assertFalse(GoldShrineRules.validLocation(0, Double.POSITIVE_INFINITY, 0, 0, 0));
+        assertFalse(GoldShrineRules.validLocation(0, 0, Double.NaN, 0, 0));
+        assertFalse(GoldShrineRules.validLocation(0, 0, 0, Float.NaN, 0));
+        assertFalse(GoldShrineRules.validLocation(0, 0, 0, 0, Float.POSITIVE_INFINITY));
+    }
+
     @Test void presetAndHexColoursAreValidated() {
         assertEquals(0xffd73c, GoldShrineRules.color("GOLD"));
         assertEquals(0x28aae6, GoldShrineRules.color("aqua"));

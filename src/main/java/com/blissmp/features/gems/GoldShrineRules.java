@@ -17,6 +17,13 @@ final class GoldShrineRules {
         return name != null && name.matches("[A-Za-z0-9_-]{1,32}");
     }
 
+    /** Bound saved coordinates before converting them to chunk or particle positions. */
+    static boolean validLocation(double x, double y, double z, float yaw, float pitch) {
+        return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)
+                && Math.abs(x) <= 30_000_000 && Math.abs(z) <= 30_000_000 && Math.abs(y) <= 30_000_000
+                && Float.isFinite(yaw) && Float.isFinite(pitch);
+    }
+
     static Integer savedColor(Object input) {
         if (input instanceof Number number) {
             double value = number.doubleValue();
