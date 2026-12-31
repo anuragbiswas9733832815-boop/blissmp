@@ -56,18 +56,21 @@ final class GoldRitualInventory {
         return result;
     }
     static boolean matches(ItemStack[] expected, ItemStack[] actual) {
+        return matchesSlots(expected, actual, GoldRitualInventory::empty);
+    }
+    static <T> boolean matchesSlots(T[] expected, T[] actual, java.util.function.Predicate<T> empty) {
         if (expected == null || actual == null || expected.length != actual.length) return false;
         for (int i = 0; i < expected.length; i++) {
-            if (!sameSlot(expected[i], actual[i])) return false;
+            if (!(empty.test(expected[i]) && empty.test(actual[i]))
+                    && !java.util.Objects.equals(expected[i], actual[i])) return false;
         }
         return true;
     }
     private static boolean sameSlot(ItemStack first, ItemStack second) {
-        // Bukkit inventories may represent an empty slot as null or an AIR stack.
-        if (empty(first) && empty(second)) return true;
-        return java.util.Objects.equals(first, second);
+        return empty(first) && empty(second) || java.util.Objects.equals(first, second);
     }
     private static boolean empty(ItemStack item) {
+        // Bukkit inventories may represent an empty slot as null or an AIR stack.
         return item == null || item.getType().isAir();
     }
     private static void take(ItemStack[] items, int index) {
