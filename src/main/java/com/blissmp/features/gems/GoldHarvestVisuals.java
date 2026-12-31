@@ -45,6 +45,7 @@ final class GoldHarvestVisuals {
         final List<ItemDisplay> displays = new ArrayList<>();
         final List<Ring> rings = new ArrayList<>();
         int tick, ringCount;
+        boolean particlesActive = true;
         Session(Player attacker, Player victim, String gem, Color color) {
             this.attacker = attacker.getUniqueId();
             this.victim = victim.getUniqueId();
@@ -85,7 +86,7 @@ final class GoldHarvestVisuals {
             visual.setAmount(1);
             session.displays.add(display(session.base, visual, session.color));
             session.rings.add(new Ring(session.base.clone().add(0, -.6, 0), 0, 1.5));
-            session.base.getWorld().playSound(session.base, "ritualvfx:start", 3f, 2f);
+            sound(session.base, "ritualvfx:start", 3f, 2f);
             sessions.add(session);
             return true;
         } catch (RuntimeException ex) {
@@ -154,15 +155,15 @@ final class GoldHarvestVisuals {
             if (GoldHarvestTiming.ringDue(tick, s.ringCount)) {
                 s.ringCount++;
                 s.rings.add(new Ring(s.base.clone().add(0, rise, 0), tick, 4.5));
-                s.base.getWorld().playSound(s.base, "ritualvfx:expand", 3f, 1f);
+                sound(s.base, "ritualvfx:expand", 3f, 1f);
             }
-            if (tick == 74) s.base.getWorld().playSound(s.base, "ritualvfx:thirdring", 3f, 1f);
+            if (tick == 74) sound(s.base, "ritualvfx:thirdring", 3f, 1f);
         }
         if (tick == 140) {
             Location at = s.displays.get(0).getLocation();
             clearDisplays(s);
             for (int i = 1; i <= 4; i++) s.displays.add(display(at, GoldShardItems.create(s.gem, i), s.color));
-            s.base.getWorld().playSound(s.base, "ritualvfx:rift", .3f, 1.8f);
+            sound(s.base, "ritualvfx:rift", .3f, 1.8f);
         }
         if (tick < 300 && (tick < 140 || tick >= 170)) {
             for (int i = 0; i < s.displays.size(); i++) {
@@ -172,11 +173,11 @@ final class GoldHarvestVisuals {
                         new Vector3f(2, 2, 2), new AxisAngle4f(angle, 1, 0, 0)));
             }
         }
-        if (s.ringCount < 2 && tick % 10 == 0) drawCrosshair(s);
-        if (tick == 200) s.base.getWorld().playSound(s.base, "ritualvfx:buildupstart", 3f, 1f);
-        if (tick == 294) s.base.getWorld().playSound(s.base, "ritualvfx:buildupend", 3f, 1f);
+        if (tick == 200) sound(s.base, "ritualvfx:buildupstart", 3f, 1f);
+        if (tick == 294) sound(s.base, "ritualvfx:buildupend", 3f, 1f);
         if (tick == 300) {
-            s.base.getWorld().strikeLightningEffect(attacker.getLocation().add(0, 1, 0));
+            try { s.base.getWorld().strikeLightningEffect(attacker.getLocation().add(0, 1, 0)); }
+            catch (RuntimeException ex) { plugin.getLogger().warning("Gold harvest lightning visual failed: " + ex.getMessage()); }
             s.rings.add(new Ring(s.base.clone(), tick, 6.5));
         }
         if (tick > 320) {
@@ -190,20 +191,29 @@ final class GoldHarvestVisuals {
                 display.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(scale, scale, scale), new Quaternionf()));
             }
         }
-        drawRings(s);
-        if (tick >= 299 && tick <= 325) drawShardRays(s, attacker.getLocation().add(0, 1, 0));
+        if (s.particlesActive) {
+            try {
+                if (s.ringCount < 2 && tick % 10 == 0) drawCrosshair(s);
+                drawRings(s);
+                if (tick >= 299 && tick <= 325) drawShardRays(s, attacker.getLocation().add(0, 1, 0));
+            } catch (RuntimeException ex) {
+                s.particlesActive = false;
+                s.rings.clear();
+                plugin.getLogger().warning("Gold harvest particles stopped: " + ex.getMessage());
+            }
+        }
     }
 
     private static void drawCrosshair(Session s) {
         Location center = s.base.clone().add(0, -.6, 0);
         Particle.DustOptions dust = new Particle.DustOptions(s.color, .8f);
-        center.getWorld().spawnParticle(Particle.DUST, center, 1, 0, 0, 0, 0, dust, true);
+        particle(center, Particle.DUST, dust);
         for (int i = 1; i <= 4; i++) {
             double distance = i * .3;
             for (int axis = 0; axis < 4; axis++) {
                 double x = axis == 0 ? distance : axis == 1 ? -distance : 0;
                 double z = axis == 2 ? distance : axis == 3 ? -distance : 0;
-                center.getWorld().spawnParticle(Particle.DUST, center.clone().add(x, 0, z), 1, 0, 0, 0, 0, dust, true);
+                particle(center.clone().add(x, 0, z), Particle.DUST, dust);
             }
         }
     }
@@ -222,7 +232,7 @@ final class GoldHarvestVisuals {
                         (target.getX() - start.getX()) * ease + Math.cos(angle) * bow,
                         (target.getY() - start.getY()) * ease + 1.2 * Math.sin(Math.PI * q),
                         (target.getZ() - start.getZ()) * ease + Math.sin(angle) * bow);
-                start.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust, true);
+                particle(point, Particle.DUST, dust);
             }
         }
     }
@@ -234,12 +244,22 @@ final class GoldHarvestVisuals {
             if (radius > ring.maximum) { iterator.remove(); continue; }
             Particle.DustOptions dust = new Particle.DustOptions(s.color, 2.2f);
             for (int i = 0; i < 48; i++) {
-                double angle = 2 * Math.PI * i / 48;
-                Location point = ring.center.clone().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
-                point.getWorld().spawnParticle(Particle.END_ROD, point, 1, 0, 0, 0, 0);
-                point.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust, true);
+                var offset = GoldHarvestTiming.ringPoint(i, radius);
+                Location point = ring.center.clone().add(offset.x(), 0, offset.z());
+                particle(point, Particle.END_ROD, null);
+                particle(point, Particle.DUST, dust);
             }
         }
+    }
+
+    private void sound(Location location, String sound, float volume, float pitch) {
+        try { location.getWorld().playSound(location, sound, volume, pitch); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Gold harvest sound failed: " + ex.getMessage()); }
+    }
+
+    private static void particle(Location location, Particle type, Particle.DustOptions data) {
+        if (!location.getWorld().isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) return;
+        location.getWorld().spawnParticle(type, location, 1, 0, 0, 0, 0, data, true);
     }
 
     static Color color(String gem) {

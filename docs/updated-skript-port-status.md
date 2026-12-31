@@ -615,7 +615,11 @@ features remain active unless explicitly changed below.
   Gold harvests now use a timed display/ring animation with wobble, crosshairs and shard trails and drop shard stages 1–3
   on completion; `/testharvest <gem>` previews it. The animation respects existing
   copy/remove settings rather than forcing the Skript's delayed victim kill, and
-  some effects are simplified; interrupted sessions do not drop shards. Other
+  some effects are simplified; interrupted sessions do not drop shards. Ring,
+  crosshair and shard-trail particles skip unloaded chunks and use forced
+  visibility; a particle, sound or lightning visual failure no longer stops
+  the display sequence or its normal completion. Display/session failures still
+  interrupt the animation and its shard drops. Other
   Gold changes, Awakened Gold abilities, ritual logic, fragment assembly and
   shrines remain incomplete. Requires live-server testing.
 - Remaining server utilities, item ritual, particle and

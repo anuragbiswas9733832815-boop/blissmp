@@ -3,7 +3,13 @@ package com.blissmp.features.gems;
 /** Script tick boundaries for the harvest display; never controls combat outcomes. */
 final class GoldHarvestTiming {
     static final int DURATION = 334;
+    record Point(double x, double z) { }
     private GoldHarvestTiming() { }
+    static Point ringPoint(int index, double radius) {
+        if (index < 0 || index >= 48 || !Double.isFinite(radius) || radius < 0) throw new IllegalArgumentException();
+        double angle = Math.toRadians((index + 1) * 7.5);
+        return new Point(Math.cos(angle) * radius, Math.sin(angle) * radius);
+    }
     static double rise(int tick) { return 3.0 * Math.max(0, Math.min(79, tick)) / 80; }
     static double descent(int tick) { return Math.max(0, Math.min(1, (tick - 320) / 14.0)); }
     static double wobble(int tick, double phase) {
