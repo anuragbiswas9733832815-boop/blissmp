@@ -715,8 +715,9 @@ without resolving server-specific settings and prior branding changes.
   clicks and hand swaps for 30 seconds, and has a 120-second cooldown. Snap now
   applies its gameplay state to all eligible targets before inventory inspection,
   particles, flashes or messages; failures for one target are isolated from the
-  others. An inventory inspection failure may make the displayed gem list
-  incomplete. It does not suppress passive effects or handlers that ignore
+  others. Gem-list feedback uses the script's uppercase labels and colors, and
+  target particles request forced visibility. An inventory inspection failure
+  may make the displayed gem list incomplete. It does not suppress passive effects or handlers that ignore
   cancelled events, and live Paper/plugin testing remains necessary.
   Sneak-right-click starts a simplified Gilded Wrath with a 21-tick windup,
   7-block burst, three-heart generic damage, knockback and 50-second cooldown.

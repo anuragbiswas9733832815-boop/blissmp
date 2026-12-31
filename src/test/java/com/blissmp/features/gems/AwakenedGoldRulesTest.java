@@ -93,6 +93,14 @@ class AwakenedGoldRulesTest {
         assertEquals(Set.of(), AwakenedGoldRules.snapGemTypes("Fire Sword"));
         assertEquals(Set.of(), AwakenedGoldRules.snapGemTypes(null));
     }
+    @Test void snapFeedbackUsesSourceOrderColorsAndUppercase() {
+        assertEquals("&7&lɴᴏ ɢᴇᴍꜱ", AwakenedGoldRules.snapGemList(Set.of()));
+        assertEquals("<##2EE85A>&lWEALTH&f, <##FFFFFF>&lPUFF&f, <##A64DFF>&lASTRA&f, "
+                        + "<##FF7A1A>&lFIRE&f, <##3FD0FF>&lFLUX&f, <##FF5FA8>&lLIFE&f, "
+                        + "<##FFE13A>&lSPEED&f, <##E0242A>&lSTRENGTH",
+                AwakenedGoldRules.snapGemList(Set.of("strength", "speed", "life", "flux", "fire", "astra", "puff", "wealth")));
+        assertEquals("<##FF7A1A>&lFIRE", AwakenedGoldRules.snapGemList(Set.of("fire", "unknown")));
+    }
     @Test void mainHandAwakenedUseIsCancelledButSelectedAndOffhandUsesAreNot() {
         assertTrue(AwakenedGoldRules.cancelAwakenedMainUse(true, false));
         assertFalse(AwakenedGoldRules.cancelAwakenedMainUse(true, true));

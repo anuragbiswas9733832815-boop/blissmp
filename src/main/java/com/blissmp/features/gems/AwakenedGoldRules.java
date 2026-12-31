@@ -60,6 +60,17 @@ final class AwakenedGoldRules {
         return Set.copyOf(result);
     }
 
+    /** Snap's feedback uses its own source palette and uppercase names, not the Gold item labels. */
+    static String snapGemList(Set<String> types) {
+        String[] names = {"wealth", "puff", "astra", "fire", "flux", "life", "speed", "strength"};
+        String[] colors = {"2EE85A", "FFFFFF", "A64DFF", "FF7A1A", "3FD0FF", "FF5FA8", "FFE13A", "E0242A"};
+        List<String> parts = new java.util.ArrayList<>();
+        for (int i = 0; i < names.length; i++) {
+            if (types.contains(names[i])) parts.add("<##" + colors[i] + ">&l" + names[i].toUpperCase(java.util.Locale.ROOT));
+        }
+        return parts.isEmpty() ? "&7&lɴᴏ ɢᴇᴍꜱ" : String.join("&f, ", parts);
+    }
+
     static boolean ladderPulse(int tick) { return tick >= 20 && tick <= 60 && tick % 20 == 0; }
 
     static boolean markVisualAllowed(int activeVisuals) {

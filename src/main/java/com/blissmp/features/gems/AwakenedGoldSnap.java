@@ -261,17 +261,13 @@ final class AwakenedGoldSnap implements Listener {
                     types.addAll(AwakenedGoldRules.snapGemTypes(Text.plain(carried.getItemMeta().displayName())));
             }
         }, ex -> plugin.getLogger().warning("Snap could not inspect one target's gems: " + ex));
-        List<String> parts = new ArrayList<>();
-        for (String type : List.of("wealth", "puff", "astra", "fire", "flux", "life", "speed", "strength")) {
-            if (types.contains(type)) parts.add(GoldGemFeature.goldGemDisplayName(type));
-        }
-        String names = parts.isEmpty() ? "&7&lɴᴏ ɢᴇᴍꜱ" : String.join("&f, ", parts);
+        String names = AwakenedGoldRules.snapGemList(types);
         String message = "&f &fSnap disabled " + names;
         AwakenedSnapBatch.each(targets, target -> {
             Location location = target.getLocation().add(0, 1, 0);
             target.getWorld().spawnParticle(Particle.DUST, location, 25, .5, .5, .5, 0,
-                    new Particle.DustOptions(Color.fromRGB(242, 200, 110), 2));
-            target.getWorld().spawnParticle(Particle.END_ROD, location, 12, .4, .6, .4, .05);
+                    new Particle.DustOptions(Color.fromRGB(242, 200, 110), 2), true);
+            target.getWorld().spawnParticle(Particle.END_ROD, location, 12, .4, .6, .4, .05, null, true);
         }, ex -> plugin.getLogger().warning("Snap target particles failed: " + ex));
         AwakenedSnapBatch.each(targets, target -> Text.send(target, message),
                 ex -> plugin.getLogger().warning("Snap target notification failed: " + ex));
