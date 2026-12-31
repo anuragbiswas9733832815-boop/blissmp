@@ -767,7 +767,12 @@ without resolving server-specific settings and prior branding changes.
   and death reset also update a clone instead of rebuilding the item, preserving
   unrelated metadata; ordinary Gold's Puff fragment protects farmland through
   player physical-interaction events without blocking unrelated blocks, and its
-  Fire melee proc can ignite non-player entities. Its Fire/Flux bow procs now
+  Fire melee proc can ignite non-player entities. Life's undead-hit dust now
+  requests forced visibility and cannot prevent the configured damage bonus if
+  rendering fails. Pending-return errors no longer block that player's passive
+  refresh, and one player's passive error no longer stops the remaining players'
+  refreshes. Individual effects for a player can still be skipped after an error;
+  live combat and scheduler testing remain necessary. Its Fire/Flux bow procs now
   ignore already-cancelled shots and require arrows rather than fireworks; a
   plugin that cancels an event later may still race these effects. The ordinary
   Speed fragment's swimming Dolphin's Grace can be configured with

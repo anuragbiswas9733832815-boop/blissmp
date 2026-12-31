@@ -1174,63 +1174,70 @@ public final class GoldGemFeature implements Feature {
 
     private void tickPassives() {
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (Vars.isSet("GoldPendingReturnKeys::" + player.getUniqueId() + "::*")) deliverPendingReturnedGems(player);
-            ItemStack gg = Bliss.goldGemOf(player);
-            if (gg == null) {
-                continue;
+            GoldPassiveCycle.run(
+                    () -> { if (Vars.isSet("GoldPendingReturnKeys::" + player.getUniqueId() + "::*")) deliverPendingReturnedGems(player); },
+                    () -> tickPlayerPassives(player),
+                    (stage, ex) -> BlissMP.getInstance().getLogger().warning(
+                            "Gold " + stage + " failed for " + player.getUniqueId() + ": " + ex.getMessage()));
+        }
+    }
+
+    private void tickPlayerPassives(Player player) {
+        ItemStack gg = Bliss.goldGemOf(player);
+        if (gg == null) {
+            return;
+        }
+        if (Bliss.isDisabled(player)) {
+            return;
+        }
+        String hf = Bliss.goldGemField(gg, "harvested");
+        List<String> h = new ArrayList<>();
+        if (hf != null && !hf.isEmpty()) {
+            for (String part : hf.split(",")) {
+                h.add(part);
             }
-            if (Bliss.isDisabled(player)) {
-                continue;
-            }
-            String hf = Bliss.goldGemField(gg, "harvested");
-            List<String> h = new ArrayList<>();
-            if (hf != null && !hf.isEmpty()) {
-                for (String part : hf.split(",")) {
-                    h.add(part);
+        }
+        if (h.contains("fire")) {
+            player.addPotionEffect(new PotionEffect(
+                    PotionEffectType.FIRE_RESISTANCE, 80, 0,
+                    true, false, true));
+        }
+        if (h.contains("speed")) {
+            player.addPotionEffect(new PotionEffect(
+                    PotionEffectType.SPEED, 80, 0,
+                    true, false, true));
+            if (isTrue(Vars.getTemp("-speed::dolphingrace"))
+                    && player.isSwimming()) {
+                ItemStack boots = player.getInventory().getBoots();
+                boolean barefoot = boots == null || boots.getType().isAir();
+                if (barefoot || !boots.containsEnchantment(Enchantment.DEPTH_STRIDER)) {
+                    String suffix = barefoot ? "1" : "2";
+                    String config = barefoot ? "dolphin-barefoot-seconds" : "dolphin-boots-seconds";
+                    BlissMP plugin = BlissMP.getInstance();
+                    int ticks = GoldFragmentCombatRules.dolphinTicks(
+                            Vars.get("bcfg::goldgem::dur-every02second-" + suffix),
+                            plugin == null ? null : plugin.getConfig().get("gold-gem.ordinary-fragments." + config));
+                    if (ticks > 0) player.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, ticks, 0));
                 }
             }
-            if (h.contains("fire")) {
-                player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.FIRE_RESISTANCE, 80, 0,
-                        true, false, true));
-            }
-            if (h.contains("speed")) {
-                player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.SPEED, 80, 0,
-                        true, false, true));
-                if (isTrue(Vars.getTemp("-speed::dolphingrace"))
-                        && player.isSwimming()) {
-                    ItemStack boots = player.getInventory().getBoots();
-                    boolean barefoot = boots == null || boots.getType().isAir();
-                    if (barefoot || !boots.containsEnchantment(Enchantment.DEPTH_STRIDER)) {
-                        String suffix = barefoot ? "1" : "2";
-                        String config = barefoot ? "dolphin-barefoot-seconds" : "dolphin-boots-seconds";
-                        BlissMP plugin = BlissMP.getInstance();
-                        int ticks = GoldFragmentCombatRules.dolphinTicks(
-                                Vars.get("bcfg::goldgem::dur-every02second-" + suffix),
-                                plugin == null ? null : plugin.getConfig().get("gold-gem.ordinary-fragments." + config));
-                        if (ticks > 0) player.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, ticks, 0));
-                    }
-                }
-            }
-            if (h.contains("strength")) {
-                player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.STRENGTH, 80, 0,
-                        true, false, true));
-            }
-            if (h.contains("wealth")) {
-                player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.LUCK, 80, 0,
-                        true, false, true));
-                player.addPotionEffect(new PotionEffect(
-                        PotionEffectType.HERO_OF_THE_VILLAGE, 80, 1,
-                        true, false, true));
-            }
-            if (h.contains("flux")) {
-                player.removePotionEffect(PotionEffectType.SLOWNESS);
-                player.removePotionEffect(PotionEffectType.HUNGER);
-                player.removePotionEffect(PotionEffectType.WEAKNESS);
-            }
+        }
+        if (h.contains("strength")) {
+            player.addPotionEffect(new PotionEffect(
+                    PotionEffectType.STRENGTH, 80, 0,
+                    true, false, true));
+        }
+        if (h.contains("wealth")) {
+            player.addPotionEffect(new PotionEffect(
+                    PotionEffectType.LUCK, 80, 0,
+                    true, false, true));
+            player.addPotionEffect(new PotionEffect(
+                    PotionEffectType.HERO_OF_THE_VILLAGE, 80, 1,
+                    true, false, true));
+        }
+        if (h.contains("flux")) {
+            player.removePotionEffect(PotionEffectType.SLOWNESS);
+            player.removePotionEffect(PotionEffectType.HUNGER);
+            player.removePotionEffect(PotionEffectType.WEAKNESS);
         }
     }
 
@@ -2170,12 +2177,14 @@ public final class GoldGemFeature implements Feature {
             if (!isUndead(victimEntity)) {
                 return;
             }
-            Location above = victimEntity.getLocation().clone()
-                    .add(0, 1, 0);
-            above.getWorld().spawnParticle(Particle.DUST, above, 10,
-                    0.3, 0.4, 0.3, 0,
-                    new Particle.DustOptions(Color.fromRGB(254, 4, 180),
-                            1));
+            try {
+                Location above = victimEntity.getLocation().clone().add(0, 1, 0);
+                if (above.getWorld().isChunkLoaded(above.getBlockX() >> 4, above.getBlockZ() >> 4))
+                    above.getWorld().spawnParticle(Particle.DUST, above, 10, .3, .4, .3, 0,
+                            new Particle.DustOptions(Color.fromRGB(254, 4, 180), 1), true);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Gold Life hit particles failed: " + ex.getMessage());
+            }
             ItemStack offhand = attacker.getInventory().getItemInOffHand();
             if (!Bliss.isWieldingGemOrGold(offhand, "life")) {
                 double bonus = ordinaryFragmentSetting("life-undead-bonus", "life-undead-bonus");
