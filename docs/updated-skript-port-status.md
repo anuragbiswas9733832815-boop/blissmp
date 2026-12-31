@@ -637,7 +637,9 @@ features remain active unless explicitly changed below.
   item loss or duplication. The original full cinematics and live-server
   verification remain outstanding.
   Gold harvests now use a timed display/ring animation with wobble, crosshairs and shard trails and drop shard stages 1–3
-  on completion; `/testharvest <gem>` previews it. The animation respects existing
+  on completion; `/testharvest <gem>` previews it. Shards keep their source
+  left tilt during descent, and ritual sounds follow the victim rather than the
+  fixed display position. The animation respects existing
   copy/remove settings rather than forcing the Skript's delayed victim kill, and
   some effects are simplified; interrupted sessions do not drop shards. Ring,
   crosshair and shard-trail particles skip unloaded chunks and use forced

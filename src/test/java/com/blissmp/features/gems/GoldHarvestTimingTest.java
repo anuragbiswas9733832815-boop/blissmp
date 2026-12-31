@@ -18,6 +18,9 @@ class GoldHarvestTimingTest {
         assertThrows(IllegalArgumentException.class, () -> GoldHarvestTiming.ringPoint(48, 1));
         assertThrows(IllegalArgumentException.class, () -> GoldHarvestTiming.ringPoint(0, Double.NaN));
     }
+    @Test void shardDisplayRetainsSourceTilt() {
+        assertEquals(-Math.PI / 4, GoldHarvestTiming.LEFT_ROTATION_RADIANS, 1e-6);
+    }
     @Test void ringAndMovementTimingRemainBounded() {
         assertTrue(GoldHarvestTiming.ringDue(20, 0));
         assertFalse(GoldHarvestTiming.ringDue(19, 0));

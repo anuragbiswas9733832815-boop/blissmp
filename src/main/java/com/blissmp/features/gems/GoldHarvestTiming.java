@@ -3,6 +3,7 @@ package com.blissmp.features.gems;
 /** Script tick boundaries for the harvest display; never controls combat outcomes. */
 final class GoldHarvestTiming {
     static final int DURATION = 334;
+    static final float LEFT_ROTATION_RADIANS = (float) Math.toRadians(-45);
     record Point(double x, double z) { }
     private GoldHarvestTiming() { }
     static Point ringPoint(int index, double radius) {

@@ -15,7 +15,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -86,7 +85,7 @@ final class GoldHarvestVisuals {
             visual.setAmount(1);
             session.displays.add(display(session.base, visual, session.color));
             session.rings.add(new Ring(session.base.clone().add(0, -.6, 0), 0, 1.5));
-            sound(session.base, "ritualvfx:start", 3f, 2f);
+            sound(victim.getLocation(), "ritualvfx:start", 3f, 2f);
             sessions.add(session);
             return true;
         } catch (RuntimeException ex) {
@@ -106,7 +105,7 @@ final class GoldHarvestVisuals {
             entity.setBillboard(Display.Billboard.FIXED);
             entity.setGlowing(true);
             entity.setGlowColorOverride(color);
-            entity.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f((float) Math.toRadians(-45), 0, 0, 1),
+            entity.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(GoldHarvestTiming.LEFT_ROTATION_RADIANS, 0, 0, 1),
                     new Vector3f(2, 2, 2), new AxisAngle4f()));
         });
     }
@@ -124,7 +123,7 @@ final class GoldHarvestVisuals {
                     clear(s);
                     continue;
                 }
-                frame(s, attacker);
+                frame(s, attacker, victim);
                 if (++s.tick >= GoldHarvestTiming.DURATION) {
                     // Remove the session before attempting drops; failures must not duplicate shards on retry.
                     iterator.remove(); removed = true;
@@ -147,7 +146,7 @@ final class GoldHarvestVisuals {
         }
     }
 
-    private void frame(Session s, Player attacker) {
+    private void frame(Session s, Player attacker, Player victim) {
         int tick = s.tick;
         if (tick < 80) {
             double rise = GoldHarvestTiming.rise(tick);
@@ -155,26 +154,26 @@ final class GoldHarvestVisuals {
             if (GoldHarvestTiming.ringDue(tick, s.ringCount)) {
                 s.ringCount++;
                 s.rings.add(new Ring(s.base.clone().add(0, rise, 0), tick, 4.5));
-                sound(s.base, "ritualvfx:expand", 3f, 1f);
+                sound(victim.getLocation(), "ritualvfx:expand", 3f, 1f);
             }
-            if (tick == 74) sound(s.base, "ritualvfx:thirdring", 3f, 1f);
+            if (tick == 74) sound(victim.getLocation(), "ritualvfx:thirdring", 3f, 1f);
         }
         if (tick == 140) {
             Location at = s.displays.get(0).getLocation();
             clearDisplays(s);
             for (int i = 1; i <= 4; i++) s.displays.add(display(at, GoldShardItems.create(s.gem, i), s.color));
-            sound(s.base, "ritualvfx:rift", .3f, 1.8f);
+            sound(victim.getLocation(), "ritualvfx:rift", .3f, 1.8f);
         }
         if (tick < 300 && (tick < 140 || tick >= 170)) {
             for (int i = 0; i < s.displays.size(); i++) {
                 float angle = (float) GoldHarvestTiming.wobble(tick, i * 1.3);
                 s.displays.get(i).setTransformation(new Transformation(new Vector3f(),
-                        new AxisAngle4f((float) Math.toRadians(-45), 0, 0, 1),
+                        new AxisAngle4f(GoldHarvestTiming.LEFT_ROTATION_RADIANS, 0, 0, 1),
                         new Vector3f(2, 2, 2), new AxisAngle4f(angle, 1, 0, 0)));
             }
         }
-        if (tick == 200) sound(s.base, "ritualvfx:buildupstart", 3f, 1f);
-        if (tick == 294) sound(s.base, "ritualvfx:buildupend", 3f, 1f);
+        if (tick == 200) sound(victim.getLocation(), "ritualvfx:buildupstart", 3f, 1f);
+        if (tick == 294) sound(victim.getLocation(), "ritualvfx:buildupend", 3f, 1f);
         if (tick == 300) {
             try { s.base.getWorld().strikeLightningEffect(attacker.getLocation().add(0, 1, 0)); }
             catch (RuntimeException ex) { plugin.getLogger().warning("Gold harvest lightning visual failed: " + ex.getMessage()); }
@@ -188,7 +187,8 @@ final class GoldHarvestVisuals {
             float scale = (float) (2 - 1.7 * progress);
             for (ItemDisplay display : s.displays) {
                 display.teleport(at);
-                display.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(scale, scale, scale), new Quaternionf()));
+                display.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(GoldHarvestTiming.LEFT_ROTATION_RADIANS, 0, 0, 1),
+                        new Vector3f(scale, scale, scale), new AxisAngle4f()));
             }
         }
         if (s.particlesActive) {
