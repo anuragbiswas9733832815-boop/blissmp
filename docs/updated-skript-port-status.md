@@ -776,9 +776,12 @@ without resolving server-specific settings and prior branding changes.
   writes and gravity transitions are checked, pre-existing markers are recovered
   before reuse, and individual failures and cosmetic effects no longer stop other
   projectiles from being processed. Failed recovery of tracked projectiles remains
-  queued for retry while the plugin is active; untracked startup recovery waits
-  for another load or acquisition attempt. Repeated failed acquisitions back off
-  for ten seconds. Tracking, including pending recoveries, is capped at 256 projectiles.
+  queued for retry while the plugin is active, including projectile recovery
+  failures discovered at startup or entity load. These retries share the 256-slot
+  cap with active suspensions; when full, an untracked failure must wait for
+  another load or acquisition attempt. Non-projectile recovery failures are not
+  queued. Repeated failed acquisitions back off for ten seconds. Tracking,
+  including pending recoveries, is capped at 256 projectiles.
   Marker/entity saves are not crash-atomic, other plugins can modify gravity or
   markers, and the slowed velocity is not restored; live testing is still needed.
   Midas upgrades dropped apples and carrots one

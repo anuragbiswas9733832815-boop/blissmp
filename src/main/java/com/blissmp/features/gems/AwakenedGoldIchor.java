@@ -49,7 +49,7 @@ final class AwakenedGoldIchor implements Listener {
     void enable() {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         // A restart can leave persisted no-gravity projectiles in already-loaded chunks.
-        for (World world : Bukkit.getWorlds()) for (Entity entity : world.getEntities()) recover(entity);
+        for (World world : Bukkit.getWorlds()) for (Entity entity : world.getEntities()) recoverOrTrack(entity);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 2L, 2L);
     }
 
@@ -177,22 +177,32 @@ final class AwakenedGoldIchor implements Listener {
             else held.put(entity.getUniqueId(), new Held(entry.projectile(), entry.owner(), true));
         }
     }
-    @EventHandler public void onEntitiesLoad(EntitiesLoadEvent event) {
-        for (Entity entity : event.getEntities()) {
-            UUID id = entity.getUniqueId();
-            if (recover(entity)) { held.remove(id); warned.remove(id); }
-            else if (entity instanceof Projectile projectile && held.containsKey(id)) {
-                Held previous = held.get(id);
-                held.put(id, new Held(projectile, previous.owner(), true));
-            }
+    /** Startup/load recovery failures consume the same bounded retry slots as active suspensions. */
+    private void recoverOrTrack(Entity entity) {
+        UUID id = entity.getUniqueId();
+        if (recover(entity)) {
+            held.remove(id);
+            warned.remove(id);
+            return;
         }
+        if (!(entity instanceof Projectile projectile)) return;
+        Held previous = held.get(id);
+        Held pending = new Held(projectile, previous == null ? null : previous.owner(), true);
+        if (!IchorRecoveryQueue.put(held, id, pending, MAX_TRACKED)) {
+            plugin.getLogger().warning("Ichor recovery queue full; projectile " + id
+                    + " requires another load or acquisition attempt.");
+        }
+    }
+
+    @EventHandler public void onEntitiesLoad(EntitiesLoadEvent event) {
+        for (Entity entity : event.getEntities()) recoverOrTrack(entity);
     }
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         UUID owner = event.getPlayer().getUniqueId();
         for (Iterator<Map.Entry<UUID, Held>> iterator = held.entrySet().iterator(); iterator.hasNext();) {
             Map.Entry<UUID, Held> tracked = iterator.next();
             Held entry = tracked.getValue();
-            if (!entry.owner().equals(owner)) continue;
+            if (!owner.equals(entry.owner())) continue;
             if (recover(entry.projectile())) { iterator.remove(); warned.remove(tracked.getKey()); }
             else tracked.setValue(new Held(entry.projectile(), entry.owner(), true));
         }
