@@ -50,13 +50,25 @@ final class GoldRitualInventory {
         int storageSize = items.length - 1;
         ItemStack oldOffhand = player.getInventory().getItemInOffHand();
         player.getInventory().setStorageContents(Arrays.copyOf(items, storageSize));
-        if (!java.util.Objects.equals(oldOffhand, items[storageSize]))
+        if (!sameSlot(oldOffhand, items[storageSize]))
             player.getInventory().setItemInOffHand(items[storageSize]);
         if (!matches(items, snapshot(player))) throw new IllegalStateException("Inventory result could not be confirmed");
         return result;
     }
-    static boolean matches(Object[] expected, Object[] actual) {
-        return expected != null && actual != null && Arrays.equals(expected, actual);
+    static boolean matches(ItemStack[] expected, ItemStack[] actual) {
+        if (expected == null || actual == null || expected.length != actual.length) return false;
+        for (int i = 0; i < expected.length; i++) {
+            if (!sameSlot(expected[i], actual[i])) return false;
+        }
+        return true;
+    }
+    private static boolean sameSlot(ItemStack first, ItemStack second) {
+        // Bukkit inventories may represent an empty slot as null or an AIR stack.
+        if (empty(first) && empty(second)) return true;
+        return java.util.Objects.equals(first, second);
+    }
+    private static boolean empty(ItemStack item) {
+        return item == null || item.getType().isAir();
     }
     private static void take(ItemStack[] items, int index) {
         ItemStack item = items[index];

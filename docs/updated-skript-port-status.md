@@ -511,8 +511,8 @@ features remain active unless explicitly changed below.
   belong to the triggering player, so use this path only with consenting players.
   Inputs are revalidated at the end, so normal logout, interruption, death, or
   removal of prerequisites cannot consume them early. Completion now checks the
-  resulting storage/offhand inventory and each consumed ground fragment; failed
-  or ambiguous writes stop the ritual and warn the player to inspect inventory
+  resulting storage/offhand inventory (treating null and AIR as empty) and each
+  consumed ground fragment; failed or ambiguous writes stop the ritual and warn the player to inspect inventory
   and nearby drops before retrying. There is no automatic rollback, retry or
   persistent claim for this multi-item commit: a partial result can still lose or
   duplicate items, and ground entities may become unavailable during verification.
