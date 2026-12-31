@@ -6,10 +6,11 @@ import static com.blissmp.features.gems.AwakeningArrivalRules.State.*;
 
 class AwakeningArrivalRulesTest {
     @Test void neverReplaceExistingOrManualArrivalWhenCreatingWorld() {
-        assertTrue(AwakeningArrivalRules.seedArrival(false, false));
-        assertFalse(AwakeningArrivalRules.seedArrival(true, false));
-        assertFalse(AwakeningArrivalRules.seedArrival(false, true));
-        assertFalse(AwakeningArrivalRules.seedArrival(true, true));
+        assertTrue(AwakeningArrivalRules.seedArrival(true, false, false));
+        assertFalse(AwakeningArrivalRules.seedArrival(false, false, false));
+        assertFalse(AwakeningArrivalRules.seedArrival(true, true, false));
+        assertFalse(AwakeningArrivalRules.seedArrival(true, false, true));
+        assertFalse(AwakeningArrivalRules.seedArrival(true, true, true));
     }
     @Test void buildOnlyUpdatesMissingOrSameWorldAutomaticArrival() {
         assertTrue(AwakeningArrivalRules.updateBuiltArrival(false, false, false));

@@ -35,6 +35,7 @@ final class AwakeningDimension {
                         .generateStructures(false).generatorSettings("{\"layers\":[],\"biome\":\"minecraft:the_void\"}");
                 World w = Bukkit.createWorld(creator);
                 if (w == null) { Text.send(p, "&cWorld creation failed; check the server log."); return true; }
+                String configured = Vars.getString("bcfg::awakening::shrineWorld");
                 if (fresh) {
                     w.setGameRule(GameRules.ADVANCE_TIME, false); w.setGameRule(GameRules.ADVANCE_WEATHER, false);
                     w.setGameRule(GameRules.SPAWN_MOBS, false); w.setGameRule(GameRules.KEEP_INVENTORY, true);
@@ -45,11 +46,11 @@ final class AwakeningDimension {
                     }
                     Location arrival = new Location(w, .5, 64, .5);
                     w.setSpawnLocation(arrival);
-                    if (AwakeningArrivalRules.seedArrival(Vars.isSet(ARRIVAL), Vars.getBool("aw::arrivalManual", false)))
+                    if (AwakeningArrivalRules.seedArrival(AwakeningArrivalRules.useBuiltWorld(configured, w.getName()),
+                            Vars.isSet(ARRIVAL), Vars.getBool("aw::arrivalManual", false)))
                         Vars.set(ARRIVAL, arrival);
-                    else Text.send(p, "&eAn existing arrival setting was retained; use /awakening status to inspect it.");
+                    else Text.send(p, "&eArrival was not changed; use /awakening status to inspect the configured world and arrival.");
                 }
-                String configured = Vars.getString("bcfg::awakening::shrineWorld");
                 if (configured == null || configured.isBlank()) Vars.set("bcfg::awakening::shrineWorld", w.getName());
                 else if (!AwakeningArrivalRules.useBuiltWorld(configured, w.getName()))
                     Text.send(p, "&eConfigured Awakening world remains " + configured + "; /awakening tp and ritual still use it.");
@@ -174,7 +175,7 @@ final class AwakeningDimension {
                         Location arrival = new Location(w, 1.531, 63, 38.398, 179.4f, 1.3f);
                         if (safe(arrival)) Vars.set(ARRIVAL, arrival);
                         else Text.send(p, "&eSource arrival is not safe; use /awakening set after choosing a safe landing.");
-                    } else Text.send(p, "&eExisting arrival setting retained; inspect /awakening status before teleporting.");
+                    } else Text.send(p, "&eArrival was not changed; inspect /awakening status before teleporting.");
                     if (matchesConfiguredWorld) {
                         if (configured == null || configured.isBlank()) Vars.set("bcfg::awakening::shrineWorld", w.getName());
                         AwakeningShrines.placeConfigured(p);

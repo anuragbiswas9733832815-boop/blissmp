@@ -19,7 +19,8 @@ not bundled in this repository; names are case-sensitive on many servers.
 
 1. Run `/awakening create` as an operator to load or create `bliss_awakening`.
    A new world gets a small temporary platform; its arrival is saved only if no
-   arrival value or manual setting exists. An existing world is not modified.
+   arrival value or manual setting exists and the configured world matches (or
+   is unset). An existing world is not modified.
    `/awakening status` shows the configured world and saved arrival's world.
 2. Put `awakening.schem` in `plugins/FastAsyncWorldEdit/schematics/` (or
    `plugins/WorldEdit/schematics/`) and run `/awakening build awakening.schem`.

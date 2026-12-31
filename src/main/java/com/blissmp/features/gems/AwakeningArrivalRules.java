@@ -4,8 +4,8 @@ package com.blissmp.features.gems;
 final class AwakeningArrivalRules {
     enum State { WORLD_UNLOADED, ARRIVAL_UNSET, ARRIVAL_WRONG_WORLD, ARRIVAL_UNSAFE, READY }
     private AwakeningArrivalRules() {}
-    static boolean seedArrival(boolean hasSavedValue, boolean manual) {
-        return !hasSavedValue && !manual;
+    static boolean seedArrival(boolean matchesConfiguredWorld, boolean hasSavedValue, boolean manual) {
+        return matchesConfiguredWorld && !hasSavedValue && !manual;
     }
     static boolean updateBuiltArrival(boolean hasSavedValue, boolean sameWorld, boolean manual) {
         return !manual && (!hasSavedValue || sameWorld);
