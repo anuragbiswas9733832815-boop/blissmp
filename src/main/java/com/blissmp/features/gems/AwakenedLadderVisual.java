@@ -81,8 +81,21 @@ final class AwakenedLadderVisual implements AutoCloseable {
 
     void follow(LivingEntity target) {
         Location location = flat(target.getLocation());
-        if (outer != null && outer.isValid()) outer.teleport(location);
-        if (inner != null && inner.isValid()) inner.teleport(location);
+        outer = followDisplay(outer, location);
+        inner = followDisplay(inner, location);
+    }
+
+    private static ItemDisplay followDisplay(ItemDisplay display, Location location) {
+        if (display == null || !display.isValid()) return null;
+        boolean accepted = display.teleport(location);
+        Location actual = display.getLocation();
+        boolean sameWorld = location.getWorld().equals(actual.getWorld());
+        double distance = sameWorld ? location.distanceSquared(actual) : Double.NaN;
+        if (!LadderGeometry.followConfirmed(accepted, sameWorld, distance)) {
+            display.remove();
+            return null;
+        }
+        return display;
     }
 
     void retract() {
@@ -91,7 +104,13 @@ final class AwakenedLadderVisual implements AutoCloseable {
     }
 
     @Override public void close() {
-        if (outer != null) { outer.remove(); outer = null; }
-        if (inner != null) { inner.remove(); inner = null; }
+        ItemDisplay oldOuter = outer, oldInner = inner;
+        outer = null; inner = null;
+        RuntimeException failure = null;
+        try { if (oldOuter != null) oldOuter.remove(); } catch (RuntimeException ex) { failure = ex; }
+        try { if (oldInner != null) oldInner.remove(); } catch (RuntimeException ex) {
+            if (failure == null) failure = ex; else failure.addSuppressed(ex);
+        }
+        if (failure != null) throw failure;
     }
 }

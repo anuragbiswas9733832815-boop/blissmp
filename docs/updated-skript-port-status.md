@@ -645,8 +645,13 @@ without resolving server-specific settings and prior branding changes.
   left-click starts a partial Prophet's Ladder, preferring that mark then an aimed
   or nearby target. It deals one heart and 100 armor durability damage per piece
   each second for three seconds, with a 120-second cooldown. It now uses the
-  source's public column and target-only interior display, plus simplified
-  particles. Logout/death/world change cancels and removes its displays. Snap's
+  source's public column and target-only interior display, plus a 120-particle
+  opening shockwave and simplified ongoing particles. Display, particle and sound
+  failures are isolated from subsequent damage pulses; cancelled or redirected
+  display teleports remove the affected display. Logout/death/world change
+  cancels and removes its displays. Armor durability is still applied before the
+  cancellable damage event, so protection-plugin interactions require particular
+  care and live testing. Snap's
   resource-pack fullscreen flash is also shown to the caster and affected players;
   Snap reports recognized gem types in the affected players' inventories. Requires
   live-server testing.
