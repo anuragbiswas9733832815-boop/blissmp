@@ -840,8 +840,9 @@ without resolving server-specific settings and prior branding changes.
   requests forced visibility and cannot prevent the configured damage bonus if
   rendering fails. Pending-return errors no longer block that player's passive
   refresh, and one player's passive error no longer stops the remaining players'
-  refreshes. Individual effects for a player can still be skipped after an error;
-  live combat and scheduler testing remain necessary. Its Fire/Flux bow procs now
+  refreshes. Individual potion, swimming and Flux-clearing steps are isolated
+  within each player's refresh; item or eligibility checks can still skip the
+  entire cycle. Live combat and scheduler testing remain necessary. Its Fire/Flux bow procs now
   ignore already-cancelled shots and require arrows rather than fireworks; a
   plugin that cancels an event later may still race these effects. The ordinary
   Speed fragment's swimming Dolphin's Grace can be configured with

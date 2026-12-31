@@ -14,6 +14,16 @@ class GoldPassiveCycleTest {
                 (stage, ex) -> fail(stage));
         assertEquals(List.of("pending return", "passives 1", "returns 2", "passives 2"), calls);
     }
+    @Test void individualPotionFailureDoesNotSkipOtherEffects() {
+        List<String> events = new ArrayList<>();
+        GoldPassiveCycle.runSteps(List.of(
+                new GoldPassiveCycle.Step("fire", () -> events.add("fire")),
+                new GoldPassiveCycle.Step("speed", () -> { throw new IllegalStateException(); }),
+                new GoldPassiveCycle.Step("dolphin", () -> events.add("dolphin")),
+                new GoldPassiveCycle.Step("flux", () -> events.add("flux"))),
+                (stage, ex) -> events.add("failed " + stage));
+        assertEquals(List.of("fire", "failed speed", "dolphin", "flux"), events);
+    }
     @Test void passiveFailureIsReportedWithoutEscapingCycle() {
         List<String> errors = new ArrayList<>();
         GoldPassiveCycle.run(() -> {}, () -> { throw new IllegalStateException(); }, (stage, ex) -> errors.add(stage));

@@ -1197,47 +1197,42 @@ public final class GoldGemFeature implements Feature {
                 h.add(part);
             }
         }
-        if (h.contains("fire")) {
-            player.addPotionEffect(new PotionEffect(
-                    PotionEffectType.FIRE_RESISTANCE, 80, 0,
-                    true, false, true));
-        }
+        List<GoldPassiveCycle.Step> steps = new ArrayList<>();
+        if (h.contains("fire")) steps.add(new GoldPassiveCycle.Step("fire", () -> goldBuff(player, PotionEffectType.FIRE_RESISTANCE, 0)));
         if (h.contains("speed")) {
-            player.addPotionEffect(new PotionEffect(
-                    PotionEffectType.SPEED, 80, 0,
-                    true, false, true));
-            if (isTrue(Vars.getTemp("-speed::dolphingrace"))
-                    && player.isSwimming()) {
-                ItemStack boots = player.getInventory().getBoots();
-                boolean barefoot = boots == null || boots.getType().isAir();
-                if (barefoot || !boots.containsEnchantment(Enchantment.DEPTH_STRIDER)) {
-                    String suffix = barefoot ? "1" : "2";
-                    String config = barefoot ? "dolphin-barefoot-seconds" : "dolphin-boots-seconds";
-                    BlissMP plugin = BlissMP.getInstance();
-                    int ticks = GoldFragmentCombatRules.dolphinTicks(
-                            Vars.get("bcfg::goldgem::dur-every02second-" + suffix),
-                            plugin == null ? null : plugin.getConfig().get("gold-gem.ordinary-fragments." + config));
-                    if (ticks > 0) player.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, ticks, 0));
-                }
-            }
+            steps.add(new GoldPassiveCycle.Step("speed", () -> goldBuff(player, PotionEffectType.SPEED, 0)));
+            steps.add(new GoldPassiveCycle.Step("dolphin", () -> tickDolphinPassive(player)));
         }
-        if (h.contains("strength")) {
-            player.addPotionEffect(new PotionEffect(
-                    PotionEffectType.STRENGTH, 80, 0,
-                    true, false, true));
-        }
+        if (h.contains("strength")) steps.add(new GoldPassiveCycle.Step("strength", () -> goldBuff(player, PotionEffectType.STRENGTH, 0)));
         if (h.contains("wealth")) {
-            player.addPotionEffect(new PotionEffect(
-                    PotionEffectType.LUCK, 80, 0,
-                    true, false, true));
-            player.addPotionEffect(new PotionEffect(
-                    PotionEffectType.HERO_OF_THE_VILLAGE, 80, 1,
-                    true, false, true));
+            steps.add(new GoldPassiveCycle.Step("luck", () -> goldBuff(player, PotionEffectType.LUCK, 0)));
+            steps.add(new GoldPassiveCycle.Step("hero", () -> goldBuff(player, PotionEffectType.HERO_OF_THE_VILLAGE, 1)));
         }
         if (h.contains("flux")) {
-            player.removePotionEffect(PotionEffectType.SLOWNESS);
-            player.removePotionEffect(PotionEffectType.HUNGER);
-            player.removePotionEffect(PotionEffectType.WEAKNESS);
+            steps.add(new GoldPassiveCycle.Step("slowness", () -> player.removePotionEffect(PotionEffectType.SLOWNESS)));
+            steps.add(new GoldPassiveCycle.Step("hunger", () -> player.removePotionEffect(PotionEffectType.HUNGER)));
+            steps.add(new GoldPassiveCycle.Step("weakness", () -> player.removePotionEffect(PotionEffectType.WEAKNESS)));
+        }
+        GoldPassiveCycle.runSteps(steps, (name, ex) -> BlissMP.getInstance().getLogger().warning(
+                "Gold " + name + " passive failed for " + player.getUniqueId() + ": " + ex.getMessage()));
+    }
+
+    private static void goldBuff(Player player, PotionEffectType type, int amplifier) {
+        player.addPotionEffect(new PotionEffect(type, 80, amplifier, true, false, true));
+    }
+
+    private static void tickDolphinPassive(Player player) {
+        if (!isTrue(Vars.getTemp("-speed::dolphingrace")) || !player.isSwimming()) return;
+        ItemStack boots = player.getInventory().getBoots();
+        boolean barefoot = boots == null || boots.getType().isAir();
+        if (barefoot || !boots.containsEnchantment(Enchantment.DEPTH_STRIDER)) {
+            String suffix = barefoot ? "1" : "2";
+            String config = barefoot ? "dolphin-barefoot-seconds" : "dolphin-boots-seconds";
+            BlissMP plugin = BlissMP.getInstance();
+            int ticks = GoldFragmentCombatRules.dolphinTicks(
+                    Vars.get("bcfg::goldgem::dur-every02second-" + suffix),
+                    plugin == null ? null : plugin.getConfig().get("gold-gem.ordinary-fragments." + config));
+            if (ticks > 0) player.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, ticks, 0));
         }
     }
 
