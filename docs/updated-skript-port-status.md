@@ -803,7 +803,8 @@ without resolving server-specific settings and prior branding changes.
   Selected fragments use existing gem handlers where implemented; full ability
   parity is not guaranteed. Set 2 right-click marks a living
   target for six seconds with a 45-second cooldown, the source's moving particle
-  arcs and rings, and periodic beacon sound. Mark visuals are capped at 32;
+  arcs and rings, and periodic beacon sound. Mark particles request forced
+  visibility and skip positions in unloaded chunks. Mark visuals are capped at 32;
   hitting that cap or a visual failure no longer prevents or removes the mark,
   and failed visual tasks release their slot. When the cap prevents a visual,
   the caster is told the mark is still active. Live scheduler and targeting
@@ -813,8 +814,10 @@ without resolving server-specific settings and prior branding changes.
   each second for three seconds, with a 120-second cooldown. It now uses the
   source's public column and target-only interior display, a 120-particle opening
   shockwave, and four dust points every two ticks on the source's 1.8-block-radius
-  column (0–6 blocks high). Points in unloaded chunks are skipped; particle
-  randomness and visual presentation still need live testing. Display, particle
+  column (0–6 blocks high). Opening and column dust request forced visibility
+  and skip positions in unloaded chunks. Opening sounds and particles are
+  isolated from one another; randomness and presentation still need live
+  testing. Display, particle
   and sound failures are isolated from subsequent damage pulses; cancelled or redirected
   display teleports remove the affected display. Logout/death/world change
   cancels and removes its displays. Additional armor wear is applied only after

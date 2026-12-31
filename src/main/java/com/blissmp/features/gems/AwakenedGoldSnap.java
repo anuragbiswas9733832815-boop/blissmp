@@ -381,8 +381,9 @@ final class AwakenedGoldSnap implements Listener {
 
     private static void beastDust(Location center, BeastMarkGeometry.Point point,
                                   Particle.DustOptions color, double spread) {
-        center.getWorld().spawnParticle(Particle.DUST, center.clone().add(point.x(), point.y(), point.z()),
-                1, spread, spread, spread, 0, color);
+        Location at = center.clone().add(point.x(), point.y(), point.z());
+        if (!at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) return;
+        at.getWorld().spawnParticle(Particle.DUST, at, 1, spread, spread, spread, 0, color, true);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -419,14 +420,19 @@ final class AwakenedGoldSnap implements Listener {
             at.getWorld().playSound(at, "block.beacon.activate", 1.5f, .8f);
             at.getWorld().playSound(at, "entity.lightning_bolt.thunder", 1f, 1.4f);
             at.getWorld().playSound(at, "entity.generic.explode", 1f, 1.2f);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Prophet's Ladder opening sound failed: " + ex.getMessage());
+        }
+        try {
             Particle.DustOptions gold = new Particle.DustOptions(Color.fromRGB(250, 200, 40), 1.3f);
             for (int spoke = 1; spoke <= 24; spoke++) for (int ring = 1; ring <= 5; ring++) {
                 LadderGeometry.Point point = LadderGeometry.opening(spoke, ring);
-                at.getWorld().spawnParticle(Particle.DUST, at.clone().add(point.x(), point.y(), point.z()),
-                        1, 0, 0, 0, 0, gold);
+                Location sample = at.clone().add(point.x(), point.y(), point.z());
+                if (!sample.getWorld().isChunkLoaded(sample.getBlockX() >> 4, sample.getBlockZ() >> 4)) continue;
+                sample.getWorld().spawnParticle(Particle.DUST, sample, 1, 0, 0, 0, 0, gold, true);
             }
         } catch (RuntimeException ex) {
-            plugin.getLogger().warning("Prophet's Ladder opening effect failed: " + ex.getMessage());
+            plugin.getLogger().warning("Prophet's Ladder opening particles failed: " + ex.getMessage());
         }
         try { ladderVisuals.put(id, AwakenedLadderVisual.spawn(plugin, target)); }
         catch (RuntimeException ex) { plugin.getLogger().warning("Prophet's Ladder display failed: " + ex.getMessage()); }
@@ -472,7 +478,7 @@ final class AwakenedGoldSnap implements Listener {
                             Location point = center.clone().add(offset.x(), offset.y(), offset.z());
                             if (!point.getWorld().isChunkLoaded(point.getBlockX() >> 4, point.getBlockZ() >> 4)) continue;
                             var dust = new Particle.DustOptions(Color.fromRGB(255, 236, 170), (float) random.nextDouble(.7, 1.2));
-                            point.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust);
+                            point.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, dust, true);
                         }
                     } catch (RuntimeException ex) {
                         particlesActive = false;

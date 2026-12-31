@@ -12,6 +12,12 @@ class LadderGeometryTest {
                 assertEquals(.15, p.y(), 1e-9);
             }
         }
+        var first = LadderGeometry.opening(1, 1);
+        assertEquals(1.2 * Math.cos(Math.toRadians(23)), first.x(), 1e-9);
+        assertEquals(1.2 * Math.sin(Math.toRadians(23)), first.z(), 1e-9);
+        var last = LadderGeometry.opening(24, 5);
+        assertEquals(6 * Math.cos(Math.toRadians(400)), last.x(), 1e-9);
+        assertEquals(6 * Math.sin(Math.toRadians(400)), last.z(), 1e-9);
         assertThrows(IllegalArgumentException.class, () -> LadderGeometry.opening(0, 1));
         assertThrows(IllegalArgumentException.class, () -> LadderGeometry.opening(1, 6));
     }
