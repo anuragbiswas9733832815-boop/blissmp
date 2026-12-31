@@ -119,7 +119,7 @@ final class GoldRitualItems {
         return item;
     }
 
-    static ItemStack core() { return core(720); }
+    static ItemStack core() { return core(GoldRitualModels.CORE); }
 
     static ItemStack core(int model) {
         ItemStack item = new ItemStack(Material.PRISMARINE_SHARD);

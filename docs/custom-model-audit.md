@@ -41,6 +41,11 @@ items are not automatically reclassified or modified.
   stage is **4255**. Harvest shards use flint **1–48** in eight groups of six.
 * Gold ritual frame displays use prismarine shard **700–707**; Wire Fragments
   use amethyst shard **708–714**; the receptacle uses prismarine crystals **10**.
+  Fragment Core items and wheel ghost use prismarine shard **720** and **721**,
+  respectively. The crown, falling sparks and shared wheel-preview display
+  helper use the source's `NamedTextColor.GOLD` (`#FFAA00`) as a glow override,
+  rather than the source scoreboard team; viewer/scoreboard behavior can differ.
+  The wheel core and fragment display bounds are 0.7 and 0.45 blocks.
   The crown's falling-spark displays use paper **1–8**, in four-tick age
   stages matching the source; these are bounded and sampled every two ticks.
   Pure tests cover these generated ranges and reject invalid stages/IDs. Model-

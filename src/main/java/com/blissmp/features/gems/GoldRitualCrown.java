@@ -135,7 +135,7 @@ final class GoldRitualCrown implements Listener {
                     entity.setDisplayHeight(.35f);
                     entity.setInvulnerable(true);
                     entity.setGlowing(true);
-                    entity.setGlowColorOverride(Color.fromRGB(246, 197, 0));
+                    entity.setGlowColorOverride(Color.fromRGB(GoldRitualModels.GOLD_GLOW_RGB));
                     entity.setTeleportDuration(1);
                 });
                 displays.add(display);

@@ -4,6 +4,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GoldRitualModelsTest {
+    @Test void coreModelsGlowAndWheelBoundsMatchSource() {
+        assertEquals(720, GoldRitualModels.CORE);
+        assertEquals(721, GoldRitualModels.WHEEL_CORE);
+        assertEquals(0xffaa00, GoldRitualModels.GOLD_GLOW_RGB);
+        assertEquals(.7f, GoldRitualModels.WHEEL_CORE_BOUNDS);
+        assertEquals(.45f, GoldRitualModels.WHEEL_FRAGMENT_BOUNDS);
+    }
     @Test void crownSparkModelsFollowSourceStages() {
         for (int age = 0; age < 32; age++) assertEquals(1 + age / 4, GoldRitualModels.crownSpark(age));
         assertThrows(IllegalArgumentException.class, () -> GoldRitualModels.crownSpark(-1));

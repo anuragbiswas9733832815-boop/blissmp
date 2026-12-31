@@ -136,7 +136,7 @@ final class GoldRitualWheelPreview implements Listener {
         if (plan.plan() == null) { Text.send(player, "&c" + plan.error()); return false; }
         try {
             Location hand = player.getEyeLocation().add(player.getLocation().getDirection().multiply(.4)).add(0, -.2, 0);
-            existing.flying = spawn(hand, GoldRitualItems.core(), .55f);
+            existing.flying = spawn(hand, GoldRitualItems.core(), .55f, 0f);
             existing.hand = hand;
             existing.lodgeAt = tick;
             Text.send(player, existing.dropped == null
@@ -162,8 +162,8 @@ final class GoldRitualWheelPreview implements Listener {
         Location center = player.getLocation().getBlock().getLocation().add(.5, 1.8, .5);
         List<ItemDisplay> displays = new ArrayList<>();
         try {
-            displays.add(spawn(center, GoldRitualItems.core(721), .65f));
-            for (int i = 1; i <= 7; i++) displays.add(spawn(center, GoldRitualItems.fragment(i), .42f));
+            displays.add(spawn(center, GoldRitualItems.core(GoldRitualModels.WHEEL_CORE), .65f, GoldRitualModels.WHEEL_CORE_BOUNDS));
+            for (int i = 1; i <= 7; i++) displays.add(spawn(center, GoldRitualItems.fragment(i), .42f, GoldRitualModels.WHEEL_FRAGMENT_BOUNDS));
             wheels.put(player.getUniqueId(), new Wheel(center, displays, tick, null, null));
             Text.send(player, "&eGold ritual ready: right-click again nearby to lodge the core and begin.");
             return true;
@@ -203,8 +203,8 @@ final class GoldRitualWheelPreview implements Listener {
         List<ItemDisplay> displays = new ArrayList<>();
         try {
             Location wheelCenter = center.clone().add(0, 1.8, 0);
-            displays.add(spawn(wheelCenter, GoldRitualItems.core(721), .65f));
-            for (int i = 1; i <= 7; i++) displays.add(spawn(wheelCenter, GoldRitualItems.fragment(i), .42f));
+            displays.add(spawn(wheelCenter, GoldRitualItems.core(GoldRitualModels.WHEEL_CORE), .65f, GoldRitualModels.WHEEL_CORE_BOUNDS));
+            for (int i = 1; i <= 7; i++) displays.add(spawn(wheelCenter, GoldRitualItems.fragment(i), .42f, GoldRitualModels.WHEEL_FRAGMENT_BOUNDS));
             wheels.put(player.getUniqueId(), new Wheel(wheelCenter, displays, tick, dropped, release));
             Text.send(player, "&eDropped fragments assembled. Keep them on the ground and right-click the core nearby to begin.");
             return true;
@@ -216,14 +216,19 @@ final class GoldRitualWheelPreview implements Listener {
         }
     }
     private ItemDisplay spawn(Location location, ItemStack item, float scale) {
+        return spawn(location, item, scale, 0f);
+    }
+    private ItemDisplay spawn(Location location, ItemStack item, float scale, float bounds) {
         return location.getWorld().spawn(location, ItemDisplay.class, display -> {
             display.setPersistent(false);
             display.addScoreboardTag("bliss_gold_ritual_wheel_preview");
             display.setItemStack(item);
             display.setBillboard(Display.Billboard.VERTICAL);
+            display.setDisplayWidth(bounds);
+            display.setDisplayHeight(bounds);
             display.setInvulnerable(true);
             display.setGlowing(true);
-            display.setGlowColorOverride(Color.fromRGB(246, 197, 0));
+            display.setGlowColorOverride(Color.fromRGB(GoldRitualModels.GOLD_GLOW_RGB));
             display.setTeleportDuration(1);
             display.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(scale), new Quaternionf()));
         });

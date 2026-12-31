@@ -52,7 +52,7 @@ final class GoldCrownSparkDisplays {
                     entity.setBillboard(Display.Billboard.CENTER);
                     entity.setBrightness(new Display.Brightness(15, 15));
                     entity.setGlowing(true);
-                    entity.setGlowColorOverride(Color.fromRGB(246, 197, 0));
+                    entity.setGlowColorOverride(Color.fromRGB(GoldRitualModels.GOLD_GLOW_RGB));
                     entity.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
                             new Vector3f(.266f), new Quaternionf()));
                 });

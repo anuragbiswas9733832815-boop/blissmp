@@ -549,8 +549,10 @@ features remain active unless explicitly changed below.
   seven orbiting displays; it is capped at 16 concurrent players and cleans up
   when prerequisites are lost or a dropped-fragment assembly or wheel is active,
   even if the player has duplicate fragments. The crown can return after an
-  interrupted assembly when the inputs are still carried. Live overlap testing
-  is outstanding. Falling sparks now use the source's eight animated paper
+  interrupted assembly when the inputs are still carried. Crown and shared
+  wheel-preview displays use a `#FFAA00` glow override matching the source's
+  gold team color; unlike the source, they do not join its scoreboard team.
+  Wheel core/fragment bounds match the source. Live overlap testing is outstanding. Falling sparks now use the source's eight animated paper
   models, brightness, glow and billboard, with at most six nonpersistent spark
   displays per crown. They retain the eight-tick spawn cadence, falling speed,
   lifetime and movement checks, sampled every two ticks rather than every tick.
