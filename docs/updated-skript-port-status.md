@@ -716,7 +716,9 @@ without resolving server-specific settings and prior branding changes.
   per-viewer shader display are shared by combat and the operator `/blackflash
   [player|entity-uuid]` visual preview. The effect caps concurrent animations and
   viewers, cleans up displays on interruption, and needs the `astral:fx/vfx_flash`
-  resource-pack model. The star now has randomized source-colored edges and
+  resource-pack model. Its thirteen shader frames now advance once per tick,
+  including the initial frame shown when the display spawns. The star now has
+  randomized source-colored edges and
   interior sparks, plus the source's rising and side dust trails; sampled dust
   skips unloaded chunks. Direction is resampled after the three-tick pause and
   the later sounds use the original impact location; if the source leaves that

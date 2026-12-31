@@ -168,10 +168,11 @@ final class AwakenedBlackFlash {
                 }
                 BlackFlashViewers.update(effect.viewers, viewer -> {
                     Player player = Bukkit.getPlayer(viewer.player);
-                    if (effect.age > 13 || player == null || !player.isOnline()
+                    int frame = BlackFlashViewers.frameIndex(effect.age, frames.size());
+                    if (frame < 0 || player == null || !player.isOnline()
                             || !player.getWorld().equals(effect.world) || !viewer.display.isValid()) return false;
                     if (!viewer.display.teleport(player.getEyeLocation())) return false;
-                    viewer.display.setItemStack(frames.get(effect.age - 1));
+                    viewer.display.setItemStack(frames.get(frame));
                     return true;
                 }, viewer -> viewer.display.remove(), (viewer, ex) -> plugin.getLogger().warning(
                         "Black Flash viewer failed for " + viewer.player + ": " + ex));

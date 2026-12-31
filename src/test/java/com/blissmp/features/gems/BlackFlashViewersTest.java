@@ -6,6 +6,12 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BlackFlashViewersTest {
+    @Test void shaderDisplaysEachOfThirteenFramesForOneTick() {
+        for (int age = 0; age < 13; age++) assertEquals(age, BlackFlashViewers.frameIndex(age, 13));
+        assertEquals(-1, BlackFlashViewers.frameIndex(-1, 13));
+        assertEquals(-1, BlackFlashViewers.frameIndex(13, 13));
+        assertEquals(-1, BlackFlashViewers.frameIndex(0, 0));
+    }
     @Test void failuresAndExpiryDoNotPreventOtherViewersUpdating() {
         var viewers = new ArrayList<>(List.of(1, 2, 3, 4));
         var updated = new ArrayList<Integer>();

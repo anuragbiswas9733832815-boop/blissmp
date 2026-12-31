@@ -9,6 +9,11 @@ import java.util.function.Predicate;
 /** Retire only the viewer whose display expired or failed. */
 final class BlackFlashViewers {
     private BlackFlashViewers() { }
+
+    /** Frame zero is displayed when spawned; each following frame lasts one tick. */
+    static int frameIndex(int age, int frameCount) {
+        return age >= 0 && age < frameCount ? age : -1;
+    }
     static <T> void update(List<T> viewers, Predicate<T> keep, Consumer<T> cleanup,
                            BiConsumer<T, RuntimeException> report) {
         for (Iterator<T> it = viewers.iterator(); it.hasNext();) {
