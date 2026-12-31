@@ -20,6 +20,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -56,6 +57,7 @@ final class AwakenedGoldSnap implements Listener {
     private final Map<UUID, Long> ladderCooldowns = new HashMap<>();
     private final Map<UUID, BukkitTask> ladderCasts = new HashMap<>();
     private final Map<UUID, AwakenedLadderVisual> ladderVisuals = new HashMap<>();
+    private final Map<UUID, LadderDamageGate<EntityDamageEvent>> ladderDamage = new HashMap<>();
     private record Mark(UUID target, long expires) { }
     private final Map<UUID, Mark> marks = new HashMap<>();
     private final Map<UUID, BukkitTask> markVisuals = new HashMap<>();
@@ -133,6 +135,7 @@ final class AwakenedGoldSnap implements Listener {
         for (BukkitTask task : ladderCasts.values()) task.cancel();
         ladderCasts.clear();
         for (UUID id : Set.copyOf(ladderVisuals.keySet())) clearLadderVisual(id);
+        ladderDamage.clear();
         for (BukkitTask task : markVisuals.values()) task.cancel();
         markVisuals.clear();
         marks.clear();
@@ -438,10 +441,7 @@ final class AwakenedGoldSnap implements Listener {
                     }
                 }
                 if (AwakenedGoldRules.ladderPulse(tick)) {
-                    for (EquipmentSlot slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
-                        target.damageItemStack(slot, 100);
-                    }
-                    target.damage(2); // One Skript heart; source specifies no attacker.
+                    ladderDamagePulse(target);
                     try {
                         center.getWorld().playSound(center, "entity.item.break", 1f, .9f);
                         center.getWorld().playSound(center, "block.bell.use", 1f, .7f);
@@ -464,6 +464,38 @@ final class AwakenedGoldSnap implements Listener {
         catch (RuntimeException ex) {
             clearLadderVisual(id);
             plugin.getLogger().warning("Prophet's Ladder could not start: " + ex.getMessage());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void observeLadderDamage(EntityDamageEvent event) {
+        LadderDamageGate<EntityDamageEvent> gate = ladderDamage.get(event.getEntity().getUniqueId());
+        if (gate != null) gate.observe(event);
+    }
+
+    private void ladderDamagePulse(LivingEntity target) {
+        UUID id = target.getUniqueId();
+        // A nested pulse may still deal normal damage, but never claims armor wear.
+        if (ladderDamage.containsKey(id)) { target.damage(2); return; }
+        List<EquipmentSlot> slots = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
+        var equipment = target.getEquipment();
+        Map<EquipmentSlot, ItemStack> before = new java.util.EnumMap<>(EquipmentSlot.class);
+        if (equipment != null) for (EquipmentSlot slot : slots) {
+            ItemStack item = equipment.getItem(slot);
+            if (item != null && !item.getType().isAir()) before.put(slot, item.clone());
+        }
+        LadderDamageGate<EntityDamageEvent> gate = new LadderDamageGate<>();
+        ladderDamage.put(id, gate);
+        try { target.damage(2); } // One Skript heart; source specifies no attacker.
+        finally { ladderDamage.remove(id, gate); }
+        EntityDamageEvent event = gate.single();
+        if (event == null || !gate.allows(target.getLastDamageCause(), event.isCancelled(), event.getFinalDamage(),
+                target.isValid() && !target.isDead())) return;
+        equipment = target.getEquipment();
+        if (equipment == null) return;
+        for (EquipmentSlot slot : slots) {
+            ItemStack snapshot = before.get(slot);
+            if (LadderDamageGate.unchanged(snapshot, equipment.getItem(slot))) target.damageItemStack(slot, 100);
         }
     }
 

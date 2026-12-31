@@ -649,9 +649,13 @@ without resolving server-specific settings and prior branding changes.
   opening shockwave and simplified ongoing particles. Display, particle and sound
   failures are isolated from subsequent damage pulses; cancelled or redirected
   display teleports remove the affected display. Logout/death/world change
-  cancels and removes its displays. Armor durability is still applied before the
-  cancellable damage event, so protection-plugin interactions require particular
-  care and live testing. Snap's
+  cancels and removes its displays. Additional armor wear is applied only after
+  a single observed, uncancelled positive-damage event is confirmed as the
+  target's last damage event, the target survives, and each armor piece still
+  exactly matches its pre-hit snapshot. Reentrant, cancelled, lethal, unobserved
+  or changed-armor cases skip extra wear, so armor may wear less than in the
+  source (including if normal damage changes its durability). This conservative
+  protection behavior requires live Paper and protection-plugin testing. Snap's
   resource-pack fullscreen flash is also shown to the caster and affected players;
   Snap reports recognized gem types in the affected players' inventories. Requires
   live-server testing.
