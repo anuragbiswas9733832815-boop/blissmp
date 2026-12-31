@@ -18,6 +18,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.GenericGameEvent;
@@ -94,16 +95,12 @@ final class AwakenedGoldCombat implements Listener {
         UUID attackerId = attacker.getUniqueId();
         if (target instanceof LivingEntity && AwakenedGoldRules.blackFlashTriggers(AwakenedGoldPassive.carries(attacker),
                 blackFlashCooldowns.containsKey(attackerId), ThreadLocalRandom.current().nextInt(100))) {
-            event.setDamage(event.getDamage() + 6); // Skript adds three hearts.
-            BukkitTask cooldown = Bukkit.getScheduler().runTaskLater(plugin, () -> blackFlashCooldowns.remove(attackerId), 200L);
-            blackFlashCooldowns.put(attackerId, cooldown);
-            Text.send(attacker, "&f<##FFC23A>🔮 &0&lʙʟᴀᴄᴋ ꜰʟᴀꜱʜ");
-            try { blackFlash.play(attacker, target); }
-            catch (RuntimeException ex) {
-                plugin.getLogger().warning("Black Flash visual failed during combat: " + ex);
-            }
+            blackFlash(event, attacker, target);
         }
-        if (has(attacker, "fire") && ThreadLocalRandom.current().nextInt(100) < 15) target.setFireTicks(80);
+        if (has(attacker, "fire") && ThreadLocalRandom.current().nextInt(100) < 15) {
+            try { target.setFireTicks(80); }
+            catch (RuntimeException ex) { plugin.getLogger().warning("Awakened Fire ignition failed: " + ex); }
+        }
         if (has(attacker, "life") && undead(target)) {
             double bonus = setting("life-undead-bonus", .5);
             double damage = GoldFragmentCombatRules.lifeDamage(event.getDamage(), bonus);
@@ -122,6 +119,29 @@ final class AwakenedGoldCombat implements Listener {
         }
     }
 
+    private void blackFlash(EntityDamageByEntityEvent event, Player attacker, Entity target) {
+        double damage = AwakenedGoldRules.blackFlashDamage(event.getDamage());
+        if (!Double.isFinite(damage)) return;
+        UUID id = attacker.getUniqueId();
+        try {
+            BukkitTask cooldown = Bukkit.getScheduler().runTaskLater(plugin, () -> blackFlashCooldowns.remove(id), 200L);
+            blackFlashCooldowns.put(id, cooldown);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Black Flash cooldown could not start; bonus skipped: " + ex);
+            return;
+        }
+        try { event.setDamage(damage); }
+        catch (RuntimeException ex) {
+            // A setter may fail after mutation; retain the cooldown conservatively.
+            plugin.getLogger().warning("Black Flash damage could not be confirmed; cooldown retained: " + ex);
+            return;
+        }
+        try { Text.send(attacker, "&f<##FFC23A>🔮 &0&lʙʟᴀᴄᴋ ꜰʟᴀꜱʜ"); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Black Flash notification failed: " + ex); }
+        try { blackFlash.play(attacker, target); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Black Flash visual failed during combat: " + ex); }
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void arrow(EntityShootBowEvent event) {
         if (event.getEntity() instanceof Player player && event.getProjectile() instanceof AbstractArrow
@@ -134,6 +154,12 @@ final class AwakenedGoldCombat implements Listener {
     public void trample(PlayerInteractEvent event) {
         if (event.getAction() == Action.PHYSICAL && event.getClickedBlock() != null
                 && event.getClickedBlock().getType() == Material.FARMLAND && has(event.getPlayer(), "puff")) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void trampleEntity(EntityInteractEvent event) {
+        if (event.getEntity() instanceof Player player && event.getBlock().getType() == Material.FARMLAND
+                && has(player, "puff")) event.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)

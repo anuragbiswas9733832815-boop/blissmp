@@ -102,6 +102,12 @@ final class AwakenedGoldRules {
         return !personalCrafting && (current || cursor || hotbarOrOffhand);
     }
 
+    static double blackFlashDamage(double damage) {
+        if (!Double.isFinite(damage) || damage < 0) return Double.NaN;
+        double result = damage + 6; // Three Skript hearts.
+        return Double.isFinite(result) ? result : Double.NaN;
+    }
+
     static boolean blackFlashTriggers(boolean carries, boolean coolingDown, int roll) {
         return carries && !coolingDown && roll >= 0 && roll < 10;
     }

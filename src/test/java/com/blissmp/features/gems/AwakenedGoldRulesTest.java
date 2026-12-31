@@ -5,6 +5,13 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AwakenedGoldRulesTest {
+    @Test void blackFlashDamageRequiresFiniteNonnegativeInput() {
+        assertEquals(6, AwakenedGoldRules.blackFlashDamage(0));
+        assertEquals(10, AwakenedGoldRules.blackFlashDamage(4));
+        assertTrue(Double.isNaN(AwakenedGoldRules.blackFlashDamage(-1)));
+        assertTrue(Double.isNaN(AwakenedGoldRules.blackFlashDamage(Double.NaN)));
+        assertTrue(Double.isNaN(AwakenedGoldRules.blackFlashDamage(Double.POSITIVE_INFINITY)));
+    }
     @Test void fragmentSettingsAndDamageRejectInvalidOrOverflowingValues() {
         assertEquals(.5, AwakenedGoldRules.combatSetting(null, .5));
         assertEquals(2, AwakenedGoldRules.combatSetting(2, .5));

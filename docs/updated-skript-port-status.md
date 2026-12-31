@@ -579,6 +579,9 @@ without resolving server-specific settings and prior branding changes.
   when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,
   flux charged-creeper protection and conduction, and Astra's 10% phase.
+  Awakened Puff covers both player physical-interaction and entity-interaction
+  farmland events without cancelling unrelated blocks; its event ordering still
+  needs live Paper and protection-plugin testing.
   Awakened Fire and Flux melee fragments also apply to non-living entities, as
   in the source; Black Flash still requires a living victim. Awakened Life and
   Flux numeric settings retain source defaults (0.5 undead bonus, 0.5 Flux step,
@@ -595,7 +598,10 @@ without resolving server-specific settings and prior branding changes.
   same-plugin visibility effects may still overlap; Paper visibility, reconnect
   and disable behavior need live testing. Other awakened combat effects
   still need porting. Black Flash adds three hearts of damage on a 10% melee
-  proc with a 10-second tick cooldown. A bounded star/particle animation and
+  proc with a 10-second tick cooldown. The cooldown must be scheduled before
+  the damage bonus; failed scheduling skips the bonus, and an ambiguous damage
+  setter retains the cooldown. Notification and ignition failures do not stop
+  later fragment effects. A bounded star/particle animation and
   per-viewer shader display are shared by combat and the operator `/blackflash
   [player|entity-uuid]` visual preview. The effect caps concurrent animations and
   viewers, cleans up displays on interruption, and needs the `astral:fx/vfx_flash`
