@@ -29,11 +29,25 @@ final class GoldRitualDroppedInputs {
         return entries.size() == 7 && mask == 127;
     }
     void consume() {
+        if (!valid()) throw new IllegalStateException("Dropped fragments changed before consumption");
         for (Entry entry : entries) {
             Item item = entry.entity();
+            if (!item.isValid() || item.isDead() || !world.equals(item.getWorld()))
+                throw new IllegalStateException("Dropped fragment became unavailable");
             ItemStack stack = item.getItemStack();
-            if (stack.getAmount() <= 1) item.remove();
-            else { ItemStack copy = stack.clone(); copy.setAmount(stack.getAmount() - 1); item.setItemStack(copy); }
+            if (stack.getAmount() < 1 || !stack.isSimilar(entry.original()))
+                throw new IllegalStateException("Dropped fragment changed during consumption");
+            if (stack.getAmount() == 1) {
+                item.remove();
+                if (!removed(item.isValid(), item.isDead())) throw new IllegalStateException("Fragment removal unconfirmed");
+            } else {
+                ItemStack copy = stack.clone();
+                copy.setAmount(stack.getAmount() - 1);
+                item.setItemStack(copy);
+                if (!item.isValid() || item.isDead() || !copy.equals(item.getItemStack()))
+                    throw new IllegalStateException("Fragment decrement unconfirmed");
+            }
         }
     }
+    static boolean removed(boolean valid, boolean dead) { return !valid || dead; }
 }

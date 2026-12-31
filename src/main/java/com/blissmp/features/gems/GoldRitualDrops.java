@@ -85,9 +85,19 @@ final class GoldRitualDrops implements Listener {
         windupInputs.put(playerId, inputs);
         Location center = location.getBlock().getLocation().add(.5, .2, .5);
         Text.send(player, "&6Seven dropped fragments detected. Leave them on the ground and hold a Fragment Core.");
-        BukkitTask task = new BukkitRunnable() {
+        BukkitRunnable windup = new BukkitRunnable() {
             int age;
+            boolean visuals = true;
             @Override public void run() {
+                try { advance(); }
+                catch (RuntimeException ex) {
+                    finish();
+                    if (!wheel.active(playerId)) release(inputs);
+                    plugin.getLogger().warning("Gold fragment assembly stopped: " + ex);
+                    if (player.isOnline()) Text.send(player, "&cFragment assembly stopped; no items were consumed.");
+                }
+            }
+            private void advance() {
                 if (!player.isOnline() || player.isDead() || !player.getWorld().equals(center.getWorld())
                         || player.getLocation().distanceSquared(center) > 32 * 32 || !inputs.valid()) {
                     finish(); release(inputs);
@@ -95,13 +105,18 @@ final class GoldRitualDrops implements Listener {
                     return;
                 }
                 age += 2;
-                if (age % 8 == 0) {
-                    double angle = age * .08;
-                    for (int i = 0; i < 7; i++) {
-                        double a = angle + i * Math.PI * 2 / 7;
-                        Location point = center.clone().add(Math.cos(a) * 1.1, .7 + .3 * Math.sin(angle), Math.sin(a) * 1.1);
-                        center.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0,
-                                new Particle.DustOptions(Color.fromRGB(246, 197, 0), 1f));
+                if (visuals && age % 8 == 0) {
+                    try {
+                        double angle = age * .08;
+                        for (int i = 0; i < 7; i++) {
+                            double a = angle + i * Math.PI * 2 / 7;
+                            Location point = center.clone().add(Math.cos(a) * 1.1, .7 + .3 * Math.sin(angle), Math.sin(a) * 1.1);
+                            center.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0,
+                                    new Particle.DustOptions(Color.fromRGB(246, 197, 0), 1f));
+                        }
+                    } catch (RuntimeException ex) {
+                        visuals = false;
+                        plugin.getLogger().warning("Gold fragment assembly visuals stopped: " + ex);
                     }
                 }
                 if (age >= 216) {
@@ -113,8 +128,14 @@ final class GoldRitualDrops implements Listener {
                 }
             }
             private void finish() { windups.remove(playerId); windupInputs.remove(playerId); cancel(); }
-        }.runTaskTimer(plugin, 1L, 2L);
-        windups.put(playerId, task);
+        };
+        try { windups.put(playerId, windup.runTaskTimer(plugin, 1L, 2L)); }
+        catch (RuntimeException ex) {
+            windupInputs.remove(playerId);
+            release(inputs);
+            plugin.getLogger().warning("Gold fragment assembly could not start: " + ex);
+            return false;
+        }
         return true;
     }
     String state(UUID id) {

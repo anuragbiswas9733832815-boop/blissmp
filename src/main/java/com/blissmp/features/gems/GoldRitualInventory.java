@@ -48,9 +48,15 @@ final class GoldRitualInventory {
         take(items, p.gem());
         items[p.output()] = reward;
         int storageSize = items.length - 1;
+        ItemStack oldOffhand = player.getInventory().getItemInOffHand();
         player.getInventory().setStorageContents(Arrays.copyOf(items, storageSize));
-        player.getInventory().setItemInOffHand(items[storageSize]);
+        if (!java.util.Objects.equals(oldOffhand, items[storageSize]))
+            player.getInventory().setItemInOffHand(items[storageSize]);
+        if (!matches(items, snapshot(player))) throw new IllegalStateException("Inventory result could not be confirmed");
         return result;
+    }
+    static boolean matches(Object[] expected, Object[] actual) {
+        return expected != null && actual != null && Arrays.equals(expected, actual);
     }
     private static void take(ItemStack[] items, int index) {
         ItemStack item = items[index];

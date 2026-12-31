@@ -510,7 +510,14 @@ features remain active unless explicitly changed below.
   removal can interrupt the ritual. As in the Skript, nearby fragments need not
   belong to the triggering player, so use this path only with consenting players.
   Inputs are revalidated at the end, so normal logout, interruption, death, or
-  removal of prerequisites cannot consume them early.
+  removal of prerequisites cannot consume them early. Completion now checks the
+  resulting storage/offhand inventory and each consumed ground fragment; failed
+  or ambiguous writes stop the ritual and warn the player to inspect inventory
+  and nearby drops before retrying. There is no automatic rollback, retry or
+  persistent claim for this multi-item commit: a partial result can still lose or
+  duplicate items, and ground entities may become unavailable during verification.
+  Assembly particle failures are isolated from the windup; scheduler and display
+  cleanup attempt reservation release independently and log failures.
   Main-hand core, a reward slot, and at most one unstacked ordinary Gold are
   required; Awakened Gold blocks this path. This differs from the source's staged
   consumption and its Flux fallback. Inventory and world-entity updates are
