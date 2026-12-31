@@ -62,6 +62,10 @@ final class AwakenedGoldRules {
 
     static boolean ladderPulse(int tick) { return tick >= 20 && tick <= 60 && tick % 20 == 0; }
 
+    static boolean markVisualAllowed(int activeVisuals) {
+        return activeVisuals >= 0 && activeVisuals < 32;
+    }
+
     static boolean validMark(boolean alive, boolean sameWorld, long now, long expiry) {
         return alive && sameWorld && now < expiry;
     }

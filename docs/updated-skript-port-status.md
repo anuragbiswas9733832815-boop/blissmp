@@ -645,7 +645,11 @@ without resolving server-specific settings and prior branding changes.
   Selected fragments use existing gem handlers where implemented; full ability
   parity is not guaranteed. Set 2 right-click marks a living
   target for six seconds with a 45-second cooldown, the source's moving particle
-  arcs and rings, and periodic beacon sound. Set 2
+  arcs and rings, and periodic beacon sound. Mark visuals are capped at 32;
+  hitting that cap or a visual failure no longer prevents or removes the mark,
+  and failed visual tasks release their slot. When the cap prevents a visual,
+  the caster is told the mark is still active. Live scheduler and targeting
+  testing remains necessary. Set 2
   left-click starts a partial Prophet's Ladder, preferring that mark then an aimed
   or nearby target. It deals one heart and 100 armor durability damage per piece
   each second for three seconds, with a 120-second cooldown. It now uses the

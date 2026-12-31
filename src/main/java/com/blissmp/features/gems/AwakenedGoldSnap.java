@@ -300,31 +300,48 @@ final class AwakenedGoldSnap implements Listener {
 
     private void castBeast(Player caster, long now) {
         UUID id = caster.getUniqueId();
-        if (now < beastCooldowns.getOrDefault(id, 0L)
-                || (markVisuals.size() >= 32 && !markVisuals.containsKey(id))) return;
+        if (now < beastCooldowns.getOrDefault(id, 0L)) return;
         BukkitTask previousVisual = markVisuals.remove(id);
         if (previousVisual != null) previousVisual.cancel();
         marks.remove(id);
         LivingEntity target = pickTarget(caster, 25, false, now);
         if (target == null) { caster.sendActionBar(Text.mm("&cNo one to mark.")); return; }
         beastCooldowns.put(id, now + BEAST_COOLDOWN_MS);
-        marks.put(id, new Mark(target.getUniqueId(), now + MARK_DURATION_MS));
+        Mark activeMark = new Mark(target.getUniqueId(), now + MARK_DURATION_MS);
+        marks.put(id, activeMark);
         Text.send(caster, "&6🔮 Mark of the Beast: &f" + target.getName());
-        Location at = target.getLocation();
-        at.getWorld().playSound(at, "entity.wither.ambient", .8f, 1.6f);
-        at.getWorld().playSound(at, "block.respawn_anchor.charge", 1.2f, .6f);
+        try {
+            Location at = target.getLocation();
+            at.getWorld().playSound(at, "entity.wither.ambient", .8f, 1.6f);
+            at.getWorld().playSound(at, "block.respawn_anchor.charge", 1.2f, .6f);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Mark of the Beast sound failed: " + ex.getMessage());
+        }
+        // The visual budget must not prevent the six-second mark from working.
+        if (!AwakenedGoldRules.markVisualAllowed(markVisuals.size())) {
+            Text.send(caster, "&eYour mark is active, but its visual was skipped because too many effects are running.");
+            return;
+        }
         BukkitRunnable visual = new BukkitRunnable() {
             private int tick;
             @Override public void run() {
+                try { advance(); }
+                catch (RuntimeException ex) {
+                    stopMarkVisual(id, this);
+                    plugin.getLogger().warning("Mark of the Beast visual stopped: " + ex.getMessage());
+                }
+            }
+            private void advance() {
                 Mark mark = marks.get(id);
                 long current = System.currentTimeMillis();
-                if (!caster.isOnline() || mark == null || !AwakenedGoldRules.validMark(target.isValid() && !target.isDead(),
-                        caster.getWorld().equals(target.getWorld()), current, mark.expires()) || tick >= 120) {
-                    marks.remove(id);
-                    markVisuals.remove(id);
-                    cancel();
+                if (mark != activeMark) { stopMarkVisual(id, this); return; }
+                if (!caster.isOnline() || !AwakenedGoldRules.validMark(target.isValid() && !target.isDead(),
+                        caster.getWorld().equals(target.getWorld()), current, mark.expires())) {
+                    marks.remove(id, activeMark);
+                    stopMarkVisual(id, this);
                     return;
                 }
+                if (tick >= 120) { stopMarkVisual(id, this); return; }
                 tick++;
                 Location center = target.getLocation();
                 Particle.DustOptions magenta = new Particle.DustOptions(Color.fromRGB(205, 20, 160), 1.4f);
@@ -342,7 +359,17 @@ final class AwakenedGoldSnap implements Listener {
                 if (tick % 20 == 0) center.getWorld().playSound(center, "block.beacon.ambient", .8f, 1.8f);
             }
         };
-        markVisuals.put(id, visual.runTaskTimer(plugin, 1L, 1L));
+        try { markVisuals.put(id, visual.runTaskTimer(plugin, 1L, 1L)); }
+        catch (RuntimeException ex) {
+            plugin.getLogger().warning("Mark of the Beast visual could not start: " + ex.getMessage());
+            Text.send(caster, "&eYour mark is active, but its visual could not start.");
+        }
+    }
+
+    private void stopMarkVisual(UUID id, BukkitRunnable visual) {
+        BukkitTask current = markVisuals.get(id);
+        if (current != null && current.getTaskId() == visual.getTaskId()) markVisuals.remove(id);
+        visual.cancel();
     }
 
     private static void beastDust(Location center, BeastMarkGeometry.Point point,

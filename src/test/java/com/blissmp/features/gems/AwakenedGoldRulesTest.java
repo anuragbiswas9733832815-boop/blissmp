@@ -107,6 +107,13 @@ class AwakenedGoldRulesTest {
         assertFalse(AwakenedGoldRules.phaseTriggers(true, true, false, 0));
         assertFalse(AwakenedGoldRules.phaseTriggers(true, false, true, 0));
     }
+    @Test void markVisualBudgetDoesNotTreatInvalidOrFullCountsAsAvailable() {
+        assertTrue(AwakenedGoldRules.markVisualAllowed(0));
+        assertTrue(AwakenedGoldRules.markVisualAllowed(31));
+        assertFalse(AwakenedGoldRules.markVisualAllowed(32));
+        assertFalse(AwakenedGoldRules.markVisualAllowed(100));
+        assertFalse(AwakenedGoldRules.markVisualAllowed(-1));
+    }
     @Test void ichorUsesDistinctAcquireAndReleaseRadii() {
         assertTrue(AwakenedGoldRules.ichorAcquire("ENDER_PEARL", false, 16));
         assertTrue(AwakenedGoldRules.ichorAcquire("WIND_CHARGE", false, 0));
