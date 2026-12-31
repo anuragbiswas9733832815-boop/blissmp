@@ -29,9 +29,12 @@ features remain active unless explicitly changed below.
   conversion and restores only blocks still matching its recorded output. It
   logs and warns the caster about unconfirmed restoration. Matching block data
   cannot distinguish an identical replacement by another actor, and physics can
-  affect neighboring blocks. This is not crash-safe or protection-aware; setup,
-  scheduling, shutdown and other failures can still leave changes behind.
-  Backups and live Paper/plugin testing remain necessary before using Crisp.
+  affect neighboring blocks. On orderly feature disable or an observed setup,
+  scheduling or task failure, tracked timers are cancelled and the same guarded
+  restoration is attempted once. This is not crash-safe or protection-aware:
+  unloaded or changed blocks, unobserved failures and failed cleanup can still
+  leave changes behind. Backups and live Paper/plugin testing remain necessary
+  before using Crisp.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
   Directional double-tap now uses the updated 33-second cooldown; right-click
   retains its 31-second cooldown. Both use the same cooldown key, so switching

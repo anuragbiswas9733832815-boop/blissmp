@@ -99,6 +99,7 @@ public class FireGemFeature implements Feature {
     static final Set<UUID> CRISP_ACTIVE_PLAYERS = ConcurrentHashMap.newKeySet();
     static final Map<UUID, Location> CRISP_LOC = new ConcurrentHashMap<>();
     static volatile boolean crispActiveGlobal;
+    static FireCrispLifecycle crispLifecycle;
     static Player crisper;
 
     /* ---------------- Fireball ---------------- */
@@ -305,6 +306,7 @@ public class FireGemFeature implements Feature {
 
     @Override
     public void disable() {
+        if (crispLifecycle != null) crispLifecycle.finish();
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -1238,132 +1240,162 @@ public class FireGemFeature implements Feature {
             Map<String, BlockData> writtenData = new HashMap<>();
             Map<String, String> protectedName = new HashMap<>();
             List<Location> allCrispBlocks = new ArrayList<>();
-            World w = loc.getWorld();
-            for (int x = -scanRadius; x <= scanRadius; x++) {
-                for (int y = -scanRadius; y <= scanRadius; y++) {
-                    for (int z = -scanRadius; z <= scanRadius; z++) {
-                        int bx = loc.getBlockX() + x, bz = loc.getBlockZ() + z;
-                        if (!w.isChunkLoaded(bx >> 4, bz >> 4)) continue;
-                        Block block = w.getBlockAt(bx, loc.getBlockY() + y, bz);
-                        Location blockLoc = block.getLocation();
-                        double dx = (Math.floor(blockLoc.getX()) + 0.5) - loc.getX();
-                        double dy = (Math.floor(blockLoc.getY()) + 0.5) - loc.getY();
-                        double dz = (Math.floor(blockLoc.getZ()) + 0.5) - loc.getZ();
-                        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                        int shell = (int) Math.ceil(distance * shellsPerBlock);
-                        if (shell < 1) shell = 1;
-                        if (shell > totalShells) continue;
-                        Vars.setTemp(unbreakableKey(block), true);
-                        String blockKey = block.getX() + "," + block.getY() + "," + block.getZ();
-                        protectedName.put(blockKey, unbreakableKey(block));
-                        allCrispBlocks.add(blockLoc);
-                        if (block.getType() == Material.AIR) continue;
-                        String c = categorize(block);
-                        if (c.isEmpty()) continue;
-                        cat.put(blockKey, c);
-                        origData.put(blockKey, block.getBlockData());
-                        int step = (int) Math.ceil((shell * (double) frames) / totalShells);
-                        stepBlocks.computeIfAbsent(step, k -> new ArrayList<>()).add(block);
-                    }
+            int[] conversionErrors = {0};
+            FireCrispLifecycle lifecycle = new FireCrispLifecycle(() -> {
+                // restore blocks
+                CRISPED.clear();
+                CRISPED_PLAYERS.clear();
+                int skipped = 0, errors = 0;
+                for (Location blockLoc : allCrispBlocks) {
+                    String blockKey = blockLoc.getBlockX() + "," + blockLoc.getBlockY() + "," + blockLoc.getBlockZ();
+                    try {
+                        BlockData written = writtenData.get(blockKey);
+                        if (written != null) {
+                            World world = blockLoc.getWorld();
+                            if (world.isChunkLoaded(blockLoc.getBlockX() >> 4, blockLoc.getBlockZ() >> 4)
+                                    && FireCrispBlockRules.mayWrite(true, written, blockLoc.getBlock().getBlockData())) {
+                                blockLoc.getBlock().setBlockData(origData.get(blockKey), false);
+                            } else skipped++;
+                        }
+                    } catch (RuntimeException ex) { errors++; }
+                    try {
+                        String name = protectedName.get(blockKey);
+                        if (name != null) Vars.setTemp(name, false);
+                    } catch (RuntimeException ex) { errors++; }
                 }
-            }
-
-            Location loc2 = loc.clone().add(0, 0.2, 0);
-            FireCrispVisualGuard visuals = new FireCrispVisualGuard(ex -> plugin.getLogger().warning(
-                    "Fire Crisp particles stopped for " + uuid + ": " + ex.getMessage()));
-            // 14 conversion frames, 1 tick each
-            new org.bukkit.scheduler.BukkitRunnable() {
-                int step = 0;
-                int conversionErrors = 0;
-
-                @Override
-                public void run() {
-                    step++;
-                    List<Block> blocks = stepBlocks.get(step);
-                    if (blocks != null) {
-                        for (Block block : blocks) {
+                crisper = null;
+                CRISP_LOC.remove(uuid);
+                CRISP_ACTIVE.remove(uuid);
+                CRISP_ACTIVE_PLAYERS.remove(uuid);
+                crispActiveGlobal = false;
+                crispLifecycle = null;
+                Bliss.blissSetCooldown("Crisp::" + uuid, 30_000L, player);
+                if (skipped > 0 || errors > 0 || conversionErrors[0] > 0) {
+                    plugin.getLogger().warning("Fire Crisp for " + uuid + " skipped " + skipped
+                            + " changed/unloaded restoration blocks; conversion errors: " + conversionErrors[0]
+                            + ", cleanup errors: " + errors + ". Review the area.");
+                    try { if (player.isOnline()) Text.send(player, "&cCrisp could not fully confirm restoration. Ask an operator to review the area."); }
+                    catch (RuntimeException ex) { plugin.getLogger().warning("Crisp warning failed: " + ex.getMessage()); }
+                }
+            }, ex -> plugin.getLogger().warning("Fire Crisp cleanup failed: " + ex.getMessage()));
+            crispLifecycle = lifecycle;
+            try {
+                World w = loc.getWorld();
+                for (int x = -scanRadius; x <= scanRadius; x++) {
+                    for (int y = -scanRadius; y <= scanRadius; y++) {
+                        for (int z = -scanRadius; z <= scanRadius; z++) {
+                            int bx = loc.getBlockX() + x, bz = loc.getBlockZ() + z;
+                            if (!w.isChunkLoaded(bx >> 4, bz >> 4)) continue;
+                            Block block = w.getBlockAt(bx, loc.getBlockY() + y, bz);
+                            Location blockLoc = block.getLocation();
+                            double dx = (Math.floor(blockLoc.getX()) + 0.5) - loc.getX();
+                            double dy = (Math.floor(blockLoc.getY()) + 0.5) - loc.getY();
+                            double dz = (Math.floor(blockLoc.getZ()) + 0.5) - loc.getZ();
+                            double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                            int shell = (int) Math.ceil(distance * shellsPerBlock);
+                            if (shell < 1) shell = 1;
+                            if (shell > totalShells) continue;
                             String blockKey = block.getX() + "," + block.getY() + "," + block.getZ();
-                            try {
-                                String c = cat.get(blockKey);
-                                if (c == null || !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
-                                        || !FireCrispBlockRules.mayWrite(true, origData.get(blockKey), block.getBlockData())) continue;
-                                switch (c) {
-                                    case "water" -> block.setType(Material.AIR);
-                                    case "plant" -> block.setType(Math.random() < 0.5
-                                            ? Material.CRIMSON_ROOTS : Material.WARPED_ROOTS);
-                                    case "tall" -> block.setType(Math.random() < 0.5
-                                            ? Material.TWISTING_VINES : Material.WEEPING_VINES);
-                                    case "leaves" -> block.setType(Math.random() < 0.5
-                                            ? Material.NETHER_WART_BLOCK : Material.WARPED_WART_BLOCK);
-                                    case "ground" -> {
-                                        int roll = ThreadLocalRandom.current().nextInt(1, 101);
-                                        if (roll <= 45) block.setType(Material.NETHERRACK);
-                                        else if (roll <= 75) block.setType(Material.MAGMA_BLOCK);
-                                        else block.setType(Material.BASALT);
-                                    }
-                                    case "wood" -> block.setType(Math.random() < 0.5
-                                            ? Material.CRIMSON_STEM : Material.WARPED_STEM);
-                                    default -> { }
-                                }
-                                writtenData.put(blockKey, block.getBlockData().clone());
-                            } catch (RuntimeException ex) { conversionErrors++; }
+                            protectedName.put(blockKey, unbreakableKey(block));
+                            allCrispBlocks.add(blockLoc);
+                            Vars.setTemp(unbreakableKey(block), true);
+                            if (block.getType() == Material.AIR) continue;
+                            String c = categorize(block);
+                            if (c.isEmpty()) continue;
+                            cat.put(blockKey, c);
+                            origData.put(blockKey, block.getBlockData());
+                            int step = (int) Math.ceil((shell * (double) frames) / totalShells);
+                            stepBlocks.computeIfAbsent(step, k -> new ArrayList<>()).add(block);
                         }
                     }
-                    double curR = (circleRadius * (double) step) / frames;
-                    visuals.run(() -> crispPulse(curR, loc2));
-                    if (step >= frames) {
-                        cancel();
-                        // 225 rotating ring pulses, one every 2 ticks.
-                        new org.bukkit.scheduler.BukkitRunnable() {
-                            int ring = 0;
+                }
 
-                            @Override
-                            public void run() {
-                                double spin = (ring * 3.0) % 360;
-                                visuals.run(() -> crispRing(circleRadius, loc2, spin));
-                                ring++;
-                                if (ring >= 225) {
-                                    cancel();
-                                    // restore blocks
-                                    CRISPED.clear();
-                                    CRISPED_PLAYERS.clear();
-                                    int skipped = 0, errors = 0;
-                                    for (Location blockLoc : allCrispBlocks) {
-                                        String blockKey = blockLoc.getBlockX() + "," + blockLoc.getBlockY() + "," + blockLoc.getBlockZ();
-                                        try {
-                                            BlockData written = writtenData.get(blockKey);
-                                            if (written != null) {
-                                                World world = blockLoc.getWorld();
-                                                if (world.isChunkLoaded(blockLoc.getBlockX() >> 4, blockLoc.getBlockZ() >> 4)
-                                                        && FireCrispBlockRules.mayWrite(true, written, blockLoc.getBlock().getBlockData())) {
-                                                    blockLoc.getBlock().setBlockData(origData.get(blockKey), false);
-                                                } else skipped++;
-                                            }
-                                        } catch (RuntimeException ex) { errors++; }
-                                        try {
-                                            String name = protectedName.get(blockKey);
-                                            if (name != null) Vars.setTemp(name, false);
-                                        } catch (RuntimeException ex) { errors++; }
+                Location loc2 = loc.clone().add(0, 0.2, 0);
+                FireCrispVisualGuard visuals = new FireCrispVisualGuard(ex -> plugin.getLogger().warning(
+                        "Fire Crisp particles stopped for " + uuid + ": " + ex.getMessage()));
+                // 14 conversion frames, 1 tick each
+                var conversionTask = new org.bukkit.scheduler.BukkitRunnable() {
+                    int step = 0;
+
+                    @Override
+                    public void run() {
+                        try { advance(); }
+                        catch (RuntimeException ex) {
+                            plugin.getLogger().warning("Fire Crisp conversion stopped: " + ex.getMessage());
+                            lifecycle.finish();
+                        }
+                    }
+                    private void advance() {
+                        step++;
+                        List<Block> blocks = stepBlocks.get(step);
+                        if (blocks != null) {
+                            for (Block block : blocks) {
+                                String blockKey = block.getX() + "," + block.getY() + "," + block.getZ();
+                                try {
+                                    String c = cat.get(blockKey);
+                                    if (c == null || !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
+                                            || !FireCrispBlockRules.mayWrite(true, origData.get(blockKey), block.getBlockData())) continue;
+                                    switch (c) {
+                                        case "water" -> block.setType(Material.AIR);
+                                        case "plant" -> block.setType(Math.random() < 0.5
+                                                ? Material.CRIMSON_ROOTS : Material.WARPED_ROOTS);
+                                        case "tall" -> block.setType(Math.random() < 0.5
+                                                ? Material.TWISTING_VINES : Material.WEEPING_VINES);
+                                        case "leaves" -> block.setType(Math.random() < 0.5
+                                                ? Material.NETHER_WART_BLOCK : Material.WARPED_WART_BLOCK);
+                                        case "ground" -> {
+                                            int roll = ThreadLocalRandom.current().nextInt(1, 101);
+                                            if (roll <= 45) block.setType(Material.NETHERRACK);
+                                            else if (roll <= 75) block.setType(Material.MAGMA_BLOCK);
+                                            else block.setType(Material.BASALT);
+                                        }
+                                        case "wood" -> block.setType(Math.random() < 0.5
+                                                ? Material.CRIMSON_STEM : Material.WARPED_STEM);
+                                        default -> { }
                                     }
-                                    crisper = null;
-                                    CRISP_LOC.remove(uuid);
-                                    CRISP_ACTIVE.remove(uuid);
-                                    CRISP_ACTIVE_PLAYERS.remove(uuid);
-                                    crispActiveGlobal = false;
-                                    Bliss.blissSetCooldown("Crisp::" + uuid, 30_000L, player);
-                                    if (skipped > 0 || errors > 0 || conversionErrors > 0) {
-                                        plugin.getLogger().warning("Fire Crisp for " + uuid + " skipped " + skipped
-                                                + " changed/unloaded restoration blocks; conversion errors: " + conversionErrors
-                                                + ", cleanup errors: " + errors + ". Review the area.");
-                                        try { if (player.isOnline()) Text.send(player, "&cCrisp could not fully confirm restoration. Ask an operator to review the area."); }
-                                        catch (RuntimeException ex) { plugin.getLogger().warning("Crisp warning failed: " + ex.getMessage()); }
+                                    writtenData.put(blockKey, block.getBlockData().clone());
+                                } catch (RuntimeException ex) { conversionErrors[0]++; }
+                            }
+                        }
+                        double curR = (circleRadius * (double) step) / frames;
+                        visuals.run(() -> crispPulse(curR, loc2));
+                        if (step >= frames) {
+                            cancel();
+                            // 225 rotating ring pulses, one every 2 ticks.
+                            var ringTask = new org.bukkit.scheduler.BukkitRunnable() {
+                                int ring = 0;
+
+                                @Override
+                                public void run() {
+                                    try { advanceRing(); }
+                                    catch (RuntimeException ex) {
+                                        plugin.getLogger().warning("Fire Crisp ring stopped: " + ex.getMessage());
+                                        lifecycle.finish();
                                     }
                                 }
+                                private void advanceRing() {
+                                    double spin = (ring * 3.0) % 360;
+                                    visuals.run(() -> crispRing(circleRadius, loc2, spin));
+                                    ring++;
+                                    if (ring >= 225) {
+                                        cancel();
+                                        lifecycle.finish();
+                                    }
+                                }
+                            };
+                            try { lifecycle.track(ringTask.runTaskTimer(plugin, 2L, 2L)::cancel); }
+                            catch (RuntimeException ex) {
+                                plugin.getLogger().warning("Fire Crisp ring could not start: " + ex.getMessage());
+                                lifecycle.finish();
                             }
-                        }.runTaskTimer(plugin, 2L, 2L);
+                        }
                     }
-                }
-            }.runTaskTimer(plugin, 1L, 1L);
+                };
+                lifecycle.track(conversionTask.runTaskTimer(plugin, 1L, 1L)::cancel);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Fire Crisp setup failed: " + ex.getMessage());
+                lifecycle.finish();
+            }
         }
 
         static String categorize(Block block) {
