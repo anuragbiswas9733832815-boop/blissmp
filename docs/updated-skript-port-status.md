@@ -66,8 +66,10 @@ features remain active unless explicitly changed below.
   Vow Bash retains its prior path. Gem Group Bash reports its actual radius,
   uses a spherical target boundary, enforces the updated held-item type check,
   and skips missing or zero energy. It cancels its brief animation on caster
-  death, logout, world change or feature disable. The vow group path remains
-  unchanged. Live combat and interaction testing is still needed.
+  death, logout, world change or feature disable. A rendering failure disables
+  the remaining gem-cast rings without aborting its target knockback; the final
+  ring timer is still independent of caster validity once started. The vow group
+  path remains unchanged. Live combat, particle and interaction testing is still needed.
 - `Events & lore/prog.sk`: optional `progression.rules.tab-colors` applies the
   updated Energy Games, phase-one obsidian and phase-two tier-2 gem tab colors
   once per second. It defaults off for compatibility, yields to Dragon Games,

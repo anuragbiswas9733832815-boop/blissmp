@@ -39,7 +39,7 @@ final class PuffGemDash {
         Vector up = Bliss.safeUnit(side.clone().getCrossProduct(dir), new Vector(0, 1, 0));
         int[] tick = {0};
         boolean[] airborne = {false};
-        PuffDashVisualGuard visuals = new PuffDashVisualGuard(ex ->
+        PuffVisualGuard visuals = new PuffVisualGuard(ex ->
                 BlissMP.getInstance().getLogger().warning("Puff Dash visuals stopped for "
                         + player.getUniqueId() + ": " + ex.getMessage()));
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(), () -> {
@@ -114,7 +114,7 @@ final class PuffGemDash {
                     Math.cos(a) * 2.5, 0, Math.sin(a) * 2.5, .1);
         }
     }
-    private void impact(Player caster, PuffDashVisualGuard visuals) {
+    private void impact(Player caster, PuffVisualGuard visuals) {
         Location at = caster.getLocation();
         World world = at.getWorld();
         visuals.run(() -> {
