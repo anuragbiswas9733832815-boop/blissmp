@@ -433,9 +433,11 @@ public final class NoDupeFeature implements Feature {
         }
 
         // --------------------------------------------------------------
-        // on drop: gems cannot be dropped
+        // on drop: gems cannot be dropped. Run after the Awakening ritual has
+        // had a chance to cancel its own eligible drop, but still block all
+        // other gem drops without overriding another plugin's cancellation.
         // --------------------------------------------------------------
-        @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
         public void onDrop(PlayerDropItemEvent event) {
             if (Bliss.isGem(event.getItemDrop().getItemStack())) {
                 event.setCancelled(true);

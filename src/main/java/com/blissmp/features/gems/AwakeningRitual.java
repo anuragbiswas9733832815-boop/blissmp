@@ -48,6 +48,8 @@ final class AwakeningRitual implements Listener {
     private static final NamespacedKey AWAKENED = new NamespacedKey("bliss", "awakened_gold_gem");
     private final BlissMP plugin;
     private final java.util.Set<UUID> uncertain = new java.util.HashSet<>();
+    private final java.util.Set<PlayerDropItemEvent> claimedDrops =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private BukkitTask task;
     private UUID owner;
     private ItemStack input;
@@ -86,7 +88,7 @@ final class AwakeningRitual implements Listener {
         }, "awakeningritual", "awr");
     }
 
-    void disable() { stop(false); HandlerList.unregisterAll(this); }
+    void disable() { stop(false); claimedDrops.clear(); HandlerList.unregisterAll(this); }
 
     private void command(Player p, String[] args) {
         if (args.length == 0 || args.length > 3) { help(p); return; }
@@ -742,15 +744,41 @@ final class AwakeningRitual implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
         Player p = event.getPlayer();
-        World w = AwakeningShrines.world();
         ItemStack dropped = event.getItemDrop().getItemStack();
-        if (owner != null || hasClaim(p.getUniqueId()) || w == null || !w.equals(p.getWorld()) || !validInput(dropped)
-                || p.getLocation().distanceSquared(center(w)) > 45 * 45) return;
+        if (!Bliss.isGoldGem(dropped) || Bliss.isAwakenedGoldGem(dropped)) return;
+        World w = AwakeningShrines.world();
+        if (w == null) { Text.send(p, "&cThe Awakening world is not loaded. Ask an operator to check /awakening status."); return; }
+        if (!w.equals(p.getWorld())) { Text.send(p, "&cYou must be in the configured Awakening world to start this ritual."); return; }
+        if (owner != null) { Text.send(p, "&cAn Awakening ritual is already active."); return; }
+        if (hasClaim(p.getUniqueId())) { Text.send(p, "&cAn earlier Awakening result needs operator review before another attempt."); return; }
+        if (!validInput(dropped)) { Text.send(p, "&cHold one dormant Gold Gem with all eight fragments harvested."); return; }
+        if (p.getLocation().distanceSquared(center(w)) > 45 * 45) {
+            Text.send(p, "&cMove within 45 blocks of the ritual center. An operator can check /awr status."); return;
+        }
         int heldSlot = p.getInventory().getHeldItemSlot();
         ItemStack snapshot = dropped.clone();
         Location from = event.getItemDrop().getLocation().clone();
+        claimedDrops.add(event);
         event.setCancelled(true);
-        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) start(p, heldSlot, snapshot, from); });
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline() || Bukkit.getPlayer(p.getUniqueId()) != p) return;
+            if (!event.isCancelled()) {
+                Text.send(p, "&cThe drop cancellation was changed; Awakening did not start. Check your inventory before retrying.");
+                return;
+            }
+            start(p, heldSlot, snapshot, from);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDropMonitor(PlayerDropItemEvent event) {
+        if (claimedDrops.remove(event) || !event.isCancelled()) return;
+        Player p = event.getPlayer();
+        World w = AwakeningShrines.world();
+        if (w == null || !w.equals(p.getWorld()) || owner != null || hasClaim(p.getUniqueId())
+                || !validInput(event.getItemDrop().getItemStack())
+                || p.getLocation().distanceSquared(center(w)) > 45 * 45) return;
+        Text.send(p, "&cThe drop was blocked before Awakening could start. Ask an operator to check other drop-protection plugins.");
     }
 
     @EventHandler public void onQuit(PlayerQuitEvent event) {

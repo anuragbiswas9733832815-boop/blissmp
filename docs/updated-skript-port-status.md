@@ -890,7 +890,15 @@ without resolving server-specific settings and prior branding changes.
   also quarantined in memory if persistence fails. Claims use asynchronous
   variable persistence and are **not crash-atomic** with player inventory saves;
   crashes may still lose or duplicate items, and live Paper/plugin testing is
-  required. The drop trigger cancels the physical drop and starts only after the item returns to its slot. A temporary
+  required. The drop trigger now runs before this plugin's no-dupe drop guard,
+  fixing a conflict that previously prevented normal Gold Gem Q-drops from
+  starting the ritual. Other gem drops remain protected; the ritual respects
+  earlier cancellations and warns if another protection blocks an otherwise
+  eligible drop. World, distance and input failures now provide player feedback.
+  It cancels the physical drop, checks that cancellation remains in place and
+  starts only after the item returns to its slot. Plugins that change event
+  cancellation later can still interfere; live Paper and protection-plugin
+  testing is required. A temporary
   display follows the source's arrival, hover, transformation and return timings,
   with end-rod, gold-dust and intermittent wax trails sampled every two ticks.
   Cancelled or redirected display teleports remove the visual without cancelling
