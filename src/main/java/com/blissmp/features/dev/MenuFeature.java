@@ -309,12 +309,15 @@ public final class MenuFeature implements Feature {
             if (!OPEN_MENUS.contains(top)) {
                 return;
             }
+            boolean alreadyCancelled = event.isCancelled();
             event.setCancelled(true);
             if (!hasMenuAccess(p)) {
-                p.closeInventory();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (listener != null && p.isOnline() && p.getOpenInventory().getTopInventory() == top) p.closeInventory();
+                });
                 return;
             }
-            if (!top.equals(event.getClickedInventory())) {
+            if (!GemMenuRules.activate(alreadyCancelled, top == event.getClickedInventory(), event.getClick())) {
                 return;
             }
             ItemStack current = event.getCurrentItem();
@@ -392,7 +395,14 @@ public final class MenuFeature implements Feature {
                 }
                 if ("gold".equals(mythical)) {
                     if (goldGuiHook != null) {
-                        goldGuiHook.accept(p, 1);
+                        Bukkit.getScheduler().runTask(plugin, () -> {
+                            if (listener != null && GemMenuRules.deferred(p.isOnline(), Bukkit.getPlayer(p.getUniqueId()) == p,
+                                    hasMenuAccess(p) && Bliss.isOpOrAdmin(p),
+                                    OPEN_MENUS.contains(top) && p.getOpenInventory().getTopInventory() == top)) {
+                                BiConsumer<Player, Integer> hook = goldGuiHook;
+                                if (hook != null) hook.accept(p, 1);
+                            }
+                        });
                     } else if (GOLD_HOOK_WARNED.compareAndSet(false, true)) {
                         plugin.getLogger().warning(
                                 "menu.sk: openGoldGemGUI hook not registered yet "
@@ -454,7 +464,7 @@ public final class MenuFeature implements Feature {
             if (!(event.getWhoClicked() instanceof Player p)) {
                 return;
             }
-            if (!hasMenuAccess(p)) {
+            if (!hasMenuAccess(p) || event.isCancelled()) {
                 return;
             }
             ItemStack current = event.getCurrentItem();
@@ -463,7 +473,11 @@ public final class MenuFeature implements Feature {
             }
             if (loreContains(current, "&7quickly get gems")) {
                 event.setCancelled(true);
-                gemGui(p);
+                Inventory previous = event.getView().getTopInventory();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (listener != null && GemMenuRules.deferred(p.isOnline(), Bukkit.getPlayer(p.getUniqueId()) == p,
+                            hasMenuAccess(p), p.getOpenInventory().getTopInventory() == previous)) gemGui(p);
+                });
             }
         }
 

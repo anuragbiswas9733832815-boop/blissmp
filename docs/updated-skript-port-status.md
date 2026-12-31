@@ -106,6 +106,15 @@ features remain active unless explicitly changed below.
   defers navigation until the next tick with a view/session check. The source's
   decorative Back and Close buttons now work; only ordinary left/right clicks
   on the top menu navigate. Live menu and plugin-compatibility testing remains.
+- `Events & lore/menu.sk`: the Gems menu still blocks inventory clicks and
+  drags, but actions now require an uncancelled ordinary left/right click in
+  the top menu. Shift, number-key and other click types no longer trigger grants
+  or mutations. Opening the Gold menu and the lore shortcut is deferred one tick
+  with player, permission and view checks, rather than opening an inventory inside
+  the click handler. A plugin cancelling later in the same event cannot be
+  distinguished after this plugin cancels it; live inventory and protection-
+  plugin testing remains necessary. Existing grant and item semantics are otherwise
+  unchanged.
 - `System/actionbar.sk`: unchanged ordinary gem HUD text is resent at least
   on the first refresh after one second while its loop runs; the previous cycle counter never
   advanced, so unchanged messages could expire. Bounty/Awakened Gold overlays
