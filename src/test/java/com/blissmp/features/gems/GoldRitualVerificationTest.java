@@ -12,6 +12,13 @@ class GoldRitualVerificationTest {
         assertFalse(GoldRitualInventory.matchesSlots(new String[]{"core"}, new String[]{}, empty));
         assertFalse(GoldRitualInventory.matchesSlots(null, null, empty));
     }
+    @Test void groundFragmentsMustStayNearTheirReservedPositions() {
+        assertTrue(GoldRitualDroppedInputs.withinDrift(0, 0, 0));
+        assertTrue(GoldRitualDroppedInputs.withinDrift(0, 8, 0));
+        assertFalse(GoldRitualDroppedInputs.withinDrift(8, 1, 0));
+        assertFalse(GoldRitualDroppedInputs.withinDrift(Double.NaN, 0, 0));
+        assertFalse(GoldRitualDroppedInputs.withinDrift(Double.POSITIVE_INFINITY, 0, 0));
+    }
     @Test void groundRemovalMustBecomeInvalidOrDead() {
         assertTrue(GoldRitualDroppedInputs.removed(false, false));
         assertTrue(GoldRitualDroppedInputs.removed(true, true));

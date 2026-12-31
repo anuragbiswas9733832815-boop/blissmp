@@ -507,13 +507,15 @@ features remain active unless explicitly changed below.
   Alternatively, dropping seven distinct fragments close together starts a
   simplified 216-tick assembly animation, then the wheel. The seven ground
   stacks must remain present until completion; pickup, despawn, merging or
-  removal can interrupt the ritual. As in the Skript, nearby fragments need not
+  removal can interrupt the ritual. As a safety deviation, each reserved stack
+  must also stay within eight blocks of its initial position; moving it farther
+  interrupts the ritual rather than consuming it elsewhere. As in the Skript, nearby fragments need not
   belong to the triggering player, so use this path only with consenting players.
   Inputs are revalidated at the end, so normal logout, interruption, death, or
   removal of prerequisites cannot consume them early. Completion now checks the
   resulting storage/offhand inventory (treating null and AIR as empty) and each
-  consumed ground fragment; failed or ambiguous writes stop the ritual and warn the player to inspect inventory
-  and nearby drops before retrying. There is no automatic rollback, retry or
+  consumed ground fragment; failed or ambiguous writes stop the ritual and warn
+  the player to inspect inventory and nearby drops before retrying. There is no automatic rollback, retry or
   persistent claim for this multi-item commit: a partial result can still lose or
   duplicate items, and ground entities may become unavailable during verification.
   Assembly particle failures are isolated from the windup; scheduler and display
