@@ -4,10 +4,12 @@ import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.World;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** Particle-only Wrath effects; never modifies terrain or combat state. */
 final class WrathVisual {
     private static final int[] GOLD = {0x8e7f4a, 0xa89850, 0x6e6030, 0xbeaa60, 0x7e703c};
+    private static final int[] BURST = {0xf6f4ec, 0xe6dab6, 0xcbb98a, 0x7a7874, 0x3c3a38, 0xd8b868, 0x0f0c0a};
     private static final int[] ASH = {0xb0b0b4, 0x96969a, 0x808084, 0x68686c, 0x545458, 0x3e3e42};
     private WrathVisual() { }
 
@@ -16,26 +18,49 @@ final class WrathVisual {
         if (WrathVisualGeometry.chime(tick))
             world.playSound(center, "block.amethyst_block.chime", 1f, (float) (.8 + tick * .06));
         if (tick == 13) world.playSound(center, "entity.illusioner.prepare_mirror", 1.2f, .8f);
-        if (tick <= 12 && tick % 2 == 0) {
-            world.spawnParticle(Particle.END_ROD, center.clone().add(0, .4, 0), 12, 3, .2, 3, 0);
-            world.spawnParticle(Particle.DUST, center.clone().add(0, .4, 0), 12, 3, .2, 3, 0,
-                    dust(GOLD[tick % GOLD.length], 1.2f));
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        if (WrathVisualGeometry.scatter(tick)) {
+            for (int i = 0; i < 30; i++) {
+                var p = WrathVisualGeometry.disk(random.nextDouble(Math.PI * 2), random.nextDouble(), 10);
+                particle(center, p.x(), random.nextDouble(.1, .7), p.z(), Particle.END_ROD);
+            }
+            for (int i = 0; i < 16; i++) {
+                var p = WrathVisualGeometry.disk(random.nextDouble(Math.PI * 2), random.nextDouble(), 9);
+                point(center, p.x(), random.nextDouble(.1, .5), p.z(),
+                        dust(GOLD[random.nextInt(GOLD.length)], (float) random.nextDouble(.9, 1.4)));
+            }
+            if (random.nextDouble() < .6) {
+                double angle = random.nextDouble(Math.PI * 2), radius = random.nextDouble(2, 8);
+                point(center, Math.cos(angle) * radius, random.nextDouble(.3, 1.5), Math.sin(angle) * radius,
+                        dust(0xd8b868, (float) random.nextDouble(2.6, 3.4)));
+            }
+            world.spawnParticle(Particle.END_ROD, center.clone().add(0, .4, 0), 3, 4, .2, 4, 0, null, true);
         }
         if (!WrathVisualGeometry.spiral(tick)) return;
         int phase = tick - 12;
         for (int arm = 1; arm <= 4; arm++) for (int step = 1; step <= 10; step++) {
             var point = WrathVisualGeometry.spiralPoint(phase, arm, step);
-            if (point != null) point(center, point.x(), .25, point.z(), dust(GOLD[(arm + step) % GOLD.length], 1.3f));
+            if (point == null) continue;
+            point(center, point.x(), .25, point.z(), dust(GOLD[random.nextInt(GOLD.length)], 1.3f), .08);
+            if (random.nextDouble() < .25) point(center, point.x(), .4, point.z(), dust(0xd8b868, 1.6f), .1);
         }
-        world.spawnParticle(Particle.DUST, center.clone().add(0, .7, 0), 12, 1.4, .5, 1.4, 0,
-                dust(0xffffff, 1f));
+        for (int i = 0; i < 22; i++) {
+            double a = random.nextDouble(Math.PI * 2), r = random.nextDouble(2.6);
+            point(center, Math.cos(a) * r, random.nextDouble(.1, 1.4), Math.sin(a) * r,
+                    dust(0xffffff, (float) random.nextDouble(.8, 1.4)));
+        }
     }
 
     static void burst(Location center) {
         World world = center.getWorld();
         world.playSound(center, "entity.firework_rocket.large_blast", 1.2f, .8f);
-        world.spawnParticle(Particle.DUST, center.clone().add(0, 1, 0), 60, 1.2, .8, 1.2, 0,
-                dust(0xd8b868, 2.8f));
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int i = 0; i < 110; i++) {
+            var p = WrathVisualGeometry.burstPoint(random.nextDouble(-1, 1), random.nextDouble(-.2, 1),
+                    random.nextDouble(-1, 1), random.nextDouble(.3, 3));
+            point(center, p.x(), 1 + p.y(), p.z(),
+                    dust(BURST[random.nextInt(BURST.length)], (float) random.nextDouble(2.8, 4)));
+        }
     }
 
     static void aftermath(Location center, int tick) {
@@ -55,9 +80,18 @@ final class WrathVisual {
         return new Particle.DustOptions(Color.fromRGB(rgb), size);
     }
     private static void point(Location center, double x, double y, double z, Particle.DustOptions dust) {
+        point(center, x, y, z, dust, 0);
+    }
+    private static void point(Location center, double x, double y, double z, Particle.DustOptions dust, double offset) {
         Location at = center.clone().add(x, y, z);
         World world = center.getWorld();
         if (world.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4))
-            world.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, dust, true);
+            world.spawnParticle(Particle.DUST, at, 1, offset, offset, offset, 0, dust, true);
+    }
+    private static void particle(Location center, double x, double y, double z, Particle particle) {
+        Location at = center.clone().add(x, y, z);
+        World world = center.getWorld();
+        if (world.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4))
+            world.spawnParticle(particle, at, 1, 0, 0, 0, 0, null, true);
     }
 }

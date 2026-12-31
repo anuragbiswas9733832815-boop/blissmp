@@ -685,9 +685,13 @@ final class AwakenedGoldSnap implements Listener {
         UUID world = caster.getWorld().getUID();
         Text.send(caster, "&6🔮 You have activated Gilded Wrath");
         Location origin = caster.getLocation();
-        caster.getWorld().playSound(origin, "block.beacon.activate", 1.5f, 1.5f);
-        caster.getWorld().playSound(origin, "block.amethyst_block.resonate", 1.5f, .8f);
-        caster.getWorld().playSound(origin, "block.respawn_anchor.charge", 1.2f, .7f);
+        try {
+            caster.getWorld().playSound(origin, "block.beacon.activate", 1.5f, 1.5f);
+            caster.getWorld().playSound(origin, "block.amethyst_block.resonate", 1.5f, .8f);
+            caster.getWorld().playSound(origin, "block.respawn_anchor.charge", 1.2f, .7f);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Wrath opening sound failed: " + ex.getMessage());
+        }
         BukkitRunnable cast = new BukkitRunnable() {
             private int tick;
             private boolean visualsEnabled = true;
@@ -698,7 +702,7 @@ final class AwakenedGoldSnap implements Listener {
                     return;
                 }
                 Location center = caster.getLocation();
-                if (++tick < 21) {
+                if (++tick <= 21) {
                     if (visualsEnabled) {
                         try { WrathVisual.windup(center, tick); }
                         catch (RuntimeException ex) {

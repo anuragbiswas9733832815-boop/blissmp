@@ -724,9 +724,12 @@ without resolving server-specific settings and prior branding changes.
   surviving target still in the same world; ambiguous, nested, cancelled or
   unobserved damage skips the push. This is stricter than the source and needs
   live Paper and protection-plugin testing. Detonation visual failures and one
-  target's runtime error no longer stop effects on other targets. Its bounded windup now includes source-timed chimes, a shrinking four-arm
-  spiral and a stationary 40-tick ash-ray aftermath; the particle density and
-  random effects remain simplified. Aftermath visuals are capped at 32, skip
+  target's runtime error no longer stop effects on other targets. Its windup now
+  renders the source's 12-frame random disk and nine-frame shrinking four-arm
+  spiral before detonation, including gold flecks and white dust. The detonation
+  uses the seven-color 110-point randomized burst; individual sampled points
+  skip unloaded chunks. Opening sound failures do not prevent the cast. The
+  stationary 40-tick ash-ray aftermath remains reduced-density and simplified. Aftermath visuals are capped at 32, skip
   unloaded chunks and stop on logout or plugin disable. Interruption by
   logout/death/world change during windup cancels the burst. Left-click casts a simplified Rayler beam, advancing 1.1
   blocks per tick to at most 36 blocks with four-heart generic damage once per
