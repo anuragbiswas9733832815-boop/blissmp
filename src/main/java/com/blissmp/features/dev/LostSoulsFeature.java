@@ -69,7 +69,6 @@ public class LostSoulsFeature implements Feature {
     static final double NEEDLE_STRETCH = 0.05;
     static final double HINT_RANGE = 100.0;
     static final double GALAXY_SPEED = 0.0025;
-    static final int BEGINNING_TICKS = 190;
 
     /* Static story data (on load) */
     static final String[] LINE_TEXT = {
@@ -741,38 +740,55 @@ public class LostSoulsFeature implements Feature {
                     cancel();
                     return;
                 }
-                t++;
-                double h = 5 + Math.sin(Math.toRadians(t * 10)) * 1.5;
-                for (int id = -1; id <= 1; id++) {
-                    double angle = id * 120 + t * 2;
-                    double radius = 2 + Math.sin(Math.toRadians(t * 4)) * 0.5;
-                    Location pos = center.clone().add(
-                            Math.cos(Math.toRadians(angle)) * radius, h,
-                            Math.sin(Math.toRadians(angle)) * radius);
-                    drawBeginningSoul(pos, SOUL_COLOR[id + 2], t);
-                    if (t > 120) drawBeginningCircle(center, 8, t);
-                    for (int line = -1; line <= 2; line++) {
-                        for (int point = -2; point <= 17; point++) {
-                            double a = t * 8 + line * 90 + point * 18;
-                            double r = point / 2.0;
-                            Location pnt = center.clone().add(
-                                    Math.cos(Math.toRadians(a)) * r, point / 10.0,
-                                    Math.sin(Math.toRadians(a)) * r);
-                            center.getWorld().spawnParticle(Particle.END_ROD, pnt, 1, 0, 0, 0, 0);
-                            center.getWorld().spawnParticle(Particle.ENCHANT, pnt, 1, 0, 0, 0, 0);
-                        }
-                    }
-                }
-                if (t >= BEGINNING_TICKS) {
+                if (!center.isChunkLoaded()) {
+                    beginningActive = false;
                     cancel();
-                    center.getWorld().playSound(center, "entity.generic.explode", 1f, 1f);
-                    center.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, center, 6,
-                            0.2, 0.2, 0.2, 0);
-                    center.getWorld().spawnParticle(Particle.LAVA, center, 3,
-                            0.2, 0.2, 0.2, 0);
-                    center.getWorld().dropItemNaturally(center, new ItemStack(Material.MUSIC_DISC_5));
-                    Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(),
-                            () -> beginningActive = false, 20L);
+                    return;
+                }
+                t++;
+                if (LostSoulBeginningRules.renderFrame(t)) {
+                    try {
+                        double h = 5 + Math.sin(Math.toRadians(t * 10)) * 1.5;
+                        for (int id = 1; id <= 3; id++) {
+                            double angle = LostSoulBeginningRules.soulAngle(t, id);
+                            double radius = 2 + Math.sin(Math.toRadians(t * 4)) * 0.5;
+                            Location pos = center.clone().add(
+                                    Math.cos(Math.toRadians(angle)) * radius, h,
+                                    Math.sin(Math.toRadians(angle)) * radius);
+                            drawBeginningSoul(pos, SOUL_COLOR[id], t);
+                        }
+                        if (LostSoulBeginningRules.showCircle(t)) drawBeginningCircle(center, 8, t);
+                        for (int line = 1; line <= 4; line++) {
+                            for (int point = 1; point <= 20; point++) {
+                                double a = LostSoulBeginningRules.spiralAngle(t, line, point);
+                                double r = point / 2.0;
+                                Location pnt = center.clone().add(
+                                        Math.cos(Math.toRadians(a)) * r, point / 10.0,
+                                        Math.sin(Math.toRadians(a)) * r);
+                                center.getWorld().spawnParticle(Particle.END_ROD, pnt, 1, 0, 0, 0, 0);
+                                center.getWorld().spawnParticle(Particle.ENCHANT, pnt, 1, 0, 0, 0, 0);
+                            }
+                        }
+                    } catch (RuntimeException ex) {
+                        beginningActive = false;
+                        cancel();
+                        BlissMP.getInstance().getLogger().warning("Lost Souls beginning stopped: " + ex.getMessage());
+                    }
+                } else {
+                    cancel();
+                    try {
+                        center.getWorld().playSound(center, "entity.generic.explode", 1f, 1f);
+                        center.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, center, 6,
+                                0.2, 0.2, 0.2, 0);
+                        center.getWorld().spawnParticle(Particle.LAVA, center, 3,
+                                0.2, 0.2, 0.2, 0);
+                        center.getWorld().dropItemNaturally(center, new ItemStack(Material.MUSIC_DISC_5));
+                        Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(),
+                                () -> beginningActive = false, 20L);
+                    } catch (RuntimeException ex) {
+                        beginningActive = false;
+                        BlissMP.getInstance().getLogger().warning("Lost Souls beginning completion failed: " + ex.getMessage());
+                    }
                 }
             }
         }.runTaskTimer(BlissMP.getInstance(), 1L, 1L);

@@ -154,8 +154,14 @@ features remain active unless explicitly changed below.
   inspect loaded villagers in the beacon world instead of querying a huge
   chunk-spanning box; unloaded villagers remain untracked until loaded, and
   scanning many loaded villagers can still be expensive. Other event-driven
-  tracking paths retain their previous behavior. Live event/performance testing
-  is outstanding.
+  tracking paths retain their previous behavior. `/lost-souls beginning` now
+  renders 240 frames, with three one-based soul positions and one circle and
+  four-arm spiral per frame, rather than ending at 190 frames and repeating
+  the circle and spiral for each soul. The existing music-disc drop occurs after
+  the last frame; no item is dropped if the center chunk unloads or rendering
+  fails first. Drop cancellation, shutdown and scheduler failures are not
+  crash-atomic and may require operator review. Live event, visual, item-drop
+  and performance testing is outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent
