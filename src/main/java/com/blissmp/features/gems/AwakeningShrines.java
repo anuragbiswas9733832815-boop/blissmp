@@ -100,6 +100,7 @@ final class AwakeningShrines {
                 if (!arg.isEmpty()) { usage(p); return; }
                 Vars.set(WORLD, p.getWorld().getName());
                 Text.send(p, "&aAwakening shrine world set to &f" + p.getWorld().getName() + "&a. Use /awakening shrines place to apply.");
+                Text.send(p, "&eThis also changes the world used by /awakening tp and the Awakening ritual; saved arrival is unchanged.");
             }
             case "place", "scan", "rescan" -> { if (!arg.isEmpty()) { usage(p); return; } place(p, spots); }
             case "clear", "remove" -> { if (!arg.isEmpty()) { usage(p); return; } Text.send(p, "&eRemoved " + clear() + " managed shrines; spots are retained."); }

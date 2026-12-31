@@ -45,9 +45,14 @@ final class AwakeningDimension {
                     }
                     Location arrival = new Location(w, .5, 64, .5);
                     w.setSpawnLocation(arrival);
-                    Vars.set(ARRIVAL, arrival);
+                    if (AwakeningArrivalRules.seedArrival(Vars.isSet(ARRIVAL), Vars.getBool("aw::arrivalManual", false)))
+                        Vars.set(ARRIVAL, arrival);
+                    else Text.send(p, "&eAn existing arrival setting was retained; use /awakening status to inspect it.");
                 }
-                Vars.set("bcfg::awakening::shrineWorld", w.getName());
+                String configured = Vars.getString("bcfg::awakening::shrineWorld");
+                if (configured == null || configured.isBlank()) Vars.set("bcfg::awakening::shrineWorld", w.getName());
+                else if (!AwakeningArrivalRules.useBuiltWorld(configured, w.getName()))
+                    Text.send(p, "&eConfigured Awakening world remains " + configured + "; /awakening tp and ritual still use it.");
                 Text.send(p, "&aAwakening world loaded. " + (fresh ? "A temporary safety platform was created." : "Existing world blocks were not changed."));
                 Text.send(p, "&7Use /awakening build [schematic] to paste with FAWE or WorldEdit.");
                 return true;
@@ -96,7 +101,16 @@ final class AwakeningDimension {
             }
             case "status" -> {
                 World w = AwakeningShrines.world();
-                Text.send(p, "&6Awakening world: &f" + (w == null ? "not loaded" : w.getName()) + " &7| arrival: " + (Vars.getLocation(ARRIVAL) == null ? "unset" : "set"));
+                String configured = Vars.getString("bcfg::awakening::shrineWorld");
+                Location arrival = Vars.getLocation(ARRIVAL);
+                String worldLabel = w != null ? w.getName() : configured != null && !configured.isBlank()
+                        ? configured + " (not loaded)" : "not loaded";
+                String arrivalLabel = !Vars.isSet(ARRIVAL) ? "unset" : arrival == null ? "invalid"
+                        : arrival.getWorld() == null ? "world not loaded" : arrival.getWorld().getName();
+                Text.send(p, "&6Awakening world: &f" + worldLabel + " &7| arrival world: &f" + arrivalLabel);
+                if (w != null && arrival != null && arrival.getWorld() != null && !w.equals(arrival.getWorld()))
+                    Text.send(p, "&eThe saved arrival belongs to a different world; it has not been changed.");
+                Text.send(p, "&7Shrine world also controls /awakening tp and the ritual. Build always pastes into " + NAME + ".");
                 Text.send(p, "&7/awakening create | build [file] | tp [spawn] | leave | set | status | sky | shrines"); return true;
             }
             case "sky" -> {
@@ -151,13 +165,23 @@ final class AwakeningDimension {
                     java.util.List<Object> history = pasted == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(pasted);
                     history.add(b.minX() + "," + b.minY() + "," + b.minZ() + "," + b.maxX() + "," + b.maxY() + "," + b.maxZ());
                     Vars.set("aw::pasted::*", history);
-                    if (!Vars.getBool("aw::arrivalManual", false)) {
+                    String configured = Vars.getString("bcfg::awakening::shrineWorld");
+                    boolean matchesConfiguredWorld = AwakeningArrivalRules.useBuiltWorld(configured, w.getName());
+                    Location oldArrival = Vars.getLocation(ARRIVAL);
+                    boolean sameArrivalWorld = oldArrival != null && w.equals(oldArrival.getWorld());
+                    if (matchesConfiguredWorld && AwakeningArrivalRules.updateBuiltArrival(Vars.isSet(ARRIVAL), sameArrivalWorld,
+                            Vars.getBool("aw::arrivalManual", false))) {
                         Location arrival = new Location(w, 1.531, 63, 38.398, 179.4f, 1.3f);
                         if (safe(arrival)) Vars.set(ARRIVAL, arrival);
                         else Text.send(p, "&eSource arrival is not safe; use /awakening set after choosing a safe landing.");
+                    } else Text.send(p, "&eExisting arrival setting retained; inspect /awakening status before teleporting.");
+                    if (matchesConfiguredWorld) {
+                        if (configured == null || configured.isBlank()) Vars.set("bcfg::awakening::shrineWorld", w.getName());
+                        AwakeningShrines.placeConfigured(p);
+                    } else {
+                        Text.send(p, "&eConfigured world " + configured + " was retained; shrine placement was skipped. "
+                                + "The paste was in " + w.getName() + ".");
                     }
-                    Vars.set("bcfg::awakening::shrineWorld", w.getName());
-                    AwakeningShrines.placeConfigured(p);
                     try { if (!Vars.getBool("aw::skyOff", false)) AwakeningSky.rebuild(w); }
                     catch (RuntimeException ex) {
                         com.blissmp.BlissMP.getInstance().getLogger().warning("Awakening sky build failed: " + ex);

@@ -18,8 +18,9 @@ not bundled in this repository; names are case-sensitive on many servers.
 ## Awakening setup
 
 1. Run `/awakening create` as an operator to load or create `bliss_awakening`.
-   A new world gets a small temporary platform and saved arrival; an existing
-   world is not modified. `/awakening status` shows the configured world.
+   A new world gets a small temporary platform; its arrival is saved only if no
+   arrival value or manual setting exists. An existing world is not modified.
+   `/awakening status` shows the configured world and saved arrival's world.
 2. Put `awakening.schem` in `plugins/FastAsyncWorldEdit/schematics/` (or
    `plugins/WorldEdit/schematics/`) and run `/awakening build awakening.schem`.
    This is a BlissMP command, not `//schem load`; the file is not bundled here.
@@ -27,6 +28,16 @@ not bundled in this repository; names are case-sensitive on many servers.
    `/awakening tp spawn`, then stand in a safe place and run `/awakening set`.
    If spawn is also unsafe, use your world manager to reach a safe place first.
    A previous/failed paste requires `confirm` after the filename; inspect first.
+
+`/awakening shrines world` selects the world used by **shrines, `/awakening tp`,
+and the Awakening ritual**; it does not change an existing arrival. Creating or
+building the canonical world retains a different configured world and existing
+arrival settings. Builds always paste into `bliss_awakening`; if a different
+world is configured, managed shrine placement is skipped and an operator warning
+is shown. Select a different world only deliberately, and use `/awakening set`
+at a safe landing in it. A saved arrival in another or unloaded world is kept,
+not automatically migrated. A same-world automatic arrival may be updated by a
+build; a manually set arrival is retained.
 
 The schematic paste uses FAWE or WorldEdit if installed. It centers the clipboard
 bounds horizontally around zero, sets the bottom to Y=40, and ignores air,

@@ -649,7 +649,13 @@ without resolving server-specific settings and prior branding changes.
   the count is capped at 128. `/awakening shrines` supports source pedestal
   defaults, world selection, place/list/add/set/reset/clear and height/ring
   offsets, without deleting independently managed shrines. Set the loaded world
-  with `/awakening shrines world` while standing in it, then use `place`.
+  with `/awakening shrines world` while standing in it, then use `place`. This
+  same world selection also controls `/awakening tp` and the Awakening ritual;
+  it does not change a saved arrival. Canonical world creation and schematic
+  build preserve a different configured world and existing cross-world/manual
+  arrival. Build still pastes only into `bliss_awakening` and skips managed shrine
+  placement when a different world is configured. `/awakening status` identifies
+  the configured and arrival worlds. These behaviors need live-world testing.
   `/awakening create` loads or creates a void world; new worlds get a small safety
   platform. `/awakening build [filename]` (also `/blissdev awakening build`)
   uses an installed FAWE or WorldEdit
