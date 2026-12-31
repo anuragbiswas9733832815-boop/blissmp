@@ -27,7 +27,7 @@ final class GoldGemMenus implements Listener {
         final boolean builder;
         final Inventory inventory;
         final GoldMenuActionGate gate = new GoldMenuActionGate();
-        int mask;
+        final GoldBuilderState state = new GoldBuilderState();
         Menu(boolean builder) {
             this.builder = builder;
             this.inventory = Bukkit.createInventory(this, builder ? 36 : 45,
@@ -83,10 +83,10 @@ final class GoldGemMenus implements Listener {
     }
 
     private static void renderBuilder(Menu menu) {
-        List<String> selected = GoldGemFeature.goldGemHarvestList(menu.mask);
+        List<String> selected = GoldGemFeature.goldGemHarvestList(menu.state.mask());
         for (int i = 0; i < 8; i++) {
             String gem = GoldGemFeature.goldGemHarvestList(1 << i).get(0);
-            boolean enabled = (menu.mask & (1 << i)) != 0;
+            boolean enabled = (menu.state.mask() & (1 << i)) != 0;
             Object existing = Vars.getTemp(enabled ? "-gem::" + gem + "::2::10" : "-tradegui::" + gem + "2::02");
             ItemStack icon = existing instanceof ItemStack item && !item.getType().isAir()
                     ? item.clone() : named(enabled ? Material.LIME_STAINED_GLASS_PANE : Material.RED_STAINED_GLASS_PANE,
@@ -97,10 +97,15 @@ final class GoldGemMenus implements Listener {
             menu.inventory.setItem(9 + i, icon);
         }
         String first = selected.isEmpty() ? "" : selected.get(0);
-        menu.inventory.setItem(4, GoldGemFeature.buildGoldGem(selected, first));
-        menu.inventory.setItem(17, named(Material.BARRIER, "&cAwakened Gold unavailable", "&7Awakened mechanics have not been ported yet."));
-        menu.inventory.setItem(31, named(Material.EMERALD, selected.isEmpty() ? "&a&lGive empty Gold Gem" : "&a&lGive Gold Gem",
-                "&7Gives a Gold Gem with &f" + selected.size() + "&7 gem(s)"));
+        menu.inventory.setItem(4, menu.state.awakened()
+                ? AwakenedGoldItems.create(selected) : GoldGemFeature.buildGoldGem(selected, first));
+        menu.inventory.setItem(17, named(menu.state.awakened() ? Material.GLOWSTONE_DUST : Material.GOLD_INGOT,
+                menu.state.awakened() ? "&6&lAwakened preview selected" : "&6&lAwakened preview",
+                menu.state.mask() == 255 ? "&7Click to toggle Awakened Gold" : "&cSelect all eight gems first",
+                "&eAwakened abilities remain partial."));
+        menu.inventory.setItem(31, named(Material.EMERALD, menu.state.awakened() ? "&6&lGive Awakened Gold preview"
+                        : selected.isEmpty() ? "&a&lGive empty Gold Gem" : "&a&lGive Gold Gem",
+                menu.state.awakened() ? "&eSome abilities are unfinished" : "&7Gives a Gold Gem with &f" + selected.size() + "&7 gem(s)"));
     }
 
     @EventHandler public void onClick(InventoryClickEvent event) {
@@ -109,11 +114,7 @@ final class GoldGemMenus implements Listener {
         if (!menu.builder || !(event.getWhoClicked() instanceof Player player) || !player.isOp()) return;
         int slot = event.getRawSlot();
         if (slot < 0 || slot >= menu.inventory.getSize()) return;
-        if (slot == 17) {
-            Text.send(player, "&cAwakened Gold is not implemented yet.");
-            return;
-        }
-        if (!((slot >= 9 && slot <= 16) || slot == 29 || slot == 31 || slot == 33 || slot == 35)) return;
+        if (!((slot >= 9 && slot <= 17) || slot == 29 || slot == 31 || slot == 33 || slot == 35)) return;
         Object token = menu.gate.begin();
         if (token == null) return;
         // Bukkit inventory views and their contents must not be changed during a click transaction.
@@ -127,20 +128,26 @@ final class GoldGemMenus implements Listener {
 
     private void handleBuilderAction(Player player, Menu menu, int slot) {
         if (slot >= 9 && slot <= 16) {
-            menu.mask ^= 1 << (slot - 9);
+            menu.state.toggleFragment(slot - 9);
             player.playSound(player.getLocation(), "block.amethyst_block.chime", 1f, 1.2f);
             renderBuilder(menu);
+        } else if (slot == 17) {
+            if (!menu.state.toggleAwakened()) Text.send(player, "&cSelect all eight gems first.");
+            renderBuilder(menu);
         } else if (slot == 29 || slot == 33) {
-            menu.mask = slot == 29 ? 0 : 255;
+            if (slot == 29) menu.state.clear(); else menu.state.selectAll();
             renderBuilder(menu);
         } else if (slot == 35) {
             GoldGemFeature.openGoldGemGUI(player, 1);
         } else if (slot == 31) {
-            List<String> selected = GoldGemFeature.goldGemHarvestList(menu.mask);
-            ItemStack gem = GoldGemFeature.buildGoldGem(selected, selected.isEmpty() ? "" : selected.get(0));
+            List<String> selected = GoldGemFeature.goldGemHarvestList(menu.state.mask());
+            boolean awakened = menu.state.awakened();
+            ItemStack gem = awakened ? AwakenedGoldItems.create(selected)
+                    : GoldGemFeature.buildGoldGem(selected, selected.isEmpty() ? "" : selected.get(0));
             if (!GoldAdminGrant.give(player, gem)) return;
             player.closeInventory();
-            Text.send(player, "<##F6C500>🔮 &aGave a Gold Gem with &f" + selected.size() + "&a fragment(s).");
+            if (awakened) Text.send(player, "<##F6C500>🔮 &aGave an Awakened Gold preview. &eSome abilities are unfinished.");
+            else Text.send(player, "<##F6C500>🔮 &aGave a Gold Gem with &f" + selected.size() + "&a fragment(s).");
             player.playSound(player.getLocation(), "entity.item.pickup", 1f, 1.4f);
         }
     }

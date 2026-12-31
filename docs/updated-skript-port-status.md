@@ -432,7 +432,7 @@ features remain active unless explicitly changed below.
 
 - The remaining Binding Vows core, Trade Vow parity, and seven gem vow ability scripts.
 - Gold work started: `/gemshards` opens the read-only 32-shard reference,
-  and `/goldgemgui` opens the updated normal Gold Gem builder while preserving
+  and `/goldgemgui` opens the updated Gold Gem builder while preserving
   the 256-stage viewer via its button or numeric page argument. Builder updates,
   grants and menu transitions now run on the next tick after rechecking the open
   view and operator status. Duplicate pending clicks and actions from closed
@@ -442,8 +442,12 @@ features remain active unless explicitly changed below.
   in that slot; they do not drop overflow. Failed preflight leaves the menu open,
   and an unconfirmed write warns the operator to inspect inventory before
   retrying. This differs from the source's give/drop behavior and needs live
-  inventory and plugin-interaction testing. The builder's awakened option remains explicitly unavailable because Awakened Gold is only
-  partially ported. Live inventory and permission testing is outstanding.
+  inventory and plugin-interaction testing. Selecting all eight fragments unlocks
+  the builder's Awakened toggle; deselecting any fragment or clearing resets it.
+  Confirmation grants the existing all-fragment Awakened preview through the same
+  verified-slot mechanism, not the ritual, and warns that abilities are partial.
+  It does not enable any unfinished powers. Live inventory and permission testing
+  is outstanding.
   `/wirefragments` and `/fragmentcore` now give the updated ritual items,
   with PDC and legacy model/name recognition for ritual integration. The
   craftable Restoration Core is also recognized by its name, as in the source;
