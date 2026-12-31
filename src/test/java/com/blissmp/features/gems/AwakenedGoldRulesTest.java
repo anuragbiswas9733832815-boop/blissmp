@@ -51,6 +51,12 @@ class AwakenedGoldRulesTest {
         assertFalse(AwakenedGoldRules.raylerTarget(true, true, false, 1, 3));
         assertFalse(AwakenedGoldRules.raylerTarget(false, false, false, 1, 3));
     }
+    @Test void raylerKnockbackRequiresConfirmedBeamDamageInTheSameWorld() {
+        assertTrue(AwakenedGoldRules.raylerKnockback(true, true, true));
+        assertFalse(AwakenedGoldRules.raylerKnockback(false, true, true));
+        assertFalse(AwakenedGoldRules.raylerKnockback(true, false, true));
+        assertFalse(AwakenedGoldRules.raylerKnockback(true, true, false));
+    }
     @Test void wrathUsesSevenBlockSphereAndExcludesCasterOrDeadTargets() {
         assertTrue(AwakenedGoldRules.wrathTarget(false, true, 49));
         assertFalse(AwakenedGoldRules.wrathTarget(false, true, 49.01));

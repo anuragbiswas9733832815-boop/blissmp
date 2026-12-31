@@ -77,6 +77,10 @@ final class AwakenedGoldRules {
                 && distanceSquared >= 0 && distanceSquared <= radius * radius;
     }
 
+    static boolean raylerKnockback(boolean beamHit, boolean confirmedDamage, boolean sameWorld) {
+        return beamHit && confirmedDamage && sameWorld;
+    }
+
     static boolean wrathTarget(boolean self, boolean alive, double distanceSquared) {
         return !self && alive && Double.isFinite(distanceSquared) && distanceSquared >= 0 && distanceSquared <= 49;
     }

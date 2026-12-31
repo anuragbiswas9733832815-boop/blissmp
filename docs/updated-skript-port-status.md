@@ -603,9 +603,14 @@ without resolving server-specific settings and prior branding changes.
   logout/death/world change during windup cancels the burst. Left-click casts a simplified Rayler beam, advancing 1.1
   blocks per tick to at most 36 blocks with four-heart generic damage once per
   target, an end burst and a 90-second cooldown. It stops at sampled solid blocks
-  or unloaded chunks; the latter skips the end burst. The moving beam includes
-  multicolored core particles, twin helices and gem-shaped rings, but other source
-  particle effects remain simplified. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
+  or unloaded chunks; the latter skips the end burst. Beam knockback is only
+  applied after a single confirmed, uncancelled positive-damage event while the
+  target remains alive in the same world; ambiguous or cancelled hits skip the
+  push. Visual errors no longer stop later beam hits, and failed cast tasks
+  release their active slot. Damage, cancellation and scheduler interactions
+  require live Paper testing. The moving beam includes multicolored core
+  particles, twin helices and gem-shaped rings, but other source particle effects
+  remain simplified. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
   the Awakened movesets and harvested fragments without rebuilding the item.
   The no-argument command also cycles ordinary Gold fragments in harvest order;
   both selection commands retain unrelated item metadata. Ordinary Gold harvest

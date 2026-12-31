@@ -549,13 +549,24 @@ final class AwakenedGoldSnap implements Listener {
         Set<UUID> hit = new HashSet<>();
         hit.add(id);
         Text.send(caster, "&6🔮 You have activated Rayler");
-        origin.getWorld().playSound(origin, "block.beacon.power_select", 1.5f, 1.4f);
-        origin.getWorld().playSound(origin, "entity.illusioner.cast_spell", 1.2f, .8f);
-        origin.getWorld().playSound(origin, "block.amethyst_block.resonate", 1.5f, .6f);
+        try {
+            origin.getWorld().playSound(origin, "block.beacon.power_select", 1.5f, 1.4f);
+            origin.getWorld().playSound(origin, "entity.illusioner.cast_spell", 1.2f, .8f);
+            origin.getWorld().playSound(origin, "block.amethyst_block.resonate", 1.5f, .6f);
+        } catch (RuntimeException ex) { plugin.getLogger().warning("Rayler opening sound failed: " + ex.getMessage()); }
         BukkitRunnable cast = new BukkitRunnable() {
             private double head = 1.5;
             private int tick;
+            private boolean visualsActive = true;
             @Override public void run() {
+                try { advance(); }
+                catch (RuntimeException ex) {
+                    raylerCasts.remove(id);
+                    cancel();
+                    plugin.getLogger().warning("Rayler stopped after an error: " + ex.getMessage());
+                }
+            }
+            private void advance() {
                 if (!caster.isOnline() || caster.isDead() || !caster.getWorld().getUID().equals(world)) {
                     raylerCasts.remove(id);
                     cancel();
@@ -568,40 +579,55 @@ final class AwakenedGoldSnap implements Listener {
                     cancel(); // Do not load chunks or detonate beyond the loaded world.
                     return;
                 }
-                RaylerVisuals.segment(origin, direction, right, up, head, next);
+                if (visualsActive) {
+                    try {
+                        RaylerVisuals.segment(origin, direction, right, up, head, next);
+                        if ((tick + 1) % 3 == 0) {
+                            at.getWorld().playSound(at, "block.amethyst_block.chime", 1f, .6f + (tick + 1) * .04f);
+                            at.getWorld().playSound(at, "entity.firework_rocket.twinkle_far", .6f, 1.4f);
+                        }
+                        at.getWorld().spawnParticle(Particle.END_ROD, at, 6, .35, .35, .35, .02);
+                        at.getWorld().spawnParticle(Particle.DUST, at, 8, .5, .5, .5, 0,
+                                new Particle.DustOptions(Color.fromRGB(216, 168, 72), 1.3f));
+                    } catch (RuntimeException ex) {
+                        visualsActive = false;
+                        plugin.getLogger().warning("Rayler visuals stopped: " + ex.getMessage());
+                    }
+                }
                 head = next;
                 tick++;
-                if (tick % 3 == 0) {
-                    at.getWorld().playSound(at, "block.amethyst_block.chime", 1f, .6f + tick * .04f);
-                    at.getWorld().playSound(at, "entity.firework_rocket.twinkle_far", .6f, 1.4f);
-                }
-                at.getWorld().spawnParticle(Particle.END_ROD, at, 6, .35, .35, .35, .02);
-                at.getWorld().spawnParticle(Particle.DUST, at, 8, .5, .5, .5, 0,
-                        new Particle.DustOptions(Color.fromRGB(216, 168, 72), 1.3f));
                 raylerHit(at, caster, direction, hit, 3, true);
                 if (head >= 36 || at.getBlock().getType().isSolid()) {
                     raylerCasts.remove(id);
                     cancel();
-                    at.getWorld().playSound(at, "entity.generic.explode", 1.2f, 1.3f);
-                    at.getWorld().playSound(at, "entity.firework_rocket.large_blast", 1.5f, .9f);
-                    at.getWorld().playSound(at, "block.amethyst_block.resonate", 1.5f, 1.6f);
+                    try {
+                        at.getWorld().playSound(at, "entity.generic.explode", 1.2f, 1.3f);
+                        at.getWorld().playSound(at, "entity.firework_rocket.large_blast", 1.5f, .9f);
+                        at.getWorld().playSound(at, "block.amethyst_block.resonate", 1.5f, 1.6f);
+                    } catch (RuntimeException ex) { plugin.getLogger().warning("Rayler end sound failed: " + ex.getMessage()); }
                     raylerHit(at, caster, direction, hit, 4, false);
                 }
             }
         };
-        raylerCasts.put(id, cast.runTaskTimer(plugin, 1L, 1L));
+        try { raylerCasts.put(id, cast.runTaskTimer(plugin, 1L, 1L)); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Rayler could not start: " + ex.getMessage()); }
     }
 
-    private static void raylerHit(Location center, Player caster, Vector direction, Set<UUID> hit, double radius, boolean knockback) {
+    private void raylerHit(Location center, Player caster, Vector direction, Set<UUID> hit, double radius, boolean knockback) {
         for (Entity entity : center.getWorld().getNearbyEntities(center, radius, radius, radius)) {
             if (!(entity instanceof LivingEntity target)) continue;
-            if (!AwakenedGoldRules.raylerTarget(target.equals(caster), !target.isDead(), hit.contains(target.getUniqueId()),
-                    center.distanceSquared(target.getLocation()), radius)) continue;
-            hit.add(target.getUniqueId());
-            target.damage(8); // Four Skript hearts; no attacker attribution in the source.
-            if (knockback) {
-                target.setVelocity(direction.clone().multiply(.8).add(new Vector(0, .3, 0)));
-                target.getWorld().playSound(target.getLocation(), "entity.firework_rocket.blast", 1f, 1.2f);
+            try {
+                if (!AwakenedGoldRules.raylerTarget(target.equals(caster), !target.isDead(), hit.contains(target.getUniqueId()),
+                        center.distanceSquared(target.getLocation()), radius)) continue;
+                hit.add(target.getUniqueId());
+                boolean damaged = confirmedAbilityDamage(target, 8); // Four Skript hearts, without an attacker.
+                if (AwakenedGoldRules.raylerKnockback(knockback, damaged, center.getWorld().equals(target.getWorld()))) {
+                    target.setVelocity(direction.clone().multiply(.8).add(new Vector(0, .3, 0)));
+                    try { target.getWorld().playSound(target.getLocation(), "entity.firework_rocket.blast", 1f, 1.2f); }
+                    catch (RuntimeException ex) { plugin.getLogger().warning("Rayler hit sound failed: " + ex.getMessage()); }
+                }
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Rayler target effect failed for " + target.getUniqueId() + ": " + ex.getMessage());
             }
         }
     }
