@@ -560,8 +560,11 @@ without resolving server-specific settings and prior branding changes.
   not suppress passive effects or handlers that ignore cancelled events.
   Sneak-right-click starts a simplified Gilded Wrath with a 21-tick windup,
   7-block burst, three-heart generic damage, knockback and 50-second cooldown.
-  Its visuals are simplified, and interruption by logout/death/world change
-  cancels the burst. Left-click casts a simplified Rayler beam, advancing 1.1
+  Its bounded windup now includes source-timed chimes, a shrinking four-arm
+  spiral and a stationary 40-tick ash-ray aftermath; the particle density and
+  random effects remain simplified. Aftermath visuals are capped at 32, skip
+  unloaded chunks and stop on logout or plugin disable. Interruption by
+  logout/death/world change during windup cancels the burst. Left-click casts a simplified Rayler beam, advancing 1.1
   blocks per tick to at most 36 blocks with four-heart generic damage once per
   target, an end burst and a 90-second cooldown. It stops at sampled solid blocks
   or unloaded chunks; the latter skips the end burst. The moving beam includes

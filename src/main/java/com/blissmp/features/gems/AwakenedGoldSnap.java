@@ -60,6 +60,7 @@ final class AwakenedGoldSnap implements Listener {
     private final Map<UUID, Mark> marks = new HashMap<>();
     private final Map<UUID, BukkitTask> markVisuals = new HashMap<>();
     private final Map<UUID, BukkitTask> wrathCasts = new HashMap<>();
+    private final Map<UUID, BukkitTask> wrathAftermath = new HashMap<>();
     private final Map<UUID, BukkitTask> raylerCasts = new HashMap<>();
     private BukkitTask cleanup;
     private BukkitTask readyNotices;
@@ -125,6 +126,8 @@ final class AwakenedGoldSnap implements Listener {
         if (cleanup != null) cleanup.cancel();
         for (BukkitTask task : wrathCasts.values()) task.cancel();
         wrathCasts.clear();
+        for (BukkitTask task : wrathAftermath.values()) task.cancel();
+        wrathAftermath.clear();
         for (BukkitTask task : raylerCasts.values()) task.cancel();
         raylerCasts.clear();
         for (BukkitTask task : ladderCasts.values()) task.cancel();
@@ -518,6 +521,7 @@ final class AwakenedGoldSnap implements Listener {
         caster.getWorld().playSound(origin, "block.respawn_anchor.charge", 1.2f, .7f);
         BukkitRunnable cast = new BukkitRunnable() {
             private int tick;
+            private boolean visualsEnabled = true;
             @Override public void run() {
                 if (!caster.isOnline() || caster.isDead() || !caster.getWorld().getUID().equals(world)) {
                     wrathCasts.remove(id);
@@ -526,19 +530,46 @@ final class AwakenedGoldSnap implements Listener {
                 }
                 Location center = caster.getLocation();
                 if (++tick < 21) {
-                    if (tick % 2 == 0) {
-                        center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, .4, 0), 12, 3, .2, 3, 0);
-                        center.getWorld().spawnParticle(Particle.DUST, center.clone().add(0, .4, 0), 12, 3, .2, 3, 0,
-                                new Particle.DustOptions(Color.fromRGB(190, 170, 96), 1.2f));
+                    if (visualsEnabled) {
+                        try { WrathVisual.windup(center, tick); }
+                        catch (RuntimeException ex) {
+                            visualsEnabled = false;
+                            plugin.getLogger().warning("Wrath windup visual failed: " + ex.getMessage());
+                        }
                     }
                     return;
                 }
                 wrathCasts.remove(id);
                 cancel();
                 detonate(caster, center);
+                startWrathAftermath(id, center);
             }
         };
         wrathCasts.put(id, cast.runTaskTimer(plugin, 1L, 1L));
+    }
+
+    private void startWrathAftermath(UUID id, Location origin) {
+        BukkitTask previous = wrathAftermath.remove(id);
+        if (previous != null) previous.cancel();
+        if (wrathAftermath.size() >= 32) return;
+        Location center = origin.clone();
+        try { WrathVisual.burst(center); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Wrath burst visual failed: " + ex.getMessage()); }
+        BukkitRunnable visual = new BukkitRunnable() {
+            private int tick;
+            @Override public void run() {
+                if (!center.getWorld().isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) {
+                    wrathAftermath.remove(id); cancel(); return;
+                }
+                try { WrathVisual.aftermath(center, ++tick); }
+                catch (RuntimeException ex) {
+                    plugin.getLogger().warning("Wrath aftermath visual stopped: " + ex.getMessage());
+                    wrathAftermath.remove(id); cancel(); return;
+                }
+                if (tick >= 40) { wrathAftermath.remove(id); cancel(); }
+            }
+        };
+        wrathAftermath.put(id, visual.runTaskTimer(plugin, 1L, 1L));
     }
 
     private static void detonate(Player caster, Location center) {
@@ -560,6 +591,8 @@ final class AwakenedGoldSnap implements Listener {
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         BukkitTask task = wrathCasts.remove(event.getPlayer().getUniqueId());
         if (task != null) task.cancel();
+        BukkitTask aftermath = wrathAftermath.remove(event.getPlayer().getUniqueId());
+        if (aftermath != null) aftermath.cancel();
         BukkitTask ladder = ladderCasts.remove(event.getPlayer().getUniqueId());
         if (ladder != null) ladder.cancel();
         clearLadderVisual(event.getPlayer().getUniqueId());
