@@ -121,7 +121,10 @@ final class AwakenedGoldCombat implements Listener {
             BukkitTask cooldown = Bukkit.getScheduler().runTaskLater(plugin, () -> blackFlashCooldowns.remove(attackerId), 200L);
             blackFlashCooldowns.put(attackerId, cooldown);
             Text.send(attacker, "&f<##FFC23A>🔮 &0&lʙʟᴀᴄᴋ ꜰʟᴀꜱʜ");
-            blackFlash.play(attacker, target);
+            try { blackFlash.play(attacker, target); }
+            catch (RuntimeException ex) {
+                plugin.getLogger().warning("Black Flash visual failed during combat: " + ex);
+            }
         }
         if (has(attacker, "fire") && ThreadLocalRandom.current().nextInt(100) < 15) target.setFireTicks(80);
         if (has(attacker, "life") && undead(target)) {

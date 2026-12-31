@@ -561,7 +561,10 @@ without resolving server-specific settings and prior branding changes.
   per-viewer shader display are shared by combat and the operator `/blackflash
   [player|entity-uuid]` visual preview. The effect caps concurrent animations and
   viewers, cleans up displays on interruption, and needs the `astral:fx/vfx_flash`
-  resource-pack model; some source dust trails remain simplified.
+  resource-pack model; some source dust trails remain simplified. Visual setup
+  and per-animation runtime failures are isolated from combat and other running
+  Black Flash animations; display teleport cancellation removes that display.
+  Fault handling and cleanup still require live Paper and plugin-interaction tests.
   Ichor suspends nearby hostile ender
   pearls and wind charges, restoring their prior gravity on release, unload, or
   shutdown; saved recovery markers repair loaded entities after restart. Tracking

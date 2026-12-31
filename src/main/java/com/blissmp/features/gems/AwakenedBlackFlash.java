@@ -81,7 +81,7 @@ final class AwakenedBlackFlash {
                 if (target == null || !target.isValid() || !target.getWorld().equals(player.getWorld())) {
                     Text.send(sender, "&cTarget not found in your world."); return true;
                 }
-                if (!play(player, target)) Text.send(player, "&cToo many Black Flash effects are active; try again shortly.");
+                if (!play(player, target)) Text.send(player, "&cBlack Flash visuals could not start; check the log or try again shortly.");
                 return true;
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
@@ -114,26 +114,33 @@ final class AwakenedBlackFlash {
         Vector side = forward.clone().crossProduct(new Vector(0, 1, 0)).normalize();
         Effect effect = new Effect(target, world, forward, side);
         effects.add(effect);
-        Location center = target.getLocation().add(0, 1.1, 0);
-        world.playSound(center, "entity.generic.explode", 1.3f, 1.5f);
-        world.playSound(center, "entity.player.attack.crit", 1.5f, .6f);
-        world.playSound(center, "block.beacon.power_select", 1.5f, 2f);
-        world.playSound(center, "entity.lightning_bolt.thunder", .6f, 1.8f);
-        for (Player viewer : world.getPlayers()) {
-            if (effect.viewers.size() >= MAX_VIEWERS) break;
-            if (viewer.getLocation().distanceSquared(center) > 30 * 30) continue;
-            ItemDisplay display = world.spawn(viewer.getEyeLocation(), ItemDisplay.class, entity -> {
-                entity.addScoreboardTag("bliss_agg_flash");
-                entity.setVisibleByDefault(false);
-                entity.setPersistent(false);
-                entity.setBrightness(new Display.Brightness(15, 15));
-                entity.setTeleportDuration(1);
-                entity.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
-                        new Vector3f(-6, -6, -6), new Quaternionf()));
-                entity.setItemStack(frames.get(0));
-            });
-            effect.viewers.add(new Viewer(viewer.getUniqueId(), display));
-            viewer.showEntity(plugin, display);
+        try {
+            Location center = target.getLocation().add(0, 1.1, 0);
+            world.playSound(center, "entity.generic.explode", 1.3f, 1.5f);
+            world.playSound(center, "entity.player.attack.crit", 1.5f, .6f);
+            world.playSound(center, "block.beacon.power_select", 1.5f, 2f);
+            world.playSound(center, "entity.lightning_bolt.thunder", .6f, 1.8f);
+            for (Player viewer : world.getPlayers()) {
+                if (effect.viewers.size() >= MAX_VIEWERS) break;
+                if (viewer.getLocation().distanceSquared(center) > 30 * 30) continue;
+                ItemDisplay display = world.spawn(viewer.getEyeLocation(), ItemDisplay.class, entity -> {
+                    entity.addScoreboardTag("bliss_agg_flash");
+                    entity.setVisibleByDefault(false);
+                    entity.setPersistent(false);
+                    entity.setBrightness(new Display.Brightness(15, 15));
+                    entity.setTeleportDuration(1);
+                    entity.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                            new Vector3f(-6, -6, -6), new Quaternionf()));
+                    entity.setItemStack(frames.get(0));
+                });
+                effect.viewers.add(new Viewer(viewer.getUniqueId(), display));
+                viewer.showEntity(plugin, display);
+            }
+        } catch (RuntimeException ex) {
+            effects.remove(effect);
+            remove(effect);
+            plugin.getLogger().warning("Black Flash visual could not start: " + ex);
+            return false;
         }
         return true;
     }
@@ -142,31 +149,40 @@ final class AwakenedBlackFlash {
         Iterator<Effect> it = effects.iterator();
         while (it.hasNext()) {
             Effect effect = it.next();
-            if (!effect.target.isValid() || !effect.target.getWorld().equals(effect.world) || ++effect.age > 29) {
-                remove(effect); it.remove(); continue;
-            }
-            for (Viewer viewer : effect.viewers) {
-                Player player = Bukkit.getPlayer(viewer.player);
-                if (effect.age > 13 || player == null || !player.isOnline() || !player.getWorld().equals(effect.world)) {
-                    if (viewer.display.isValid()) viewer.display.remove();
-                    continue;
+            try {
+                if (!effect.target.isValid() || !effect.target.getWorld().equals(effect.world) || ++effect.age > 29) {
+                    remove(effect); it.remove(); continue;
                 }
-                if (viewer.display.isValid()) {
-                    viewer.display.teleport(player.getEyeLocation());
-                    viewer.display.setItemStack(frames.get(effect.age - 1));
+                for (Viewer viewer : effect.viewers) {
+                    Player player = Bukkit.getPlayer(viewer.player);
+                    if (effect.age > 13 || player == null || !player.isOnline() || !player.getWorld().equals(effect.world)) {
+                        if (viewer.display.isValid()) viewer.display.remove();
+                        continue;
+                    }
+                    if (viewer.display.isValid()) {
+                        if (!viewer.display.teleport(player.getEyeLocation())) {
+                            viewer.display.remove();
+                            continue;
+                        }
+                        viewer.display.setItemStack(frames.get(effect.age - 1));
+                    }
                 }
-            }
-            Location center = effect.target.getLocation().add(0, 1.1, 0);
-            if (effect.age == 3) {
-                effect.world.playSound(center, "block.amethyst_block.resonate", 1.5f, 1.4f);
-                effect.world.playSound(center, "entity.firework_rocket.twinkle", 1.2f, 1.2f);
-            }
-            int t = effect.age - 3;
-            if (t < 1) continue;
-            if (t <= 20 && t % 2 == 1) drawStar(effect, center, t);
-            if (t <= 18) {
-                effect.world.spawnParticle(Particle.WAX_ON, center, 3, 2, 2, 2, 0);
-                effect.world.spawnParticle(Particle.END_ROD, center, 2, 1.2, 1.5, 1.2, .04);
+                Location center = effect.target.getLocation().add(0, 1.1, 0);
+                if (effect.age == 3) {
+                    effect.world.playSound(center, "block.amethyst_block.resonate", 1.5f, 1.4f);
+                    effect.world.playSound(center, "entity.firework_rocket.twinkle", 1.2f, 1.2f);
+                }
+                int t = effect.age - 3;
+                if (t < 1) continue;
+                if (t <= 20 && t % 2 == 1) drawStar(effect, center, t);
+                if (t <= 18) {
+                    effect.world.spawnParticle(Particle.WAX_ON, center, 3, 2, 2, 2, 0);
+                    effect.world.spawnParticle(Particle.END_ROD, center, 2, 1.2, 1.5, 1.2, .04);
+                }
+            } catch (RuntimeException ex) {
+                remove(effect);
+                it.remove();
+                plugin.getLogger().warning("Black Flash visual stopped: " + ex);
             }
         }
     }
@@ -185,8 +201,14 @@ final class AwakenedBlackFlash {
         }
     }
 
-    private static void remove(Effect effect) {
-        for (Viewer viewer : effect.viewers) if (viewer.display.isValid()) viewer.display.remove();
+    private void remove(Effect effect) {
+        for (Viewer viewer : effect.viewers) {
+            try {
+                if (viewer.display.isValid()) viewer.display.remove();
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Failed to remove Black Flash display: " + ex);
+            }
+        }
         effect.viewers.clear();
     }
 }
