@@ -138,7 +138,7 @@ final class GoldGemMenus implements Listener {
         } else if (slot == 31) {
             List<String> selected = GoldGemFeature.goldGemHarvestList(menu.mask);
             ItemStack gem = GoldGemFeature.buildGoldGem(selected, selected.isEmpty() ? "" : selected.get(0));
-            player.getInventory().addItem(gem).values().forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
+            if (!GoldAdminGrant.give(player, gem)) return;
             player.closeInventory();
             Text.send(player, "<##F6C500>🔮 &aGave a Gold Gem with &f" + selected.size() + "&a fragment(s).");
             player.playSound(player.getLocation(), "entity.item.pickup", 1f, 1.4f);

@@ -2332,8 +2332,7 @@ public final class GoldGemFeature implements Feature {
                 int idx = GoldStageViewRules.stage(view.page, slot);
                 List<String> fragments = goldGemHarvestList(idx);
                 String selected = fragments.isEmpty() ? "" : fragments.get(0);
-                player.getInventory().addItem(buildGoldGem(fragments, selected)).values()
-                        .forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
+                if (!GoldAdminGrant.give(player, buildGoldGem(fragments, selected))) return;
                 send(player, "<##F6C500>🔮 &aGold gem stage &6" + idx + "&a given.");
                 player.playSound(player.getLocation(), "entity.item.pickup", 1.0f, 1.4f);
             });

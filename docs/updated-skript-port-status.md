@@ -438,8 +438,11 @@ features remain active unless explicitly changed below.
   view and operator status. Duplicate pending clicks and actions from closed
   menus are discarded. The stage viewer likewise defers navigation and grants,
   rechecks permissions, and retains its page per view rather than per player.
-  Full-inventory stage grants drop leftovers at the player instead of losing
-  them. The builder's awakened option remains explicitly unavailable because Awakened Gold is only
+  Builder and stage grants now require a free storage slot and verify the item
+  in that slot; they do not drop overflow. Failed preflight leaves the menu open,
+  and an unconfirmed write warns the operator to inspect inventory before
+  retrying. This differs from the source's give/drop behavior and needs live
+  inventory and plugin-interaction testing. The builder's awakened option remains explicitly unavailable because Awakened Gold is only
   partially ported. Live inventory and permission testing is outstanding.
   `/wirefragments` and `/fragmentcore` now give the updated ritual items,
   with PDC and legacy model/name recognition for ritual integration. The
