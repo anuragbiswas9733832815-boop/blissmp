@@ -607,11 +607,16 @@ without resolving server-specific settings and prior branding changes.
   plugin that cancels an event later may still race these effects. Live combat
   and protection-plugin testing is needed. Ordinary Gold Flux conduction now
   applies to entity targets, not just players, and tracks target UUIDs rather
-  than retaining entity references. It still requires the numeric Skript
-  variable `bcfg::goldgem::goldgem-flux-conduction-step`; no default was given
-  in the ordinary Gold source. An unset max retains the existing unlimited-stack
-  behavior; a configured max may be exceeded by one step as in the source.
-  Negative, non-finite or overflowing settings are skipped. Conduction updates
+  than retaining entity references. The ordinary source supplies no defaults
+  for Life undead bonus or Flux conduction: configure the numeric
+  `gold-gem.ordinary-fragments.life-undead-bonus`, `flux-conduction-step`, and
+  optionally `flux-conduction-max` in config.yml (existing configs may need
+  these keys added). Null leaves the bonus/step off and the max unlimited;
+  existing `bcfg::goldgem::goldgem-*` variables take precedence, including when
+  invalid. Awakened Gold's source defaults of 0.5, 0.5 and 4 are optional
+  examples, not ordinary Gold defaults. A configured max may be exceeded by
+  one step as in the source. Negative, non-finite or overflowing settings are
+  skipped. Conduction updates
   on the damage event and can still advance if another plugin cancels it later;
   live combat and protection-plugin testing is needed. Normal and harvested Gold Flux arrow
   charges are now keyed to the individual arrow instead of the shooter: an

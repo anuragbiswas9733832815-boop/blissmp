@@ -12,6 +12,22 @@ final class GoldFragmentCombatRules {
         return !self && !disabled && fire && roll >= 0 && roll < 15;
     }
 
+    /** Prefer an existing legacy value; invalid values do not fall through to config. */
+    static double setting(Object legacy, Object configured) {
+        Object value = legacy != null ? legacy : configured;
+        if (value == null) return Double.NaN;
+        if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue()))
+            return Double.NEGATIVE_INFINITY;
+        return number.doubleValue();
+    }
+
+    static double lifeDamage(double damage, double bonus) {
+        if (!Double.isFinite(damage) || damage < 0 || !Double.isFinite(bonus) || bonus < 0)
+            return Double.NaN;
+        double result = damage + damage * bonus;
+        return Double.isFinite(result) ? result : Double.NaN;
+    }
+
     /** Source increments while below max (and can overshoot by one step). NaN max means unset. */
     static double conduction(double previous, boolean sameTarget, double step, double maximum) {
         if (!Double.isFinite(step) || step < 0 || (!Double.isNaN(maximum) && (!Double.isFinite(maximum) || maximum < 0)))

@@ -649,6 +649,12 @@ public final class GoldGemFeature implements Feature {
         return cfg instanceof Number n ? n.doubleValue() : Double.NaN;
     }
 
+    private static double ordinaryFragmentSetting(String legacySuffix, String configName) {
+        BlissMP plugin = BlissMP.getInstance();
+        Object configured = plugin == null ? null : plugin.getConfig().get("gold-gem.ordinary-fragments." + configName);
+        return GoldFragmentCombatRules.setting(Vars.get("bcfg::goldgem::goldgem-" + legacySuffix), configured);
+    }
+
     // ------------------------------------------------------------------
     // harvest + stolen-gem persistence/return
     // ------------------------------------------------------------------
@@ -2182,12 +2188,9 @@ public final class GoldGemFeature implements Feature {
                             1));
             ItemStack offhand = attacker.getInventory().getItemInOffHand();
             if (!Bliss.isWieldingGemOrGold(offhand, "life")) {
-                double bonus = cfg("bcfg::goldgem"
-                        + "::goldgem-life-undead-bonus");
-                if (!Double.isNaN(bonus)) {
-                    event.setDamage(event.getDamage()
-                            + event.getDamage() * bonus);
-                }
+                double bonus = ordinaryFragmentSetting("life-undead-bonus", "life-undead-bonus");
+                double damage = GoldFragmentCombatRules.lifeDamage(event.getDamage(), bonus);
+                if (Double.isFinite(damage)) event.setDamage(damage);
             }
         }
 
@@ -2314,8 +2317,8 @@ public final class GoldGemFeature implements Feature {
             }
             Entity victim = event.getEntity();
             UUID uuid = attacker.getUniqueId();
-            double step = cfg("bcfg::goldgem::goldgem-flux-conduction-step");
-            double max = cfg("bcfg::goldgem::goldgem-flux-conduction-max");
+            double step = ordinaryFragmentSetting("flux-conduction-step", "flux-conduction-step");
+            double max = ordinaryFragmentSetting("flux-conduction-max", "flux-conduction-max");
             Object target = Vars.getTemp("-GoldFlowTarget::" + uuid);
             boolean sameTarget = victim.getUniqueId().equals(target)
                     || target instanceof Entity old && victim.getUniqueId().equals(old.getUniqueId());

@@ -20,6 +20,21 @@ class GoldFragmentCombatRulesTest {
         assertFalse(GoldFragmentCombatRules.fireMelee(false, true, true, 0));
         assertFalse(GoldFragmentCombatRules.fireMelee(false, false, false, 0));
     }
+    @Test void legacySettingsOverrideConfigAndInvalidValuesDoNotFallThrough() {
+        assertTrue(Double.isNaN(GoldFragmentCombatRules.setting(null, null)));
+        assertEquals(.5, GoldFragmentCombatRules.setting(null, .5));
+        assertEquals(2, GoldFragmentCombatRules.setting(2, .5));
+        assertEquals(Double.NEGATIVE_INFINITY, GoldFragmentCombatRules.setting("bad", .5));
+        assertEquals(Double.NEGATIVE_INFINITY, GoldFragmentCombatRules.setting(Double.NaN, 4));
+        assertEquals(Double.NEGATIVE_INFINITY, GoldFragmentCombatRules.setting(null, Double.POSITIVE_INFINITY));
+    }
+    @Test void lifeBonusRejectsUnsetNegativeAndOverflow() {
+        assertEquals(15, GoldFragmentCombatRules.lifeDamage(10, .5));
+        assertEquals(10, GoldFragmentCombatRules.lifeDamage(10, 0));
+        assertTrue(Double.isNaN(GoldFragmentCombatRules.lifeDamage(10, Double.NaN)));
+        assertTrue(Double.isNaN(GoldFragmentCombatRules.lifeDamage(10, -1)));
+        assertTrue(Double.isNaN(GoldFragmentCombatRules.lifeDamage(Double.MAX_VALUE, 2)));
+    }
     @Test void conductionAccumulatesPerTargetAndPreservesSourceOvershoot() {
         assertEquals(.5, GoldFragmentCombatRules.conduction(3, false, .5, 4));
         assertEquals(1, GoldFragmentCombatRules.conduction(.5, true, .5, 4));

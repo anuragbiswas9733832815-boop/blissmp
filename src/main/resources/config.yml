@@ -308,6 +308,14 @@ gold-gem:
   # /testsky preview duration; clamped to 1–60 seconds. Existing Skript
   # variable bcfg::goldgem::len-testSky-1 takes precedence if numeric.
   test-sky-duration-seconds: 10
+  ordinary-fragments:
+    # Ordinary Gold's source specifies no defaults. Set numeric values to enable
+    # these bonuses; null leaves them disabled (or unlimited for the max).
+    # Existing bcfg::goldgem::goldgem-* variables take precedence.
+    # Example values based on Awakened Gold: 0.5, 0.5 and 4 respectively.
+    life-undead-bonus: null
+    flux-conduction-step: null
+    flux-conduction-max: null
   ritual:
     # Optional, large temporary dome using the resource pack model astral:fx/dome_gold.
     # Visible to nearby players; leave false if the resource pack is not installed.
