@@ -161,7 +161,11 @@ features remain active unless explicitly changed below.
   the last frame; no item is dropped if the center chunk unloads or rendering
   fails first. Drop cancellation, shutdown and scheduler failures are not
   crash-atomic and may require operator review. Live event, visual, item-drop
-  and performance testing is outstanding. Carried soul tracking also refreshes
+  and performance testing is outstanding. The story now runs 504 frames and
+  uses the source's 20-tick intro and 600-tick line-title stays; the first line
+  is rendered on the first scheduled tick. Later lines replace earlier titles,
+  and the ending still clears them after the existing delay. Resource-pack sound
+  and live multiplayer title testing remain necessary. Carried soul tracking also refreshes
   after allowed inventory clicks, drags and hand swaps, inventory close and death;
   requests coalesce for one tick and stale callbacks cannot overwrite a reconnect.
   Unobserved direct inventory changes by other plugins can still leave tracking

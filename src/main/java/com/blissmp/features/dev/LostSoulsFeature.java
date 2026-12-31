@@ -67,7 +67,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LostSoulsFeature implements Feature {
 
     /* Script options ({@…}) */
-    static final int SONG_TICKS = 504;
     static final double BEACON_HEIGHT = 10.0;
     static final double NEEDLE_MIN = 4.0;
     static final double NEEDLE_MAX = 10.0;
@@ -576,7 +575,7 @@ public class LostSoulsFeature implements Feature {
         Location b = beacon();
         if (b != null) refreshLostSoulEntities(b);
 
-        Title.Times times = Title.Times.times(Duration.ZERO, Duration.ofMillis(200), Duration.ZERO);
+        Title.Times times = Title.Times.times(Duration.ZERO, LostSoulStoryTiming.INTRO_STAY, Duration.ZERO);
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.showTitle(Title.title(Text.mm("&6&lLost Souls:"), Text.mm(""), times));
             p.playSound(net.kyori.adventure.sound.Sound.sound(
@@ -591,12 +590,12 @@ public class LostSoulsFeature implements Feature {
             if (next <= 16 && elapsed >= LINE_TICK[next]) {
                 lineIndex = next;
                 String line = LINE_TEXT[next];
-                Title.Times t600 = Title.Times.times(Duration.ZERO, Duration.ofMillis(6000), Duration.ZERO);
+                Title.Times t600 = Title.Times.times(Duration.ZERO, LostSoulStoryTiming.LINE_STAY, Duration.ZERO);
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     p.showTitle(Title.title(Text.mm("&6&lLost Souls:"), Text.mm("&f" + line), t600));
                 }
             }
-            if (elapsed >= SONG_TICKS) {
+            if (LostSoulStoryTiming.finished(elapsed)) {
                 if (songTask != -1) {
                     Bukkit.getScheduler().cancelTask(songTask);
                     songTask = -1;
