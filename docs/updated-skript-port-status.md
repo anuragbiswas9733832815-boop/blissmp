@@ -508,7 +508,10 @@ features remain active unless explicitly changed below.
   outstanding. When
   carrying all seven fragments and a core, players see a non-consuming crown of
   seven orbiting displays; it is capped at 16 concurrent players and cleans up
-  when prerequisites are lost. A bounded falling gold-dust approximation follows
+  when prerequisites are lost or a dropped-fragment assembly or wheel is active,
+  even if the player has duplicate fragments. The crown can return after an
+  interrupted assembly when the inputs are still carried. Live overlap testing
+  is outstanding. A bounded falling gold-dust approximation follows
   the source's eight-tick spark cadence, falling speed, lifetime and movement
   checks, with at most six spark points per crown and no new display entities.
   Stationary players also see a reduced two-arm foot-spark approximation; it

@@ -150,6 +150,7 @@ final class GoldRitualDrops implements Listener {
         }
         return true;
     }
+    boolean assembling(UUID id) { return windups.containsKey(id); }
     String state(UUID id) {
         if (windups.containsKey(id)) return "dropped-fragment assembly";
         if (checks.containsKey(id)) return "waiting for dropped fragment";

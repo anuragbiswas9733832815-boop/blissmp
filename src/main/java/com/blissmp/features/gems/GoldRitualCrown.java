@@ -31,6 +31,7 @@ final class GoldRitualCrown implements Listener {
     private static final int LIMIT = 16;
     private final BlissMP plugin;
     private final GoldRitualWheelPreview wheelPreview;
+    private final GoldRitualDrops ritualDrops;
     private final Map<UUID, List<ItemDisplay>> active = new HashMap<>();
     private final Map<UUID, Long> retryAfter = new HashMap<>();
     private final Map<UUID, GoldCrownSparks> sparks = new HashMap<>();
@@ -40,9 +41,10 @@ final class GoldRitualCrown implements Listener {
     private BukkitTask task;
     private long tick;
 
-    GoldRitualCrown(BlissMP plugin, GoldRitualWheelPreview wheelPreview) {
+    GoldRitualCrown(BlissMP plugin, GoldRitualWheelPreview wheelPreview, GoldRitualDrops ritualDrops) {
         this.plugin = plugin;
         this.wheelPreview = wheelPreview;
+        this.ritualDrops = ritualDrops;
     }
     void enable() {
         Bukkit.getPluginManager().registerEvents(this, plugin);
@@ -67,8 +69,9 @@ final class GoldRitualCrown implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             UUID id = player.getUniqueId();
             var inventory = Arrays.asList(player.getInventory().getContents());
-            boolean ready = !wheelPreview.active(id) && player.isValid() && !player.isDead() && GoldRitualItems.hasAllFragments(inventory)
-                    && inventory.stream().anyMatch(GoldRitualItems::isCore);
+            boolean ready = GoldCrownReadiness.show(player.isValid(), player.isDead(),
+                    GoldRitualItems.hasAllFragments(inventory), inventory.stream().anyMatch(GoldRitualItems::isCore),
+                    wheelPreview.active(id), ritualDrops.assembling(id));
             List<ItemDisplay> displays = active.get(id);
             if (!ready || displays != null && displays.stream().anyMatch(display -> !display.isValid()
                     || !display.getWorld().equals(player.getWorld()))) {
