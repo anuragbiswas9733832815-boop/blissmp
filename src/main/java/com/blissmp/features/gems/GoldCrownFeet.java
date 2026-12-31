@@ -35,7 +35,9 @@ final class GoldCrownFeet {
             next.add(new Spark(nx, spark.y(), nz, spark.vx() * .9216, spark.vz() * .9216, age));
         }
         angle = (angle + 19.2) % 360;
-        for (int arm = 0; arm < 2 && next.size() < LIMIT; arm++) {
+        for (int arm = 0; arm < 2; arm++) {
+            // The source reuses its oldest active slot when its pool is full.
+            if (next.size() >= LIMIT) next.remove(0);
             double radians = Math.toRadians(angle + arm * 180);
             next.add(new Spark(x, y + .08 + arm * .001, z,
                     Math.cos(radians) * .05, Math.sin(radians) * .05, 0));

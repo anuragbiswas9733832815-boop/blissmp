@@ -34,6 +34,18 @@ class GoldCrownFeetTest {
         assertEquals(2, effect.advance(0, 64, 0).size());
     }
 
+    @Test void fullPoolReplacesOldestAndContinuesEmitting() {
+        var effect = new GoldCrownFeet();
+        effect.advance(0, 64, 0);
+        for (int i = 0; i < 80; i++) {
+            var snapshot = effect.advance(0, 64, 0);
+            assertEquals(2, snapshot.stream().filter(s -> s.age() == 0).count());
+            assertTrue(snapshot.size() <= GoldCrownFeet.LIMIT);
+            if (snapshot.size() == GoldCrownFeet.LIMIT)
+                assertEquals(46, snapshot.get(0).age());
+        }
+    }
+
     @Test void longRunningEffectIsBoundedAndSnapshotsAreImmutable() {
         var effect = new GoldCrownFeet();
         effect.advance(0, 64, 0);

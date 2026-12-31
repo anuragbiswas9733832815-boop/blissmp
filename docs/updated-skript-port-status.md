@@ -553,7 +553,8 @@ features remain active unless explicitly changed below.
   Stationary players also see a reduced two-arm foot-spark approximation; it
   samples every two ticks, emits two points per sample, uses the source's spin,
   friction, lifetime and movement thresholds, and caps each crown at 48 points
-  instead of 520 display entities. Movement clears those points; sampled movement
+  instead of 520 display entities. At the cap, the oldest points are replaced
+  as in the source rather than pausing emission. Movement clears those points; sampled movement
   and reduced density differ from the original. Both spark effects skip unloaded
   chunks, and visual errors back off independently without stopping the crown.
   Foot sparks still use dust instead of the source's animated models. Cancelled
