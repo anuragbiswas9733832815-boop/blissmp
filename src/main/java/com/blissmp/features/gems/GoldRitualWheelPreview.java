@@ -16,6 +16,7 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -96,6 +97,19 @@ final class GoldRitualWheelPreview implements Listener {
             return;
         }
         beginInventory(player);
+    }
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDisplayInteract(PlayerInteractEntityEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || !(event.getRightClicked() instanceof ItemDisplay display)) return;
+        Player player = event.getPlayer();
+        Wheel wheel = wheels.get(player.getUniqueId());
+        if (wheel == null || wheel.lodgeAt >= 0 || !GoldRitualItems.isCore(player.getInventory().getItemInMainHand())) return;
+        boolean ownDisplay = wheel.displays.stream().anyMatch(item -> item.getUniqueId().equals(display.getUniqueId()));
+        boolean sameWorld = player.getWorld().equals(wheel.center.getWorld()) && display.getWorld().equals(wheel.center.getWorld());
+        double distance = sameWorld ? player.getLocation().distanceSquared(wheel.center) : Double.NaN;
+        if (!GoldRitualWheelGeometry.canLodgeDisplay(true, true, ownDisplay, true, sameWorld, distance)) return;
+        event.setCancelled(true);
+        lodge(player, wheel);
     }
     private boolean lodge(Player player, Wheel existing) {
         UUID id = player.getUniqueId();

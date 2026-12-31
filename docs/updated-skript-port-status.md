@@ -484,7 +484,11 @@ features remain active unless explicitly changed below.
   state is not imported.
   Right-clicking a core with seven distinct fragments and
   a standard gem starts the wheel; right-click again nearby to lodge the core and
-  begin a simplified 31-second creation sequence. Seven fragment displays orbit
+  begin a simplified 31-second creation sequence. An uncancelled main-hand click
+  on one of that player's own wheel displays also lodges the core within 5.5
+  blocks. Unlike the source, clicks on unrelated nearby displays are ignored;
+  whether displays receive clicks on the live server/client still needs testing.
+  Seven fragment displays orbit
   a Gold frame and fly into it in source impact order, changing the frame models
   700–707, followed by the receptacle and reward models; a bounded gold particle
   sphere and selected source sounds accompany the sequence. The selected standard

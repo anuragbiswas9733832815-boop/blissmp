@@ -4,6 +4,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GoldRitualWheelGeometryTest {
+    @Test void displayLodgingRequiresOwnNearbyWaitingWheelAndCore() {
+        assertTrue(GoldRitualWheelGeometry.canLodgeDisplay(true, true, true, true, true, 5.5 * 5.5));
+        assertFalse(GoldRitualWheelGeometry.canLodgeDisplay(false, true, true, true, true, 0));
+        assertFalse(GoldRitualWheelGeometry.canLodgeDisplay(true, false, true, true, true, 0));
+        assertFalse(GoldRitualWheelGeometry.canLodgeDisplay(true, true, false, true, true, 0));
+        assertFalse(GoldRitualWheelGeometry.canLodgeDisplay(true, true, true, false, true, 0));
+        assertFalse(GoldRitualWheelGeometry.canLodgeDisplay(true, true, true, true, false, 0));
+        assertFalse(GoldRitualWheelGeometry.canLodgeDisplay(true, true, true, true, true, 30.251));
+        assertFalse(GoldRitualWheelGeometry.canLodgeDisplay(true, true, true, true, true, -1));
+        assertFalse(GoldRitualWheelGeometry.canLodgeDisplay(true, true, true, true, true, Double.NaN));
+    }
     @Test void positionsFormVerticalWheelFacingPlayer() {
         for (int i = 0; i < 7; i++) {
             var p = GoldRitualWheelGeometry.point(22, i, 3, 4);
