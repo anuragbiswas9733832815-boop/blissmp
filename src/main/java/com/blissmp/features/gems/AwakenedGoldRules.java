@@ -119,6 +119,11 @@ final class AwakenedGoldRules {
         return sameTarget ? Math.min(maximum, previous + step) : step;
     }
 
+    static boolean midasCommit(boolean sameGeneration, boolean cancelled, boolean ownerEligible,
+                               boolean dropValid, boolean exactSnapshot) {
+        return sameGeneration && !cancelled && ownerEligible && dropValid && exactSnapshot;
+    }
+
     static String midas(String material, boolean hasMetadata) {
         if (hasMetadata) return null; // Do not destroy custom names, PDC, or other plugin data.
         return switch (material) {

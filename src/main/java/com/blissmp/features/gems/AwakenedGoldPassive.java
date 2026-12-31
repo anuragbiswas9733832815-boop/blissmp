@@ -30,10 +30,12 @@ final class AwakenedGoldPassive implements Listener {
     private final BlissMP plugin;
     private BukkitTask task;
     private BukkitTask buffTask;
+    private long generation;
 
     AwakenedGoldPassive(BlissMP plugin) { this.plugin = plugin; }
 
     void enable() {
+        generation++;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player player : Bukkit.getOnlinePlayers()) update(player, carries(player));
@@ -88,9 +90,25 @@ final class AwakenedGoldPassive implements Listener {
             event.getPlayer().sendActionBar(Text.mm("<##F6A849>You can't drop your gem."));
             return;
         }
-        if (!carries(event.getPlayer())) return;
-        String replacement = AwakenedGoldRules.midas(item.getType().name(), item.hasItemMeta());
-        if (replacement != null) event.getItemDrop().setItemStack(new ItemStack(Material.valueOf(replacement), item.getAmount()));
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMidasDrop(PlayerDropItemEvent event) {
+        Player player = event.getPlayer();
+        if (!carries(player)) return;
+        var drop = event.getItemDrop();
+        ItemStack snapshot = drop.getItemStack().clone();
+        String replacement = AwakenedGoldRules.midas(snapshot.getType().name(), snapshot.hasItemMeta());
+        if (replacement == null) return;
+        long expectedGeneration = generation;
+        // Do not alter the drop while later listeners may still cancel or modify it.
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            boolean valid = drop.isValid() && !drop.isDead();
+            boolean exact = valid && snapshot.equals(drop.getItemStack());
+            if (!AwakenedGoldRules.midasCommit(expectedGeneration == generation, event.isCancelled(),
+                    player.isOnline() && !player.isDead() && carries(player), valid, exact)) return;
+            drop.setItemStack(new ItemStack(Material.valueOf(replacement), snapshot.getAmount()));
+        });
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -134,6 +152,7 @@ final class AwakenedGoldPassive implements Listener {
     }
 
     void disable() {
+        generation++;
         if (task != null) task.cancel();
         if (buffTask != null) buffTask.cancel();
         HandlerList.unregisterAll(this);

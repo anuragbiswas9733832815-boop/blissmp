@@ -126,6 +126,14 @@ class AwakenedGoldRulesTest {
         assertEquals(.5, AwakenedGoldRules.conduction(0, false, Double.NaN, Double.NaN), 1e-9);
         assertEquals(0, AwakenedGoldRules.conduction(-1, true, 0, 4), 1e-9);
     }
+    @Test void midasRequiresUnchangedSuccessfulDropAndEligibleOwner() {
+        assertTrue(AwakenedGoldRules.midasCommit(true, false, true, true, true));
+        assertFalse(AwakenedGoldRules.midasCommit(false, false, true, true, true));
+        assertFalse(AwakenedGoldRules.midasCommit(true, true, true, true, true));
+        assertFalse(AwakenedGoldRules.midasCommit(true, false, false, true, true));
+        assertFalse(AwakenedGoldRules.midasCommit(true, false, true, false, true));
+        assertFalse(AwakenedGoldRules.midasCommit(true, false, true, true, false));
+    }
     @Test void midasNeverErasesCustomItemMetadata() {
         assertEquals("GOLDEN_APPLE", AwakenedGoldRules.midas("APPLE", false));
         assertEquals("ENCHANTED_GOLDEN_APPLE", AwakenedGoldRules.midas("GOLDEN_APPLE", false));

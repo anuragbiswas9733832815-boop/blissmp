@@ -546,8 +546,12 @@ without resolving server-specific settings and prior branding changes.
   Ichor suspends nearby hostile ender
   pearls and wind charges, restoring their prior gravity on release, unload, or
   shutdown; saved recovery markers repair loaded entities after restart. Tracking
-  is capped at 256 projectiles. Midas upgrades dropped apples and carrots,
-  but deliberately skips custom-metadata items to avoid destroying plugin data. The
+  is capped at 256 projectiles. Midas upgrades dropped apples and carrots one
+  tick after an uncancelled drop, only if the owner still carries Awakened Gold
+  and the valid item entity still exactly matches the dropped stack. A pickup,
+  merge, modification, logout or feature disable can therefore skip conversion.
+  Custom-metadata items are deliberately skipped to avoid destroying plugin data.
+  Cancellation and item-entity behavior need live protection-plugin testing. The
   existing gem death system recognizes it. Death recovery distinguishes ordinary
   and Awakened Gold and accounts for stack quantities when reconciling drops and
   respawned items. Recovery matches by gem identity, not exact metadata, and its
