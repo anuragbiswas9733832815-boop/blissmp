@@ -578,7 +578,12 @@ without resolving server-specific settings and prior branding changes.
   The no-argument command also cycles ordinary Gold fragments in harvest order;
   both selection commands retain unrelated item metadata. Ordinary Gold harvest
   and death reset also update a clone instead of rebuilding the item, preserving
-  unrelated metadata; a stacked ordinary Gold Gem cannot initiate a harvest, and
+  unrelated metadata; ordinary Gold's Puff fragment protects farmland through
+  player physical-interaction events without blocking unrelated blocks, and its
+  Fire melee proc can ignite non-player entities. Its Fire/Flux bow procs now
+  ignore already-cancelled shots and require arrows rather than fireworks; a
+  plugin that cancels an event later may still race these effects. Live combat
+  and protection-plugin testing is needed. A stacked ordinary Gold Gem cannot initiate a harvest, and
   Awakened Gold is never used as the ordinary harvest destination. When no
   ordinary Gold is carried, an Awakened Gold Gem can also harvest missing fragments.
   This uses the existing `gold-gem.harvest` copy/steal, return, lock and broadcast

@@ -22,6 +22,7 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
@@ -2025,49 +2026,24 @@ public final class GoldGemFeature implements Feature {
             }
         }
 
-        /** Fire fragment — ignite on melee (15%). */
+        /** Fire fragment — ignite a melee victim, including non-player entities (15%). */
         @EventHandler(ignoreCancelled = true)
         public void onFireMelee(EntityDamageByEntityEvent event) {
-            if (event.getCause()
-                    != EntityDamageEvent.DamageCause.ENTITY_ATTACK) {
-                return;
-            }
-            if (!(event.getDamager() instanceof Player attacker)) {
-                return;
-            }
-            if (!(event.getEntity() instanceof Player victim)) {
-                return;
-            }
-            if (attacker.equals(victim)) {
-                return;
-            }
-            if (Bliss.isDisabled(attacker)) {
-                return;
-            }
-            if (!Bliss.goldGemHasGem(attacker, "fire")) {
-                return;
-            }
-            if (ThreadLocalRandom.current().nextInt(100) < 15) {
+            if (event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                    || !(event.getDamager() instanceof Player attacker)) return;
+            Entity victim = event.getEntity();
+            if (GoldFragmentCombatRules.fireMelee(attacker.equals(victim), Bliss.isDisabled(attacker),
+                    Bliss.goldGemHasGem(attacker, "fire"), ThreadLocalRandom.current().nextInt(100))) {
                 victim.setFireTicks(80);
             }
         }
 
         /** Fire fragment — ignite arrows (15%). */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onFireShoot(EntityShootBowEvent event) {
-            if (!(event.getEntity() instanceof Player shooter)) {
-                return;
-            }
-            if (Bliss.isDisabled(shooter)) {
-                return;
-            }
-            if (!(event.getProjectile() instanceof Projectile)) {
-                return;
-            }
-            if (!Bliss.goldGemHasGem(shooter, "fire")) {
-                return;
-            }
-            if (ThreadLocalRandom.current().nextInt(100) < 15) {
+            if (!(event.getEntity() instanceof Player shooter)) return;
+            if (GoldFragmentCombatRules.arrowProc(event.getProjectile() instanceof Arrow, Bliss.isDisabled(shooter),
+                    Bliss.goldGemHasGem(shooter, "fire"), ThreadLocalRandom.current().nextInt(100), 15)) {
                 event.getProjectile().setFireTicks(80);
             }
         }
@@ -2103,18 +2079,21 @@ public final class GoldGemFeature implements Feature {
             }
         }
 
-        /** Puff fragment — farmland trample cancel. */
-        @EventHandler
+        /** Player trampling is a physical interaction; never cancel pressure plates or other blocks. */
+        @EventHandler(ignoreCancelled = true)
+        public void onPuffPlayerTrample(PlayerInteractEvent event) {
+            Player player = event.getPlayer();
+            boolean farmland = event.getClickedBlock() != null && event.getClickedBlock().getType() == Material.FARMLAND;
+            if (GoldFragmentCombatRules.protectsFarmland(event.getAction() == Action.PHYSICAL, farmland,
+                    Bliss.isDisabled(player), Bliss.goldGemHasGem(player, "puff"))) event.setCancelled(true);
+        }
+
+        /** Cover entity-interaction implementations as well. */
+        @EventHandler(ignoreCancelled = true)
         public void onPuffTrample(EntityInteractEvent event) {
-            if (!(event.getEntity() instanceof Player player)) {
-                return;
-            }
-            if (Bliss.isDisabled(player)) {
-                return;
-            }
-            if (Bliss.goldGemHasGem(player, "puff")) {
-                event.setCancelled(true);
-            }
+            if (!(event.getEntity() instanceof Player player)) return;
+            if (GoldFragmentCombatRules.protectsFarmland(true, event.getBlock().getType() == Material.FARMLAND,
+                    Bliss.isDisabled(player), Bliss.goldGemHasGem(player, "puff"))) event.setCancelled(true);
         }
 
         /** Life fragment — bonus vs undead (+dust), wither cancel. */
@@ -2238,23 +2217,11 @@ public final class GoldGemFeature implements Feature {
         }
 
         /** Flux fragment — charged arrow flag (20%). */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onFluxShoot(EntityShootBowEvent event) {
-            if (!(event.getEntity() instanceof Player shooter)) {
-                return;
-            }
-            if (Bliss.isDisabled(shooter)) {
-                return;
-            }
-            if (!(event.getProjectile() instanceof Projectile)) {
-                return;
-            }
-            if (!Bliss.goldGemHasGem(shooter, "flux")) {
-                return;
-            }
-            if (ThreadLocalRandom.current().nextInt(100) >= 20) {
-                return;
-            }
+            if (!(event.getEntity() instanceof Player shooter)) return;
+            if (!GoldFragmentCombatRules.arrowProc(event.getProjectile() instanceof Arrow, Bliss.isDisabled(shooter),
+                    Bliss.goldGemHasGem(shooter, "flux"), ThreadLocalRandom.current().nextInt(100), 20)) return;
             Vars.setTemp("-fluxShot1::" + shooter.getUniqueId(), true);
             Vars.setTemp("-fluxShot::" + event.getProjectile().getUniqueId(), true);
         }
