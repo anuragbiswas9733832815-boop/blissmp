@@ -37,27 +37,32 @@ final class PuffGemDash {
         Vector up = Bliss.safeUnit(side.clone().getCrossProduct(dir), new Vector(0, 1, 0));
         int[] tick = {0};
         boolean[] airborne = {false};
+        PuffDashVisualGuard visuals = new PuffDashVisualGuard(ex ->
+                BlissMP.getInstance().getLogger().warning("Puff Dash visuals stopped for "
+                        + player.getUniqueId() + ": " + ex.getMessage()));
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(), () -> {
             tick[0]++;
             if (!player.isOnline() || player.isDead() || player.getWorld() != world || tick[0] > 100) {
                 stop(player.getUniqueId());
                 return;
             }
-            if (tick[0] == 1) {
+            if (tick[0] == 1) visuals.run(() -> {
                 for (int i = 1; i <= 10; i++) {
                     double angle = Math.toRadians(55 + i * 180);
                     Vector offset = side.clone().multiply(Math.cos(angle) * 2.6).add(up.clone().multiply(Math.sin(angle) * 2.6));
                     world.spawnParticle(Particle.DUST, player.getLocation().add(0, 1, 0).add(offset), 2, .1, .1, .1, 0,
                             new Particle.DustOptions(Color.WHITE, 2));
                 }
-            }
+            });
             boolean grounded = Bliss.isOnGround(player);
             if (!grounded) {
                 airborne[0] = true;
-                world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, .5, 0), 3, .1, .8, .1, 0);
-                world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, 1.8, 0), 2, .1, .6, .1, 0);
-                if (tick[0] % 5 == 0) swirl(player.getLocation());
-                if (tick[0] % 3 == 0) world.spawnParticle(Particle.SNOWFLAKE, player.getLocation().add(0, 1, 0), 2, .5, 1, .5, 0);
+                visuals.run(() -> {
+                    world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, .5, 0), 3, .1, .8, .1, 0);
+                    world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, 1.8, 0), 2, .1, .6, .1, 0);
+                    if (tick[0] % 5 == 0) swirl(player.getLocation());
+                    if (tick[0] % 3 == 0) world.spawnParticle(Particle.SNOWFLAKE, player.getLocation().add(0, 1, 0), 2, .5, 1, .5, 0);
+                });
                 Location center = player.getLocation();
                 double radius = PuffGemDashRules.TARGET_RADIUS;
                 for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
@@ -68,7 +73,7 @@ final class PuffGemDash {
                 }
             } else if (PuffGemDashRules.impact(airborne[0], tick[0])) {
                 stop(player.getUniqueId());
-                impact(player);
+                impact(player, visuals);
             }
         }, 1L, 1L);
         tasks.put(player.getUniqueId(), task);
@@ -107,19 +112,21 @@ final class PuffGemDash {
                     Math.cos(a) * 2.5, 0, Math.sin(a) * 2.5, .1);
         }
     }
-    private void impact(Player caster) {
+    private void impact(Player caster, PuffDashVisualGuard visuals) {
         Location at = caster.getLocation();
         World world = at.getWorld();
-        world.playSound(at, Sound.ENTITY_WITHER_BREAK_BLOCK, 1f, 1.3f);
-        groundEffects.show(at);
-        world.spawnParticle(Particle.CLOUD, at.clone().add(0, .3, 0), 100, 1.2, .3, 1.2, .15);
-        world.spawnParticle(Particle.EXPLOSION, at.clone().add(0, .5, 0), 10, 1, .4, 1, 0);
-        for (int i = 0; i < 24; i++) {
-            double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
-            double radius = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * 2.5;
-            world.spawnParticle(Particle.DUST, at.clone().add(Math.cos(a) * radius, 0, Math.sin(a) * radius), 1,
-                    0, .1, 0, .08, new Particle.DustOptions(Color.WHITE, 2));
-        }
+        visuals.run(() -> {
+            world.playSound(at, Sound.ENTITY_WITHER_BREAK_BLOCK, 1f, 1.3f);
+            groundEffects.show(at);
+            world.spawnParticle(Particle.CLOUD, at.clone().add(0, .3, 0), 100, 1.2, .3, 1.2, .15);
+            world.spawnParticle(Particle.EXPLOSION, at.clone().add(0, .5, 0), 10, 1, .4, 1, 0);
+            for (int i = 0; i < 24; i++) {
+                double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
+                double radius = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * 2.5;
+                world.spawnParticle(Particle.DUST, at.clone().add(Math.cos(a) * radius, 0, Math.sin(a) * radius), 1,
+                        0, .1, 0, .08, new Particle.DustOptions(Color.WHITE, 2));
+            }
+        });
         double radius = PuffGemDashRules.TARGET_RADIUS;
         for (Entity entity : caster.getNearbyEntities(radius, radius, radius)) {
             if (!(entity instanceof LivingEntity target) || !withinRadius(at, target) || trusted(caster, target)) continue;

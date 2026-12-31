@@ -47,7 +47,10 @@ features remain active unless explicitly changed below.
   targeting now filter the nearby-entity box to a 2.5-block spherical radius using
   entity locations. Its updated
   visuals include a capped transient ground-distortion display and particle ring
-  using only loaded chunks; some source particles remain simplified. Damage uses Bukkit's
+  using only loaded chunks; some source particles remain simplified. Rendering
+  failures disable the rest of that dash's visuals without stopping combat.
+  Partially created displays are removed best-effort after setup or animation
+  errors; removal can itself fail. Damage uses Bukkit's
   cancellable armor-aware pipeline rather than the source's bypass helper. Only
   targets actually damaged by the impact are pulled; the separate vow Dash uses
   its previous engine. Live-server and flight-plugin compatibility testing
