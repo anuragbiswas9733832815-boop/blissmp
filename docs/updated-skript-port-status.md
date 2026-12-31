@@ -596,7 +596,12 @@ without resolving server-specific settings and prior branding changes.
   or when the feature is disabled. Ordinary Gold selection and death reset skip
   awakened items to avoid rebuilding them as ordinary Gold. This is only a partial
   port: `/awakenedgold [player] [gem,gem,...|none]` gives a preview item using
-  the updated model and lore fields. `/aggreset [player] [snap|wrath|rayler|beast|ladder|all]` resets
+  the updated model and lore fields. Admin grants require an empty storage slot
+  and verify the exact item; they do not drop overflow. Failed preparation and
+  full inventories are reported, and uncertain writes warn both target and a
+  separate operator to inspect inventory before retrying. This differs from the
+  source's give/drop behavior, is not crash-atomic and needs live Paper testing.
+  `/aggreset [player] [snap|wrath|rayler|beast|ladder|all]` resets
   the implemented cooldowns. Snap, Gilded Wrath, Rayler, Mark of the Beast and
   Prophet's Ladder are partial. The existing action-bar
   pipeline displays the currently held moveset's cooldowns, with bounty and

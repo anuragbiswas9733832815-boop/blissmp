@@ -39,10 +39,23 @@ final class GoldAdminGrant {
     }
 
     static boolean give(Player player, ItemStack item) {
-        if (player == null || !player.isOnline()) return false;
+        return giveResult(player, item) == Result.DELIVERED;
+    }
+
+    static String failureForSender(Result result) {
+        return switch (result) {
+            case FULL -> "&cThe target has no free storage slot; nothing was dropped.";
+            case FAILED -> "&cThe grant could not be prepared; no inventory write was attempted.";
+            case UNCERTAIN -> "&cThe grant could not be confirmed. Inspect the target's inventory before retrying.";
+            case DELIVERED -> "";
+        };
+    }
+
+    static Result giveResult(Player player, ItemStack item) {
+        if (player == null || !player.isOnline()) return Result.FAILED;
         if (player.isDead() || item == null || item.getType().isAir() || item.getAmount() != 1) {
             Text.send(player, "&cThe Gold Gem grant cannot be started right now.");
-            return false;
+            return Result.FAILED;
         }
         PlayerInventory inventory = player.getInventory();
         Result result = place(item, new Slots<ItemStack>() {
@@ -53,7 +66,7 @@ final class GoldAdminGrant {
             @Override public void put(int slot, ItemStack value) { inventory.setItem(slot, value); }
         });
         switch (result) {
-            case DELIVERED -> { return true; }
+            case DELIVERED -> { }
             case FULL -> Text.send(player, "&cFree an inventory storage slot before receiving a Gold Gem; nothing was dropped.");
             case FAILED -> Text.send(player, "&cCould not prepare the Gold Gem grant; no inventory write was attempted.");
             case UNCERTAIN -> {
@@ -61,6 +74,6 @@ final class GoldAdminGrant {
                 Text.send(player, "&cGold Gem grant could not be confirmed. Check your inventory before trying again.");
             }
         }
-        return false;
+        return result;
     }
 }

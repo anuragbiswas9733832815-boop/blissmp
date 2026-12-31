@@ -21,6 +21,12 @@ class GoldAdminGrantTest {
             if (throwAfterWrite) throw new IllegalStateException();
         }
     }
+    @Test void remoteOperatorReceivesOutcomeSpecificFailure() {
+        assertTrue(GoldAdminGrant.failureForSender(GoldAdminGrant.Result.FULL).contains("no free storage"));
+        assertTrue(GoldAdminGrant.failureForSender(GoldAdminGrant.Result.FAILED).contains("no inventory write"));
+        assertTrue(GoldAdminGrant.failureForSender(GoldAdminGrant.Result.UNCERTAIN).contains("Inspect"));
+        assertEquals("", GoldAdminGrant.failureForSender(GoldAdminGrant.Result.DELIVERED));
+    }
     @Test void writesOnlyOneEmptySlotAndVerifiesResult() {
         FakeSlots slots = new FakeSlots("old", null, null);
         assertEquals(GoldAdminGrant.Result.DELIVERED, GoldAdminGrant.place("gold", slots));

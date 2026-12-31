@@ -70,7 +70,11 @@ final class AwakenedGoldItems {
                 if (target == null) { Text.send(sender, "&cSpecify an online player."); return true; }
                 List<String> harvested = parseHarvests(args.length == 2 ? args[1] : null);
                 if (harvested == null) { Text.send(sender, "&cInvalid or duplicate gem. Use comma-separated gem names or none."); return true; }
-                target.getInventory().addItem(create(harvested)).values().forEach(left -> target.getWorld().dropItemNaturally(target.getLocation(), left));
+                GoldAdminGrant.Result result = GoldAdminGrant.giveResult(target, create(harvested));
+                if (result != GoldAdminGrant.Result.DELIVERED) {
+                    if (!sender.equals(target)) Text.send(sender, GoldAdminGrant.failureForSender(result));
+                    return true;
+                }
                 Text.send(sender, "&6Gave " + target.getName() + " an Awakened Gold preview. Some passives, Snap, Wrath and Rayler work; other powers are unfinished.");
                 return true;
             }
