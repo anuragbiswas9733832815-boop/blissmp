@@ -213,7 +213,7 @@ public class LostSoulsFeature implements Feature {
                 for (Entity e : b.getWorld().getNearbyEntities(new BoundingBox(
                         b.getX() - 64, b.getY() - 64, b.getZ() - 64,
                         b.getX() + 64, b.getY() + 64, b.getZ() + 64))) {
-                    if (e instanceof Villager v) registerLostSoulVillager(v);
+                    if (e instanceof Villager v && inSoulRange(b, v, 64)) registerLostSoulVillager(v);
                 }
             }
         }, 5L, 5L));
@@ -230,10 +230,8 @@ public class LostSoulsFeature implements Feature {
                 else if (!s.isValid()) { SOUL.remove(i); missing = true; }
             }
             if (missing) {
-                for (Entity e : b.getWorld().getNearbyEntities(new BoundingBox(
-                        b.getX() - 2000, b.getY() - 2000, b.getZ() - 2000,
-                        b.getX() + 2000, b.getY() + 2000, b.getZ() + 2000))) {
-                    if (e instanceof Villager v) registerLostSoulVillager(v);
+                for (Villager v : b.getWorld().getEntitiesByClass(Villager.class)) {
+                    if (inSoulRange(b, v, 2000)) registerLostSoulVillager(v);
                 }
             }
         }, 40L, 40L));
@@ -535,12 +533,17 @@ public class LostSoulsFeature implements Feature {
         return null;
     }
 
+    private static boolean inSoulRange(Location center, Villager villager, double radius) {
+        if (!villager.isValid() || !villager.getWorld().equals(center.getWorld())) return false;
+        Location loc = villager.getLocation();
+        return LostSoulScanRules.withinRadius(loc.getX() - center.getX(), loc.getY() - center.getY(),
+                loc.getZ() - center.getZ(), radius);
+    }
+
     static void refreshLostSoulEntities(Location center) {
         SOUL.clear();
-        for (Entity e : center.getWorld().getNearbyEntities(new BoundingBox(
-                center.getX() - 2000, center.getY() - 2000, center.getZ() - 2000,
-                center.getX() + 2000, center.getY() + 2000, center.getZ() + 2000))) {
-            if (!(e instanceof Villager v)) continue;
+        for (Villager v : center.getWorld().getEntitiesByClass(Villager.class)) {
+            if (!inSoulRange(center, v, 2000)) continue;
             net.kyori.adventure.text.Component cn = v.customName();
             String n = cn != null ? Text.plain(cn) : v.getName();
             if (n == null) continue;

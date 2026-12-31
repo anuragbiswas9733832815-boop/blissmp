@@ -148,6 +148,14 @@ features remain active unless explicitly changed below.
   the source's per-viewer packets and exact positioning. Existing legacy shulkers
   are not migrated, and both marker types are cleaned on tracked block removal.
   Resource-pack, rendering, persistence and plugin compatibility tests remain.
+- `Events & lore/lost_souls.sk`: the compass's 64- and 2,000-block
+  periodic villager scans and initial 2,000-block refresh now use spherical
+  location distance, rather than accepting bounding-box corners. Long scans
+  inspect loaded villagers in the beacon world instead of querying a huge
+  chunk-spanning box; unloaded villagers remain untracked until loaded, and
+  scanning many loaded villagers can still be expensive. Other event-driven
+  tracking paths retain their previous behavior. Live event/performance testing
+  is outstanding.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent
