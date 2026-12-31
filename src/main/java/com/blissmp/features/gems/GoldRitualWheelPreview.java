@@ -38,6 +38,7 @@ final class GoldRitualWheelPreview implements Listener {
     private static final long RITUAL_DURATION = 620;
     private final BlissMP plugin;
     private final Map<UUID, Wheel> wheels = new HashMap<>();
+    private final GoldRitualClaims claims = new GoldRitualClaims();
     private BukkitTask task;
     private static final class Wheel {
         final Location center;
@@ -73,6 +74,8 @@ final class GoldRitualWheelPreview implements Listener {
         for (UUID id : List.copyOf(wheels.keySet())) clear(id);
     }
     boolean active(UUID id) { return wheels.containsKey(id); }
+    boolean blocked(UUID id) { return claims.blocked(id); }
+    GoldRitualClaims claims() { return claims; }
     @EventHandler public void onQuit(PlayerQuitEvent event) { clear(event.getPlayer().getUniqueId()); }
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent event) {
@@ -122,6 +125,10 @@ final class GoldRitualWheelPreview implements Listener {
         }
     }
     private boolean beginInventory(Player player) {
+        if (blocked(player.getUniqueId())) {
+            Text.send(player, "&cA previous Gold ritual needs operator review before another attempt.");
+            return false;
+        }
         if (active(player.getUniqueId())) { Text.send(player, "&cYou already have an active Gold ritual."); return false; }
         if (wheels.size() >= LIMIT) { Text.send(player, "&cThe ritual is busy. No items were consumed."); return false; }
         GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player);
@@ -163,7 +170,7 @@ final class GoldRitualWheelPreview implements Listener {
         return wheel.lodgeAt < 0 ? "wheel awaiting core" : "creation in progress";
     }
     boolean beginDropped(Player player, Location center, GoldRitualDroppedInputs dropped, Runnable release) {
-        if (!player.isOnline() || player.isDead() || active(player.getUniqueId()) || wheels.size() >= LIMIT
+        if (!player.isOnline() || player.isDead() || blocked(player.getUniqueId()) || active(player.getUniqueId()) || wheels.size() >= LIMIT
                 || !player.getWorld().equals(center.getWorld()) || !dropped.valid()) return false;
         GoldRitualPlan.Result plan = GoldRitualInventory.inspect(player, true);
         if (plan.plan() == null) { Text.send(player, "&c" + plan.error()); return false; }
@@ -201,7 +208,6 @@ final class GoldRitualWheelPreview implements Listener {
             Wheel wheel = wheels.get(id);
             if (wheel == null) continue;
             Player player = Bukkit.getPlayer(id);
-            boolean committing = false;
             try {
                 if (player == null || !player.isOnline() || player.isDead() || !player.getWorld().equals(wheel.center.getWorld())
                         || wheel.lodgeAt < 0 && tick - wheel.started >= DURATION
@@ -226,11 +232,34 @@ final class GoldRitualWheelPreview implements Listener {
                             Text.send(player, "&cRitual cancelled: the extracted gem changed. No items were consumed.");
                             continue;
                         }
-                        committing = true;
-                        GoldRitualPlan.Result result = GoldRitualInventory.complete(player, wheel.dropped != null);
-                        if (result.plan() != null && wheel.dropped != null) wheel.dropped.consume();
-                        committing = false;
+                        String token = "attempt=" + UUID.randomUUID() + ",world=" + wheel.center.getWorld().getName()
+                                + ",x=" + wheel.center.getBlockX() + ",y=" + wheel.center.getBlockY()
+                                + ",z=" + wheel.center.getBlockZ() + ",ground="
+                                + (wheel.dropped == null ? "none" : wheel.dropped.ids());
+                        GoldRitualCommit.Outcome<GoldRitualPlan.Result> outcome = GoldRitualCommit.apply(
+                                new GoldRitualCommit.Access<>() {
+                                    public boolean blocked() { return claims.blocked(id); }
+                                    public void claim(String value) { claims.put(id, value); }
+                                    public String claim() { return claims.detail(id); }
+                                    public void clear() { claims.delete(id); }
+                                    public boolean exists() { return claims.exists(id); }
+                                    public void quarantine() { claims.quarantine(id); }
+                                    public GoldRitualPlan.Result write() {
+                                        if (wheel.dropped != null && !wheel.dropped.valid())
+                                            return new GoldRitualPlan.Result(null, "Dropped fragments changed.");
+                                        GoldRitualPlan.Result result = GoldRitualInventory.complete(player, wheel.dropped != null);
+                                        if (result.plan() != null && wheel.dropped != null) wheel.dropped.consume();
+                                        return result;
+                                    }
+                                }, token);
                         clear(id);
+                        if (outcome.status() != GoldRitualCommit.Status.SUCCESS) {
+                            plugin.getLogger().warning("Gold ritual commit " + outcome.status() + " for " + id
+                                    + " (" + token + "): " + outcome.error());
+                            Text.send(player, "&cGold ritual requires operator review. Inspect inventory and nearby drops; ask an administrator to use /goldritual review " + id + ".");
+                            continue;
+                        }
+                        GoldRitualPlan.Result result = outcome.value();
                         if (result.plan() == null) {
                             Text.send(player, "&cRitual cancelled: " + result.error() + " No items were consumed.");
                         } else {
@@ -381,15 +410,9 @@ final class GoldRitualWheelPreview implements Listener {
                 }
             } catch (RuntimeException ex) {
                 clear(id);
-                if (committing) {
-                    plugin.getLogger().warning("Unconfirmed Gold ritual commit for " + id + ": " + ex);
-                    if (player != null && player.isOnline()) Text.send(player,
-                            "&cGold ritual result is uncertain. Ingredients or rewards may have changed; inspect your inventory and nearby drops before retrying or replacing items.");
-                } else {
-                    plugin.getLogger().warning("Gold ritual wheel stopped: " + ex.getMessage());
-                    if (player != null && player.isOnline()) Text.send(player,
-                            "&cGold ritual stopped unexpectedly. Check your inventory and nearby drops before retrying.");
-                }
+                plugin.getLogger().warning("Gold ritual wheel stopped: " + ex.getMessage());
+                if (player != null && player.isOnline()) Text.send(player,
+                        "&cGold ritual stopped unexpectedly. Check your inventory and nearby drops before retrying.");
             }
         }
     }

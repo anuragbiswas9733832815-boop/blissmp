@@ -514,10 +514,18 @@ features remain active unless explicitly changed below.
   Inputs are revalidated at the end, so normal logout, interruption, death, or
   removal of prerequisites cannot consume them early. Completion now checks the
   resulting storage/offhand inventory (treating null and AIR as empty) and each
-  consumed ground fragment; failed or ambiguous writes stop the ritual and warn
-  the player to inspect inventory and nearby drops before retrying. There is no automatic rollback, retry or
-  persistent claim for this multi-item commit: a partial result can still lose or
-  duplicate items, and ground entities may become unavailable during verification.
+  consumed ground fragment. Before this multi-item commit, a best-effort claim
+  records the player's UUID, ritual location, attempt and ground entity IDs.
+  Failed or ambiguous commits are quarantined and block that player from another
+  creation ritual. Ground stacks are not globally locked against other players;
+  isolate the area during review. Operators can use `/goldritual review [uuid]` and, only after inspecting the
+  inventory, saved data and nearby drops, `/goldritual clear <uuid> confirm`.
+  Clearing does not grant or restore items. There is no automatic rollback; a
+  partial result can still lose or duplicate items, and ground entities may
+  become unavailable during verification. Claims are asynchronously persisted,
+  not atomic with inventory or world saves; crashes can lose a claim or leave a
+  stale one. Shard delivery happens separately after the commit and is not covered
+  by this claim; unconfirmed shards still require manual review.
   Assembly particle failures are isolated from the windup; scheduler and display
   cleanup attempt reservation release independently and log failures.
   Main-hand core, a reward slot, and at most one unstacked ordinary Gold are

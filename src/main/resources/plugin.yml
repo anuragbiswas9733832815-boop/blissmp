@@ -163,7 +163,7 @@ commands:
     permission: ritual.admin
   goldritual:
     description: Administer Gold creation rituals.
-    usage: /goldritual <start|drop|dropstop|stop|end|status>
+    usage: /goldritual <start|drop|dropstop|stop|end|status|review|clear>
     permission: ritual.admin
   fragmentcore:
     description: Give the Gold ritual fragment core.

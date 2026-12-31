@@ -8,6 +8,8 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 /** Administrative controls; starts use the same checked ingredients as player rituals. */
 final class GoldRitualCommands implements CommandManager.CommandHandler {
@@ -19,6 +21,10 @@ final class GoldRitualCommands implements CommandManager.CommandHandler {
     }
     @Override public boolean execute(CommandSender sender, String label, String[] args) {
         if (!sender.hasPermission("ritual.admin")) { Text.send(sender, "&cYou do not have permission."); return true; }
+        if (args.length > 0 && (args[0].equalsIgnoreCase("review") || args[0].equalsIgnoreCase("clear"))) {
+            review(sender, label, args);
+            return true;
+        }
         if (args.length != 1) { usage(sender, label); return true; }
         GoldRitualCommandRules.Action action = GoldRitualCommandRules.parse(args[0]);
         if (action == GoldRitualCommandRules.Action.INVALID) { usage(sender, label); return true; }
@@ -50,11 +56,48 @@ final class GoldRitualCommands implements CommandManager.CommandHandler {
         }
         return true;
     }
+    private void review(CommandSender sender, String label, String[] args) {
+        GoldRitualClaims claims = wheel.claims();
+        boolean clearing = args[0].equalsIgnoreCase("clear");
+        if (!clearing && args.length == 1) {
+            var ids = claims.ids();
+            Text.send(sender, "&6Unresolved Gold ritual claims: &f" + ids.size());
+            ids.stream().limit(40).forEach(id -> Text.send(sender, "&7- &f" + id));
+            if (ids.size() > 40) Text.send(sender, "&7Only the first 40 are shown.");
+            Text.send(sender, "&7Use /" + label + " review <uuid> for details.");
+            return;
+        }
+        if ((!clearing && args.length != 2) || (clearing && (args.length != 3 || !args[2].equalsIgnoreCase("confirm")))) {
+            Text.send(sender, "&cUsage: /" + label + " review [uuid] | clear <uuid> confirm");
+            return;
+        }
+        UUID id;
+        try { id = UUID.fromString(args[1]); }
+        catch (IllegalArgumentException ex) { Text.send(sender, "&cInvalid UUID."); return; }
+        try {
+            if (!claims.blocked(id)) { Text.send(sender, "&cNo unresolved claim for that UUID."); return; }
+            if (!clearing) {
+                String detail = claims.detail(id);
+                Text.send(sender, "&eUnresolved Gold ritual for &f" + id + "&e: &f" + (detail == null ? "memory-only; details unavailable" : detail));
+                Text.send(sender, "&cInspect inventory, saved data and nearby drops before /" + label + " clear " + id + " confirm. Clearing does not restore or grant items.");
+            } else if (claims.clearReviewed(id)) {
+                Text.send(sender, "&eClaim cleared. No items were restored or granted; the player may retry.");
+            } else Text.send(sender, "&cClaim could not be cleared; inspect the log and retry.");
+        } catch (RuntimeException ex) {
+            Text.send(sender, "&cClaim review failed; check the server log.");
+            org.bukkit.Bukkit.getLogger().warning("Gold ritual claim review failed for " + id + ": " + ex);
+        }
+    }
     private static void usage(CommandSender sender, String label) {
-        Text.send(sender, "&eUsage: /" + label + " <start|drop|dropstop|stop|end|status>");
+        Text.send(sender, "&eUsage: /" + label + " <start|drop|dropstop|stop|end|status|review|clear>");
     }
     @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
-        return sender.hasPermission("ritual.admin") && args.length == 1
-                ? CommandManager.filter(List.of("start", "drop", "dropstop", "stop", "end", "status"), args[0]) : List.of();
+        if (!sender.hasPermission("ritual.admin")) return List.of();
+        if (args.length == 1) return CommandManager.filter(List.of("start", "drop", "dropstop", "stop", "end", "status", "review", "clear"), args[0]);
+        String action = args[0].toLowerCase(Locale.ROOT);
+        if (args.length == 2 && (action.equals("review") || action.equals("clear")))
+            return CommandManager.filter(List.copyOf(wheel.claims().ids()), args[1]);
+        if (args.length == 3 && action.equals("clear")) return CommandManager.filter(List.of("confirm"), args[2]);
+        return List.of();
     }
 }

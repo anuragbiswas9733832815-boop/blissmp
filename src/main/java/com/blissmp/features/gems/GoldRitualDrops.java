@@ -50,7 +50,7 @@ final class GoldRitualDrops implements Listener {
         Item dropped = event.getItemDrop();
         int fragment = GoldRitualItems.fragmentId(dropped.getItemStack());
         UUID id = player.getUniqueId();
-        if (fragment < 1 || fragment > 7 || wheel.active(id) || windups.containsKey(id)) return;
+        if (fragment < 1 || fragment > 7 || wheel.blocked(id) || wheel.active(id) || windups.containsKey(id)) return;
         BukkitTask old = checks.remove(id);
         if (old != null) old.cancel();
         BukkitTask task = new BukkitRunnable() {
@@ -70,7 +70,7 @@ final class GoldRitualDrops implements Listener {
     }
     boolean check(Player player, Location location) {
         UUID playerId = player.getUniqueId();
-        if (wheel.active(playerId) || windups.size() >= MAX_WINDUPS || windups.containsKey(playerId)) return false;
+        if (wheel.blocked(playerId) || wheel.active(playerId) || windups.size() >= MAX_WINDUPS || windups.containsKey(playerId)) return false;
         Item[] found = new Item[7];
         for (Entity entity : location.getWorld().getNearbyEntities(location, 2.5, 2, 2.5)) {
             if (!(entity instanceof Item item) || reserved.contains(item.getUniqueId())) continue;
