@@ -1726,7 +1726,7 @@ public class SpeedGemFeature implements Feature {
     // Timers
     // ==================================================================
     private static int dolphinTick;
-    private Listener listener;
+    private Handler listener;
     private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
     private static void dolphinPulse(String id) {
@@ -1950,6 +1950,7 @@ public class SpeedGemFeature implements Feature {
     @Override
     public void disable() {
         if (listener != null) {
+            listener.active = false;
             HandlerList.unregisterAll(listener);
             listener = null;
         }
@@ -1963,6 +1964,7 @@ public class SpeedGemFeature implements Feature {
     // Event handler
     // ==================================================================
     static final class Handler implements Listener {
+        private boolean active = true;
 
         // ---- on damage: lightning cancel + blur interrupt (speed.sk:3, 10)
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -2192,23 +2194,27 @@ public class SpeedGemFeature implements Feature {
         }
 
         // ---- on shoot: Terminal arrow logic (speed.sk:1218)
-        @EventHandler(ignoreCancelled = true)
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
         public void onShoot(org.bukkit.event.entity.EntityShootBowEvent e) {
-            if (!(e.getProjectile() instanceof Arrow)) return;
-            if (!(e.getEntity() instanceof Player shooter)) return;
+            if (!(e.getProjectile() instanceof Arrow arrow) || !(e.getEntity() instanceof Player shooter)) return;
             String uuid = uk(shooter.getUniqueId());
-            if (!ttrue("-Terminal::" + uuid)) return;
-            if (Bliss.isDisabled(shooter)) return;
-            if (ttrue("-IWannaShoot::" + uuid)) return;
-            e.setCancelled(true);
-            tset("-IWannaShoot::" + uuid, true);
-            Arrow newArrow = shooter.launchProjectile(Arrow.class);
-            newArrow.setVelocity(shooter.getLocation().getDirection().multiply(7));
-            ItemStack held = shooter.getInventory().getItemInMainHand();
-            if (!held.containsEnchantment(org.bukkit.enchantments.Enchantment.INFINITY)) {
-                shooter.getInventory().removeItem(new ItemStack(Material.ARROW, 1));
-            }
-            tset("-IWannaShoot::" + uuid, false);
+            if (!ttrue("-Terminal::" + uuid) || Bliss.isDisabled(shooter) || ttrue("-IWannaShoot::" + uuid)) return;
+            UUID world = arrow.getWorld().getUID();
+            try {
+                // Preserve the actual arrow, bow properties and vanilla ammunition handling.
+                // Wait for later listeners to cancel or replace the projectile before changing it.
+                Bukkit.getScheduler().runTask(plugin(), () -> {
+                    try {
+                        if (!SpeedArrowRules.mayAccelerate(active, e.isCancelled(), e.getProjectile() == arrow,
+                                arrow.isValid() && !arrow.isDead(), arrow.isInBlock(),
+                                shooter.isOnline() && !shooter.isDead(),
+                                world.equals(arrow.getWorld().getUID()) && world.equals(shooter.getWorld().getUID()))) return;
+                        Vector velocity = arrow.getVelocity();
+                        SpeedArrowRules.Motion motion = SpeedArrowRules.accelerate(velocity.getX(), velocity.getY(), velocity.getZ());
+                        if (motion != null) arrow.setVelocity(new Vector(motion.x(), motion.y(), motion.z()));
+                    } catch (RuntimeException ex) { plugin().getLogger().warning("Terminal arrow acceleration failed: " + ex); }
+                });
+            } catch (RuntimeException ex) { plugin().getLogger().warning("Terminal arrow acceleration could not be scheduled: " + ex); }
         }
     }
 }

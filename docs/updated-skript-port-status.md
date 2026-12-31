@@ -51,7 +51,17 @@ features remain active unless explicitly changed below.
   particle failure does not prevent the buff or another player's pulse. Existing
   effects are refreshed only when absent or near expiry, rather than forcibly
   refreshed every two ticks as in the source. Live swimming, inventory and
-  plugin-interaction testing remains outstanding.
+  plugin-interaction testing remains outstanding. The existing Terminal arrow
+  path no longer cancels the bow event, spawns a replacement arrow or manually
+  removes ammunition. When the existing `-Terminal` flag is set, it instead
+  accelerates the original arrow to speed 7 on the next tick if the shot was
+  allowed and the arrow, shooter and world still qualify. This preserves vanilla
+  bow/arrow metadata and consumption, but an arrow that has already landed or
+  vanished is skipped and its first tick is not accelerated. Unlike the source,
+  direction follows the arrow's current velocity, not a new shot at the player's
+  facing. The flag has no activation path in this Java feature; this change does
+  not enable it. Cancellation, projectile ordering, inventory consumption and
+  bow enchantments require live Paper and protection-plugin testing.
 - `Gems/puff.sk`: broken held gems are rejected before Dash tier/cooldown
   checks. Farmland protection handles player physical interactions and checks
   the actual farmland block; each hand's energy must belong to its own Puff gem.
