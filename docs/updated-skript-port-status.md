@@ -592,7 +592,11 @@ without resolving server-specific settings and prior branding changes.
   not suppress passive effects or handlers that ignore cancelled events.
   Sneak-right-click starts a simplified Gilded Wrath with a 21-tick windup,
   7-block burst, three-heart generic damage, knockback and 50-second cooldown.
-  Its bounded windup now includes source-timed chimes, a shrinking four-arm
+  Knockback now requires one confirmed, uncancelled positive-damage event on a
+  surviving target still in the same world; ambiguous, nested, cancelled or
+  unobserved damage skips the push. This is stricter than the source and needs
+  live Paper and protection-plugin testing. Detonation visual failures and one
+  target's runtime error no longer stop effects on other targets. Its bounded windup now includes source-timed chimes, a shrinking four-arm
   spiral and a stationary 40-tick ash-ray aftermath; the particle density and
   random effects remain simplified. Aftermath visuals are capped at 32, skip
   unloaded chunks and stop on logout or plugin disable. Interruption by

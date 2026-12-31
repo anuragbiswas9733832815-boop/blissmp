@@ -1,7 +1,7 @@
 package com.blissmp.features.gems;
 
-/** Reject missing, cancelled or reentrant damage observations before additional armor wear. */
-final class LadderDamageGate<T> {
+/** Reject missing, cancelled or reentrant damage observations before additional hit effects. */
+final class GoldDamageGate<T> {
     private T single;
     private int count;
 

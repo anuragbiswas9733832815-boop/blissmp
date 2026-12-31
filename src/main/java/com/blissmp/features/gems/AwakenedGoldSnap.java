@@ -57,7 +57,7 @@ final class AwakenedGoldSnap implements Listener {
     private final Map<UUID, Long> ladderCooldowns = new HashMap<>();
     private final Map<UUID, BukkitTask> ladderCasts = new HashMap<>();
     private final Map<UUID, AwakenedLadderVisual> ladderVisuals = new HashMap<>();
-    private final Map<UUID, LadderDamageGate<EntityDamageEvent>> ladderDamage = new HashMap<>();
+    private final Map<UUID, GoldDamageGate<EntityDamageEvent>> pendingDamage = new HashMap<>();
     private record Mark(UUID target, long expires) { }
     private final Map<UUID, Mark> marks = new HashMap<>();
     private final Map<UUID, BukkitTask> markVisuals = new HashMap<>();
@@ -135,7 +135,7 @@ final class AwakenedGoldSnap implements Listener {
         for (BukkitTask task : ladderCasts.values()) task.cancel();
         ladderCasts.clear();
         for (UUID id : Set.copyOf(ladderVisuals.keySet())) clearLadderVisual(id);
-        ladderDamage.clear();
+        pendingDamage.clear();
         for (BukkitTask task : markVisuals.values()) task.cancel();
         markVisuals.clear();
         marks.clear();
@@ -468,15 +468,25 @@ final class AwakenedGoldSnap implements Listener {
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
-    public void observeLadderDamage(EntityDamageEvent event) {
-        LadderDamageGate<EntityDamageEvent> gate = ladderDamage.get(event.getEntity().getUniqueId());
+    public void observeGoldAbilityDamage(EntityDamageEvent event) {
+        GoldDamageGate<EntityDamageEvent> gate = pendingDamage.get(event.getEntity().getUniqueId());
         if (gate != null) gate.observe(event);
     }
 
-    private void ladderDamagePulse(LivingEntity target) {
+    private boolean confirmedAbilityDamage(LivingEntity target, double amount) {
         UUID id = target.getUniqueId();
-        // A nested pulse may still deal normal damage, but never claims armor wear.
-        if (ladderDamage.containsKey(id)) { target.damage(2); return; }
+        // A nested hit still deals normal damage, but never claims follow-up effects.
+        if (pendingDamage.containsKey(id)) { target.damage(amount); return false; }
+        GoldDamageGate<EntityDamageEvent> gate = new GoldDamageGate<>();
+        pendingDamage.put(id, gate);
+        try { target.damage(amount); }
+        finally { pendingDamage.remove(id, gate); }
+        EntityDamageEvent event = gate.single();
+        return event != null && gate.allows(target.getLastDamageCause(), event.isCancelled(), event.getFinalDamage(),
+                target.isValid() && !target.isDead());
+    }
+
+    private void ladderDamagePulse(LivingEntity target) {
         List<EquipmentSlot> slots = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
         var equipment = target.getEquipment();
         Map<EquipmentSlot, ItemStack> before = new java.util.EnumMap<>(EquipmentSlot.class);
@@ -484,18 +494,12 @@ final class AwakenedGoldSnap implements Listener {
             ItemStack item = equipment.getItem(slot);
             if (item != null && !item.getType().isAir()) before.put(slot, item.clone());
         }
-        LadderDamageGate<EntityDamageEvent> gate = new LadderDamageGate<>();
-        ladderDamage.put(id, gate);
-        try { target.damage(2); } // One Skript heart; source specifies no attacker.
-        finally { ladderDamage.remove(id, gate); }
-        EntityDamageEvent event = gate.single();
-        if (event == null || !gate.allows(target.getLastDamageCause(), event.isCancelled(), event.getFinalDamage(),
-                target.isValid() && !target.isDead())) return;
+        if (!confirmedAbilityDamage(target, 2)) return; // One Skript heart, without an attacker.
         equipment = target.getEquipment();
         if (equipment == null) return;
         for (EquipmentSlot slot : slots) {
             ItemStack snapshot = before.get(slot);
-            if (LadderDamageGate.unchanged(snapshot, equipment.getItem(slot))) target.damageItemStack(slot, 100);
+            if (GoldDamageGate.unchanged(snapshot, equipment.getItem(slot))) target.damageItemStack(slot, 100);
         }
     }
 
@@ -636,19 +640,27 @@ final class AwakenedGoldSnap implements Listener {
         wrathAftermath.put(id, visual.runTaskTimer(plugin, 1L, 1L));
     }
 
-    private static void detonate(Player caster, Location center) {
-        center.getWorld().playSound(center, "entity.warden.sonic_boom", 1f, 1.6f);
-        center.getWorld().playSound(center, "item.mace.smash_ground_heavy", 1.2f, .7f);
-        center.getWorld().playSound(center, "block.bell.resonate", 1.2f, 1.3f);
-        center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, 1, 0), 40, .5, .5, .5, .35);
-        center.getWorld().spawnParticle(Particle.WAX_ON, center.clone().add(0, 1.5, 0), 20, 2.5, 1.2, 2.5, 0);
+    private void detonate(Player caster, Location center) {
+        try {
+            center.getWorld().playSound(center, "entity.warden.sonic_boom", 1f, 1.6f);
+            center.getWorld().playSound(center, "item.mace.smash_ground_heavy", 1.2f, .7f);
+            center.getWorld().playSound(center, "block.bell.resonate", 1.2f, 1.3f);
+            center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, 1, 0), 40, .5, .5, .5, .35);
+            center.getWorld().spawnParticle(Particle.WAX_ON, center.clone().add(0, 1.5, 0), 20, 2.5, 1.2, 2.5, 0);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Wrath detonation visual failed: " + ex.getMessage());
+        }
         for (Entity entity : center.getWorld().getNearbyEntities(center, 7, 7, 7)) {
             if (!(entity instanceof LivingEntity target)) continue;
-            double distance = center.distanceSquared(target.getLocation());
-            if (!AwakenedGoldRules.wrathTarget(target.equals(caster), !target.isDead(), distance)) continue;
-            target.damage(6); // Source deals three hearts without specifying an attacker.
-            Vector direction = target.getLocation().toVector().subtract(center.toVector()).setY(0);
-            if (direction.lengthSquared() > .0001) target.setVelocity(direction.normalize().multiply(1.3).setY(.6));
+            try {
+                double distance = center.distanceSquared(target.getLocation());
+                if (!AwakenedGoldRules.wrathTarget(target.equals(caster), !target.isDead(), distance)) continue;
+                if (!confirmedAbilityDamage(target, 6) || !center.getWorld().equals(target.getWorld())) continue;
+                Vector direction = target.getLocation().toVector().subtract(center.toVector()).setY(0);
+                if (direction.lengthSquared() > .0001) target.setVelocity(direction.normalize().multiply(1.3).setY(.6));
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Wrath target effect failed for " + target.getUniqueId() + ": " + ex.getMessage());
+            }
         }
     }
 

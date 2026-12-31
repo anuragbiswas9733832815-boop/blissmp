@@ -3,10 +3,10 @@ package com.blissmp.features.gems;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-class LadderDamageGateTest {
+class GoldDamageGateTest {
     @Test void requiresOneMatchingUncancelledPositiveDamageEvent() {
         Object event = new Object();
-        LadderDamageGate<Object> gate = new LadderDamageGate<>();
+        GoldDamageGate<Object> gate = new GoldDamageGate<>();
         assertFalse(gate.allows(event, false, 1, true));
         gate.observe(event);
         assertSame(event, gate.single());
@@ -19,15 +19,15 @@ class LadderDamageGateTest {
         assertFalse(gate.allows(event, false, 1, false));
     }
     @Test void armorMustStillMatchItsPreDamageSnapshot() {
-        assertTrue(LadderDamageGate.unchanged("original", "original"));
-        assertFalse(LadderDamageGate.unchanged("original", "modified"));
-        assertFalse(LadderDamageGate.unchanged("original", null));
-        assertFalse(LadderDamageGate.unchanged(null, null));
-        assertFalse(LadderDamageGate.unchanged(null, "new armor"));
+        assertTrue(GoldDamageGate.unchanged("original", "original"));
+        assertFalse(GoldDamageGate.unchanged("original", "modified"));
+        assertFalse(GoldDamageGate.unchanged("original", null));
+        assertFalse(GoldDamageGate.unchanged(null, null));
+        assertFalse(GoldDamageGate.unchanged(null, "new armor"));
     }
     @Test void nestedOrReentrantDamageIsAmbiguous() {
         Object first = new Object();
-        LadderDamageGate<Object> gate = new LadderDamageGate<>();
+        GoldDamageGate<Object> gate = new GoldDamageGate<>();
         gate.observe(first);
         gate.observe(new Object());
         assertNull(gate.single());
