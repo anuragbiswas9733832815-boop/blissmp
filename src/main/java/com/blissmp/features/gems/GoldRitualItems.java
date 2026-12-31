@@ -140,14 +140,14 @@ final class GoldRitualItems {
         return GoldRitualItemRules.fragmentId(item.getType() == Material.AMETHYST_SHARD,
                 meta.getPersistentDataContainer().get(TYPE, PersistentDataType.STRING),
                 meta.getPersistentDataContainer().get(FRAGMENT, PersistentDataType.INTEGER),
-                Bliss.getCustomModelData(meta), meta.displayName() == null ? "" : Text.plain(meta.displayName()));
+                Bliss.getExactCustomModelData(meta), meta.displayName() == null ? "" : Text.plain(meta.displayName()));
     }
 
     static boolean isCore(ItemStack item) {
         if (item == null || !item.hasItemMeta()) return false;
         ItemMeta meta = item.getItemMeta();
         return GoldRitualItemRules.core(meta.getPersistentDataContainer().get(TYPE, PersistentDataType.STRING),
-                Bliss.getCustomModelData(meta), meta.displayName() == null ? "" : Text.plain(meta.displayName()));
+                Bliss.getExactCustomModelData(meta), meta.displayName() == null ? "" : Text.plain(meta.displayName()));
     }
 
     static boolean hasAllFragments(Iterable<ItemStack> items) {

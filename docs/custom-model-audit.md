@@ -41,12 +41,19 @@ items are not automatically reclassified or modified.
   stage is **4255**. Harvest shards use flint **1–48** in eight groups of six.
 * Gold ritual frame displays use prismarine shard **700–707**; Wire Fragments
   use amethyst shard **708–714**; the receptacle uses prismarine crystals **10**.
-  Pure tests cover these generated ranges and reject invalid stages/IDs. The
+  Pure tests cover these generated ranges and reject invalid stages/IDs. Model-
+  only legacy fragment/core recognition now requires an exact finite integer
+  float rather than rounding a fractional value to a ritual model. Explicit PDC
+  or compatible name-based recognition remains unchanged. Existing items are
+  not modified; fractional-model-only items no longer qualify. The
   resource-pack dome uses item-model key `astral:fx/dome_gold`; `/testsky` uses
   paper **570**. The source's frame and fragment materials differ even where
   numeric ranges are adjacent. These were not runtime-tested.
 * Control Room preview displays use paper **730/731**; the Bliss orb uses paper
   **571**; menu gem fragment and energy icons use nautilus shell **240/300**.
+* Astra and NemAstra dagger displays/projectiles use nautilus shell **230**;
+  Auratus command-block effect models map legacy IDs to **2–6**, while Heretic's
+  Blood Saw uses command block **12347** and its particle item **22**.
 * Prismatic Edge is a netherite sword with numeric **13**, item-model key
   `prismatic:weapons/prismatic_edge`, and tooltip key `prismatic:prismatic`;
   it remains separate from the legacy diamond Prismatic Blade. Black Flash and

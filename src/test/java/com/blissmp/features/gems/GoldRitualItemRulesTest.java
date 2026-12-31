@@ -16,6 +16,16 @@ class GoldRitualItemRulesTest {
         assertEquals(-1, GoldRitualItemRules.fragmentId(true, null, null, null, "ordinary"));
     }
 
+    @Test void fractionalModelCannotBecomeLegacyIdentityByRounding() {
+        Integer fragmentModel = com.blissmp.utils.ExactModelData.integer(707.6f);
+        Integer coreModel = com.blissmp.utils.ExactModelData.integer(719.6f);
+        assertEquals(-1, GoldRitualItemRules.fragmentId(true, null, null, fragmentModel, "ordinary"));
+        assertFalse(GoldRitualItemRules.core(null, coreModel, "ordinary"));
+        // Explicit PDC identity still takes precedence over its visual model.
+        assertEquals(2, GoldRitualItemRules.fragmentId(true, "WIRE_FRAGMENT", 2, fragmentModel, ""));
+        assertTrue(GoldRitualItemRules.core("FRAGMENT_CORE", coreModel, ""));
+    }
+
     @Test void checksDistinctFragmentIdsAndCoreCompatibility() {
         assertTrue(GoldRitualItemRules.allSeven(List.of(1, 2, 3, 4, 5, 6, 7)));
         assertFalse(GoldRitualItemRules.allSeven(List.of(1, 2, 3, 4, 5, 6, 6, 8)));

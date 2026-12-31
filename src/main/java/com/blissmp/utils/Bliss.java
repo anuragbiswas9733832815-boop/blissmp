@@ -1737,6 +1737,13 @@ public final class Bliss {
         return Math.round(floats.get(0));
     }
 
+    /** Exact integer model for identity-sensitive operations; does not round fractional floats. */
+    public static Integer getExactCustomModelData(ItemMeta meta) {
+        if (meta == null || !meta.hasCustomModelDataComponent()) return null;
+        var floats = meta.getCustomModelDataComponent().getFloats();
+        return floats.isEmpty() ? null : ExactModelData.integer(floats.get(0));
+    }
+
     /** Returns {@code true} when {@code meta} carries an integer CustomModelData equal to {@code expected}. */
     public static boolean hasCustomModelData(ItemMeta meta, int expected) {
         Integer cmd = getCustomModelData(meta);

@@ -578,6 +578,10 @@ features remain active unless explicitly changed below.
   At completion, one core, one
   of each fragment and one standard gem are consumed and a Gold Gem is created
   or an existing ordinary Gold Gem absorbs that gem; armor trims turn gold.
+  Legacy numeric-only ritual fragment/core identification requires an exact
+  finite integer model float; fractional values are no longer rounded into an
+  input identity. Explicit PDC/name compatibility is retained, and existing
+  items are not rewritten. Paper component and plugin-interaction testing remains.
   Alternatively, dropping seven distinct fragments close together starts a
   simplified 216-tick assembly animation, then the wheel. The seven ground
   stacks must remain present until completion; pickup, despawn, merging or
