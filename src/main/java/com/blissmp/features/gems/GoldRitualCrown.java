@@ -35,6 +35,7 @@ final class GoldRitualCrown implements Listener {
     private final Map<UUID, List<ItemDisplay>> active = new HashMap<>();
     private final Map<UUID, Long> retryAfter = new HashMap<>();
     private final Map<UUID, GoldCrownSparks> sparks = new HashMap<>();
+    private final Map<UUID, GoldCrownSparkDisplays> sparkDisplays = new HashMap<>();
     private final Map<UUID, Long> sparkRetryAfter = new HashMap<>();
     private final Map<UUID, GoldCrownFeet> feetSparks = new HashMap<>();
     private final Map<UUID, Long> feetRetryAfter = new HashMap<>();
@@ -104,7 +105,7 @@ final class GoldRitualCrown implements Listener {
         if (tick >= sparkRetryAfter.getOrDefault(id, 0L)) {
             try { animateSparks(player); }
             catch (RuntimeException ex) {
-                sparks.remove(id);
+                clearSparks(id);
                 sparkRetryAfter.put(id, tick + 200);
                 plugin.getLogger().warning("Gold ritual crown sparks stopped: " + ex.getMessage());
             }
@@ -177,13 +178,8 @@ final class GoldRitualCrown implements Listener {
             var point = GoldRitualCrownGeometry.point(tick, ThreadLocalRandom.current().nextInt(7));
             current.add(eye.getX() + point.x(), eye.getY() + point.y(), eye.getZ() + point.z());
         }
-        Particle.DustOptions gold = new Particle.DustOptions(Color.fromRGB(246, 197, 0), .7f);
-        for (GoldCrownSparks.Spark spark : current.advance(feet.getX(), feet.getY(), feet.getZ(), eye.getY())) {
-            int chunkX = ((int) Math.floor(spark.x())) >> 4;
-            int chunkZ = ((int) Math.floor(spark.z())) >> 4;
-            if (world.isChunkLoaded(chunkX, chunkZ))
-                world.spawnParticle(Particle.DUST, spark.x(), spark.y(), spark.z(), 1, 0, 0, 0, 0, gold);
-        }
+        var visible = current.advance(feet.getX(), feet.getY(), feet.getZ(), eye.getY());
+        sparkDisplays.computeIfAbsent(id, ignored -> new GoldCrownSparkDisplays(plugin)).sync(world, visible);
     }
     private void animateFeet(Player player) {
         GoldCrownFeet current = feetSparks.computeIfAbsent(player.getUniqueId(), ignored -> new GoldCrownFeet());
@@ -197,8 +193,13 @@ final class GoldRitualCrown implements Listener {
                 world.spawnParticle(Particle.DUST, spark.x(), spark.y(), spark.z(), 1, 0, 0, 0, 0, gold);
         }
     }
-    private void clear(UUID id) {
+    private void clearSparks(UUID id) {
         sparks.remove(id);
+        GoldCrownSparkDisplays display = sparkDisplays.remove(id);
+        if (display != null) display.clear();
+    }
+    private void clear(UUID id) {
+        clearSparks(id);
         sparkRetryAfter.remove(id);
         feetSparks.remove(id);
         feetRetryAfter.remove(id);

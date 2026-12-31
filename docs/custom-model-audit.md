@@ -41,6 +41,8 @@ items are not automatically reclassified or modified.
   stage is **4255**. Harvest shards use flint **1–48** in eight groups of six.
 * Gold ritual frame displays use prismarine shard **700–707**; Wire Fragments
   use amethyst shard **708–714**; the receptacle uses prismarine crystals **10**.
+  The crown's falling-spark displays use paper **1–8**, in four-tick age
+  stages matching the source; these are bounded and sampled every two ticks.
   Pure tests cover these generated ranges and reject invalid stages/IDs. Model-
   only legacy fragment/core recognition now requires an exact finite integer
   float rather than rounding a fractional value to a ritual model. Explicit PDC

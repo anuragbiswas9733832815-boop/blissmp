@@ -4,6 +4,11 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GoldRitualModelsTest {
+    @Test void crownSparkModelsFollowSourceStages() {
+        for (int age = 0; age < 32; age++) assertEquals(1 + age / 4, GoldRitualModels.crownSpark(age));
+        assertThrows(IllegalArgumentException.class, () -> GoldRitualModels.crownSpark(-1));
+        assertThrows(IllegalArgumentException.class, () -> GoldRitualModels.crownSpark(32));
+    }
     @Test void wireFragmentAndFrameRangesMatchSourceWithoutOverlap() {
         for (int stage = 0; stage <= 7; stage++) assertEquals(700 + stage, GoldRitualModels.frame(stage));
         for (int id = 1; id <= 7; id++) assertEquals(707 + id, GoldRitualModels.fragment(id));

@@ -546,17 +546,19 @@ features remain active unless explicitly changed below.
   when prerequisites are lost or a dropped-fragment assembly or wheel is active,
   even if the player has duplicate fragments. The crown can return after an
   interrupted assembly when the inputs are still carried. Live overlap testing
-  is outstanding. A bounded falling gold-dust approximation follows
-  the source's eight-tick spark cadence, falling speed, lifetime and movement
-  checks, with at most six spark points per crown and no new display entities.
+  is outstanding. Falling sparks now use the source's eight animated paper
+  models, brightness, glow and billboard, with at most six nonpersistent spark
+  displays per crown. They retain the eight-tick spawn cadence, falling speed,
+  lifetime and movement checks, sampled every two ticks rather than every tick.
   Stationary players also see a reduced two-arm foot-spark approximation; it
   samples every two ticks, emits two points per sample, uses the source's spin,
   friction, lifetime and movement thresholds, and caps each crown at 48 points
   instead of 520 display entities. Movement clears those points; sampled movement
   and reduced density differ from the original. Both spark effects skip unloaded
   chunks, and visual errors back off independently without stopping the crown.
-  The source's animated spark models remain unported. Cancelled or redirected
-  crown-display teleports stop that crown and retry after a delay. Unexpected
+  Foot sparks still use dust instead of the source's animated models. Cancelled
+  or redirected crown-display teleports stop that crown and retry after a delay; a
+  failed falling-spark display backs off separately, with best-effort cleanup. Unexpected
   per-player update errors also clear and back off that player without stopping
   other crowns; display removals are attempted independently but can still fail.
   Appearance, movement and plugin interaction need live testing. The

@@ -10,8 +10,10 @@ class GoldCrownSparksTest {
         var first = sparks.advance(0, 0, 0, 9);
         assertEquals(1, first.size());
         assertEquals(2, first.get(0).age());
+        long id = first.get(0).id();
+        assertEquals(id, sparks.advance(0, 0, 0, 9).get(0).id());
         assertEquals(9.908, first.get(0).y(), 1e-9);
-        for (int i = 0; i < 14; i++) assertEquals(1, sparks.advance(0, 0, 0, 9).size());
+        for (int i = 0; i < 13; i++) assertEquals(1, sparks.advance(0, 0, 0, 9).size());
         assertTrue(sparks.advance(0, 0, 0, 9).isEmpty());
     }
 
