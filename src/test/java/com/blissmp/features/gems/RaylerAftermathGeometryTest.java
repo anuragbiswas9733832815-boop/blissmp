@@ -21,14 +21,4 @@ class RaylerAftermathGeometryTest {
         var center = RaylerAftermathGeometry.burst(1, 0, 0, 0);
         assertEquals(0, center.x(), 1e-9);
     }
-    @Test void beamTraceStaysBetweenStartAndEnd() {
-        assertEquals(1, RaylerAftermathGeometry.traceDistance(0, 36), 1e-9);
-        assertEquals(36, RaylerAftermathGeometry.traceDistance(23, 36), 1e-9);
-        for (int i = 0; i < RaylerAftermathGeometry.TRACE_POINTS; i++) {
-            double x = RaylerAftermathGeometry.traceDistance(i, 12);
-            assertTrue(x >= 1 && x <= 12);
-        }
-        assertThrows(IllegalArgumentException.class, () -> RaylerAftermathGeometry.traceDistance(0, Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> RaylerAftermathGeometry.traceDistance(24, 12));
-    }
 }

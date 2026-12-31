@@ -23,6 +23,15 @@ class RaylerGeometryTest {
         assertEquals(-first.y(), second.y(), 1e-9);
     }
 
+    @Test void ringSelectionStartsAtFirstSourceRingInSegment() {
+        assertEquals(0, RaylerGeometry.firstRing(1));
+        assertEquals(0, RaylerGeometry.firstRing(6));
+        assertEquals(1, RaylerGeometry.firstRing(6.001));
+        assertEquals(1, RaylerGeometry.firstRing(11));
+        assertEquals(2, RaylerGeometry.firstRing(11.001));
+        assertEquals(6, RaylerGeometry.firstRing(36));
+    }
+
     @Test void ringsUseThreeScaledGemOutlines() {
         for (int layer = 1; layer <= 3; layer++) {
             double scale = 1.6 * (.5 + layer * .17);

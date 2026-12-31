@@ -17,6 +17,10 @@ final class RaylerGeometry {
         return new Arc(2.5 + fraction * 12, Math.cos(angle) * radius, Math.sin(angle) * radius);
     }
 
+    static int firstRing(double previous) {
+        return Math.max(0, (int) Math.ceil((previous - 6) / 5));
+    }
+
     static Point helix(double distance, int strand) {
         double angle = Math.toRadians(distance * 40 + strand * 180);
         return new Point(Math.cos(angle) * 2.8, Math.sin(angle) * 2.8);

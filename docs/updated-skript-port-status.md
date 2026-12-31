@@ -747,12 +747,13 @@ without resolving server-specific settings and prior branding changes.
   arcs and moving gold front now follow the source particle counts, palettes and
   geometry; sampled dust positions skip unloaded chunks. Its purely visual
   30-tick ending adds three randomized source-shaped gold burst/spike pulses,
-  gray and white dust, and colored wake effects. Two beam traces remain sparse
-  approximations. Ending pulses start one tick later than the source; endings are
-  capped at 32 concurrent casts, skip
-  unloaded chunks and stops on logout, death, world change or plugin disable;
-  it adds no damage. Particle density and other source effects remain simplified
-  and need live visual testing. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
+  gray and white dust, and colored wake effects. Two ending traces now reuse the
+  moving beam's core, twin helices, random flecks and rings rather than a sparse
+  approximation. Ending pulses start one tick later than the source; endings are
+  capped at 32 concurrent casts, skip unloaded chunks and stop on logout, death,
+  world change or plugin disable; they add no damage. Full-length traces are
+  substantially denser and need live server performance and visual testing.
+  Some other effects remain simplified and need live visual testing. `/changegemselected [goldgem1|goldgem2|fragment]` selects or cycles
   the Awakened movesets and harvested fragments without rebuilding the item.
   The no-argument command also cycles ordinary Gold fragments in harvest order;
   both selection commands retain unrelated item metadata. Ordinary Gold harvest

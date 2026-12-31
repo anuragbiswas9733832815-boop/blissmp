@@ -621,7 +621,7 @@ final class AwakenedGoldSnap implements Listener {
                         at.getWorld().playSound(at, "block.amethyst_block.resonate", 1.5f, 1.6f);
                     } catch (RuntimeException ex) { plugin.getLogger().warning("Rayler end sound failed: " + ex.getMessage()); }
                     raylerHit(at, caster, direction, hit, 4, false);
-                    startRaylerAftermath(caster, origin, at, direction, head);
+                    startRaylerAftermath(caster, origin, at, direction, right, up, head);
                 }
             }
         };
@@ -629,13 +629,14 @@ final class AwakenedGoldSnap implements Listener {
         catch (RuntimeException ex) { plugin.getLogger().warning("Rayler could not start: " + ex.getMessage()); }
     }
 
-    private void startRaylerAftermath(Player caster, Location origin, Location end, Vector direction, double head) {
+    private void startRaylerAftermath(Player caster, Location origin, Location end, Vector direction,
+                                       Vector right, Vector up, double head) {
         UUID id = caster.getUniqueId();
         BukkitTask old = raylerAftermath.remove(id);
         if (old != null) old.cancel();
         if (raylerAftermath.size() >= 32) return;
         Location start = origin.clone(), center = end.clone();
-        Vector axis = direction.clone();
+        Vector axis = direction.clone(), horizontal = right.clone(), vertical = up.clone();
         UUID world = center.getWorld().getUID();
         BukkitRunnable effect = new BukkitRunnable() {
             private int tick;
@@ -647,7 +648,7 @@ final class AwakenedGoldSnap implements Listener {
                     }
                     tick++;
                     if (RaylerAftermathGeometry.burstTick(tick)) RaylerVisuals.ending(center, axis);
-                    if (RaylerAftermathGeometry.traceTick(tick)) RaylerVisuals.trace(start, axis, head);
+                    if (RaylerAftermathGeometry.traceTick(tick)) RaylerVisuals.segment(start, axis, horizontal, vertical, 1, head);
                     if (tick >= 30) { raylerAftermath.remove(id); cancel(); }
                 } catch (RuntimeException ex) {
                     raylerAftermath.remove(id);

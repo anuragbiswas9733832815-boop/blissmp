@@ -88,8 +88,14 @@ final class RaylerVisuals {
                 dust(at, color, 1.8f, .05);
                 dust(at.clone().add(.12, .12, 0), color, 1.4f, .03);
             }
+            if (random.nextDouble() < .6)
+                dust(point(origin, direction, right, up, x, random.nextDouble(-3.2, 3.2), random.nextDouble(-2.5, 3.2)),
+                        HELIX[random.nextInt(HELIX.length)], (float) random.nextDouble(.8, 1.3), 0);
+            if (random.nextDouble() < .2)
+                dust(point(origin, direction, right, up, x, random.nextDouble(-3, 3), random.nextDouble(-2, 3)),
+                        Color.WHITE, .7f, 0);
         }
-        int k = Math.max(0, (int) Math.ceil((previous - 6) / 5));
+        int k = RaylerGeometry.firstRing(previous);
         for (double x = 6 + k * 5; x < head; x += 5, k++) {
             Color color = CORE[k % 8];
             for (int layer = 1; layer <= 3; layer++) {
@@ -143,13 +149,6 @@ final class RaylerVisuals {
         for (int i = 0; i < 14; i++) {
             int gray = random.nextInt(200, 236);
             dust(wake, Color.fromRGB(gray, gray, gray + 6), (float) random.nextDouble(1.6, 2.4), .45);
-        }
-    }
-
-    static void trace(Location origin, Vector direction, double head) {
-        for (int i = 0; i < RaylerAftermathGeometry.TRACE_POINTS; i++) {
-            Location at = origin.clone().add(direction.clone().multiply(RaylerAftermathGeometry.traceDistance(i, head)));
-            if (loaded(at)) dust(at, CORE[i % CORE.length], 1.4f, .15);
         }
     }
 
