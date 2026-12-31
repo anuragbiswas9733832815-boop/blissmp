@@ -557,8 +557,9 @@ features remain active unless explicitly changed below.
   displays per crown. They retain the eight-tick spawn cadence, falling speed,
   lifetime and movement checks, sampled every two ticks rather than every tick.
   Stationary players also see a reduced two-arm foot-spark approximation; it
-  samples every two ticks, emits two points per sample, uses the source's spin,
-  friction, lifetime and movement thresholds, and caps each crown at 48 points
+  samples every two ticks, emits four points per sample with the source's
+  paired-arm offset, spin and velocity, and uses its friction, lifetime and
+  movement thresholds. It caps each crown at 48 points
   instead of 520 display entities. At the cap, the oldest points are replaced
   as in the source rather than pausing emission. Movement clears those points; sampled movement
   and reduced density differ from the original. Both spark effects skip unloaded
