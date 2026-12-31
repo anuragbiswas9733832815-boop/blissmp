@@ -576,8 +576,31 @@ public final class PuffFeature implements Feature {
         }
     }
 
+    /** Gem rings use per-viewer density and isolate a failing viewer for this cast. */
+    private static void puffGemCircle(double radius, Location center, Set<UUID> failedViewers) {
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            if (!viewer.getWorld().equals(center.getWorld()) || failedViewers.contains(viewer.getUniqueId())) continue;
+            try {
+                Object setting = Vars.get("particlelvl::" + viewer.getUniqueId());
+                String level = setting == null ? "" : String.valueOf(setting);
+                int count = PuffGroupParticleRules.count(radius, level);
+                for (int i = 1; i <= count; i++) {
+                    Location at = center.clone().add(spherical(radius, i * 360.0 / count, 0));
+                    drawDust(at, org.bukkit.Color.fromRGB(239, 239, 239), 0, 0, 0, 0, 1, 1, viewer);
+                    if (PuffGroupParticleRules.smoke(level)) {
+                        viewer.spawnParticle(Particle.SMOKE, at, 1, 0, 0, 0, 0, null, true);
+                    }
+                }
+            } catch (RuntimeException ex) {
+                failedViewers.add(viewer.getUniqueId());
+                BlissMP.getInstance().getLogger().warning("Puff group Bash particles stopped for viewer "
+                        + viewer.getUniqueId() + ": " + ex.getMessage());
+            }
+        }
+    }
+
     /** {@code PuffCirclelast(s, p)} — seven rings,0.3s apart. */
-    private static void puffCircleLast(double s, Location p, PuffVisualGuard visuals) {
+    private static void puffCircleLast(double s, Location p, PuffVisualGuard visuals, Set<UUID> failedViewers) {
         final int[] round = {0};
         final BukkitTask[] task = new BukkitTask[1];
         task[0] = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(),
@@ -588,7 +611,7 @@ public final class PuffFeature implements Feature {
                     }
                     round[0]++;
                     if (visuals == null) puffCircle(s, p);
-                    else visuals.run(() -> puffCircle(s, p));
+                    else visuals.run(() -> puffGemCircle(s, p, failedViewers));
                 }, 0L, 6L); //0.3 seconds
     }
 
@@ -1046,6 +1069,7 @@ public final class PuffFeature implements Feature {
             PuffVisualGuard visuals = gem ? new PuffVisualGuard(ex ->
                     BlissMP.getInstance().getLogger().warning("Puff group Bash visuals stopped for "
                             + player.getUniqueId() + ": " + ex.getMessage())) : null;
+            Set<UUID> failedViewers = gem ? new HashSet<>() : null;
             int rounds = (int) (num + num);
             final int[] round = {0};
             final BukkitTask[] task = new BukkitTask[1];
@@ -1060,8 +1084,8 @@ public final class PuffFeature implements Feature {
                         if (round[0] >= rounds) {
                             task[0].cancel();
                             if (gem) gemGroupBashTasks.remove(task[0]);
-                            if (gem) visuals.run(() -> puffCircleLast(s[0], loc, visuals));
-                            else puffCircleLast(s[0], loc, null);
+                            if (gem) visuals.run(() -> puffCircleLast(s[0], loc, visuals, failedViewers));
+                            else puffCircleLast(s[0], loc, null, null);
                             for (Entity loop : player.getNearbyEntities(
                                     num, num, num)) {
                                 if (loop.equals(player)) {
@@ -1101,7 +1125,7 @@ public final class PuffFeature implements Feature {
                             return;
                         }
                         round[0]++;
-                        if (gem) visuals.run(() -> puffCircle(s[0], loc));
+                        if (gem) visuals.run(() -> puffGemCircle(s[0], loc, failedViewers));
                         else puffCircle(s[0], loc);
                         s[0] += 0.5;
                     }, 0L, 1L);
