@@ -1208,6 +1208,10 @@ public class FireGemFeature implements Feature {
 
         /* --- crisp activation sequence --- */
         void startCrisp(Player player) {
+            if (crispActiveGlobal) {
+                Text.send(player, "&cA Crisp effect is already active. Please wait for it to finish.");
+                return;
+            }
             UUID uuid = player.getUniqueId();
             Bliss.setDCooldown("Crisp::" + uuid, 50_000L);
             crisper = player;
@@ -1231,13 +1235,16 @@ public class FireGemFeature implements Feature {
             Map<Integer, List<Block>> stepBlocks = new HashMap<>();
             Map<String, String> cat = new HashMap<>();
             Map<String, BlockData> origData = new HashMap<>();
+            Map<String, BlockData> writtenData = new HashMap<>();
             Map<String, String> protectedName = new HashMap<>();
             List<Location> allCrispBlocks = new ArrayList<>();
             World w = loc.getWorld();
             for (int x = -scanRadius; x <= scanRadius; x++) {
                 for (int y = -scanRadius; y <= scanRadius; y++) {
                     for (int z = -scanRadius; z <= scanRadius; z++) {
-                        Block block = w.getBlockAt(loc.getBlockX() + x, loc.getBlockY() + y, loc.getBlockZ() + z);
+                        int bx = loc.getBlockX() + x, bz = loc.getBlockZ() + z;
+                        if (!w.isChunkLoaded(bx >> 4, bz >> 4)) continue;
+                        Block block = w.getBlockAt(bx, loc.getBlockY() + y, bz);
                         Location blockLoc = block.getLocation();
                         double dx = (Math.floor(blockLoc.getX()) + 0.5) - loc.getX();
                         double dy = (Math.floor(blockLoc.getY()) + 0.5) - loc.getY();
@@ -1267,6 +1274,7 @@ public class FireGemFeature implements Feature {
             // 14 conversion frames, 1 tick each
             new org.bukkit.scheduler.BukkitRunnable() {
                 int step = 0;
+                int conversionErrors = 0;
 
                 @Override
                 public void run() {
@@ -1275,26 +1283,30 @@ public class FireGemFeature implements Feature {
                     if (blocks != null) {
                         for (Block block : blocks) {
                             String blockKey = block.getX() + "," + block.getY() + "," + block.getZ();
-                            String c = cat.get(blockKey);
-                            if (c == null) continue;
-                            switch (c) {
-                                case "water" -> block.setType(Material.AIR);
-                                case "plant" -> block.setType(Math.random() < 0.5
-                                        ? Material.CRIMSON_ROOTS : Material.WARPED_ROOTS);
-                                case "tall" -> block.setType(Math.random() < 0.5
-                                        ? Material.TWISTING_VINES : Material.WEEPING_VINES);
-                                case "leaves" -> block.setType(Math.random() < 0.5
-                                        ? Material.NETHER_WART_BLOCK : Material.WARPED_WART_BLOCK);
-                                case "ground" -> {
-                                    int roll = ThreadLocalRandom.current().nextInt(1, 101);
-                                    if (roll <= 45) block.setType(Material.NETHERRACK);
-                                    else if (roll <= 75) block.setType(Material.MAGMA_BLOCK);
-                                    else block.setType(Material.BASALT);
+                            try {
+                                String c = cat.get(blockKey);
+                                if (c == null || !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
+                                        || !FireCrispBlockRules.mayWrite(true, origData.get(blockKey), block.getBlockData())) continue;
+                                switch (c) {
+                                    case "water" -> block.setType(Material.AIR);
+                                    case "plant" -> block.setType(Math.random() < 0.5
+                                            ? Material.CRIMSON_ROOTS : Material.WARPED_ROOTS);
+                                    case "tall" -> block.setType(Math.random() < 0.5
+                                            ? Material.TWISTING_VINES : Material.WEEPING_VINES);
+                                    case "leaves" -> block.setType(Math.random() < 0.5
+                                            ? Material.NETHER_WART_BLOCK : Material.WARPED_WART_BLOCK);
+                                    case "ground" -> {
+                                        int roll = ThreadLocalRandom.current().nextInt(1, 101);
+                                        if (roll <= 45) block.setType(Material.NETHERRACK);
+                                        else if (roll <= 75) block.setType(Material.MAGMA_BLOCK);
+                                        else block.setType(Material.BASALT);
+                                    }
+                                    case "wood" -> block.setType(Math.random() < 0.5
+                                            ? Material.CRIMSON_STEM : Material.WARPED_STEM);
+                                    default -> { }
                                 }
-                                case "wood" -> block.setType(Math.random() < 0.5
-                                        ? Material.CRIMSON_STEM : Material.WARPED_STEM);
-                                default -> { }
-                            }
+                                writtenData.put(blockKey, block.getBlockData().clone());
+                            } catch (RuntimeException ex) { conversionErrors++; }
                         }
                     }
                     double curR = (circleRadius * (double) step) / frames;
@@ -1315,14 +1327,23 @@ public class FireGemFeature implements Feature {
                                     // restore blocks
                                     CRISPED.clear();
                                     CRISPED_PLAYERS.clear();
+                                    int skipped = 0, errors = 0;
                                     for (Location blockLoc : allCrispBlocks) {
                                         String blockKey = blockLoc.getBlockX() + "," + blockLoc.getBlockY() + "," + blockLoc.getBlockZ();
-                                        BlockData data = origData.get(blockKey);
-                                        if (data != null) {
-                                            blockLoc.getBlock().setBlockData(data, false);
-                                        }
-                                        String name = protectedName.get(blockKey);
-                                        if (name != null) Vars.setTemp(name, false);
+                                        try {
+                                            BlockData written = writtenData.get(blockKey);
+                                            if (written != null) {
+                                                World world = blockLoc.getWorld();
+                                                if (world.isChunkLoaded(blockLoc.getBlockX() >> 4, blockLoc.getBlockZ() >> 4)
+                                                        && FireCrispBlockRules.mayWrite(true, written, blockLoc.getBlock().getBlockData())) {
+                                                    blockLoc.getBlock().setBlockData(origData.get(blockKey), false);
+                                                } else skipped++;
+                                            }
+                                        } catch (RuntimeException ex) { errors++; }
+                                        try {
+                                            String name = protectedName.get(blockKey);
+                                            if (name != null) Vars.setTemp(name, false);
+                                        } catch (RuntimeException ex) { errors++; }
                                     }
                                     crisper = null;
                                     CRISP_LOC.remove(uuid);
@@ -1330,6 +1351,13 @@ public class FireGemFeature implements Feature {
                                     CRISP_ACTIVE_PLAYERS.remove(uuid);
                                     crispActiveGlobal = false;
                                     Bliss.blissSetCooldown("Crisp::" + uuid, 30_000L, player);
+                                    if (skipped > 0 || errors > 0 || conversionErrors > 0) {
+                                        plugin.getLogger().warning("Fire Crisp for " + uuid + " skipped " + skipped
+                                                + " changed/unloaded restoration blocks; conversion errors: " + conversionErrors
+                                                + ", cleanup errors: " + errors + ". Review the area.");
+                                        try { if (player.isOnline()) Text.send(player, "&cCrisp could not fully confirm restoration. Ask an operator to review the area."); }
+                                        catch (RuntimeException ex) { plugin.getLogger().warning("Crisp warning failed: " + ex.getMessage()); }
+                                    }
                                 }
                             }
                         }.runTaskTimer(plugin, 2L, 2L);

@@ -22,10 +22,14 @@ features remain active unless explicitly changed below.
 - `Gems/fire.sk`: updated Crisp expansion pulse and rotating ring visuals/timing.
   These particles request forced visibility and skip unloaded sample chunks. A
   rendering failure disables that cast's later visuals rather than interrupting
-  the existing conversion/restoration timer. This does not make terrain changes
-  or restoration crash-safe or protection-aware; block operations, shutdown and
-  other failures can still leave changes behind. Backups and live Paper/plugin
-  testing remain necessary before using Crisp.
+  the existing conversion/restoration timer. Crisp rejects overlapping casts,
+  skips unloaded chunks, checks each block against its original snapshot before
+  conversion and restores only blocks still matching its recorded output. It
+  logs and warns the caster about unconfirmed restoration. Matching block data
+  cannot distinguish an identical replacement by another actor, and physics can
+  affect neighboring blocks. This is not crash-safe or protection-aware; setup,
+  scheduling, shutdown and other failures can still leave changes behind.
+  Backups and live Paper/plugin testing remain necessary before using Crisp.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
   Directional double-tap now uses the updated 33-second cooldown; right-click
   retains its 31-second cooldown. Both use the same cooldown key, so switching
