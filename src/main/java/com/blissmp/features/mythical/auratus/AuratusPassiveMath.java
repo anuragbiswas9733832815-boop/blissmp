@@ -3,6 +3,11 @@ package com.blissmp.features.mythical.auratus;
 final class AuratusPassiveMath {
     private AuratusPassiveMath() { }
 
+    static boolean sneakBurst(boolean allowed, boolean online, boolean alive, boolean sameWorld,
+                              boolean sneaking, boolean holding, boolean passiveEnabled, boolean burstEnabled) {
+        return allowed && online && alive && sameWorld && sneaking && holding && passiveEnabled && burstEnabled;
+    }
+
     static int mendedDamage(int damage, int amount) {
         return (int) Math.max(0L, (long) damage - Math.max(0, amount));
     }

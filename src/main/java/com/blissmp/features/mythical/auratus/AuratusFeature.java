@@ -97,7 +97,7 @@ public final class AuratusFeature implements Feature, Listener {
         this.shieldCross = new AuratusShieldCross(state);
         this.chains = new AuratusChainEngine(state, shieldCross);
         this.shieldCross.setChains(chains);
-        this.passives = new AuratusPassives();
+        this.passives = new AuratusPassives(plugin);
         this.leash = new AuratusLeash(state);
         passives.initialize();
         for (String key : List.of("en-chain", "en-double", "en-parry", "en-leash")) {

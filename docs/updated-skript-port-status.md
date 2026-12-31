@@ -374,7 +374,12 @@ features remain active unless explicitly changed below.
 
 - `Mythical/auratus.sk`: began the rewrite with model-based held-item detection for
   cleansing, timed sneak haste, configurable armor mending and durability grasp,
-  and updated fall reduction. Legacy chain, parry, inputs and cooldowns still need
+  and updated fall reduction. The sneak haste burst now triggers when entering
+  sneak, rather than on release. It applies next tick only if the toggle remains
+  uncancelled and the player is still sneaking, alive, in the same world, holding
+  Auratus and eligible; a later toggle, logout, death, world change or feature
+  disable cancels the pending burst. This stricter event handling needs live
+  Paper and protection-plugin testing. Legacy chain, parry, inputs and cooldowns still need
   replacement; these passives and their interaction with other plugins need testing.
 - Added `/auratusfix [player]`, with operator-only targeting of another player, and
   transient cleanup on join, respawn and world change. Reset invalidates stale

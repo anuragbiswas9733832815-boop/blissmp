@@ -1,9 +1,21 @@
 package com.blissmp.features.mythical.auratus;
 
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 class AuratusPassiveMathTest {
+    @Test void sneakBurstRequiresUncancelledEligibleSneakInSameWorld() {
+        assertTrue(AuratusPassiveMath.sneakBurst(true, true, true, true, true, true, true, true));
+        assertFalse(AuratusPassiveMath.sneakBurst(false, true, true, true, true, true, true, true));
+        assertFalse(AuratusPassiveMath.sneakBurst(true, false, true, true, true, true, true, true));
+        assertFalse(AuratusPassiveMath.sneakBurst(true, true, false, true, true, true, true, true));
+        assertFalse(AuratusPassiveMath.sneakBurst(true, true, true, false, true, true, true, true));
+        assertFalse(AuratusPassiveMath.sneakBurst(true, true, true, true, false, true, true, true));
+        assertFalse(AuratusPassiveMath.sneakBurst(true, true, true, true, true, false, true, true));
+        assertFalse(AuratusPassiveMath.sneakBurst(true, true, true, true, true, true, false, true));
+        assertFalse(AuratusPassiveMath.sneakBurst(true, true, true, true, true, true, true, false));
+    }
+
     @Test void mendClampsAtZero() {
         assertEquals(7, AuratusPassiveMath.mendedDamage(10, 3));
         assertEquals(0, AuratusPassiveMath.mendedDamage(1, 3));

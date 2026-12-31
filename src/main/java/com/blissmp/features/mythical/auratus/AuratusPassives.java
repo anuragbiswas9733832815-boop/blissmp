@@ -1,5 +1,6 @@
 package com.blissmp.features.mythical.auratus;
 
+import com.blissmp.BlissMP;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import org.bukkit.Bukkit;
@@ -9,7 +10,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.ItemStack;
@@ -18,6 +21,7 @@ import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,6 +33,12 @@ final class AuratusPassives implements Listener {
     private static final String PREFIX = "bcfg::auratus::";
     private final Map<UUID, Integer> mendTicks = new HashMap<>();
     private final Map<UUID, Long> lastHitMillis = new HashMap<>();
+    private final Map<UUID, PendingSneak> sneakTasks = new HashMap<>();
+    private final BlissMP plugin;
+
+    private static final class PendingSneak { BukkitTask task; }
+
+    AuratusPassives(BlissMP plugin) { this.plugin = plugin; }
 
     void initialize() {
         defaultValue("auratus-mend-enabled", true);
@@ -137,13 +147,38 @@ final class AuratusPassives implements Listener {
         inventory.setBoots(mend(inventory.getBoots(), amount));
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSneak(PlayerToggleSneakEvent event) {
-        if (!event.isSneaking() && holdsAuratus(event.getPlayer())
-                && enabled("dp-enabled") && enabled("dp-sneak-burst")) {
-            applyHaste(event.getPlayer(), "dur-onsneaktoggle-1");
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        cancelSneak(id);
+        if (!event.isSneaking() || !holdsAuratus(player)
+                || !enabled("dp-enabled") || !enabled("dp-sneak-burst")) return;
+        UUID world = player.getWorld().getUID();
+        PendingSneak pending = new PendingSneak();
+        sneakTasks.put(id, pending);
+        try {
+            pending.task = Bukkit.getScheduler().runTask(plugin, () -> {
+                if (sneakTasks.get(id) != pending) return;
+                sneakTasks.remove(id);
+                if (AuratusPassiveMath.sneakBurst(!event.isCancelled(), player.isOnline(), !player.isDead(),
+                        player.getWorld().getUID().equals(world), player.isSneaking(), holdsAuratus(player),
+                        enabled("dp-enabled"), enabled("dp-sneak-burst")))
+                    applyHaste(player, "dur-onsneaktoggle-1");
+            });
+        } catch (RuntimeException ex) {
+            sneakTasks.remove(id, pending);
+            plugin.getLogger().warning("Auratus sneak burst could not be scheduled: " + ex);
         }
     }
+
+    private void cancelSneak(UUID id) {
+        PendingSneak pending = sneakTasks.remove(id);
+        if (pending != null && pending.task != null) pending.task.cancel();
+    }
+
+    @EventHandler public void onDeath(PlayerDeathEvent event) { cancelSneak(event.getEntity().getUniqueId()); }
+    @EventHandler public void onWorldChange(PlayerChangedWorldEvent event) { cancelSneak(event.getPlayer().getUniqueId()); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent event) {
@@ -175,11 +210,14 @@ final class AuratusPassives implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        mendTicks.remove(event.getPlayer().getUniqueId());
-        lastHitMillis.remove(event.getPlayer().getUniqueId());
+        UUID id = event.getPlayer().getUniqueId();
+        cancelSneak(id);
+        mendTicks.remove(id);
+        lastHitMillis.remove(id);
     }
 
     void clear() {
+        for (UUID id : java.util.List.copyOf(sneakTasks.keySet())) cancelSneak(id);
         mendTicks.clear();
         lastHitMillis.clear();
     }
