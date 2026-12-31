@@ -1729,55 +1729,53 @@ public class SpeedGemFeature implements Feature {
     private Listener listener;
     private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
+    private static void dolphinPulse(String id) {
+        Player sp = Bukkit.getPlayer(uuidOf(id));
+        if (sp == null || !sp.isOnline()) {
+            tlistRemove("-SpeedDolphinPlayers", id);
+            return;
+        }
+        if (Bliss.isDisabled(sp)) return;
+        ItemStack off = sp.getInventory().getItemInOffHand();
+        ItemStack held = sp.getInventory().getItemInMainHand();
+        if (!(Bliss.isWieldingGemOrGold(off, "speed") && Bliss.gemNotBroken(off))
+                && !(Bliss.isWieldingGemOrGold(held, "speed") && Bliss.gemNotBroken(held))) {
+            tlistRemove("-SpeedDolphinPlayers", id);
+            return;
+        }
+        ItemStack boots = sp.getInventory().getBoots();
+        boolean depthStrider = boots != null && boots.containsEnchantment(org.bukkit.enchantments.Enchantment.DEPTH_STRIDER);
+        if (!SpeedDolphinRules.eligible(sp.isSwimming(), depthStrider)) return;
+        try {
+            Location at = sp.getLocation().clone().add(0, .2, 0)
+                    .subtract(sp.getLocation().getDirection().multiply(.5));
+            World world = at.getWorld();
+            if (world != null && world.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4))
+                world.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0,
+                        new Particle.DustOptions(Color.fromRGB(254, 253, 23), 1f), true);
+        } catch (RuntimeException ex) { plugin().getLogger().warning("Speed dolphin particle failed: " + ex); }
+        PotionEffect existing = sp.getPotionEffect(PotionEffectType.DOLPHINS_GRACE);
+        if (existing == null || existing.getDuration() <= 15)
+            sp.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, 40, 0));
+    }
+
     private void startTimers() {
         // every 1 tick — dolphin race pulse + blur particles
         scheduledTasks.add(new BukkitRunnable() {
             @Override public void run() {
                 dolphinTick++;
+                if (ttrue("-speed::dolphingrace") && SpeedDolphinRules.refreshIndex(dolphinTick)) {
+                    // Hand/swap events observe the old inventory; reconciliation catches their final state,
+                    // inventory edits, reloads and enabling the option while players are already online.
+                    for (Player player : Bukkit.getOnlinePlayers()) {
+                        try { Handler.dolphinListUpdate(player); }
+                        catch (RuntimeException ex) { plugin().getLogger().warning("Speed dolphin index failed: " + ex); }
+                    }
+                }
                 if (ttrue("-speed::dolphingrace") && dolphinTick % 2 == 0) {
                     for (Object o : tlist("-SpeedDolphinPlayers")) {
-                        Player sp = Bukkit.getPlayer(uuidOf(String.valueOf(o)));
-                        if (sp == null || !sp.isOnline()) {
-                            tlistRemove("-SpeedDolphinPlayers", String.valueOf(o));
-                            continue;
-                        }
-                        if (Bliss.isDisabled(sp)) continue;
-                        boolean valid = false;
-                        ItemStack off = sp.getInventory().getItemInOffHand();
-                        ItemStack held = sp.getInventory().getItemInMainHand();
-                        if (Bliss.isWieldingGemOrGold(off, "speed") && Bliss.gemNotBroken(off)) {
-                            valid = true;
-                        }
-                        if (Bliss.isWieldingGemOrGold(held, "speed") && Bliss.gemNotBroken(held)) {
-                            valid = true;
-                        }
-                        if (valid) {
-                            boolean apply = false;
-                            if (sp.isSwimming()) {
-                                if (sp.getInventory().getBoots() == null
-                                        || sp.getInventory().getBoots().getType() == Material.AIR) {
-                                    apply = true;
-                                }
-                            } else {
-                                ItemStack b = sp.getInventory().getBoots();
-                                boolean depthStrider = b != null
-                                        && b.containsEnchantment(org.bukkit.enchantments.Enchantment.DEPTH_STRIDER);
-                                if (!depthStrider) apply = true;
-                            }
-                            if (apply) {
-                                Location at = sp.getLocation().clone().add(0, 0.2, 0)
-                                        .subtract(sp.getLocation().getDirection().multiply(0.5));
-                                drawDust(at, 1, new Vector(0, 0, 0), 1f,
-                                        Color.fromRGB(254, 253, 23));
-                                PotionEffect existingDg = sp.getPotionEffect(PotionEffectType.DOLPHINS_GRACE);
-                                if (existingDg == null || existingDg.getDuration() <= 15) {
-                                    sp.addPotionEffect(new PotionEffect(
-                                            PotionEffectType.DOLPHINS_GRACE, 40, 0));
-                                }
-                            }
-                        } else {
-                            tlistRemove("-SpeedDolphinPlayers", String.valueOf(o));
-                        }
+                        try { dolphinPulse(String.valueOf(o)); }
+                        catch (RuntimeException ex) { plugin().getLogger().warning("Speed dolphin pulse failed: " + ex); }
                     }
                 }
                 // every tick blur particles
@@ -2181,17 +2179,16 @@ public class SpeedGemFeature implements Feature {
             dolphinListUpdate(e.getPlayer());
         }
 
-        private void dolphinListUpdate(Player p) {
+        private static void dolphinListUpdate(Player p) {
             if (!ttrue("-speed::dolphingrace")) return;
             String uuid = uk(p.getUniqueId());
             ItemStack off = p.getInventory().getItemInOffHand();
             ItemStack held = p.getInventory().getItemInMainHand();
-            if (Bliss.isWieldingGemOrGold(off, "speed")
-                    || Bliss.isWieldingGemOrGold(held, "speed")) {
-                tlistAdd("-SpeedDolphinPlayers", uuid);
-            } else {
-                tlistRemove("-SpeedDolphinPlayers", uuid);
-            }
+            boolean eligible = Bliss.isWieldingGemOrGold(off, "speed") && Bliss.gemNotBroken(off)
+                    || Bliss.isWieldingGemOrGold(held, "speed") && Bliss.gemNotBroken(held);
+            boolean listed = tlist("-SpeedDolphinPlayers").contains(uuid);
+            if (eligible && !listed) tlistAdd("-SpeedDolphinPlayers", uuid);
+            else if (!eligible && listed) tlistRemove("-SpeedDolphinPlayers", uuid);
         }
 
         // ---- on shoot: Terminal arrow logic (speed.sk:1218)

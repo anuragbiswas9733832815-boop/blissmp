@@ -42,7 +42,16 @@ features remain active unless explicitly changed below.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
   Directional double-tap now uses the updated 33-second cooldown; right-click
   retains its 31-second cooldown. Both use the same cooldown key, so switching
-  input does not bypass it. Live input and cooldown testing remains outstanding.
+  input does not bypass it. Speed's Dolphin's Grace now requires swimming and
+  permits ordinary boots but excludes Depth Strider, matching the updated source;
+  it no longer applies while standing on land. Held Speed Gem eligibility is
+  reconciled every ten ticks to catch hand changes, inventory edits, reloads and
+  option changes, rather than relying solely on pre-change inventory events.
+  The source's dust requests forced visibility, skips unloaded chunks, and a
+  particle failure does not prevent the buff or another player's pulse. Existing
+  effects are refreshed only when absent or near expiry, rather than forcibly
+  refreshed every two ticks as in the source. Live swimming, inventory and
+  plugin-interaction testing remains outstanding.
 - `Gems/puff.sk`: broken held gems are rejected before Dash tier/cooldown
   checks. Farmland protection handles player physical interactions and checks
   the actual farmland block; each hand's energy must belong to its own Puff gem.
