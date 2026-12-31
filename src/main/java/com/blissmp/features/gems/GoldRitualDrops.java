@@ -9,6 +9,7 @@ import org.bukkit.Particle;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -51,17 +52,27 @@ final class GoldRitualDrops implements Listener {
         int fragment = GoldRitualItems.fragmentId(dropped.getItemStack());
         UUID id = player.getUniqueId();
         if (fragment < 1 || fragment > 7 || wheel.blocked(id) || wheel.active(id) || windups.containsKey(id)) return;
+        ItemStack snapshot = dropped.getItemStack().clone();
         BukkitTask old = checks.remove(id);
         if (old != null) old.cancel();
         BukkitTask task = new BukkitRunnable() {
             int age;
             int ground = -1;
             @Override public void run() {
-                if (!player.isOnline() || !dropped.isValid() || age++ > 82) { finish(); return; }
-                if (ground < 0 && (dropped.isOnGround() || age >= 80)) ground = age;
-                if (ground >= 0 && age >= ground + 2) {
+                try {
+                    boolean valid = dropped.isValid() && !dropped.isDead();
+                    boolean unchanged = valid && snapshot.equals(dropped.getItemStack());
+                    if (!GoldRitualDropCheckRules.continueWaiting(event.isCancelled(), player.isOnline(), valid, unchanged, age++)) {
+                        finish(); return;
+                    }
+                    if (ground < 0 && (dropped.isOnGround() || age >= 80)) ground = age;
+                    if (ground >= 0 && age >= ground + 2) {
+                        finish();
+                        if (player.getWorld().equals(dropped.getWorld())) check(player, dropped.getLocation());
+                    }
+                } catch (RuntimeException ex) {
                     finish();
-                    if (player.getWorld().equals(dropped.getWorld())) check(player, dropped.getLocation());
+                    plugin.getLogger().warning("Gold fragment drop check stopped: " + ex.getMessage());
                 }
             }
             private void finish() { checks.remove(id); cancel(); }
@@ -96,7 +107,6 @@ final class GoldRitualDrops implements Listener {
         reserved.addAll(inputs.ids());
         windupInputs.put(playerId, inputs);
         Location center = location.getBlock().getLocation().add(.5, .2, .5);
-        Text.send(player, "&6Seven dropped fragments detected. Leave them on the ground and hold a Fragment Core.");
         BukkitRunnable windup = new BukkitRunnable() {
             int age;
             boolean visuals = true;
@@ -148,6 +158,8 @@ final class GoldRitualDrops implements Listener {
             plugin.getLogger().warning("Gold fragment assembly could not start: " + ex);
             return false;
         }
+        try { Text.send(player, "&6Seven dropped fragments detected. Leave them on the ground and hold a Fragment Core."); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Gold fragment assembly notification failed: " + ex.getMessage()); }
         return true;
     }
     boolean assembling(UUID id) { return windups.containsKey(id); }

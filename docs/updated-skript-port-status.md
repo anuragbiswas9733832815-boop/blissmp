@@ -628,7 +628,11 @@ features remain active unless explicitly changed below.
   Alternatively, dropping seven distinct fragments close together starts a
   simplified 216-tick assembly animation, then the wheel. The seven ground
   stacks must remain present until completion; pickup, despawn, merging or
-  removal can interrupt the ritual. An uncancelled held-slot change away from a
+  removal can interrupt the ritual. The deferred triggering-drop check also
+  rejects late cancellation or any change to the triggering stack, including
+  a merge; this is stricter than the source. A failed assembly notification no
+  longer strands the ground reservation before the windup is scheduled. Live
+  drop-event and plugin-interaction testing remains necessary. An uncancelled held-slot change away from a
   core immediately stops a player's wheel and releases its reservations; other
   inventory changes are detected by the periodic prerequisite check. A plugin
   that cancels the slot change after this monitor may still cause interruption. As a safety deviation, each reserved stack
