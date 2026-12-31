@@ -462,10 +462,14 @@ features remain active unless explicitly changed below.
   when prerequisites are lost. A bounded falling gold-dust approximation follows
   the source's eight-tick spark cadence, falling speed, lifetime and movement
   checks, with at most six spark points per crown and no new display entities.
-  Sparks skip unloaded chunks, and visual errors back off without stopping the
-  crown; the source's animated spark models and feet effects remain unported.
-  Cancelled or redirected crown-display teleports stop that crown and retry after
-  a delay. Appearance, movement and plugin interaction need live testing. The
+  Stationary players also see a reduced two-arm foot-spark approximation; it
+  samples every two ticks, emits two points per sample, uses the source's spin,
+  friction, lifetime and movement thresholds, and caps each crown at 48 points
+  instead of 520 display entities. Movement clears those points; sampled movement
+  and reduced density differ from the original. Both spark effects skip unloaded
+  chunks, and visual errors back off independently without stopping the crown.
+  The source's animated spark models remain unported. Cancelled or redirected
+  crown-display teleports stop that crown and retry after a delay. Appearance, movement and plugin interaction need live testing. The
   crown is only a readiness indicator. `/goldritual start|drop|dropstop|stop|end|status`
   provides operator controls; `stop`/`end` cancels all Gold ritual and assembly
   sessions, including from console. Unlike the source's admin test commands,

@@ -35,6 +35,8 @@ final class GoldRitualCrown implements Listener {
     private final Map<UUID, Long> retryAfter = new HashMap<>();
     private final Map<UUID, GoldCrownSparks> sparks = new HashMap<>();
     private final Map<UUID, Long> sparkRetryAfter = new HashMap<>();
+    private final Map<UUID, GoldCrownFeet> feetSparks = new HashMap<>();
+    private final Map<UUID, Long> feetRetryAfter = new HashMap<>();
     private BukkitTask task;
     private long tick;
 
@@ -52,6 +54,7 @@ final class GoldRitualCrown implements Listener {
         for (UUID id : List.copyOf(active.keySet())) clear(id);
         retryAfter.clear();
         sparkRetryAfter.clear();
+        feetRetryAfter.clear();
     }
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
@@ -92,6 +95,14 @@ final class GoldRitualCrown implements Listener {
                     sparks.remove(id);
                     sparkRetryAfter.put(id, tick + 200);
                     plugin.getLogger().warning("Gold ritual crown sparks stopped: " + ex.getMessage());
+                }
+            }
+            if (tick >= feetRetryAfter.getOrDefault(id, 0L)) {
+                try { animateFeet(player); }
+                catch (RuntimeException ex) {
+                    feetSparks.remove(id);
+                    feetRetryAfter.put(id, tick + 200);
+                    plugin.getLogger().warning("Gold ritual crown foot sparks stopped: " + ex.getMessage());
                 }
             }
         }
@@ -163,9 +174,23 @@ final class GoldRitualCrown implements Listener {
                 world.spawnParticle(Particle.DUST, spark.x(), spark.y(), spark.z(), 1, 0, 0, 0, 0, gold);
         }
     }
+    private void animateFeet(Player player) {
+        GoldCrownFeet current = feetSparks.computeIfAbsent(player.getUniqueId(), ignored -> new GoldCrownFeet());
+        Location position = player.getLocation();
+        World world = player.getWorld();
+        Particle.DustOptions gold = new Particle.DustOptions(Color.fromRGB(246, 197, 0), .65f);
+        for (GoldCrownFeet.Spark spark : current.advance(position.getX(), position.getY(), position.getZ())) {
+            int chunkX = ((int) Math.floor(spark.x())) >> 4;
+            int chunkZ = ((int) Math.floor(spark.z())) >> 4;
+            if (world.isChunkLoaded(chunkX, chunkZ))
+                world.spawnParticle(Particle.DUST, spark.x(), spark.y(), spark.z(), 1, 0, 0, 0, 0, gold);
+        }
+    }
     private void clear(UUID id) {
         sparks.remove(id);
         sparkRetryAfter.remove(id);
+        feetSparks.remove(id);
+        feetRetryAfter.remove(id);
         List<ItemDisplay> displays = active.remove(id);
         if (displays != null) displays.forEach(ItemDisplay::remove);
     }
