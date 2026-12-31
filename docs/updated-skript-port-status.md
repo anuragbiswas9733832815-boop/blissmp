@@ -605,7 +605,15 @@ without resolving server-specific settings and prior branding changes.
   Fire melee proc can ignite non-player entities. Its Fire/Flux bow procs now
   ignore already-cancelled shots and require arrows rather than fireworks; a
   plugin that cancels an event later may still race these effects. Live combat
-  and protection-plugin testing is needed. Normal and harvested Gold Flux arrow
+  and protection-plugin testing is needed. Ordinary Gold Flux conduction now
+  applies to entity targets, not just players, and tracks target UUIDs rather
+  than retaining entity references. It still requires the numeric Skript
+  variable `bcfg::goldgem::goldgem-flux-conduction-step`; no default was given
+  in the ordinary Gold source. An unset max retains the existing unlimited-stack
+  behavior; a configured max may be exceeded by one step as in the source.
+  Negative, non-finite or overflowing settings are skipped. Conduction updates
+  on the damage event and can still advance if another plugin cancels it later;
+  live combat and protection-plugin testing is needed. Normal and harvested Gold Flux arrow
   charges are now keyed to the individual arrow instead of the shooter: an
   uncharged arrow cannot consume another arrow's charge. Marks are in-memory,
   expire after two minutes, are capped at 4,096 and clear shortly after impact;

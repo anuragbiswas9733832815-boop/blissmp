@@ -2312,36 +2312,21 @@ public final class GoldGemFeature implements Feature {
             if (!Bliss.goldGemHasGem(attacker, "flux")) {
                 return;
             }
-            if (!(event.getEntity() instanceof Player victim)) {
-                return;
-            }
+            Entity victim = event.getEntity();
             UUID uuid = attacker.getUniqueId();
-            double step = cfg("bcfg::goldgem"
-                    + "::goldgem-flux-conduction-step");
-            double max = cfg("bcfg::goldgem"
-                    + "::goldgem-flux-conduction-max");
-            if (Double.isNaN(step)) {
-                return;
-            }
+            double step = cfg("bcfg::goldgem::goldgem-flux-conduction-step");
+            double max = cfg("bcfg::goldgem::goldgem-flux-conduction-max");
             Object target = Vars.getTemp("-GoldFlowTarget::" + uuid);
-            double stack;
-            if (victim.equals(target)) {
-                Object stackObj = Vars.getTemp(
-                        "-GoldFlowStack::" + uuid);
-                if (stackObj instanceof Number stackNum) {
-                    stack = stackNum.doubleValue();
-                    if (Double.isNaN(max) || stack < max) {
-                        stack += step;
-                    }
-                } else {
-                    stack = step;
-                }
-            } else {
-                stack = step;
-            }
-            Vars.setTemp("-GoldFlowTarget::" + uuid, victim);
+            boolean sameTarget = victim.getUniqueId().equals(target)
+                    || target instanceof Entity old && victim.getUniqueId().equals(old.getUniqueId());
+            Object stackObj = Vars.getTemp("-GoldFlowStack::" + uuid);
+            double previous = stackObj instanceof Number number ? number.doubleValue() : Double.NaN;
+            double stack = GoldFragmentCombatRules.conduction(previous, sameTarget, step, max);
+            double damage = event.getDamage() + stack * 2.0; // Skript hearts -> HP
+            if (!Double.isFinite(stack) || !Double.isFinite(damage)) return;
+            event.setDamage(damage);
+            Vars.setTemp("-GoldFlowTarget::" + uuid, victim.getUniqueId());
             Vars.setTemp("-GoldFlowStack::" + uuid, stack);
-            event.setDamage(event.getDamage() + (stack * 2.0)); // Skript hearts -> HP
         }
 
         /** GUI — defer view changes and grants until after the inventory transaction. */

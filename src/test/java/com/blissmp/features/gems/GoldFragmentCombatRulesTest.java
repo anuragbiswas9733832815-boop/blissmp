@@ -20,6 +20,21 @@ class GoldFragmentCombatRulesTest {
         assertFalse(GoldFragmentCombatRules.fireMelee(false, true, true, 0));
         assertFalse(GoldFragmentCombatRules.fireMelee(false, false, false, 0));
     }
+    @Test void conductionAccumulatesPerTargetAndPreservesSourceOvershoot() {
+        assertEquals(.5, GoldFragmentCombatRules.conduction(3, false, .5, 4));
+        assertEquals(1, GoldFragmentCombatRules.conduction(.5, true, .5, 4));
+        assertEquals(4.2, GoldFragmentCombatRules.conduction(3.7, true, .5, 4), 1e-9);
+        assertEquals(4.2, GoldFragmentCombatRules.conduction(4.2, true, .5, 4), 1e-9);
+        assertEquals(5, GoldFragmentCombatRules.conduction(4, true, 1, Double.NaN));
+        assertEquals(.5, GoldFragmentCombatRules.conduction(Double.NaN, true, .5, 4));
+    }
+    @Test void conductionRejectsInvalidOrOverflowingValues() {
+        assertTrue(Double.isNaN(GoldFragmentCombatRules.conduction(0, false, Double.NaN, 4)));
+        assertTrue(Double.isNaN(GoldFragmentCombatRules.conduction(0, false, -1, 4)));
+        assertTrue(Double.isNaN(GoldFragmentCombatRules.conduction(0, false, .5, Double.POSITIVE_INFINITY)));
+        assertTrue(Double.isNaN(GoldFragmentCombatRules.conduction(0, false, .5, -1)));
+        assertTrue(Double.isNaN(GoldFragmentCombatRules.conduction(Double.MAX_VALUE, true, Double.MAX_VALUE, Double.NaN)));
+    }
     @Test void bowProcsRequireArrowsAndTheirOwnFragment() {
         assertTrue(GoldFragmentCombatRules.arrowProc(true, false, true, 14, 15));
         assertFalse(GoldFragmentCombatRules.arrowProc(true, false, true, 15, 15));
