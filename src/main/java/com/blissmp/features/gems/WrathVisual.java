@@ -52,8 +52,6 @@ final class WrathVisual {
     }
 
     static void burst(Location center) {
-        World world = center.getWorld();
-        world.playSound(center, "entity.firework_rocket.large_blast", 1.2f, .8f);
         ThreadLocalRandom random = ThreadLocalRandom.current();
         for (int i = 0; i < 110; i++) {
             var p = WrathVisualGeometry.burstPoint(random.nextDouble(-1, 1), random.nextDouble(-.2, 1),

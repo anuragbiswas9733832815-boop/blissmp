@@ -36,6 +36,17 @@ class AwakenedSnapBatchTest {
         assertEquals(List.of("acquired", "dust"), actions);
         assertEquals(1, failures.size());
     }
+    @Test void wrathDetonationEffectsContinueAfterAnIndividualFailure() {
+        List<String> effects = new ArrayList<>();
+        List<RuntimeException> failures = new ArrayList<>();
+        AwakenedSnapBatch.each(List.<Runnable>of(
+                () -> { throw new IllegalStateException("sonic boom"); },
+                () -> effects.add("bell"), () -> effects.add("firework"),
+                () -> effects.add("end rods"), () -> effects.add("wax")),
+                Runnable::run, failures::add);
+        assertEquals(List.of("bell", "firework", "end rods", "wax"), effects);
+        assertEquals(1, failures.size());
+    }
     @Test void separateVisualAndMessagePassesCannotUndoGameplay() {
         List<Integer> marked = new ArrayList<>(), messaged = new ArrayList<>();
         List<String> errors = new ArrayList<>();

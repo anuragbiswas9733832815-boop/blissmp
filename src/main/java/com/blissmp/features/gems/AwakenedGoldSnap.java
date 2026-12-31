@@ -750,15 +750,16 @@ final class AwakenedGoldSnap implements Listener {
     }
 
     private void detonate(Player caster, Location center) {
-        try {
-            center.getWorld().playSound(center, "entity.warden.sonic_boom", 1f, 1.6f);
-            center.getWorld().playSound(center, "item.mace.smash_ground_heavy", 1.2f, .7f);
-            center.getWorld().playSound(center, "block.bell.resonate", 1.2f, 1.3f);
-            center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, 1, 0), 40, .5, .5, .5, .35);
-            center.getWorld().spawnParticle(Particle.WAX_ON, center.clone().add(0, 1.5, 0), 20, 2.5, 1.2, 2.5, 0);
-        } catch (RuntimeException ex) {
-            plugin.getLogger().warning("Wrath detonation visual failed: " + ex.getMessage());
-        }
+        AwakenedSnapBatch.each(List.<Runnable>of(
+                () -> center.getWorld().playSound(center, "entity.warden.sonic_boom", 1f, 1.6f),
+                () -> center.getWorld().playSound(center, "item.mace.smash_ground_heavy", 1.2f, .7f),
+                () -> center.getWorld().playSound(center, "block.bell.resonate", 1.2f, 1.3f),
+                () -> center.getWorld().playSound(center, "entity.firework_rocket.large_blast", 1.2f, .8f),
+                () -> center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, 1, 0),
+                        40, .5, .5, .5, .35, null, true),
+                () -> center.getWorld().spawnParticle(Particle.WAX_ON, center.clone().add(0, 1.5, 0),
+                        20, 2.5, 1.2, 2.5, 0, null, true)
+        ), Runnable::run, ex -> plugin.getLogger().warning("Wrath detonation effect failed: " + ex.getMessage()));
         for (Entity entity : center.getWorld().getNearbyEntities(center, 7, 7, 7)) {
             if (!(entity instanceof LivingEntity target)) continue;
             try {

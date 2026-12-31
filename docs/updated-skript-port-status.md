@@ -807,7 +807,10 @@ without resolving server-specific settings and prior branding changes.
   renders the source's 12-frame random disk and nine-frame shrinking four-arm
   spiral before detonation, including gold flecks and white dust. The detonation
   uses the seven-color 110-point randomized burst; individual sampled points
-  skip unloaded chunks. Opening sound failures do not prevent the cast. The
+  skip unloaded chunks. Detonation end rods and wax request forced visibility,
+  and its four sounds and two particle groups run independently; the firework
+  sound occurs before damage, rather than as part of the later dust burst.
+  Opening sound failures do not prevent the cast. The
   stationary 40-tick aftermath uses the source's ten 13-point ash rays, random
   jitter, probabilistic secondary flecks and 20 ticks of rising gold sparks.
   Aftermath begins one tick after detonation rather than immediately. Concurrent
