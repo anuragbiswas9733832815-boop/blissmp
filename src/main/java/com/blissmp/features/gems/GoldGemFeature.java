@@ -2087,7 +2087,7 @@ public final class GoldGemFeature implements Feature {
             Entity victim = event.getEntity();
             if (GoldFragmentCombatRules.fireMelee(attacker.equals(victim), Bliss.isDisabled(attacker),
                     Bliss.goldGemHasGem(attacker, "fire"), ThreadLocalRandom.current().nextInt(100))) {
-                victim.setFireTicks(80);
+                GoldFireIgnition.schedule(plugin, event, victim);
             }
         }
 

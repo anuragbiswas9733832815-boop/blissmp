@@ -98,8 +98,7 @@ final class AwakenedGoldCombat implements Listener {
             blackFlash(event, attacker, target);
         }
         if (has(attacker, "fire") && ThreadLocalRandom.current().nextInt(100) < 15) {
-            try { target.setFireTicks(80); }
-            catch (RuntimeException ex) { plugin.getLogger().warning("Awakened Fire ignition failed: " + ex); }
+            GoldFireIgnition.schedule(plugin, event, target);
         }
         if (has(attacker, "life") && undead(target)) {
             double bonus = setting("life-undead-bonus", .5);

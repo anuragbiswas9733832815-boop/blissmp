@@ -727,7 +727,12 @@ without resolving server-specific settings and prior branding changes.
   farmland events without cancelling unrelated blocks; its event ordering still
   needs live Paper and protection-plugin testing.
   Awakened Fire and Flux melee fragments also apply to non-living entities, as
-  in the source; Black Flash still requires a living victim. Awakened Life and
+  in the source; Black Flash still requires a living victim. Ordinary and
+  Awakened Gold melee ignition now waits one tick and skips damage cancelled by
+  later listeners or a dead, invalid or world-changed target; it can therefore
+  ignite fewer targets than the source. Arrow ignition is unchanged. Actual
+  damage, fire and protection-plugin interactions still need live testing.
+  Awakened Life and
   Flux numeric settings retain source defaults (0.5 undead bonus, 0.5 Flux step,
   4 Flux maximum) when unset. Invalid, negative, non-finite or overflowing
   settings/results skip the affected bonus instead of applying unsafe damage or
