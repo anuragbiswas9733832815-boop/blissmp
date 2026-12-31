@@ -662,7 +662,10 @@ without resolving server-specific settings and prior branding changes.
   when the ability is on cooldown; an offhand gem does not cancel the main-hand
   item's vanilla use. Selected fragments continue through existing handlers.
   Harvested fire, speed, strength, wealth and flux provide their periodic buffs
-  when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
+  when no ordinary Gold Gem is carried. Per-player health and fragment refresh
+  failures are isolated, including health cleanup on disable, so one player does
+  not stop other players' updates; an individual player's remaining effects may
+  still be skipped after a failure. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,
   flux charged-creeper protection and conduction, and Astra's 10% phase.
   Awakened Puff covers both player physical-interaction and entity-interaction

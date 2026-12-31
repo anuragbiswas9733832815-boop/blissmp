@@ -24,7 +24,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
-/** Carry-based Awakened Gold passives. Active powers remain unimplemented. */
+/** Carry-based Awakened Gold passives; active abilities are handled separately. */
 final class AwakenedGoldPassive implements Listener {
     private static final NamespacedKey HEARTS = new NamespacedKey("bliss", "agg_hearts");
     private final BlissMP plugin;
@@ -38,10 +38,12 @@ final class AwakenedGoldPassive implements Listener {
         generation++;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            for (Player player : Bukkit.getOnlinePlayers()) update(player, carries(player));
+            AwakenedSnapBatch.each(Bukkit.getOnlinePlayers(), player -> update(player, carries(player)),
+                    ex -> plugin.getLogger().warning("Awakened Gold health refresh failed: " + ex.getMessage()));
         }, 1L, 10L);
         buffTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            for (Player player : Bukkit.getOnlinePlayers()) applyFragmentBuffs(player);
+            AwakenedSnapBatch.each(Bukkit.getOnlinePlayers(), AwakenedGoldPassive::applyFragmentBuffs,
+                    ex -> plugin.getLogger().warning("Awakened Gold fragment refresh failed: " + ex.getMessage()));
         }, 1L, 60L);
     }
 
@@ -156,6 +158,7 @@ final class AwakenedGoldPassive implements Listener {
         if (task != null) task.cancel();
         if (buffTask != null) buffTask.cancel();
         HandlerList.unregisterAll(this);
-        for (Player player : Bukkit.getOnlinePlayers()) update(player, false);
+        AwakenedSnapBatch.each(Bukkit.getOnlinePlayers(), player -> update(player, false),
+                ex -> plugin.getLogger().warning("Awakened Gold health cleanup failed: " + ex.getMessage()));
     }
 }

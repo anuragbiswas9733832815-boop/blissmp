@@ -9,10 +9,11 @@ same appearance.
 
 ## Template comparison
 
-`python3 tools/audit_item_models.py /path/to/updated` compares literal named
-numeric templates in `System/items.sk` against direct `ItemsFeature` builders.
-At this revision it finds 195 literal source entries and compares 193 directly:
-192 match. The one direct mismatch is intentional because the updated scripts
+`python3 tools/audit_item_models.py /path/to/updated` compares base material and
+numeric model for literal named templates in `System/items.sk` against direct
+`ItemsFeature` builders. At this revision it finds 195 literal source entries
+and compares 193 directly: all 193 materials and 192 numeric values match.
+The one direct mismatch is intentional because the updated scripts
 conflict:
 
 * `System/items.sk` gives the Energy Token model **302**, but
@@ -38,15 +39,23 @@ items are not automatically reclassified or modified.
 * Ordinary Gold generated stages use prismarine crystals **4000 + bitmask**;
   the awakened builder and ritual use **4256**, and the dormant full-harvest
   stage is **4255**. Harvest shards use flint **1–48** in eight groups of six.
-* Gold ritual helpers include the source's **700 + stage** and effect model
-  data; `/testsky` uses paper **570**. These were checked in the corresponding
-  Java helpers, not exhaustively runtime-tested.
+* Gold ritual frame displays use prismarine shard **700–707**; Wire Fragments
+  use amethyst shard **708–714**; the receptacle uses prismarine crystals **10**.
+  Pure tests cover these generated ranges and reject invalid stages/IDs. The
+  resource-pack dome uses item-model key `astral:fx/dome_gold`; `/testsky` uses
+  paper **570**. The source's frame and fragment materials differ even where
+  numeric ranges are adjacent. These were not runtime-tested.
 * Control Room preview displays use paper **730/731**; the Bliss orb uses paper
   **571**; menu gem fragment and energy icons use nautilus shell **240/300**.
+* Prismatic Edge is a netherite sword with numeric **13**, item-model key
+  `prismatic:weapons/prismatic_edge`, and tooltip key `prismatic:prismatic`;
+  it remains separate from the legacy diamond Prismatic Blade. Black Flash and
+  Prophet's Ladder use the source item-model keys `astral:fx/vfx_flash` and
+  `awkfx:prophet_column`. Their rendering and color components need live tests.
 
 This audit does **not** yet cover every dynamic formula, command, configured
 model, display item, material, custom item-model key, color/string component,
-or unported feature across all scripts. The helper only finds direct numeric
+or unported feature across all scripts. The helper only finds direct materials and numeric
 literals in one source file and can miss conditional or programmatic builders.
 Do not infer that a model is present in the resource pack merely because its
 number matches. Continue the audit and test new and existing items, trade

@@ -79,7 +79,7 @@ final class GoldRitualItems {
         if (id < 1 || id > 7) throw new IllegalArgumentException("fragment ID must be 1-7");
         ItemStack item = new ItemStack(Material.AMETHYST_SHARD);
         ItemMeta meta = item.getItemMeta();
-        Bliss.setCustomModelData(meta, 707 + id);
+        Bliss.setCustomModelData(meta, GoldRitualModels.fragment(id));
         meta.displayName(Text.mm("<##F7B43D>&lᴡɪʀᴇ ғʀᴀɢᴍᴇɴᴛ"));
         meta.lore(List.of(Text.mm("<##FFD773>A fragment with unspoken potential")));
         meta.getPersistentDataContainer().set(TYPE, PersistentDataType.STRING, "WIRE_FRAGMENT");
@@ -93,7 +93,7 @@ final class GoldRitualItems {
         if (stage < 0 || stage > 7) throw new IllegalArgumentException("frame stage must be 0-7");
         ItemStack item = new ItemStack(Material.PRISMARINE_SHARD);
         ItemMeta meta = item.getItemMeta();
-        Bliss.setCustomModelData(meta, 700 + stage);
+        Bliss.setCustomModelData(meta, GoldRitualModels.frame(stage));
         meta.displayName(Text.mm("&6Gold Gem Frame &e[" + stage + "/7]"));
         item.setItemMeta(meta);
         return item;
@@ -103,7 +103,7 @@ final class GoldRitualItems {
     static ItemStack receptacle() {
         ItemStack item = new ItemStack(Material.PRISMARINE_CRYSTALS);
         ItemMeta meta = item.getItemMeta();
-        Bliss.setCustomModelData(meta, 10);
+        Bliss.setCustomModelData(meta, GoldRitualModels.RECEPTACLE);
         meta.displayName(Text.mm("&6Gold Gem (Receptacle)"));
         item.setItemMeta(meta);
         return item;
