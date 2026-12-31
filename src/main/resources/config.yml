@@ -305,6 +305,9 @@ bliss-point:
 # Controls what happens when a Gold Gem holder harvests another player's gem
 # on a lethal hit (and what happens when the Gold Gem holder later dies).
 gold-gem:
+  # /testsky preview duration; clamped to 1–60 seconds. Existing Skript
+  # variable bcfg::goldgem::len-testSky-1 takes precedence if numeric.
+  test-sky-duration-seconds: 10
   ritual:
     # Optional, large temporary dome using the resource pack model astral:fx/dome_gold.
     # Visible to nearby players; leave false if the resource pack is not installed.

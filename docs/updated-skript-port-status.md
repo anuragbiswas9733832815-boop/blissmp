@@ -646,6 +646,16 @@ without resolving server-specific settings and prior branding changes.
   generator settings; generation of unexplored chunks and world-manager
   compatibility require backup and live testing.
 
+- `Gold gem/gold.sk` operator `/testsky` uses the source paper model 570 and
+  scale, but now creates a nonpersistent, time-limited display. The duration
+  defaults to 10 seconds (`gold-gem.test-sky-duration-seconds`), or the existing
+  numeric Skript variable `bcfg::goldgem::len-testSky-1` if set; it is bounded
+  to 1–60 seconds. One preview per operator and eight globally are allowed.
+  Previews are removed on expiry, logout, world unload or feature disable. They
+  may be visible to other nearby players and require the resource pack. Old
+  persistent displays created by earlier versions are not automatically deleted.
+  Spawn cancellation, cleanup and appearance require live Paper testing.
+
 - Decorative `gemshrine.sk` shrines are partially ported: operator `/gemshrine`
   can create, recolor, move, list and remove persistent particle shrines. List
   reports each saved colour (or an invalid/unset fallback), and the dust ring

@@ -26,7 +26,6 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
@@ -52,10 +51,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -99,6 +95,7 @@ public final class GoldGemFeature implements Feature {
     private GoldRitualDrops ritualDrops;
     private GoldRitualWheelPreview ritualWheelPreview;
     private GoldGemShrines shrines;
+    private GoldTestSky testSky;
     private AwakeningRitual awakeningRitual;
     private AwakeningSky awakeningSky;
     private AwakenedGoldPassive awakenedPassive;
@@ -152,7 +149,8 @@ public final class GoldGemFeature implements Feature {
         commands.register(goldGuiHandler(), "goldgemgui");
         commands.register(goldHarvestHandler(), "goldharvest");
         commands.register(restoreGemHandler(), "restoregem", "goldgem_ritual:restoregem");
-        commands.register(testSkyHandler(), "testsky");
+        testSky = new GoldTestSky(plugin);
+        testSky.enable();
 
         // every3 seconds — passive buffs from harvested fragments
         passiveTask = plugin.getServer().getScheduler().runTaskTimer(
@@ -203,6 +201,10 @@ public final class GoldGemFeature implements Feature {
         if (awakeningRitual != null) {
             awakeningRitual.disable();
             awakeningRitual = null;
+        }
+        if (testSky != null) {
+            testSky.disable();
+            testSky = null;
         }
         if (shrines != null) {
             shrines.disable();
@@ -1905,43 +1907,6 @@ public final class GoldGemFeature implements Feature {
             return p;
         }
         return null;
-    }
-
-    private CommandManager.CommandHandler testSkyHandler() {
-        return new CommandManager.CommandHandler() {
-            @Override
-            public boolean execute(org.bukkit.command.CommandSender sender,
-                                   String label, String[] args) {
-                if (sender instanceof Player player) {
-                    testSky(player.getLocation());
-                }
-                return true;
-            }
-        };
-    }
-
-    /** {@code testSky(l)} */
-    private void testSky(org.bukkit.Location l) {
-        org.bukkit.Location spawnAt = new org.bukkit.Location(
-                l.getWorld(), l.getX(), l.getY() + 40, l.getZ());
-        ItemDisplay e = spawnAt.getWorld().spawn(spawnAt,
-                ItemDisplay.class);
-        ItemStack item = new ItemStack(Material.PAPER);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            Bliss.setCustomModelData(meta, 570);
-            item.setItemMeta(meta);
-        }
-        e.setItemStack(item);
-        e.setTransformation(new Transformation(
-                new Vector3f(0, 0, 0), new Quaternionf(),
-                new Vector3f(-600, -600, -600),
-                new Quaternionf()));
-        e.setViewRange(10);
-        e.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-        Long ticks = bcSecs("bcfg::goldgem::len-testSky-1");
-        Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(),
-                e::remove, ticks == null ? 1L : ticks);
     }
 
     private static List<String> playerNames() {
