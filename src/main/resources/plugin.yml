@@ -458,6 +458,10 @@ commands:
     description: Clear the current Honored One title.
     usage: /delhonored
     permission: op
+  controlroom:
+    description: Teleport to the configured Control Room arrival.
+    usage: /controlroom tp
+    permission: op
   crspawn:
     description: Set the Control Room spawn point at your location.
     usage: /crspawn

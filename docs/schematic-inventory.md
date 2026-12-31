@@ -52,6 +52,14 @@ schematic paste requires `confirm` after `schem`. Existing station locations are
 preserved; inspect and adjust them after pasting. This bridge and the actual
 server files need live Paper/FAWE testing.
 
+Operators can use `/controlroom tp` to reach the saved Control Room arrival.
+Set that arrival in the intended world with `/crspawn`; the shortcut does not
+create a world or build or modify a room. A saved location naming an unloaded
+world is no longer automatically rebound to the legacy world during location
+repair; load the named world instead. It checks the loaded world, generated
+chunk, border, height, clear feet/head blocks and solid footing, but not every
+hazard. Cancelled or redirected teleports are reported. Live testing is needed.
+
 ## Worlds referenced by updated scripts
 
 | World | Updated source | Java port |

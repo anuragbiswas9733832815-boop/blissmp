@@ -264,6 +264,7 @@ public final class HonoredControlRoom {
         plugin.getCommands().register(this::delHonoredCmd, "delhonored");
         plugin.getCommands().register(new CrSpawnCommand(),
                 "crspawn", "controlroomspawn", "setcrspawn");
+        plugin.getCommands().register(new ControlRoomCommand(), "controlroom");
 
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (Vars.isSet("ho::uuid")) {
@@ -2067,6 +2068,9 @@ public final class HonoredControlRoom {
         if (loc.getWorld() != null || fallbackWorld == null) {
             return loc;
         }
+        // An unloaded named world is not a missing world: never silently migrate it.
+        if (loc instanceof com.blissmp.storage.VariableDatabase.LazyLocation lazy
+                && !ControlRoomTeleportRules.mayBindFallback(lazy.getWorldName())) return loc;
         return new Location(fallbackWorld, loc.getX(), loc.getY(), loc.getZ(),
                 loc.getYaw(), loc.getPitch());
     }
@@ -2081,7 +2085,8 @@ public final class HonoredControlRoom {
                 "ho::cr::abilities", "ho::cr::shrine::loc")) {
             Location loc = Vars.getLocation(key);
             if (loc != null && loc.getWorld() == null) {
-                Vars.set(key, bindWorldIfMissing(loc, w));
+                Location repaired = bindWorldIfMissing(loc, w);
+                if (repaired != loc) Vars.set(key, repaired);
             }
         }
     }
@@ -3935,6 +3940,66 @@ public final class HonoredControlRoom {
             return args.length == 1
                     ? filter(args[0], List.of("tp", "clear", "status")) : List.of();
         }
+    }
+
+    /** Direct shortcut to the configured arrival; never creates a world or builds a room. */
+    private final class ControlRoomCommand implements CommandManager.CommandHandler {
+        @Override public boolean execute(CommandSender sender, String label, String[] args) {
+            switch (ControlRoomTeleportRules.request(sender.isOp(), sender instanceof Player, args)) {
+                case DENIED -> { Text.send(sender, "&cOnly operators can use /controlroom."); return true; }
+                case PLAYER_REQUIRED -> { Text.send(sender, "&cRun /controlroom tp in game."); return true; }
+                case USAGE -> { Text.send(sender, "&eUsage: /controlroom tp"); return true; }
+                case TELEPORT -> { }
+            }
+            Player player = (Player) sender;
+            Location destination = Vars.getLocation("ho::cr::arrival");
+            if (destination == null) {
+                Text.send(player, "&cControl Room arrival is not set. Stand in the room and use /crspawn to set it.");
+                return true;
+            }
+            World world = destination.getWorld();
+            if (world == null || Bukkit.getWorld(world.getUID()) == null) {
+                String name = destination instanceof com.blissmp.storage.VariableDatabase.LazyLocation lazy
+                        ? lazy.getWorldName() : "unknown";
+                Text.send(player, "&cThe saved Control Room world is not loaded (&f" + name + "&c). Load it before teleporting.");
+                return true;
+            }
+            try {
+                if (!safeControlRoomArrival(destination)) {
+                    Text.send(player, "&cThe saved Control Room arrival is unsafe or its chunk has not been generated. Inspect it and use /crspawn to set a safe location.");
+                    return true;
+                }
+                boolean accepted = player.teleport(destination);
+                Location actual = player.getLocation();
+                boolean sameWorld = world.equals(actual.getWorld());
+                double distance = sameWorld ? actual.distanceSquared(destination) : Double.NaN;
+                if (ControlRoomTeleportRules.arrived(accepted, sameWorld, distance))
+                    Text.send(player, "&aTeleported to the Control Room &7(&f" + world.getName() + "&7).");
+                else Text.send(player, "&cTeleport was cancelled or redirected; the Control Room arrival was not reached.");
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Control Room teleport could not be confirmed: " + ex);
+                Text.send(player, "&cCould not confirm the teleport. Check your location and the server log before retrying.");
+            }
+            return true;
+        }
+
+        @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
+            return sender.isOp() && sender instanceof Player && args.length == 1
+                    ? filter(args[0], List.of("tp")) : List.of();
+        }
+    }
+
+    private static boolean safeControlRoomArrival(Location destination) {
+        World world = destination.getWorld();
+        if (world == null || !ControlRoomTeleportRules.validCoordinates(destination.getX(), destination.getY(),
+                destination.getZ(), destination.getYaw(), destination.getPitch())) return false;
+        int y = destination.getBlockY();
+        if (y <= world.getMinHeight() || y >= world.getMaxHeight() - 1 || !world.getWorldBorder().isInside(destination)) return false;
+        int chunkX = destination.getBlockX() >> 4, chunkZ = destination.getBlockZ() >> 4;
+        if (!world.isChunkGenerated(chunkX, chunkZ)) return false;
+        Location feet = destination.clone();
+        return feet.getBlock().isPassable() && feet.clone().add(0, 1, 0).getBlock().isPassable()
+                && feet.clone().subtract(0, 1, 0).getBlock().getType().isSolid();
     }
 
     // ==================================================================
