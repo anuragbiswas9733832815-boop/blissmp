@@ -344,9 +344,13 @@ features remain active unless explicitly changed below.
   assignment via `/blissdev bindingvow custom pinity [player]`.
 
 - `Prophet/prophett.sk`: manifestation commands, nearby wisp particles and
-  private-message dialogue; title requires the Bliss overlay font. The Java dialogue
-  treats messages as literal text, and replaces any active dialogue for the same recipient.
-  Live Paper visual and plugin-compatibility testing is still needed.
+  private-message dialogue; title requires the Bliss overlay font. Wisp particles
+  are sent only to online viewers in the same world within 20 blocks of the
+  manifested player. Per-viewer rendering failures are isolated, and unexpected
+  timer failures are caught and retried with rate-limited warnings rather than
+  stopping the shared effect. The Java dialogue treats messages as literal text,
+  and replaces any active dialogue for the same recipient. Live Paper visual,
+  viewer range and plugin-compatibility testing is still needed.
 
 - `System/items.sk`: newly generated Heretic templates can opt into the updated
   numeric model 20 with `items.heretic-model-style: updated`. The default

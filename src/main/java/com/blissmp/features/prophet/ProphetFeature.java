@@ -45,6 +45,7 @@ public final class ProphetFeature implements Feature, Listener, CommandManager.C
     private double lastYaw;
     private double sway;
     private int angle;
+    private long nextVisualWarning;
 
     @Override public String name() { return "Prophet/prophett.sk"; }
 
@@ -53,7 +54,7 @@ public final class ProphetFeature implements Feature, Listener, CommandManager.C
         this.plugin = plugin;
         plugin.getCommands().register(this, "prophet", "delprophet", "wisp", "manifestation");
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
-        wispTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickWisp, 1L, 1L);
+        wispTask = Bukkit.getScheduler().runTaskTimer(plugin, this::safeTickWisp, 1L, 1L);
     }
 
     @Override
@@ -90,6 +91,18 @@ public final class ProphetFeature implements Feature, Listener, CommandManager.C
         if (!(value instanceof String text)) return null;
         try { return UUID.fromString(text); }
         catch (IllegalArgumentException ignored) { return null; }
+    }
+
+    private void warnVisual(RuntimeException ex) {
+        long now = System.currentTimeMillis();
+        if (now < nextVisualWarning) return;
+        nextVisualWarning = now + 10_000;
+        plugin.getLogger().warning("Prophet manifestation visual failed; will retry: " + ex);
+    }
+
+    private void safeTickWisp() {
+        try { tickWisp(); }
+        catch (RuntimeException ex) { warnVisual(ex); }
     }
 
     private void tickWisp() {
@@ -129,12 +142,23 @@ public final class ProphetFeature implements Feature, Listener, CommandManager.C
         Location origin = playerLocation.clone().add(sin(yaw) * back, height, -cos(yaw) * back);
         double length = Vars.getDouble("manifestation::sculklen", 2.4);
         if (!Double.isFinite(length) || length < 0.5 || length > 10) length = 2.4;
-        if (mode.equals("prophet") || mode.equals("manifestation")) sculk(viewers, origin, b, angle, length);
-        if (mode.equals("prophet")) {
-            rods(viewers, origin, b, angle, 7, 51.43, 25.7, -0.08, 0.13);
-            if (angle % 2 == 0) sparks(viewers, origin, b, angle);
-        } else if (mode.equals("balance")) {
-            rods(viewers, origin, b, angle, 6, 60, 30, -0.1, 0.145);
+        for (Player viewer : viewers) {
+            try {
+                boolean sameWorld = viewer.getWorld().equals(playerLocation.getWorld());
+                double distance = sameWorld ? viewer.getLocation().distanceSquared(playerLocation) : Double.NaN;
+                if (!WispViewRules.visible(viewer.isOnline(), sameWorld, distance)) continue;
+                List<Player> recipient = List.of(viewer);
+                if (mode.equals("prophet") || mode.equals("manifestation")) sculk(recipient, origin, b, angle, length);
+                if (mode.equals("prophet")) {
+                    rods(recipient, origin, b, angle, 7, 51.43, 25.7, -0.08, 0.13);
+                    if (angle % 2 == 0) sparks(recipient, origin, b, angle);
+                } else if (mode.equals("balance")) {
+                    rods(recipient, origin, b, angle, 6, 60, 30, -0.1, 0.145);
+                }
+            } catch (RuntimeException ex) {
+                // A disconnected or incompatible viewer must not cancel the shared timer or other viewers.
+                warnVisual(ex);
+            }
         }
     }
 
