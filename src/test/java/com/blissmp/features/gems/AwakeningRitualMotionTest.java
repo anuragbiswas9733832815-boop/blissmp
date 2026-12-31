@@ -100,6 +100,25 @@ class AwakeningRitualMotionTest {
         assertTrue(AwakeningRitualMotion.shellRadius(200) > 2.6);
         assertTrue(AwakeningRitualMotion.shellRadius(201) < 2.4);
     }
+    @Test void travelAndPhaseAccentsUseSourceWindows() {
+        assertFalse(AwakeningRitualMotion.arrivalTrail(-1));
+        assertTrue(AwakeningRitualMotion.arrivalTrail(0));
+        assertTrue(AwakeningRitualMotion.arrivalTrail(54));
+        assertFalse(AwakeningRitualMotion.arrivalTrail(55));
+        assertTrue(AwakeningRitualMotion.arrivalWax(52));
+        assertFalse(AwakeningRitualMotion.arrivalWax(54));
+        assertFalse(AwakeningRitualMotion.departureTrail(629));
+        assertTrue(AwakeningRitualMotion.departureTrail(630));
+        assertTrue(AwakeningRitualMotion.departureTrail(645));
+        assertFalse(AwakeningRitualMotion.departureTrail(646));
+        assertFalse(AwakeningRitualMotion.rainWax(480));
+        assertTrue(AwakeningRitualMotion.rainWax(483));
+        assertFalse(AwakeningRitualMotion.rainWax(484));
+        assertFalse(AwakeningRitualMotion.rainWax(573));
+        assertFalse(AwakeningRitualMotion.finalRingRod(568));
+        assertTrue(AwakeningRitualMotion.finalRingRod(572));
+        assertFalse(AwakeningRitualMotion.finalRingRod(630));
+    }
     @Test void returnEasesToPlayerAndRemainsBounded() {
         assertEquals(0, AwakeningRitualMotion.departure(630), 1e-9);
         assertEquals(.5, AwakeningRitualMotion.departure(638), 1e-9);

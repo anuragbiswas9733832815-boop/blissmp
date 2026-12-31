@@ -64,6 +64,11 @@ final class AwakeningRitualMotion {
         double x = Math.max(0, Math.min(1, value));
         return x * x * (3 - 2 * x);
     }
+    static boolean arrivalTrail(int tick) { return tick >= 0 && tick <= 54; }
+    static boolean departureTrail(int tick) { return tick >= 630 && tick < 646; }
+    static boolean arrivalWax(int tick) { return arrivalTrail(tick) && tick % 4 == 0; }
+    static boolean rainWax(int tick) { return rainPhase(tick) && tick % 3 == 0; }
+    static boolean finalRingRod(int tick) { return tick >= 570 && tick < 630 && tick % 4 == 0; }
     static double arrival(int tick) { return ease(tick / 54.0); }
     static double arrivalArc(int tick) { return 1.5 * Math.sin(Math.PI * arrival(tick)); }
     static double bob(int tick) { return .12 * Math.sin(Math.toRadians(tick * 6.0)); }

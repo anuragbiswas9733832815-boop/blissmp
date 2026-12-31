@@ -838,12 +838,18 @@ without resolving server-specific settings and prior branding changes.
   variable persistence and are **not crash-atomic** with player inventory saves;
   crashes may still lose or duplicate items, and live Paper/plugin testing is
   required. The drop trigger cancels the physical drop and starts only after the item returns to its slot. A temporary
-  display follows the source's arrival, hover, transformation and return timings.
-  The Awakening ritual also shows up to eight temporary orbiting gem displays
+  display follows the source's arrival, hover, transformation and return timings,
+  with end-rod, gold-dust and intermittent wax trails sampled every two ticks.
+  Cancelled or redirected display teleports remove the visual without cancelling
+  the ritual. A reduced final burst and sounds play only after a confirmed slot
+  replacement, unlike the source's pre-award burst. The Awakening ritual also
+  shows up to eight temporary orbiting gem displays
   from loaded shrine item displays during ticks 130–311, with colored dust
   fallback, timed sounds and bounded milestone bursts. Bounded approximations of
   the source's shells, rings, colored trails, vortex and gold rain run at reduced
-  density; generated point effects skip unloaded chunks. Displays are
+  density; vortex, rain and final ring include source-inspired wax, dust and
+  end-rod accents. Rain wax is sampled every twelve ticks. Generated point effects
+  skip unloaded chunks. Displays are
   nonpersistent and removed on completion, interruption or an unloaded destination.
   Visual failures stop the effects without deliberately interrupting the item
   transaction. Shrine beams use the source's gem order, staggered timings and

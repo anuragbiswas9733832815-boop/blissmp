@@ -347,11 +347,14 @@ final class AwakeningRitual implements Listener {
             @Override public void write(ItemStack item) { p.getInventory().setItem(destination, item.clone()); }
         }, input, reward, token);
         if (result == AwakeningCommit.Result.REVIEW) uncertain.add(id);
+        Location visualCenter = center.clone();
+        boolean showFinalVisual = !visualFailed;
         stop(false); // Never retry an attempted write automatically.
         switch (result) {
             case SUCCESS -> {
                 Text.send(p, "&6Your Gold Gem has awakened!");
-                p.playSound(p.getLocation(), "entity.player.levelup", 1f, 1f);
+                try { finishVisual(p, visualCenter, showFinalVisual); }
+                catch (RuntimeException ex) { plugin.getLogger().warning("Awakening completion visual failed: " + ex); }
             }
             case CHANGED -> Text.send(p, "&eThe input changed; no Awakening replacement was attempted.");
             case BLOCKED -> Text.send(p, "&cAn earlier Awakening result needs operator review.");
@@ -483,12 +486,19 @@ final class AwakeningRitual implements Listener {
                 double angle = Math.toRadians(i * 137.5 + elapsed * 6 + 120 / radius);
                 dustPoint(world, radius * Math.cos(angle), -3 + (i % 8), radius * Math.sin(angle), gold);
             }
+            world.spawnParticle(Particle.DUST, center, 6, .8, .8, .8, 0, dust(0xffd26e, 2.4f), true);
+            world.spawnParticle(Particle.WAX_ON, center, 6, 5, 3, 5, 0, null, true);
         }
         if (AwakeningRitualMotion.rainPhase(elapsed)) {
             world.spawnParticle(Particle.FALLING_DUST, center.clone().add(0, 6, 0), 8, 10, 1.5, 10, 0,
                     Material.GOLD_BLOCK.createBlockData(), true);
+            world.spawnParticle(Particle.DUST, center.clone().add(0, -2, 0), 6, 7, 3, 7, 0, dust(0xf0ba40, 1.2f), true);
+            if (AwakeningRitualMotion.rainWax(elapsed))
+                world.spawnParticle(Particle.WAX_ON, center, 4, 6, 3, 6, 0, null, true);
             shell(world, 1, 0xf0ba40, 16);
         }
+        if (AwakeningRitualMotion.finalRingRod(elapsed))
+            world.spawnParticle(Particle.END_ROD, center, 1, .6, .6, .6, .01, null, true);
     }
 
     private static Particle.DustOptions dust(int rgb, float size) {
@@ -610,11 +620,29 @@ final class AwakeningRitual implements Listener {
     }
 
     private void ritualSound(String key, float volume, float pitch) {
+        ritualSoundAt(center, key, volume, pitch);
+    }
+
+    private static void ritualSoundAt(Location center, String key, float volume, float pitch) {
         for (Player viewer : center.getWorld().getPlayers()) {
             if (viewer.getLocation().distanceSquared(center) <= 120 * 120) {
                 viewer.playSound(viewer.getLocation(), key, volume, pitch);
             }
         }
+    }
+
+    private void finishVisual(Player player, Location ritualCenter, boolean enabled) {
+        if (!enabled || !player.isOnline() || !player.getWorld().equals(ritualCenter.getWorld())) return;
+        Location eye = player.getEyeLocation();
+        Location target = eye.clone().add(eye.getDirection().multiply(1.2));
+        World world = target.getWorld();
+        if (loaded(world, target)) {
+            world.spawnParticle(Particle.DUST, target, 40, .7, .7, .7, 0, dust(0xffd26e, 2.4f), true);
+            world.spawnParticle(Particle.DUST, target, 25, .9, .9, .9, 0, dust(0xffecbe, 3f), true);
+            world.spawnParticle(Particle.END_ROD, target, 25, .2, .2, .2, .25, null, true);
+        }
+        ritualSoundAt(ritualCenter, "froggers:ritual.gem.gem_explosion", 1.4f, 1.3f);
+        ritualSoundAt(ritualCenter, "entity.player.levelup", 1.2f, 1f);
     }
 
     private static void setDisplayScale(ItemDisplay display, double size) {
@@ -644,13 +672,30 @@ final class AwakeningRitual implements Listener {
                 clearRitualDisplay();
                 return; // Visuals must not force-load chunks.
             }
-            ritualDisplay.teleport(position);
+            if (!ritualDisplay.teleport(position) || !position.getWorld().equals(ritualDisplay.getWorld())
+                    || ritualDisplay.getLocation().distanceSquared(position) > .25) {
+                clearRitualDisplay();
+                return;
+            }
             setDisplayScale(ritualDisplay, AwakeningRitualMotion.scale(elapsed));
             if (elapsed == 480) ritualDisplay.setItemStack(awaken(input));
+            drawTravelTrail(position);
         } catch (RuntimeException ex) {
             clearRitualDisplay();
             plugin.getLogger().warning("Awakening ritual display stopped: " + ex.getMessage());
         }
+    }
+
+    private void drawTravelTrail(Location position) {
+        boolean arrival = AwakeningRitualMotion.arrivalTrail(elapsed);
+        if (!arrival && !AwakeningRitualMotion.departureTrail(elapsed)) return;
+        World world = position.getWorld();
+        Location rod = arrival ? position.clone().add(0, -.3, 0) : position;
+        Location dustAt = arrival ? position.clone().add(0, -.4, 0) : position;
+        world.spawnParticle(Particle.END_ROD, rod, 2, .12, .12, .12, .01, null, true);
+        world.spawnParticle(Particle.DUST, dustAt, 3, .15, .2, .15, 0, dust(0xf0ba40, 1.2f), true);
+        if (AwakeningRitualMotion.arrivalWax(elapsed))
+            world.spawnParticle(Particle.WAX_ON, position, 2, .4, .4, .4, 0, null, true);
     }
 
     private static ItemStack awaken(ItemStack input) {
