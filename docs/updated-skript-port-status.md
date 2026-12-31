@@ -579,6 +579,12 @@ without resolving server-specific settings and prior branding changes.
   when no ordinary Gold Gem is carried. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,
   flux charged-creeper protection and conduction, and Astra's 10% phase.
+  Awakened Fire and Flux melee fragments also apply to non-living entities, as
+  in the source; Black Flash still requires a living victim. Awakened Life and
+  Flux numeric settings retain source defaults (0.5 undead bonus, 0.5 Flux step,
+  4 Flux maximum) when unset. Invalid, negative, non-finite or overflowing
+  settings/results skip the affected bonus instead of applying unsafe damage or
+  updating the Flux stack. Live entity and protection-plugin testing is needed.
   Ordinary and Awakened Gold Astra phase share a ten-tick lifecycle that
   restores only viewers it hid, including on logout, failed setup and feature
   shutdown. Self-fired projectiles do not trigger ordinary Gold phase. Both

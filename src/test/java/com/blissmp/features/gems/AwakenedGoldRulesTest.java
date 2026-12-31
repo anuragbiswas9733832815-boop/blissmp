@@ -5,6 +5,21 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AwakenedGoldRulesTest {
+    @Test void fragmentSettingsAndDamageRejectInvalidOrOverflowingValues() {
+        assertEquals(.5, AwakenedGoldRules.combatSetting(null, .5));
+        assertEquals(2, AwakenedGoldRules.combatSetting(2, .5));
+        assertTrue(Double.isNaN(AwakenedGoldRules.combatSetting(-1, .5)));
+        assertTrue(Double.isNaN(AwakenedGoldRules.combatSetting("bad", .5)));
+        assertTrue(Double.isNaN(AwakenedGoldRules.combatSetting(Double.POSITIVE_INFINITY, .5)));
+        assertTrue(Double.isNaN(AwakenedGoldRules.conduction(Double.MAX_VALUE, true, Double.MAX_VALUE, 4)));
+        assertTrue(Double.isNaN(AwakenedGoldRules.conduction(0, false, -1, 4)));
+        assertTrue(Double.isNaN(AwakenedGoldRules.conduction(0, false, 1, -1)));
+        assertEquals(10, AwakenedGoldRules.conduction(0, false, 10, 4));
+        assertEquals(4, AwakenedGoldRules.conduction(1, true, 10, 4));
+        assertEquals(4, AwakenedGoldRules.conductionDamage(2, 1));
+        assertTrue(Double.isNaN(AwakenedGoldRules.conductionDamage(1, Double.MAX_VALUE)));
+        assertTrue(Double.isNaN(AwakenedGoldRules.conductionDamage(Double.NaN, 1)));
+    }
     @Test void parsesExactHarvestNamesAndHandlesMissingOrDuplicateFields() {
         assertEquals(Set.of(), AwakenedGoldRules.harvests(null));
         assertEquals(Set.of(), AwakenedGoldRules.harvests(""));
@@ -136,7 +151,7 @@ class AwakenedGoldRulesTest {
         assertEquals(.5, AwakenedGoldRules.conduction(3, false, .5, 4), 1e-9);
         assertEquals(1, AwakenedGoldRules.conduction(.5, true, .5, 4), 1e-9);
         assertEquals(4, AwakenedGoldRules.conduction(3.8, true, .5, 4), 1e-9);
-        assertEquals(.5, AwakenedGoldRules.conduction(0, false, Double.NaN, Double.NaN), 1e-9);
+        assertTrue(Double.isNaN(AwakenedGoldRules.conduction(0, false, Double.NaN, Double.NaN)));
         assertEquals(0, AwakenedGoldRules.conduction(-1, true, 0, 4), 1e-9);
     }
     @Test void midasRequiresUnchangedSuccessfulDropAndEligibleOwner() {

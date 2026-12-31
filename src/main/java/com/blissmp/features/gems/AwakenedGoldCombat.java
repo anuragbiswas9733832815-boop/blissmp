@@ -54,8 +54,7 @@ final class AwakenedGoldCombat implements Listener {
 
     private static boolean has(Player player, String gem) { return AwakenedGoldPassive.hasFragment(player, gem); }
     private static double setting(String suffix, double fallback) {
-        Object value = Vars.get("bcfg::goldgem::goldgem-" + suffix);
-        return value instanceof Number n && Double.isFinite(n.doubleValue()) ? n.doubleValue() : fallback;
+        return AwakenedGoldRules.combatSetting(Vars.get("bcfg::goldgem::goldgem-" + suffix), fallback);
     }
     private static boolean undead(Entity entity) {
         return switch (entity.getType()) {
@@ -90,9 +89,10 @@ final class AwakenedGoldCombat implements Listener {
     public void melee(EntityDamageByEntityEvent event) {
         if (event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK
                 || !(event.getDamager() instanceof Player attacker)
-                || !(event.getEntity() instanceof LivingEntity target) || attacker.equals(target)) return;
+                || attacker.equals(event.getEntity())) return;
+        Entity target = event.getEntity();
         UUID attackerId = attacker.getUniqueId();
-        if (AwakenedGoldRules.blackFlashTriggers(AwakenedGoldPassive.carries(attacker),
+        if (target instanceof LivingEntity && AwakenedGoldRules.blackFlashTriggers(AwakenedGoldPassive.carries(attacker),
                 blackFlashCooldowns.containsKey(attackerId), ThreadLocalRandom.current().nextInt(100))) {
             event.setDamage(event.getDamage() + 6); // Skript adds three hearts.
             BukkitTask cooldown = Bukkit.getScheduler().runTaskLater(plugin, () -> blackFlashCooldowns.remove(attackerId), 200L);
@@ -106,15 +106,19 @@ final class AwakenedGoldCombat implements Listener {
         if (has(attacker, "fire") && ThreadLocalRandom.current().nextInt(100) < 15) target.setFireTicks(80);
         if (has(attacker, "life") && undead(target)) {
             double bonus = setting("life-undead-bonus", .5);
-            event.setDamage(Math.max(0, event.getDamage() * (1 + bonus)));
+            double damage = GoldFragmentCombatRules.lifeDamage(event.getDamage(), bonus);
+            if (Double.isFinite(damage)) event.setDamage(damage);
         }
         if (has(attacker, "flux")) {
             Flow previous = flows.get(attacker.getUniqueId());
             double stack = AwakenedGoldRules.conduction(previous == null ? 0 : previous.stack(),
                     previous != null && previous.target().equals(target.getUniqueId()),
                     setting("flux-conduction-step", .5), setting("flux-conduction-max", 4));
-            flows.put(attacker.getUniqueId(), new Flow(target.getUniqueId(), stack));
-            event.setDamage(event.getDamage() + stack * 2); // Skript damage values are hearts.
+            double damage = AwakenedGoldRules.conductionDamage(event.getDamage(), stack);
+            if (Double.isFinite(damage)) {
+                event.setDamage(damage);
+                flows.put(attackerId, new Flow(target.getUniqueId(), stack));
+            }
         }
     }
 

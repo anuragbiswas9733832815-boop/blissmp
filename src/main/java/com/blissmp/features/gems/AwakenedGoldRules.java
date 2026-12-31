@@ -120,11 +120,27 @@ final class AwakenedGoldRules {
                 && distanceSquared >= 0 && distanceSquared <= 20.25;
     }
 
+    /** Missing values use the Skript default; invalid configured values disable this bonus. */
+    static double combatSetting(Object value, double fallback) {
+        if (value == null) return fallback;
+        if (!(value instanceof Number n)) return Double.NaN;
+        double result = n.doubleValue();
+        return Double.isFinite(result) && result >= 0 ? result : Double.NaN;
+    }
+
     static double conduction(double previous, boolean sameTarget, double step, double maximum) {
-        if (!Double.isFinite(step) || step < 0) step = .5;
-        if (!Double.isFinite(maximum) || maximum < 0) maximum = 4;
+        if (!Double.isFinite(step) || step < 0 || !Double.isFinite(maximum) || maximum < 0)
+            return Double.NaN;
         if (!Double.isFinite(previous) || previous < 0) previous = 0;
-        return sameTarget ? Math.min(maximum, previous + step) : step;
+        if (!sameTarget) return step;
+        double sum = previous + step;
+        return Double.isFinite(sum) ? Math.min(maximum, sum) : Double.NaN;
+    }
+
+    static double conductionDamage(double damage, double stack) {
+        if (!Double.isFinite(damage) || damage < 0 || !Double.isFinite(stack) || stack < 0) return Double.NaN;
+        double result = damage + stack * 2; // Skript hearts to Bukkit damage points.
+        return Double.isFinite(result) ? result : Double.NaN;
     }
 
     static boolean midasCommit(boolean sameGeneration, boolean cancelled, boolean ownerEligible,
