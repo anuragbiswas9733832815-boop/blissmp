@@ -16,6 +16,16 @@ class AwakenedSnapBatchTest {
         assertEquals(List.of(1, 3), applied);
         assertEquals(1, failures.size());
     }
+    @Test void failingOneFragmentEffectDoesNotSkipOtherEffects() {
+        List<String> applied = new ArrayList<>();
+        List<RuntimeException> failures = new ArrayList<>();
+        List<Runnable> effects = List.of(() -> applied.add("fire"),
+                () -> { throw new IllegalStateException("speed"); },
+                () -> applied.add("strength"), () -> applied.add("flux"));
+        AwakenedSnapBatch.each(effects, Runnable::run, failures::add);
+        assertEquals(List.of("fire", "strength", "flux"), applied);
+        assertEquals(1, failures.size());
+    }
     @Test void separateVisualAndMessagePassesCannotUndoGameplay() {
         List<Integer> marked = new ArrayList<>(), messaged = new ArrayList<>();
         List<String> errors = new ArrayList<>();

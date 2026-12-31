@@ -718,8 +718,9 @@ without resolving server-specific settings and prior branding changes.
   Harvested fire, speed, strength, wealth and flux provide their periodic buffs
   when no ordinary Gold Gem is carried. Per-player health and fragment refresh
   failures are isolated, including health cleanup on disable, so one player does
-  not stop other players' updates; an individual player's remaining effects may
-  still be skipped after a failure. Fragment combat includes fire ignition,
+  not stop other players' updates. Potion applications and Flux debuff removals
+  are also isolated within each eligible player's refresh; item-inspection errors
+  can still skip that player's whole cycle. Fragment combat includes fire ignition,
   life undead damage and wither immunity, puff fall/trample/sculk protection,
   flux charged-creeper protection and conduction, and Astra's 10% phase.
   Awakened Puff covers both player physical-interaction and entity-interaction

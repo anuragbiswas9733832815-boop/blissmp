@@ -17,6 +17,8 @@ import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
@@ -42,7 +44,7 @@ final class AwakenedGoldPassive implements Listener {
                     ex -> plugin.getLogger().warning("Awakened Gold health refresh failed: " + ex.getMessage()));
         }, 1L, 10L);
         buffTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            AwakenedSnapBatch.each(Bukkit.getOnlinePlayers(), AwakenedGoldPassive::applyFragmentBuffs,
+            AwakenedSnapBatch.each(Bukkit.getOnlinePlayers(), this::applyFragmentBuffs,
                     ex -> plugin.getLogger().warning("Awakened Gold fragment refresh failed: " + ex.getMessage()));
         }, 1L, 60L);
     }
@@ -62,22 +64,25 @@ final class AwakenedGoldPassive implements Listener {
         return item != null && AwakenedGoldRules.harvests(Bliss.awakenedGoldHarvests(item)).contains(gem);
     }
 
-    private static void applyFragmentBuffs(Player player) {
+    private void applyFragmentBuffs(Player player) {
         ItemStack item = awakenedOf(player);
         if (item == null || Bliss.goldGemOf(player) != null) return;
         Set<String> gems = AwakenedGoldRules.harvests(Bliss.awakenedGoldHarvests(item));
-        if (gems.contains("fire")) buff(player, PotionEffectType.FIRE_RESISTANCE, 0);
-        if (gems.contains("speed")) buff(player, PotionEffectType.SPEED, 0);
-        if (gems.contains("strength")) buff(player, PotionEffectType.STRENGTH, 0);
+        List<Runnable> steps = new ArrayList<>();
+        if (gems.contains("fire")) steps.add(() -> buff(player, PotionEffectType.FIRE_RESISTANCE, 0));
+        if (gems.contains("speed")) steps.add(() -> buff(player, PotionEffectType.SPEED, 0));
+        if (gems.contains("strength")) steps.add(() -> buff(player, PotionEffectType.STRENGTH, 0));
         if (gems.contains("wealth")) {
-            buff(player, PotionEffectType.LUCK, 0);
-            buff(player, PotionEffectType.HERO_OF_THE_VILLAGE, 1);
+            steps.add(() -> buff(player, PotionEffectType.LUCK, 0));
+            steps.add(() -> buff(player, PotionEffectType.HERO_OF_THE_VILLAGE, 1));
         }
         if (gems.contains("flux")) {
-            player.removePotionEffect(PotionEffectType.SLOWNESS);
-            player.removePotionEffect(PotionEffectType.HUNGER);
-            player.removePotionEffect(PotionEffectType.WEAKNESS);
+            steps.add(() -> player.removePotionEffect(PotionEffectType.SLOWNESS));
+            steps.add(() -> player.removePotionEffect(PotionEffectType.HUNGER));
+            steps.add(() -> player.removePotionEffect(PotionEffectType.WEAKNESS));
         }
+        AwakenedSnapBatch.each(steps, Runnable::run, ex -> plugin.getLogger().warning(
+                "Awakened Gold fragment effect failed for " + player.getUniqueId() + ": " + ex.getMessage()));
     }
 
     private static void buff(Player player, PotionEffectType type, int amplifier) {
