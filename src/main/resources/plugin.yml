@@ -158,8 +158,8 @@ commands:
     usage: /gemvow <player> <gem|none>
     permission: op
   restoregem:
-    description: Restore tracked stolen Gold-harvest gems for a victim.
-    usage: /restoregem <username>
+    description: Restore or review tracked Gold-harvest gem returns.
+    usage: /restoregem <username> [review|clear <id> confirm]
     permission: ritual.admin
   goldritual:
     description: Administer Gold creation rituals.

@@ -469,9 +469,16 @@ features remain active unless explicitly changed below.
   and only with a validated next-energy template; stacks, customized items and
   missing or invalid templates retain their original item and energy. Harvest
   validates both inventories and prepares the Gold replacement before removing
-  a victim gem. These are not crash-atomic transactions. Full inventories keep
-  returns queued and retry while the player is online. It does not import Skript-only temporary harvest
-  state and is subject to the existing asynchronous persistence limitations.
+  a victim gem. Full inventories keep returns queued and retry while online.
+  Returns use a claimed record and one verified empty storage slot rather than
+  dropping overflow. Ambiguous inventory writes pause that return for review;
+  notifications happen after record cleanup. Operators can use `/restoregem
+  <username> review` to list claims. Check the player's inventory and nearby
+  drops before `/restoregem <username> clear <id> confirm`; clearing may allow
+  an automatic retry. Invalid or stacked saved records remain untouched.
+  These changes are not crash-atomic: database writes are asynchronous, and
+  crashes can still lose or duplicate items. Skript-only temporary harvest
+  state is not imported.
   Right-clicking a core with seven distinct fragments and
   a standard gem starts the wheel; right-click again nearby to lodge the core and
   begin a simplified 31-second creation sequence. Seven fragment displays orbit

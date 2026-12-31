@@ -904,14 +904,22 @@ public final class GoldGemFeature implements Feature {
             String fragment = entry.fragment();
             String itemKey = "GoldStolenItem::" + hKey + "::" + victimUuid + "::" + fragment;
             ItemStack stolen = Vars.getItem(itemKey);
-            if (stolen == null || stolen.getType().isAir()) continue;
             Player online = Bukkit.getPlayer(victimUuid);
-            if (online != null && online.isOnline() && !online.isDead() && online.getInventory().firstEmpty() >= 0)
-                deliverReturnedGem(online, stolen, fragment, harvesterName);
-            else queuePendingReturnedGem(victimUuid, fragment, stolen);
-            Vars.delete(itemKey);
+            GoldReturnDelivery.Result delivery = GoldReturnDelivery.place(online, stolen, itemKey);
+            if (delivery == GoldReturnDelivery.Result.REVIEW || delivery == GoldReturnDelivery.Result.INVALID) {
+                BlissMP.getInstance().getLogger().warning("Gold return needs review: " + itemKey);
+                continue;
+            }
+            if (delivery == GoldReturnDelivery.Result.WAIT) {
+                queuePendingReturnedGem(victimUuid, fragment, stolen);
+                Vars.delete(itemKey);
+            } else if (!GoldReturnDelivery.finish(itemKey)) {
+                BlissMP.getInstance().getLogger().warning("Gold return record could not be cleared; review " + itemKey);
+                continue;
+            }
             remaining.remove(raw);
             count++;
+            if (delivery == GoldReturnDelivery.Result.DELIVERED) announceReturnedGem(online, fragment, harvesterName);
         }
         if (count == 0) return 0;
         if (remaining.isEmpty()) {
@@ -949,17 +957,23 @@ public final class GoldGemFeature implements Feature {
                 if (fragment == null) continue;
                 String itemKey = "GoldStolenItem::" + hKey + "::" + victimKey + "::" + fragment;
                 ItemStack item = Vars.getItem(itemKey);
-                if (item == null || item.getType().isAir()) { skipped++; continue; }
                 Player player = Bukkit.getPlayer(victimUuid);
-                if (player != null && player.isOnline() && !player.isDead() && player.getInventory().firstEmpty() >= 0) {
-                    deliverReturnedGem(player, item, fragment, null);
-                } else {
-                    queuePendingReturnedGem(victimUuid, fragment, item);
+                GoldReturnDelivery.Result delivery = GoldReturnDelivery.place(player, item, itemKey);
+                if (delivery == GoldReturnDelivery.Result.REVIEW || delivery == GoldReturnDelivery.Result.INVALID) {
+                    skipped++;
+                    continue;
                 }
-                Vars.delete(itemKey);
+                if (delivery == GoldReturnDelivery.Result.WAIT) {
+                    queuePendingReturnedGem(victimUuid, fragment, item);
+                    Vars.delete(itemKey);
+                } else if (!GoldReturnDelivery.finish(itemKey)) {
+                    skipped++;
+                    continue;
+                }
                 remaining.remove(rawEntry);
                 restored++;
                 handled = true;
+                if (delivery == GoldReturnDelivery.Result.DELIVERED) announceReturnedGem(player, fragment, null);
             }
             if (!handled) continue;
             if (remaining.isEmpty()) {
@@ -984,23 +998,74 @@ public final class GoldGemFeature implements Feature {
         return new VictimRestoreResult(restored, skipped);
     }
 
+    /** Claim labels are derived only from existing indexed records, never from raw command paths. */
+    private static Map<String, String> returnClaims(UUID victim) {
+        String victimKey = victim.toString();
+        Map<String, String> claims = new java.util.LinkedHashMap<>();
+        List<Object> pending = Vars.getList("GoldPendingReturnKeys::" + victimKey + "::*");
+        if (pending != null) for (Object raw : pending) {
+            if (GoldPendingReturnRules.fragment(raw) == null) continue;
+            String itemKey = "GoldPendingReturnItem::" + victimKey + "::" + raw;
+            if (Vars.getBool(GoldReturnDelivery.claimKey(itemKey), false)) claims.put("pending/" + raw, itemKey);
+        }
+        List<Object> harvesters = Vars.getList("GoldHarvestersWithStolen::*");
+        if (harvesters != null) for (Object raw : harvesters) {
+            String harvester = String.valueOf(raw);
+            try { UUID.fromString(harvester); } catch (IllegalArgumentException ex) { continue; }
+            List<Object> entries = Vars.getList("GoldStolenIndex::" + harvester + "::*");
+            if (entries == null) continue;
+            for (Object entry : entries) {
+                String fragment = GoldRestoreRules.fragment(entry, victim);
+                if (fragment == null) continue;
+                String itemKey = "GoldStolenItem::" + harvester + "::" + victimKey + "::" + fragment;
+                if (Vars.getBool(GoldReturnDelivery.claimKey(itemKey), false))
+                    claims.put("stolen/" + harvester + "/" + fragment, itemKey);
+            }
+        }
+        return claims;
+    }
+
     private CommandManager.CommandHandler restoreGemHandler() {
         return new CommandManager.CommandHandler() {
             @Override public boolean execute(CommandSender sender, String label, String[] args) {
                 if (!sender.hasPermission("ritual.admin")) { Text.send(sender, "&cYou do not have permission."); return true; }
-                if (args.length != 1) { Text.send(sender, "&cUsage: /" + label + " <username>"); return true; }
+                if (args.length < 1) { Text.send(sender, "&cUsage: /" + label + " <username> [review|clear <id> confirm]"); return true; }
                 OfflinePlayer target = Bukkit.getPlayerExact(args[0]);
                 if (target == null) target = Bukkit.getOfflinePlayerIfCached(args[0]);
                 if (target == null) { Text.send(sender, "&cPlayer not found in the server cache."); return true; }
+                if (args.length == 2 && args[1].equalsIgnoreCase("review")) {
+                    Map<String, String> claims = returnClaims(target.getUniqueId());
+                    if (claims.isEmpty()) Text.send(sender, "&aNo claimed returns found for " + args[0] + ".");
+                    else {
+                        Text.send(sender, "&eCheck the player's inventory and nearby drops before clearing a claim:");
+                        claims.keySet().forEach(id -> Text.send(sender, "&7" + id));
+                        Text.send(sender, "&e/" + label + " " + args[0] + " clear <id> confirm");
+                    }
+                    return true;
+                }
+                if (args.length == 4 && args[1].equalsIgnoreCase("clear") && args[3].equalsIgnoreCase("confirm")) {
+                    String itemKey = returnClaims(target.getUniqueId()).get(args[2]);
+                    if (itemKey == null) { Text.send(sender, "&cClaim not found. Use /" + label + " " + args[0] + " review."); return true; }
+                    Vars.delete(GoldReturnDelivery.claimKey(itemKey));
+                    if (Vars.getBool(GoldReturnDelivery.claimKey(itemKey), false)) {
+                        Text.send(sender, "&cClaim could not be cleared."); return true;
+                    }
+                    Text.send(sender, "&eClaim cleared. The return may retry; verify no copy already exists.");
+                    return true;
+                }
+                if (args.length != 1) { Text.send(sender, "&cUsage: /" + label + " <username> [review|clear <id> confirm]"); return true; }
                 VictimRestoreResult result = restoreStolenGemsForVictim(target.getUniqueId());
                 if (result.restored() == 0) Text.send(sender, "&eNo tracked stolen gem was restored for " + args[0] + ".");
                 else Text.send(sender, "&aRestored or queued " + result.restored() + " tracked gem(s) for " + args[0] + ".");
-                if (result.skipped() > 0) Text.send(sender, "&c" + result.skipped() + " record(s) were left untouched (missing item).");
+                if (result.skipped() > 0) Text.send(sender, "&c" + result.skipped() + " record(s) were left untouched (missing, invalid or needing review).");
+                if (!returnClaims(target.getUniqueId()).isEmpty()) Text.send(sender, "&eUse /" + label + " " + args[0] + " review to inspect claimed returns.");
                 return true;
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
-                return sender.hasPermission("ritual.admin") && args.length == 1
-                        ? CommandManager.filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args[0]) : List.of();
+                if (!sender.hasPermission("ritual.admin")) return List.of();
+                if (args.length == 1) return CommandManager.filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args[0]);
+                if (args.length == 2) return CommandManager.filter(List.of("review", "clear"), args[1]);
+                return List.of();
             }
         };
     }
@@ -1057,21 +1122,18 @@ public final class GoldGemFeature implements Feature {
         Vars.set("GoldPendingReturnKeys::" + vKey + "::*", copy);
     }
 
-    private static void deliverReturnedGem(Player victim, ItemStack gemItem,
-                                           String fragment, String sourceName) {
-        ItemStack toGive = gemItem.clone();
-        toGive.setAmount(1);
-        Map<Integer, ItemStack> overflow = victim.getInventory().addItem(toGive);
-        for (ItemStack rem : overflow.values()) {
-            victim.getWorld().dropItemNaturally(victim.getLocation(), rem);
+    private static void announceReturnedGem(Player victim, String fragment, String sourceName) {
+        // Delivery and record cleanup are already complete; cosmetic failures must not cause a retry.
+        try {
+            ActionBars.refreshPlayer(victim);
+            send(victim, "<##F6C500>🔮 &aYour " + goldGemDisplayName(fragment)
+                    + " &agem was returned"
+                    + (sourceName != null && !sourceName.isEmpty()
+                            ? " &7(" + sourceName + " died/released it)" : "") + "!");
+            victim.playSound(victim.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
+        } catch (RuntimeException ex) {
+            BlissMP.getInstance().getLogger().warning("Gold return notification failed: " + ex.getMessage());
         }
-        ActionBars.refreshPlayer(victim);
-        send(victim, "<##F6C500>🔮 &aYour " + goldGemDisplayName(fragment)
-                + " &agem was returned"
-                + (sourceName != null && !sourceName.isEmpty()
-                        ? " &7(" + sourceName + " died/released it)" : "")
-                + "!");
-        victim.playSound(victim.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
     }
 
     static void deliverPendingReturnedGems(Player player) {
@@ -1086,13 +1148,13 @@ public final class GoldGemFeature implements Feature {
         List<Object> remaining = new ArrayList<>(keys);
         for (Object raw : new ArrayList<>(keys)) {
             String fragment = GoldPendingReturnRules.fragment(raw);
-            if (fragment == null || player.getInventory().firstEmpty() < 0) continue;
+            if (fragment == null) continue;
             String itemKey = "GoldPendingReturnItem::" + vKey + "::" + raw;
             ItemStack gem = Vars.getItem(itemKey);
-            if (gem == null || gem.getType().isAir()) continue;
-            deliverReturnedGem(player, gem, fragment, null);
-            Vars.delete(itemKey);
+            GoldReturnDelivery.Result result = GoldReturnDelivery.place(player, gem, itemKey);
+            if (result != GoldReturnDelivery.Result.DELIVERED || !GoldReturnDelivery.finish(itemKey)) continue;
             remaining.remove(raw);
+            announceReturnedGem(player, fragment, null);
         }
         if (remaining.size() != keys.size()) {
             if (remaining.isEmpty()) Vars.delete("GoldPendingReturnKeys::" + vKey + "::*");
