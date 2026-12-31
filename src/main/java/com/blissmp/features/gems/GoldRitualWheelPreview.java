@@ -243,7 +243,7 @@ final class GoldRitualWheelPreview implements Listener {
                                     public String claim() { return claims.detail(id); }
                                     public void clear() { claims.delete(id); }
                                     public boolean exists() { return claims.exists(id); }
-                                    public void quarantine() { claims.quarantine(id); }
+                                    public void quarantine() { claims.quarantine(id, token); }
                                     public GoldRitualPlan.Result write() {
                                         if (wheel.dropped != null && !wheel.dropped.valid())
                                             return new GoldRitualPlan.Result(null, "Dropped fragments changed.");

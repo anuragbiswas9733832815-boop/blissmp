@@ -79,7 +79,7 @@ final class GoldRitualCommands implements CommandManager.CommandHandler {
             if (!clearing) {
                 String detail = claims.detail(id);
                 Text.send(sender, "&eUnresolved Gold ritual for &f" + id + "&e: &f" + (detail == null ? "memory-only; details unavailable" : detail));
-                Text.send(sender, "&cInspect inventory, saved data and nearby drops before /" + label + " clear " + id + " confirm. Clearing does not restore or grant items.");
+                Text.send(sender, "&cIsolate the area and inspect inventory, saved data and nearby drops before /" + label + " clear " + id + " confirm. Clearing does not restore or grant items.");
             } else if (claims.clearReviewed(id)) {
                 Text.send(sender, "&eClaim cleared. No items were restored or granted; the player may retry.");
             } else Text.send(sender, "&cClaim could not be cleared; inspect the log and retry.");

@@ -71,9 +71,21 @@ final class GoldRitualDrops implements Listener {
     boolean check(Player player, Location location) {
         UUID playerId = player.getUniqueId();
         if (wheel.blocked(playerId) || wheel.active(playerId) || windups.size() >= MAX_WINDUPS || windups.containsKey(playerId)) return false;
+        java.util.Optional<Set<UUID>> protectedIds;
+        try { protectedIds = wheel.claims().protectedGround(); }
+        catch (RuntimeException ex) {
+            plugin.getLogger().warning("Could not inspect Gold ritual ground claims: " + ex);
+            Text.send(player, "&cCould not check Gold ritual claims. Ask an administrator to inspect the log.");
+            return false;
+        }
+        if (protectedIds.isEmpty()) {
+            Text.send(player, "&cAn unresolved Gold ritual claim has unreadable ground data. Ask an administrator to review it.");
+            return false;
+        }
         Item[] found = new Item[7];
         for (Entity entity : location.getWorld().getNearbyEntities(location, 2.5, 2, 2.5)) {
-            if (!(entity instanceof Item item) || reserved.contains(item.getUniqueId())) continue;
+            if (!(entity instanceof Item item) || reserved.contains(item.getUniqueId())
+                    || protectedIds.get().contains(item.getUniqueId())) continue;
             int id = GoldRitualItems.fragmentId(item.getItemStack());
             if (id >= 1 && id <= 7 && found[id - 1] == null) found[id - 1] = item;
         }

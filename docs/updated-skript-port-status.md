@@ -509,17 +509,22 @@ features remain active unless explicitly changed below.
   stacks must remain present until completion; pickup, despawn, merging or
   removal can interrupt the ritual. As a safety deviation, each reserved stack
   must also stay within eight blocks of its initial position; moving it farther
-  interrupts the ritual rather than consuming it elsewhere. As in the Skript, nearby fragments need not
-  belong to the triggering player, so use this path only with consenting players.
+  interrupts the ritual rather than consuming it elsewhere. As in the Skript,
+  nearby fragments need not belong to the triggering player, so use this path only with consenting players.
   Inputs are revalidated at the end, so normal logout, interruption, death, or
   removal of prerequisites cannot consume them early. Completion now checks the
   resulting storage/offhand inventory (treating null and AIR as empty) and each
   consumed ground fragment. Before this multi-item commit, a best-effort claim
   records the player's UUID, ritual location, attempt and ground entity IDs.
   Failed or ambiguous commits are quarantined and block that player from another
-  creation ritual. Ground stacks are not globally locked against other players;
-  isolate the area during review. Operators can use `/goldritual review [uuid]` and, only after inspecting the
-  inventory, saved data and nearby drops, `/goldritual clear <uuid> confirm`.
+  creation ritual. Recorded ground entity IDs are excluded from new dropped-item
+  assemblies for all players while the claim exists, including memory-only
+  claims. If a claim's ground data cannot be read, new dropped-item assemblies
+  are blocked until review. This does not prevent pickup, merging, or interference
+  from other plugins, and cannot track replacement entities or inventory items;
+  isolate the area during review. Operators can use `/goldritual review [uuid]`
+  and, only after inspecting the inventory, saved data and nearby drops,
+  `/goldritual clear <uuid> confirm`.
   Clearing does not grant or restore items. There is no automatic rollback; a
   partial result can still lose or duplicate items, and ground entities may
   become unavailable during verification. Claims are asynchronously persisted,
