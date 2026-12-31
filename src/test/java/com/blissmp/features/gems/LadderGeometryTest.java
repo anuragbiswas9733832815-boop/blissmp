@@ -32,6 +32,11 @@ class LadderGeometryTest {
         assertThrows(IllegalArgumentException.class, () -> LadderGeometry.column(0, -1));
         assertThrows(IllegalArgumentException.class, () -> LadderGeometry.column(0, 6.1));
     }
+    @Test void retractionWaitsAfterFinalPulseAndCleanupWaitsEightTicks() {
+        assertTrue(AwakenedGoldRules.ladderPulse(60));
+        assertEquals(61, LadderGeometry.RETRACT_TICK);
+        assertEquals(8, LadderGeometry.CLEANUP_TICK - LadderGeometry.RETRACT_TICK);
+    }
     @Test void followingRequiresSuccessfulUnredirectedTeleport() {
         assertTrue(LadderGeometry.followConfirmed(true, true, .01));
         assertFalse(LadderGeometry.followConfirmed(false, true, 0));

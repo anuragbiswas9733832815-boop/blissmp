@@ -2,6 +2,8 @@ package com.blissmp.features.gems;
 
 /** Geometry for Prophet's Ladder's source shockwave and column particles. */
 final class LadderGeometry {
+    static final int RETRACT_TICK = 61;
+    static final int CLEANUP_TICK = 69;
     record Point(double x, double y, double z) { }
     private LadderGeometry() { }
     static Point opening(int spoke, int ring) {

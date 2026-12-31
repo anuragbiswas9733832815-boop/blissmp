@@ -438,6 +438,7 @@ final class AwakenedGoldSnap implements Listener {
         catch (RuntimeException ex) { plugin.getLogger().warning("Prophet's Ladder display failed: " + ex.getMessage()); }
         BukkitRunnable cast = new BukkitRunnable() {
             private int tick;
+            private Location lastCenter = at.clone();
             private boolean particlesActive = true;
             @Override public void run() {
                 try { advance(); }
@@ -459,12 +460,13 @@ final class AwakenedGoldSnap implements Listener {
                 }
                 tick++;
                 Location center = target.getLocation();
+                if (tick <= 60) lastCenter = center.clone();
                 AwakenedLadderVisual visual = ladderVisuals.get(id);
                 if (visual != null) {
                     try {
                         if (tick == 1) visual.expand();
                         if (tick <= 60) visual.follow(target);
-                        if (tick == 60) visual.retract();
+                        if (tick == LadderGeometry.RETRACT_TICK) visual.retract();
                     } catch (RuntimeException ex) {
                         clearLadderVisual(id);
                         plugin.getLogger().warning("Prophet's Ladder display stopped: " + ex.getMessage());
@@ -494,11 +496,11 @@ final class AwakenedGoldSnap implements Listener {
                         plugin.getLogger().warning("Prophet's Ladder pulse sound failed: " + ex.getMessage());
                     }
                 }
-                if (tick == 60) {
-                    try { center.getWorld().playSound(center, "block.beacon.deactivate", 1.4f, 1f); }
+                if (tick == LadderGeometry.RETRACT_TICK) {
+                    try { lastCenter.getWorld().playSound(lastCenter, "block.beacon.deactivate", 1.4f, 1f); }
                     catch (RuntimeException ex) { plugin.getLogger().warning("Prophet's Ladder end sound failed: " + ex.getMessage()); }
                 }
-                if (tick >= 68) {
+                if (tick >= LadderGeometry.CLEANUP_TICK) {
                     clearLadderVisual(id);
                     ladderCasts.remove(id);
                     cancel();

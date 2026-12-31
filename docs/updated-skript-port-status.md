@@ -859,8 +859,10 @@ without resolving server-specific settings and prior branding changes.
   shockwave, and four dust points every two ticks on the source's 1.8-block-radius
   column (0–6 blocks high). Opening and column dust request forced visibility
   and skip positions in unloaded chunks. Opening sounds and particles are
-  isolated from one another; randomness and presentation still need live
-  testing. Display, particle
+  isolated from one another. Retraction and its sound now occur one tick after
+  the final pulse, followed by the source's eight-tick display cleanup delay;
+  interruption can still remove the display sooner. Randomness and presentation
+  still need live testing. Display, particle
   and sound failures are isolated from subsequent damage pulses; cancelled or redirected
   display teleports remove the affected display. Logout/death/world change
   cancels and removes its displays. Additional armor wear is applied only after
