@@ -5,6 +5,8 @@ import com.blissmp.utils.Bliss;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
@@ -51,17 +53,17 @@ final class PuffGemDash {
                     double angle = Math.toRadians(55 + i * 180);
                     Vector offset = side.clone().multiply(Math.cos(angle) * 2.6).add(up.clone().multiply(Math.sin(angle) * 2.6));
                     world.spawnParticle(Particle.DUST, player.getLocation().add(0, 1, 0).add(offset), 2, .1, .1, .1, 0,
-                            new Particle.DustOptions(Color.WHITE, 2));
+                            new Particle.DustOptions(Color.WHITE, 2), true);
                 }
             });
             boolean grounded = Bliss.isOnGround(player);
             if (!grounded) {
                 airborne[0] = true;
                 visuals.run(() -> {
-                    world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, .5, 0), 3, .1, .8, .1, 0);
-                    world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, 1.8, 0), 2, .1, .6, .1, 0);
+                    world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, .5, 0), 3, .1, .8, .1, 0, null, true);
+                    world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, 1.8, 0), 2, .1, .6, .1, 0, null, true);
                     if (tick[0] % 5 == 0) swirl(player.getLocation());
-                    if (tick[0] % 3 == 0) world.spawnParticle(Particle.SNOWFLAKE, player.getLocation().add(0, 1, 0), 2, .5, 1, .5, 0);
+                    if (tick[0] % 3 == 0) world.spawnParticle(Particle.SNOWFLAKE, player.getLocation().add(0, 1, 0), 2, .5, 1, .5, 0, null, true);
                 });
                 Location center = player.getLocation();
                 double radius = PuffGemDashRules.TARGET_RADIUS;
@@ -118,13 +120,30 @@ final class PuffGemDash {
         visuals.run(() -> {
             world.playSound(at, Sound.ENTITY_WITHER_BREAK_BLOCK, 1f, 1.3f);
             groundEffects.show(at);
-            world.spawnParticle(Particle.CLOUD, at.clone().add(0, .3, 0), 100, 1.2, .3, 1.2, .15);
-            world.spawnParticle(Particle.EXPLOSION, at.clone().add(0, .5, 0), 10, 1, .4, 1, 0);
+            world.spawnParticle(Particle.BLOCK, at, 100, 1.5, 10, 1.5, 0, Material.DIRT.createBlockData());
+            world.spawnParticle(Particle.CLOUD, at.clone().add(0, .3, 0), 100, 1.2, .3, 1.2, .15, null, true);
+            world.spawnParticle(Particle.EXPLOSION, at.clone().add(0, .5, 0), 10, 1, .4, 1, 0, null, true);
             for (int i = 0; i < 24; i++) {
                 double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
                 double radius = Math.sqrt(ThreadLocalRandom.current().nextDouble()) * 2.5;
                 world.spawnParticle(Particle.DUST, at.clone().add(Math.cos(a) * radius, 0, Math.sin(a) * radius), 1,
-                        0, .1, 0, .08, new Particle.DustOptions(Color.WHITE, 2));
+                        0, .1, 0, .08, new Particle.DustOptions(Color.WHITE, 2), true);
+            }
+            Location sample = at.clone().add(0, -.2, 0);
+            BlockData ground = null;
+            if (world.isChunkLoaded(sample.getBlockX() >> 4, sample.getBlockZ() >> 4)
+                    && sample.getBlockY() >= world.getMinHeight() && sample.getBlockY() < world.getMaxHeight()
+                    && sample.getBlock().getType().isSolid()) ground = sample.getBlock().getBlockData();
+            if (ground != null)
+                world.spawnParticle(Particle.BLOCK, at.clone().add(0, .2, 0), 45, 1.1, .3, 1.1, .3, ground, true);
+            for (int i = 0; i < 20; i++) {
+                var direction = PuffDashVisualGeometry.landingDirection(i);
+                if (ground != null)
+                    world.spawnParticle(Particle.BLOCK, at.clone().add(0, .15, 0), 0,
+                            direction.x(), .55, direction.z(), .6, ground, true);
+                if (PuffDashVisualGeometry.cloudDirection(i))
+                    world.spawnParticle(Particle.CLOUD, at.clone().add(0, .2, 0), 0,
+                            direction.x(), .25, direction.z(), .34, null, true);
             }
         });
         double radius = PuffGemDashRules.TARGET_RADIUS;

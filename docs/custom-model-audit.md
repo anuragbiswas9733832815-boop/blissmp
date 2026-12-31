@@ -51,6 +51,10 @@ items are not automatically reclassified or modified.
   numeric ranges are adjacent. These were not runtime-tested.
 * Control Room preview displays use paper **730/731**; the Bliss orb uses paper
   **571**; menu gem fragment and energy icons use nautilus shell **240/300**.
+* The gem tutorial and admin Gems menu use the source's prismarine-shard
+  models for their eight gem icons; the tutorial uses the same slot mapping.
+  Page-internal decorative shards have no numeric model in the source. This
+  verifies code mappings only, not the installed resource pack.
 * Revival's eight temporary displays use prismarine shards with models
   **2, 4, 6, 8, 10, 12, 14, 16**, at the source offsets. Pure tests verify the
   mapping; one failed display is cleaned up when possible and does not prevent

@@ -47,7 +47,10 @@ features remain active unless explicitly changed below.
   targeting now filter the nearby-entity box to a 2.5-block spherical radius using
   entity locations. Its updated
   visuals include a capped transient ground-distortion display and particle ring
-  using only loaded chunks; some source particles remain simplified. Rendering
+  using only loaded chunks; the impact now adds the source's dirt burst,
+  sampled ground-block dust and twenty directional debris/ten cloud accents.
+  Air and impact clouds request forced visibility as in the script. Ground
+  sampling skips unloaded chunks, and some source particles remain simplified. Rendering
   failures disable the rest of that dash's visuals without stopping combat.
   Partially created displays are removed best-effort after setup or animation
   errors; removal can itself fail. Damage uses Bukkit's
