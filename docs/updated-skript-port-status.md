@@ -541,7 +541,10 @@ features remain active unless explicitly changed below.
   and reduced density differ from the original. Both spark effects skip unloaded
   chunks, and visual errors back off independently without stopping the crown.
   The source's animated spark models remain unported. Cancelled or redirected
-  crown-display teleports stop that crown and retry after a delay. Appearance, movement and plugin interaction need live testing. The
+  crown-display teleports stop that crown and retry after a delay. Unexpected
+  per-player update errors also clear and back off that player without stopping
+  other crowns; display removals are attempted independently but can still fail.
+  Appearance, movement and plugin interaction need live testing. The
   crown is only a readiness indicator. `/goldritual start|drop|dropstop|stop|end|status`
   provides operator controls; `stop`/`end` cancels all Gold ritual and assembly
   sessions, including from console. Unlike the source's admin test commands,

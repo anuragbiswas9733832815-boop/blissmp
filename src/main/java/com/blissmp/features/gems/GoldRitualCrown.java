@@ -66,47 +66,55 @@ final class GoldRitualCrown implements Listener {
 
     private void update() {
         tick += 2;
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        GoldCrownBatch.each(Bukkit.getOnlinePlayers(), this::updatePlayer, (player, ex) -> {
             UUID id = player.getUniqueId();
-            var inventory = Arrays.asList(player.getInventory().getContents());
-            boolean ready = GoldCrownReadiness.show(player.isValid(), player.isDead(),
-                    GoldRitualItems.hasAllFragments(inventory), inventory.stream().anyMatch(GoldRitualItems::isCore),
-                    wheelPreview.active(id), ritualDrops.assembling(id));
-            List<ItemDisplay> displays = active.get(id);
-            if (!ready || displays != null && displays.stream().anyMatch(display -> !display.isValid()
-                    || !display.getWorld().equals(player.getWorld()))) {
-                clear(id);
-                displays = null;
-            }
-            if (!ready) { retryAfter.remove(id); continue; }
-            if (displays == null) {
-                if (active.size() >= LIMIT || tick < retryAfter.getOrDefault(id, 0L)) continue;
-                displays = spawn(player);
-                if (displays == null) { retryAfter.put(id, tick + 200); continue; }
-                active.put(id, displays);
-            }
-            try { animate(player, displays); }
+            clear(id);
+            retryAfter.put(id, tick + 200);
+            plugin.getLogger().warning("Gold ritual crown update failed for " + id + ": " + ex.getMessage());
+        });
+    }
+
+    private void updatePlayer(Player player) {
+        UUID id = player.getUniqueId();
+        if (!active.containsKey(id) && tick < retryAfter.getOrDefault(id, 0L)) return;
+        var inventory = Arrays.asList(player.getInventory().getContents());
+        boolean ready = GoldCrownReadiness.show(player.isValid(), player.isDead(),
+                GoldRitualItems.hasAllFragments(inventory), inventory.stream().anyMatch(GoldRitualItems::isCore),
+                wheelPreview.active(id), ritualDrops.assembling(id));
+        List<ItemDisplay> displays = active.get(id);
+        if (!ready || displays != null && displays.stream().anyMatch(display -> !display.isValid()
+                || !display.getWorld().equals(player.getWorld()))) {
+            clear(id);
+            displays = null;
+        }
+        if (!ready) { retryAfter.remove(id); return; }
+        if (displays == null) {
+            if (active.size() >= LIMIT || tick < retryAfter.getOrDefault(id, 0L)) return;
+            displays = spawn(player);
+            if (displays == null) { retryAfter.put(id, tick + 200); return; }
+            active.put(id, displays);
+        }
+        try { animate(player, displays); }
+        catch (RuntimeException ex) {
+            clear(id);
+            retryAfter.put(id, tick + 200);
+            plugin.getLogger().warning("Gold ritual crown stopped: " + ex.getMessage());
+            return;
+        }
+        if (tick >= sparkRetryAfter.getOrDefault(id, 0L)) {
+            try { animateSparks(player); }
             catch (RuntimeException ex) {
-                clear(id);
-                retryAfter.put(id, tick + 200);
-                plugin.getLogger().warning("Gold ritual crown stopped: " + ex.getMessage());
-                continue;
+                sparks.remove(id);
+                sparkRetryAfter.put(id, tick + 200);
+                plugin.getLogger().warning("Gold ritual crown sparks stopped: " + ex.getMessage());
             }
-            if (tick >= sparkRetryAfter.getOrDefault(id, 0L)) {
-                try { animateSparks(player); }
-                catch (RuntimeException ex) {
-                    sparks.remove(id);
-                    sparkRetryAfter.put(id, tick + 200);
-                    plugin.getLogger().warning("Gold ritual crown sparks stopped: " + ex.getMessage());
-                }
-            }
-            if (tick >= feetRetryAfter.getOrDefault(id, 0L)) {
-                try { animateFeet(player); }
-                catch (RuntimeException ex) {
-                    feetSparks.remove(id);
-                    feetRetryAfter.put(id, tick + 200);
-                    plugin.getLogger().warning("Gold ritual crown foot sparks stopped: " + ex.getMessage());
-                }
+        }
+        if (tick >= feetRetryAfter.getOrDefault(id, 0L)) {
+            try { animateFeet(player); }
+            catch (RuntimeException ex) {
+                feetSparks.remove(id);
+                feetRetryAfter.put(id, tick + 200);
+                plugin.getLogger().warning("Gold ritual crown foot sparks stopped: " + ex.getMessage());
             }
         }
     }
@@ -133,7 +141,7 @@ final class GoldRitualCrown implements Listener {
             }
             return displays;
         } catch (RuntimeException ex) {
-            displays.forEach(ItemDisplay::remove);
+            cleanupDisplays(displays);
             plugin.getLogger().warning("Gold ritual crown could not be created: " + ex.getMessage());
             return null;
         }
@@ -195,6 +203,10 @@ final class GoldRitualCrown implements Listener {
         feetSparks.remove(id);
         feetRetryAfter.remove(id);
         List<ItemDisplay> displays = active.remove(id);
-        if (displays != null) displays.forEach(ItemDisplay::remove);
+        if (displays != null) cleanupDisplays(displays);
+    }
+    private void cleanupDisplays(List<ItemDisplay> displays) {
+        GoldCrownBatch.cleanup(displays, ItemDisplay::remove,
+                ex -> plugin.getLogger().warning("Gold ritual crown display cleanup failed: " + ex.getMessage()));
     }
 }
