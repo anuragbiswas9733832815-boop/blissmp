@@ -216,32 +216,9 @@ public class SpeedGemFeature implements Feature {
         }
     }
 
-    private static void dustLine(Location a, Location b, double resolution, int amount,
-                                 Vector spread, double speed, boolean force) {
-        if (!Bliss.sameWorld(a, b) || resolution <= 0) return;
-        double distance = a.distance(b);
-        if (distance <= 1.0e-6) return;
-        int loopAmount = (int) ((distance / resolution) + 2);
-        Vector v = Bliss.safeNormalize(b.toVector().subtract(a.toVector()))
-                .multiply(distance / loopAmount);
-        Location loc = a.clone();
-        for (int i = 0; i < loopAmount; i++) {
-            // Skript dust() draws a color transition with the given spread/speed
-            drawData(Particle.DUST_COLOR_TRANSITION, loc, amount, spread, speed,
-                    new Particle.DustTransition(Color.fromRGB(166, 152, 151),
-                            Color.fromRGB(224, 220, 220), 1.5f));
-            loc.add(v);
-        }
-    }
-
     private static void sparkLine(Location a, Location b, double resolution, int amount,
                                   Vector spread, double speed, boolean force) {
         particleLine(Particle.ELECTRIC_SPARK, a, b, resolution, amount, spread, speed, null, force);
-    }
-
-    private static void waxLine(Location a, Location b, double resolution, int amount,
-                                Vector spread, double speed, boolean force) {
-        particleLine(Particle.WAX_OFF, a, b, resolution, amount, spread, speed, null, force);
     }
 
     /** {@code delayedLine(...)} — wait {@code delay} ticks, then one spark segment. */
@@ -1475,13 +1452,16 @@ public class SpeedGemFeature implements Feature {
         // Hide the projectile cleanly instead of setting Material.AIR (Paper 1.21.11's
         // NbtPredicate logs a serialization error every tick for '0 minecraft:air').
         ball.setVisibleByDefault(false);
-        soundAt(p, "block.vault.open_shutter", 3f, 1.3f);
-        soundAt(p, "block.respawn_anchor.deplete", 1f, 1.1f);
+        TerminalVelocityRules.effects(List.<Runnable>of(
+                () -> soundAt(p, "block.vault.open_shutter", 3f, 1.3f),
+                () -> soundAt(p, "block.respawn_anchor.deplete", 1f, 1.1f)
+        ), ex -> plugin().getLogger().warning("Speed Storm launch sound failed: " + ex));
 
         later(1L, () -> {
             final int[] ticksAlive = {1};
             final Location[] oldLoc = {ball.getLocation().clone()};
             new BukkitRunnable() {
+                private boolean trailActive = true;
                 @Override public void run() {
                     if (!ball.isValid() || ticksAlive[0] >= 200) {
                         cancel();
@@ -1490,9 +1470,13 @@ public class SpeedGemFeature implements Feature {
                         return;
                     }
                     Location now = ball.getLocation();
-                    dustLine(oldLoc[0], now, 1, 1, new Vector(0.1, 0.1, 0.1), 0, true);
-                    sparkLine(oldLoc[0], now, 1, 1, new Vector(0.1, 0.1, 0.1), 0, true);
-                    waxLine(oldLoc[0], now, 1, 1, new Vector(0.3, 0.3, 0.3), 0, true);
+                    if (trailActive) {
+                        try { SpeedStormTrail.draw(oldLoc[0], now); }
+                        catch (RuntimeException ex) {
+                            trailActive = false;
+                            plugin().getLogger().warning("Speed Storm trail stopped: " + ex);
+                        }
+                    }
                     ticksAlive[0]++;
                     oldLoc[0] = now.clone();
                 }
@@ -1516,8 +1500,10 @@ public class SpeedGemFeature implements Feature {
 
     private static void stormLand(Player p, Snowball ball, Location lastLoc, int stormStage) {
         Location land = ball.isValid() ? ball.getLocation() : lastLoc;
-        soundAt(land.getWorld(), land, "block.vault.open_shutter", 3f, 2f);
-        soundAt(land.getWorld(), land, "block.respawn_anchor.deplete", 1f, 2f);
+        TerminalVelocityRules.effects(List.<Runnable>of(
+                () -> soundAt(land.getWorld(), land, "block.vault.open_shutter", 3f, 2f),
+                () -> soundAt(land.getWorld(), land, "block.respawn_anchor.deplete", 1f, 2f)
+        ), ex -> plugin().getLogger().warning("Speed Storm landing sound failed: " + ex));
         Location loc = lastLoc.clone();
         String uuid = uk(p.getUniqueId());
         List<Object> clouds = tlist("-CloudLocations::" + uuid);

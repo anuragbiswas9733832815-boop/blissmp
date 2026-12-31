@@ -70,7 +70,16 @@ features remain active unless explicitly changed below.
   direction follows the arrow's current velocity, not a new shot at the player's
   facing. The flag has no activation path in this Java feature; this change does
   not enable it. Cancellation, projectile ordering, inventory consumption and
-  bow enchantments require live Paper and protection-plugin testing.
+  bow enchantments require live Paper and protection-plugin testing. Speed
+  Storm projectiles now use the updated source's two gray dust-transition
+  particles and wax trail per sample, requesting forced visibility. The source
+  helper ignores its supplied colors for these forced dust calls, so both use
+  its forced-branch palette. Sampling skips unloaded chunks and is capped at 64
+  points per tick; a rendering error disables that projectile's later trail
+  without stopping its existing lifetime timer. Launch and landing sounds are
+  also isolated so an individual sound failure does not prevent the timeline
+  or cloud attempt. Projectile launch, cloud effects,
+  cancellation and live particle appearance still require server testing.
 - `Gems/puff.sk`: broken held gems are rejected before Dash tier/cooldown
   checks. Farmland protection handles player physical interactions and checks
   the actual farmland block; each hand's energy must belong to its own Puff gem.
