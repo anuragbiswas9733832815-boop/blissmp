@@ -17,6 +17,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -78,6 +79,17 @@ final class GoldRitualWheelPreview implements Listener {
     boolean blocked(UUID id) { return claims.blocked(id); }
     GoldRitualClaims claims() { return claims; }
     @EventHandler public void onQuit(PlayerQuitEvent event) { clear(event.getPlayer().getUniqueId()); }
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHeldChange(PlayerItemHeldEvent event) {
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        if (!active(id)) return;
+        int slot = event.getNewSlot();
+        boolean newCore = slot >= 0 && slot <= 8 && GoldRitualItems.isCore(player.getInventory().getItem(slot));
+        if (!GoldRitualWheelGeometry.interruptHeldChange(true, event.isCancelled(), newCore)) return;
+        clear(id);
+        Text.send(player, "&cGold ritual interrupted because you switched away from the Fragment Core. No ingredients were consumed.");
+    }
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND || (event.getAction() != Action.RIGHT_CLICK_AIR

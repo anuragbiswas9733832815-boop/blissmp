@@ -9,6 +9,9 @@ final class GoldRitualWheelGeometry {
         return mainHand && core && ownDisplay && waiting && sameWorld && Double.isFinite(distanceSquared)
                 && distanceSquared >= 0 && distanceSquared <= 5.5 * 5.5;
     }
+    static boolean interruptHeldChange(boolean active, boolean cancelled, boolean newSlotHasCore) {
+        return active && !cancelled && !newSlotHasCore;
+    }
     static double lodgeProgress(long elapsed) {
         double t = Math.max(0, Math.min(1, elapsed / 7.0));
         return t * t * (3 - 2 * t);

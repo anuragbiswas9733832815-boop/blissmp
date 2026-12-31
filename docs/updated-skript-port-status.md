@@ -511,7 +511,10 @@ features remain active unless explicitly changed below.
   Alternatively, dropping seven distinct fragments close together starts a
   simplified 216-tick assembly animation, then the wheel. The seven ground
   stacks must remain present until completion; pickup, despawn, merging or
-  removal can interrupt the ritual. As a safety deviation, each reserved stack
+  removal can interrupt the ritual. An uncancelled held-slot change away from a
+  core immediately stops a player's wheel and releases its reservations; other
+  inventory changes are detected by the periodic prerequisite check. A plugin
+  that cancels the slot change after this monitor may still cause interruption. As a safety deviation, each reserved stack
   must also stay within eight blocks of its initial position; moving it farther
   interrupts the ritual rather than consuming it elsewhere. As in the Skript,
   nearby fragments need not belong to the triggering player, so use this path only with consenting players.

@@ -4,6 +4,12 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GoldRitualWheelGeometryTest {
+    @Test void switchingAwayFromCoreInterruptsOnlyAnUncancelledActiveWheel() {
+        assertTrue(GoldRitualWheelGeometry.interruptHeldChange(true, false, false));
+        assertFalse(GoldRitualWheelGeometry.interruptHeldChange(false, false, false));
+        assertFalse(GoldRitualWheelGeometry.interruptHeldChange(true, true, false));
+        assertFalse(GoldRitualWheelGeometry.interruptHeldChange(true, false, true));
+    }
     @Test void displayLodgingRequiresOwnNearbyWaitingWheelAndCore() {
         assertTrue(GoldRitualWheelGeometry.canLodgeDisplay(true, true, true, true, true, 5.5 * 5.5));
         assertFalse(GoldRitualWheelGeometry.canLodgeDisplay(false, true, true, true, true, 0));
