@@ -1,0 +1,29 @@
+package com.blissmp.features.gems;
+
+import org.junit.jupiter.api.Test;
+import java.util.ArrayList;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.*;
+
+class AwakenedSnapBatchTest {
+    @Test void targetFailureDoesNotBlockLaterTargets() {
+        List<Integer> applied = new ArrayList<>();
+        List<RuntimeException> failures = new ArrayList<>();
+        AwakenedSnapBatch.each(List.of(1, 2, 3), id -> {
+            if (id == 2) throw new IllegalStateException("target");
+            applied.add(id);
+        }, failures::add);
+        assertEquals(List.of(1, 3), applied);
+        assertEquals(1, failures.size());
+    }
+    @Test void separateVisualAndMessagePassesCannotUndoGameplay() {
+        List<Integer> marked = new ArrayList<>(), messaged = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
+        AwakenedSnapBatch.each(List.of(1, 2), marked::add, ex -> errors.add("mark"));
+        AwakenedSnapBatch.each(marked, id -> { if (id == 1) throw new IllegalStateException("visual"); }, ex -> errors.add("visual"));
+        AwakenedSnapBatch.each(marked, messaged::add, ex -> errors.add("message"));
+        assertEquals(List.of(1, 2), marked);
+        assertEquals(List.of(1, 2), messaged);
+        assertEquals(List.of("visual"), errors);
+    }
+}

@@ -624,8 +624,12 @@ without resolving server-specific settings and prior branding changes.
   swaps; personal crafting inventory rearrangement remains allowed. Gem swapping,
   active abilities and shrines remain incomplete. Snap uses right-click while
   holding an unselected awakened item (not sneaking), locks nearby players' gem
-  clicks and hand swaps for 30 seconds, and has a 120-second cooldown. It does
-  not suppress passive effects or handlers that ignore cancelled events.
+  clicks and hand swaps for 30 seconds, and has a 120-second cooldown. Snap now
+  applies its gameplay state to all eligible targets before inventory inspection,
+  particles, flashes or messages; failures for one target are isolated from the
+  others. An inventory inspection failure may make the displayed gem list
+  incomplete. It does not suppress passive effects or handlers that ignore
+  cancelled events, and live Paper/plugin testing remains necessary.
   Sneak-right-click starts a simplified Gilded Wrath with a 21-tick windup,
   7-block burst, three-heart generic damage, knockback and 50-second cooldown.
   Knockback now requires one confirmed, uncancelled positive-damage event on a

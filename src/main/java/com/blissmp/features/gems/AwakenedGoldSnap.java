@@ -248,36 +248,44 @@ final class AwakenedGoldSnap implements Listener {
         cooldowns.put(caster.getUniqueId(), now + COOLDOWN_MS);
         List<Player> targets = new ArrayList<>();
         Set<String> types = new HashSet<>();
-        for (Player target : caster.getWorld().getPlayers()) {
-            if (target.equals(caster) || caster.getLocation().distanceSquared(target.getLocation()) > 144) continue;
+        Location origin = caster.getLocation();
+        // Apply gameplay state to every eligible target before rendering or inspecting inventories.
+        AwakenedSnapBatch.each(caster.getWorld().getPlayers(), target -> {
+            if (target.equals(caster) || origin.distanceSquared(target.getLocation()) > 144) return;
             snapped.put(target.getUniqueId(), now + DURATION_MS);
             targets.add(target);
+        }, ex -> plugin.getLogger().warning("Snap target could not be applied: " + ex));
+        AwakenedSnapBatch.each(targets, target -> {
             for (ItemStack carried : target.getInventory().getContents()) {
-                if (carried != null && carried.hasItemMeta() && carried.getItemMeta().displayName() != null) {
+                if (carried != null && carried.hasItemMeta() && carried.getItemMeta().displayName() != null)
                     types.addAll(AwakenedGoldRules.snapGemTypes(Text.plain(carried.getItemMeta().displayName())));
-                }
             }
-            Location location = target.getLocation().add(0, 1, 0);
-            target.getWorld().spawnParticle(Particle.DUST, location, 25, .5, .5, .5, 0,
-                    new Particle.DustOptions(Color.fromRGB(242, 200, 110), 2));
-            target.getWorld().spawnParticle(Particle.END_ROD, location, 12, .4, .6, .4, .05);
-        }
+        }, ex -> plugin.getLogger().warning("Snap could not inspect one target's gems: " + ex));
         List<String> parts = new ArrayList<>();
         for (String type : List.of("wealth", "puff", "astra", "fire", "flux", "life", "speed", "strength")) {
             if (types.contains(type)) parts.add(GoldGemFeature.goldGemDisplayName(type));
         }
         String names = parts.isEmpty() ? "&7&lɴᴏ ɢᴇᴍꜱ" : String.join("&f, ", parts);
         String message = "&f &fSnap disabled " + names;
-        Text.send(caster, message);
-        caster.showTitle(AwakenedGoldVisuals.snapFlash());
-        for (Player target : targets) {
-            Text.send(target, message);
-            target.showTitle(AwakenedGoldVisuals.snapFlash());
-        }
-        Location origin = caster.getLocation();
-        caster.getWorld().playSound(origin, "block.amethyst_block.break", 1.2f, 1.6f);
-        caster.getWorld().playSound(origin, "block.bell.use", 1f, 1.8f);
-        caster.getWorld().playSound(origin, "entity.zombie_villager.cure", .6f, 2f);
+        AwakenedSnapBatch.each(targets, target -> {
+            Location location = target.getLocation().add(0, 1, 0);
+            target.getWorld().spawnParticle(Particle.DUST, location, 25, .5, .5, .5, 0,
+                    new Particle.DustOptions(Color.fromRGB(242, 200, 110), 2));
+            target.getWorld().spawnParticle(Particle.END_ROD, location, 12, .4, .6, .4, .05);
+        }, ex -> plugin.getLogger().warning("Snap target particles failed: " + ex));
+        AwakenedSnapBatch.each(targets, target -> Text.send(target, message),
+                ex -> plugin.getLogger().warning("Snap target notification failed: " + ex));
+        AwakenedSnapBatch.each(targets, target -> target.showTitle(AwakenedGoldVisuals.snapFlash()),
+                ex -> plugin.getLogger().warning("Snap target flash failed: " + ex));
+        try { Text.send(caster, message); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Snap caster notification failed: " + ex); }
+        try { caster.showTitle(AwakenedGoldVisuals.snapFlash()); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Snap caster flash failed: " + ex); }
+        try {
+            caster.getWorld().playSound(origin, "block.amethyst_block.break", 1.2f, 1.6f);
+            caster.getWorld().playSound(origin, "block.bell.use", 1f, 1.8f);
+            caster.getWorld().playSound(origin, "entity.zombie_villager.cure", .6f, 2f);
+        } catch (RuntimeException ex) { plugin.getLogger().warning("Snap sound failed: " + ex); }
     }
     /** An active mark takes precedence over aimed or nearby targets. */
     private LivingEntity pickTarget(Player caster, int radius, boolean preferMark, long now) {
