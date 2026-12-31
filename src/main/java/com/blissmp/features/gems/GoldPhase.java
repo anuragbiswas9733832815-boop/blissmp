@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -26,12 +27,26 @@ final class GoldPhase implements Listener {
     }
     private final BlissMP plugin;
     private final Map<UUID, Session> sessions = new HashMap<>();
+    private long generation;
 
     GoldPhase(BlissMP plugin) { this.plugin = plugin; }
-    void enable() { Bukkit.getPluginManager().registerEvents(this, plugin); }
+    void enable() { generation++; Bukkit.getPluginManager().registerEvents(this, plugin); }
 
     static boolean canStart(boolean sessionOwned, boolean alreadyPhasing) {
         return !sessionOwned && !alreadyPhasing;
+    }
+
+    static boolean shouldHideViewer(boolean active, boolean viewerOnline, boolean self, boolean canSee) {
+        return active && viewerOnline && !self && canSee;
+    }
+
+    private void hide(Session session, Player viewer) {
+        UUID viewerId = viewer.getUniqueId();
+        if (!shouldHideViewer(sessions.get(session.target.getUniqueId()) == session, viewer.isOnline(),
+                viewerId.equals(session.target.getUniqueId()), viewer.canSee(session.target))) return;
+        // Record before hide so cleanup is attempted even if an implementation throws after mutation.
+        session.hiddenFrom.add(viewerId);
+        viewer.hidePlayer(plugin, session.target);
     }
 
     boolean start(Player target) {
@@ -41,11 +56,7 @@ final class GoldPhase implements Listener {
         sessions.put(id, session);
         Vars.setTemp("-phasing::" + id, true);
         try {
-            for (Player viewer : Bukkit.getOnlinePlayers()) {
-                if (viewer.equals(target) || !viewer.canSee(target)) continue;
-                session.hiddenFrom.add(viewer.getUniqueId());
-                viewer.hidePlayer(plugin, target);
-            }
+            for (Player viewer : Bukkit.getOnlinePlayers()) hide(session, viewer);
             session.expiry = Bukkit.getScheduler().runTaskLater(plugin, () -> end(id), 10L);
             return true;
         } catch (RuntimeException ex) {
@@ -58,7 +69,10 @@ final class GoldPhase implements Listener {
     private void end(UUID id) {
         Session session = sessions.remove(id);
         if (session == null) return;
-        if (session.expiry != null) session.expiry.cancel();
+        if (session.expiry != null) {
+            try { session.expiry.cancel(); }
+            catch (RuntimeException ex) { plugin.getLogger().warning("Could not cancel Gold phase expiry: " + ex); }
+        }
         for (UUID viewerId : session.hiddenFrom) {
             Player viewer = Bukkit.getPlayer(viewerId);
             if (viewer == null) continue;
@@ -68,13 +82,35 @@ final class GoldPhase implements Listener {
         Vars.setTemp("-phasing::" + id, false);
     }
 
+    @EventHandler public void onJoin(PlayerJoinEvent event) {
+        Player viewer = event.getPlayer();
+        long expectedGeneration = generation;
+        try {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (generation != expectedGeneration || !viewer.isOnline() || Bukkit.getPlayer(viewer.getUniqueId()) != viewer) return;
+                for (Session session : java.util.List.copyOf(sessions.values())) {
+                    try { hide(session, viewer); }
+                    catch (RuntimeException ex) { plugin.getLogger().warning("Could not hide Gold phase from joining viewer: " + ex); }
+                }
+            });
+        } catch (RuntimeException ex) { plugin.getLogger().warning("Could not schedule Gold phase viewer update: " + ex); }
+    }
+
     @EventHandler public void onQuit(PlayerQuitEvent event) {
-        UUID id = event.getPlayer().getUniqueId();
+        Player viewer = event.getPlayer();
+        UUID id = viewer.getUniqueId();
         end(id);
-        for (Session session : sessions.values()) session.hiddenFrom.remove(id);
+        for (Session session : sessions.values()) {
+            if (!session.hiddenFrom.contains(id)) continue;
+            try {
+                viewer.showPlayer(plugin, session.target);
+                session.hiddenFrom.remove(id);
+            } catch (RuntimeException ex) { plugin.getLogger().warning("Could not release Gold phase visibility on quit: " + ex); }
+        }
     }
 
     void disable() {
+        generation++;
         HandlerList.unregisterAll(this);
         for (UUID id : Set.copyOf(sessions.keySet())) end(id);
     }
