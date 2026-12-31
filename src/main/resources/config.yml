@@ -322,7 +322,9 @@ gold-gem:
     #               with brief invulnerability while keeping their gem.
     kill-victim-in-copy-mode: false
     # Only used when remove-victim-gem is false AND kill-victim-in-copy-mode is false:
-    # - When true:  drains 1 energy (down to 0) from the victim's copied gem.
+    # - When true: drains 1 energy (down to 0) from the victim's copied gem.
+    #   For item safety the drain is skipped for stacks, customized gems,
+    #   missing templates, or invalid replacement templates; the copy still occurs.
     drain-victim-energy-in-copy-mode: false
     # Only used when remove-victim-gem is true:
     # - When true:  removed victim gems are saved and automatically returned to

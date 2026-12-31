@@ -462,7 +462,14 @@ features remain active unless explicitly changed below.
   for that victim, retaining item metadata and energy rather than applying the
   source's energy penalty; records with missing items are left untouched. Pending
   returns use unique IDs, including multiple gems of the same type, and retain
-  compatibility with older fragment-only queue keys. Full inventories keep
+  compatibility with older fragment-only queue keys. A new steal is skipped if
+  the same harvester/victim/fragment already has an item or unresolved index
+  entry, rather than overwriting that backup. Optional copy-mode energy drain
+  replaces only a single gem exactly matching the current canonical template,
+  and only with a validated next-energy template; stacks, customized items and
+  missing or invalid templates retain their original item and energy. Harvest
+  validates both inventories and prepares the Gold replacement before removing
+  a victim gem. These are not crash-atomic transactions. Full inventories keep
   returns queued and retry while the player is online. It does not import Skript-only temporary harvest
   state and is subject to the existing asynchronous persistence limitations.
   Right-clicking a core with seven distinct fragments and
