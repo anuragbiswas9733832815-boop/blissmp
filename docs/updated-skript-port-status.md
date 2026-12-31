@@ -723,7 +723,9 @@ without resolving server-specific settings and prior branding changes.
   world or disconnects during the pause, the initial direction is retained.
   Visual setup
   and per-animation runtime failures are isolated from combat and other running
-  Black Flash animations; display teleport cancellation removes that display.
+  Black Flash animations. Viewer display setup and update failures now retire
+  that viewer without stopping the other displays or particles; cleanup is
+  best-effort, and a cancelled display teleport also removes that display.
   Fault handling and cleanup still require live Paper and plugin-interaction tests.
   Ichor suspends nearby hostile ender
   pearls and wind charges, restoring their prior gravity on release, unload, or

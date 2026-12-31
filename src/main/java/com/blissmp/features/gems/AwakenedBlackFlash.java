@@ -128,19 +128,26 @@ final class AwakenedBlackFlash {
             world.playSound(center, "entity.lightning_bolt.thunder", .6f, 1.8f);
             for (Player viewer : world.getPlayers()) {
                 if (effect.viewers.size() >= MAX_VIEWERS) break;
-                if (viewer.getLocation().distanceSquared(center) > 30 * 30) continue;
-                ItemDisplay display = world.spawn(viewer.getEyeLocation(), ItemDisplay.class, entity -> {
-                    entity.addScoreboardTag("bliss_agg_flash");
-                    entity.setVisibleByDefault(false);
-                    entity.setPersistent(false);
-                    entity.setBrightness(new Display.Brightness(15, 15));
-                    entity.setTeleportDuration(1);
-                    entity.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
-                            new Vector3f(-6, -6, -6), new Quaternionf()));
-                    entity.setItemStack(frames.get(0));
-                });
-                effect.viewers.add(new Viewer(viewer.getUniqueId(), display));
-                viewer.showEntity(plugin, display);
+                ItemDisplay display = null;
+                try {
+                    if (viewer.getLocation().distanceSquared(center) > 30 * 30) continue;
+                    display = world.spawn(viewer.getEyeLocation(), ItemDisplay.class, entity -> {
+                        entity.addScoreboardTag("bliss_agg_flash");
+                        entity.setVisibleByDefault(false);
+                        entity.setPersistent(false);
+                        entity.setBrightness(new Display.Brightness(15, 15));
+                        entity.setTeleportDuration(1);
+                        entity.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                                new Vector3f(-6, -6, -6), new Quaternionf()));
+                        entity.setItemStack(frames.get(0));
+                    });
+                    viewer.showEntity(plugin, display);
+                    effect.viewers.add(new Viewer(viewer.getUniqueId(), display));
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().warning("Black Flash viewer setup failed for " + viewer.getUniqueId() + ": " + ex);
+                    if (display != null) try { display.remove(); }
+                    catch (RuntimeException cleanup) { plugin.getLogger().warning("Black Flash viewer cleanup failed: " + cleanup); }
+                }
             }
         } catch (RuntimeException ex) {
             effects.remove(effect);
@@ -159,20 +166,15 @@ final class AwakenedBlackFlash {
                 if (!effect.target.isValid() || !effect.target.getWorld().equals(effect.world) || ++effect.age > 28) {
                     remove(effect); it.remove(); continue;
                 }
-                for (Viewer viewer : effect.viewers) {
+                BlackFlashViewers.update(effect.viewers, viewer -> {
                     Player player = Bukkit.getPlayer(viewer.player);
-                    if (effect.age > 13 || player == null || !player.isOnline() || !player.getWorld().equals(effect.world)) {
-                        if (viewer.display.isValid()) viewer.display.remove();
-                        continue;
-                    }
-                    if (viewer.display.isValid()) {
-                        if (!viewer.display.teleport(player.getEyeLocation())) {
-                            viewer.display.remove();
-                            continue;
-                        }
-                        viewer.display.setItemStack(frames.get(effect.age - 1));
-                    }
-                }
+                    if (effect.age > 13 || player == null || !player.isOnline()
+                            || !player.getWorld().equals(effect.world) || !viewer.display.isValid()) return false;
+                    if (!viewer.display.teleport(player.getEyeLocation())) return false;
+                    viewer.display.setItemStack(frames.get(effect.age - 1));
+                    return true;
+                }, viewer -> viewer.display.remove(), (viewer, ex) -> plugin.getLogger().warning(
+                        "Black Flash viewer failed for " + viewer.player + ": " + ex));
                 Location center = effect.target.getLocation().add(0, 1.1, 0);
                 if (effect.age == 3) {
                     effect.world.playSound(effect.soundCenter, "block.amethyst_block.resonate", 1.5f, 1.4f);
