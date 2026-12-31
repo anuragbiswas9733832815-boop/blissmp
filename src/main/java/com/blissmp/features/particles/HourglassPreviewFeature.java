@@ -82,10 +82,13 @@ public final class HourglassPreviewFeature implements Feature, Listener, Command
                     return;
                 }
                 tick++;
-                if (tick % 5 == 1) outline(center, w, h);
-                if (tick <= 70 && tick % 2 == 1) swirl(center, w, h, tick);
-                sparkles(center, w, h);
-                if (tick >= 80) { sessions.remove(id); cancel(); }
+                boolean rendered = PreviewRenderGuard.render(() -> {
+                    if (tick % 5 == 1) outline(center, w, h);
+                    if (tick <= 70 && tick % 2 == 1) swirl(center, w, h, tick);
+                    sparkles(center, w, h);
+                }, ex -> plugin.getLogger().log(java.util.logging.Level.WARNING,
+                        "Hourglass preview stopped after a rendering failure for " + id, ex));
+                if (!rendered || tick >= 80) { sessions.remove(id); cancel(); }
             }
         }.runTaskTimer(plugin, 0L, 2L);
         sessions.put(id, task);
@@ -112,8 +115,11 @@ public final class HourglassPreviewFeature implements Feature, Listener, Command
                     cancel();
                     return;
                 }
-                EndRodCircleVisual.draw(center, tick++);
-                if (tick >= EndRodCircleGeometry.DURATION) { sessions.remove(id); cancel(); }
+                boolean rendered = PreviewRenderGuard.render(
+                        () -> EndRodCircleVisual.draw(center, tick++),
+                        ex -> plugin.getLogger().log(java.util.logging.Level.WARNING,
+                                "End rod circle preview stopped after a rendering failure for " + id, ex));
+                if (!rendered || tick >= EndRodCircleGeometry.DURATION) { sessions.remove(id); cancel(); }
             }
         }.runTaskTimer(plugin, 0L, 1L);
         sessions.put(id, task);

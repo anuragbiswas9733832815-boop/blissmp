@@ -89,8 +89,9 @@ features remain active unless explicitly changed below.
   globally; outline points use one particle instead of the source's 30. It stops
   on logout, chunk unload or plugin disable. Operator `/testendrodcircle [player]`
   previews the separate 300-tick fixed-location end-rod circle, with the same
-  shared session limits and cleanup. It sends particles to viewers within 120
-  blocks; unlike the source, previews stop when their operator logs out or the
+  shared session limits and cleanup. A rendering exception stops the affected
+  preview, logs the failure and releases its session slot rather than leaving a
+  stale session. It sends particles to viewers within 120 blocks; unlike the source, previews stop when their operator logs out or the
   center chunk unloads. Live visual and particle-load testing remains outstanding.
 - `Gems/geminfo.sk`: the tutorial now uses its own inventory holders, cancels
   clicks and drags without affecting other inventories with the same title, and
