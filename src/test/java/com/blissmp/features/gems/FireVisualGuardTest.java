@@ -5,12 +5,20 @@ import java.util.ArrayList;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
-class FireCrispVisualGuardTest {
+class FireVisualGuardTest {
+    @Test void failedCampfireParticlesDoNotPreventFollowingBuffStep() {
+        var effects = new ArrayList<String>();
+        var guard = new FireVisualGuard(ex -> effects.add("reported"));
+        guard.run(() -> { throw new IllegalStateException("particle"); });
+        effects.add("buff");
+        guard.run(() -> effects.add("particle"));
+        assertEquals(List.of("reported", "buff"), effects);
+    }
     @Test void failingPulseDisablesOnlyThatCastAndDoesNotPreventLifecycleSteps() {
         var errors = new ArrayList<RuntimeException>();
         var steps = new ArrayList<String>();
-        var cast = new FireCrispVisualGuard(errors::add);
-        var other = new FireCrispVisualGuard(ex -> fail("unexpected"));
+        var cast = new FireVisualGuard(errors::add);
+        var other = new FireVisualGuard(ex -> fail("unexpected"));
         cast.run(() -> { throw new IllegalStateException("particle"); });
         steps.add("conversion");
         cast.run(() -> fail("failed cast should not render again"));

@@ -673,7 +673,7 @@ public class FireGemFeature implements Feature {
     }
 
     /** cosyTimer — heal eligible players around the campfire every 20 ticks. */
-    static void cosyTimer(Player owner, double radius) {
+    static void cosyTimer(Player owner, double radius, FireVisualGuard visuals) {
         UUID uuid = owner.getUniqueId();
         ArmorStand stand = CAMP_STAND.get(uuid);
         Location camp = CAMP_LOC.get(uuid);
@@ -691,11 +691,13 @@ public class FireGemFeature implements Feature {
                     || Bliss.isTrusted(owner, nearby);
             if (!eligible) continue;
             if (!nearby.isValid()) continue;
-            Location above = nearby.getLocation().add(0, 1, 0);
-            above.getWorld().spawnParticle(Particle.DUST, above, 2,
-                    0.3, 0.4, 0.3, 0, new Particle.DustOptions(FIRE_ORANGE, 1f));
-            above.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, above, 2,
-                    0.3, 0.4, 0.3, 0);
+            visuals.run(() -> {
+                Location above = nearby.getLocation().add(0, 1, 0);
+                above.getWorld().spawnParticle(Particle.DUST, above, 2,
+                        0.3, 0.4, 0.3, 0, new Particle.DustOptions(FIRE_ORANGE, 1f), true);
+                above.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, above, 2,
+                        0.3, 0.4, 0.3, 0, null, true);
+            });
             nearby.addPotionEffect(new org.bukkit.potion.PotionEffect(
                     org.bukkit.potion.PotionEffectType.REGENERATION, 60, 2));
             nearby.addPotionEffect(new org.bukkit.potion.PotionEffect(
@@ -711,10 +713,10 @@ public class FireGemFeature implements Feature {
                 Vector offset = spherical(4, angle);
                 Location point = l.clone().add(offset);
                 viewer.spawnParticle(Particle.DUST, point, 1,
-                        0.02, 0.03, 0.02, 0, new Particle.DustOptions(Color.fromRGB(255, 132, 28), 1.68f));
+                        0.02, 0.03, 0.02, 0, new Particle.DustOptions(Color.fromRGB(255, 132, 28), 1.68f), true);
                 Location happy = point.clone().add(0, 0.08, 0);
                 viewer.spawnParticle(Particle.HAPPY_VILLAGER, happy, 1,
-                        0.035, 0.035, 0.035, 0);
+                        0.035, 0.035, 0.035, 0, null, true);
             }
         }
     }
@@ -729,7 +731,7 @@ public class FireGemFeature implements Feature {
                 Vector v = spherical(r, angle);
                 Location point = l.clone().add(v);
                 viewer.spawnParticle(Particle.DUST, point, 1,
-                        0, 0, 0, 0, new Particle.DustOptions(Color.fromRGB(255, 184, 64), 0.78f));
+                        0, 0, 0, 0, new Particle.DustOptions(Color.fromRGB(255, 184, 64), 0.78f), true);
             }
         }
     }
@@ -1311,7 +1313,7 @@ public class FireGemFeature implements Feature {
                 }
 
                 Location loc2 = loc.clone().add(0, 0.2, 0);
-                FireCrispVisualGuard visuals = new FireCrispVisualGuard(ex -> plugin.getLogger().warning(
+                FireVisualGuard visuals = new FireVisualGuard(ex -> plugin.getLogger().warning(
                         "Fire Crisp particles stopped for " + uuid + ": " + ex.getMessage()));
                 // 14 conversion frames, 1 tick each
                 var conversionTask = new org.bukkit.scheduler.BukkitRunnable() {
@@ -1416,6 +1418,8 @@ public class FireGemFeature implements Feature {
             UUID uuid = player.getUniqueId();
             double campRadius = 4;
             int growTicks = 40;
+            FireVisualGuard visuals = new FireVisualGuard(ex -> plugin.getLogger().warning(
+                    "Cozy Campfire particles stopped for " + uuid + ": " + ex.getMessage()));
             int taskId = new org.bukkit.scheduler.BukkitRunnable() {
                 int t = 0;
 
@@ -1432,7 +1436,7 @@ public class FireGemFeature implements Feature {
                         CAMP_TASKS.remove(uuid);
                         return;
                     }
-                    campfireOrbit(pl, t);
+                    visuals.run(() -> campfireOrbit(pl, t));
                     double pulseRadius;
                     if (t < growTicks) {
                         double frame = t + 1;
@@ -1441,9 +1445,9 @@ public class FireGemFeature implements Feature {
                         int pulseTick = (t - growTicks) % 40;
                         double frame = pulseTick + 1;
                         pulseRadius = campRadius * (frame / 40.0);
-                        if (t % 20 == 0) cosyTimer(player, campRadius);
+                        if (t % 20 == 0) cosyTimer(player, campRadius, visuals);
                     }
-                    campfireCircleExpansion(pl, pulseRadius);
+                    visuals.run(() -> campfireCircleExpansion(pl, pulseRadius));
                     t++;
                     if (t >= 9000) {
                         cancel();

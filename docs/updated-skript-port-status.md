@@ -34,7 +34,11 @@ features remain active unless explicitly changed below.
   restoration is attempted once. This is not crash-safe or protection-aware:
   unloaded or changed blocks, unobserved failures and failed cleanup can still
   leave changes behind. Backups and live Paper/plugin testing remain necessary
-  before using Crisp.
+  before using Crisp. Cozy Campfire orbit, expansion and healing particles now
+  request forced visibility as in the updated source. A particle error disables
+  that campfire's subsequent visuals without stopping its buff timer; potion,
+  block and scheduler failures remain separate risks. Live multiplayer and
+  protection-plugin testing is still required.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
   Directional double-tap now uses the updated 33-second cooldown; right-click
   retains its 31-second cooldown. Both use the same cooldown key, so switching
