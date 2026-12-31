@@ -20,6 +20,12 @@ features remain active unless explicitly changed below.
   are session-scoped. NemAstra bindings remain unfinished; shared interactions,
   interruption and visual behavior need live testing.
 - `Gems/fire.sk`: updated Crisp expansion pulse and rotating ring visuals/timing.
+  These particles request forced visibility and skip unloaded sample chunks. A
+  rendering failure disables that cast's later visuals rather than interrupting
+  the existing conversion/restoration timer. This does not make terrain changes
+  or restoration crash-safe or protection-aware; block operations, shutdown and
+  other failures can still leave changes behind. Backups and live Paper/plugin
+  testing remain necessary before using Crisp.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
   Directional double-tap now uses the updated 33-second cooldown; right-click
   retains its 31-second cooldown. Both use the same cooldown key, so switching

@@ -748,9 +748,10 @@ public class FireGemFeature implements Feature {
         Particle.DustOptions orange = new Particle.DustOptions(Color.fromRGB(255, 166, 98), 0.8f);
         for (int i = 1; i <= count; i++) {
             Location point = center.clone().add(spherical(radius, i * 360.0 / count));
-            world.spawnParticle(Particle.DUST, point.clone().add(0, 0.4, 0), 1, 0, 0, 0, 0, orange);
+            if (!world.isChunkLoaded(point.getBlockX() >> 4, point.getBlockZ() >> 4)) continue;
+            world.spawnParticle(Particle.DUST, point.clone().add(0, 0.4, 0), 1, 0, 0, 0, 0, orange, true);
             if (ThreadLocalRandom.current().nextInt(100) < 30) {
-                world.spawnParticle(Particle.LAVA, point.clone().add(0, 0.6, 0), 1, 0.3, 0.3, 0.3, 0);
+                world.spawnParticle(Particle.LAVA, point.clone().add(0, 0.6, 0), 1, 0.3, 0.3, 0.3, 0, null, true);
             }
         }
     }
@@ -764,12 +765,13 @@ public class FireGemFeature implements Feature {
         Particle.DustOptions ash = new Particle.DustOptions(Color.fromRGB(74, 74, 74), 1.8f);
         for (int i = 1; i <= count; i++) {
             Location point = center.clone().add(spherical(radius, spin + i * 360.0 / count));
+            if (!world.isChunkLoaded(point.getBlockX() >> 4, point.getBlockZ() >> 4)) continue;
             Location top = point.clone().add(0, 0.35, 0);
-            world.spawnParticle(Particle.DUST, point, 1, 0.04, 0.02, 0.04, 0, dark);
-            world.spawnParticle(Particle.DUST, point, 1, 0.06, 0.04, 0.06, 0, ash);
-            world.spawnParticle(Particle.FLAME, top, 1, 0.1, 0.12, 0.1, 0.004);
+            world.spawnParticle(Particle.DUST, point, 1, 0.04, 0.02, 0.04, 0, dark, true);
+            world.spawnParticle(Particle.DUST, point, 1, 0.06, 0.04, 0.06, 0, ash, true);
+            world.spawnParticle(Particle.FLAME, top, 1, 0.1, 0.12, 0.1, 0.004, null, true);
             if (ThreadLocalRandom.current().nextInt(100) < 35) {
-                world.spawnParticle(Particle.SMALL_FLAME, top, 1, 0.12, 0.08, 0.12, 0);
+                world.spawnParticle(Particle.SMALL_FLAME, top, 1, 0.12, 0.08, 0.12, 0, null, true);
             }
         }
     }
@@ -1260,6 +1262,8 @@ public class FireGemFeature implements Feature {
             }
 
             Location loc2 = loc.clone().add(0, 0.2, 0);
+            FireCrispVisualGuard visuals = new FireCrispVisualGuard(ex -> plugin.getLogger().warning(
+                    "Fire Crisp particles stopped for " + uuid + ": " + ex.getMessage()));
             // 14 conversion frames, 1 tick each
             new org.bukkit.scheduler.BukkitRunnable() {
                 int step = 0;
@@ -1294,7 +1298,7 @@ public class FireGemFeature implements Feature {
                         }
                     }
                     double curR = (circleRadius * (double) step) / frames;
-                    crispPulse(curR, loc2);
+                    visuals.run(() -> crispPulse(curR, loc2));
                     if (step >= frames) {
                         cancel();
                         // 225 rotating ring pulses, one every 2 ticks.
@@ -1303,7 +1307,8 @@ public class FireGemFeature implements Feature {
 
                             @Override
                             public void run() {
-                                crispRing(circleRadius, loc2, (ring * 3.0) % 360);
+                                double spin = (ring * 3.0) % 360;
+                                visuals.run(() -> crispRing(circleRadius, loc2, spin));
                                 ring++;
                                 if (ring >= 225) {
                                     cancel();
