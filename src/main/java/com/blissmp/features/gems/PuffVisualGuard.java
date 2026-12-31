@@ -2,12 +2,12 @@ package com.blissmp.features.gems;
 
 import java.util.function.Consumer;
 
-/** Stops cosmetic rendering for one dash after its first failure. */
-final class PuffDashVisualGuard {
+/** Stops cosmetic rendering for one cast after its first failure. */
+final class PuffVisualGuard {
     private final Consumer<RuntimeException> report;
     private boolean failed;
 
-    PuffDashVisualGuard(Consumer<RuntimeException> report) { this.report = report; }
+    PuffVisualGuard(Consumer<RuntimeException> report) { this.report = report; }
 
     void run(Runnable visual) {
         if (failed) return;

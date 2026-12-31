@@ -577,7 +577,7 @@ public final class PuffFeature implements Feature {
     }
 
     /** {@code PuffCirclelast(s, p)} — seven rings,0.3s apart. */
-    private static void puffCircleLast(double s, Location p) {
+    private static void puffCircleLast(double s, Location p, PuffVisualGuard visuals) {
         final int[] round = {0};
         final BukkitTask[] task = new BukkitTask[1];
         task[0] = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(),
@@ -587,7 +587,8 @@ public final class PuffFeature implements Feature {
                         return;
                     }
                     round[0]++;
-                    puffCircle(s, p);
+                    if (visuals == null) puffCircle(s, p);
+                    else visuals.run(() -> puffCircle(s, p));
                 }, 0L, 6L); //0.3 seconds
     }
 
@@ -1042,6 +1043,9 @@ public final class PuffFeature implements Feature {
                     + "&7(radius " + num + ")");
             Location loc = player.getLocation();
             double[] s = {0.5};
+            PuffVisualGuard visuals = gem ? new PuffVisualGuard(ex ->
+                    BlissMP.getInstance().getLogger().warning("Puff group Bash visuals stopped for "
+                            + player.getUniqueId() + ": " + ex.getMessage())) : null;
             int rounds = (int) (num + num);
             final int[] round = {0};
             final BukkitTask[] task = new BukkitTask[1];
@@ -1056,7 +1060,8 @@ public final class PuffFeature implements Feature {
                         if (round[0] >= rounds) {
                             task[0].cancel();
                             if (gem) gemGroupBashTasks.remove(task[0]);
-                            puffCircleLast(s[0], loc);
+                            if (gem) visuals.run(() -> puffCircleLast(s[0], loc, visuals));
+                            else puffCircleLast(s[0], loc, null);
                             for (Entity loop : player.getNearbyEntities(
                                     num, num, num)) {
                                 if (loop.equals(player)) {
@@ -1096,7 +1101,8 @@ public final class PuffFeature implements Feature {
                             return;
                         }
                         round[0]++;
-                        puffCircle(s[0], loc);
+                        if (gem) visuals.run(() -> puffCircle(s[0], loc));
+                        else puffCircle(s[0], loc);
                         s[0] += 0.5;
                     }, 0L, 1L);
             if (gem) gemGroupBashTasks.add(task[0]);
