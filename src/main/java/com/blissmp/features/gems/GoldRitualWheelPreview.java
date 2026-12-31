@@ -230,13 +230,10 @@ final class GoldRitualWheelPreview implements Listener {
                         } else {
                             try { GoldRitualTrim.apply(player); }
                             catch (RuntimeException ex) { plugin.getLogger().warning("Gold ritual armor trim failed: " + ex.getMessage()); }
-                            int failedDrops = 0;
-                            for (int shard = 1; shard <= 4; shard++) {
-                                try { player.getWorld().dropItemNaturally(player.getLocation(), GoldRitualItems.shard(result.plan().gemType(), shard)); }
-                                catch (RuntimeException ex) { failedDrops++; plugin.getLogger().warning("Gold ritual shard drop failed: " + ex.getMessage()); }
-                            }
+                            GoldRitualDeliveryReport report = GoldShardDelivery.drop(plugin, player.getLocation(), result.plan().gemType(), 4, true);
                             Text.send(player, "&6Gold creation complete! Your " + result.plan().gemType() + " gem was absorbed.");
-                            if (failedDrops > 0) Text.send(player, "&c" + failedDrops + " ritual shard drop(s) failed; contact an administrator.");
+                            if (!report.complete()) Text.send(player, "&cCould not confirm ritual shard stages " + report.unconfirmed()
+                                    + ". Check nearby drops and contact an administrator before replacing them.");
                             player.getWorld().spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, player.getLocation().add(0, 1, 0), 60, .4, .4, .4, .3);
                             player.getWorld().playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1.5f, 1f);
                         }

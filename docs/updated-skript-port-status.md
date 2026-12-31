@@ -474,7 +474,12 @@ features remain active unless explicitly changed below.
   gem is shown rising and breaking into four temporary shard displays. On a
   successful completion, four corresponding shard items are dropped near the
   player; unlike the source, these are not emitted during an interruptible
-  animation. The extracted gem must still match when the ritual completes.
+  animation. Ritual and harvest shard drops report stage IDs whose spawned
+  entity is cancelled, invalid, altered or otherwise unconfirmed; they are not
+  automatically retried because an uncertain drop might still exist. Check
+  inventory and nearby drops before replacing anything. An individual harvest
+  animation exception is isolated from other sessions; interrupted or failed
+  animations may not produce shards. The extracted gem must still match when the ritual completes.
   Servers with the
   required pack can enable the large temporary `astral:fx/dome_gold` effect via
   `gold-gem.ritual.resource-pack-dome` (default false; existing configs may need

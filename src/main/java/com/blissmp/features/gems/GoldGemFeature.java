@@ -1923,7 +1923,9 @@ public final class GoldGemFeature implements Feature {
             }
             String fragment = normalizeHarvestedFragment(Bliss.getGem(vgem));
             goldGemHarvest(attacker, victim, vgem, settings, outcome, awakened);
-            harvestVisuals.start(attacker, victim, fragment, vgem);
+            if (!harvestVisuals.start(attacker, victim, fragment, vgem)) {
+                send(attacker, "&eThe harvest animation could not start; its shard drops were not created.");
+            }
         }
 
         /** Harvest kill — death message (only when victim actually died from harvest). */

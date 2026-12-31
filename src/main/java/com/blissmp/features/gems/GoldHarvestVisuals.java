@@ -78,15 +78,23 @@ final class GoldHarvestVisuals {
         if (GoldShardModels.model(gem, 1) < 0 || sessions.size() >= MAX_SESSIONS || !attacker.getWorld().equals(victim.getWorld())) return false;
         for (Session existing : sessions) if (existing.victim.equals(victim.getUniqueId())) return false;
         Session session = new Session(attacker, victim, gem, color(gem));
-        Object template = Vars.getTemp("-gem::" + gem + "::2::5");
-        ItemStack visual = template instanceof ItemStack item && !item.getType().isAir() ? item.clone()
-                : harvested != null && !harvested.getType().isAir() ? harvested.clone() : GoldShardItems.create(gem, 4);
-        visual.setAmount(1);
-        session.displays.add(display(session.base, visual, session.color));
-        session.rings.add(new Ring(session.base.clone().add(0, -.6, 0), 0, 1.5));
-        session.base.getWorld().playSound(session.base, "ritualvfx:start", 3f, 2f);
-        sessions.add(session);
-        return true;
+        try {
+            Object template = Vars.getTemp("-gem::" + gem + "::2::5");
+            ItemStack visual = template instanceof ItemStack item && !item.getType().isAir() ? item.clone()
+                    : harvested != null && !harvested.getType().isAir() ? harvested.clone() : GoldShardItems.create(gem, 4);
+            visual.setAmount(1);
+            session.displays.add(display(session.base, visual, session.color));
+            session.rings.add(new Ring(session.base.clone().add(0, -.6, 0), 0, 1.5));
+            session.base.getWorld().playSound(session.base, "ritualvfx:start", 3f, 2f);
+            sessions.add(session);
+            return true;
+        } catch (RuntimeException ex) {
+            try { clear(session); } catch (RuntimeException cleanup) {
+                plugin.getLogger().warning("Gold harvest visual cleanup failed: " + cleanup.getMessage());
+            }
+            plugin.getLogger().warning("Gold harvest visual could not start: " + ex.getMessage());
+            return false;
+        }
     }
 
     private static ItemDisplay display(Location location, ItemStack item, Color color) {
@@ -106,19 +114,34 @@ final class GoldHarvestVisuals {
         for (Iterator<Session> iterator = sessions.iterator(); iterator.hasNext();) {
             Session s = iterator.next();
             Player victim = Bukkit.getPlayer(s.victim), attacker = Bukkit.getPlayer(s.attacker);
-            if (victim == null || !victim.isOnline() || attacker == null || !attacker.isOnline()
-                    || !attacker.getWorld().equals(s.base.getWorld()) || !victim.getWorld().equals(s.base.getWorld())
-                    || s.displays.stream().anyMatch(display -> !display.isValid())) {
-                clear(s);
-                iterator.remove();
-                continue;
-            }
-            frame(s, attacker);
-            if (++s.tick >= GoldHarvestTiming.DURATION) {
-                clear(s);
-                Location end = attacker.getLocation().add(0, 1, 0);
-                for (int i = 1; i <= 3; i++) end.getWorld().dropItemNaturally(end, GoldShardItems.create(s.gem, i));
-                iterator.remove();
+            boolean removed = false;
+            try {
+                if (victim == null || !victim.isOnline() || attacker == null || !attacker.isOnline()
+                        || !attacker.getWorld().equals(s.base.getWorld()) || !victim.getWorld().equals(s.base.getWorld())
+                        || s.displays.stream().anyMatch(display -> !display.isValid())) {
+                    iterator.remove(); removed = true;
+                    clear(s);
+                    continue;
+                }
+                frame(s, attacker);
+                if (++s.tick >= GoldHarvestTiming.DURATION) {
+                    // Remove the session before attempting drops; failures must not duplicate shards on retry.
+                    iterator.remove(); removed = true;
+                    clear(s);
+                    Location end = attacker.getLocation().add(0, 1, 0);
+                    GoldRitualDeliveryReport report = GoldShardDelivery.drop(plugin, end, s.gem, 3, false);
+                    if (!report.complete()) Text.send(attacker, "&cCould not confirm harvest shard stages "
+                            + report.unconfirmed() + ". Check nearby drops and contact an administrator before replacing them.");
+                }
+            } catch (RuntimeException ex) {
+                // An individual failed effect must not kill the shared scheduler or repeat rewards.
+                if (!removed) iterator.remove();
+                try { clear(s); } catch (RuntimeException cleanup) {
+                    plugin.getLogger().warning("Gold harvest visual cleanup failed: " + cleanup.getMessage());
+                }
+                plugin.getLogger().warning("Gold harvest visual stopped: " + ex.getMessage());
+                if (attacker != null && attacker.isOnline())
+                    Text.send(attacker, "&cThe Gold harvest animation stopped; its remaining shard drops were not confirmed.");
             }
         }
     }
