@@ -739,8 +739,16 @@ without resolving server-specific settings and prior branding changes.
   displays, shrine-tagged displays, then a fallback ring. `/awr status` reports
   the resolved coordinates and source; unloaded displays are not force-loaded.
   Its input remains in the same inventory slot until one final replacement, so
-  interruption aborts without escrow or item recovery. The drop trigger cancels
-  the physical drop and starts only after the item returns to its slot. A temporary
+  interruption aborts without escrow or item recovery. The final replacement now
+  claims the player's UUID before writing and verifies the exact resulting slot;
+  an ambiguous result stops automatic retries and requires operator review.
+  `/awr review [uuid]` lists claims and their recorded slot; after checking the
+  player's inventory, saved data and nearby drops, `/awr clear <uuid> confirm`
+  clears a claim without granting or restoring anything. An uncertain write is
+  also quarantined in memory if persistence fails. Claims use asynchronous
+  variable persistence and are **not crash-atomic** with player inventory saves;
+  crashes may still lose or duplicate items, and live Paper/plugin testing is
+  required. The drop trigger cancels the physical drop and starts only after the item returns to its slot. A temporary
   display follows the source's arrival, hover, transformation and return timings.
   The Awakening ritual also shows up to eight temporary orbiting gem displays
   from loaded shrine item displays during ticks 130–311, with colored dust

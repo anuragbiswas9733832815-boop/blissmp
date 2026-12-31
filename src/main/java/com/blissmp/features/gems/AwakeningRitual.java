@@ -43,8 +43,10 @@ import java.util.UUID;
 /** Simplified Awakening ritual. The input stays in its slot until the final replacement. */
 final class AwakeningRitual implements Listener {
     private static final int DURATION = 646;
+    private static final String CLAIM = "AwakeningCommitClaim::";
     private static final NamespacedKey AWAKENED = new NamespacedKey("bliss", "awakened_gold_gem");
     private final BlissMP plugin;
+    private final java.util.Set<UUID> uncertain = new java.util.HashSet<>();
     private BukkitTask task;
     private UUID owner;
     private ItemStack input;
@@ -70,8 +72,14 @@ final class AwakeningRitual implements Listener {
             }
             @Override public List<String> tabComplete(CommandSender sender, String label, String[] args) {
                 if (!sender.isOp()) return List.of();
-                if (args.length == 1) return CommandManager.filter(List.of("center", "shrine", "status", "test", "stop", "reset"), args[0]);
+                if (args.length == 1) return CommandManager.filter(List.of("center", "shrine", "status", "test", "stop", "reset", "review", "clear"), args[0]);
                 if (args.length == 2 && args[0].equalsIgnoreCase("shrine")) return CommandManager.filter(AwakeningRitualMotion.GEMS, args[1]);
+                if (args.length == 2 && (args[0].equalsIgnoreCase("review") || args[0].equalsIgnoreCase("clear"))) {
+                    java.util.Set<String> ids = new java.util.TreeSet<>(Vars.childKeys(CLAIM + "*"));
+                    for (UUID id : uncertain) ids.add(id.toString());
+                    return CommandManager.filter(new ArrayList<>(ids), args[1]);
+                }
+                if (args.length == 3 && args[0].equalsIgnoreCase("clear")) return CommandManager.filter(List.of("confirm"), args[2]);
                 return List.of();
             }
         }, "awakeningritual", "awr");
@@ -80,11 +88,45 @@ final class AwakeningRitual implements Listener {
     void disable() { stop(false); HandlerList.unregisterAll(this); }
 
     private void command(Player p, String[] args) {
-        if (args.length == 0 || args.length > 2) { help(p); return; }
+        if (args.length == 0 || args.length > 3) { help(p); return; }
         String action = args[0].toLowerCase(Locale.ROOT);
-        String arg = args.length == 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+        if (args.length == 3 && !action.equals("clear")) { help(p); return; }
+        String arg = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "";
         World w = AwakeningShrines.world();
         switch (action) {
+            case "review" -> {
+                if (args.length == 1) {
+                    java.util.Set<String> ids = new java.util.TreeSet<>(Vars.childKeys(CLAIM + "*"));
+                    for (UUID id : uncertain) ids.add(id.toString());
+                    Text.send(p, "&6Unresolved Awakening commits: &f" + ids.size());
+                    ids.stream().limit(40).forEach(id -> Text.send(p, "&7- &f" + id));
+                    if (ids.size() > 40) Text.send(p, "&7Only the first 40 are shown.");
+                    Text.send(p, "&7Use /awr review <uuid> for details.");
+                    return;
+                }
+                UUID id = parseUuid(arg);
+                if (id == null || !hasClaim(id)) { Text.send(p, "&cNo unresolved claim for that UUID."); return; }
+                String value = Vars.getString(CLAIM + id);
+                Text.send(p, "&eUnresolved Awakening commit for &f" + id);
+                Text.send(p, "&7Claim: &f" + (value == null ? "memory-only; slot unknown" : value));
+                Text.send(p, "&cInspect the player's inventory, saved data and nearby drops before /awr clear <uuid> confirm. Clearing does not restore or grant an item.");
+            }
+            case "clear" -> {
+                UUID id = parseUuid(arg);
+                if (args.length != 3 || !args[2].equalsIgnoreCase("confirm") || id == null) {
+                    Text.send(p, "&cUsage: /awr clear <uuid> confirm"); return;
+                }
+                if (!hasClaim(id)) { Text.send(p, "&cNo unresolved claim for that UUID."); return; }
+                try {
+                    Vars.delete(CLAIM + id);
+                    if (Vars.isSet(CLAIM + id)) { Text.send(p, "&cClaim could not be cleared; inspect the log and retry."); return; }
+                    uncertain.remove(id);
+                    Text.send(p, "&eClaim cleared. No items were restored or granted; the player may attempt the ritual again.");
+                } catch (RuntimeException ex) {
+                    Text.send(p, "&cClaim could not be cleared. Check the log.");
+                    plugin.getLogger().warning("Failed to clear Awakening claim for " + id + ": " + ex);
+                }
+            }
             case "center" -> {
                 if (!arg.isEmpty() || w == null || !p.getWorld().equals(w)) { Text.send(p, "&cStand in the Awakening world to set the ritual center."); return; }
                 Vars.set("bcfg::awakening::ritualCenter", p.getLocation().clone());
@@ -124,7 +166,13 @@ final class AwakeningRitual implements Listener {
         }
     }
 
-    private static void help(Player p) { Text.send(p, "&6/awr center | shrine <gem> | status | test | stop | reset"); }
+    private static void help(Player p) {
+        Text.send(p, "&6/awr center | shrine <gem> | status | test | stop | reset | review [uuid] | clear <uuid> confirm");
+    }
+    private static UUID parseUuid(String text) {
+        try { return UUID.fromString(text); } catch (IllegalArgumentException ex) { return null; }
+    }
+    private boolean hasClaim(UUID id) { return uncertain.contains(id) || Vars.isSet(CLAIM + id); }
     private static String pointText(Location at) {
         return String.format(Locale.ROOT, "%.1f, %.1f, %.1f", at.getX(), at.getY(), at.getZ());
     }
@@ -203,6 +251,9 @@ final class AwakeningRitual implements Listener {
 
     private void start(Player p, int itemSlot, ItemStack expected, Location from) {
         if (owner != null) { Text.send(p, "&cAn Awakening ritual is already active."); return; }
+        if (hasClaim(p.getUniqueId())) {
+            Text.send(p, "&cAn earlier Awakening result needs operator review before another attempt."); return;
+        }
         World w = AwakeningShrines.world();
         if (w == null || !w.equals(p.getWorld())) { Text.send(p, "&cYou must be in the Awakening world."); return; }
         Location c = center(w);
@@ -233,10 +284,18 @@ final class AwakeningRitual implements Listener {
         } catch (RuntimeException ex) {
             plugin.getLogger().warning("Awakening ritual display unavailable: " + ex.getMessage());
         }
-        ritualSound("block.beacon.activate", 2f, .7f);
-        ritualSound("froggers:ritual.riser_start", 1.6f, 1f);
-        ritualSound("block.amethyst_block.resonate", 2f, .6f);
-        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 2L);
+        try {
+            ritualSound("block.beacon.activate", 2f, .7f);
+            ritualSound("froggers:ritual.riser_start", 1.6f, 1f);
+            ritualSound("block.amethyst_block.resonate", 2f, .6f);
+        } catch (RuntimeException ex) { plugin.getLogger().warning("Awakening opening sound failed: " + ex); }
+        try { task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 2L); }
+        catch (RuntimeException ex) {
+            stop(false);
+            plugin.getLogger().warning("Awakening ritual could not start: " + ex);
+            Text.send(p, "&cThe ritual could not start; no item was consumed.");
+            return;
+        }
         Text.send(p, "&6Awakening started. Keep the gem in its slot and stay within 45 blocks.");
     }
 
@@ -261,17 +320,49 @@ final class AwakeningRitual implements Listener {
                 // Visual failures must never strand the input or prevent the final slot replacement.
                 visualFailed = true;
                 plugin.getLogger().warning("Awakening ritual visuals stopped: " + ex.getMessage());
-                if (ritualDisplay != null) { ritualDisplay.remove(); ritualDisplay = null; }
+                clearRitualDisplay();
                 clearOrbitDisplays();
             }
         }
         if (elapsed < DURATION) return;
-        // One slot mutation is the commit point: interruption before it leaves the input intact.
-        ItemStack reward = awaken(input);
-        p.getInventory().setItem(slot, reward);
-        Text.send(p, "&6Your Gold Gem has awakened!");
-        p.playSound(p.getLocation(), "entity.player.levelup", 1f, 1f);
-        stop(false);
+        ItemStack reward;
+        try { reward = awaken(input); }
+        catch (RuntimeException ex) {
+            plugin.getLogger().warning("Could not prepare Awakening reward for " + p.getUniqueId() + ": " + ex);
+            stop(false);
+            Text.send(p, "&cThe Awakening reward could not be prepared; no item was consumed.");
+            return;
+        }
+        UUID id = p.getUniqueId();
+        int destination = slot;
+        String key = CLAIM + id;
+        String token = "slot=" + destination + ",attempt=" + UUID.randomUUID();
+        AwakeningCommit.Result result = AwakeningCommit.apply(new AwakeningCommit.Access<ItemStack>() {
+            @Override public boolean claimed() { return hasClaim(id); }
+            @Override public String claim() { return Vars.getString(key); }
+            @Override public void claim(String value) { Vars.set(key, value); }
+            @Override public void clearClaim() { Vars.delete(key); }
+            @Override public ItemStack read() { return p.getInventory().getItem(destination); }
+            @Override public void write(ItemStack item) { p.getInventory().setItem(destination, item.clone()); }
+        }, input, reward, token);
+        if (result == AwakeningCommit.Result.REVIEW) uncertain.add(id);
+        stop(false); // Never retry an attempted write automatically.
+        switch (result) {
+            case SUCCESS -> {
+                Text.send(p, "&6Your Gold Gem has awakened!");
+                p.playSound(p.getLocation(), "entity.player.levelup", 1f, 1f);
+            }
+            case CHANGED -> Text.send(p, "&eThe input changed; no Awakening replacement was attempted.");
+            case BLOCKED -> Text.send(p, "&cAn earlier Awakening result needs operator review.");
+            case PREPARE_FAILED -> {
+                plugin.getLogger().warning("Awakening commit preparation failed for " + id + "; no inventory write was attempted.");
+                Text.send(p, "&cThe Awakening commit could not be prepared; no inventory write was attempted. Ask an operator to review any claim.");
+            }
+            case REVIEW -> {
+                plugin.getLogger().warning("Unconfirmed Awakening commit for " + id + " (" + token + "); inspect before clearing the claim.");
+                Text.send(p, "&cThe Awakening result is uncertain. Do not retry; ask an operator to inspect your inventory and /awr review " + id + ".");
+            }
+        }
     }
 
     private void drawOrbitAndMilestones(World world) {
@@ -438,7 +529,10 @@ final class AwakeningRitual implements Listener {
 
     private void clearOrbitDisplays() {
         for (int i = 0; i < orbitDisplays.length; i++) {
-            if (orbitDisplays[i] != null) { orbitDisplays[i].remove(); orbitDisplays[i] = null; }
+            if (orbitDisplays[i] != null) {
+                ItemDisplay display = orbitDisplays[i]; orbitDisplays[i] = null;
+                try { display.remove(); } catch (RuntimeException ex) { plugin.getLogger().warning("Could not remove Awakening orbit display: " + ex); }
+            }
         }
     }
 
@@ -525,16 +619,14 @@ final class AwakeningRitual implements Listener {
                 position = center.clone().add(target.toVector().subtract(center.toVector()).multiply(progress));
             }
             if (!position.getWorld().isChunkLoaded(position.getBlockX() >> 4, position.getBlockZ() >> 4)) {
-                ritualDisplay.remove();
-                ritualDisplay = null;
+                clearRitualDisplay();
                 return; // Visuals must not force-load chunks.
             }
             ritualDisplay.teleport(position);
             setDisplayScale(ritualDisplay, AwakeningRitualMotion.scale(elapsed));
             if (elapsed == 480) ritualDisplay.setItemStack(awaken(input));
         } catch (RuntimeException ex) {
-            if (ritualDisplay != null) ritualDisplay.remove();
-            ritualDisplay = null;
+            clearRitualDisplay();
             plugin.getLogger().warning("Awakening ritual display stopped: " + ex.getMessage());
         }
     }
@@ -559,9 +651,17 @@ final class AwakeningRitual implements Listener {
         return reward;
     }
 
+    private void clearRitualDisplay() {
+        ItemDisplay display = ritualDisplay;
+        ritualDisplay = null;
+        if (display != null) {
+            try { display.remove(); } catch (RuntimeException ex) { plugin.getLogger().warning("Could not remove Awakening ritual display: " + ex); }
+        }
+    }
+
     private void stop(boolean notify) {
         if (task != null) { task.cancel(); task = null; }
-        if (ritualDisplay != null) { ritualDisplay.remove(); ritualDisplay = null; }
+        clearRitualDisplay();
         clearOrbitDisplays();
         java.util.Arrays.fill(orbitIcons, null);
         displayOrigin = null;
@@ -577,7 +677,7 @@ final class AwakeningRitual implements Listener {
         Player p = event.getPlayer();
         World w = AwakeningShrines.world();
         ItemStack dropped = event.getItemDrop().getItemStack();
-        if (owner != null || w == null || !w.equals(p.getWorld()) || !validInput(dropped)
+        if (owner != null || hasClaim(p.getUniqueId()) || w == null || !w.equals(p.getWorld()) || !validInput(dropped)
                 || p.getLocation().distanceSquared(center(w)) > 45 * 45) return;
         int heldSlot = p.getInventory().getHeldItemSlot();
         ItemStack snapshot = dropped.clone();

@@ -176,7 +176,7 @@ commands:
   awakeningritual:
     description: Configure and start the partial Awakening ritual.
     aliases: [awr]
-    usage: /awakeningritual <center|shrine|status|test|stop|reset> [gem]
+    usage: /awakeningritual <center|shrine|status|test|stop|reset|review|clear> [args]
     permission: op
   gemshrine:
     description: Manage decorative Gold ritual gem shrines.
