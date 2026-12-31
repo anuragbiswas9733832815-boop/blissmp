@@ -724,10 +724,10 @@ final class AwakenedGoldSnap implements Listener {
     private void startWrathAftermath(UUID id, Location origin) {
         BukkitTask previous = wrathAftermath.remove(id);
         if (previous != null) previous.cancel();
-        if (wrathAftermath.size() >= 32) return;
         Location center = origin.clone();
         try { WrathVisual.burst(center); }
         catch (RuntimeException ex) { plugin.getLogger().warning("Wrath burst visual failed: " + ex.getMessage()); }
+        if (wrathAftermath.size() >= 32) return;
         BukkitRunnable visual = new BukkitRunnable() {
             private int tick;
             @Override public void run() {

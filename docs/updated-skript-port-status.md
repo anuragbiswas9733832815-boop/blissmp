@@ -729,8 +729,11 @@ without resolving server-specific settings and prior branding changes.
   spiral before detonation, including gold flecks and white dust. The detonation
   uses the seven-color 110-point randomized burst; individual sampled points
   skip unloaded chunks. Opening sound failures do not prevent the cast. The
-  stationary 40-tick ash-ray aftermath remains reduced-density and simplified. Aftermath visuals are capped at 32, skip
-  unloaded chunks and stop on logout or plugin disable. Interruption by
+  stationary 40-tick aftermath uses the source's ten 13-point ash rays, random
+  jitter, probabilistic secondary flecks and 20 ticks of rising gold sparks.
+  Aftermath begins one tick after detonation rather than immediately. Concurrent
+  aftermath visuals are capped at 32 (the detonation burst still renders); they
+  skip unloaded chunks and stop on logout or plugin disable. Interruption by
   logout/death/world change during windup cancels the burst. Left-click casts a simplified Rayler beam, advancing 1.1
   blocks per tick to at most 36 blocks with four-heart generic damage once per
   target, an end burst and a 90-second cooldown. It stops at sampled solid blocks

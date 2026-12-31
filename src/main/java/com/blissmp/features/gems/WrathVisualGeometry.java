@@ -27,10 +27,10 @@ final class WrathVisualGeometry {
         double angle = Math.toRadians(arm * 90.0 + phase * 28.0 + step * 20.0);
         return new Point(radius * Math.cos(angle), radius * Math.sin(angle));
     }
-    /** ray 1..10, step 1..13, with deterministic jitter for bounded display. */
-    static Point aftermathPoint(int ray, int step) {
-        double radius = 1.2 + step * .62;
-        double angle = Math.toRadians(ray * 36.0 + (ray * 17 % 13 - 6) + ((ray * 7 + step * 11) % 25 - 12));
+    /** ray 1..10, step 1..13; jitterDegrees is sampled from -12..12. */
+    static Point aftermathPoint(int ray, int step, double jitterDegrees, double radialOffset) {
+        double radius = 1.2 + step * .62 + radialOffset;
+        double angle = Math.toRadians(ray * 36.0 + (ray * 17 % 13 - 6) + jitterDegrees);
         return new Point(radius * Math.cos(angle), radius * Math.sin(angle));
     }
 }

@@ -64,15 +64,25 @@ final class WrathVisual {
     }
 
     static void aftermath(Location center, int tick) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
         if (WrathVisualGeometry.aftermathPulse(tick)) {
-            for (int ray = 1; ray <= 10; ray++) for (int step = 1; step <= 13; step += 2) {
-                var p = WrathVisualGeometry.aftermathPoint(ray, step);
-                point(center, p.x(), .1, p.z(), dust(ASH[(ray + step) % ASH.length], 3f));
+            for (int ray = 1; ray <= 10; ray++) for (int step = 1; step <= 13; step++) {
+                double jitter = random.nextDouble(-12, 12);
+                int color = ASH[random.nextInt(ASH.length)];
+                var p = WrathVisualGeometry.aftermathPoint(ray, step, jitter, 0);
+                point(center, p.x(), .1, p.z(), dust(color, (float) random.nextDouble(3, 4)), .12);
+                if (random.nextDouble() < .4) {
+                    var extra = WrathVisualGeometry.aftermathPoint(ray, step, jitter, .3);
+                    point(center, extra.x(), .1, extra.z(), dust(color, (float) random.nextDouble(2.4, 3.4)), .12);
+                }
             }
         }
-        if (tick <= 20 && tick % 2 == 0) {
-            center.getWorld().spawnParticle(Particle.DUST, center.clone().add(0, 1, 0), 3, 1.5, .8, 1.5, 0,
-                    dust(GOLD[tick % GOLD.length], 1f));
+        if (tick >= 1 && tick <= 20) {
+            for (int i = 0; i < 3; i++) {
+                point(center, random.nextDouble(-1.5, 1.5), random.nextDouble(.5, tick * .25 + 1),
+                        random.nextDouble(-1.5, 1.5),
+                        dust(GOLD[random.nextInt(GOLD.length)], (float) random.nextDouble(.8, 1.4)));
+            }
         }
     }
 
