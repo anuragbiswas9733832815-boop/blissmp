@@ -642,15 +642,6 @@ public final class GoldGemFeature implements Feature {
         return null;
     }
 
-    /** {@code BCSecs(x)} — undefined in source; seconds → ticks. */
-    private static Long bcSecs(String configKey) {
-        Object cfg = Vars.get(configKey);
-        if (cfg instanceof Number n) {
-            return (long) (n.doubleValue() * 20);
-        }
-        return null; // source line parse-errors when unset — skip
-    }
-
     private static double cfg(String key) {
         Object cfg = Vars.get(key);
         return cfg instanceof Number n ? n.doubleValue() : Double.NaN;
@@ -1210,23 +1201,15 @@ public final class GoldGemFeature implements Feature {
                 if (isTrue(Vars.getTemp("-speed::dolphingrace"))
                         && player.isSwimming()) {
                     ItemStack boots = player.getInventory().getBoots();
-                    if (boots == null || boots.getType().isAir()) {
-                        Long ticks = bcSecs("bcfg::goldgem"
-                                + "::dur-every02second-1");
-                        if (ticks != null) {
-                            player.addPotionEffect(new PotionEffect(
-                                    PotionEffectType.DOLPHINS_GRACE,
-                                    (int) (long) ticks, 0));
-                        }
-                    } else if (!boots.containsEnchantment(
-                            Enchantment.DEPTH_STRIDER)) {
-                        Long ticks = bcSecs("bcfg::goldgem"
-                                + "::dur-every02second-2");
-                        if (ticks != null) {
-                            player.addPotionEffect(new PotionEffect(
-                                    PotionEffectType.DOLPHINS_GRACE,
-                                    (int) (long) ticks, 0));
-                        }
+                    boolean barefoot = boots == null || boots.getType().isAir();
+                    if (barefoot || !boots.containsEnchantment(Enchantment.DEPTH_STRIDER)) {
+                        String suffix = barefoot ? "1" : "2";
+                        String config = barefoot ? "dolphin-barefoot-seconds" : "dolphin-boots-seconds";
+                        BlissMP plugin = BlissMP.getInstance();
+                        int ticks = GoldFragmentCombatRules.dolphinTicks(
+                                Vars.get("bcfg::goldgem::dur-every02second-" + suffix),
+                                plugin == null ? null : plugin.getConfig().get("gold-gem.ordinary-fragments." + config));
+                        if (ticks > 0) player.addPotionEffect(new PotionEffect(PotionEffectType.DOLPHINS_GRACE, ticks, 0));
                     }
                 }
             }

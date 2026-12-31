@@ -316,6 +316,12 @@ gold-gem:
     life-undead-bonus: null
     flux-conduction-step: null
     flux-conduction-max: null
+    # Optional Dolphin's Grace duration (seconds) for harvested Speed while
+    # swimming, with no boots / boots without Depth Strider. Range 0.05–60;
+    # null disables the respective branch. Legacy bcfg::goldgem::
+    # dur-every02second-1 and -2 override these values.
+    dolphin-barefoot-seconds: null
+    dolphin-boots-seconds: null
   ritual:
     # Optional, large temporary dome using the resource pack model astral:fx/dome_gold.
     # Visible to nearby players; leave false if the resource pack is not installed.

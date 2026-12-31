@@ -21,6 +21,13 @@ final class GoldFragmentCombatRules {
         return number.doubleValue();
     }
 
+    /** Seconds to ticks, with explicit upper bound and no implicit default. */
+    static int dolphinTicks(Object legacySeconds, Object configuredSeconds) {
+        double seconds = setting(legacySeconds, configuredSeconds);
+        if (!Double.isFinite(seconds) || seconds < .05 || seconds > 60) return 0;
+        return (int) (seconds * 20);
+    }
+
     static double lifeDamage(double damage, double bonus) {
         if (!Double.isFinite(damage) || damage < 0 || !Double.isFinite(bonus) || bonus < 0)
             return Double.NaN;

@@ -623,8 +623,17 @@ without resolving server-specific settings and prior branding changes.
   player physical-interaction events without blocking unrelated blocks, and its
   Fire melee proc can ignite non-player entities. Its Fire/Flux bow procs now
   ignore already-cancelled shots and require arrows rather than fireworks; a
-  plugin that cancels an event later may still race these effects. Live combat
-  and protection-plugin testing is needed. Ordinary Gold Flux conduction now
+  plugin that cancels an event later may still race these effects. The ordinary
+  Speed fragment's swimming Dolphin's Grace can be configured with
+  `gold-gem.ordinary-fragments.dolphin-barefoot-seconds` and
+  `dolphin-boots-seconds` (no boots, or boots without Depth Strider). The source
+  provides no durations, so these default to null/off; existing
+  `bcfg::goldgem::dur-every02second-1` and `-2` variables take precedence.
+  Durations outside 0.05–60 seconds or otherwise invalid are skipped. The
+  existing Dolphin's Grace toggle and swimming check still apply; an already
+  applied effect expires normally when eligibility is lost. Existing configs
+  may need the keys added manually. Live swimming, potion and protection-plugin
+  testing is needed. Ordinary Gold Flux conduction now
   applies to entity targets, not just players, and tracks target UUIDs rather
   than retaining entity references. The ordinary source supplies no defaults
   for Life undead bonus or Flux conduction: configure the numeric

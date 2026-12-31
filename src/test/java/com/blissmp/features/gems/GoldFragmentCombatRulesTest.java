@@ -28,6 +28,18 @@ class GoldFragmentCombatRulesTest {
         assertEquals(Double.NEGATIVE_INFINITY, GoldFragmentCombatRules.setting(Double.NaN, 4));
         assertEquals(Double.NEGATIVE_INFINITY, GoldFragmentCombatRules.setting(null, Double.POSITIVE_INFINITY));
     }
+    @Test void dolphinDurationsAreOptionalBoundedAndRespectLegacyPrecedence() {
+        assertEquals(0, GoldFragmentCombatRules.dolphinTicks(null, null));
+        assertEquals(40, GoldFragmentCombatRules.dolphinTicks(null, 2));
+        assertEquals(30, GoldFragmentCombatRules.dolphinTicks(1.5, 2));
+        assertEquals(1, GoldFragmentCombatRules.dolphinTicks(null, .05));
+        assertEquals(1200, GoldFragmentCombatRules.dolphinTicks(null, 60));
+        assertEquals(0, GoldFragmentCombatRules.dolphinTicks(null, .01));
+        assertEquals(0, GoldFragmentCombatRules.dolphinTicks(null, 60.01));
+        assertEquals(0, GoldFragmentCombatRules.dolphinTicks(-1, 2));
+        assertEquals(0, GoldFragmentCombatRules.dolphinTicks(Double.NaN, 2));
+        assertEquals(0, GoldFragmentCombatRules.dolphinTicks("bad", 2));
+    }
     @Test void lifeBonusRejectsUnsetNegativeAndOverflow() {
         assertEquals(15, GoldFragmentCombatRules.lifeDamage(10, .5));
         assertEquals(10, GoldFragmentCombatRules.lifeDamage(10, 0));
