@@ -4,6 +4,11 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ControlRoomTeleportRulesTest {
+    @Test void fixedCenterMatchesNativeControlRoom() {
+        assertEquals(0.5, ControlRoomTeleportRules.CENTER_X);
+        assertEquals(73.0, ControlRoomTeleportRules.CENTER_Y);
+        assertEquals(0.5, ControlRoomTeleportRules.CENTER_Z);
+    }
     @Test void commandRequiresOperatorPlayerAndExactTpSubcommand() {
         assertEquals(ControlRoomTeleportRules.Request.DENIED, ControlRoomTeleportRules.request(false, true, new String[]{"tp"}));
         assertEquals(ControlRoomTeleportRules.Request.PLAYER_REQUIRED, ControlRoomTeleportRules.request(true, false, new String[]{"tp"}));

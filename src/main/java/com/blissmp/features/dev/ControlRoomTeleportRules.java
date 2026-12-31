@@ -2,6 +2,7 @@ package com.blissmp.features.dev;
 
 /** Decisions for the operator-only direct Control Room teleport. */
 final class ControlRoomTeleportRules {
+    static final double CENTER_X = 0.5, CENTER_Y = 73, CENTER_Z = 0.5;
     enum Request { DENIED, PLAYER_REQUIRED, USAGE, TELEPORT }
     private ControlRoomTeleportRules() { }
 

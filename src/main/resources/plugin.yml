@@ -459,7 +459,7 @@ commands:
     usage: /delhonored
     permission: op
   controlroom:
-    description: Teleport to the configured Control Room arrival.
+    description: Teleport to the Control Room center.
     usage: /controlroom tp
     permission: op
   crspawn:

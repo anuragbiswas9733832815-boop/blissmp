@@ -3942,7 +3942,7 @@ public final class HonoredControlRoom {
         }
     }
 
-    /** Direct shortcut to the configured arrival; never creates a world or builds a room. */
+    /** Direct shortcut to the native Control Room center, independent of saved arrivals. */
     private final class ControlRoomCommand implements CommandManager.CommandHandler {
         @Override public boolean execute(CommandSender sender, String label, String[] args) {
             switch (ControlRoomTeleportRules.request(sender.isOp(), sender instanceof Player, args)) {
@@ -3952,21 +3952,16 @@ public final class HonoredControlRoom {
                 case TELEPORT -> { }
             }
             Player player = (Player) sender;
-            Location destination = Vars.getLocation("ho::cr::arrival");
-            if (destination == null) {
-                Text.send(player, "&cControl Room arrival is not set. Stand in the room and use /crspawn to set it.");
+            World world = hoWorld();
+            if (world == null) {
+                Text.send(player, "&cThe Control Room world (&f" + WORLD_NAME + "&c) is not loaded.");
                 return true;
             }
-            World world = destination.getWorld();
-            if (world == null || Bukkit.getWorld(world.getUID()) == null) {
-                String name = destination instanceof com.blissmp.storage.VariableDatabase.LazyLocation lazy
-                        ? lazy.getWorldName() : "unknown";
-                Text.send(player, "&cThe saved Control Room world is not loaded (&f" + name + "&c). Load it before teleporting.");
-                return true;
-            }
+            Location destination = new Location(world, ControlRoomTeleportRules.CENTER_X,
+                    ControlRoomTeleportRules.CENTER_Y, ControlRoomTeleportRules.CENTER_Z, 0f, 0f);
             try {
                 if (!safeControlRoomArrival(destination)) {
-                    Text.send(player, "&cThe saved Control Room arrival is unsafe or its chunk has not been generated. Inspect it and use /crspawn to set a safe location.");
+                    Text.send(player, "&cThe Control Room center at 0.5, 73, 0.5 is unsafe or not built. Inspect the Control Room before teleporting.");
                     return true;
                 }
                 boolean accepted = player.teleport(destination);
@@ -3975,7 +3970,7 @@ public final class HonoredControlRoom {
                 double distance = sameWorld ? actual.distanceSquared(destination) : Double.NaN;
                 if (ControlRoomTeleportRules.arrived(accepted, sameWorld, distance))
                     Text.send(player, "&aTeleported to the Control Room &7(&f" + world.getName() + "&7).");
-                else Text.send(player, "&cTeleport was cancelled or redirected; the Control Room arrival was not reached.");
+                else Text.send(player, "&cTeleport was cancelled or redirected; the Control Room center was not reached.");
             } catch (RuntimeException ex) {
                 plugin.getLogger().warning("Control Room teleport could not be confirmed: " + ex);
                 Text.send(player, "&cCould not confirm the teleport. Check your location and the server log before retrying.");

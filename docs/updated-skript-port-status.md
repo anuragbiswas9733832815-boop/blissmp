@@ -841,14 +841,13 @@ without resolving server-specific settings and prior branding changes.
   default `control_room_bliss_not_the_best.schem`: `/assessment controlroom
   build schem`. `/assessment controlroom schem <filename>` selects another file.
   The existing native/NBT `build` path remains unchanged. Operators can use
-  `/controlroom tp` to teleport to the saved `/crspawn` arrival, including a
-  configured custom world. It requires a player operator and checks the loaded
-  world, generated chunk, world border, height, passable feet/head space and
-  solid footing; these checks do not cover every hazard. It does not create a
-  world, build a room, guess an arrival, or change the saved location, and it
-  reports cancelled or redirected teleports. Set the arrival with `/crspawn`
-  while standing at the intended location. Live teleport, world-manager and
-  protection-plugin testing remains needed. The updated Potion
+  `/controlroom tp` to teleport to the fixed native Control Room center in
+  `bliss_controlroom` at `(0.5, 73, 0.5)`, independently of `/crspawn`. It
+  requires a player operator and checks the loaded world, generated chunk,
+  border, height, passable feet/head space and solid footing; these checks do
+  not cover every hazard. It does not create a world or build a room and reports
+  cancelled or redirected teleports. A differently positioned schematic may not
+  have a safe floor at this fixed point. Live testing remains needed. The updated Potion
   Limit station includes Glowing in its selectable effects. Potion and
   enchantment station cap settings are stored but **not enforced** by the current
   Java port; station-open and save messages, broadcasts and Control Room status
