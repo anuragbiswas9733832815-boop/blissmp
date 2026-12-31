@@ -27,12 +27,17 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.EntityTeleportEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -121,7 +126,7 @@ public class LostSoulsFeature implements Feature {
     /* Soul entities / carriers */
     static final Map<Integer, Entity> SOUL = new ConcurrentHashMap<>();
     static final Map<Integer, Player> CARRIER = new ConcurrentHashMap<>();
-    static final Set<UUID> CARRIER_QUEUED = ConcurrentHashMap.newKeySet();
+    static final LostSoulRefreshQueue CARRIER_QUEUED = new LostSoulRefreshQueue();
     static final Set<UUID> PLACE_SCAN_QUEUED = ConcurrentHashMap.newKeySet();
     static final Set<UUID> PENDING_VILLAGER = ConcurrentHashMap.newKeySet();
     static final Map<UUID, String> HINT_STATE = new ConcurrentHashMap<>();
@@ -479,12 +484,17 @@ public class LostSoulsFeature implements Feature {
     /** queueLostSoulCarrierRefresh */
     public static void queueLostSoulCarrierRefresh(Player p) {
         UUID uuid = p.getUniqueId();
-        if (CARRIER_QUEUED.contains(uuid)) return;
-        CARRIER_QUEUED.add(uuid);
-        Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
-            CARRIER_QUEUED.remove(uuid);
-            if (compassActive) refreshLostSoulCarrier(p);
-        }, 1L);
+        Object token = CARRIER_QUEUED.claim(uuid);
+        if (token == null) return;
+        try {
+            Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
+                if (!CARRIER_QUEUED.finish(uuid, token)) return;
+                if (compassActive && p.isOnline() && Bukkit.getPlayer(uuid) == p) refreshLostSoulCarrier(p);
+            }, 1L);
+        } catch (RuntimeException ex) {
+            CARRIER_QUEUED.finish(uuid, token);
+            throw ex;
+        }
     }
 
     static void refreshAllLostSoulCarriers() {
@@ -960,6 +970,31 @@ public class LostSoulsFeature implements Feature {
         }
 
         @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onInventoryClick(InventoryClickEvent e) {
+            if (compassActive && e.getWhoClicked() instanceof Player p) queueLostSoulCarrierRefresh(p);
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onInventoryDrag(InventoryDragEvent e) {
+            if (compassActive && e.getWhoClicked() instanceof Player p) queueLostSoulCarrierRefresh(p);
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onInventoryClose(InventoryCloseEvent e) {
+            if (compassActive && e.getPlayer() instanceof Player p) queueLostSoulCarrierRefresh(p);
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+        public void onSwapHands(PlayerSwapHandItemsEvent e) {
+            if (compassActive) queueLostSoulCarrierRefresh(e.getPlayer());
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onPlayerDeath(PlayerDeathEvent e) {
+            if (compassActive) queueLostSoulCarrierRefresh(e.getEntity());
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
         public void onArmorChange(PlayerArmorChangeEvent e) {
             if (compassActive && e.getPlayer() != null) queueLostSoulCarrierRefresh(e.getPlayer());
         }
@@ -989,7 +1024,7 @@ public class LostSoulsFeature implements Feature {
                 Player c = CARRIER.get(i);
                 if (c != null && c.getUniqueId().equals(e.getPlayer().getUniqueId())) CARRIER.remove(i);
             }
-            CARRIER_QUEUED.remove(e.getPlayer().getUniqueId());
+            CARRIER_QUEUED.cancel(e.getPlayer().getUniqueId());
             HINT_STATE.remove(e.getPlayer().getUniqueId());
         }
 

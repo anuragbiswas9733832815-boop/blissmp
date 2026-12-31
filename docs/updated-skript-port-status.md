@@ -161,7 +161,11 @@ features remain active unless explicitly changed below.
   the last frame; no item is dropped if the center chunk unloads or rendering
   fails first. Drop cancellation, shutdown and scheduler failures are not
   crash-atomic and may require operator review. Live event, visual, item-drop
-  and performance testing is outstanding.
+  and performance testing is outstanding. Carried soul tracking also refreshes
+  after allowed inventory clicks, drags and hand swaps, inventory close and death;
+  requests coalesce for one tick and stale callbacks cannot overwrite a reconnect.
+  Unobserved direct inventory changes by other plugins can still leave tracking
+  stale. Live inventory, death and plugin-interaction testing remains necessary.
 - `Events & lore/death_system.sk`: wither sound volume 3 and pitch 2.
 - `System/nodupe.sk`: one global five-second sweep, only while multiple gems
   are disabled; no unconditional inventory deletion on join. The independent
