@@ -42,7 +42,16 @@ features remain active unless explicitly changed below.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
   Directional double-tap now uses the updated 33-second cooldown; right-click
   retains its 31-second cooldown. Both use the same cooldown key, so switching
-  input does not bypass it. Speed's Dolphin's Grace now requires swimming and
+  input does not bypass it. Terminal Velocity now checks loaded chunks, world
+  bounds, border, passable feet/head blocks and lava before selecting a destination;
+  target-behind mode no longer falls back into an unsafe target location. A
+  rejected teleport with no observed movement has no cooldown or follow-up;
+  redirected or otherwise uncertain results retain the cooldown but skip velocity
+  and effects. Confirmed teleports commit the cooldown before isolated follow-up
+  effects, so particle or message failures do not allow free repeat casts. This
+  shared engine also affects the existing vow entry point. Collision and hazard
+  checks are not exhaustive, and teleport/protection-plugin testing is needed.
+  Speed's Dolphin's Grace now requires swimming and
   permits ordinary boots but excludes Depth Strider, matching the updated source;
   it no longer applies while standing on land. Held Speed Gem eligibility is
   reconciled every ten ticks to catch hand changes, inventory edits, reloads and

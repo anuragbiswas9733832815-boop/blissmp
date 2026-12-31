@@ -389,6 +389,17 @@ public class SpeedGemFeature implements Feature {
         return b.isPassable();
     }
 
+    private static boolean thunderSafeSpace(Location at) {
+        World world = at.getWorld();
+        if (world == null || at.getBlockY() < world.getMinHeight() || at.getBlockY() + 1 >= world.getMaxHeight()
+                || !world.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)
+                || !world.getWorldBorder().isInside(at)) return false;
+        Block feet = at.getBlock();
+        Block head = feet.getRelative(0, 1, 0);
+        return feet.getType() != Material.LAVA && head.getType() != Material.LAVA
+                && thunderPassable(feet) && thunderPassable(head);
+    }
+
     private static Location thunderDestinationDir(Player p, double dist, Vector dir) {
         Location start = p.getLocation();
         Location best = start.clone();
@@ -397,11 +408,7 @@ public class SpeedGemFeature implements Feature {
         double i = 0.5;
         while (i <= dist) {
             c.add(step);
-            Block feet = c.getBlock();
-            Block head = feet.getRelative(0, 1, 0);
-            if (feet.getType() == Material.LAVA) break;
-            if (!thunderPassable(feet)) break;
-            if (!thunderPassable(head)) break;
+            if (!thunderSafeSpace(c)) break;
             best = c.clone();
             i += 0.5;
         }
@@ -439,14 +446,13 @@ public class SpeedGemFeature implements Feature {
         Vector facing = flat.getDirection();
         for (double distance = 1.6; distance > 0.2; distance -= 0.4) {
             Location candidate = targetLocation.clone().add(-facing.getX() * distance, 0, -facing.getZ() * distance);
-            if (!candidate.getBlock().getType().isSolid()
-                    && !candidate.getBlock().getRelative(0, 1, 0).getType().isSolid()) {
+            if (thunderSafeSpace(candidate)) {
                 candidate.setYaw(targetLocation.getYaw());
                 candidate.setPitch(0);
                 return candidate;
             }
         }
-        return targetLocation;
+        return null; // Do not fall back into an occupied or hazardous target location.
     }
 
     /** {@code thunderStep(l)} — speed.sk:610 (spherical cloud ring). */
@@ -468,18 +474,46 @@ public class SpeedGemFeature implements Feature {
         }
     }
 
-    private static void thunderDoTeleport(Player p, Location dest, Location loc1,
+    private static void thunderDoTeleport(Player p, Location dest, Location origin,
                                           boolean directionalKeys) {
-        p.teleport(dest);
-        p.setVelocity(new Vector(0, 0, 0));
-        thunderBurst(loc1);
-        thunderBurst(dest);
-        thunderStep(loc1);
-        soundAt(p, "entity.breeze.death", 1f, 1.2f);
-        soundAt(p, "entity.warden.attack_impact", 1f, 1.4f);
-        Bliss.setDCooldown("Thunder::" + uk(p.getUniqueId()),
-                TerminalVelocityRules.cooldownMillis(directionalKeys));
-        msg(p, PREFIX + "<##FEFD17>You activated <##FF686F>Terminal Velocity");
+        TerminalVelocityRules.TeleportOutcome outcome;
+        try {
+            boolean accepted = p.teleport(dest);
+            Location actual = p.getLocation();
+            boolean originWorld = actual.getWorld() != null && actual.getWorld().equals(origin.getWorld());
+            boolean destinationWorld = actual.getWorld() != null && actual.getWorld().equals(dest.getWorld());
+            outcome = TerminalVelocityRules.teleportOutcome(accepted, originWorld,
+                    originWorld ? origin.distanceSquared(actual) : Double.NaN, destinationWorld,
+                    destinationWorld ? dest.distanceSquared(actual) : Double.NaN);
+        } catch (RuntimeException ex) {
+            // The teleport could have moved the player before throwing; prevent a free retry.
+            outcome = TerminalVelocityRules.TeleportOutcome.UNCERTAIN;
+            plugin().getLogger().warning("Terminal Velocity teleport could not be confirmed: " + ex);
+        }
+        if (outcome == TerminalVelocityRules.TeleportOutcome.REJECTED) {
+            try { msg(p, PREFIX + "<##FF686F>Terminal Velocity was blocked."); }
+            catch (RuntimeException ex) { plugin().getLogger().warning("Terminal Velocity notification failed: " + ex); }
+            return;
+        }
+        try {
+            // Commit before cosmetics: rendering or notification failures must not grant free casts.
+            Bliss.setDCooldown("Thunder::" + uk(p.getUniqueId()), TerminalVelocityRules.cooldownMillis(directionalKeys));
+        } catch (RuntimeException ex) {
+            plugin().getLogger().warning("Terminal Velocity cooldown could not be confirmed: " + ex);
+            return;
+        }
+        if (outcome != TerminalVelocityRules.TeleportOutcome.CONFIRMED) {
+            try { msg(p, PREFIX + "<##FF686F>Terminal Velocity was redirected or could not be confirmed; cooldown retained."); }
+            catch (RuntimeException ex) { plugin().getLogger().warning("Terminal Velocity notification failed: " + ex); }
+            return;
+        }
+        TerminalVelocityRules.effects(List.<Runnable>of(
+                () -> p.setVelocity(new Vector(0, 0, 0)),
+                () -> thunderBurst(origin), () -> thunderBurst(dest), () -> thunderStep(origin),
+                () -> soundAt(p, "entity.breeze.death", 1f, 1.2f),
+                () -> soundAt(p, "entity.warden.attack_impact", 1f, 1.4f),
+                () -> msg(p, PREFIX + "<##FEFD17>You activated <##FF686F>Terminal Velocity")
+        ), ex -> plugin().getLogger().warning("Terminal Velocity follow-up failed: " + ex));
     }
 
     /** Binding-vow entry point: shares the normal Terminal Velocity cooldown and effects. */
@@ -497,7 +531,7 @@ public class SpeedGemFeature implements Feature {
         Location origin = p.getLocation().clone();
         Entity target = p.getTargetEntity(5);
         Location destination = target != null ? thunderBehind(target) : thunderDestination(p, 6.5);
-        if (target == null && origin.distance(destination) < 1) {
+        if (destination == null || target == null && origin.distance(destination) < 1) {
             msg(p, PREFIX + "<##FF686F>Terminal Velocity has no room to teleport!");
             return;
         }
