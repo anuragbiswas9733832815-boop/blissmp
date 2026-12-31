@@ -601,8 +601,16 @@ without resolving server-specific settings and prior branding changes.
   Fault handling and cleanup still require live Paper and plugin-interaction tests.
   Ichor suspends nearby hostile ender
   pearls and wind charges, restoring their prior gravity on release, unload, or
-  shutdown; saved recovery markers repair loaded entities after restart. Tracking
-  is capped at 256 projectiles. Midas upgrades dropped apples and carrots one
+  shutdown; saved recovery markers repair loaded entities after restart. Marker
+  writes and gravity transitions are checked, pre-existing markers are recovered
+  before reuse, and individual failures and cosmetic effects no longer stop other
+  projectiles from being processed. Failed recovery of tracked projectiles remains
+  queued for retry while the plugin is active; untracked startup recovery waits
+  for another load or acquisition attempt. Repeated failed acquisitions back off
+  for ten seconds. Tracking, including pending recoveries, is capped at 256 projectiles.
+  Marker/entity saves are not crash-atomic, other plugins can modify gravity or
+  markers, and the slowed velocity is not restored; live testing is still needed.
+  Midas upgrades dropped apples and carrots one
   tick after an uncancelled drop, only if the owner still carries Awakened Gold
   and the valid item entity still exactly matches the dropped stack. A pickup,
   merge, modification, logout or feature disable can therefore skip conversion.
