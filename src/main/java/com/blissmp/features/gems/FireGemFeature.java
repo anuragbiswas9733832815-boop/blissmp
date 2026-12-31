@@ -1183,7 +1183,7 @@ public class FireGemFeature implements Feature {
                     UUID uuid = p.getUniqueId();
                     Long last = FIRE_DBC.get(uuid);
                     long now = System.currentTimeMillis();
-                    if (last != null && now - last < 500) {
+                    if (FireCrispRules.doubleClick(last, now)) {
                         FIRE_DBC.remove(uuid);
                         startCrisp(p);
                     } else {
@@ -1369,8 +1369,8 @@ public class FireGemFeature implements Feature {
         static String categorize(Block block) {
             Material m = block.getType();
             if (m == Material.WATER) return "water";
-            if (isPlant(m)) return "plant";
-            if (m == Material.TALL_GRASS) return "tall";
+            String plant = FireCrispRules.plantCategory(m.name());
+            if (!plant.isEmpty()) return plant;
             if (Tag.LEAVES.isTagged(block.getType())) return "leaves";
             if (m == Material.GRASS_BLOCK || m == Material.STONE || m == Material.DIRT
                     || m == Material.MUD || Tag.SAND.isTagged(block.getType())

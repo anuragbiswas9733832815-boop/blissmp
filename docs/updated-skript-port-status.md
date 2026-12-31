@@ -20,7 +20,9 @@ features remain active unless explicitly changed below.
   are session-scoped. NemAstra bindings remain unfinished; shared interactions,
   interruption and visual behavior need live testing.
 - `Gems/fire.sk`: updated Crisp expansion pulse and rotating ring visuals/timing.
-  These particles request forced visibility and skip unloaded sample chunks. A
+  Crisp activation uses the source's under-200ms double-click window; tall grass
+  uses its vine conversion category rather than the small-plant category. These
+  particles request forced visibility and skip unloaded sample chunks. A
   rendering failure disables that cast's later visuals rather than interrupting
   the existing conversion/restoration timer. Crisp rejects overlapping casts,
   skips unloaded chunks, checks each block against its original snapshot before
