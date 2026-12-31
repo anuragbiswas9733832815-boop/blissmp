@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** Capped, temporary Black Flash animation, shared by combat and the preview command. */
 final class AwakenedBlackFlash {
@@ -175,9 +176,10 @@ final class AwakenedBlackFlash {
                 int t = effect.age - 3;
                 if (t < 1) continue;
                 if (t <= 20 && t % 2 == 1) drawStar(effect, center, t);
-                if (t <= 18) {
-                    effect.world.spawnParticle(Particle.WAX_ON, center, 3, 2, 2, 2, 0);
-                    effect.world.spawnParticle(Particle.END_ROD, center, 2, 1.2, 1.5, 1.2, .04);
+                if (t <= 8) drawTrails(effect, center, t);
+                if (t <= 18 && loaded(center)) {
+                    effect.world.spawnParticle(Particle.WAX_ON, center, 3, 2, 2, 2, 0, null, true);
+                    effect.world.spawnParticle(Particle.END_ROD, center, 2, 1.2, 1.5, 1.2, .04, null, true);
                 }
             } catch (RuntimeException ex) {
                 remove(effect);
@@ -195,10 +197,41 @@ final class AwakenedBlackFlash {
             BlackFlashGeometry.Point b = BlackFlashGeometry.point(i + 1, radius, tick * 1.5);
             for (int step = 0; step < 9; step++) {
                 double f = step / 9.0, x = a.x() + (b.x() - a.x()) * f, y = a.y() + (b.y() - a.y()) * f;
-                effect.world.spawnParticle(Particle.DUST, star.getX() + effect.side.getX() * x, star.getY() + y,
-                        star.getZ() + effect.side.getZ() * x, 1, 0, 0, 0, .04, (step % 4 == 0 ? CREAM : GOLD), true);
+                Location at = star.clone().add(effect.side.clone().multiply(x)).add(0, y, 0);
+                dust(at, ThreadLocalRandom.current().nextDouble() < .75 ? GOLD : CREAM, .04);
             }
         }
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int i = 0; i < 14; i++) {
+            double angle = random.nextDouble(Math.PI * 2), distance = random.nextDouble(radius * .5);
+            Location at = star.clone().add(effect.side.clone().multiply(Math.cos(angle) * distance))
+                    .add(0, Math.sin(angle) * distance, 0);
+            dust(at, new Particle.DustOptions(Color.fromRGB(240, 170, 40), (float) random.nextDouble(.9, 1.5)), 0);
+        }
+    }
+
+    private static void drawTrails(Effect effect, Location center, int tick) {
+        Particle.DustOptions white = new Particle.DustOptions(Color.WHITE, 1.6f);
+        Particle.DustOptions warm = new Particle.DustOptions(Color.fromRGB(255, 214, 120), 1.2f);
+        for (int arm = 1; arm <= 6; arm++) for (int sample = 1; sample <= 3; sample++) {
+            var p = BlackFlashGeometry.risingTrail(tick, arm, sample);
+            dust(center.clone().add(p.x(), p.y(), p.z()), white, 0);
+        }
+        for (int side : new int[] {-1, 1}) {
+            for (boolean trailing : new boolean[] {false, true}) {
+                double distance = BlackFlashGeometry.sideTrailDistance(tick, trailing) * side;
+                Location point = center.clone().add(effect.side.clone().multiply(distance)).add(0, .6, 0);
+                dust(point, trailing ? warm : white, 0);
+            }
+        }
+    }
+
+    private static boolean loaded(Location at) {
+        return at.getWorld() != null && at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4);
+    }
+
+    private static void dust(Location at, Particle.DustOptions color, double spread) {
+        if (loaded(at)) at.getWorld().spawnParticle(Particle.DUST, at, 1, spread, spread, spread, 0, color, true);
     }
 
     private void remove(Effect effect) {

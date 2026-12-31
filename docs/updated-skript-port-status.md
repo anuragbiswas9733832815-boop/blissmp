@@ -683,7 +683,9 @@ without resolving server-specific settings and prior branding changes.
   per-viewer shader display are shared by combat and the operator `/blackflash
   [player|entity-uuid]` visual preview. The effect caps concurrent animations and
   viewers, cleans up displays on interruption, and needs the `astral:fx/vfx_flash`
-  resource-pack model; some source dust trails remain simplified. Visual setup
+  resource-pack model. The star now has randomized source-colored edges and
+  interior sparks, plus the source's rising and side dust trails; sampled dust
+  skips unloaded chunks. Visual setup
   and per-animation runtime failures are isolated from combat and other running
   Black Flash animations; display teleport cancellation removes that display.
   Fault handling and cleanup still require live Paper and plugin-interaction tests.

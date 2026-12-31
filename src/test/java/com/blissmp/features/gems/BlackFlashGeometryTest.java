@@ -12,6 +12,18 @@ class BlackFlashGeometryTest {
         }
         assertEquals(BlackFlashGeometry.point(0, radius, 0), BlackFlashGeometry.point(10, radius, 0));
     }
+    @Test void risingTrailsAndSideStreaksMatchSource() {
+        var point = BlackFlashGeometry.risingTrail(8, 1, 1);
+        double growth = 1 - .04;
+        assertEquals(Math.cos(Math.toRadians(75)) * growth * 3.2, point.x(), 1e-9);
+        assertEquals(Math.sin(Math.toRadians(growth * 140)) * 4.5 - 1, point.y(), 1e-9);
+        assertEquals(Math.sin(Math.toRadians(75)) * growth * 3.2, point.z(), 1e-9);
+        assertEquals(8.8, BlackFlashGeometry.sideTrailDistance(8, false), 1e-9);
+        assertEquals(.6, BlackFlashGeometry.sideTrailDistance(1, true), 1e-9);
+        assertThrows(IllegalArgumentException.class, () -> BlackFlashGeometry.risingTrail(9, 1, 1));
+        assertThrows(IllegalArgumentException.class, () -> BlackFlashGeometry.risingTrail(1, 7, 1));
+        assertThrows(IllegalArgumentException.class, () -> BlackFlashGeometry.sideTrailDistance(0, false));
+    }
     @Test void starExpandsAndIsCapped() {
         assertEquals(1.6, BlackFlashGeometry.radius(1), 1e-9);
         assertEquals(3.4, BlackFlashGeometry.radius(4), 1e-9);
