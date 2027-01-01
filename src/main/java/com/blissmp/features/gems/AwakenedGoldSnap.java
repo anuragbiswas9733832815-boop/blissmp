@@ -579,11 +579,7 @@ final class AwakenedGoldSnap implements Listener {
         Set<UUID> hit = new HashSet<>();
         hit.add(id);
         notifySafely(() -> Text.send(caster, "&6🔮 You have activated Rayler"));
-        try {
-            origin.getWorld().playSound(origin, "block.beacon.power_select", 1.5f, 1.4f);
-            origin.getWorld().playSound(origin, "entity.illusioner.cast_spell", 1.2f, .8f);
-            origin.getWorld().playSound(origin, "block.amethyst_block.resonate", 1.5f, .6f);
-        } catch (RuntimeException ex) { plugin.getLogger().warning("Rayler opening sound failed: " + ex.getMessage()); }
+        AwakenedGoldSounds.play(plugin, origin, AwakenedGoldSounds.RAYLER_OPEN);
         BukkitRunnable cast = new BukkitRunnable() {
             private double head = 1.5;
             private int tick;
@@ -614,14 +610,13 @@ final class AwakenedGoldSnap implements Listener {
                         RaylerVisuals.cast(origin, direction, right, up, tick + 1, next);
                         RaylerVisuals.segment(origin, direction, right, up, head, next);
                         RaylerVisuals.front(at);
-                        if ((tick + 1) % 3 == 0) {
-                            at.getWorld().playSound(at, "block.amethyst_block.chime", 1f, .6f + (tick + 1) * .04f);
-                            at.getWorld().playSound(at, "entity.firework_rocket.twinkle_far", .6f, 1.4f);
-                        }
                     } catch (RuntimeException ex) {
                         visualsActive = false;
                         plugin.getLogger().warning("Rayler visuals stopped: " + ex.getMessage());
                     }
+                }
+                if ((tick + 1) % 3 == 0) {
+                    AwakenedGoldSounds.play(plugin, at, AwakenedGoldSounds.raylerPulse(tick + 1));
                 }
                 head = next;
                 tick++;
@@ -629,11 +624,7 @@ final class AwakenedGoldSnap implements Listener {
                 if (head >= 36 || at.getBlock().getType().isSolid()) {
                     raylerCasts.remove(id);
                     cancel();
-                    try {
-                        at.getWorld().playSound(at, "entity.generic.explode", 1.2f, 1.3f);
-                        at.getWorld().playSound(at, "entity.firework_rocket.large_blast", 1.5f, .9f);
-                        at.getWorld().playSound(at, "block.amethyst_block.resonate", 1.5f, 1.6f);
-                    } catch (RuntimeException ex) { plugin.getLogger().warning("Rayler end sound failed: " + ex.getMessage()); }
+                    AwakenedGoldSounds.play(plugin, at, AwakenedGoldSounds.RAYLER_END);
                     raylerHit(at, caster, direction, hit, 4, false);
                     startRaylerAftermath(caster, origin, at, direction, right, up, head);
                 }

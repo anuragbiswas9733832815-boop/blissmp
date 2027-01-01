@@ -1105,8 +1105,10 @@ without resolving server-specific settings and prior branding changes.
   applied after a single confirmed, uncancelled positive-damage event while the
   target remains alive in the same world; ambiguous or cancelled hits skip the
   push. Visual errors no longer stop later beam hits, and failed cast tasks
-  release their active slot. Damage, cancellation and scheduler interactions
-  require live Paper testing. The moving beam includes multicolored core
+  release their active slot. Opening, three-tick traveling and end sounds follow
+  the source cues and are isolated individually from each other and from beam
+  particles, so a particle error does not suppress later sounds. Damage,
+  cancellation and scheduler interactions require live Paper testing. The moving beam includes multicolored core
   particles, twin helices and gem-shaped rings. Its casting flare, expanding
   arcs and moving gold front now follow the source particle counts, palettes and
   geometry; sampled dust positions skip unloaded chunks. Its purely visual
