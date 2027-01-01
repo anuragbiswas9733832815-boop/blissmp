@@ -11,7 +11,13 @@ same appearance.
 
 `python3 tools/audit_item_models.py /path/to/updated` compares base material and
 numeric model for literal named templates in `System/items.sk` against direct
-`ItemsFeature` builders. At this revision it finds 195 literal source entries
+`ItemsFeature` builders. It also recognizes the specific Energy Bottle loop
+syntax and compares its range, material and model; unrecognized loop syntax is
+reported as unverified. Run the parser tests with
+`python3 -m unittest discover -s tools -p 'test_audit_item_models.py'`.
+The build workflow runs those tests; the audit itself is report-only and does
+not fail on mismatches. This is a syntax-based audit, not execution or proof of
+runtime behavior. At this revision it finds 195 literal source entries
 and compares 193 directly: all 193 materials and 192 numeric values match.
 The one direct mismatch is intentional because the updated scripts
 conflict:
@@ -27,7 +33,9 @@ conflict:
   string); `legacy` preserves the string-only template. Explicit existing
   settings remain effective. Neither setting rewrites previously issued items.
 * The generated `energyitem::none::<minutes>` templates use nautilus shell
-  **300**, matching the source loop; the comparison reports them as dynamic.
+  **300** for minute indices **0–60**. The recognized source and Java loops
+  match on range, material and numeric model. Their lore and rendering are not
+  verified by this loop check.
 
 The dormant template uses prismarine crystals **10**, and the full template
 uses **11**, matching `System/items.sk`. The new dormant template no longer

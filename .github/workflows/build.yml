@@ -17,6 +17,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Test item model audit
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools -p 'test_audit_item_models.py' -v
+
       - name: Set up JDK 21 (Temurin)
         uses: actions/setup-java@v6
         with:
