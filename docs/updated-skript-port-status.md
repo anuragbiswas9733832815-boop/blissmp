@@ -57,12 +57,17 @@ features remain active unless explicitly changed below.
   restores only loaded blocks still matching its recorded output. It uses
   physics-suppressed writes and no longer performs its late extra water removal.
   Failed or skipped restorations are logged and reported to the caster. Cosmetic
-  rendering failures no longer stop the normal restoration timer. **Vortex is
+  rendering failures no longer stop the normal restoration timer. One Vortex may
+  run at a time because its flags are global. Tracked timers attempt guarded
+  cleanup on owner logout, death, world change, feature disable, setup failure,
+  scheduling failure or an observed task failure. Interrupted casts retain any
+  already-applied cooldown rather than receiving the source's natural-expiry
+  cooldown. Cleanup is best-effort and does not load missing chunks. **Vortex is
   still not protection-aware or crash-safe:** identical replacements cannot be
-  distinguished, overlapping casts and shared flags can conflict, and setup,
-  scheduling, shutdown or other errors may leave changed blocks or flags. Its
-  snapshots do not preserve arbitrary block-entity data. Avoid using it in
-  valuable worlds until backed up and its lifecycle is reviewed and tested.
+  distinguished, other systems can conflict with its shared flags, and crashes,
+  unloaded chunks, unobserved errors or failed cleanup may leave blocks or flags
+  changed. Its snapshots do not preserve arbitrary block-entity data. Avoid using
+  it in valuable worlds until backed up and its lifecycle is reviewed and tested.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world

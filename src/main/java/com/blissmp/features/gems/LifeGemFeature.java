@@ -292,6 +292,7 @@ public class LifeGemFeature implements Feature {
                 handler.active = false;
                 handler.pendingConsumes.clear();
                 handler.pendingBonemeal.clear();
+                handler.stopVortex();
                 Handler.LIFE_DBC.clear();
             }
             HandlerList.unregisterAll(listener);
@@ -607,6 +608,8 @@ public class LifeGemFeature implements Feature {
         private boolean active = true;
         private final LifeConsumePending pendingConsumes = new LifeConsumePending();
         private final LifeBonemealPending pendingBonemeal = new LifeBonemealPending();
+        private LifeVortexLifecycle vortex;
+        private UUID vortexOwner;
         private final LifePrecinctVisual precinctVisuals;
         Handler(LifePrecinctVisual precinctVisuals) { this.precinctVisuals = precinctVisuals; }
 
@@ -699,6 +702,7 @@ public class LifeGemFeature implements Feature {
         public void onDeath(org.bukkit.event.entity.PlayerDeathEvent e) {
             Player victim = e.getEntity();
             UUID uuid = victim.getUniqueId();
+            if (uuid.equals(vortexOwner)) stopVortex();
             LIFE_DBC.remove(uuid);
             Vars.deleteTemp("-LifeVortexCasting::" + uuid);
             Vars.deleteTemp("-LifeHealthBaseMax::" + uuid);
@@ -732,6 +736,7 @@ public class LifeGemFeature implements Feature {
         @EventHandler(priority = EventPriority.MONITOR)
         public void onQuit(PlayerQuitEvent e) {
             UUID uuid = e.getPlayer().getUniqueId();
+            if (uuid.equals(vortexOwner)) stopVortex();
             LIFE_DBC.remove(uuid);
             Vars.deleteTemp("-LifeVortexCasting::" + uuid);
             CIRCLE_OWNERS.remove(uuid);
@@ -1083,12 +1088,25 @@ public class LifeGemFeature implements Feature {
             Vars.deleteTemp("-Lifeblessed::" + puuid);
         }
 
+        @EventHandler
+        public void onVortexWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+            if (event.getPlayer().getUniqueId().equals(vortexOwner)) stopVortex();
+        }
+
+        private void stopVortex() {
+            if (vortex != null) vortex.finish();
+        }
+
         /* --- Vitality Vortex --- */
         void startVortex(Player p) {
             UUID uuid = p.getUniqueId();
             if (Boolean.TRUE.equals(Vars.getTemp("-LifeVortexCasting::" + uuid))) return;
             if (!Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "life")) return;
             if (!Bliss.gemNotBroken(p.getInventory().getItemInOffHand())) return;
+            if (vortex != null) {
+                p.sendMessage(Text.mm("&cAnother Life Vortex is already active."));
+                return;
+            }
             String key = "Vitality::" + uuid;
             if (!Bliss.canUsePower(key)) {
                 int m = Bliss.getCooldownMinutes(key);
@@ -1102,132 +1120,170 @@ public class LifeGemFeature implements Feature {
                 }
                 return;
             }
-            Vars.setTemp("-LifeVortexCasting::" + uuid, true);
-            Bliss.blissSetCooldown(key, ms(0, 59), p);
-            p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You used &f\u2764\u2764<##FE04B4>Vitality Vortex"));
-            Vars.setTemp("-lifeActive", true);
-            org.bukkit.Location loc = p.getLocation();
-            loc.setX(Math.floor(loc.getX()) + 0.5);
-            loc.setZ(Math.floor(loc.getZ()) + 0.5);
-            double circleRadius = 4;
-            p.setFoodLevel(Math.min(20, p.getFoodLevel() + 6));
-            p.setSaturation(Math.min(20f, p.getSaturation() + 12));
-
-            int frames = 14;
-            int shellsPerBlock = 3;
-            int totalShells = 4 * shellsPerBlock;
-            int scanRadius = 5;
-            org.bukkit.World w = loc.getWorld();
-
             Map<Integer, List<Block>> stepBlocks = new HashMap<>();
             Map<String, String> cat = new HashMap<>();
             Map<String, BlockData> origData = new HashMap<>();
             Map<String, BlockData> writtenData = new HashMap<>();
             Map<String, Integer> flags = new HashMap<>();
             List<org.bukkit.Location> changed = new ArrayList<>();
-
-            for (int x = -scanRadius; x <= scanRadius; x++) {
-                for (int y = -scanRadius; y <= scanRadius; y++) {
-                    for (int z = -scanRadius; z <= scanRadius; z++) {
-                        int bx = loc.getBlockX() + x, by = loc.getBlockY() + y, bz = loc.getBlockZ() + z;
-                        if (by < w.getMinHeight() || by >= w.getMaxHeight() || !w.isChunkLoaded(bx >> 4, bz >> 4)) continue;
-                        Block block = w.getBlockAt(bx, by, bz);
-                        org.bukkit.Location candidateLoc = block.getLocation();
-                        double dx = (Math.floor(candidateLoc.getX()) + 0.5) - loc.getX();
-                        double dy = (Math.floor(candidateLoc.getY()) + 0.5) - loc.getY();
-                        double dz = (Math.floor(candidateLoc.getZ()) + 0.5) - loc.getZ();
-                        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                        String blockKey = blockKey(block);
-                        if (block.getType() == Material.AIR) continue;
-                        int shell = (int) Math.ceil(distance * shellsPerBlock);
-                        if (shell < 1) shell = 1;
-                        if (shell > totalShells) continue;
-                        String c = vortexCategorize(block);
-                        if (c.isEmpty()) continue;
-                        cat.put(blockKey, c);
-                        origData.put(blockKey, block.getBlockData().clone());
-                        int step = (int) Math.ceil((shell * (double) frames) / totalShells);
-                        stepBlocks.computeIfAbsent(step, k -> new ArrayList<>()).add(block);
-                    }
+            boolean[] completed = {false};
+            LifeVortexLifecycle[] ref = new LifeVortexLifecycle[1];
+            ref[0] = new LifeVortexLifecycle(() -> {
+                try { restoreVortex(p, uuid, changed, origData, writtenData, flags, completed[0]); }
+                finally {
+                    if (vortex == ref[0]) { vortex = null; vortexOwner = null; }
                 }
-            }
+            }, ex -> plugin.getLogger().warning("Life Vortex cleanup failed: " + ex));
+            LifeVortexLifecycle session = ref[0];
+            vortex = session;
+            vortexOwner = uuid;
+            try {
+                Vars.setTemp("-LifeVortexCasting::" + uuid, true);
+                Bliss.blissSetCooldown(key, ms(0, 59), p);
+                if (!session.active()) return;
+                p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You used &f\u2764\u2764<##FE04B4>Vitality Vortex"));
+                if (!session.active()) return;
+                Vars.setTemp("-lifeActive", true);
+                org.bukkit.Location loc = p.getLocation();
+                loc.setX(Math.floor(loc.getX()) + 0.5);
+                loc.setZ(Math.floor(loc.getZ()) + 0.5);
+                double circleRadius = 4;
+                p.setFoodLevel(Math.min(20, p.getFoodLevel() + 6));
+                if (!session.active()) return;
+                p.setSaturation(Math.min(20f, p.getSaturation() + 12));
+                if (!session.active()) return;
 
-            org.bukkit.Location loc2 = loc.clone().add(0, 0.3, 0);
-            new org.bukkit.scheduler.BukkitRunnable() {
-                int frame = 0;
+                int frames = 14;
+                int shellsPerBlock = 3;
+                int totalShells = 4 * shellsPerBlock;
+                int scanRadius = 5;
+                org.bukkit.World w = loc.getWorld();
 
-                @Override
-                public void run() {
-                    frame++;
-                    List<Block> blocks = stepBlocks.get(frame);
-                    if (blocks != null) {
-                        for (Block block : blocks) {
-                            String c = cat.get(blockKey(block));
-                            if (c == null) continue;
-                            try {
-                                if (!block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) continue;
-                                Material replacement = switch (c) {
-                                    case "plant" -> Material.DEAD_TUBE_CORAL_FAN;
-                                    case "upper", "water" -> Material.AIR;
-                                    case "leaves" -> List.of(Material.TUFF, Material.DEAD_TUBE_CORAL_BLOCK,
-                                            Material.DEAD_BUBBLE_CORAL_BLOCK).get(ThreadLocalRandom.current().nextInt(3));
-                                    case "wood" -> Material.ACACIA_LOG;
-                                    case "terrain" -> List.of(Material.TUFF, Material.DEAD_TUBE_CORAL_BLOCK,
-                                            Material.DEAD_BUBBLE_CORAL_BLOCK, Material.DEAD_BRAIN_CORAL_BLOCK,
-                                            Material.DEAD_FIRE_CORAL_BLOCK, Material.DEAD_HORN_CORAL_BLOCK)
-                                            .get(ThreadLocalRandom.current().nextInt(6));
-                                    default -> null;
-                                };
-                                if (replacement == null) continue;
-                                BlockData proposed = Bukkit.createBlockData(replacement);
-                                if (proposed instanceof Waterlogged waterlogged) waterlogged.setWaterlogged(false);
-                                String key = blockKey(block);
-                                if (!LifeVortexBlockRules.convert(true, origData.get(key), block.getBlockData(), proposed)) continue;
-                                // Track the intended write first: a throwing setter may already have changed the block.
-                                writtenData.put(key, proposed.clone());
-                                changed.add(block.getLocation());
-                                block.setBlockData(proposed, false);
-                                if (!proposed.equals(block.getBlockData())) continue;
-                                switch (c) {
-                                    case "plant" -> {
-                                        flags.put(key, 2);
-                                        legacySet(block, 2, true);
-                                        p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20, 1, false, false, true));
-                                    }
-                                    case "leaves" -> {
-                                        flags.put(key, 3);
-                                        legacySet(block, 3, true);
-                                        p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 1800, 1, false, false, true));
-                                    }
-                                    case "wood" -> {
-                                        flags.put(key, 2);
-                                        legacySet(block, 2, true);
-                                        p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 20, 0, false, false, true));
-                                    }
-                                    case "terrain" -> {
-                                        flags.put(key, 1);
-                                        Vars.setTemp(FireGemFeature.unbreakableKey(block), true);
-                                    }
-                                    default -> { }
-                                }
-                            } catch (RuntimeException ex) {
-                                plugin.getLogger().warning("Life Vortex block conversion failed at " + blockKey(block) + ": " + ex);
-                            }
+
+                for (int x = -scanRadius; x <= scanRadius; x++) {
+                    for (int y = -scanRadius; y <= scanRadius; y++) {
+                        for (int z = -scanRadius; z <= scanRadius; z++) {
+                            int bx = loc.getBlockX() + x, by = loc.getBlockY() + y, bz = loc.getBlockZ() + z;
+                            if (by < w.getMinHeight() || by >= w.getMaxHeight() || !w.isChunkLoaded(bx >> 4, bz >> 4)) continue;
+                            Block block = w.getBlockAt(bx, by, bz);
+                            org.bukkit.Location candidateLoc = block.getLocation();
+                            double dx = (Math.floor(candidateLoc.getX()) + 0.5) - loc.getX();
+                            double dy = (Math.floor(candidateLoc.getY()) + 0.5) - loc.getY();
+                            double dz = (Math.floor(candidateLoc.getZ()) + 0.5) - loc.getZ();
+                            double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                            String blockKey = blockKey(block);
+                            if (block.getType() == Material.AIR) continue;
+                            int shell = (int) Math.ceil(distance * shellsPerBlock);
+                            if (shell < 1) shell = 1;
+                            if (shell > totalShells) continue;
+                            String c = vortexCategorize(block);
+                            if (c.isEmpty()) continue;
+                            cat.put(blockKey, c);
+                            origData.put(blockKey, block.getBlockData().clone());
+                            int step = (int) Math.ceil((shell * (double) frames) / totalShells);
+                            stepBlocks.computeIfAbsent(step, k -> new ArrayList<>()).add(block);
                         }
                     }
-                    double visualRadius = (circleRadius * frame) / frames;
-                    double prevVisual = (circleRadius * (frame - 1.0)) / frames;
-                    try {
-                        lifeVortexDustCircle(prevVisual + (visualRadius - prevVisual) / 3, loc2);
-                        lifeVortexDustCircle(prevVisual + ((visualRadius - prevVisual) * 2) / 3, loc2);
-                        lifeVortexDustCircle(visualRadius, loc2);
-                    } catch (RuntimeException ex) { warnLifeVortexVisual(ex); }
-                    if (frame >= frames) {
-                        cancel();
-                        runAfterFrames(p, uuid, loc2, circleRadius, changed, origData, writtenData, flags);
-                    }
                 }
-            }.runTaskTimer(plugin, 1L, 1L);
+
+                if (!session.active()) return;
+                org.bukkit.Location loc2 = loc.clone().add(0, 0.3, 0);
+                org.bukkit.scheduler.BukkitTask expansion = new org.bukkit.scheduler.BukkitRunnable() {
+                    int frame = 0;
+
+                    @Override public void run() {
+                        try { advance(); }
+                        catch (RuntimeException ex) {
+                            plugin.getLogger().warning("Life Vortex expansion stopped: " + ex);
+                            session.finish();
+                        }
+                    }
+                    private void advance() {
+                        if (!session.active()) return;
+                        frame++;
+                        List<Block> blocks = stepBlocks.get(frame);
+                        if (blocks != null) {
+                            for (Block block : blocks) {
+                                if (!session.active()) return;
+                                String c = cat.get(blockKey(block));
+                                if (c == null) continue;
+                                try {
+                                    if (!block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) continue;
+                                    Material replacement = switch (c) {
+                                        case "plant" -> Material.DEAD_TUBE_CORAL_FAN;
+                                        case "upper", "water" -> Material.AIR;
+                                        case "leaves" -> List.of(Material.TUFF, Material.DEAD_TUBE_CORAL_BLOCK,
+                                                Material.DEAD_BUBBLE_CORAL_BLOCK).get(ThreadLocalRandom.current().nextInt(3));
+                                        case "wood" -> Material.ACACIA_LOG;
+                                        case "terrain" -> List.of(Material.TUFF, Material.DEAD_TUBE_CORAL_BLOCK,
+                                                Material.DEAD_BUBBLE_CORAL_BLOCK, Material.DEAD_BRAIN_CORAL_BLOCK,
+                                                Material.DEAD_FIRE_CORAL_BLOCK, Material.DEAD_HORN_CORAL_BLOCK)
+                                                .get(ThreadLocalRandom.current().nextInt(6));
+                                        default -> null;
+                                    };
+                                    if (replacement == null) continue;
+                                    BlockData proposed = Bukkit.createBlockData(replacement);
+                                    if (proposed instanceof Waterlogged waterlogged) waterlogged.setWaterlogged(false);
+                                    String key = blockKey(block);
+                                    if (!LifeVortexBlockRules.convert(true, origData.get(key), block.getBlockData(), proposed)) continue;
+                                    // Track the intended write first: a throwing setter may already have changed the block.
+                                    writtenData.put(key, proposed.clone());
+                                    changed.add(block.getLocation());
+                                    block.setBlockData(proposed, false);
+                                    if (!session.active()) {
+                                        if (block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
+                                                && LifeVortexBlockRules.restore(true, origData.get(key), proposed, block.getBlockData())) {
+                                            block.setBlockData(origData.get(key), false);
+                                        }
+                                        return;
+                                    }
+                                    if (!proposed.equals(block.getBlockData())) continue;
+                                    switch (c) {
+                                        case "plant" -> {
+                                            flags.put(key, 2);
+                                            legacySet(block, 2, true);
+                                            p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20, 1, false, false, true));
+                                        }
+                                        case "leaves" -> {
+                                            flags.put(key, 3);
+                                            legacySet(block, 3, true);
+                                            p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 1800, 1, false, false, true));
+                                        }
+                                        case "wood" -> {
+                                            flags.put(key, 2);
+                                            legacySet(block, 2, true);
+                                            p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 20, 0, false, false, true));
+                                        }
+                                        case "terrain" -> {
+                                            flags.put(key, 1);
+                                            Vars.setTemp(FireGemFeature.unbreakableKey(block), true);
+                                        }
+                                        default -> { }
+                                    }
+                                } catch (RuntimeException ex) {
+                                    plugin.getLogger().warning("Life Vortex block conversion failed at " + blockKey(block) + ": " + ex);
+                                }
+                            }
+                        }
+                        if (!session.active()) return;
+                        double visualRadius = (circleRadius * frame) / frames;
+                        double prevVisual = (circleRadius * (frame - 1.0)) / frames;
+                        try {
+                            lifeVortexDustCircle(prevVisual + (visualRadius - prevVisual) / 3, loc2);
+                            lifeVortexDustCircle(prevVisual + ((visualRadius - prevVisual) * 2) / 3, loc2);
+                            lifeVortexDustCircle(visualRadius, loc2);
+                        } catch (RuntimeException ex) { warnLifeVortexVisual(ex); }
+                        if (frame >= frames) {
+                            cancel();
+                            runAfterFrames(loc2, circleRadius, session, completed);
+                        }
+                    }
+                }.runTaskTimer(plugin, 1L, 1L);
+                session.track(expansion::cancel);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Life Vortex setup failed: " + ex);
+                session.finish();
+            }
         }
 
         static String blockKey(Block b) {
@@ -1258,62 +1314,77 @@ public class LifeGemFeature implements Feature {
             return "";
         }
 
-        /** Complete circles ×120 (every other), then restore unchanged writes. */
-        static void runAfterFrames(Player p, UUID uuid, org.bukkit.Location loc2,
-                                   double circleRadius, List<org.bukkit.Location> changed,
-                                   Map<String, BlockData> origData, Map<String, BlockData> writtenData,
-                                   Map<String, Integer> flags) {
+        /** Complete circles ×120 (every other), then finish the tracked cast. */
+        private static void runAfterFrames(org.bukkit.Location loc2, double circleRadius,
+                                           LifeVortexLifecycle session, boolean[] completed) {
             try { lifeVortexCompleteCircle(circleRadius, loc2); }
             catch (RuntimeException ex) { warnLifeVortexVisual(ex); }
-            new org.bukkit.scheduler.BukkitRunnable() {
-                int i = 0;
-
-                @Override
-                public void run() {
-                    i++;
-                    if (i % 2 == 0) {
-                        try { lifeVortexCompleteCircle(circleRadius, loc2); }
-                        catch (RuntimeException ex) { warnLifeVortexVisual(ex); }
-                    }
-                    if (i >= 120) {
-                        cancel();
-                        Vars.setTemp("-lifeActive", false);
-                        int skipped = 0;
-                        for (org.bukkit.Location blockLoc : changed) {
-                            try {
-                                var world = blockLoc.getWorld();
-                                if (world == null || !world.isChunkLoaded(blockLoc.getBlockX() >> 4, blockLoc.getBlockZ() >> 4)) {
-                                    skipped++;
-                                    continue;
-                                }
-                                Block b = blockLoc.getBlock();
-                                String key = blockKey(b);
-                                Integer flag = flags.get(key);
-                                if (flag != null && flag == 1) Vars.setTemp(FireGemFeature.unbreakableKey(b), false);
-                                else if (flag != null) Vars.deleteTemp("-unbreakable" + flag + "::" + FireGemFeature.blockString(b));
-                                BlockData original = origData.get(key);
-                                if (LifeVortexBlockRules.restore(true, original, writtenData.get(key), b.getBlockData())) {
-                                    b.setBlockData(original, false);
-                                } else {
-                                    skipped++;
-                                }
-                            } catch (RuntimeException ex) {
-                                skipped++;
-                                plugin.getLogger().warning("Life Vortex block restoration failed: " + ex);
+            try {
+                org.bukkit.scheduler.BukkitTask holding = new org.bukkit.scheduler.BukkitRunnable() {
+                    int i;
+                    @Override public void run() {
+                        try {
+                            i++;
+                            if (i % 2 == 0) {
+                                try { lifeVortexCompleteCircle(circleRadius, loc2); }
+                                catch (RuntimeException ex) { warnLifeVortexVisual(ex); }
                             }
+                            if (i >= 120) {
+                                completed[0] = true;
+                                session.finish();
+                            }
+                        } catch (RuntimeException ex) {
+                            plugin.getLogger().warning("Life Vortex holding task stopped: " + ex);
+                            session.finish();
                         }
-                        if (skipped > 0) {
-                            plugin.getLogger().warning("Life Vortex left " + skipped + " block(s) unchanged or unconfirmed; inspect the cast area.");
-                            try {
-                                if (p.isOnline()) p.sendMessage(Text.mm("&cSome Vortex blocks could not be safely restored; inspect the cast area."));
-                            } catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex warning could not be sent: " + ex); }
-                        }
-                        Vars.deleteTemp("-lifeActive");
-                        Vars.deleteTemp("-LifeVortexCasting::" + uuid);
-                        Bliss.blissSetCooldown("Vitality::" + uuid, 31_000L, p);
                     }
+                }.runTaskTimer(plugin, 2L, 2L);
+                session.track(holding::cancel);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Life Vortex holding task could not start: " + ex);
+                session.finish();
+            }
+        }
+
+        private static void restoreVortex(Player p, UUID uuid, List<org.bukkit.Location> changed,
+                                          Map<String, BlockData> origData, Map<String, BlockData> writtenData,
+                                          Map<String, Integer> flags, boolean completed) {
+            int skipped = 0;
+            for (org.bukkit.Location blockLoc : changed) {
+                try {
+                    var world = blockLoc.getWorld();
+                    if (world == null || !world.isChunkLoaded(blockLoc.getBlockX() >> 4, blockLoc.getBlockZ() >> 4)) {
+                        skipped++;
+                        continue;
+                    }
+                    Block b = blockLoc.getBlock();
+                    String key = blockKey(b);
+                    Integer flag = flags.get(key);
+                    if (flag != null && flag == 1) Vars.setTemp(FireGemFeature.unbreakableKey(b), false);
+                    else if (flag != null) Vars.deleteTemp("-unbreakable" + flag + "::" + FireGemFeature.blockString(b));
+                    BlockData original = origData.get(key);
+                    if (LifeVortexBlockRules.restore(true, original, writtenData.get(key), b.getBlockData())) {
+                        b.setBlockData(original, false);
+                    } else skipped++;
+                } catch (RuntimeException ex) {
+                    skipped++;
+                    plugin.getLogger().warning("Life Vortex block restoration failed: " + ex);
                 }
-            }.runTaskTimer(plugin, 2L, 2L);
+            }
+            if (skipped > 0) {
+                plugin.getLogger().warning("Life Vortex left " + skipped + " block(s) unchanged or unconfirmed; inspect the cast area.");
+                try {
+                    if (p.isOnline()) p.sendMessage(Text.mm("&cSome Vortex blocks could not be safely restored; inspect the cast area."));
+                } catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex warning could not be sent: " + ex); }
+            }
+            try { Vars.deleteTemp("-lifeActive"); }
+            catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex global flag cleanup failed: " + ex); }
+            try { Vars.deleteTemp("-LifeVortexCasting::" + uuid); }
+            catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex owner flag cleanup failed: " + ex); }
+            if (completed) {
+                try { Bliss.blissSetCooldown("Vitality::" + uuid, 31_000L, p); }
+                catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex cooldown update failed: " + ex); }
+            }
         }
 
         /* --- on damage: circle regen when dealing damage --- */
