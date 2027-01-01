@@ -42,7 +42,6 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
@@ -150,6 +149,7 @@ public class FireGemFeature implements Feature {
 
     static final Color FIRE_ORANGE = Color.fromRGB(254, 129, 32);
     private Listener listener;
+    private FireGemPickup firePickup;
     private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
     @Override
@@ -162,6 +162,10 @@ public class FireGemFeature implements Feature {
         plugin = p;
         Vars.setTemp("-FireGemMeteorShowerEnabled", METEOR_SHOWER_ENABLED);
 
+        // Rebuild on feature reload rather than retaining stale recipes or fallback results.
+        CRISP_RESULT.clear();
+        SMELT_CACHE.clear();
+        CRISP_FALLBACK = false;
         // on load: cooking recipe map (Java scans synchronously — no Skript waits needed)
         Iterator<Recipe> it = Bukkit.recipeIterator();
         while (it.hasNext()) {
@@ -182,6 +186,8 @@ public class FireGemFeature implements Feature {
 
         listener = new Handler();
         Bukkit.getPluginManager().registerEvents(listener, plugin);
+        firePickup = new FireGemPickup(plugin);
+        firePickup.enable();
 
         // every 3 seconds: drain food of crisped players near their crisp location
         scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
@@ -200,40 +206,32 @@ public class FireGemFeature implements Feature {
             }
         }, 60L, 60L));
 
-        // every 8 ticks: smelt dropped items on the ground near active crisp zones
+        // Every eight ticks: transform only plain, single-stack ground inputs.
         scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            if (CRISP_ACTIVE_PLAYERS.isEmpty()) return;
             for (UUID owner : List.copyOf(CRISP_ACTIVE_PLAYERS)) {
-                Player pl = Bukkit.getPlayer(owner);
-                if (pl == null || !pl.isOnline()) { CRISP_ACTIVE_PLAYERS.remove(owner); continue; }
-                if (!CRISP_ACTIVE.contains(owner)) { CRISP_ACTIVE_PLAYERS.remove(owner); continue; }
-                Location loc = CRISP_LOC.get(owner);
-                if (loc == null || loc.getWorld() == null) continue;
-                for (Entity e : loc.getWorld().getNearbyEntities(
-                        new BoundingBox(loc.getX() - 5, loc.getY() - 5, loc.getZ() - 5,
-                                loc.getX() + 5, loc.getY() + 5, loc.getZ() + 5))) {
-                    if (!(e instanceof Item drop) || !drop.isOnGround()) continue;
-                    ItemStack stack = drop.getItemStack();
-                    ItemStack out = crispSmelt(stack);
-                    if (out.getType() == Material.AIR) continue;
-                    int total = stack.getAmount() * out.getAmount();
-                    int maxStack = Math.max(1, out.getMaxStackSize());
-                    out.setAmount(Math.min(total, maxStack));
-                    drop.setItemStack(out);
-                    int extra = total - out.getAmount();
-                    while (extra > 0) {
-                        int batch = Math.min(extra, maxStack);
-                        ItemStack extraStack = out.clone();
-                        extraStack.setAmount(batch);
-                        drop.getWorld().dropItemNaturally(drop.getLocation(), extraStack);
-                        extra -= batch;
+                try {
+                    Player pl = Bukkit.getPlayer(owner);
+                    if (pl == null || !pl.isOnline() || !CRISP_ACTIVE.contains(owner)) {
+                        CRISP_ACTIVE_PLAYERS.remove(owner);
+                        continue;
                     }
-                    Location smeltLoc = drop.getLocation().add(0, 0.25, 0);
-                    smeltLoc.getWorld().playSound(smeltLoc, "block.fire.extinguish", 1.5f, 1.0f);
-                    flameAt(smeltLoc, 0, 0.20, 0);
-                    flameAt(smeltLoc, 0.05, 0.15, 0.02);
-                    flameAt(smeltLoc, -0.04, 0.12, -0.03);
-                }
+                    Location loc = CRISP_LOC.get(owner);
+                    if (loc == null || loc.getWorld() == null
+                            || !loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) continue;
+                    for (Entity e : loc.getWorld().getNearbyEntities(
+                            new BoundingBox(loc.getX() - 5, loc.getY() - 5, loc.getZ() - 5,
+                                    loc.getX() + 5, loc.getY() + 5, loc.getZ() + 5))) {
+                        if (!(e instanceof Item drop)) continue;
+                        try {
+                            if (!drop.isValid() || drop.isDead() || !drop.isOnGround()
+                                    || !drop.getWorld().equals(loc.getWorld())
+                                    || drop.getLocation().distanceSquared(loc) > 25) continue;
+                            smeltGroundItem(drop);
+                        } catch (RuntimeException ex) {
+                            plugin.getLogger().warning("Crisp ground item failed: " + ex);
+                        }
+                    }
+                } catch (RuntimeException ex) { plugin.getLogger().warning("Crisp ground scan failed: " + ex); }
             }
         }, 8L, 8L));
 
@@ -307,6 +305,7 @@ public class FireGemFeature implements Feature {
     @Override
     public void disable() {
         if (crispLifecycle != null) crispLifecycle.finish();
+        if (firePickup != null) { firePickup.disable(); firePickup = null; }
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -358,10 +357,6 @@ public class FireGemFeature implements Feature {
     /* ------------------------------------------------------------------ */
     /* Small helpers                                                       */
     /* ------------------------------------------------------------------ */
-
-    static void flameAt(Location at, double ox, double oy, double oz) {
-        at.getWorld().spawnParticle(Particle.FLAME, at, 0, ox, oy, oz, 1);
-    }
 
     static double pct(BossBar bar) {
         return bar.progress() * 100.0;
@@ -424,6 +419,34 @@ public class FireGemFeature implements Feature {
     /* ------------------------------------------------------------------ */
     /* Crisp cooking                                                       */
     /* ------------------------------------------------------------------ */
+
+    private static void smeltGroundItem(Item drop) {
+        ItemStack original = drop.getItemStack().clone();
+        if (!FireGemPickup.plain(original)) return;
+        ItemStack output = crispSmelt(original);
+        if (output == null || output.getType().isAir() || output.isSimilar(original)) return;
+        int amount = FireGemSmeltRules.groundOutput(original.getAmount(), output.getAmount(), output.getMaxStackSize());
+        if (amount == 0 || !original.equals(drop.getItemStack())) return;
+        output.setAmount(amount);
+        try {
+            drop.setItemStack(output);
+            if (!output.equals(drop.getItemStack())) throw new IllegalStateException("ground item verification did not match");
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Crisp ground item " + drop.getUniqueId()
+                    + " is unconfirmed; inspect nearby items before replacing them: " + ex);
+            return;
+        }
+        try {
+            Location at = drop.getLocation().add(0, .25, 0);
+            at.getWorld().playSound(at, "block.fire.extinguish", 1.5f, 1f);
+        } catch (RuntimeException ex) { plugin.getLogger().warning("Crisp ground sound failed: " + ex); }
+        try {
+            Location at = drop.getLocation().add(0, .25, 0);
+            at.getWorld().spawnParticle(Particle.FLAME, at, 0, 0, .20, 0, 1, null, true);
+            at.getWorld().spawnParticle(Particle.FLAME, at, 0, .05, .15, .02, 1, null, true);
+            at.getWorld().spawnParticle(Particle.FLAME, at, 0, -.04, .12, -.03, 1, null, true);
+        } catch (RuntimeException ex) { plugin.getLogger().warning("Crisp ground particles failed: " + ex); }
+    }
 
     /** crispSmelt */
     public static ItemStack crispSmelt(ItemStack stack) {
@@ -1566,40 +1589,6 @@ public class FireGemFeature implements Feature {
             }
         }
 
-        /* --- pickup: smelt with fire gem held/offhand --- */
-        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-        public void onPickup(EntityPickupItemEvent e) {
-            if (!(e.getEntity() instanceof Player p)) return;
-            boolean gem = Bliss.isWieldingGemOrGold(p.getInventory().getItemInMainHand(), "fire")
-                    || Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "fire");
-            if (!gem) return;
-            ItemStack stack = e.getItem().getItemStack();
-            ItemStack out = crispSmelt(stack);
-            if (out.getType() == Material.AIR) return;
-            Material rawType = stack.getType();
-            int amount = stack.getAmount();
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!p.isOnline()) return;
-                Map<Integer, ItemStack> notRemoved = p.getInventory()
-                        .removeItem(new ItemStack(rawType, amount));
-                int leftover = 0;
-                for (ItemStack rem : notRemoved.values()) {
-                    leftover += rem.getAmount();
-                }
-                int removed = amount - leftover;
-                if (removed <= 0) return;
-                ItemStack smelted = out.clone();
-                smelted.setAmount(removed);
-                Map<Integer, ItemStack> overflow = p.getInventory().addItem(smelted);
-                for (ItemStack drop : overflow.values()) {
-                    p.getWorld().dropItemNaturally(p.getLocation(), drop);
-                }
-                Location loc = p.getLocation();
-                loc.getWorld().playSound(loc, "block.fire.extinguish", 1.5f, 1.0f);
-                Location above = p.getLocation().add(0, 0.5, 0);
-                above.getWorld().spawnParticle(Particle.FLAME, above, 5,
-                        0.25, 0.4, 0.25, 0);
-            }, 1L);
-        }
+
     }
 }

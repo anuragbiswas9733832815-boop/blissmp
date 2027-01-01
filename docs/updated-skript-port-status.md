@@ -37,8 +37,20 @@ features remain active unless explicitly changed below.
   before using Crisp. Cozy Campfire orbit, expansion and healing particles now
   request forced visibility as in the updated source. A particle error disables
   that campfire's subsequent visuals without stopping its buff timer; potion,
-  block and scheduler failures remain separate risks. Live multiplayer and
-  protection-plugin testing is still required.
+  block and scheduler failures remain separate risks. Fire-gem pickup smelting now
+  waits until the pickup event settles, ignores customized inputs, and converts
+  only complete plain stacks found in storage slots that were empty before the
+  first same-material pickup. The total is capped by uncancelled pickup counts;
+  merged or moved items may therefore remain raw. Replacement is a single-slot
+  write, checked afterwards; uncertain writes warn the player and operator log
+  rather than retrying or dropping overflow. Concurrent inventory changes can
+  still make pickup attribution ambiguous. Crisp ground smelting now skips
+  customized items and outputs that cannot fit in the original item entity,
+  checks the source stack and spherical five-block radius, and isolates one item
+  or visual failure from other scans. It does not fire a protection event and
+  neither conversion is crash-atomic. Recipe caches are rebuilt on feature
+  enable but do not track later recipe changes. Backups, live inventory, item
+  entity and protection-plugin testing remain necessary.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
   Directional double-tap now uses the updated 33-second cooldown; right-click
   retains its 31-second cooldown. Both use the same cooldown key, so switching
