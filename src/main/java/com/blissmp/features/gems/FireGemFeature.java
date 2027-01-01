@@ -35,9 +35,7 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
-import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
@@ -304,8 +302,14 @@ public class FireGemFeature implements Feature {
             for (Map.Entry<UUID, ArmorStand> en : List.copyOf(CAMP_STAND.entrySet())) {
                 UUID uuid = en.getKey();
                 ArmorStand stand = en.getValue();
-                if (stand == null || !stand.isValid()) { CAMP_STAND.remove(uuid); continue; }
+                if (stand == null || !stand.isValid()) {
+                    CAMP_STAND.remove(uuid);
+                    CAMP_LOC.remove(uuid);
+                    continue;
+                }
                 Location camp = CAMP_LOC.get(uuid);
+                if (camp != null && camp.getWorld() != null
+                        && !camp.getWorld().isChunkLoaded(camp.getBlockX() >> 4, camp.getBlockZ() >> 4)) continue;
                 if (camp == null || camp.getWorld() == null
                         || camp.getBlock().getType() != Material.SOUL_CAMPFIRE) {
                     stand.remove();
@@ -677,37 +681,16 @@ public class FireGemFeature implements Feature {
 
     static void removeCurrentCampfire(Player p) {
         UUID uuid = p.getUniqueId();
+        Integer task = CAMP_TASKS.remove(uuid);
+        if (task != null) Bukkit.getScheduler().cancelTask(task);
         Location old = CAMP_LOC.get(uuid);
-        if (old != null && old.getBlock().getType() == Material.SOUL_CAMPFIRE) {
+        if (old != null && old.getWorld() != null
+                && old.getWorld().isChunkLoaded(old.getBlockX() >> 4, old.getBlockZ() >> 4)
+                && old.getBlock().getType() == Material.SOUL_CAMPFIRE) {
             old.getBlock().setType(Material.AIR);
         }
         removeCampfireStand(p);
         CAMP_LOC.remove(uuid);
-    }
-
-    static void removeCampfire(Player p, Block b) {
-        UUID uuid = p.getUniqueId();
-        Location camp = CAMP_LOC.get(uuid);
-        if (camp != null && camp.getBlockX() == b.getX() && camp.getBlockY() == b.getY()
-                && camp.getBlockZ() == b.getZ() && camp.getWorld().equals(b.getWorld())) {
-            removeCampfireStand(p);
-            CAMP_LOC.remove(uuid);
-        }
-    }
-
-    /** cleanupCampfireLocation */
-    static void cleanupCampfireLocation(Location l) {
-        for (Map.Entry<UUID, Location> en : List.copyOf(CAMP_LOC.entrySet())) {
-            Location v = en.getValue();
-            if (v != null && v.getWorld() != null && v.getWorld().equals(l.getWorld())
-                    && v.getBlockX() == l.getBlockX() && v.getBlockY() == l.getBlockY()
-                    && v.getBlockZ() == l.getBlockZ()) {
-                UUID owner = en.getKey();
-                ArmorStand stand = CAMP_STAND.remove(owner);
-                if (stand != null && stand.isValid()) stand.remove();
-                CAMP_LOC.remove(owner);
-            }
-        }
     }
 
     /** cosyTimer — heal eligible players around the campfire every 20 ticks. */
@@ -1452,6 +1435,9 @@ public class FireGemFeature implements Feature {
         /* --- campfire placement loop (9000 ticks) --- */
         void startCampfireLoop(Player player, Block cb, Location pl) {
             UUID uuid = player.getUniqueId();
+            ArmorStand expectedStand = CAMP_STAND.get(uuid);
+            Location expectedLocation = CAMP_LOC.get(uuid);
+            if (expectedStand == null || expectedLocation == null) return;
             double campRadius = 4;
             int growTicks = 40;
             FireVisualGuard visuals = new FireVisualGuard(ex -> plugin.getLogger().warning(
@@ -1459,49 +1445,59 @@ public class FireGemFeature implements Feature {
             int taskId = new org.bukkit.scheduler.BukkitRunnable() {
                 int t = 0;
 
+                private void stop() {
+                    cancel();
+                    CAMP_TASKS.remove(uuid, getTaskId());
+                }
+
                 @Override
                 public void run() {
-                    ArmorStand stand = CAMP_STAND.get(uuid);
-                    Location camp = CAMP_LOC.get(uuid);
-                    if (stand == null || !stand.isValid()) { cancel(); CAMP_TASKS.remove(uuid); return; }
-                    if (cb.getType() != Material.SOUL_CAMPFIRE || camp == null) {
-                        stand.remove();
-                        CAMP_STAND.remove(uuid);
-                        CAMP_LOC.remove(uuid);
-                        cancel();
-                        CAMP_TASKS.remove(uuid);
+                    if (!FireCampfireRules.ownsSession(CAMP_STAND.get(uuid) == expectedStand,
+                            CAMP_LOC.get(uuid) == expectedLocation)) {
+                        stop();
                         return;
                     }
-                    visuals.run(() -> campfireOrbit(pl, t));
-                    double pulseRadius;
-                    if (t < growTicks) {
-                        double frame = t + 1;
-                        pulseRadius = campRadius * (frame / 40.0);
-                    } else {
-                        int pulseTick = (t - growTicks) % 40;
-                        double frame = pulseTick + 1;
-                        pulseRadius = campRadius * (frame / 40.0);
-                        if (t % 20 == 0) cosyTimer(player, campRadius, visuals);
-                    }
-                    visuals.run(() -> campfireCircleExpansion(pl, pulseRadius));
-                    t++;
-                    if (t >= 9000) {
-                        cancel();
-                        CAMP_TASKS.remove(uuid);
+                    try {
+                        boolean loaded = cb.getWorld().isChunkLoaded(cb.getX() >> 4, cb.getZ() >> 4);
+                        if (!loaded) {
+                            CAMP_LOC.remove(uuid, expectedLocation);
+                            CAMP_STAND.remove(uuid, expectedStand);
+                            if (expectedStand.isValid()) expectedStand.remove();
+                            stop();
+                            return;
+                        }
+                        if (!FireCampfireRules.present(true, cb.getType() == Material.SOUL_CAMPFIRE,
+                                expectedStand.isValid())) {
+                            CAMP_LOC.remove(uuid, expectedLocation);
+                            CAMP_STAND.remove(uuid, expectedStand);
+                            if (expectedStand.isValid()) expectedStand.remove();
+                            stop();
+                            return;
+                        }
+                        visuals.run(() -> campfireOrbit(pl, t));
+                        double pulseRadius;
+                        if (t < growTicks) {
+                            pulseRadius = campRadius * ((t + 1) / 40.0);
+                        } else {
+                            pulseRadius = campRadius * (((t - growTicks) % 40 + 1) / 40.0);
+                            if (t % 20 == 0) cosyTimer(player, campRadius, visuals);
+                        }
+                        visuals.run(() -> campfireCircleExpansion(pl, pulseRadius));
+                        t++;
+                        if (t >= 9000) stop();
+                    } catch (RuntimeException ex) {
+                        plugin.getLogger().warning("Cozy Campfire timer stopped for " + uuid + ": " + ex);
+                        stop();
                     }
                 }
             }.runTaskTimer(plugin, 1L, 1L).getTaskId();
             CAMP_TASKS.put(uuid, taskId);
         }
 
-        /* --- campfire cleanup on break/explode/physics + unbreakable flags --- */
+        /* --- break protection for Crisp and other effects --- */
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
         public void onBreak(BlockBreakEvent e) {
-            // 1) soul campfire broken → remove matching owner camps
-            if (e.getBlock().getType() == Material.SOUL_CAMPFIRE) {
-                for (Player pl : Bukkit.getOnlinePlayers()) removeCampfire(pl, e.getBlock());
-            }
-            // 2) meteor shower center: no breaking near it
+            // Meteor shower center: no breaking near it
             if (METEOR_SHOWER_ENABLED) {
                 for (Player pl : Bukkit.getOnlinePlayers()) {
                     Object center = Vars.getTemp("-MeteorShowerCenter::" + pl.getUniqueId());
@@ -1535,35 +1531,11 @@ public class FireGemFeature implements Feature {
                     }
                 }
             }
-            // 4) soul campfire broken → cleanup by location
-            if (e.getBlock().getType() == Material.SOUL_CAMPFIRE) {
-                cleanupCampfireLocation(e.getBlock().getLocation());
-            }
         }
 
         /** Skript keys {-unbreakable2::%block%} / {-unbreakable3::%block%}. */
         static String legacyKey(Block b, int n) {
             return "-unbreakable" + n + "::" + blockString(b);
-        }
-
-        @EventHandler(priority = EventPriority.HIGH)
-        public void onExplode(BlockExplodeEvent e) {
-            for (Block block : e.blockList()) {
-                if (block.getType() == Material.SOUL_CAMPFIRE) {
-                    cleanupCampfireLocation(block.getLocation());
-                }
-            }
-        }
-
-        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-        public void onPhysics(BlockPhysicsEvent e) {
-            if (e.getBlock().getType() != Material.SOUL_CAMPFIRE) return;
-            Block block = e.getBlock();
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (block.getType() != Material.SOUL_CAMPFIRE) {
-                    cleanupCampfireLocation(block.getLocation());
-                }
-            }, 1L);
         }
 
         /* --- ignite protection near speed storms --- */

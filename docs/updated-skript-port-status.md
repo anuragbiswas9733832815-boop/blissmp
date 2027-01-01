@@ -36,8 +36,16 @@ features remain active unless explicitly changed below.
   leave changes behind. Backups and live Paper/plugin testing remain necessary
   before using Crisp. Cozy Campfire orbit, expansion and healing particles now
   request forced visibility as in the updated source. A particle error disables
-  that campfire's subsequent visuals without stopping its buff timer; potion,
-  block and scheduler failures remain separate risks. Fire-gem pickup smelting now
+  that campfire's subsequent visuals without stopping its buff timer. Campfire
+  timers now belong to their exact stand and location session; replacing a camp
+  cancels the old timer so it cannot tear down the new camp. Break, explosion and
+  physics cleanup observes the actual block on a later timer tick rather than
+  tearing down a camp before an event can be cancelled. Unloading its chunk stops
+  that camp's timer and can leave its physical block behind; a later cast does
+  not load the old chunk to remove it. An identical replacement soul campfire
+  remains indistinguishable from the original. Placement still writes blocks
+  directly and is not protection-aware; potion, block and scheduling failures
+  remain separate risks. Fire-gem pickup smelting now
   waits until the pickup event settles, ignores customized inputs, and converts
   only complete plain stacks found in storage slots that were empty before the
   first same-material pickup. The total is capped by uncancelled pickup counts;
