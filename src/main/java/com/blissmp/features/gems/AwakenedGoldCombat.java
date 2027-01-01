@@ -100,7 +100,7 @@ final class AwakenedGoldCombat implements Listener {
             blackFlash(event, attacker, target);
         }
         if (has(attacker, "fire") && ThreadLocalRandom.current().nextInt(100) < 15) {
-            GoldFireIgnition.schedule(plugin, event, target);
+            GoldFireIgnition.schedule(plugin, () -> active, event, target);
         }
         if (has(attacker, "life") && undead(target)) {
             double bonus = setting("life-undead-bonus", .5);

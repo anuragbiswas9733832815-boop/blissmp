@@ -953,8 +953,11 @@ without resolving server-specific settings and prior branding changes.
   Awakened Fire and Flux melee fragments also apply to non-living entities, as
   in the source; Black Flash still requires a living victim. Ordinary and
   Awakened Gold melee ignition now waits one tick and skips damage cancelled by
-  later listeners or a dead, invalid or world-changed target; it can therefore
-  ignite fewer targets than the source. Ordinary and Awakened Gold Fire arrow
+  later listeners, a disabled listener, or a dead, invalid or world-changed
+  target; it can therefore ignite fewer targets than the source. It preserves
+  longer existing fire ticks instead of shortening another effect. Eligibility
+  is sampled at the hit, not rechecked against the attacker's later inventory.
+  Ordinary and Awakened Gold Fire arrow
   procs now wait one tick for bow-event cancellation and require the same valid,
   live arrow in the original world, not embedded in a block, and an active
   listener. A replaced, removed or already embedded arrow is skipped; an arrow

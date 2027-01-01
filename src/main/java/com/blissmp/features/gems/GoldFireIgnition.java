@@ -6,22 +6,25 @@ import org.bukkit.entity.Entity;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /** Defers Gold's melee ignition until other damage listeners have run. */
 final class GoldFireIgnition {
     private GoldFireIgnition() { }
 
-    static boolean mayIgnite(boolean cancelled, boolean valid, boolean dead, boolean sameWorld) {
-        return !cancelled && valid && !dead && sameWorld;
+    static boolean mayIgnite(boolean enabled, boolean cancelled, boolean valid, boolean dead, boolean sameWorld) {
+        return enabled && !cancelled && valid && !dead && sameWorld;
     }
 
-    static void schedule(BlissMP plugin, EntityDamageByEntityEvent event, Entity target) {
+    static int fireTicks(int existing) { return Math.max(existing, 80); }
+
+    static void schedule(BlissMP plugin, BooleanSupplier enabled, EntityDamageByEntityEvent event, Entity target) {
         try {
             UUID world = target.getWorld().getUID();
             Bukkit.getScheduler().runTask(plugin, () -> {
                 try {
-                    if (mayIgnite(event.isCancelled(), target.isValid(), target.isDead(),
-                            world.equals(target.getWorld().getUID()))) target.setFireTicks(80);
+                    if (mayIgnite(enabled.getAsBoolean(), event.isCancelled(), target.isValid(), target.isDead(),
+                            world.equals(target.getWorld().getUID()))) target.setFireTicks(fireTicks(target.getFireTicks()));
                 } catch (RuntimeException ex) {
                     plugin.getLogger().warning("Gold Fire ignition failed: " + ex.getMessage());
                 }
