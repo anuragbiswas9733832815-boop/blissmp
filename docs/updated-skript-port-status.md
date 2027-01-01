@@ -12,7 +12,14 @@ features remain active unless explicitly changed below.
   points; lines longer than about 51 blocks are truncated. Non-finite distances
   are skipped. A failed viewer no longer blocks other viewers, and a line setup
   failure no longer interrupts updates for other locked players; warnings are
-  rate-limited. Other Heart Lock and health-recalculation failures are not
+  rate-limited. Heart Precinct's visual now has twelve expanding frames followed
+  by three final rings on separate ticks at a captured target location, rather
+  than all three rings at once. Expansion and final dust request forced visibility
+  and skip unloaded sampled chunks; viewer failures are isolated. These cosmetic
+  casts cap at 32 and stop on caster/target logout, death or world change, plugin
+  disable or unexpected task failure. The first frame starts one tick after the
+  ability rather than immediately, and visual-cap/scheduling failures do not undo
+  the health effect. Other Heart Lock and health-recalculation failures are not
   isolated by this change. Live particle, combat and health-plugin testing is
   still required.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger

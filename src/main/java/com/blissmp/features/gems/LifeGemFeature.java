@@ -77,7 +77,9 @@ public class LifeGemFeature implements Feature {
     static final Color LIFE_PINK = Color.fromRGB(254, 4, 180);
     static final Color LIFE_DEEP = Color.fromRGB(255, 20, 147);
     private static long nextHeartLockVisualWarning;
+    private static long nextPrecinctVisualWarning;
     private Listener listener;
+    private LifePrecinctVisual precinctVisuals;
     private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
     @Override
@@ -88,7 +90,8 @@ public class LifeGemFeature implements Feature {
     @Override
     public void enable(BlissMP p) {
         plugin = p;
-        listener = new Handler();
+        precinctVisuals = new LifePrecinctVisual(p);
+        listener = new Handler(precinctVisuals);
         Bukkit.getPluginManager().registerEvents(listener, plugin);
 
         // every 1 tick: Heart Drainer zone application
@@ -290,6 +293,8 @@ public class LifeGemFeature implements Feature {
             if (t != null && !t.isCancelled()) t.cancel();
         }
         scheduledTasks.clear();
+        if (precinctVisuals != null) precinctVisuals.disable();
+        precinctVisuals = null;
         DRAINER_PLAYERS.clear();
         DRAINER_AFFECTED.clear();
         LOCK_PLAYERS.clear();
@@ -479,27 +484,33 @@ public class LifeGemFeature implements Feature {
 
     static void lifeCircleReal(double s, Entity p) {
         org.bukkit.Location pl = p.getLocation();
-        for (Player viewer : Bukkit.getOnlinePlayers()) {
+        LifeHeartLockVisual.forViewers(Bukkit.getOnlinePlayers(), viewer -> {
+            if (!viewer.getWorld().equals(pl.getWorld())) return;
             String lvl = particleLevel(viewer);
-            if (lvl.equals("none")) continue;
+            if (lvl.equals("none")) return;
             float size = lvl.equals("less") ? 0.4f : 0.9f;
-            int count = lvl.equals("none") ? 0 : 1;
+            Particle.DustOptions dust = new Particle.DustOptions(LIFE_PINK, size);
             for (int i = 1; i <= 120; i++) {
-                Vector v = spherical(s, i * 3.0);
-                viewer.spawnParticle(Particle.DUST, pl.clone().add(v), count,
-                        0, 0, 0, 0, new Particle.DustOptions(LIFE_PINK, size));
+                org.bukkit.Location at = pl.clone().add(spherical(s, i * 3.0));
+                if (!at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) continue;
+                viewer.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, dust, true);
             }
-        }
+        }, ex -> {
+            long now = System.currentTimeMillis();
+            if (now >= nextPrecinctVisualWarning) {
+                nextPrecinctVisualWarning = now + 10_000;
+                plugin.getLogger().warning("Life Precinct viewer failed: " + ex);
+            }
+        });
     }
 
-    static void lifeCircleRealLast(double s, Entity p) {
-        org.bukkit.Location pl = p.getLocation();
-        for (int n = 1; n <= 3; n++) {
-            for (int i = 1; i <= 120; i++) {
-                Vector v = spherical(s, i * 3.0);
-                pl.getWorld().spawnParticle(Particle.DUST, pl.clone().add(v), 1,
-                        0, 0, 0, 0, new Particle.DustOptions(LIFE_PINK, 0.9f));
-            }
+    /** Draw one of the source's three final rings at its captured center. */
+    static void lifeCircleRealLast(double s, org.bukkit.Location pl) {
+        Particle.DustOptions dust = new Particle.DustOptions(LIFE_PINK, 0.9f);
+        for (int i = 1; i <= 120; i++) {
+            org.bukkit.Location at = pl.clone().add(spherical(s, i * 3.0));
+            if (!at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) continue;
+            pl.getWorld().spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, dust, true);
         }
     }
 
@@ -568,6 +579,8 @@ public class LifeGemFeature implements Feature {
     /* ------------------------------------------------------------------ */
 
     static final class Handler implements Listener {
+        private final LifePrecinctVisual precinctVisuals;
+        Handler(LifePrecinctVisual precinctVisuals) { this.precinctVisuals = precinctVisuals; }
 
         /* --- LMB: Heart Drainer --- */
         @EventHandler(priority = EventPriority.HIGH)
@@ -840,22 +853,9 @@ public class LifeGemFeature implements Feature {
                 if (!loop.isDead()) loop.setHealth(getMaxHealthHp(loop));
             }
 
-            // 12 expanding visuals then a final ring
-            Entity finalTarget = target;
-            new org.bukkit.scheduler.BukkitRunnable() {
-                int frame = 1;
-
-                @Override
-                public void run() {
-                    double visualRadius = 3.0 * frame / 12;
-                    lifeCircleReal(visualRadius, finalTarget);
-                    frame++;
-                    if (frame > 12) {
-                        cancel();
-                        lifeCircleRealLast(3, finalTarget);
-                    }
-                }
-            }.runTaskTimer(plugin, 1L, 1L);
+            // Cosmetic work is bounded and does not change the applied health effects.
+            try { precinctVisuals.start(p, target); }
+            catch (RuntimeException ex) { plugin.getLogger().warning("Life Precinct visual could not start: " + ex); }
         }
 
         /* --- RMB: Life Circle (no target), bonemeal, Vitality Vortex double-click --- */
