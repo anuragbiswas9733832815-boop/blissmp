@@ -141,7 +141,11 @@ public final class PuffFeature implements Feature {
         for (Player player : Bukkit.getOnlinePlayers()) {
             resetDoubleJumpFlight(player);
         }
-        if (listener instanceof PuffListener puff) puff.stopAllGemJumps();
+        if (listener instanceof PuffListener puff) {
+            puff.active = false;
+            puff.pendingDashClicks.clear();
+            puff.stopAllGemJumps();
+        }
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -620,6 +624,8 @@ public final class PuffFeature implements Feature {
     // ------------------------------------------------------------------
 
     private final class PuffListener implements Listener {
+        private final java.util.Map<UUID, Object> pendingDashClicks = new java.util.HashMap<>();
+        private boolean active = true;
         private final java.util.Map<UUID, BukkitTask> gemJumpTrails = new java.util.HashMap<>();
         private final java.util.Map<UUID, BukkitTask> gemJumpArms = new java.util.HashMap<>();
 
@@ -689,24 +695,46 @@ public final class PuffFeature implements Feature {
             }
         }
 
-        /** Right click — Dash (tier2). */
+        /** Wait for other listeners before interpreting a gem Dash click. */
         @EventHandler
         public void onRightClick(PlayerInteractEvent event) {
-            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) {
-                return;
-            }
-            if (event.getAction() != Action.RIGHT_CLICK_AIR
-                    && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
-                return;
-            }
+            if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND
+                    || (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK)) return;
             Player player = event.getPlayer();
-            if (Bliss.isDisabled(player)) {
-                return;
-            }
+            if (Bliss.isDisabled(player)) return;
             ItemStack held = player.getInventory().getItemInMainHand();
-            if (!Bliss.isWieldingGemOrGold(held, "puff")) {
-                return;
+            if (!Bliss.isWieldingGemOrGold(held, "puff")) return;
+            UUID id = player.getUniqueId();
+            Object token = new Object();
+            if (pendingDashClicks.putIfAbsent(id, token) != null) return;
+            try {
+                UUID world = player.getWorld().getUID();
+                int slot = player.getInventory().getHeldItemSlot();
+                ItemStack snapshot = held.clone();
+                boolean block = event.getAction() == Action.RIGHT_CLICK_BLOCK;
+                boolean initiallyItemDenied = event.useItemInHand() == org.bukkit.event.Event.Result.DENY;
+                Bukkit.getScheduler().runTask(BlissMP.getInstance(), () -> {
+                    if (!pendingDashClicks.remove(id, token)) return;
+                    try {
+                        if (!PuffDashClickRules.playerReady(active, player.isOnline(), !player.isDead(),
+                                Bukkit.getPlayer(id) == player, player.getWorld().getUID().equals(world),
+                                player.getInventory().getHeldItemSlot() == slot,
+                                snapshot.equals(player.getInventory().getItemInMainHand()), Bliss.isDisabled(player))
+                                || !PuffDashClickRules.clickAllowed(block, initiallyItemDenied,
+                                event.useItemInHand() == org.bukkit.event.Event.Result.DENY,
+                                event.useInteractedBlock() == org.bukkit.event.Event.Result.DENY)) return;
+                        castGemDash(player, snapshot);
+                    } catch (RuntimeException ex) {
+                        BlissMP.getInstance().getLogger().warning("Puff Dash deferred click failed: " + ex);
+                    }
+                });
+            } catch (RuntimeException ex) {
+                pendingDashClicks.remove(id, token);
+                BlissMP.getInstance().getLogger().warning("Puff Dash click could not be scheduled: " + ex);
             }
+        }
+
+        private void castGemDash(Player player, ItemStack held) {
             // Updated Skript checks this before sending tier/cooldown messages.
             if (!Bliss.gemNotBroken(held)) return;
             if (Bliss.getTier(held) != 2) {
@@ -744,7 +772,6 @@ public final class PuffFeature implements Feature {
             if (rawEnergy != null && rawEnergy == 0) {
                 return;
             }
-            event.setCancelled(true);
             startDashAbility(player, true);
         }
 
@@ -1269,6 +1296,7 @@ public final class PuffFeature implements Feature {
 
         @EventHandler
         public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+            pendingDashClicks.remove(event.getPlayer().getUniqueId());
             cancelJumpArm(event.getPlayer().getUniqueId());
             gemDash.stop(event.getPlayer().getUniqueId());
             gemBash.stop(event.getPlayer().getUniqueId());
@@ -1278,6 +1306,7 @@ public final class PuffFeature implements Feature {
 
         @EventHandler
         public void onJumpDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
+            pendingDashClicks.remove(event.getEntity().getUniqueId());
             cancelJumpArm(event.getEntity().getUniqueId());
             gemDash.stop(event.getEntity().getUniqueId());
             gemBash.stop(event.getEntity().getUniqueId());
@@ -1287,6 +1316,7 @@ public final class PuffFeature implements Feature {
 
         @EventHandler
         public void onJumpWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+            pendingDashClicks.remove(event.getPlayer().getUniqueId());
             cancelJumpArm(event.getPlayer().getUniqueId());
             gemDash.stop(event.getPlayer().getUniqueId());
             gemBash.stop(event.getPlayer().getUniqueId());

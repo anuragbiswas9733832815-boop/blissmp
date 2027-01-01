@@ -173,7 +173,15 @@ features remain active unless explicitly changed below.
   polling; it does not take flight from another plugin or arm while grounded.
   The deferred check is cancelled on disconnect, death, world change or disable.
   Existing concurrent cooldowns are not shortened. Other Dash and
-  double-jump rewrites remain incomplete. Gem Dash now checks airborne targets
+  double-jump rewrites remain incomplete. Gem Dash right-click now waits one
+  tick and rechecks the player session, world, selected slot and exact held item;
+  duplicate pending clicks are coalesced and pending casts are discarded on
+  logout, death, world change or disable. Block clicks respect final block/item
+  denial and air clicks respect newly denied item use. Vanilla can pre-deny air
+  item use, so an existing air denial cannot reliably be attributed to a plugin.
+  To observe the final event state, this handler no longer cancels the original
+  interaction; a normal block or item interaction can occur as well. Live Paper
+  and protection-plugin testing is essential. Gem Dash now checks airborne targets
   each tick and impacts on landing or after eight grounded ticks; air and impact
   targeting now filter the nearby-entity box to a 2.5-block spherical radius using
   entity locations. Its updated
