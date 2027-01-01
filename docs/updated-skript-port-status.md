@@ -113,7 +113,13 @@ features remain active unless explicitly changed below.
   coalesced. Deposit clicks no longer manually split or move head stacks: shift
   clicking heads is blocked, and players must use the cursor to put one matching
   head in an empty slot (right-click to place one from a stack). Already-cancelled
-  clicks are ignored. Later plugins can still change interaction decisions. An
+  clicks are ignored. Later plugins can still change interaction decisions.
+  Head deposits now require a matching resolved skull-owner UUID; item display
+  names no longer prove ownership. Other items require this Java port's owner
+  UUID or exact owner-name tag, with UUID taking precedence. Existing owner keys
+  (including malformed or name-only values) are not overwritten by tagging.
+  Display-name-only items and unresolved/legacy heads may no longer qualify;
+  compatibility with external ItemTag metadata is not established. An
   open deposit remains tracked through quit until its close event;
   if no close arrives it can remain stuck in memory. Deposit settlement, item
   returns and feature-disable handling are still not crash-atomic or fully

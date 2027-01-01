@@ -287,7 +287,7 @@ public final class StrengthFeature implements Feature {
             return;
         }
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
-        if (pdc.has(BOUNTY_OWNER_UUID, PersistentDataType.STRING)) {
+        if (!StrengthBountyOwnership.mayTag(pdc.has(BOUNTY_OWNER_UUID), pdc.has(BOUNTY_OWNER_NAME))) {
             return;
         }
         pdc.set(BOUNTY_OWNER_UUID, PersistentDataType.STRING,
@@ -311,24 +311,14 @@ public final class StrengthFeature implements Feature {
             return false;
         }
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        boolean hasUuid = pdc.has(BOUNTY_OWNER_UUID);
+        boolean hasName = pdc.has(BOUNTY_OWNER_NAME);
         String taggedUuid = pdc.has(BOUNTY_OWNER_UUID, PersistentDataType.STRING)
-                ? pdc.get(BOUNTY_OWNER_UUID, PersistentDataType.STRING)
-                : null;
-        if (taggedUuid != null) {
-            return taggedUuid.equalsIgnoreCase(
-                    target.getUniqueId().toString());
-        }
-        String taggedName = pdc.get(BOUNTY_OWNER_NAME,
-                PersistentDataType.STRING);
-        if (taggedName != null) {
-            return taggedName.equalsIgnoreCase(target.getName());
-        }
-        if (meta.displayName() != null) {
-            String plain = Text.plain(meta.displayName())
-                    .toLowerCase(Locale.ROOT);
-            return plain.contains(target.getName().toLowerCase(Locale.ROOT));
-        }
-        return false;
+                ? pdc.get(BOUNTY_OWNER_UUID, PersistentDataType.STRING) : null;
+        String taggedName = pdc.has(BOUNTY_OWNER_NAME, PersistentDataType.STRING)
+                ? pdc.get(BOUNTY_OWNER_NAME, PersistentDataType.STRING) : null;
+        return StrengthBountyOwnership.tagged(hasUuid, taggedUuid, hasName, taggedName,
+                target.getUniqueId(), target.getName());
     }
 
     /** True when {@code target} is far enough away to start a Bounty Hunter hunt. */
@@ -374,7 +364,7 @@ public final class StrengthFeature implements Feature {
         return null;
     }
 
-    /** Matches a player head against {@code target} by UUID, name, or display name fallback. */
+    /** Matches a player head by resolved skull-owner UUID, never by display name. */
     private static boolean isTargetHead(ItemStack item, Player target) {
         if (target == null || !isHead(item) || !item.hasItemMeta()) {
             return false;
@@ -382,37 +372,11 @@ public final class StrengthFeature implements Feature {
         if (!(item.getItemMeta() instanceof SkullMeta skull)) {
             return false;
         }
-        UUID targetId = target.getUniqueId();
-        String targetName = target.getName();
-
-        com.destroystokyo.paper.profile.PlayerProfile paperProfile =
-                skull.getPlayerProfile();
-        if (paperProfile != null) {
-            if (targetId.equals(paperProfile.getId())) {
-                return true;
-            }
-            if (paperProfile.getName() != null
-                    && paperProfile.getName().equalsIgnoreCase(targetName)) {
-                return true;
-            }
-        }
-        OfflinePlayer owning = skull.getOwningPlayer();
-        if (owning != null) {
-            if (targetId.equals(owning.getUniqueId())) {
-                return true;
-            }
-            if (owning.getName() != null
-                    && owning.getName().equalsIgnoreCase(targetName)) {
-                return true;
-            }
-        }
-        if (skull.displayName() != null) {
-            String plain = Text.plain(skull.displayName()).toLowerCase(Locale.ROOT);
-            if (plain.contains(targetName.toLowerCase(Locale.ROOT))) {
-                return true;
-            }
-        }
-        return false;
+        com.destroystokyo.paper.profile.PlayerProfile profile = skull.getPlayerProfile();
+        UUID profileId = profile != null ? profile.getId() : null;
+        OfflinePlayer owner = profileId == null ? skull.getOwningPlayer() : null;
+        return StrengthBountyOwnership.head(target.getUniqueId(), profileId,
+                owner != null ? owner.getUniqueId() : null);
     }
 
     private static boolean isHead(ItemStack item) {
