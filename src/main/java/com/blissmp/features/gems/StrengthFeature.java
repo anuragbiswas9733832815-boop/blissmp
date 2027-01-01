@@ -33,7 +33,6 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
-import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
@@ -98,6 +97,8 @@ public final class StrengthFeature implements Feature {
             new NamespacedKey("blissmp", "bounty_picker_uuid");
 
     private Listener listener;
+    private boolean active;
+    private final StrengthBountyDropPending pendingOwnerTags = new StrengthBountyDropPending();
     private BukkitTask chadTask;
     private final Map<UUID, FrailerLease> frailerLeases = new ConcurrentHashMap<>();
 
@@ -147,6 +148,7 @@ public final class StrengthFeature implements Feature {
 
     @Override
     public void enable(BlissMP plugin) {
+        active = true;
         listener = new StrengthListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         plugin.getCommands().register(testBountyHandler(), "testbounty");
@@ -165,6 +167,8 @@ public final class StrengthFeature implements Feature {
 
     @Override
     public void disable() {
+        active = false;
+        pendingOwnerTags.clear();
         com.blissmp.features.BlissCoreFeature.registerBountyHunterThing(null);
         for (UUID id : List.copyOf(frailerLeases.keySet())) endFrailer(id);
         if (chadTask != null) {
@@ -1615,53 +1619,42 @@ public final class StrengthFeature implements Feature {
                     + "individual clicks.");
         }
 
-        /** Tag items a player drops so Bounty Hunter can track them. */
+        /** Tag only a still-valid unchanged drop after cancellation has settled. */
         @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
         public void onItemDropTag(PlayerDropItemEvent event) {
-            ItemStack dropped = event.getItemDrop().getItemStack();
-            tagOwnerIfUntagged(dropped, event.getPlayer());
-            event.getItemDrop().setItemStack(dropped);
-        }
-
-        /** Tag crafted unstackable gear (weapons/tools/armor) with crafter. */
-        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-        public void onCraftTag(CraftItemEvent event) {
-            if (!(event.getWhoClicked() instanceof Player player)) {
-                return;
-            }
-            ItemStack result = event.getInventory().getResult();
-            if (result != null && result.getMaxStackSize() == 1) {
-                tagOwnerIfUntagged(result, player);
-                event.getInventory().setResult(result);
-            }
-        }
-
-        /** Tag untagged unstackable gear when stored into chests/containers (preserves vanilla stacking for stackables). */
-        @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-        public void onContainerStoreTag(InventoryClickEvent event) {
-            if (!(event.getWhoClicked() instanceof Player player)) {
-                return;
-            }
-            Inventory top = event.getView().getTopInventory();
-            if (top.getType() == InventoryType.CRAFTING
-                    || top.getType() == InventoryType.PLAYER
-                    || isTargetPickerGui(player.getUniqueId(), event.getView())
-                    || isDepositGui(player.getUniqueId(), event.getView())) {
-                return;
-            }
-            int topSize = top.getSize();
-            if (event.getRawSlot() >= 0 && event.getRawSlot() < topSize) {
-                ItemStack cursor = event.getCursor();
-                if (cursor != null && !cursor.getType().isAir()
-                        && cursor.getMaxStackSize() == 1) {
-                    tagOwnerIfUntagged(cursor, player);
+            try {
+                if (!isItemTagTrackEnabled()) return;
+                Player player = event.getPlayer();
+                org.bukkit.entity.Item drop = event.getItemDrop();
+                UUID owner = player.getUniqueId(), dropId = drop.getUniqueId();
+                UUID world = player.getWorld().getUID();
+                ItemStack snapshot = drop.getItemStack().clone();
+                Object token = pendingOwnerTags.begin(dropId);
+                if (token == null) return;
+                try {
+                    Bukkit.getScheduler().runTask(BlissMP.getInstance(), () -> {
+                        if (!pendingOwnerTags.finish(dropId, token)) return;
+                        try {
+                            boolean valid = drop.isValid() && !drop.isDead();
+                            boolean sameWorld = world.equals(player.getWorld().getUID())
+                                    && world.equals(drop.getWorld().getUID());
+                            boolean exact = valid && snapshot.equals(drop.getItemStack());
+                            if (!StrengthBountyDropPending.ready(active, event.isCancelled(), player.isOnline(),
+                                    player.isValid() && !player.isDead(), Bukkit.getPlayer(owner) == player,
+                                    sameWorld, valid, exact)) return;
+                            ItemStack tagged = snapshot.clone();
+                            tagOwnerIfUntagged(tagged, player);
+                            if (!snapshot.equals(tagged)) drop.setItemStack(tagged);
+                        } catch (RuntimeException ex) {
+                            BlissMP.getInstance().getLogger().warning("Bounty drop tagging failed or is uncertain: " + ex);
+                        }
+                    });
+                } catch (RuntimeException ex) {
+                    pendingOwnerTags.finish(dropId, token);
+                    BlissMP.getInstance().getLogger().warning("Bounty drop tagging could not be scheduled: " + ex);
                 }
-            } else if (event.isShiftClick()) {
-                ItemStack current = event.getCurrentItem();
-                if (current != null && !current.getType().isAir()
-                        && current.getMaxStackSize() == 1) {
-                    tagOwnerIfUntagged(current, player);
-                }
+            } catch (RuntimeException ex) {
+                BlissMP.getInstance().getLogger().warning("Bounty drop tagging check failed: " + ex);
             }
         }
 

@@ -119,8 +119,14 @@ features remain active unless explicitly changed below.
   UUID or exact owner-name tag, with UUID taking precedence. Existing owner keys
   (including malformed or name-only values) are not overwritten by tagging.
   Display-name-only items and unresolved/legacy heads may no longer qualify;
-  compatibility with external ItemTag metadata is not established. An
-  open deposit remains tracked through quit until its close event;
+  compatibility with external ItemTag metadata is not established. Dropped-item
+  owner tagging now waits one tick and requires an uncancelled event, unchanged
+  valid drop and the same live player session/world (up to 512 pending drops).
+  Fast pickups, merges, cancellation or other changes can skip the tag; a failed
+  write is not retried. Speculative craft-result and container cursor/slot
+  tagging is disabled rather than modifying items before their transfer is
+  confirmed; player-death drop tagging remains. Existing items are not migrated.
+  An open deposit remains tracked through quit until its close event;
   if no close arrives it can remain stuck in memory. Deposit settlement, item
   returns and feature-disable handling are still not crash-atomic or fully
   guarded; failures or an unclosed inventory can lose or duplicate items. Avoid
