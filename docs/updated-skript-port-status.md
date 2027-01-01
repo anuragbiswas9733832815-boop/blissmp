@@ -102,8 +102,12 @@ features remain active unless explicitly changed below.
   dust and forced visibility (three particles for trusted viewers, two for the
   hunter). It retains the two-tick throttle, skips unloaded chunks and invalid
   geometry, and isolates viewer failures. At most the first 128 trusted-list
-  entries receive the trail. Live particle, combat and protection-plugin testing
-  is still required.
+  entries receive the trail. Reaching a same-world target within 16 blocks now
+  reapplies the source's 6m30s Bounty cooldown, with the normal configured and
+  Dragon Egg scaling; expiry or target logout does not reapply it. As in the
+  source, this can replace an existing Bounty cooldown. Completion message,
+  cleanup and cooldown updates are isolated but remain best-effort. Live particle,
+  combat and protection-plugin testing is still required.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world

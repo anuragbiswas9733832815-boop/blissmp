@@ -734,12 +734,13 @@ public final class StrengthFeature implements Feature {
             return;
         }
         if (hunter.getWorld().equals(target.getWorld())) {
-            if (hunter.getLocation().distance(target.getLocation())
-                    <= 16) {
-                send(hunter, "<##F10303>🔮 <##B8FFFB>You have reached your "
-                        + "bounty target <##F10303>" + target.getName()
-                        + "<##B8FFFB>!");
-                stopBounty(hunter);
+            if (StrengthBountyCompletion.reached(true, hunter.getLocation().distance(target.getLocation()))) {
+                StrengthBountyCompletion.complete(
+                        () -> send(hunter, "<##F10303>🔮 <##B8FFFB>You have reached your "
+                                + "bounty target <##F10303>" + target.getName() + "<##B8FFFB>!"),
+                        () -> stopBounty(hunter),
+                        () -> Bliss.blissSetCooldown("Bounty::" + uuid, StrengthBountyCompletion.COOLDOWN_MILLIS, hunter),
+                        ex -> BlissMP.getInstance().getLogger().warning("Bounty completion step failed: " + ex));
             } else {
                 updateRange(hunter, target);
                 bountyHunter(hunter, target);
@@ -841,7 +842,7 @@ public final class StrengthFeature implements Feature {
                 + "<##F10303>Bounty Hunter <##F10303>("
                 + (long) duration + "s)");
         Bliss.blissSetCooldown("Bounty::" + uuid,
-                6 * 60_000L + 30_000L, player);
+                StrengthBountyCompletion.COOLDOWN_MILLIS, player);
         sound(player, "entity.warden.heartbeat", 4.0f, 1.0f);
         sound(player, "block.bell.use", 10.0f, 0.8f);
         sound(player, "block.bell.use", 10.0f, 0.8f);
