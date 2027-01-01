@@ -181,7 +181,13 @@ features remain active unless explicitly changed below.
   item use, so an existing air denial cannot reliably be attributed to a plugin.
   To observe the final event state, this handler no longer cancels the original
   interaction; a normal block or item interaction can occur as well. Live Paper
-  and protection-plugin testing is essential. Gem Dash now checks airborne targets
+  and protection-plugin testing is essential. Gem Dash now requires known,
+  positive energy before setting its energy-based 45–65 second cooldown and
+  launching; unlike the source's unset-energy condition, missing or negative
+  energy cannot launch without a cooldown. Its gameplay timer starts before the
+  optional launch sounds and notice, which are individually isolated. A timer
+  scheduling failure after movement retains the cooldown and warns the player;
+  movement and cooldown are not rolled back. Gem Dash now checks airborne targets
   each tick and impacts on landing or after eight grounded ticks; air and impact
   targeting now filter the nearby-entity box to a 2.5-block spherical radius using
   entity locations. Its updated

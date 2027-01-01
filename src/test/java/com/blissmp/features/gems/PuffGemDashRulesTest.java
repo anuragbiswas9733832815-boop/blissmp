@@ -16,4 +16,15 @@ class PuffGemDashRulesTest {
         assertFalse(PuffGemDashRules.withinRadius(2.5, 2.5, 0));
         assertFalse(PuffGemDashRules.withinRadius(0, 2.50001, 0));
     }
+    @Test void dashRequiresPositiveEnergyAndUsesUpdatedCooldowns() {
+        assertEquals(0L, PuffGemDashRules.cooldownMillis(null));
+        assertEquals(0L, PuffGemDashRules.cooldownMillis(0));
+        assertEquals(0L, PuffGemDashRules.cooldownMillis(-1));
+        assertEquals(65_000L, PuffGemDashRules.cooldownMillis(1));
+        assertEquals(60_000L, PuffGemDashRules.cooldownMillis(2));
+        assertEquals(55_000L, PuffGemDashRules.cooldownMillis(3));
+        assertEquals(50_000L, PuffGemDashRules.cooldownMillis(4));
+        assertEquals(45_000L, PuffGemDashRules.cooldownMillis(5));
+        assertEquals(45_000L, PuffGemDashRules.cooldownMillis(Integer.MAX_VALUE));
+    }
 }

@@ -749,29 +749,9 @@ public final class PuffFeature implements Feature {
                         + "&cskill is on cooldown for <##EFEFEF>" + dash);
                 return;
             }
-            int energy = energyOf(held);
-            if (energy == 1) {
-                Bliss.blissSetCooldown("Dash::" + player.getUniqueId(),
-                        toMillis(1, 5), player);
-            } else if (energy == 2) {
-                Bliss.blissSetCooldown("Dash::" + player.getUniqueId(),
-                        toMillis(1, 0), player);
-            } else if (energy == 3) {
-                Bliss.blissSetCooldown("Dash::" + player.getUniqueId(),
-                        toMillis(0, 55), player);
-            } else if (energy == 4) {
-                Bliss.blissSetCooldown("Dash::" + player.getUniqueId(),
-                        toMillis(0, 50), player);
-            } else if (energy > 4) {
-                Bliss.blissSetCooldown("Dash::" + player.getUniqueId(),
-                        toMillis(0, 45), player);
-            }
-            // Skript's bare `getEnergy(...) is not 0`: an explicit0 stops
-            // here (cooldown already set); an unset energy reads as true.
-            Integer rawEnergy = Bliss.getEnergy(held);
-            if (rawEnergy != null && rawEnergy == 0) {
-                return;
-            }
+            long cooldown = PuffGemDashRules.cooldownMillis(Bliss.getEnergy(held));
+            if (cooldown == 0) return;
+            Bliss.blissSetCooldown("Dash::" + player.getUniqueId(), cooldown, player);
             startDashAbility(player, true);
         }
 
@@ -795,27 +775,33 @@ public final class PuffFeature implements Feature {
             player.setVelocity(player.getVelocity().add(
                     new Vector(horizontal.getX(), 0.18,
                             horizontal.getZ())));
-            player.playSound(player.getLocation(),
-                    "entity.happy_ghast.ridingambient", 1.0f, 1.0f);
-            player.playSound(player.getLocation(),
-                    Sound.ENTITY_BREEZE_IDLE_AIR, 1.0f, 1.0f);
-            player.playSound(player.getLocation(),
-                    "entity.happy_ghast.ridingambient", 1.0f, 1.0f);
-            send(player, "<#EFEFEF>🔮 <##B8FFFB>You have activated "
-                    + "&f⏫<##EFEFEF>Dash <##B8FFFB>skill");
             if (gem) {
-                gemDash.start(player, vector);
+                try {
+                    // Start the gameplay timer before optional sounds and chat.
+                    gemDash.start(player, vector);
+                } catch (RuntimeException ex) {
+                    BlissMP.getInstance().getLogger().warning("Puff Dash timer failed for "
+                            + player.getUniqueId() + ": " + ex);
+                    try { send(player, "&cDash movement occurred, but its follow-up could not start."); }
+                    catch (RuntimeException ignored) { }
+                    return;
+                }
+                PuffDashEffects.run(List.of(
+                        () -> player.playSound(player.getLocation(), "entity.happy_ghast.ridingambient", 1f, 1f),
+                        () -> player.playSound(player.getLocation(), Sound.ENTITY_BREEZE_IDLE_AIR, 1f, 1f),
+                        () -> player.playSound(player.getLocation(), "entity.happy_ghast.ridingambient", 1f, 1f),
+                        () -> send(player, "<#EFEFEF>🔮 <##B8FFFB>You have activated &f⏫<##EFEFEF>Dash <##B8FFFB>skill")),
+                        ex -> BlissMP.getInstance().getLogger().warning("Puff Dash launch effect failed: " + ex));
                 return;
             }
+            player.playSound(player.getLocation(), "entity.happy_ghast.ridingambient", 1f, 1f);
+            player.playSound(player.getLocation(), Sound.ENTITY_BREEZE_IDLE_AIR, 1f, 1f);
+            player.playSound(player.getLocation(), "entity.happy_ghast.ridingambient", 1f, 1f);
+            send(player, "<#EFEFEF>🔮 <##B8FFFB>You have activated &f⏫<##EFEFEF>Dash <##B8FFFB>skill");
             UUID uuid = player.getUniqueId();
             Vars.set("dashattack::" + uuid, true);
             Vars.delete("dashairborne::" + uuid);
             startDash(player, vector);
-        }
-
-        /** Skript {@code toMilliseconds(m, s)}. */
-        private long toMillis(int minutes, int seconds) {
-            return minutes * 60_000L + seconds * 1000L;
         }
 
         /**
