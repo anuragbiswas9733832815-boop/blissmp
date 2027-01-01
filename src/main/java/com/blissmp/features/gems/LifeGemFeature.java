@@ -290,6 +290,8 @@ public class LifeGemFeature implements Feature {
             if (listener instanceof Handler handler) {
                 handler.active = false;
                 handler.pendingConsumes.clear();
+                handler.pendingBonemeal.clear();
+                Handler.LIFE_DBC.clear();
             }
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -596,6 +598,7 @@ public class LifeGemFeature implements Feature {
     static final class Handler implements Listener {
         private boolean active = true;
         private final LifeConsumePending pendingConsumes = new LifeConsumePending();
+        private final LifeBonemealPending pendingBonemeal = new LifeBonemealPending();
         private final LifePrecinctVisual precinctVisuals;
         Handler(LifePrecinctVisual precinctVisuals) { this.precinctVisuals = precinctVisuals; }
 
@@ -688,6 +691,7 @@ public class LifeGemFeature implements Feature {
         public void onDeath(org.bukkit.event.entity.PlayerDeathEvent e) {
             Player victim = e.getEntity();
             UUID uuid = victim.getUniqueId();
+            LIFE_DBC.remove(uuid);
             Vars.deleteTemp("-LifeVortexCasting::" + uuid);
             Vars.deleteTemp("-LifeHealthBaseMax::" + uuid);
             Vars.deleteTemp("-LifeHealthPrecinctDelta::" + uuid);
@@ -720,6 +724,7 @@ public class LifeGemFeature implements Feature {
         @EventHandler(priority = EventPriority.MONITOR)
         public void onQuit(PlayerQuitEvent e) {
             UUID uuid = e.getPlayer().getUniqueId();
+            LIFE_DBC.remove(uuid);
             Vars.deleteTemp("-LifeVortexCasting::" + uuid);
             CIRCLE_OWNERS.remove(uuid);
             DRAINER_PLAYERS.remove(uuid);
@@ -928,23 +933,19 @@ public class LifeGemFeature implements Feature {
                 return;
             }
 
-            // 2) Bonemeal: bare conditions chained — clicked block not terrain AND sneaking
+            // 2) Bonemeal: defer the block mutation until interaction cancellation settles.
             if (Bliss.isWieldingGemOrGold(off, "life")
                     && (Bliss.isGoldGem(off) || Bliss.energyOrZero(off) > 1)
-                    && e.getClickedBlock() != null) {
-                Material cm = e.getClickedBlock().getType();
-                boolean notTerrain = cm != Material.GRASS_BLOCK && cm != Material.SAND
-                        && cm != Material.GRAVEL && cm != Material.MOSS_BLOCK;
-                if (notTerrain && p.isSneaking()) {
-                    e.getClickedBlock().applyBoneMeal(BlockFace.UP);
-                }
+                    && e.getClickedBlock() != null && p.isSneaking()
+                    && LifeBonemealRules.target(e.getClickedBlock().getType())) {
+                scheduleBonemeal(e, p, held, off);
             }
 
-            // 3) Vitality Vortex double-click (LifeDBC — 500ms window)
+            // 3) Vitality Vortex double-click (source: strictly under 200 ms).
             if (Bliss.handCheck(held)) {
                 Long last = LIFE_DBC.get(uuid);
                 long now = System.currentTimeMillis();
-                if (last != null && now - last < 500) {
+                if (LifeVortexRules.doubleClick(last, now)) {
                     LIFE_DBC.remove(uuid);
                     startVortex(p);
                 } else {
@@ -954,6 +955,52 @@ public class LifeGemFeature implements Feature {
         }
 
         static final Map<UUID, Long> LIFE_DBC = new ConcurrentHashMap<>();
+
+        private void scheduleBonemeal(PlayerInteractEvent event, Player player, ItemStack main, ItemStack gem) {
+            try {
+                Block block = event.getClickedBlock();
+                if (block == null || event.useInteractedBlock() == org.bukkit.event.Event.Result.DENY
+                        || event.useItemInHand() == org.bukkit.event.Event.Result.DENY
+                        || !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) return;
+                BlockData original = block.getBlockData().clone();
+                ItemStack mainSnapshot = main.clone();
+                ItemStack gemSnapshot = gem.clone();
+                UUID id = player.getUniqueId();
+                UUID worldId = player.getWorld().getUID();
+                int slot = player.getInventory().getHeldItemSlot();
+                Object token = pendingBonemeal.begin(id);
+                if (token == null) return;
+                try {
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!pendingBonemeal.finish(id, token)) return;
+                        try {
+                            boolean loaded = block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4);
+                            ItemStack currentGem = player.getInventory().getItemInOffHand();
+                            boolean eligible = player.isOnline() && player.isValid() && !player.isDead()
+                                    && player.isSneaking() && !Bliss.isDisabled(player)
+                                    && Bliss.isWieldingGemOrGold(currentGem, "life")
+                                    && (Bliss.isGoldGem(currentGem) || Bliss.energyOrZero(currentGem) > 1);
+                            boolean allowed = event.useInteractedBlock() != org.bukkit.event.Event.Result.DENY
+                                    && event.useItemInHand() != org.bukkit.event.Event.Result.DENY;
+                            if (!LifeBonemealRules.commit(active, allowed, Bukkit.getPlayer(id) == player,
+                                    worldId.equals(player.getWorld().getUID()) && worldId.equals(block.getWorld().getUID()),
+                                    eligible, slot == player.getInventory().getHeldItemSlot(),
+                                    mainSnapshot.equals(player.getInventory().getItemInMainHand()),
+                                    gemSnapshot.equals(currentGem), loaded,
+                                    loaded && original.equals(block.getBlockData()))) return;
+                            block.applyBoneMeal(BlockFace.UP);
+                        } catch (RuntimeException ex) {
+                            plugin.getLogger().warning("Life bonemeal update failed: " + ex);
+                        }
+                    });
+                } catch (RuntimeException ex) {
+                    pendingBonemeal.finish(id, token);
+                    plugin.getLogger().warning("Life bonemeal update could not be scheduled: " + ex);
+                }
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Life bonemeal check failed: " + ex);
+            }
+        }
 
         /** Twelve 50-tick Life Circle pulses, with the source's two opening rings. */
         void startLifeCircleLoop(Player p, double num) {

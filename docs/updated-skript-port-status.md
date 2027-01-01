@@ -44,6 +44,19 @@ features remain active unless explicitly changed below.
   consumed or detect changes subsequently reverted. Apple absorption replaces
   the current absorption effect as in the source, even if another plugin applied
   it in the meantime; potion, food and plugin interactions need live testing.
+  Life's offhand bonemeal now waits one tick for interaction decisions and
+  requires the same live player session, world, selected slot, main-hand item,
+  eligible offhand gem and exact block data in a loaded chunk. Requests are
+  bounded to 512 players and one per player; duplicate or cancelled requests can
+  be skipped. Identical replacement block data is indistinguishable, and the
+  Bukkit bonemeal API and overlapping Life vow listener still require live
+  protection-plugin testing. Vitality Vortex's double-click window now matches
+  the source's strictly under 200 ms instead of 500 ms, and click history clears
+  on death, logout and feature disable. **Vortex is not protection-aware or
+  crash-safe:** its existing conversion writes blocks directly, may load chunks,
+  and its unconditional restoration can overwrite changes made after the cast;
+  interruption, shutdown or errors may leave blocks changed. Avoid using it in
+  valuable worlds until backed up and its lifecycle is reviewed and tested.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world
