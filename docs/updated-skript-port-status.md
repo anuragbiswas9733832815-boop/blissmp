@@ -51,8 +51,13 @@ features remain active unless explicitly changed below.
   be skipped. Identical replacement block data is indistinguishable, and the
   Bukkit bonemeal API and overlapping Life vow listener still require live
   protection-plugin testing. Vitality Vortex's double-click window now matches
-  the source's strictly under 200 ms instead of 500 ms, and click history clears
-  on death, logout and feature disable. Vortex now skips unloaded chunks and
+  the source's strictly under 200 ms instead of 500 ms. Both clicks are checked
+  again one tick after the second click, together with the same live session,
+  world, held slot, exact main-hand item and offhand gem. Click/pending state is
+  capped at 512 players and clears on death, logout, world change and feature
+  disable; the cap or scheduling failures can skip a cast. For right-click air,
+  an item denial already present at the original event may be vanilla's default,
+  so later cancellation cannot always be distinguished. Vortex now skips unloaded chunks and
   checks original block data before conversion, records attempted writes, and
   restores only loaded blocks still matching its recorded output. It uses
   physics-suppressed writes and no longer performs its late extra water removal.

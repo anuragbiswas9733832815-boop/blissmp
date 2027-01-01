@@ -293,7 +293,7 @@ public class LifeGemFeature implements Feature {
                 handler.pendingConsumes.clear();
                 handler.pendingBonemeal.clear();
                 handler.stopVortex();
-                Handler.LIFE_DBC.clear();
+                handler.vortexClicks.clear();
             }
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -608,6 +608,7 @@ public class LifeGemFeature implements Feature {
         private boolean active = true;
         private final LifeConsumePending pendingConsumes = new LifeConsumePending();
         private final LifeBonemealPending pendingBonemeal = new LifeBonemealPending();
+        private final LifeVortexClicks<PlayerInteractEvent> vortexClicks = new LifeVortexClicks<>();
         private LifeVortexLifecycle vortex;
         private UUID vortexOwner;
         private final LifePrecinctVisual precinctVisuals;
@@ -703,7 +704,7 @@ public class LifeGemFeature implements Feature {
             Player victim = e.getEntity();
             UUID uuid = victim.getUniqueId();
             if (uuid.equals(vortexOwner)) stopVortex();
-            LIFE_DBC.remove(uuid);
+            vortexClicks.remove(uuid);
             Vars.deleteTemp("-LifeVortexCasting::" + uuid);
             Vars.deleteTemp("-LifeHealthBaseMax::" + uuid);
             Vars.deleteTemp("-LifeHealthPrecinctDelta::" + uuid);
@@ -737,7 +738,7 @@ public class LifeGemFeature implements Feature {
         public void onQuit(PlayerQuitEvent e) {
             UUID uuid = e.getPlayer().getUniqueId();
             if (uuid.equals(vortexOwner)) stopVortex();
-            LIFE_DBC.remove(uuid);
+            vortexClicks.remove(uuid);
             Vars.deleteTemp("-LifeVortexCasting::" + uuid);
             CIRCLE_OWNERS.remove(uuid);
             DRAINER_PLAYERS.remove(uuid);
@@ -955,19 +956,53 @@ public class LifeGemFeature implements Feature {
             }
 
             // 3) Vitality Vortex double-click (source: strictly under 200 ms).
-            if (Bliss.handCheck(held)) {
-                Long last = LIFE_DBC.get(uuid);
-                long now = System.currentTimeMillis();
-                if (LifeVortexRules.doubleClick(last, now)) {
-                    LIFE_DBC.remove(uuid);
-                    startVortex(p);
-                } else {
-                    LIFE_DBC.put(uuid, now);
-                }
-            }
+            if (Bliss.handCheck(held)) scheduleVortexClick(e, p, held, off);
         }
 
-        static final Map<UUID, Long> LIFE_DBC = new ConcurrentHashMap<>();
+        private static boolean vortexClickAllowed(LifeVortexClicks.Click<PlayerInteractEvent> click) {
+            PlayerInteractEvent event = click.event();
+            return PuffDashClickRules.clickAllowed(click.block(), click.initiallyItemDenied(),
+                    event.useItemInHand() == org.bukkit.event.Event.Result.DENY,
+                    event.useInteractedBlock() == org.bukkit.event.Event.Result.DENY);
+        }
+
+        private void scheduleVortexClick(PlayerInteractEvent event, Player player, ItemStack main, ItemStack gem) {
+            try {
+                UUID id = player.getUniqueId();
+                UUID world = player.getWorld().getUID();
+                boolean block = event.getAction() == Action.RIGHT_CLICK_BLOCK;
+                boolean denied = event.useItemInHand() == org.bukkit.event.Event.Result.DENY;
+                var current = new LifeVortexClicks.Click<>(System.currentTimeMillis(), world, event, block, denied);
+                if (!vortexClickAllowed(current)) { vortexClicks.remove(id); return; }
+                var pair = vortexClicks.click(id, current);
+                if (pair == null) return;
+                try {
+                    int slot = player.getInventory().getHeldItemSlot();
+                    ItemStack mainSnapshot = main.clone();
+                    ItemStack gemSnapshot = gem.clone();
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!vortexClicks.finish(id, pair.token())) return;
+                        try {
+                            if (!active || !player.isOnline() || !player.isValid() || player.isDead()
+                                    || Bukkit.getPlayer(id) != player || !world.equals(player.getWorld().getUID())
+                                    || slot != player.getInventory().getHeldItemSlot()
+                                    || !mainSnapshot.equals(player.getInventory().getItemInMainHand())
+                                    || !gemSnapshot.equals(player.getInventory().getItemInOffHand())
+                                    || Bliss.isDisabled(player) || !vortexClickAllowed(pair.first())
+                                    || !vortexClickAllowed(current)) return;
+                            startVortex(player);
+                        } catch (RuntimeException ex) {
+                            plugin.getLogger().warning("Life Vortex deferred click failed: " + ex);
+                        }
+                    });
+                } catch (RuntimeException ex) {
+                    vortexClicks.finish(id, pair.token());
+                    plugin.getLogger().warning("Life Vortex click could not be scheduled: " + ex);
+                }
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Life Vortex click check failed: " + ex);
+            }
+        }
 
         private void scheduleBonemeal(PlayerInteractEvent event, Player player, ItemStack main, ItemStack gem) {
             try {
@@ -1090,7 +1125,9 @@ public class LifeGemFeature implements Feature {
 
         @EventHandler
         public void onVortexWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
-            if (event.getPlayer().getUniqueId().equals(vortexOwner)) stopVortex();
+            UUID id = event.getPlayer().getUniqueId();
+            vortexClicks.remove(id);
+            if (id.equals(vortexOwner)) stopVortex();
         }
 
         private void stopVortex() {
