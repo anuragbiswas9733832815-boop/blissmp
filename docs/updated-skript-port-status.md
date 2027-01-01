@@ -60,7 +60,11 @@ features remain active unless explicitly changed below.
   so later cancellation cannot always be distinguished. Vortex now skips unloaded chunks and
   checks original block data before conversion, records attempted writes, and
   restores only loaded blocks still matching its recorded output. It uses
-  physics-suppressed writes and no longer performs its late extra water removal.
+  physics-suppressed writes, skips tile-state blocks and no longer performs its
+  late extra water removal. It skips blocks with existing active shared flags,
+  avoids overwriting existing output flags, and records the exact flag key it
+  creates so cleanup can remove it even if the block changes or its chunk
+  unloads. Another system setting the same flag to true is indistinguishable.
   Failed or skipped restorations are logged and reported to the caster. Cosmetic
   rendering failures no longer stop the normal restoration timer. One Vortex may
   run at a time because its flags are global. Tracked timers attempt guarded

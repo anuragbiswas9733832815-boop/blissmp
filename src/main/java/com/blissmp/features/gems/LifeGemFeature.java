@@ -1161,7 +1161,7 @@ public class LifeGemFeature implements Feature {
             Map<String, String> cat = new HashMap<>();
             Map<String, BlockData> origData = new HashMap<>();
             Map<String, BlockData> writtenData = new HashMap<>();
-            Map<String, Integer> flags = new HashMap<>();
+            Map<String, String> flags = new HashMap<>();
             List<org.bukkit.Location> changed = new ArrayList<>();
             boolean[] completed = {false};
             LifeVortexLifecycle[] ref = new LifeVortexLifecycle[1];
@@ -1245,7 +1245,8 @@ public class LifeGemFeature implements Feature {
                                 String c = cat.get(blockKey(block));
                                 if (c == null) continue;
                                 try {
-                                    if (!block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) continue;
+                                    if (!block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
+                                            || block.getState() instanceof org.bukkit.block.TileState) continue;
                                     Material replacement = switch (c) {
                                         case "plant" -> Material.DEAD_TUBE_CORAL_FAN;
                                         case "upper", "water" -> Material.AIR;
@@ -1263,6 +1264,17 @@ public class LifeGemFeature implements Feature {
                                     if (proposed instanceof Waterlogged waterlogged) waterlogged.setWaterlogged(false);
                                     String key = blockKey(block);
                                     if (!LifeVortexBlockRules.convert(true, origData.get(key), block.getBlockData(), proposed)) continue;
+                                    boolean protectedBlock = false;
+                                    for (int kind = 1; kind <= 3; kind++) {
+                                        String existing = LifeVortexFlags.key(kind, block.getType().name(), block.getX(),
+                                                block.getY(), block.getZ(), block.getWorld().getName());
+                                        if (Boolean.TRUE.equals(Vars.getTemp(existing))) { protectedBlock = true; break; }
+                                    }
+                                    if (protectedBlock) continue;
+                                    int flagKind = LifeVortexFlags.kind(c);
+                                    String flagPath = flagKind == 0 ? null : LifeVortexFlags.key(flagKind, replacement.name(),
+                                            block.getX(), block.getY(), block.getZ(), block.getWorld().getName());
+                                    if (flagPath != null && !LifeVortexFlags.canClaim(Vars.isTempSet(flagPath))) continue;
                                     // Track the intended write first: a throwing setter may already have changed the block.
                                     writtenData.put(key, proposed.clone());
                                     changed.add(block.getLocation());
@@ -1275,26 +1287,14 @@ public class LifeGemFeature implements Feature {
                                         return;
                                     }
                                     if (!proposed.equals(block.getBlockData())) continue;
+                                    if (flagPath != null && LifeVortexFlags.canClaim(Vars.isTempSet(flagPath))) {
+                                        flags.put(key, flagPath);
+                                        Vars.setTemp(flagPath, true);
+                                    }
                                     switch (c) {
-                                        case "plant" -> {
-                                            flags.put(key, 2);
-                                            legacySet(block, 2, true);
-                                            p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20, 1, false, false, true));
-                                        }
-                                        case "leaves" -> {
-                                            flags.put(key, 3);
-                                            legacySet(block, 3, true);
-                                            p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 1800, 1, false, false, true));
-                                        }
-                                        case "wood" -> {
-                                            flags.put(key, 2);
-                                            legacySet(block, 2, true);
-                                            p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 20, 0, false, false, true));
-                                        }
-                                        case "terrain" -> {
-                                            flags.put(key, 1);
-                                            Vars.setTemp(FireGemFeature.unbreakableKey(block), true);
-                                        }
+                                        case "plant" -> p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20, 1, false, false, true));
+                                        case "leaves" -> p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 1800, 1, false, false, true));
+                                        case "wood" -> p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 20, 0, false, false, true));
                                         default -> { }
                                     }
                                 } catch (RuntimeException ex) {
@@ -1325,10 +1325,6 @@ public class LifeGemFeature implements Feature {
 
         static String blockKey(Block b) {
             return b.getX() + "," + b.getY() + "," + b.getZ();
-        }
-
-        static void legacySet(Block b, int n, boolean value) {
-            Vars.setTemp("-unbreakable" + n + "::" + FireGemFeature.blockString(b), value);
         }
 
         static String vortexCategorize(Block block) {
@@ -1385,9 +1381,18 @@ public class LifeGemFeature implements Feature {
 
         private static void restoreVortex(Player p, UUID uuid, List<org.bukkit.Location> changed,
                                           Map<String, BlockData> origData, Map<String, BlockData> writtenData,
-                                          Map<String, Integer> flags, boolean completed) {
+                                          Map<String, String> flags, boolean completed) {
             int skipped = 0;
+            int flagFailures = 0;
             for (org.bukkit.Location blockLoc : changed) {
+                String key = blockLoc.getBlockX() + "," + blockLoc.getBlockY() + "," + blockLoc.getBlockZ();
+                String flag = flags.get(key);
+                try {
+                    if (flag != null && LifeVortexFlags.shouldClear(Vars.getTemp(flag))) Vars.deleteTemp(flag);
+                } catch (RuntimeException ex) {
+                    flagFailures++;
+                    plugin.getLogger().warning("Life Vortex flag cleanup failed: " + ex);
+                }
                 try {
                     var world = blockLoc.getWorld();
                     if (world == null || !world.isChunkLoaded(blockLoc.getBlockX() >> 4, blockLoc.getBlockZ() >> 4)) {
@@ -1395,10 +1400,6 @@ public class LifeGemFeature implements Feature {
                         continue;
                     }
                     Block b = blockLoc.getBlock();
-                    String key = blockKey(b);
-                    Integer flag = flags.get(key);
-                    if (flag != null && flag == 1) Vars.setTemp(FireGemFeature.unbreakableKey(b), false);
-                    else if (flag != null) Vars.deleteTemp("-unbreakable" + flag + "::" + FireGemFeature.blockString(b));
                     BlockData original = origData.get(key);
                     if (LifeVortexBlockRules.restore(true, original, writtenData.get(key), b.getBlockData())) {
                         b.setBlockData(original, false);
@@ -1408,10 +1409,11 @@ public class LifeGemFeature implements Feature {
                     plugin.getLogger().warning("Life Vortex block restoration failed: " + ex);
                 }
             }
-            if (skipped > 0) {
-                plugin.getLogger().warning("Life Vortex left " + skipped + " block(s) unchanged or unconfirmed; inspect the cast area.");
+            if (skipped > 0 || flagFailures > 0) {
+                plugin.getLogger().warning("Life Vortex left " + skipped + " block(s) unchanged or unconfirmed and "
+                        + flagFailures + " flag(s) unconfirmed; inspect the cast area.");
                 try {
-                    if (p.isOnline()) p.sendMessage(Text.mm("&cSome Vortex blocks could not be safely restored; inspect the cast area."));
+                    if (p.isOnline()) p.sendMessage(Text.mm("&cSome Vortex blocks or flags could not be safely restored; inspect the cast area."));
                 } catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex warning could not be sent: " + ex); }
             }
             try { Vars.deleteTemp("-lifeActive"); }
