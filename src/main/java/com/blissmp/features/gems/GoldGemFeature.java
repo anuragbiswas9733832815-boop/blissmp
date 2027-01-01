@@ -44,6 +44,7 @@ import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.world.GenericGameEvent;
 import org.bukkit.inventory.Inventory;
@@ -1926,7 +1927,12 @@ public final class GoldGemFeature implements Feature {
         private final BlissMP plugin;
         private final GoldFluxArrow fluxArrows = new GoldFluxArrow();
         private final GoldFireArrow fireArrows = new GoldFireArrow();
+        private final Map<UUID, Object> conductionRevisions = new java.util.HashMap<>();
         private GoldListener(BlissMP plugin) { this.plugin = plugin; }
+
+        @EventHandler public void onConductionQuit(PlayerQuitEvent event) {
+            conductionRevisions.remove(event.getPlayer().getUniqueId());
+        }
 
         @EventHandler(priority = EventPriority.LOWEST)
         public void onPendingFluxHit(ProjectileHitEvent event) {
@@ -2294,8 +2300,36 @@ public final class GoldGemFeature implements Feature {
             double damage = event.getDamage() + stack * 2.0; // Skript hearts -> HP
             if (!Double.isFinite(stack) || !Double.isFinite(damage)) return;
             event.setDamage(damage);
-            Vars.setTemp("-GoldFlowTarget::" + uuid, victim.getUniqueId());
-            Vars.setTemp("-GoldFlowStack::" + uuid, stack);
+            deferGoldConduction(event, attacker, victim, target, stackObj, stack);
+        }
+
+        private void deferGoldConduction(EntityDamageByEntityEvent event, Player attacker, Entity victim,
+                                         Object oldTarget, Object oldStack, double stack) {
+            UUID id = attacker.getUniqueId();
+            Object revision = conductionRevisions.get(id);
+            try {
+                UUID world = attacker.getWorld().getUID();
+                UUID victimId = victim.getUniqueId();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    try {
+                        boolean sameSession = attacker.isOnline() && !attacker.isDead() && Bukkit.getPlayer(id) == attacker;
+                        boolean sameWorld = world.equals(attacker.getWorld().getUID()) && world.equals(victim.getWorld().getUID());
+                        String targetKey = "-GoldFlowTarget::" + id, stackKey = "-GoldFlowStack::" + id;
+                        boolean unchanged = GoldFragmentCombatRules.conductionSnapshot(conductionRevisions.get(id) == revision,
+                                oldTarget, Vars.getTemp(targetKey), oldStack, Vars.getTemp(stackKey));
+                        if (!AwakenedGoldRules.conductionCommit(listener == this, event.isCancelled(),
+                                event.getFinalDamage(), sameSession, sameWorld, unchanged)) return;
+                        // Reserve the revision first; ambiguous partial writes are not retried automatically.
+                        conductionRevisions.put(id, new Object());
+                        Vars.setTemp(targetKey, victimId);
+                        Vars.setTemp(stackKey, stack);
+                    } catch (RuntimeException ex) {
+                        plugin.getLogger().warning("Gold Flux stack commit failed: " + ex);
+                    }
+                });
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Gold Flux stack commit could not be scheduled: " + ex);
+            }
         }
 
         /** GUI — defer view changes and grants until after the inventory transaction. */

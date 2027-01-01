@@ -62,6 +62,14 @@ class GoldFragmentCombatRulesTest {
         assertTrue(Double.isNaN(GoldFragmentCombatRules.conduction(0, false, .5, -1)));
         assertTrue(Double.isNaN(GoldFragmentCombatRules.conduction(Double.MAX_VALUE, true, Double.MAX_VALUE, Double.NaN)));
     }
+    @Test void conductionCommitRequiresUnchangedRevisionAndBothSavedValues() {
+        assertTrue(GoldFragmentCombatRules.conductionSnapshot(true, null, null, null, null));
+        assertTrue(GoldFragmentCombatRules.conductionSnapshot(true, "target", "target", 1.0, 1.0));
+        assertFalse(GoldFragmentCombatRules.conductionSnapshot(false, "target", "target", 1.0, 1.0));
+        assertFalse(GoldFragmentCombatRules.conductionSnapshot(true, "target", "other", 1.0, 1.0));
+        assertFalse(GoldFragmentCombatRules.conductionSnapshot(true, "target", "target", 1.0, 2.0));
+        assertFalse(GoldFragmentCombatRules.conductionSnapshot(true, null, "target", null, null));
+    }
     @Test void bowProcsRequireArrowsAndTheirOwnFragment() {
         assertTrue(GoldFragmentCombatRules.arrowProc(true, false, true, 14, 15));
         assertFalse(GoldFragmentCombatRules.arrowProc(true, false, true, 15, 15));

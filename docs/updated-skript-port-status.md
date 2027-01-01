@@ -1148,9 +1148,16 @@ without resolving server-specific settings and prior branding changes.
   invalid. Awakened Gold's source defaults of 0.5, 0.5 and 4 are optional
   examples, not ordinary Gold defaults. A configured max may be exceeded by
   one step as in the source. Negative, non-finite or overflowing settings are
-  skipped. Conduction updates
-  on the damage event and can still advance if another plugin cancels it later;
-  live combat and protection-plugin testing is needed. Normal and harvested Gold Flux arrow
+  skipped. Ordinary Gold calculates the damage bonus during the event, then
+  commits its target and stack one tick later only for an uncancelled positive
+  final-damage event, the same live attacker session/world and unchanged saved
+  values and revision. Simultaneous hits using one prior state may all receive
+  the same calculated bonus, but at most one advances the stack. A scheduling
+  failure can leave the event bonus without a stack update; the two temporary
+  variable writes are not atomic and a failed write can leave partial state.
+  Value comparisons cannot detect an external change that is later reverted,
+  and final event damage does not prove health was lost. Live combat and
+  protection-plugin testing is needed. Normal and harvested Gold Flux arrow
   charges are now keyed to the individual arrow instead of the shooter: an
   uncharged arrow cannot consume another arrow's charge. Marks are in-memory,
   expire after two minutes, are capped at 4,096 and clear shortly after impact;

@@ -44,6 +44,12 @@ final class GoldFragmentCombatRules {
         return Double.isFinite(next) ? next : Double.NaN;
     }
 
+    static boolean conductionSnapshot(boolean sameRevision, Object oldTarget, Object currentTarget,
+                                      Object oldStack, Object currentStack) {
+        return sameRevision && java.util.Objects.equals(oldTarget, currentTarget)
+                && java.util.Objects.equals(oldStack, currentStack);
+    }
+
     static boolean arrowProc(boolean arrow, boolean disabled, boolean fragment, int roll, int chance) {
         return arrow && !disabled && fragment && chance > 0 && roll >= 0 && roll < chance;
     }
