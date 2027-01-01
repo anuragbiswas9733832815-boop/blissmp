@@ -241,6 +241,7 @@ public final class GoldGemFeature implements Feature {
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener.fluxArrows.clear();
+            listener.fireArrows.clear();
             listener = null;
         }
     }
@@ -1924,16 +1925,23 @@ public final class GoldGemFeature implements Feature {
     private final class GoldListener implements Listener {
         private final BlissMP plugin;
         private final GoldFluxArrow fluxArrows = new GoldFluxArrow();
+        private final GoldFireArrow fireArrows = new GoldFireArrow();
         private GoldListener(BlissMP plugin) { this.plugin = plugin; }
 
         @EventHandler(priority = EventPriority.LOWEST)
         public void onPendingFluxHit(ProjectileHitEvent event) {
-            if (event.getEntity() instanceof Arrow arrow) fluxArrows.impact(arrow.getUniqueId());
+            if (event.getEntity() instanceof org.bukkit.entity.AbstractArrow arrow) {
+                fluxArrows.impact(arrow.getUniqueId());
+                fireArrows.impact(arrow.getUniqueId());
+            }
         }
 
         @EventHandler(priority = EventPriority.LOWEST)
         public void onPendingFluxDamage(EntityDamageByEntityEvent event) {
-            if (event.getDamager() instanceof Arrow arrow) fluxArrows.impact(arrow.getUniqueId());
+            if (event.getDamager() instanceof org.bukkit.entity.AbstractArrow arrow) {
+                fluxArrows.impact(arrow.getUniqueId());
+                fireArrows.impact(arrow.getUniqueId());
+            }
         }
 
         /** Lethal hit → harvest (Copy or Remove mode per config) the victim's unharvested gem. */
@@ -2110,7 +2118,7 @@ public final class GoldGemFeature implements Feature {
             if (!(event.getEntity() instanceof Player shooter)) return;
             if (GoldFragmentCombatRules.arrowProc(event.getProjectile() instanceof Arrow, Bliss.isDisabled(shooter),
                     Bliss.goldGemHasGem(shooter, "fire"), ThreadLocalRandom.current().nextInt(100), 15)) {
-                GoldFireArrow.schedule(plugin, () -> listener == this, event, (Arrow) event.getProjectile());
+                fireArrows.schedule(plugin, () -> listener == this, event, (Arrow) event.getProjectile());
             }
         }
 

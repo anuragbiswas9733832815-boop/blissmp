@@ -10,17 +10,21 @@ import java.util.function.BooleanSupplier;
 
 /** Defer Gold Fire arrow ignition until the bow event's cancellation has settled. */
 final class GoldFireArrow {
-    private GoldFireArrow() { }
+    private final GoldArrowPending pending = new GoldArrowPending();
 
     static boolean mayIgnite(boolean enabled, boolean cancelled, boolean sameProjectile,
                              boolean valid, boolean dead, boolean inBlock, boolean sameWorld) {
         return enabled && !cancelled && sameProjectile && valid && !dead && !inBlock && sameWorld;
     }
 
-    static void schedule(BlissMP plugin, BooleanSupplier enabled, EntityShootBowEvent event, AbstractArrow arrow) {
+    void schedule(BlissMP plugin, BooleanSupplier enabled, EntityShootBowEvent event, AbstractArrow arrow) {
+        UUID id = arrow.getUniqueId();
+        Object token = pending.begin(id);
+        if (token == null) return;
         try {
             UUID world = arrow.getWorld().getUID();
             Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!pending.finish(id, token)) return;
                 try {
                     if (mayIgnite(enabled.getAsBoolean(), event.isCancelled(), event.getProjectile() == arrow,
                             arrow.isValid(), arrow.isDead(), arrow.isInBlock(), world.equals(arrow.getWorld().getUID()))) {
@@ -31,7 +35,11 @@ final class GoldFireArrow {
                 }
             });
         } catch (RuntimeException ex) {
+            pending.finish(id, token);
             plugin.getLogger().warning("Gold Fire arrow ignition could not be scheduled: " + ex);
         }
     }
+
+    void impact(UUID arrow) { pending.discard(arrow); }
+    void clear() { pending.clear(); }
 }

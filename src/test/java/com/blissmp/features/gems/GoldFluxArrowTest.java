@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GoldFluxArrowTest {
     @Test void impactInvalidatesOnlyThePendingClaimAndStaleTasksCannotClaimAgain() {
-        GoldFluxArrow.Pending pending = new GoldFluxArrow.Pending();
+        GoldArrowPending pending = new GoldArrowPending();
         java.util.UUID a = java.util.UUID.randomUUID(), b = java.util.UUID.randomUUID();
         Object first = pending.begin(a), other = pending.begin(b);
         assertNotNull(first);
@@ -20,10 +20,19 @@ class GoldFluxArrowTest {
         assertFalse(pending.finish(b, other));
     }
 
+    @Test void separatePendingSetsDoNotEraseAnotherEffect() {
+        GoldArrowPending fire = new GoldArrowPending(), flux = new GoldArrowPending();
+        java.util.UUID id = java.util.UUID.randomUUID();
+        Object fireToken = fire.begin(id), fluxToken = flux.begin(id);
+        fire.discard(id);
+        assertFalse(fire.finish(id, fireToken));
+        assertTrue(flux.finish(id, fluxToken));
+    }
+
     @Test void pendingClaimsAreBoundedAndCanBeCleared() {
-        GoldFluxArrow.Pending pending = new GoldFluxArrow.Pending();
+        GoldArrowPending pending = new GoldArrowPending();
         assertNull(pending.begin(null));
-        for (int i = 0; i < GoldFluxArrow.MAX_PENDING; i++) {
+        for (int i = 0; i < GoldArrowPending.MAX_PENDING; i++) {
             assertNotNull(pending.begin(new java.util.UUID(0, i)));
         }
         assertNull(pending.begin(java.util.UUID.randomUUID()));

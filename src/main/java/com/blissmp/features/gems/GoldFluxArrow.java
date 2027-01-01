@@ -6,15 +6,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Arrow;
 import org.bukkit.event.entity.EntityShootBowEvent;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
 /** Delay Gold's charge until the original bow event has settled. */
 final class GoldFluxArrow {
-    static final int MAX_PENDING = 512;
-    private final Pending pending = new Pending();
+    private final GoldArrowPending pending = new GoldArrowPending();
 
     static boolean mayCharge(boolean enabled, boolean cancelled, boolean sameProjectile,
                              boolean valid, boolean dead, boolean embedded, boolean sameWorld) {
@@ -47,19 +44,4 @@ final class GoldFluxArrow {
     void impact(UUID arrow) { pending.discard(arrow); }
     void clear() { pending.clear(); }
 
-    /** One-tick, identity-checked claims; all access is on the server thread. */
-    static final class Pending {
-        private final Map<UUID, Object> entries = new HashMap<>();
-        Object begin(UUID id) {
-            if (id == null || entries.size() >= MAX_PENDING || entries.containsKey(id)) return null;
-            Object token = new Object();
-            entries.put(id, token);
-            return token;
-        }
-        boolean finish(UUID id, Object token) {
-            return token != null && entries.remove(id, token);
-        }
-        void discard(UUID id) { entries.remove(id); }
-        void clear() { entries.clear(); }
-    }
 }

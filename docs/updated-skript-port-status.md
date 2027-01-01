@@ -960,9 +960,13 @@ without resolving server-specific settings and prior branding changes.
   Ordinary and Awakened Gold Fire arrow
   procs now wait one tick for bow-event cancellation and require the same valid,
   live arrow in the original world, not embedded in a block, and an active
-  listener. A replaced, removed or already embedded arrow is skipped; an arrow
-  that hits within the delay may not ignite its first target. The proc retains
-  longer existing arrow fire instead of shortening it. This does not make later
+  listener. A replaced, removed or already embedded arrow is skipped. Each Fire
+  listener tracks at most 512 pending shots and discards a pending ignition when
+  it observes an arrow hit or damage event, including a cancelled one, before the
+  delay completes. Such an early hit will not receive this Fire proc, and Paper's
+  event ordering still needs live testing. Existing arrow fire and other proc
+  state are not removed. The proc retains longer existing arrow fire instead of
+  shortening it. This does not make later
   projectile impacts protection-aware; actual damage, fire and protection-plugin
   interactions still need live testing.
   Awakened Life and

@@ -12,12 +12,14 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -37,6 +39,7 @@ final class AwakenedGoldCombat implements Listener {
     private final BlissMP plugin;
     private final AwakenedBlackFlash blackFlash;
     private final GoldPhase goldPhase;
+    private final GoldFireArrow fireArrows = new GoldFireArrow();
     private boolean active;
 
     AwakenedGoldCombat(BlissMP plugin, GoldPhase goldPhase) {
@@ -50,6 +53,7 @@ final class AwakenedGoldCombat implements Listener {
     void disable() {
         active = false;
         HandlerList.unregisterAll(this);
+        fireArrows.clear();
         blackFlash.disable();
         flows.clear();
         for (BukkitTask task : blackFlashCooldowns.values()) task.cancel();
@@ -143,11 +147,21 @@ final class AwakenedGoldCombat implements Listener {
         catch (RuntimeException ex) { plugin.getLogger().warning("Black Flash visual failed during combat: " + ex); }
     }
 
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void pendingArrowHit(ProjectileHitEvent event) {
+        if (event.getEntity() instanceof AbstractArrow arrow) fireArrows.impact(arrow.getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void pendingArrowDamage(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof AbstractArrow arrow) fireArrows.impact(arrow.getUniqueId());
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void arrow(EntityShootBowEvent event) {
         if (event.getEntity() instanceof Player player && event.getProjectile() instanceof AbstractArrow arrow
                 && has(player, "fire") && ThreadLocalRandom.current().nextInt(100) < 15) {
-            GoldFireArrow.schedule(plugin, () -> active, event, arrow);
+            fireArrows.schedule(plugin, () -> active, event, arrow);
         }
     }
 
