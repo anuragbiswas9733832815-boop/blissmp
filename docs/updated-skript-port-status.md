@@ -148,8 +148,13 @@ features remain active unless explicitly changed below.
   recovery is still nonempty on a later disable, its existing archive is not
   overwritten; previously withdrawn items may still appear in that old snapshot.
   Claims and archives use write-behind persistence and are not crash-atomic.
-  Valid-item settlement and exceptional paths remain non-atomic and can still
-  lose or duplicate items. Avoid valuable deposits until backed up and live-tested.
+  Valid deposits are snapshotted and checked as a whole before consumption;
+  stacked heads are rejected, and no automatic return is attempted during
+  settlement. If slot clearing throws, remaining slots are retained and the
+  operator must review the partial settlement. Snapshot equality cannot detect
+  changed-then-restored items. Slot clearing, activation and persistence remain
+  non-atomic and exceptional paths can still lose or duplicate items. Avoid
+  valuable deposits until backed up and live-tested.
   Live particle, inventory, combat and protection-plugin testing is still required.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's

@@ -13,6 +13,14 @@ class StrengthBountyRecoveryRulesTest {
         assertFalse(StrengthBountyRecoveryRules.validDeposit(true, true, -1));
     }
 
+    @Test void snapshotRequiresUnchangedSlotValues() {
+        assertTrue(StrengthBountyRecoveryRules.sameSlot(null, null));
+        assertTrue(StrengthBountyRecoveryRules.sameSlot("item", new String("item")));
+        assertFalse(StrengthBountyRecoveryRules.sameSlot("item", null));
+        assertFalse(StrengthBountyRecoveryRules.sameSlot(null, "item"));
+        assertFalse(StrengthBountyRecoveryRules.sameSlot("item", "changed"));
+    }
+
     @Test void recoveryAllowsOnlyEmptyCursorPickupFromTop() {
         assertTrue(StrengthBountyRecoveryRules.allowWithdrawal(true, true, true));
         assertFalse(StrengthBountyRecoveryRules.allowWithdrawal(false, true, true));

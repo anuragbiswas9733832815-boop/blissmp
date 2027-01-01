@@ -386,18 +386,6 @@ public final class StrengthFeature implements Feature {
         return Math.max(0, validItemCount) * 30.0;
     }
 
-    private static void returnItemSafely(Player player, ItemStack stack) {
-        if (player == null || stack == null || stack.getType().isAir()) {
-            return;
-        }
-        Map<Integer, ItemStack> overflow = player.getInventory().addItem(stack.clone());
-        for (ItemStack rem : overflow.values()) {
-            if (rem != null && !rem.getType().isAir()) {
-                player.getWorld().dropItemNaturally(player.getLocation(), rem);
-            }
-        }
-    }
-
     private static Player resolveTrackedTarget(UUID hunterUuid) {
         Object idObj = Vars.getTemp("-Tuuid::" + hunterUuid);
         if (idObj instanceof String raw) {
@@ -788,29 +776,46 @@ public final class StrengthFeature implements Feature {
     private void processDepositClose(Player player, Inventory inventory) {
         UUID uuid = player.getUniqueId();
         if (!depositGuis.remove(uuid, inventory)) return;
-        Player target = resolveTrackedTarget(uuid);
-        if (target == null || !target.isOnline()) {
-            retainBountyDeposit(player, inventory, "The bounty target is offline.");
-            return;
-        }
-
-        // Prevent consuming items + wasting 6m30s cooldown if target is already within 16 blocks
-        boolean sameWorld = player.getWorld().equals(target.getWorld());
-        double dist = sameWorld ? player.getLocation().distance(target.getLocation()) : Double.POSITIVE_INFINITY;
-        if (!canStartBountyAtDistance(sameWorld, dist)) {
-            retainBountyDeposit(player, inventory, "The bounty target is already within 16 blocks.");
-            return;
-        }
-
-        // Validate the entire deposit before consuming anything; reject it as a unit.
+        Player target;
         try {
-            for (int slot = 0; slot < 5; slot++) {
+            target = resolveTrackedTarget(uuid);
+            if (target == null || !target.isOnline()) {
+                retainBountyDeposit(player, inventory, "The bounty target is offline.");
+                return;
+            }
+            boolean sameWorld = player.getWorld().equals(target.getWorld());
+            double dist = sameWorld ? player.getLocation().distance(target.getLocation()) : Double.POSITIVE_INFINITY;
+            if (!canStartBountyAtDistance(sameWorld, dist)) {
+                retainBountyDeposit(player, inventory, "The bounty target is already within 16 blocks.");
+                return;
+            }
+        } catch (RuntimeException ex) {
+            BlissMP.getInstance().getLogger().warning("Bounty target validation failed for " + uuid + ": " + ex);
+            retainBountyDeposit(player, inventory, "The target could not be checked.");
+            return;
+        }
+
+        // Snapshot and validate once. No items are returned or consumed during preflight.
+        ItemStack[] snapshot = new ItemStack[5];
+        int validCount = 0;
+        try {
+            for (int slot = 0; slot < snapshot.length; slot++) {
                 ItemStack stored = inventory.getItem(slot);
                 if (stored == null || stored.getType().isAir()) continue;
                 boolean head = isHead(stored);
                 boolean belongs = head ? isTargetHead(stored, target) : belongsTo(stored, target);
                 if (!StrengthBountyRecoveryRules.validDeposit(head, belongs, stored.getAmount())) {
                     retainBountyDeposit(player, inventory, "A deposited item could not be verified.");
+                    return;
+                }
+                snapshot[slot] = stored.clone();
+                validCount = Math.addExact(validCount, stored.getAmount());
+            }
+            for (int slot = 0; slot < snapshot.length; slot++) {
+                ItemStack current = inventory.getItem(slot);
+                if (current != null && current.getType().isAir()) current = null;
+                if (!StrengthBountyRecoveryRules.sameSlot(snapshot[slot], current)) {
+                    retainBountyDeposit(player, inventory, "The deposit changed during validation.");
                     return;
                 }
             }
@@ -820,52 +825,25 @@ public final class StrengthFeature implements Feature {
             return;
         }
 
-        int validCount = 0;
-        for (int slot = 0; slot < 5; slot++) {
-            ItemStack stored = inventory.getItem(slot);
-            if (stored == null || stored.getType().isAir()) {
-                continue;
-            }
-            if (isHead(stored)) {
-                if (isTargetHead(stored, target)) {
-                    validCount += 1;
-                    if (stored.getAmount() > 1) {
-                        ItemStack extra = stored.clone();
-                        extra.setAmount(stored.getAmount() - 1);
-                        returnItemSafely(player, extra);
-                    }
-                    inventory.setItem(slot, null);
-                } else {
-                    returnItemSafely(player, stored);
-                    inventory.setItem(slot, null);
-                    actionbar(player, "<##F10303>That item does not "
-                            + "belong to the selected target. The "
-                            + "item was returned.");
-                }
-            } else {
-                if (belongsTo(stored, target)) {
-                    validCount += stored.getAmount();
-                    inventory.setItem(slot, null);
-                } else {
-                    returnItemSafely(player, stored);
-                    inventory.setItem(slot, null);
-                    actionbar(player, "<##F10303>That item does not "
-                            + "belong to the selected target. The item "
-                            + "was returned.");
-                }
-            }
-        }
         double duration = bountyDurationSeconds(validCount);
-        Vars.setTemp("-BountyCounter::" + uuid, duration);
         if (duration <= 0) {
-            actionbar(player,
-                    "<##F10303>🔮 &cInsufficient amount of valid "
-                            + "items.");
             Vars.deleteTemp("-T::" + uuid);
             Vars.deleteTemp("-Tplayer::" + uuid);
             Vars.deleteTemp("-Tuuid::" + uuid);
+            actionbar(player, "<##F10303>🔮 &cInsufficient amount of valid items.");
             return;
         }
+        try {
+            for (int slot = 0; slot < snapshot.length; slot++) {
+                if (snapshot[slot] != null) inventory.setItem(slot, null);
+            }
+        } catch (RuntimeException ex) {
+            BlissMP.getInstance().getLogger().severe("Bounty settlement may be partial for " + uuid
+                    + "; remaining slots retained; inspect before restoring items: " + ex);
+            retainBountyDeposit(player, inventory, "Settlement was interrupted; ask an operator to review.");
+            return;
+        }
+        Vars.setTemp("-BountyCounter::" + uuid, duration);
         send(player, "<##F10303>🔮 <##B8FFFB>Activated "
                 + "<##F10303>Bounty Hunter &7(" + target.getName()
                 + " • " + (long) duration + "s)");

@@ -6,6 +6,9 @@ final class StrengthBountyRecoveryRules {
     static boolean validDeposit(boolean head, boolean belongs, int amount) {
         return belongs && amount > 0 && (!head || amount == 1);
     }
+    static boolean sameSlot(Object snapshot, Object current) {
+        return java.util.Objects.equals(snapshot, current);
+    }
     static boolean allowWithdrawal(boolean topSlot, boolean cursorEmpty, boolean pickupAction) {
         return topSlot && cursorEmpty && pickupAction;
     }
