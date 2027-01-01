@@ -85,8 +85,7 @@ final class AwakenedGoldCombat implements Listener {
         boolean alreadyPhasing = Boolean.TRUE.equals(Vars.getTemp("-phasing::" + player.getUniqueId()));
         if (!AwakenedGoldRules.phaseTriggers(has(player, "astra"), alreadyPhasing, self,
                 ThreadLocalRandom.current().nextInt(100))) return;
-        event.setCancelled(true);
-        goldPhase.start(player);
+        GoldPhase.startAndCancel(() -> goldPhase.start(player), () -> event.setCancelled(true));
     }
 
     @EventHandler(ignoreCancelled = true)

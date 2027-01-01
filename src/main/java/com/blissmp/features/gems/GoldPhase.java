@@ -39,6 +39,12 @@ public final class GoldPhase implements Listener {
         return !sessionOwned && !alreadyPhasing;
     }
 
+    static boolean startAndCancel(java.util.function.BooleanSupplier start, Runnable cancel) {
+        if (!start.getAsBoolean()) return false;
+        cancel.run();
+        return true;
+    }
+
     static boolean mayAward(boolean hasCallback, boolean online, boolean dead, boolean sameSession) {
         return hasCallback && online && !dead && sameSession;
     }

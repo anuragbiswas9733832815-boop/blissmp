@@ -4,6 +4,16 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GoldPhaseTest {
+    @Test void damageIsCancelledOnlyAfterSuccessfulPhaseSetup() {
+        java.util.List<String> calls = new java.util.ArrayList<>();
+        assertFalse(GoldPhase.startAndCancel(() -> { calls.add("failed setup"); return false; },
+                () -> calls.add("cancel")));
+        assertEquals(java.util.List.of("failed setup"), calls);
+        calls.clear();
+        assertTrue(GoldPhase.startAndCancel(() -> { calls.add("setup"); return true; },
+                () -> calls.add("cancel")));
+        assertEquals(java.util.List.of("setup", "cancel"), calls);
+    }
     @Test void joiningViewerIsHiddenOnlyDuringTheSameActivePhase() {
         assertTrue(GoldPhase.shouldHideViewer(true, true, false, true));
         assertFalse(GoldPhase.shouldHideViewer(false, true, false, true));

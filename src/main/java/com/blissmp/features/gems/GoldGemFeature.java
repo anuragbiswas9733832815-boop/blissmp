@@ -2224,8 +2224,7 @@ public final class GoldGemFeature implements Feature {
             boolean alreadyPhasing = Boolean.TRUE.equals(Vars.getTemp("-phasing::" + victim.getUniqueId()));
             if (!AwakenedGoldRules.phaseTriggers(Bliss.goldGemHasGem(victim, "astra"), alreadyPhasing,
                     self, ThreadLocalRandom.current().nextInt(100))) return;
-            event.setCancelled(true);
-            boolean started = goldPhase.start(victim);
+            boolean started = GoldPhase.startAndCancel(() -> goldPhase.start(victim), () -> event.setCancelled(true));
             if (started && victim.getHealth() < 4.0) { // Skript < 2 hearts = < 4 HP
                 AdvancementsFeature.addProgress(victim, "bliss/phase", 1);
             }

@@ -973,9 +973,11 @@ without resolving server-specific settings and prior branding changes.
   Ordinary Astra, Nem Astra, and ordinary and Awakened Gold Astra phases use
   the same ten-tick lifecycle implementation, each with its own tracked sessions.
   It restores only viewers that session hid, including on logout, death, world
-  change, failed setup and feature shutdown. Ordinary/Nem dodge only cancels
-  damage if phase setup succeeds; their phase-advancement callback runs only on
-  natural expiry for the same live player session. Existing legacy visibility or
+  change, failed setup and feature shutdown. Ordinary, Nem, ordinary Gold and
+  Awakened Gold dodge only cancel damage if phase setup succeeds. Ordinary/Nem
+  phase-advancement callbacks run only on natural expiry for the same live player
+  session; ordinary Gold retains its immediate low-health advancement check.
+  Existing legacy visibility or
   phase flags from earlier versions are not guessed or rewritten, and the broad
   unconditional Astra join reveal was removed. Viewers joining during a phase
   are checked on the next tick and
