@@ -189,20 +189,29 @@ public class FireGemFeature implements Feature {
         firePickup = new FireGemPickup(plugin);
         firePickup.enable();
 
-        // every 3 seconds: drain food of crisped players near their crisp location
+        // Every three seconds: drain previously crisped players near the active owner's center.
         scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            if (CRISPED_PLAYERS.isEmpty()) return;
-            for (UUID uuid : List.copyOf(CRISPED_PLAYERS)) {
-                Player pl = Bukkit.getPlayer(uuid);
-                if (pl == null || !pl.isOnline()) { CRISPED_PLAYERS.remove(uuid); continue; }
-                if (!CRISPED.contains(uuid)) { CRISPED_PLAYERS.remove(uuid); continue; }
-                Location loc = CRISP_LOC.get(uuid);
-                if (!Bliss.sameWorld(pl.getLocation(), loc)) continue;
-                if (pl.getLocation().distance(loc) <= 4) {
-                    int food = pl.getFoodLevel();
-                    int next = Math.max(0, (int) Math.floor(food - 0.5));
-                    pl.setFoodLevel(next);
-                }
+            for (UUID owner : List.copyOf(CRISP_ACTIVE_PLAYERS)) {
+                try {
+                    Player caster = Bukkit.getPlayer(owner);
+                    Location center = CRISP_LOC.get(owner);
+                    if (caster == null || !caster.isOnline() || !CRISP_ACTIVE.contains(owner)
+                            || center == null || center.getWorld() == null
+                            || !center.getWorld().isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) continue;
+                    for (UUID id : List.copyOf(CRISPED_PLAYERS)) {
+                        try {
+                            Player target = Bukkit.getPlayer(id);
+                            if (target == null || !target.isOnline() || !CRISPED.contains(id)) {
+                                CRISPED_PLAYERS.remove(id);
+                                continue;
+                            }
+                            boolean sameWorld = center.getWorld().equals(target.getWorld());
+                            double distanceSquared = sameWorld ? target.getLocation().distanceSquared(center) : Double.NaN;
+                            if (FireCrispPulseRules.canDrain(true, true, sameWorld, distanceSquared))
+                                target.setFoodLevel(FireCrispPulseRules.drainedFood(target.getFoodLevel()));
+                        } catch (RuntimeException ex) { plugin.getLogger().warning("Crisp hunger pulse failed: " + ex); }
+                    }
+                } catch (RuntimeException ex) { plugin.getLogger().warning("Crisp hunger scan failed: " + ex); }
             }
         }, 60L, 60L));
 
@@ -235,30 +244,35 @@ public class FireGemFeature implements Feature {
             }
         }, 8L, 8L));
 
-        // every 2 ticks: crisp zone burns non-allowed entities
+        // Every two ticks: burn eligible entities inside the spherical Crisp zone.
         scheduledTasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            if (CRISP_ACTIVE_PLAYERS.isEmpty()) return;
             for (UUID owner : List.copyOf(CRISP_ACTIVE_PLAYERS)) {
-                Player pl = Bukkit.getPlayer(owner);
-                if (pl == null || !pl.isOnline()) { CRISP_ACTIVE_PLAYERS.remove(owner); continue; }
-                if (!CRISP_ACTIVE.contains(owner)) { CRISP_ACTIVE_PLAYERS.remove(owner); continue; }
-                Location loc = CRISP_LOC.get(owner);
-                if (loc == null || loc.getWorld() == null) continue;
-                for (Entity e : loc.getWorld().getNearbyEntities(
-                        new BoundingBox(loc.getX() - 5, loc.getY() - 5, loc.getZ() - 5,
-                                loc.getX() + 5, loc.getY() + 5, loc.getZ() + 5))) {
-                    if (!(e instanceof LivingEntity victim)) continue;
-                    if (victim instanceof ArmorStand) continue;
-                    if (victim.getUniqueId().equals(owner)) continue;
-                    if (victim instanceof Player vp && Bliss.isTrusted(pl, vp)) continue;
-                    CRISPED.add(victim.getUniqueId());
-                    if (victim instanceof Player vp) {
-                        if (!CRISPED_PLAYERS.contains(vp.getUniqueId())) {
-                            CRISPED_PLAYERS.add(vp.getUniqueId());
-                        }
+                try {
+                    Player caster = Bukkit.getPlayer(owner);
+                    if (caster == null || !caster.isOnline() || !CRISP_ACTIVE.contains(owner)) {
+                        CRISP_ACTIVE_PLAYERS.remove(owner);
+                        continue;
                     }
-                    victim.setFireTicks(40); // ignite for 2 seconds
-                }
+                    Location center = CRISP_LOC.get(owner);
+                    if (center == null || center.getWorld() == null
+                            || !center.getWorld().isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4)) continue;
+                    for (Entity entity : center.getWorld().getNearbyEntities(
+                            new BoundingBox(center.getX() - 5, center.getY() - 5, center.getZ() - 5,
+                                    center.getX() + 5, center.getY() + 5, center.getZ() + 5))) {
+                        try {
+                            if (!(entity instanceof LivingEntity victim)) continue;
+                            boolean sameWorld = center.getWorld().equals(victim.getWorld());
+                            double distanceSquared = sameWorld ? victim.getLocation().distanceSquared(center) : Double.NaN;
+                            boolean trusted = victim instanceof Player target && Bliss.isTrusted(caster, target);
+                            if (!FireCrispPulseRules.canBurn(true, victim instanceof ArmorStand,
+                                    victim.getUniqueId().equals(owner), trusted, victim.isValid(), victim.isDead(),
+                                    sameWorld, distanceSquared)) continue;
+                            CRISPED.add(victim.getUniqueId());
+                            if (victim instanceof Player) CRISPED_PLAYERS.add(victim.getUniqueId());
+                            victim.setFireTicks(40);
+                        } catch (RuntimeException ex) { plugin.getLogger().warning("Crisp burn pulse failed: " + ex); }
+                    }
+                } catch (RuntimeException ex) { plugin.getLogger().warning("Crisp burn scan failed: " + ex); }
             }
         }, 2L, 2L));
 

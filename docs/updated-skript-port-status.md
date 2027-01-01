@@ -49,7 +49,15 @@ features remain active unless explicitly changed below.
   checks the source stack and spherical five-block radius, and isolates one item
   or visual failure from other scans. It does not fire a protection event and
   neither conversion is crash-atomic. Recipe caches are rebuilt on feature
-  enable but do not track later recipe changes. The Fire gem's independent 15%
+  enable but do not track later recipe changes. Crisp burn pulses now use a
+  spherical five-block radius, skip invalid/dead entities and unloaded center
+  chunks, and isolate target failures. Hunger pulses use the active caster's
+  center within four blocks instead of looking up the victim's UUID as a zone
+  owner (which normally prevented the source/previous port from finding it),
+  and drain one food level every three seconds for marked players still nearby.
+  Marks persist until zone cleanup, including if trust changes. These burn and
+  hunger effects do not consult protection plugins and require live gameplay
+  review; they can affect players. The Fire gem's independent 15%
   offhand melee and arrow ignition rolls now wait one tick for event cancellation
   and require a valid, living entity in its original world and an enabled feature.
   An arrow removed or hitting before that tick may not ignite; Fire vow and Gold
