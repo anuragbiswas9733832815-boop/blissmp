@@ -18,6 +18,9 @@ final class LadderGeometry {
         return new Point(Math.cos(angleRadians) * 1.8, height, Math.sin(angleRadians) * 1.8);
     }
     static boolean columnPulse(int tick) { return tick > 0 && tick <= 60 && tick % 2 == 0; }
+    static boolean displaysReady(boolean outerReady, boolean playerTarget, boolean innerReady) {
+        return outerReady && (!playerTarget || innerReady);
+    }
     static boolean followConfirmed(boolean accepted, boolean sameWorld, double distanceSquared) {
         return accepted && sameWorld && Double.isFinite(distanceSquared) && distanceSquared >= 0 && distanceSquared <= .01;
     }

@@ -37,6 +37,13 @@ class LadderGeometryTest {
         assertEquals(61, LadderGeometry.RETRACT_TICK);
         assertEquals(8, LadderGeometry.CLEANUP_TICK - LadderGeometry.RETRACT_TICK);
     }
+    @Test void setupRequiresAllDisplaysNeededForTheTarget() {
+        assertTrue(LadderGeometry.displaysReady(true, false, false));
+        assertTrue(LadderGeometry.displaysReady(true, true, true));
+        assertFalse(LadderGeometry.displaysReady(false, false, false));
+        assertFalse(LadderGeometry.displaysReady(false, true, true));
+        assertFalse(LadderGeometry.displaysReady(true, true, false));
+    }
     @Test void followingRequiresSuccessfulUnredirectedTeleport() {
         assertTrue(LadderGeometry.followConfirmed(true, true, .01));
         assertFalse(LadderGeometry.followConfirmed(false, true, 0));

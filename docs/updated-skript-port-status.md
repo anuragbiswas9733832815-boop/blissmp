@@ -1202,7 +1202,11 @@ without resolving server-specific settings and prior branding changes.
   interruption can still remove the display sooner. Ladder opening sounds now
   follow the source order; its opening and pulse cues and Beast's opening cues
   are isolated individually so a failed sound does not suppress later sounds.
-  Randomness and presentation still need live testing. Display, particle
+  Randomness and presentation still need live testing. Display setup tracks
+  entities inside their spawn callbacks, requires the target chunk to be loaded,
+  and confirms the public display and, for player targets, the private display.
+  On setup failure it attempts to remove both; an exception before the callback
+  or failed cleanup can still leave an unknown display. Display, particle
   and sound failures are isolated from subsequent damage pulses; cancelled or redirected
   display teleports remove the affected display. Logout/death/world change
   cancels and removes its displays. Additional armor wear is applied only after

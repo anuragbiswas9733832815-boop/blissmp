@@ -26,19 +26,45 @@ final class AwakenedLadderVisual implements AutoCloseable {
         AwakenedLadderVisual visual = new AwakenedLadderVisual();
         Location at = flat(target.getLocation());
         try {
-            visual.outer = at.getWorld().spawn(at, ItemDisplay.class, e -> configure(e, false, 0xffffff));
-            if (target instanceof Player player) {
-                visual.inner = at.getWorld().spawn(at, ItemDisplay.class, e -> configure(e, true, 0xfffffe));
-                player.showEntity(plugin, visual.inner);
+            var world = at.getWorld();
+            if (world == null || !world.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4))
+                throw new IllegalStateException("Ladder target chunk is not loaded");
+            ItemDisplay spawnedOuter = world.spawn(at, ItemDisplay.class, e -> {
+                visual.outer = e;
+                configure(e, false, 0xffffff);
+            });
+            requireSameDisplay(spawnedOuter, visual.outer);
+            if (!ready(visual.outer)) throw new IllegalStateException("Ladder public display spawn was not confirmed");
+            if (target instanceof Player) {
+                ItemDisplay spawnedInner = world.spawn(at, ItemDisplay.class, e -> {
+                    visual.inner = e;
+                    configure(e, true, 0xfffffe);
+                });
+                requireSameDisplay(spawnedInner, visual.inner);
             }
+            if (!LadderGeometry.displaysReady(ready(visual.outer), target instanceof Player, ready(visual.inner)))
+                throw new IllegalStateException("Ladder display spawn was not confirmed");
+            if (target instanceof Player player) player.showEntity(plugin, visual.inner);
             return visual;
         } catch (RuntimeException ex) {
-            visual.close();
+            try { visual.close(); }
+            catch (RuntimeException cleanup) { ex.addSuppressed(cleanup); }
             throw ex;
         }
     }
 
+    private static void requireSameDisplay(ItemDisplay returned, ItemDisplay tracked) {
+        if (returned == tracked && returned != null) return;
+        if (returned != null) returned.remove();
+        throw new IllegalStateException("Ladder spawn returned an unexpected display");
+    }
+
+    private static boolean ready(ItemDisplay display) {
+        return display != null && display.isValid() && !display.isDead();
+    }
+
     private static void configure(ItemDisplay display, boolean privateView, int color) {
+        display.setPersistent(false);
         ItemStack model = new ItemStack(Material.PAPER);
         ItemMeta meta = model.getItemMeta();
         meta.setItemModel(new NamespacedKey("awkfx", "prophet_column"));
@@ -47,7 +73,6 @@ final class AwakenedLadderVisual implements AutoCloseable {
         meta.setCustomModelDataComponent(data);
         model.setItemMeta(meta);
         display.addScoreboardTag("bliss_agg_ladder");
-        display.setPersistent(false);
         if (privateView) display.setVisibleByDefault(false);
         display.setItemStack(model);
         display.setBrightness(new Display.Brightness(15, 15));
