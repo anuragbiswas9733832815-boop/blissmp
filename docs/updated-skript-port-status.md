@@ -523,7 +523,17 @@ features remain active unless explicitly changed below.
   or a failure prevents display spawning, recovery retries at most once every
   100 loaded ticks and does not persist the invalid entity ID. Visual, chunk
   lifecycle, teleport-protection and flight-plugin compatibility require live-server testing.
-- `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player following.
+- `gemsky.sk`: `/gemsky`, native tagged displays, persistence and per-player
+  following. Spawn now confirms the returned, live callback display before
+  saving the new gem selection; failed setup attempts cleanup. Batch commands,
+  following and disable cleanup isolate failures per player/display, and command
+  output reports failed targets. Join restoration checks the same player
+  session. The previous sky is still removed before a new spawn is attempted,
+  as in the source; failure may therefore leave no visible sky. Failed cleanup,
+  exceptions before the spawn callback or a failed persistence write can leave
+  displays or state needing manual review. Teleport cancellation, cross-world
+  behavior and invalidated displays are not automatically repaired; resource-pack
+  visibility and live Paper/plugin interactions require testing.
 - `Events & lore/energy_games.sk`: updated `/eg` alias, `event`, `subevent`
   and `sub-event` command forms, `/energygames give tracker` and rule `accept`
   alias are supported alongside legacy syntax. Rule requests now show clickable

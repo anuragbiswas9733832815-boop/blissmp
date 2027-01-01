@@ -44,6 +44,7 @@ public final class GemSkyFeature implements Feature, Listener, CommandManager.Co
     private final Map<UUID, BukkitTask> joinTasks = new HashMap<>();
     private BlissMP plugin;
     private BukkitTask follower;
+    private long nextFollowWarning;
 
     @Override
     public String name() { return "gemsky.sk"; }
@@ -64,12 +65,16 @@ public final class GemSkyFeature implements Feature, Listener, CommandManager.Co
         follower = null;
         for (BukkitTask task : joinTasks.values()) task.cancel();
         joinTasks.clear();
-        for (ItemDisplay display : displays.values()) if (display.isValid()) display.remove();
+        GemSkyBatch.run(displays.values(), display -> { if (display.isValid()) display.remove(); },
+                ex -> plugin.getLogger().warning("Gem sky cleanup failed: " + ex));
         displays.clear();
         plugin = null;
     }
 
     static boolean validGem(String gem) { return gem != null && GEM_SET.contains(gem); }
+    static boolean displayReady(boolean returned, boolean callbackMatches, boolean valid, boolean dead) {
+        return returned && callbackMatches && valid && !dead;
+    }
     private static String tag(UUID id) { return "gem_sky_" + id; }
 
     /** Remove only the explicitly tagged gem sky for this player, never other entities. */
@@ -102,35 +107,60 @@ public final class GemSkyFeature implements Feature, Listener, CommandManager.Co
         Location loc = player.getLocation().clone();
         loc.setYaw(0);
         loc.setPitch(0);
-        ItemDisplay display = player.getWorld().spawn(loc, ItemDisplay.class, entity -> {
-            entity.customName(Component.text(tag(id)));
-            entity.addScoreboardTag("gem_sky");
-            entity.addScoreboardTag(tag(id));
-            entity.setItemStack(model);
-            entity.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
-                    new Vector3f(-500f, -500f, -500f), new Quaternionf()));
-            entity.setBrightness(new Display.Brightness(15, 15));
-            entity.setViewRange(16f);
-            entity.setDisplayWidth(0f);
-            entity.setDisplayHeight(0f);
-            entity.setTeleportDuration(5);
-            entity.setPersistent(false);
-        });
+        ItemDisplay[] created = new ItemDisplay[1];
+        ItemDisplay display = null;
+        try {
+            display = player.getWorld().spawn(loc, ItemDisplay.class, entity -> {
+                created[0] = entity;
+                entity.setPersistent(false);
+                entity.customName(Component.text(tag(id)));
+                entity.addScoreboardTag("gem_sky");
+                entity.addScoreboardTag(tag(id));
+                entity.setItemStack(model);
+                entity.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                        new Vector3f(-500f, -500f, -500f), new Quaternionf()));
+                entity.setBrightness(new Display.Brightness(15, 15));
+                entity.setViewRange(16f);
+                entity.setDisplayWidth(0f);
+                entity.setDisplayHeight(0f);
+                entity.setTeleportDuration(5);
+            });
+            if (!displayReady(display != null, display != null && display == created[0],
+                    display != null && display.isValid(), display == null || display.isDead())) {
+                throw new IllegalStateException("Gem sky display was not spawned");
+            }
+        } catch (RuntimeException ex) {
+            if (created[0] != null) {
+                try { created[0].remove(); }
+                catch (RuntimeException cleanup) { plugin.getLogger().warning("Failed gem sky display cleanup: " + cleanup); }
+            }
+            if (display != null && display != created[0]) {
+                try { display.remove(); }
+                catch (RuntimeException cleanup) { plugin.getLogger().warning("Failed gem sky display cleanup: " + cleanup); }
+            }
+            throw ex;
+        }
         displays.put(id, display);
         Vars.set("gemskyon::" + id, gem);
     }
 
     private void follow() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        GemSkyBatch.run(Bukkit.getOnlinePlayers(), player -> {
             UUID id = player.getUniqueId();
-            if (!validGem(Vars.getString("gemskyon::" + id))) continue;
+            if (!validGem(Vars.getString("gemskyon::" + id))) return;
             ItemDisplay display = displays.get(id);
-            if (display == null || !display.isValid()) continue;
+            if (display == null || !display.isValid()) return;
             Location location = player.getLocation().clone();
             location.setYaw(0);
             location.setPitch(0);
             display.teleport(location);
-        }
+        }, ex -> {
+            long now = System.currentTimeMillis();
+            if (now >= nextFollowWarning) {
+                nextFollowWarning = now + 10_000;
+                plugin.getLogger().warning("Gem sky follow failed: " + ex);
+            }
+        });
     }
 
     private void scheduleRestore(Player player) {
@@ -143,7 +173,10 @@ public final class GemSkyFeature implements Feature, Listener, CommandManager.Co
             joinTasks.remove(id);
             Player online = Bukkit.getPlayer(id);
             String current = Vars.getString("gemskyon::" + id);
-            if (online != null && online.isOnline() && validGem(current)) spawn(online, current);
+            if (online == player && online.isOnline() && validGem(current)) {
+                try { spawn(online, current); }
+                catch (RuntimeException ex) { plugin.getLogger().warning("Gem sky restore failed for " + id + ": " + ex); }
+            }
         }, 20L));
     }
 
@@ -184,15 +217,18 @@ public final class GemSkyFeature implements Feature, Listener, CommandManager.Co
             sender.sendMessage(Component.text("Specify a player or all.", NamedTextColor.RED));
             return true;
         }
-        for (Player target : targets) {
+        int succeeded = GemSkyBatch.run(targets, target -> {
             BukkitTask task = joinTasks.remove(target.getUniqueId());
             if (task != null) task.cancel();
             if (gem.equals("off")) {
                 remove(target);
                 Vars.delete("gemskyon::" + target.getUniqueId());
             } else spawn(target, gem);
-        }
-        sender.sendMessage(Component.text("Gem sky " + gem + " for " + targets.size() + " player(s).", NamedTextColor.LIGHT_PURPLE));
+        }, ex -> plugin.getLogger().warning("Gem sky command failed for a player: " + ex));
+        int failed = targets.size() - succeeded;
+        sender.sendMessage(Component.text("Gem sky " + gem + " for " + succeeded + " player(s)"
+                + (failed == 0 ? "." : "; " + failed + " failed, check the server log."),
+                failed == 0 ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.RED));
         return true;
     }
 
