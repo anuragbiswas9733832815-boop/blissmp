@@ -88,9 +88,14 @@ features remain active unless explicitly changed below.
   skip invalid targets and preserve longer or ambiguous shared disable values;
   individual target/render failures are isolated. The zone stops when the owner
   leaves, dies or changes world, its center chunk unloads, or the feature is
-  disabled. The existing entity-click trigger still acts before later listeners
-  and applies a direct disable flag, so it is not protection-aware. Its timer
-  shares mutable temporary state with other systems and needs live testing.
+  disabled. Entity-click Void activation now waits one tick for cancellation,
+  coalesces same-target interactions and rejects ambiguous or cancelled clicks;
+  it rechecks the player session, world, held slot, exact gem and target. The
+  center uses the target's location at the deferred check. The separate spectator
+  tag path is unchanged. The eventual pulse still writes a direct disable flag
+  rather than firing a protection event, and its timer shares mutable temporary
+  state with other systems. Live click, target-motion and protection testing is
+  necessary.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
   Directional double-tap now uses the updated 33-second cooldown; right-click
   retains its 31-second cooldown. Both use the same cooldown key, so switching

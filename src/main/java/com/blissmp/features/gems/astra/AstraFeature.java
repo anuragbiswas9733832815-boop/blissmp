@@ -144,6 +144,10 @@ public final class AstraFeature implements Feature {
     @Override
     public void disable() {
         if (listener != null) {
+            if (listener instanceof AstraListener astra) {
+                astra.active = false;
+                astra.pendingVoid.clear();
+            }
             org.bukkit.event.HandlerList.unregisterAll(listener);
             listener = null;
         }
@@ -1421,6 +1425,25 @@ public final class AstraFeature implements Feature {
     // ------------------------------------------------------------------
 
     private final class AstraListener implements Listener {
+        private final java.util.Map<UUID, VoidClick> pendingVoid = new java.util.HashMap<>();
+        private boolean active = true;
+
+        private final class VoidClick {
+            final Player player;
+            final Entity target;
+            final UUID world;
+            final int slot;
+            final ItemStack item;
+            final List<PlayerInteractEntityEvent> events = new ArrayList<>();
+            boolean ambiguous;
+            VoidClick(Player player, Entity target, ItemStack item) {
+                this.player = player;
+                this.target = target;
+                this.world = player.getWorld().getUID();
+                this.slot = player.getInventory().getHeldItemSlot();
+                this.item = item.clone();
+            }
+        }
 
         /**
          * Skript {@code right click on entity}:
@@ -1478,28 +1501,58 @@ public final class AstraFeature implements Feature {
                 return;
             }
 
-            // (2) Astral Void on entity right-click
-            if (player.getGameMode() != GameMode.SPECTATOR
-                    && !Bliss.isDisabled(player)) {
-                ItemStack held = player.getInventory().getItemInMainHand();
-                if (Bliss.isWieldingGemOrGold(held, "astra")
-                        && Bliss.getTier(held) == 2
-                        && Bliss.gemNotBroken(held)
-                        && Bliss.canUsePower("Astral::" + uuid)) {
-                    String key = "Astral::" + uuid;
-                    long cooldown = AstraVoidRules.cooldownMillis(Bliss.getEnergy(held), Bliss.isGoldGem(held));
-                    if (cooldown == 0 || !target.isValid() || target.isDead()) return;
-                    Location loc = target.getLocation().clone();
-                    if (!voidCenterReady(player, loc)) return;
-                    Bliss.blissSetCooldown(key, cooldown, player);
-                    Vars.setTemp("-AstraVoidLoc::" + uuid, loc);
-                    Vars.setTemp("-AstraVoidTicks::" + uuid, 600);
-                    addUniqueToTempList("-AstraVoidPlayers::*", player);
-                    try { Text.send(player, "<##A01FFF>🔮 <##B8FFFB>You have activated &7Astral Void"); }
-                    catch (RuntimeException ex) { warnVoid(ex); }
-                    voidPulse(player, loc);
-                }
+            // (2) Wait for every listener to resolve entity-interaction cancellation.
+            if (player.getGameMode() == GameMode.SPECTATOR || Bliss.isDisabled(player)) return;
+            ItemStack held = player.getInventory().getItemInMainHand();
+            if (!Bliss.isWieldingGemOrGold(held, "astra")) return;
+            VoidClick existing = pendingVoid.get(uuid);
+            if (existing != null) {
+                if (existing.player != player || existing.target != target) existing.ambiguous = true;
+                existing.events.add(event);
+                return;
             }
+            try {
+                VoidClick click = new VoidClick(player, target, held);
+                click.events.add(event);
+                pendingVoid.put(uuid, click);
+                try {
+                    Bukkit.getScheduler().runTask(plugin, () -> finishVoidClick(uuid, click));
+                } catch (RuntimeException ex) {
+                    pendingVoid.remove(uuid, click);
+                    warnVoid(ex);
+                }
+            } catch (RuntimeException ex) { warnVoid(ex); }
+        }
+
+        private void finishVoidClick(UUID id, VoidClick click) {
+            if (!pendingVoid.remove(id, click)) return;
+            try {
+                Player player = click.player;
+                Entity target = click.target;
+                boolean cancelled = false;
+                for (PlayerInteractEntityEvent event : click.events) cancelled |= event.isCancelled();
+                if (!AstraVoidClickRules.ready(active, click.ambiguous, cancelled,
+                        player.isOnline(), player.isValid() && !player.isDead(), Bukkit.getPlayer(id) == player,
+                        player.getWorld().getUID().equals(click.world),
+                        player.getInventory().getHeldItemSlot() == click.slot,
+                        click.item.equals(player.getInventory().getItemInMainHand()),
+                        target.isValid() && !target.isDead(), target.getWorld().getUID().equals(click.world),
+                        Bliss.isDisabled(player)) || player.getGameMode() == GameMode.SPECTATOR) return;
+                ItemStack held = player.getInventory().getItemInMainHand();
+                if (!Bliss.isWieldingGemOrGold(held, "astra") || Bliss.getTier(held) != 2
+                        || !Bliss.gemNotBroken(held) || !Bliss.canUsePower("Astral::" + id)) return;
+                long cooldown = AstraVoidRules.cooldownMillis(Bliss.getEnergy(held), Bliss.isGoldGem(held));
+                if (cooldown == 0) return;
+                Location loc = target.getLocation().clone();
+                if (!voidCenterReady(player, loc)) return;
+                Bliss.blissSetCooldown("Astral::" + id, cooldown, player);
+                Vars.setTemp("-AstraVoidLoc::" + id, loc);
+                Vars.setTemp("-AstraVoidTicks::" + id, 600);
+                addUniqueToTempList("-AstraVoidPlayers::*", player);
+                try { Text.send(player, "<##A01FFF>🔮 <##B8FFFB>You have activated &7Astral Void"); }
+                catch (RuntimeException ex) { warnVoid(ex); }
+                voidPulse(player, loc);
+            } catch (RuntimeException ex) { warnVoid(ex); }
         }
 
         /**
@@ -2239,6 +2292,7 @@ public final class AstraFeature implements Feature {
         @EventHandler
         public void onDeath(EntityDeathEvent event) {
             LivingEntity victim = event.getEntity();
+            if (victim instanceof Player player) pendingVoid.remove(player.getUniqueId());
 
             // (1) Soul orb harvest on kill while holding Astra in offhand
             Player attacker = victim.getKiller();
@@ -2443,11 +2497,17 @@ public final class AstraFeature implements Feature {
             }, 2L);
         }
 
+        @EventHandler
+        public void onVoidWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+            pendingVoid.remove(event.getPlayer().getUniqueId());
+        }
+
         /** Skript {@code on disconnect} — full Astra session cleanup. */
         @EventHandler
         public void onQuit(PlayerQuitEvent event) {
             Player player = event.getPlayer();
             UUID uuid = player.getUniqueId();
+            pendingVoid.remove(uuid);
 
             Vars.deleteTemp("-AstraGlowViewerTeamSent::" + uuid);
             Vars.deleteTemp("-AstraGlowMembership::" + uuid + "::*");
