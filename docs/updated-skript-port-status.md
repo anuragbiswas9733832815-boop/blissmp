@@ -554,7 +554,8 @@ features remain active unless explicitly changed below.
 - `Prophet/prophett.sk`: manifestation commands, nearby wisp particles and
   private-message dialogue; title requires the Bliss overlay font. Wisp particles
   are sent only to online viewers in the same world within 20 blocks of the
-  manifested player. Per-viewer rendering failures are isolated, and unexpected
+  manifested player. Sculk, end-rod and electric-spark particles now request
+  forced visibility as in the updated script. Per-viewer rendering failures are isolated, and unexpected
   timer failures are caught and retried with rate-limited warnings rather than
   stopping the shared effect. The Java dialogue treats messages as literal text,
   and replaces any active dialogue for the same recipient. Live Paper visual,

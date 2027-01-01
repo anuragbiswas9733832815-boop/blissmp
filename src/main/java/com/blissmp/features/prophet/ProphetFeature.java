@@ -165,7 +165,7 @@ public final class ProphetFeature implements Feature, Listener, CommandManager.C
     private static void spawnFor(List<Player> viewers, Particle particle, Location location,
                                  int count, Vector velocity, double speed) {
         for (Player viewer : viewers) {
-            viewer.spawnParticle(particle, location, count, velocity.getX(), velocity.getY(), velocity.getZ(), speed);
+            viewer.spawnParticle(particle, location, count, velocity.getX(), velocity.getY(), velocity.getZ(), speed, null, true);
         }
     }
 

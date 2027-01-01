@@ -20,6 +20,18 @@ class ProphetFeatureTest {
     }
 
     @Test
+    void wispBasisMatchesSourceAxesAtCardinalYawAndPitch() {
+        Vector[] east = ProphetFeature.basis(90, 0);
+        assertEquals(0.0, east[0].getX(), 1e-9);
+        assertEquals(-1.0, east[0].getZ(), 1e-9);
+        assertEquals(-1.0, east[2].getX(), 1e-9);
+        Vector[] down = ProphetFeature.basis(0, 90);
+        assertEquals(0.0, down[1].getY(), 1e-9);
+        assertEquals(1.0, down[1].getZ(), 1e-9);
+        assertEquals(-1.0, down[2].getY(), 1e-9);
+    }
+
+    @Test
     void dialogueUsesLiteralUnicodeRatherThanParsingUserMarkup() {
         int[] input = "Hi <red>🔮".codePoints().toArray();
         ComponentAssert.assertPlain("Hi <red>🔮", ProphetFeature.gradient(input, input.length));
