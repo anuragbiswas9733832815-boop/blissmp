@@ -12,7 +12,6 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /** Bounded temporary soul orbs; captured types are not identified by shared location lists. */
-final class AstraSoulOrbs {
+public final class AstraSoulOrbs {
     private static final Particle.DustOptions DUST = new Particle.DustOptions(Color.fromRGB(160, 31, 255), 1);
     private static final class Orb {
         final Player owner;
@@ -35,9 +34,9 @@ final class AstraSoulOrbs {
     }
     private final BlissMP plugin;
     private final Map<UUID, Orb> orbs = new HashMap<>();
-    AstraSoulOrbs(BlissMP plugin) { this.plugin = plugin; }
+    public AstraSoulOrbs(BlissMP plugin) { this.plugin = plugin; }
 
-    boolean start(Player owner, Location location, String mobType) {
+    public boolean start(Player owner, Location location, String mobType) {
         World world = location.getWorld();
         if (world == null || !AstraSoulOrbRules.canStart(orbs.size(),
                 world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4))) return false;
@@ -93,10 +92,7 @@ final class AstraSoulOrbs {
             attempt("capture", () -> {
                 String key = "-mobkills::" + player.getName() + "::*";
                 List<Object> existing = Vars.getTempList(key);
-                List<Object> captures = existing == null ? new ArrayList<>() : new ArrayList<>(existing);
-                if (captures.size() >= 2) captures.remove(1);
-                captures.add(orb.mobType);
-                Vars.setTemp(key, captures);
+                Vars.setTemp(key, AstraSoulOrbRules.capture(existing, orb.mobType));
             });
             attempt("first heal", () -> heal(player, 4));
             attempt("first saturation", () -> saturate(player, 4));
@@ -122,9 +118,9 @@ final class AstraSoulOrbs {
     private void stop(UUID id, Orb orb) {
         if (orbs.remove(id, orb) && orb.task != null) orb.task.cancel();
     }
-    void stopPlayer(UUID player) {
+    public void stopPlayer(UUID player) {
         for (Map.Entry<UUID, Orb> entry : List.copyOf(orbs.entrySet()))
             if (entry.getValue().owner.getUniqueId().equals(player)) stop(entry.getKey(), entry.getValue());
     }
-    void clear() { for (UUID id : Set.copyOf(orbs.keySet())) stop(id, orbs.get(id)); }
+    public void clear() { for (UUID id : Set.copyOf(orbs.keySet())) stop(id, orbs.get(id)); }
 }

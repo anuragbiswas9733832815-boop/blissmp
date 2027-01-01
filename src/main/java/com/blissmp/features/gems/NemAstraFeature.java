@@ -5,6 +5,7 @@ import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.events.AdvancementsFeature;
 import com.blissmp.features.gems.astra.AstraDaggerSystem;
+import com.blissmp.features.gems.astra.AstraSoulOrbs;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
@@ -64,6 +65,7 @@ public final class NemAstraFeature implements Feature {
 
     private Listener listener;
     private GoldPhase nemPhase;
+    private AstraSoulOrbs nemSoulOrbs;
     private final NemAstralVoid astralVoids = new NemAstralVoid();
     private final List<BukkitTask> tasks = new ArrayList<>();
 
@@ -74,6 +76,7 @@ public final class NemAstraFeature implements Feature {
 
     @Override
     public void enable(BlissMP plugin) {
+        nemSoulOrbs = new AstraSoulOrbs(plugin);
         nemPhase = new GoldPhase(plugin);
         nemPhase.enable();
         listener = new NemListener();
@@ -93,6 +96,7 @@ public final class NemAstraFeature implements Feature {
 
     @Override
     public void disable() {
+        if (nemSoulOrbs != null) { nemSoulOrbs.clear(); nemSoulOrbs = null; }
         if (nemPhase != null) { nemPhase.disable(); nemPhase = null; }
         astralVoids.clear();
         for (BukkitTask task : tasks) {
@@ -751,6 +755,7 @@ public final class NemAstraFeature implements Feature {
             Player player = event.getPlayer();
             UUID uuid = player.getUniqueId();
             astralVoids.stop(uuid);
+            if (nemSoulOrbs != null) nemSoulOrbs.stopPlayer(uuid);
             if (Boolean.TRUE.equals(Vars.getTemp("-Unbounded::" + uuid))) {
                 Vars.setTemp("-Unbounded::" + uuid, false);
                 Bliss.blissSetCooldown(
@@ -766,89 +771,22 @@ public final class NemAstraFeature implements Feature {
          */
         @EventHandler
         public void onDeath(EntityDeathEvent event) {
+            if (event.getEntity() instanceof Player victim && nemSoulOrbs != null)
+                nemSoulOrbs.stopPlayer(victim.getUniqueId());
             Player attacker = event.getEntity().getKiller();
-            if (attacker == null) {
-                return;
-            }
-            if (!Boolean.TRUE.equals(Vars.get(
-                    "AstraNemGem::" + attacker.getUniqueId()))) {
-                return;
-            }
-            if (event.getEntity() instanceof Player) {
-                return;
-            }
-            Location mobLoc = event.getEntity().getLocation();
-            String mobType = event.getEntity().getType().name();
-
-            List<Object> mobLocs = list("-mobLocs::*");
-            List<Object> mobTypes = list("-mobTypes::*");
-            mobLocs.add(mobLoc);
-            mobTypes.add(mobType);
-            Vars.setTemp("-mobLocs::*", mobLocs);
-            Vars.setTemp("-mobTypes::*", mobTypes);
-
-            final int[] iteration = {0};
-            timer(1L, 10L, task -> { // loop 60 times, wait 0.5 s each pass
-                if (++iteration[0] > 60) {
-                    task.cancel();
-                    return;
-                }
-                if (attacker.isDead() || !attacker.isValid()) {
-                    task.cancel();
-                    return;
-                }
-                if (attacker.getWorld().equals(mobLoc.getWorld())
-                        && attacker.getLocation().distance(mobLoc) <= 1) {
-                    var maxHpAttr = attacker.getAttribute(Attribute.MAX_HEALTH);
-                    double maxHp = maxHpAttr != null ? maxHpAttr.getValue() : 20.0;
-                    attacker.setHealth(Math.min(attacker.getHealth() + 4, maxHp));
-                    attacker.setSaturation(attacker.getSaturation() + 4);
-
-                    List<Object> locs = list("-mobLocs::*");
-                    List<Object> types = list("-mobTypes::*");
-                    int index = locs.indexOf(mobLoc);
-                    String foundType = mobType;
-                    if (index >= 0 && index < types.size()) {
-                        foundType = String.valueOf(types.get(index));
-                    }
-
-                    List<Object> kills = list(
-                            "-mobkills::" + attacker.getName() + "::");
-                    if (kills.size() >= 2) {
-                        Object secondValue = kills.get(1);
-                        kills.remove(secondValue);
-                        kills.add(foundType);
-                        Vars.setTemp(
-                                "-mobkills::" + attacker.getName() + "::", kills);
-                        if (index >= 0) {
-                            locs.remove(index);
-                            Object typeEntry = index < types.size()
-                                    ? types.get(index) : foundType;
-                            types.remove(typeEntry);
-                            Vars.setTemp("-mobLocs::*", locs);
-                            Vars.setTemp("-mobTypes::*", types);
-                        }
-                        List<Object> collected = list("-collectedMobLocs::*");
-                        collected.add(mobLoc);
-                        Vars.setTemp("-collectedMobLocs::*", collected);
-                        attacker.setHealth(Math.min(attacker.getHealth() + 4, maxHp));
-                        attacker.setSaturation(attacker.getSaturation() + 3);
-                        task.cancel();
-                    } else {
-                        attacker.spawnParticle(Particle.DUST,
-                                mobLoc.clone().add(0, 1, 0),
-                                180, 0.15, 0.15, 0.15, 0,
-                                new Particle.DustOptions(
-                                        Color.fromRGB(160, 31, 255), 1f));
-                    }
-                }
-            });
+            if (attacker == null || event.getEntity() instanceof Player
+                    || !Boolean.TRUE.equals(Vars.get("AstraNemGem::" + attacker.getUniqueId()))) return;
+            if (nemSoulOrbs != null && !nemSoulOrbs.start(attacker, event.getEntity().getLocation(),
+                    event.getEntity().getType().name()))
+                BlissMP.getInstance().getLogger().warning("Nem Astra soul orb skipped (limit, unloaded area or scheduler failure) for "
+                        + attacker.getUniqueId());
         }
 
-        private List<Object> list(String key) {
-            List<Object> list = Vars.getTempList(key);
-            return list != null ? list : new ArrayList<>();
+        @EventHandler
+        public void onSoulWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+            if (nemSoulOrbs != null) nemSoulOrbs.stopPlayer(event.getPlayer().getUniqueId());
         }
+
     }
 
     // ------------------------------------------------------------------

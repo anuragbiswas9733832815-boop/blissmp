@@ -94,7 +94,13 @@ features remain active unless explicitly changed below.
   destroy metadata or overwrite later energy changes. No items are rewritten by
   the orb. Capture records remain temporary and name-keyed, reward operations
   are not atomic, and overlapping Nem/Astra kill handlers remain separate. Live
-  gameplay, overlapping kills and inventory testing are needed.
+  gameplay, overlapping kills and inventory testing are needed. Nem Astra now
+  uses the same orb lifecycle with a separate 128-orb cap. Its old capture path
+  repeatedly healed without collecting when fewer than two entries were present
+  and used a different list key; the new path claims once and writes the
+  `-mobkills::<name>::*` list used by capture placement. Existing legacy keys and
+  location lists are left untouched rather than guessed or migrated. A player
+  eligible for both ordinary and Nem paths can still receive separate orbs.
 - Ordinary Astra Void now requires positive gem energy (Gold retains its fixed
   cooldown), preventing a missing-energy cast without a cooldown. Its pulses
   skip invalid targets and preserve longer or ambiguous shared disable values;
