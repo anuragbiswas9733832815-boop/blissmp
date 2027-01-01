@@ -41,17 +41,20 @@ final class AwakenedGoldCombat implements Listener {
     private final GoldPhase goldPhase;
     private final GoldFireArrow fireArrows = new GoldFireArrow();
     private boolean active;
+    private long generation;
 
     AwakenedGoldCombat(BlissMP plugin, GoldPhase goldPhase) {
         this.plugin = plugin; this.goldPhase = goldPhase; this.blackFlash = new AwakenedBlackFlash(plugin);
     }
     void enable() {
+        generation++;
         active = true;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         blackFlash.enable();
     }
     void disable() {
         active = false;
+        generation++;
         HandlerList.unregisterAll(this);
         fireArrows.clear();
         blackFlash.disable();
@@ -119,8 +122,31 @@ final class AwakenedGoldCombat implements Listener {
             double damage = AwakenedGoldRules.conductionDamage(event.getDamage(), stack);
             if (Double.isFinite(damage)) {
                 event.setDamage(damage);
-                flows.put(attackerId, new Flow(target.getUniqueId(), stack));
+                deferConduction(event, attacker, target, previous, new Flow(target.getUniqueId(), stack));
             }
+        }
+    }
+
+    private void deferConduction(EntityDamageByEntityEvent event, Player attacker, Entity target,
+                                 Flow previous, Flow proposed) {
+        UUID id = attacker.getUniqueId();
+        long expectedGeneration = generation;
+        try {
+            UUID world = attacker.getWorld().getUID();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                try {
+                    boolean sameSession = attacker.isOnline() && !attacker.isDead() && Bukkit.getPlayer(id) == attacker;
+                    boolean sameWorld = world.equals(attacker.getWorld().getUID()) && world.equals(target.getWorld().getUID());
+                    if (AwakenedGoldRules.conductionCommit(active && generation == expectedGeneration,
+                            event.isCancelled(), event.getFinalDamage(), sameSession, sameWorld, flows.get(id) == previous)) {
+                        flows.put(id, proposed);
+                    }
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().warning("Awakened Gold Flux stack commit failed: " + ex);
+                }
+            });
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Awakened Gold Flux stack commit could not be scheduled: " + ex);
         }
     }
 

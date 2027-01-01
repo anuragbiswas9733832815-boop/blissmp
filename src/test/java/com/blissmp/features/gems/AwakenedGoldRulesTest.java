@@ -186,6 +186,17 @@ class AwakenedGoldRulesTest {
         assertTrue(Double.isNaN(AwakenedGoldRules.conduction(0, false, Double.NaN, Double.NaN)));
         assertEquals(0, AwakenedGoldRules.conduction(-1, true, 0, 4), 1e-9);
     }
+    @Test void conductionCommitRequiresSettledPositiveDamageAndUnchangedSessionState() {
+        assertTrue(AwakenedGoldRules.conductionCommit(true, false, 1, true, true, true));
+        assertFalse(AwakenedGoldRules.conductionCommit(false, false, 1, true, true, true));
+        assertFalse(AwakenedGoldRules.conductionCommit(true, true, 1, true, true, true));
+        assertFalse(AwakenedGoldRules.conductionCommit(true, false, 0, true, true, true));
+        assertFalse(AwakenedGoldRules.conductionCommit(true, false, Double.NaN, true, true, true));
+        assertFalse(AwakenedGoldRules.conductionCommit(true, false, Double.POSITIVE_INFINITY, true, true, true));
+        assertFalse(AwakenedGoldRules.conductionCommit(true, false, 1, false, true, true));
+        assertFalse(AwakenedGoldRules.conductionCommit(true, false, 1, true, false, true));
+        assertFalse(AwakenedGoldRules.conductionCommit(true, false, 1, true, true, false));
+    }
     @Test void midasRequiresUnchangedSuccessfulDropAndEligibleOwner() {
         assertTrue(AwakenedGoldRules.midasCommit(true, false, true, true, true));
         assertFalse(AwakenedGoldRules.midasCommit(false, false, true, true, true));

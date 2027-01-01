@@ -164,6 +164,12 @@ final class AwakenedGoldRules {
         return Double.isFinite(sum) ? Math.min(maximum, sum) : Double.NaN;
     }
 
+    static boolean conductionCommit(boolean enabled, boolean cancelled, double finalDamage,
+                                    boolean sameOwnerSession, boolean sameWorld, boolean unchanged) {
+        return enabled && !cancelled && Double.isFinite(finalDamage) && finalDamage > 0
+                && sameOwnerSession && sameWorld && unchanged;
+    }
+
     static double conductionDamage(double damage, double stack) {
         if (!Double.isFinite(damage) || damage < 0 || !Double.isFinite(stack) || stack < 0) return Double.NaN;
         double result = damage + stack * 2; // Skript hearts to Bukkit damage points.

@@ -973,7 +973,15 @@ without resolving server-specific settings and prior branding changes.
   Flux numeric settings retain source defaults (0.5 undead bonus, 0.5 Flux step,
   4 Flux maximum) when unset. Invalid, negative, non-finite or overflowing
   settings/results skip the affected bonus instead of applying unsafe damage or
-  updating the Flux stack. Live entity and protection-plugin testing is needed.
+  updating the Flux stack. Awakened Flux calculates the event damage immediately,
+  but commits its stack one tick later only for an uncancelled positive final
+  damage event, the same live attacker session and world, and an unchanged prior
+  stack. Multiple hits sharing one prior state within a tick can all calculate
+  the same bonus, but at most the first successful commit advances the stack;
+  scheduling failure leaves any event damage change in place without advancing it.
+  A positive final event is not proof health was lost, and fragment possession is
+  sampled at the hit. Ordinary Gold conduction remains separate. Live entity,
+  combat and protection-plugin testing is needed.
   Awakened Ichor acquisition dust requests forced visibility like the source;
   sound and dust failures are isolated from each other and from projectile
   suspension. Appearance and projectile behavior still need live Paper testing.
