@@ -79,7 +79,7 @@ commands:
     usage: /astracapture <review player|clear player confirm>
   bountyrecover:
     description: Withdraw a retained Strength Bounty deposit.
-    usage: /bountyrecover
+    usage: /bountyrecover [archive]
   shop:
     description: Dragon Games point shop.
     usage: /shop

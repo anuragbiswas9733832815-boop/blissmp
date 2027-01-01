@@ -132,11 +132,22 @@ features remain active unless explicitly changed below.
   for withdrawal via `/bountyrecover` rather than automatically transferring
   items. Recovery is withdrawal-only and blocks another Bounty deposit until
   emptied; at most 512 open/pending or retained deposit inventories are admitted.
-  Retained inventories are **memory-only and lost on plugin disable or restart**;
-  withdraw them before restarting. Valid-item settlement and exceptional paths
-  remain non-atomic and can still lose or duplicate items. Avoid valuable deposits
-  until backed up and live-tested. Live particle, inventory, combat and
-  protection-plugin testing is still required.
+  Retained inventories are memory-only while running; withdraw them before
+  restarting. On orderly feature disable, a bounded binary snapshot of each
+  nonempty open or retained hopper is queued for persistence, unless an archive
+  or claim already exists. This is best-effort: writes, serialization, crashes,
+  open cursors and conflicting inventories can leave missing or duplicate items.
+  Nothing is restored automatically. Operators can use `/bountyrecover archive`,
+  `archive review <uuid>`, `archive restore <uuid> confirm`, and `archive clear
+  <uuid> confirm` after inspecting the player's items, cursor and old hopper.
+  Restore creates a withdrawal inventory and a persistent claim; clear grants
+  nothing. Existing archives/claims block new Bounty deposits. If a restored
+  recovery is still nonempty on a later disable, its existing archive is not
+  overwritten; previously withdrawn items may still appear in that old snapshot.
+  Claims and archives use write-behind persistence and are not crash-atomic.
+  Valid-item settlement and exceptional paths remain non-atomic and can still
+  lose or duplicate items. Avoid valuable deposits until backed up and live-tested.
+  Live particle, inventory, combat and protection-plugin testing is still required.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world

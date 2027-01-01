@@ -172,9 +172,7 @@ public final class StrengthFeature implements Feature {
     public void disable() {
         active = false;
         pendingOwnerTags.clear();
-        if (!bountyRecoveries.isEmpty() || !depositGuis.isEmpty()) {
-            BlissMP.getInstance().getLogger().severe("Open or retained Bounty deposits are in memory and may be lost on plugin disable; inspect affected players before restarting.");
-        }
+        archiveBountyDeposits();
         com.blissmp.features.BlissCoreFeature.registerBountyHunterThing(null);
         for (UUID id : List.copyOf(frailerLeases.keySet())) endFrailer(id);
         if (chadTask != null) {
@@ -190,6 +188,23 @@ public final class StrengthFeature implements Feature {
     // ------------------------------------------------------------------
     // helpers
     // ------------------------------------------------------------------
+
+    private void archiveBountyDeposits() {
+        java.util.Set<UUID> owners = new java.util.HashSet<>(depositGuis.keySet());
+        owners.addAll(bountyRecoveries.keySet());
+        for (UUID id : owners) {
+            try {
+                Inventory open = depositGuis.get(id), retained = bountyRecoveries.get(id);
+                if (open != null && retained != null && !StrengthBountyGuiGate.matches(open, retained)) {
+                    BlissMP.getInstance().getLogger().severe("Conflicting Bounty inventories for " + id + "; no archive created.");
+                    continue;
+                }
+                StrengthBountyArchive.save(id, retained != null ? retained : open);
+            } catch (RuntimeException ex) {
+                BlissMP.getInstance().getLogger().severe("Could not archive Bounty deposit for " + id + ": " + ex);
+            }
+        }
+    }
 
     private static String uuidKey(Player player) {
         return player.getUniqueId().toString();
@@ -474,6 +489,10 @@ public final class StrengthFeature implements Feature {
         UUID hunterUuid = player.getUniqueId();
         if (bountyRecoveries.containsKey(hunterUuid)) {
             send(player, "&cWithdraw your retained Bounty deposit with /bountyrecover first.");
+            return;
+        }
+        if (Vars.isSet(StrengthBountyArchive.key(hunterUuid)) || Vars.isSet(StrengthBountyArchive.claimKey(hunterUuid))) {
+            send(player, "&cA Bounty archive requires operator review before a new deposit.");
             return;
         }
         if (isTrue(Vars.getTemp("-StrengthBountyActive::" + hunterUuid))) {
@@ -1343,6 +1362,7 @@ public final class StrengthFeature implements Feature {
     // ------------------------------------------------------------------
 
     private boolean bountyRecoveryCommand(org.bukkit.command.CommandSender sender, String label, String[] args) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("archive")) return bountyArchiveCommand(sender, args);
         if (!(sender instanceof Player player)) { sender.sendMessage("This command requires a player."); return true; }
         if (args.length != 0) { send(player, "&eUse /bountyrecover."); return true; }
         UUID id = player.getUniqueId();
@@ -1356,6 +1376,69 @@ public final class StrengthFeature implements Feature {
         catch (RuntimeException ex) {
             BlissMP.getInstance().getLogger().warning("Bounty recovery inventory could not open for " + id + ": " + ex);
             send(player, "&cThe retained deposit could not open; ask an operator before restarting.");
+        }
+        return true;
+    }
+
+    private boolean bountyArchiveCommand(org.bukkit.command.CommandSender sender, String[] args) {
+        if (!sender.isOp()) { Text.send(sender, "&cOnly operators may review Bounty archives."); return true; }
+        if (args.length == 1) {
+            List<String> ids = Vars.childKeys("BountyRecoveryArchive::*");
+            Text.send(sender, "&eBounty archives: " + ids.size() + " (first 20 shown).");
+            ids.stream().limit(20).forEach(id -> Text.send(sender, "&7- " + id));
+            Text.send(sender, "&cInspect player inventories, cursor and old deposit state before restoring.");
+            return true;
+        }
+        boolean review = args[1].equalsIgnoreCase("review");
+        boolean restore = args[1].equalsIgnoreCase("restore");
+        boolean clear = args[1].equalsIgnoreCase("clear");
+        if ((!review && !restore && !clear) || (review && args.length != 3)
+                || ((restore || clear) && (args.length != 4 || !args[3].equalsIgnoreCase("confirm")))) {
+            Text.send(sender, "&eUse /bountyrecover archive [review <uuid>|restore <uuid> confirm|clear <uuid> confirm].");
+            return true;
+        }
+        UUID id;
+        try { id = UUID.fromString(args[2]); }
+        catch (IllegalArgumentException ex) { Text.send(sender, "&cInvalid UUID."); return true; }
+        String key = StrengthBountyArchive.key(id), claim = StrengthBountyArchive.claimKey(id);
+        try {
+            if (review) {
+                Text.send(sender, "&eArchive " + (Vars.isSet(key) ? "present" : "absent")
+                        + "; claim " + (Vars.isSet(claim) ? "present" : "absent") + ".");
+                if (Vars.isSet(key)) {
+                    ItemStack[] items = StrengthBountyArchive.read(id);
+                    for (int i = 0; i < items.length; i++) if (items[i] != null)
+                        Text.send(sender, "&7Slot " + (i + 1) + ": " + items[i].getType() + " ×" + items[i].getAmount());
+                }
+                Text.send(sender, "&cInspect existing items and metadata before restoring; snapshots may be incomplete or duplicated.");
+            } else if (restore) {
+                if (!Vars.isSet(key) || Vars.isSet(claim) || bountyRecoveries.containsKey(id)
+                        || depositGuis.containsKey(id) || targetGuis.containsKey(id)
+                        || depositGuis.size() + bountyRecoveries.size() >= MAX_BOUNTY_INVENTORIES) {
+                    Text.send(sender, "&cArchive unavailable, already claimed, owner busy, or recovery capacity reached."); return true;
+                }
+                ItemStack[] items = StrengthBountyArchive.read(id);
+                Inventory inventory = Bukkit.createInventory(null, InventoryType.HOPPER, Text.mm(GUI_DEPOSIT));
+                for (int i = 0; i < items.length; i++) if (items[i] != null) inventory.setItem(i, items[i].clone());
+                Vars.set(claim, true);
+                if (!Boolean.TRUE.equals(Vars.get(claim)) || bountyRecoveries.putIfAbsent(id, inventory) != null) {
+                    Text.send(sender, "&cRestore is uncertain; claim retained for review."); return true;
+                }
+                BlissMP.getInstance().getLogger().warning("Bounty archive restored to withdrawal inventory by " + sender.getName() + " for " + id);
+                Text.send(sender, "&eWithdrawal inventory prepared. The player may use /bountyrecover; archive claim remains.");
+            } else {
+                if (bountyRecoveries.containsKey(id) || depositGuis.containsKey(id)) {
+                    Text.send(sender, "&cOwner still has an open or retained deposit; do not clear yet."); return true;
+                }
+                Vars.delete(key);
+                if (Vars.isSet(key)) { Text.send(sender, "&cArchive deletion uncertain; claim retained."); return true; }
+                Vars.delete(claim);
+                BlissMP.getInstance().getLogger().warning("Bounty archive cleared by " + sender.getName() + " for " + id);
+                Text.send(sender, "&eArchive and claim cleared; no items were granted or changed.");
+            }
+        } catch (RuntimeException ex) {
+            BlissMP.getInstance().getLogger().warning("Bounty archive operation failed for " + id + ": " + ex);
+            Text.send(sender, "&cArchive operation failed or is uncertain; inspect the server log before retrying.");
         }
         return true;
     }
@@ -1533,6 +1616,10 @@ public final class StrengthFeature implements Feature {
                 send(player, "&cWithdraw your retained Bounty deposit with /bountyrecover first.");
                 return;
             }
+            if (Vars.isSet(StrengthBountyArchive.key(hunterId)) || Vars.isSet(StrengthBountyArchive.claimKey(hunterId))) {
+                send(player, "&cA Bounty archive requires operator review before a new deposit.");
+                return;
+            }
             if (depositGuis.size() + bountyRecoveries.size() >= MAX_BOUNTY_INVENTORIES) {
                 send(player, "&cBounty deposits are temporarily at capacity.");
                 return;
@@ -1556,7 +1643,9 @@ public final class StrengthFeature implements Feature {
                                 StrengthBountyGuiGate.matches(depositGuis.get(hunterId), hopper),
                                 selected.isOnline() && Bukkit.getPlayer(selected.getUniqueId()) == selected,
                                 selected.getUniqueId().toString().equals(Vars.getTemp("-Tuuid::" + uuid)),
-                                isTrue(Vars.getTemp("-StrengthBountyActive::" + uuid)))) return;
+                                !active || Vars.isSet(StrengthBountyArchive.key(hunterId))
+                                        || Vars.isSet(StrengthBountyArchive.claimKey(hunterId))
+                                        || isTrue(Vars.getTemp("-StrengthBountyActive::" + uuid)))) return;
                         player.openInventory(hopper);
                         opened = StrengthBountyGuiGate.matches(player.getOpenInventory().getTopInventory(), hopper);
                     } catch (RuntimeException ex) {
