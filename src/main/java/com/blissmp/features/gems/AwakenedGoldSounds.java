@@ -8,6 +8,10 @@ import java.util.List;
 /** Source-ordered opening and pulse sounds for the second Awakened Gold set. */
 final class AwakenedGoldSounds {
     record Cue(String key, float volume, float pitch) { }
+    static final List<Cue> SNAP_OPEN = List.of(
+            new Cue("block.amethyst_block.break", 1.2f, 1.6f),
+            new Cue("block.bell.use", 1f, 1.8f),
+            new Cue("entity.zombie_villager.cure", .6f, 2f));
     static final List<Cue> BLACK_FLASH_OPEN = List.of(
             new Cue("entity.generic.explode", 1.3f, 1.5f),
             new Cue("entity.player.attack.crit", 1.5f, .6f),

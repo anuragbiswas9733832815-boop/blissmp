@@ -26,6 +26,15 @@ class AwakenedSnapBatchTest {
         assertEquals(List.of("fire", "strength", "flux"), applied);
         assertEquals(1, failures.size());
     }
+    @Test void snapDustFailureDoesNotSuppressItsEndRodCue() {
+        List<String> applied = new ArrayList<>();
+        List<RuntimeException> failures = new ArrayList<>();
+        AwakenedSnapBatch.each(List.<Runnable>of(
+                () -> { throw new IllegalStateException("dust"); },
+                () -> applied.add("end rod")), Runnable::run, failures::add);
+        assertEquals(List.of("end rod"), applied);
+        assertEquals(1, failures.size());
+    }
     @Test void ichorSoundFailureDoesNotPreventDustOrUndoAcquisition() {
         List<String> actions = new ArrayList<>();
         List<RuntimeException> failures = new ArrayList<>();

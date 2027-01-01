@@ -93,6 +93,17 @@ class AwakenedGoldRulesTest {
         assertFalse(AwakenedGoldRules.wrathTarget(false, false, 1));
         assertFalse(AwakenedGoldRules.wrathTarget(false, true, Double.NaN));
     }
+    @Test void snapTargetsLiveSameWorldPlayersInsideTheTwelveBlockSphere() {
+        assertTrue(AwakenedGoldRules.snapTarget(false, true, true, false, true, 144));
+        assertFalse(AwakenedGoldRules.snapTarget(true, true, true, false, true, 0));
+        assertFalse(AwakenedGoldRules.snapTarget(false, false, true, false, true, 0));
+        assertFalse(AwakenedGoldRules.snapTarget(false, true, false, false, true, 0));
+        assertFalse(AwakenedGoldRules.snapTarget(false, true, true, true, true, 0));
+        assertFalse(AwakenedGoldRules.snapTarget(false, true, true, false, false, 0));
+        assertFalse(AwakenedGoldRules.snapTarget(false, true, true, false, true, 144.01));
+        assertFalse(AwakenedGoldRules.snapTarget(false, true, true, false, true, -1));
+        assertFalse(AwakenedGoldRules.snapTarget(false, true, true, false, true, Double.NaN));
+    }
     @Test void snappedGemInteractionRequiresAnAffectedPlayerAndEitherNamedGem() {
         assertTrue(AwakenedGoldRules.snapBlocks(true, true, false));
         assertTrue(AwakenedGoldRules.snapBlocks(true, false, true));

@@ -1067,12 +1067,15 @@ without resolving server-specific settings and prior branding changes.
   clicks and hand swaps for 30 seconds, and has a 120-second cooldown. The gem
   click block also cancels player-entity interactions when either hand has a
   named gem; this can block ordinary entity interaction while a gem is in the
-  other hand. Hand/event routing and other plugins need live Paper testing. Snap now
+  other hand. Hand/event routing and other plugins need live Paper testing. Snap
   applies its gameplay state to all eligible targets before inventory inspection,
   particles, flashes or messages; failures for one target are isolated from the
-  others. Gem-list feedback uses the script's uppercase labels and colors, and
-  target particles request forced visibility. An inventory inspection failure
-  may make the displayed gem list incomplete. It does not suppress passive effects or handlers that ignore
+  others. Targets must be online, valid and alive, in the same world and within
+  a finite 12-block spherical distance; excluding dead targets is stricter than
+  the source. Gem-list feedback uses the script's uppercase labels and colors.
+  Target particle groups request forced visibility, skip unloaded center chunks,
+  and run independently; the three opening sounds are also isolated per cue. An
+  inventory inspection failure may make the displayed gem list incomplete. It does not suppress passive effects or handlers that ignore
   cancelled events, and live Paper/plugin testing remains necessary.
   Sneak-right-click starts a simplified Gilded Wrath with a 21-tick windup,
   7-block burst, three-heart generic damage, knockback and 50-second cooldown.

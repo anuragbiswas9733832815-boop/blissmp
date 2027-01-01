@@ -17,6 +17,13 @@ class AwakenedGoldSoundsTest {
         assertEquals(2, AwakenedGoldSounds.LADDER_PULSE.size());
     }
 
+    @Test void snapOpeningMatchesSourceCues() {
+        assertEquals(List.of(
+                new AwakenedGoldSounds.Cue("block.amethyst_block.break", 1.2f, 1.6f),
+                new AwakenedGoldSounds.Cue("block.bell.use", 1f, 1.8f),
+                new AwakenedGoldSounds.Cue("entity.zombie_villager.cure", .6f, 2f)), AwakenedGoldSounds.SNAP_OPEN);
+    }
+
     @Test void blackFlashCuesMatchBothSourceStages() {
         assertEquals(List.of(
                 new AwakenedGoldSounds.Cue("entity.generic.explode", 1.3f, 1.5f),

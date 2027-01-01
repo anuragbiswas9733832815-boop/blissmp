@@ -274,7 +274,10 @@ final class AwakenedGoldSnap implements Listener {
         Location origin = caster.getLocation();
         // Apply gameplay state to every eligible target before rendering or inspecting inventories.
         AwakenedSnapBatch.each(caster.getWorld().getPlayers(), target -> {
-            if (target.equals(caster) || origin.distanceSquared(target.getLocation()) > 144) return;
+            boolean sameWorld = origin.getWorld().equals(target.getWorld());
+            double distance = sameWorld ? origin.distanceSquared(target.getLocation()) : Double.NaN;
+            if (!AwakenedGoldRules.snapTarget(target.equals(caster), target.isOnline(), target.isValid(),
+                    target.isDead(), sameWorld, distance)) return;
             snapped.put(target.getUniqueId(), now + DURATION_MS);
             targets.add(target);
         }, ex -> plugin.getLogger().warning("Snap target could not be applied: " + ex));
@@ -288,9 +291,13 @@ final class AwakenedGoldSnap implements Listener {
         String message = "&f &fSnap disabled " + names;
         AwakenedSnapBatch.each(targets, target -> {
             Location location = target.getLocation().add(0, 1, 0);
-            target.getWorld().spawnParticle(Particle.DUST, location, 25, .5, .5, .5, 0,
-                    new Particle.DustOptions(Color.fromRGB(242, 200, 110), 2), true);
-            target.getWorld().spawnParticle(Particle.END_ROD, location, 12, .4, .6, .4, .05, null, true);
+            var world = location.getWorld();
+            if (world == null || !world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) return;
+            AwakenedSnapBatch.each(List.<Runnable>of(
+                    () -> world.spawnParticle(Particle.DUST, location, 25, .5, .5, .5, 0,
+                            new Particle.DustOptions(Color.fromRGB(242, 200, 110), 2), true),
+                    () -> world.spawnParticle(Particle.END_ROD, location, 12, .4, .6, .4, .05, null, true)),
+                    Runnable::run, ex -> plugin.getLogger().warning("Snap particle cue failed: " + ex));
         }, ex -> plugin.getLogger().warning("Snap target particles failed: " + ex));
         AwakenedSnapBatch.each(targets, target -> Text.send(target, message),
                 ex -> plugin.getLogger().warning("Snap target notification failed: " + ex));
@@ -300,11 +307,7 @@ final class AwakenedGoldSnap implements Listener {
         catch (RuntimeException ex) { plugin.getLogger().warning("Snap caster notification failed: " + ex); }
         try { caster.showTitle(AwakenedGoldVisuals.snapFlash()); }
         catch (RuntimeException ex) { plugin.getLogger().warning("Snap caster flash failed: " + ex); }
-        try {
-            caster.getWorld().playSound(origin, "block.amethyst_block.break", 1.2f, 1.6f);
-            caster.getWorld().playSound(origin, "block.bell.use", 1f, 1.8f);
-            caster.getWorld().playSound(origin, "entity.zombie_villager.cure", .6f, 2f);
-        } catch (RuntimeException ex) { plugin.getLogger().warning("Snap sound failed: " + ex); }
+        AwakenedGoldSounds.play(plugin, origin, AwakenedGoldSounds.SNAP_OPEN);
     }
     /** An active mark takes precedence over aimed or nearby targets. */
     private LivingEntity pickTarget(Player caster, int radius, boolean preferMark, long now) {
