@@ -221,7 +221,13 @@ features remain active unless explicitly changed below.
   uses a spherical target boundary, enforces the updated held-item type check,
   and skips missing or zero energy. It cancels its brief animation on caster
   death, logout, world change or feature disable. A rendering failure disables
-  the remaining gem-cast rings without aborting its target knockback. Gem rings
+  the remaining gem-cast rings without aborting its target knockback. Gem target
+  scans isolate failures per target, recheck caster and target validity and
+  world, and isolate notifications from knockback. A failure between its two
+  velocity writes may leave a partial push. An unexpected timer failure stops and
+  unregisters the cast; an initial scheduling failure retains the cooldown and
+  warns the player. The left-click handler still executes before later listeners
+  and is not fully protection-aware. Gem rings
   retain the source density for each particle setting and request forced smoke
   visibility for default viewers; they skip viewers in other worlds and isolate
   a failed viewer for the rest of that cast. The final ring timer is still
