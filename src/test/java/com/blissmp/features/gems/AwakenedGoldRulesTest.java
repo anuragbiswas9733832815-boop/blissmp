@@ -141,6 +141,16 @@ class AwakenedGoldRulesTest {
         assertFalse(AwakenedGoldRules.blackFlashTriggers(false, false, 0));
         assertFalse(AwakenedGoldRules.blackFlashTriggers(true, true, 0));
     }
+    @Test void blackFlashVisualRequiresSettledDamageAndLiveOriginalSession() {
+        assertTrue(AwakenedGoldRules.blackFlashVisual(true, false, 1, true, true, true));
+        assertFalse(AwakenedGoldRules.blackFlashVisual(false, false, 1, true, true, true));
+        assertFalse(AwakenedGoldRules.blackFlashVisual(true, true, 1, true, true, true));
+        assertFalse(AwakenedGoldRules.blackFlashVisual(true, false, 0, true, true, true));
+        assertFalse(AwakenedGoldRules.blackFlashVisual(true, false, Double.NaN, true, true, true));
+        assertFalse(AwakenedGoldRules.blackFlashVisual(true, false, 1, false, true, true));
+        assertFalse(AwakenedGoldRules.blackFlashVisual(true, false, 1, true, false, true));
+        assertFalse(AwakenedGoldRules.blackFlashVisual(true, false, 1, true, true, false));
+    }
     @Test void phaseRequiresAstraAndAValidTenPercentRoll() {
         assertTrue(AwakenedGoldRules.phaseTriggers(true, false, false, 0));
         assertTrue(AwakenedGoldRules.phaseTriggers(true, false, false, 9));

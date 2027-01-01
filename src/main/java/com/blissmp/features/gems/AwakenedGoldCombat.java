@@ -167,10 +167,32 @@ final class AwakenedGoldCombat implements Listener {
             plugin.getLogger().warning("Black Flash damage could not be confirmed; cooldown retained: " + ex);
             return;
         }
-        try { Text.send(attacker, "&f<##FFC23A>🔮 &0&lʙʟᴀᴄᴋ ꜰʟᴀꜱʜ"); }
-        catch (RuntimeException ex) { plugin.getLogger().warning("Black Flash notification failed: " + ex); }
-        try { blackFlash.play(attacker, target); }
-        catch (RuntimeException ex) { plugin.getLogger().warning("Black Flash visual failed during combat: " + ex); }
+        deferBlackFlashVisual(event, attacker, target);
+    }
+
+    private void deferBlackFlashVisual(EntityDamageByEntityEvent event, Player attacker, Entity target) {
+        UUID id = attacker.getUniqueId();
+        long expectedGeneration = generation;
+        try {
+            UUID world = attacker.getWorld().getUID();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                try {
+                    boolean sameSession = attacker.isOnline() && !attacker.isDead() && Bukkit.getPlayer(id) == attacker;
+                    boolean sameWorld = world.equals(attacker.getWorld().getUID()) && world.equals(target.getWorld().getUID());
+                    if (!AwakenedGoldRules.blackFlashVisual(active && generation == expectedGeneration,
+                            event.isCancelled(), event.getFinalDamage(), sameSession, sameWorld,
+                            target.isValid() && !target.isDead())) return;
+                    try { Text.send(attacker, "&f<##FFC23A>🔮 &0&lʙʟᴀᴄᴋ ꜰʟᴀꜱʜ"); }
+                    catch (RuntimeException ex) { plugin.getLogger().warning("Black Flash notification failed: " + ex); }
+                    try { blackFlash.play(attacker, target); }
+                    catch (RuntimeException ex) { plugin.getLogger().warning("Black Flash visual failed during combat: " + ex); }
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().warning("Black Flash visual check failed: " + ex);
+                }
+            });
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Black Flash visual could not be scheduled: " + ex);
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

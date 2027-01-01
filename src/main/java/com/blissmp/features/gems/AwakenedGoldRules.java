@@ -127,6 +127,12 @@ final class AwakenedGoldRules {
         return carries && !coolingDown && roll >= 0 && roll < 10;
     }
 
+    static boolean blackFlashVisual(boolean active, boolean cancelled, double finalDamage,
+                                    boolean sameSession, boolean sameWorld, boolean targetValid) {
+        return active && !cancelled && Double.isFinite(finalDamage) && finalDamage > 0
+                && sameSession && sameWorld && targetValid;
+    }
+
     static boolean phaseTriggers(boolean hasAstra, boolean alreadyPhasing, boolean selfDamage, int roll) {
         return hasAstra && !alreadyPhasing && !selfDamage && roll >= 0 && roll < 10;
     }

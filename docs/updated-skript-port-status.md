@@ -1007,7 +1007,12 @@ without resolving server-specific settings and prior branding changes.
   still need porting. Black Flash adds three hearts of damage on a 10% melee
   proc with a 10-second tick cooldown. The cooldown must be scheduled before
   the damage bonus; failed scheduling skips the bonus, and an ambiguous damage
-  setter retains the cooldown. Notification and ignition failures do not stop
+  setter retains the cooldown. Combat notification and visuals wait one tick and
+  require uncancelled positive final damage, the same live attacker session and
+  world, and a valid living target. Cancelled, lethal, stale or zero-damage hits
+  can therefore skip the visual; the already-set cooldown remains even if the
+  event is later cancelled or visual scheduling fails. Positive final damage is
+  not proof health was lost. Notification and ignition failures do not stop
   later fragment effects. A bounded star/particle animation and
   per-viewer shader display are shared by combat and the operator `/blackflash
   [player|entity-uuid]` visual preview. The effect caps concurrent animations and
