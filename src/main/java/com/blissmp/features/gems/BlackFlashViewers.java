@@ -10,6 +10,10 @@ import java.util.function.Predicate;
 final class BlackFlashViewers {
     private BlackFlashViewers() { }
 
+    static boolean spawnReady(boolean sameDisplay, boolean valid, boolean dead) {
+        return sameDisplay && valid && !dead;
+    }
+
     /** Frame zero is displayed when spawned; each following frame lasts one tick. */
     static int frameIndex(int age, int frameCount) {
         return age >= 0 && age < frameCount ? age : -1;

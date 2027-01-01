@@ -17,6 +17,17 @@ class AwakenedGoldSoundsTest {
         assertEquals(2, AwakenedGoldSounds.LADDER_PULSE.size());
     }
 
+    @Test void blackFlashCuesMatchBothSourceStages() {
+        assertEquals(List.of(
+                new AwakenedGoldSounds.Cue("entity.generic.explode", 1.3f, 1.5f),
+                new AwakenedGoldSounds.Cue("entity.player.attack.crit", 1.5f, .6f),
+                new AwakenedGoldSounds.Cue("block.beacon.power_select", 1.5f, 2f),
+                new AwakenedGoldSounds.Cue("entity.lightning_bolt.thunder", .6f, 1.8f)), AwakenedGoldSounds.BLACK_FLASH_OPEN);
+        assertEquals(List.of(
+                new AwakenedGoldSounds.Cue("block.amethyst_block.resonate", 1.5f, 1.4f),
+                new AwakenedGoldSounds.Cue("entity.firework_rocket.twinkle", 1.2f, 1.2f)), AwakenedGoldSounds.BLACK_FLASH_DELAYED);
+    }
+
     @Test void failedCueDoesNotPreventFollowingSourceCues() {
         List<String> played = new ArrayList<>();
         List<RuntimeException> failures = new ArrayList<>();

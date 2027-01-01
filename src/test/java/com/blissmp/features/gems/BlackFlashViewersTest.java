@@ -6,6 +6,12 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BlackFlashViewersTest {
+    @Test void spawnMustReturnTheTrackedLiveDisplay() {
+        assertTrue(BlackFlashViewers.spawnReady(true, true, false));
+        assertFalse(BlackFlashViewers.spawnReady(false, true, false));
+        assertFalse(BlackFlashViewers.spawnReady(true, false, false));
+        assertFalse(BlackFlashViewers.spawnReady(true, true, true));
+    }
     @Test void shaderDisplaysEachOfThirteenFramesForOneTick() {
         for (int age = 0; age < 13; age++) assertEquals(age, BlackFlashViewers.frameIndex(age, 13));
         assertEquals(-1, BlackFlashViewers.frameIndex(-1, 13));

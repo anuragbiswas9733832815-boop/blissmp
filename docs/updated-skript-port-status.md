@@ -1026,9 +1026,12 @@ without resolving server-specific settings and prior branding changes.
   world or disconnects during the pause, the initial direction is retained.
   Visual setup
   and per-animation runtime failures are isolated from combat and other running
-  Black Flash animations. Viewer display setup and update failures now retire
-  that viewer without stopping the other displays or particles; cleanup is
-  best-effort, and a cancelled display teleport also removes that display.
+  Black Flash animations. Opening and delayed sounds are isolated per cue, so
+  one failure does not end the animation. Viewer display setup tracks entities
+  inside the spawn callback and confirms the returned display is valid; setup
+  and update failures retire only that viewer. Cleanup is best-effort: failed
+  removal or an exception before the callback can still leave an unknown
+  display, and a cancelled display teleport also removes that display.
   Fault handling and cleanup still require live Paper and plugin-interaction tests.
   Ichor suspends nearby hostile ender
   pearls and wind charges, restoring their prior gravity on release, unload, or
