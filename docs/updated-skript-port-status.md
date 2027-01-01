@@ -15,8 +15,13 @@ features remain active unless explicitly changed below.
   with ten seconds. Temporary variable names are case-insensitive, so the
   source's lowercase disable key addresses the same shared timer in Java.
   The direct disable still has no per-effect ownership, and the periodic
-  countdown only scans online players. This does not make the
-  existing collision and damage path protection-aware: the handler cancels its
+  countdown only scans online players. Shared dagger launches reject new shots
+  when 128 projectiles are tracked, check tag and teleport setup, and attempt
+  cleanup after a setup failure. The shot has already been spent in both cases;
+  cleanup is best-effort and a launch exception may leave an unknown entity.
+  The cap is a main-thread admission check, not a reservation against reentrant
+  plugin events. This does not make the existing collision and damage path
+  protection-aware: the handler cancels its
   own projectile hit event and the damage helper has a fallback damage call.
   Live Paper and protection-plugin testing remain necessary.
 - `Gems/NemAstra.sk`: the command-based Phantom Daggers path now blocks

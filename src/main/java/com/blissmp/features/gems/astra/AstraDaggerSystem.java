@@ -117,44 +117,58 @@ public final class AstraDaggerSystem implements Feature {
     // launch / clear
     // ------------------------------------------------------------------
 
-    /** Skript {@code astraLaunchDagger(p)}. */
+    /** Skript {@code astraLaunchDagger(p)}. Failed setup consumes the already-fired shot. */
     public static void launchDagger(Player p) {
-        Snowball projectile = p.launchProjectile(Snowball.class);
-        if (projectile == null) {
+        List<Object> tracked = Vars.getTempList("-AstraDaggerProjectiles::*");
+        if (!AstraDaggerLaunchRules.hasCapacity(tracked == null ? 0 : tracked.size())) {
+            try { Text.send(p, "&cToo many dagger projectiles are active; this shot was spent."); }
+            catch (RuntimeException ignored) { }
             return;
         }
-        projectile.setGravity(false);
-        projectile.setPersistent(false);
-        ItemStack daggerItem = daggerItem();
-        projectile.setItem(daggerItem);
-        projectile.addScoreboardTag(TAG);
+        Snowball projectile = null;
+        try {
+            projectile = p.launchProjectile(Snowball.class);
+            if (projectile == null) return;
+            projectile.setGravity(false);
+            projectile.setPersistent(false);
+            projectile.setItem(daggerItem());
+            if (!projectile.addScoreboardTag(TAG)) {
+                throw new IllegalStateException("dagger tag was not added");
+            }
 
-        Location eye = p.getEyeLocation();
-        org.bukkit.util.Vector direction = eye.getDirection().normalize();
-        double negX = -direction.getX();
-        org.bukkit.util.Vector left = new org.bukkit.util.Vector(
-                direction.getZ(), 0, negX);
-        if (left.length() > 0) {
-            left = left.normalize();
-        }
-        Location spawnLoc = eye.clone()
-                .add(direction.clone().multiply(0.1))
-                .add(left.clone().multiply(0.2));
-        projectile.teleport(spawnLoc);
-        projectile.setVelocity(direction.multiply(2.5));
-        projectile.setShooter(p);
+            Location eye = p.getEyeLocation();
+            org.bukkit.util.Vector direction = eye.getDirection().normalize();
+            org.bukkit.util.Vector left = new org.bukkit.util.Vector(
+                    direction.getZ(), 0, -direction.getX());
+            if (left.length() > 0) left = left.normalize();
+            Location spawnLoc = eye.clone()
+                    .add(direction.clone().multiply(0.1))
+                    .add(left.clone().multiply(0.2));
+            if (!projectile.teleport(spawnLoc) || !projectile.isValid() || projectile.isDead()) {
+                throw new IllegalStateException("dagger spawn position was not confirmed");
+            }
+            projectile.setVelocity(direction.multiply(2.5));
+            projectile.setShooter(p);
 
-        UUID uuid = projectile.getUniqueId();
-        Vars.setTemp("-AstraDaggerShooter::" + uuid, p);
-        Vars.setTemp("-AstraDaggerSpawnedAt::" + uuid,
-                System.currentTimeMillis());
-        Vars.deleteTemp("-AstraDaggerHit::" + uuid);
-        List<Object> list = Vars.getTempList("-AstraDaggerProjectiles::*");
-        if (list == null) {
-            list = new ArrayList<>();
+            UUID uuid = projectile.getUniqueId();
+            Vars.setTemp("-AstraDaggerShooter::" + uuid, p);
+            Vars.setTemp("-AstraDaggerSpawnedAt::" + uuid, System.currentTimeMillis());
+            Vars.deleteTemp("-AstraDaggerHit::" + uuid);
+            List<Object> list = Vars.getTempList("-AstraDaggerProjectiles::*");
+            if (list == null) list = new ArrayList<>();
+            list.add(projectile);
+            Vars.setTemp("-AstraDaggerProjectiles::*", list);
+        } catch (RuntimeException ex) {
+            BlissMP.getInstance().getLogger().warning("Astra dagger launch failed for "
+                    + p.getUniqueId() + ": " + ex);
+            if (projectile != null) {
+                try { clearProjectile(projectile); }
+                catch (RuntimeException cleanup) {
+                    BlissMP.getInstance().getLogger().warning("Astra dagger cleanup failed: " + cleanup);
+                    try { projectile.remove(); } catch (RuntimeException ignored) { }
+                }
+            }
         }
-        list.add(projectile);
-        Vars.setTemp("-AstraDaggerProjectiles::*", list);
     }
 
     private static ItemStack daggerItem() {
