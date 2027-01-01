@@ -13,8 +13,11 @@ final class LifeVortexClicks<T> {
     private final Map<UUID, Object> pending = new HashMap<>();
 
     Pair<T> click(UUID owner, Click<T> current) {
-        if (owner == null || current == null || current.world() == null || current.event() == null
-                || pending.containsKey(owner)) return null;
+        if (owner == null || current == null || current.world() == null || current.event() == null) return null;
+        // Expire only unpaired clicks; a scheduled pair owns its slot until its task finishes.
+        // The same rule also discards future timestamps after a wall-clock rollback.
+        first.values().removeIf(click -> !LifeVortexRules.doubleClick(click.time(), current.time()));
+        if (pending.containsKey(owner)) return null;
         Click<T> previous = first.get(owner);
         if (previous != null && previous.world().equals(current.world())
                 && LifeVortexRules.doubleClick(previous.time(), current.time())) {

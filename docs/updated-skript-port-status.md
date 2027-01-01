@@ -55,7 +55,9 @@ features remain active unless explicitly changed below.
   again one tick after the second click, together with the same live session,
   world, held slot, exact main-hand item and offhand gem. Click/pending state is
   capped at 512 players and clears on death, logout, world change and feature
-  disable; the cap or scheduling failures can skip a cast. For right-click air,
+  disable. Expired first clicks are pruned on subsequent input; pending pairs
+  retain their slots until their deferred tasks finish. The cap or scheduling
+  failures can skip a cast. For right-click air,
   an item denial already present at the original event may be vanilla's default,
   so later cancellation cannot always be distinguished. Vortex now skips unloaded chunks and
   checks original block data before conversion, records attempted writes, and

@@ -24,6 +24,30 @@ class LifeVortexClicksTest {
         assertFalse(clicks.finish(owner, pair.token()));
     }
 
+    @Test void expiredHistoryReleasesCapacityWithoutInvalidatingPendingPairs() {
+        var clicks = new LifeVortexClicks<String>();
+        UUID world = UUID.randomUUID(), pendingOwner = UUID.randomUUID();
+        clicks.click(pendingOwner, click(1000, world, "first"));
+        var pair = clicks.click(pendingOwner, click(1001, world, "second"));
+        assertNotNull(pair);
+        for (int i = 1; i < LifeVortexClicks.MAX_OWNERS; i++)
+            clicks.click(UUID.randomUUID(), click(1001, world, "first"));
+        UUID newcomer = UUID.randomUUID();
+        assertNull(clicks.click(newcomer, click(1201, world, "new first")));
+        assertNotNull(clicks.click(newcomer, click(1202, world, "new second")));
+        assertTrue(clicks.finish(pendingOwner, pair.token()));
+    }
+
+    @Test void clockRollbackDiscardsFutureFirstClicks() {
+        var clicks = new LifeVortexClicks<String>();
+        UUID world = UUID.randomUUID(), owner = UUID.randomUUID();
+        clicks.click(owner, click(1000, world, "old first"));
+        assertNull(clicks.click(owner, click(900, world, "new first")));
+        var pair = clicks.click(owner, click(901, world, "second"));
+        assertNotNull(pair);
+        assertEquals("new first", pair.first().event());
+    }
+
     @Test void boundsHistoryAndInvalidatesStalePairsOnRemoval() {
         var clicks = new LifeVortexClicks<String>();
         UUID world = UUID.randomUUID(), owner = UUID.randomUUID();
