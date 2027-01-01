@@ -5,7 +5,6 @@ import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.events.AdvancementsFeature;
 import com.blissmp.features.gems.astra.AstraDaggerSystem;
-import com.blissmp.features.particles.DomeParticlesFeature;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
 import com.blissmp.utils.Text;
@@ -64,6 +63,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class NemAstraFeature implements Feature {
 
     private Listener listener;
+    private final NemAstralVoid astralVoids = new NemAstralVoid();
     private final List<BukkitTask> tasks = new ArrayList<>();
 
     @Override
@@ -90,6 +90,7 @@ public final class NemAstraFeature implements Feature {
 
     @Override
     public void disable() {
+        astralVoids.clear();
         for (BukkitTask task : tasks) {
             task.cancel();
         }
@@ -425,23 +426,20 @@ public final class NemAstraFeature implements Feature {
                         + "<##FF686F>is on cooldown for <##A01FFF>" + seconds);
                 return true;
             }
-            send(player, "<##A01FFF>🔮 <##B8FFFB>You have activated "
-                    + "<##C7C7C7>Astral Void");
-            Bliss.blissSetCooldown(key, ms(2, 30), player);
-            Location loc = target.getLocation();
-            final int[] iteration = {0};
-            timer(0L, 20L, task -> {
-                for (Player other : Bukkit.getOnlinePlayers()) {
-                    if (!other.equals(player)
-                            && !Bliss.isTrusted(player, other)) {
-                        com.blissmp.features.gems.astra.AstraFeature.astraSetDisabled(other, 2);
-                    }
-                }
-                DomeParticlesFeature.domeparticles(loc, 7, 1);
-                if (++iteration[0] >= 60) {
-                    task.cancel();
-                }
-            });
+            if (!astralVoids.start(player, target.getLocation())) {
+                send(player, "&cAstral Void is unavailable (active limit, unloaded area, or scheduling failure).");
+                return true;
+            }
+            try {
+                Bliss.blissSetCooldown(key, ms(2, 30), player);
+            } catch (RuntimeException ex) {
+                astralVoids.stop(uuid);
+                BlissMP.getInstance().getLogger().warning("Nem Astra Void cooldown was not confirmed for " + uuid + ": " + ex);
+                send(player, "&cAstral Void cooldown could not be confirmed; inspect before retrying.");
+                return true;
+            }
+            try { send(player, "<##A01FFF>🔮 <##B8FFFB>You have activated <##C7C7C7>Astral Void"); }
+            catch (RuntimeException ex) { BlissMP.getInstance().getLogger().warning("Nem Astra Void notice failed: " + ex); }
             return true;
         }
         if (Boolean.TRUE.equals(Vars.getTemp("-AstralProjection::" + uuid))) {
@@ -755,6 +753,7 @@ public final class NemAstraFeature implements Feature {
         public void onQuit(PlayerQuitEvent event) {
             Player player = event.getPlayer();
             UUID uuid = player.getUniqueId();
+            astralVoids.stop(uuid);
             if (Boolean.TRUE.equals(Vars.getTemp("-Unbounded::" + uuid))) {
                 Vars.setTemp("-Unbounded::" + uuid, false);
                 Bliss.blissSetCooldown(

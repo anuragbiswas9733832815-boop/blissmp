@@ -14,7 +14,15 @@ features remain active unless explicitly changed below.
   and boss-bar lifecycle. Global `-Daggering` is not set for this path to avoid
   one player overwriting another's state. The shared Astra timer applies the
   source's 4m35s timeout cooldown; the Nem fifth-shot cooldown is 1m30s.
-  Shared Astra/Nem dagger sessions now remove their displays and boss bar on
+  Nem Astral Void previously disabled every untrusted player on the server;
+  it now checks the original target center's same-world spherical eight-block
+  radius, as in the source, and does not shorten a longer existing disable state.
+  Void sessions are capped at 64, start only in loaded chunks and stop on caster
+  logout, death, world change, center-chunk unload or disable. They pulse up to
+  60 times at one-second intervals; visual and per-target failures are isolated.
+  This is still a direct disable flag, not a protection-aware event, and the
+  shared disable state has no per-cast ownership. Live Paper and plugin testing
+  is necessary. Shared Astra/Nem dagger sessions now remove their displays and boss bar on
   logout or feature disable and apply the 4m35s timeout cooldown when interrupted;
   this interruption policy is stricter than the source. Pending Nem shot resets
   are session-scoped. NemAstra bindings remain unfinished; shared interactions,
