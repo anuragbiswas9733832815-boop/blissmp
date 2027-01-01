@@ -74,6 +74,9 @@ commands:
   astra-captureplace:
     aliases: [captureplace]
     description: NemAstra Capture Place ability.
+  astracapture:
+    description: Operator review for uncertain Astra and Nem capture summons.
+    usage: /astracapture <review player|clear player confirm>
   shop:
     description: Dragon Games point shop.
     usage: /shop

@@ -2,6 +2,7 @@ package com.blissmp;
 
 import com.blissmp.commands.CommandManager;
 import com.blissmp.gui.GuiListener;
+import com.blissmp.features.gems.AstraCaptureClaims;
 import com.blissmp.managers.ConfigManager;
 import com.blissmp.managers.MessageManager;
 import com.blissmp.managers.Vars;
@@ -27,12 +28,14 @@ public final class BlissMP extends JavaPlugin {
     private ConfigManager configManager;
     private MessageManager messageManager;
     private CommandManager commandManager;
+    private AstraCaptureClaims astraCaptureClaims;
     private final List<Feature> features = new ArrayList<>();
     private boolean enabled = false;
 
     @Override
     public void onEnable() {
         instance = this;
+        astraCaptureClaims = new AstraCaptureClaims();
 
         saveDefaultConfig();
         saveResourceIfMissing("messages.yml");
@@ -145,6 +148,10 @@ public final class BlissMP extends JavaPlugin {
 
     public CommandManager getCommands() {
         return commandManager;
+    }
+
+    public AstraCaptureClaims getAstraCaptureClaims() {
+        return astraCaptureClaims;
     }
 
     /** Binds a plugin.yml command to the central dispatcher. */

@@ -64,7 +64,8 @@ public final class AstraSoulOrbs {
                 stop(id, orb);
                 return;
             }
-            if (AstraSoulOrbRules.canCollect(true, player.getLocation().distanceSquared(orb.center))) {
+            boolean captureBlocked = orb.mobType != null && plugin.getAstraCaptureClaims().blocked(player.getUniqueId());
+            if (!captureBlocked && AstraSoulOrbRules.canCollect(true, player.getLocation().distanceSquared(orb.center))) {
                 // Claim before effects; ambiguous partial writes are never retried automatically.
                 stop(id, orb);
                 collect(orb);
@@ -79,7 +80,10 @@ public final class AstraSoulOrbs {
                     plugin.getLogger().warning("Astra soul orb visuals stopped: " + ex);
                 }
             }
-            if (++orb.pulses >= AstraSoulOrbRules.MAX_PULSES) stop(id, orb);
+            if (++orb.pulses >= AstraSoulOrbRules.MAX_PULSES) {
+                if (captureBlocked) plugin.getLogger().warning("Astra soul orb expired while capture placement was locked for " + player.getUniqueId());
+                stop(id, orb);
+            }
         } catch (RuntimeException ex) {
             plugin.getLogger().warning("Astra soul orb stopped: " + ex);
             stop(id, orb);

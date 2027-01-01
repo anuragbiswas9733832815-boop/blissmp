@@ -12,17 +12,14 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 
-import java.util.HashSet;
 import java.util.Locale;
-import java.util.Set;
 import java.util.UUID;
 
 /** Conservative in-memory claim around the source's two-block-front mob placement. */
 final class NemCapturePlacement {
     private final BlissMP plugin;
-    private final Set<UUID> busy = new HashSet<>();
-    private final Set<UUID> review = new HashSet<>();
-    NemCapturePlacement(BlissMP plugin) { this.plugin = plugin; }
+    private final AstraCaptureClaims claims;
+    NemCapturePlacement(BlissMP plugin) { this.plugin = plugin; this.claims = plugin.getAstraCaptureClaims(); }
 
     boolean command(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player)) {
@@ -33,7 +30,7 @@ final class NemCapturePlacement {
             if (args.length > 2 || (args.length == 2 && !player.isOp())) return usage(player);
             Player subject = args.length == 2 ? Bukkit.getPlayerExact(args[1]) : player;
             if (subject == null) { Text.send(player, "&cPlayer must be online."); return true; }
-            Text.send(player, review.contains(subject.getUniqueId())
+            Text.send(player, claims.review(subject.getUniqueId())
                     ? "&cCapture placement needs operator review; inspect the area and capture records before clearing."
                     : "&aNo unresolved capture placement is tracked this session.");
             return true;
@@ -45,8 +42,8 @@ final class NemCapturePlacement {
             else if (args.length == 3 && args[2].equalsIgnoreCase("confirm")) subject = Bukkit.getPlayerExact(args[1]);
             else return usage(player);
             if (subject == null) { Text.send(player, "&cPlayer must be online."); return true; }
-            if (busy.contains(subject.getUniqueId())) { Text.send(player, "&cA placement is still in progress."); return true; }
-            boolean removed = review.remove(subject.getUniqueId());
+            if (claims.busy(subject.getUniqueId())) { Text.send(player, "&cA placement is still in progress."); return true; }
+            boolean removed = claims.clearReview(subject.getUniqueId());
             plugin.getLogger().warning("Nem capture review " + (removed ? "cleared" : "not present")
                     + " by " + player.getUniqueId() + " for " + subject.getUniqueId());
             Text.send(player, removed ? "&eReview lock cleared; no capture records or entities were changed." : "&eNo review lock was present.");
@@ -57,17 +54,17 @@ final class NemCapturePlacement {
         if (!Boolean.TRUE.equals(Vars.get("AstraNemGem::" + id))) {
             Text.send(player, "<##A01FFF>🔮 <##B8FFFB>Run /nemgem first."); return true;
         }
-        if (review.contains(id)) { Text.send(player, "&cCapture placement is locked for operator review."); return true; }
-        if (!busy.add(id)) { Text.send(player, "&cCapture placement is already in progress."); return true; }
-        try { place(player); }
+        Object token = claims.begin(id);
+        if (token == null) { Text.send(player, "&cCapture placement is busy, needs review, or has reached its limit."); return true; }
+        try { place(player, token); }
         catch (RuntimeException ex) {
             plugin.getLogger().warning("Nem capture preparation failed for " + id + ": " + ex);
             Text.send(player, "&cCapture placement could not be prepared; nothing was intentionally consumed.");
-        } finally { busy.remove(id); }
+        } finally { claims.finish(id, token); }
         return true;
     }
 
-    private void place(Player player) {
+    private void place(Player player, Object token) {
         String prefix = "-mobkills::" + player.getName() + "::";
         Object first = Vars.getTemp(prefix + "1"), second = Vars.getTemp(prefix + "2");
         int slot = NemCaptureRules.slot(first, second);
@@ -82,23 +79,23 @@ final class NemCapturePlacement {
         if (!safe(front)) { Text.send(player, "&cNo confirmed safe space two blocks ahead; capture retained."); return; }
         Entity spawned;
         try { spawned = front.getWorld().spawnEntity(front, type); }
-        catch (RuntimeException ex) { uncertain(player, name, "spawn outcome unknown", ex); return; }
+        catch (RuntimeException ex) { uncertain(player, token, name, "spawn outcome unknown", ex); return; }
         try {
             if (spawned == null || !NemCaptureRules.entity(type.isAlive(), type.isSpawnable(), spawned.isValid(),
                     spawned.isDead(), spawned.getType() == type)) {
-                uncertain(player, name, "spawn could not be confirmed", null); return;
+                uncertain(player, token, name, "spawn could not be confirmed", null); return;
             }
             String selected = prefix + slot;
             if (!name.equals(Vars.getTemp(selected))) {
-                uncertain(player, name, "capture changed while the entity spawned", null); return;
+                uncertain(player, token, name, "capture changed while the entity spawned", null); return;
             }
             Vars.deleteTemp(selected);
             if (Vars.getTemp(selected) != null) {
-                uncertain(player, name, "capture removal could not be confirmed", null); return;
+                uncertain(player, token, name, "capture removal could not be confirmed", null); return;
             }
             try { Vars.setTemp("-AstraSpawning::" + spawned.getUniqueId(), 3); }
             catch (RuntimeException ex) { plugin.getLogger().warning("Spawned Nem capture marker failed for " + spawned.getUniqueId() + ": " + ex); }
-        } catch (RuntimeException ex) { uncertain(player, name, "post-spawn state could not be confirmed", ex); }
+        } catch (RuntimeException ex) { uncertain(player, token, name, "post-spawn state could not be confirmed", ex); }
     }
 
     private static boolean safe(Location at) {
@@ -112,8 +109,8 @@ final class NemCapturePlacement {
                 feet.isLiquid() || head.isLiquid() || floor.isLiquid());
     }
 
-    private void uncertain(Player player, String name, String message, RuntimeException ex) {
-        review.add(player.getUniqueId());
+    private void uncertain(Player player, Object token, String name, String message, RuntimeException ex) {
+        claims.uncertain(player.getUniqueId(), token);
         plugin.getLogger().warning("Nem capture for " + player.getUniqueId() + " type " + name + ": " + message
                 + "; inspect entity and capture state before clearing review" + (ex == null ? "" : ": " + ex));
         try { Text.send(player, "&cCapture placement is uncertain. Ask an operator to inspect the area and records before retrying."); }

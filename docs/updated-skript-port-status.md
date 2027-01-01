@@ -207,7 +207,7 @@ features remain active unless explicitly changed below.
   `/astra:captureplace review [player]` and operator-only
   `/astra:captureplace clear [player] confirm` after inspecting both the area
   and capture records. Clearing changes no capture or entity. The review lock is
-  in memory and does not survive feature disable or restart; spawn, marker and
+  in memory and does not survive plugin disable or restart; spawn, marker and
   record writes are not atomic. Space checks do not cover every mob's dimensions
   or hazards, and spawn-event protection compatibility requires live testing.
   Ordinary Astra block-click summoning now defers one tick and checks interaction
@@ -216,15 +216,18 @@ features remain active unless explicitly changed below.
   death, logout, world change and disable cancel pending work. It keeps invalid
   types, requires a loaded in-border location with solid floor and clear feet and
   head, confirms the spawned entity, and consumes only the selected capture
-  index rather than removing an equal entry or clearing the list. Uncertain spawn
-  or removal locks ordinary summoning in memory; operators can use
-  `/astracapture review <player>` and `/astracapture clear <player> confirm` after
-  inspecting the area and records. The lock does not survive restart or feature
-  re-enable and is **not shared with Nem's `/astra:captureplace`**; do not use
-  either path while reviewing an uncertain summon. Identical replacements cannot
-  be detected; checks do not cover all mob dimensions or hazards, and spawn,
-  record and marker updates are not atomic. Spawn-event protection behavior and
-  interactions between both summon paths require live testing.
+  index rather than removing an equal entry or clearing the list. Ordinary and
+  Nem summoning share one plugin-lifetime in-memory claim and review lock per
+  player, capped at 512 owners. Either review command sees the same lock, and
+  operators may use `/astracapture review <player>` and `/astracapture clear
+  <player> confirm` after inspecting the area and records. `/astracapture` is
+  now declared in plugin.yml; the previous build registered it without declaring
+  it, so that command was unavailable. Both mob-orb paths wait while a capture
+  claim is active; an orb can expire without its capture or heal rewards if the
+  lock remains. Review locks do not survive plugin disable or restart. Identical
+  replacements cannot be detected; checks do not cover all mob dimensions or
+  hazards, and spawn, record and marker updates are not atomic. Spawn-event
+  protection behavior and interactions between both paths require live testing.
 - Ordinary Astra Void now requires positive gem energy (Gold retains its fixed
   cooldown), preventing a missing-energy cast without a cooldown. Its pulses
   skip invalid targets and preserve longer or ambiguous shared disable values;
