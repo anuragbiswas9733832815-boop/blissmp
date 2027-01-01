@@ -106,7 +106,15 @@ features remain active unless explicitly changed below.
   reapplies the source's 6m30s Bounty cooldown, with the normal configured and
   Dragon Egg scaling; expiry or target logout does not reapply it. As in the
   source, this can replace an existing Bounty cooldown. Completion message,
-  cleanup and cooldown updates are isolated but remain best-effort. Live particle,
+  cleanup and cooldown updates are isolated but remain best-effort. Bounty picker
+  and deposit handlers now require the owner's tracked inventory rather than a
+  matching title, and the delayed picker-to-hopper handoff checks the same live
+  player, open picker, target and pending inventory. Repeated picker clicks are
+  coalesced. An open deposit remains tracked through quit until its close event;
+  if no close arrives it can remain stuck in memory. Deposit settlement, item
+  returns and feature-disable handling are still not crash-atomic or fully
+  guarded; failures or an unclosed inventory can lose or duplicate items. Avoid
+  valuable deposits until backed up and live-tested. Live particle, inventory,
   combat and protection-plugin testing is still required.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's

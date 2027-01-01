@@ -251,22 +251,14 @@ public final class StrengthFeature implements Feature {
         if (view == null) {
             return false;
         }
-        Inventory tracked = targetGuis.get(playerId);
-        if (tracked != null && tracked.equals(view.getTopInventory())) {
-            return true;
-        }
-        return matchesTargetGuiTitle(Text.plain(view.title()));
+        return StrengthBountyGuiGate.matches(targetGuis.get(playerId), view.getTopInventory());
     }
 
     private boolean isDepositGui(UUID playerId, InventoryView view) {
         if (view == null) {
             return false;
         }
-        Inventory tracked = depositGuis.get(playerId);
-        if (tracked != null && tracked.equals(view.getTopInventory())) {
-            return true;
-        }
-        return matchesDepositGuiTitle(Text.plain(view.title()));
+        return StrengthBountyGuiGate.matches(depositGuis.get(playerId), view.getTopInventory());
     }
 
     /** True when item-tag bounty tracking is enabled (defaults to {@code true}). */
@@ -753,7 +745,7 @@ public final class StrengthFeature implements Feature {
     /** The deposit hopper close-processing (returns invalid/unusable items safely). */
     private void processDepositClose(Player player, Inventory inventory) {
         UUID uuid = player.getUniqueId();
-        depositGuis.remove(uuid);
+        if (!depositGuis.remove(uuid, inventory)) return;
         Player target = resolveTrackedTarget(uuid);
         if (target == null || !target.isOnline()) {
             for (int slot = 0; slot < 5; slot++) {
@@ -1516,21 +1508,40 @@ public final class StrengthFeature implements Feature {
                 player.closeInventory();
                 return;
             }
-            Vars.setTemp("-T::" + uuid, parsed.getName());
-            Vars.setTemp("-Tplayer::" + uuid, parsed);
-            Vars.setTemp("-Tuuid::" + uuid, parsed.getUniqueId().toString());
+            UUID hunterId = player.getUniqueId();
+            if (depositGuis.containsKey(hunterId)) return;
+            Player selected = parsed;
+            Vars.setTemp("-T::" + uuid, selected.getName());
+            Vars.setTemp("-Tplayer::" + uuid, selected);
+            Vars.setTemp("-Tuuid::" + uuid, selected.getUniqueId().toString());
             Vars.setTemp("-BountyCounter::" + uuid, 0);
-            targetGuis.remove(player.getUniqueId());
-            Inventory hopper = Bukkit.createInventory(null,
-                    InventoryType.HOPPER, Text.mm(GUI_DEPOSIT));
-            depositGuis.put(player.getUniqueId(), hopper);
-            Bukkit.getScheduler().runTask(BlissMP.getInstance(), () -> {
-                if (player.isOnline()) {
-                    player.openInventory(hopper);
-                } else {
-                    depositGuis.remove(player.getUniqueId());
-                }
-            });
+            Inventory picker = event.getView().getTopInventory();
+            Inventory hopper = Bukkit.createInventory(null, InventoryType.HOPPER, Text.mm(GUI_DEPOSIT));
+            depositGuis.put(hunterId, hopper);
+            try {
+                Bukkit.getScheduler().runTask(BlissMP.getInstance(), () -> {
+                    boolean opened = false;
+                    try {
+                        boolean pickerVisible = StrengthBountyGuiGate.matches(picker, player.getOpenInventory().getTopInventory())
+                                && StrengthBountyGuiGate.matches(targetGuis.get(hunterId), picker);
+                        if (!StrengthBountyGuiGate.open(Bukkit.getPlayer(hunterId) == player, player.isOnline(),
+                                player.isValid() && !player.isDead(), pickerVisible,
+                                StrengthBountyGuiGate.matches(depositGuis.get(hunterId), hopper),
+                                selected.isOnline() && Bukkit.getPlayer(selected.getUniqueId()) == selected,
+                                selected.getUniqueId().toString().equals(Vars.getTemp("-Tuuid::" + uuid)),
+                                isTrue(Vars.getTemp("-StrengthBountyActive::" + uuid)))) return;
+                        player.openInventory(hopper);
+                        opened = StrengthBountyGuiGate.matches(player.getOpenInventory().getTopInventory(), hopper);
+                    } catch (RuntimeException ex) {
+                        BlissMP.getInstance().getLogger().warning("Bounty deposit could not open: " + ex);
+                    } finally {
+                        if (!opened) depositGuis.remove(hunterId, hopper);
+                    }
+                });
+            } catch (RuntimeException ex) {
+                depositGuis.remove(hunterId, hopper);
+                BlissMP.getInstance().getLogger().warning("Bounty deposit handoff could not be scheduled: " + ex);
+            }
         }
 
         /** Target picker / deposit hopper close cleanup & activation. */
@@ -1764,7 +1775,8 @@ public final class StrengthFeature implements Feature {
         public void onDisconnect(PlayerQuitEvent event) {
             Player player = event.getPlayer();
             targetGuis.remove(player.getUniqueId());
-            depositGuis.remove(player.getUniqueId());
+            // Keep an open deposit tracked until its close event, regardless of quit-event ordering.
+            if (!isDepositGui(player.getUniqueId(), player.getOpenInventory())) depositGuis.remove(player.getUniqueId());
             if (isTrue(Vars.getTemp(
                     "-StrengthBountyActive::" + uuidKey(player)))) {
                 stopBounty(player);
