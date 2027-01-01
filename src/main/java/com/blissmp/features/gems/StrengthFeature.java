@@ -1058,47 +1058,39 @@ public final class StrengthFeature implements Feature {
         }
     }
 
-    /** {@code StrengthCircle(s, p)} — per particlelvl ring. */
-    private static void strengthCircle(double s, Location p) {
-        Location pl = p.clone();
-        double circumference = 2 * Math.PI * s;
-        int defaultCount = (int) Math.floor(circumference / 0.1);
-        int lessCount = (int) Math.floor(circumference / 0.15);
-        int fewCount = (int) Math.floor(circumference / 0.5);
+    private static long nextStrengthCircleWarning;
+
+    private static void warnStrengthCircle(RuntimeException ex) {
+        long now = System.currentTimeMillis();
+        if (now < nextStrengthCircleWarning) return;
+        nextStrengthCircleWarning = now + 10_000L;
+        BlissMP.getInstance().getLogger().warning("Strength ring visual failed: " + ex);
+    }
+
+    private static boolean strengthCircleCenter(Location center) {
+        return center != null && center.getWorld() != null && Double.isFinite(center.getX())
+                && Double.isFinite(center.getY()) && Double.isFinite(center.getZ());
+    }
+
+    /** {@code StrengthCircle(s, p)} — source per-viewer density and forced smoke. */
+    private static void strengthCircle(double radius, Location center) {
+        if (!strengthCircleCenter(center) || StrengthCircleRules.samples(radius, "default") == 0) return;
         for (Player viewer : Bukkit.getOnlinePlayers()) {
-            Object level = Vars.get("particlelvl::"
-                    + viewer.getUniqueId());
-            String lvl = level == null ? "" : String.valueOf(level);
-            int count;
-            boolean withSmoke;
-            switch (lvl) {
-                case "default" -> {
-                    count = defaultCount;
-                    withSmoke = true;
+            try {
+                if (!viewer.getWorld().equals(center.getWorld())) continue;
+                Object setting = Vars.get("particlelvl::" + viewer.getUniqueId());
+                String level = setting == null ? "" : String.valueOf(setting);
+                int count = StrengthCircleRules.samples(radius, level);
+                for (int n = 1; n <= count; n++) {
+                    Location at = center.clone().add(spherical(radius, n * 360.0 / count, 0));
+                    if (!at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) continue;
+                    viewer.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0,
+                            new Particle.DustOptions(redDust(), 1));
+                    if (level.equals("default")) {
+                        viewer.spawnParticle(Particle.SMOKE, at, 1, 0, 0, 0, 0, null, true);
+                    }
                 }
-                case "less" -> {
-                    count = lessCount;
-                    withSmoke = false;
-                }
-                case "none" -> {
-                    count = fewCount;
-                    withSmoke = false;
-                }
-                default -> {
-                    continue;
-                }
-            }
-            for (int n = 1; n <= count; n++) {
-                double angle = n * 360.0 / count;
-                Vector v = spherical(s, angle, 0);
-                Location at = pl.clone().add(v);
-                viewer.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0,
-                        new Particle.DustOptions(redDust(), 1));
-                if (withSmoke) {
-                    viewer.spawnParticle(Particle.SMOKE, at, 1,
-                            0, 0, 0, 0);
-                }
-            }
+            } catch (RuntimeException ex) { warnStrengthCircle(ex); }
         }
     }
 
@@ -1116,19 +1108,23 @@ public final class StrengthFeature implements Feature {
                 }, 0L, 6L);
     }
 
-    /** {@code StrengthCircleEXP} — the Chad group ring. */
-    private static void strengthCircleExp(double s, Location p) {
-        Location pl = p.clone();
-        double circumference = 2 * Math.PI * s;
-        int numParticles = (int) Math.floor(circumference / 0.1);
-        for (int n = 1; n <= numParticles; n++) {
-            double angle = n * 360.0 / numParticles;
-            Vector v = spherical(s, angle, 0);
-            Location at = pl.clone().add(v);
-            at.getWorld().spawnParticle(Particle.DUST, at, 1,
-                    0, 0, 0, 0, new Particle.DustOptions(redDust(), 1));
-            at.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, at, 1,
-                    0, 0, 0, 0);
+    /** {@code StrengthCircleEXP} — source density and forced happy particles. */
+    private static void strengthCircleExp(double radius, Location center) {
+        int count = StrengthCircleRules.samples(radius, "exp");
+        if (count == 0 || !strengthCircleCenter(center)) return;
+        for (int n = 1; n <= count; n++) {
+            try {
+                Location at = center.clone().add(spherical(radius, n * 360.0 / count, 0));
+                if (!at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) continue;
+                try {
+                    at.getWorld().spawnParticle(Particle.DUST, at, 1,
+                            0, 0, 0, 0, new Particle.DustOptions(redDust(), 1));
+                } catch (RuntimeException ex) { warnStrengthCircle(ex); }
+                try {
+                    at.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, at, 1,
+                            0, 0, 0, 0, null, true);
+                } catch (RuntimeException ex) { warnStrengthCircle(ex); }
+            } catch (RuntimeException ex) { warnStrengthCircle(ex); }
         }
     }
 

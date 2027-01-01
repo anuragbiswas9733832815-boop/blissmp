@@ -85,6 +85,14 @@ features remain active unless explicitly changed below.
   unloaded chunks, unobserved errors or failed cleanup may leave blocks or flags
   changed. Its snapshots do not preserve arbitrary block-entity data. Avoid using
   it in valuable worlds until backed up and its lifecycle is reviewed and tested.
+- `Gems/strength.sk`: Nullify's default-density ring now requests forced smoke,
+  and the Chad group ring requests forced happy-villager particles as in the
+  source. Their source spacing and seven-ring timing remain unchanged. Ring
+  rendering rejects invalid or greater-than-16-block radii, skips unloaded sample
+  chunks and isolates viewer/particle failures with rate-limited warnings. Only
+  viewers in the ring's world are rendered. A failing viewer can miss the rest
+  of that ring; scheduling and gameplay effects are not made protection-aware.
+  Live particle, combat and protection-plugin testing is still required.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world
