@@ -386,7 +386,7 @@ final class AwakenedGoldSnap implements Listener {
                     for (int i = 1; i <= 24; i++) beastDust(center, BeastMarkGeometry.whiteRing(tick, i), white, 0);
                     for (int i = 1; i <= 14; i++) beastDust(center, BeastMarkGeometry.goldRing(tick, i), gold, .03);
                 }
-                if (tick % 20 == 0) center.getWorld().playSound(center, "block.beacon.ambient", .8f, 1.8f);
+                if (tick % 20 == 0) AwakenedGoldSounds.play(plugin, center, AwakenedGoldSounds.BEAST_PULSE);
             }
         };
         try { markVisuals.put(id, visual.runTaskTimer(plugin, 1L, 1L)); }

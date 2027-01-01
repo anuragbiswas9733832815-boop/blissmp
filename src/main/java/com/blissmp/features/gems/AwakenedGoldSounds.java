@@ -31,6 +31,8 @@ final class AwakenedGoldSounds {
     static final List<Cue> BEAST_OPEN = List.of(
             new Cue("entity.wither.ambient", .8f, 1.6f),
             new Cue("block.respawn_anchor.charge", 1.2f, .6f));
+    static final List<Cue> BEAST_PULSE = List.of(
+            new Cue("block.beacon.ambient", .8f, 1.8f));
     static final List<Cue> LADDER_OPEN = List.of(
             new Cue("block.bell.resonate", 1.5f, 1f),
             new Cue("block.beacon.power_select", 1.5f, 1f),

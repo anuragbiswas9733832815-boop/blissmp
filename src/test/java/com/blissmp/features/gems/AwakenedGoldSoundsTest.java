@@ -17,6 +17,14 @@ class AwakenedGoldSoundsTest {
         assertEquals(2, AwakenedGoldSounds.LADDER_PULSE.size());
     }
 
+    @Test void beastSoundsMatchTheSource() {
+        assertEquals(List.of(
+                new AwakenedGoldSounds.Cue("entity.wither.ambient", .8f, 1.6f),
+                new AwakenedGoldSounds.Cue("block.respawn_anchor.charge", 1.2f, .6f)), AwakenedGoldSounds.BEAST_OPEN);
+        assertEquals(List.of(new AwakenedGoldSounds.Cue("block.beacon.ambient", .8f, 1.8f)),
+                AwakenedGoldSounds.BEAST_PULSE);
+    }
+
     @Test void raylerCuesAndDynamicPitchMatchTheSource() {
         assertEquals(List.of(
                 new AwakenedGoldSounds.Cue("block.beacon.power_select", 1.5f, 1.4f),
