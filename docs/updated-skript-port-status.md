@@ -83,6 +83,14 @@ features remain active unless explicitly changed below.
   An arrow removed or hitting before that tick may not ignite; Fire vow and Gold
   procs remain independent. Backups, live inventory, projectile timing, item
   entity and protection-plugin testing remain necessary.
+- Ordinary Astra Void now requires positive gem energy (Gold retains its fixed
+  cooldown), preventing a missing-energy cast without a cooldown. Its pulses
+  skip invalid targets and preserve longer or ambiguous shared disable values;
+  individual target/render failures are isolated. The zone stops when the owner
+  leaves, dies or changes world, its center chunk unloads, or the feature is
+  disabled. The existing entity-click trigger still acts before later listeners
+  and applies a direct disable flag, so it is not protection-aware. Its timer
+  shares mutable temporary state with other systems and needs live testing.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
   Directional double-tap now uses the updated 33-second cooldown; right-click
   retains its 31-second cooldown. Both use the same cooldown key, so switching

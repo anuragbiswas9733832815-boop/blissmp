@@ -101,6 +101,7 @@ public final class AstraFeature implements Feature {
     private BlissMP plugin;
     private Listener listener;
     private final List<BukkitTask> tasks = new ArrayList<>();
+    private long nextVoidWarning;
 
     @Override
     public String name() {
@@ -150,6 +151,13 @@ public final class AstraFeature implements Feature {
             task.cancel();
         }
         tasks.clear();
+        List<Object> voidPlayers = Vars.getTempList("-AstraVoidPlayers::*");
+        if (voidPlayers != null) {
+            for (Object entry : new ArrayList<>(voidPlayers)) {
+                if (entry instanceof Player player) clearVoid(player.getUniqueId());
+            }
+        }
+        Vars.deleteTemp("-AstraVoidPlayers::*");
         List<Object> daggerPlayers = Vars.getTempList("-AstraDaggerPlayers::*");
         if (daggerPlayers != null) {
             for (Object entry : new ArrayList<>(daggerPlayers)) {
@@ -1118,53 +1126,80 @@ public final class AstraFeature implements Feature {
         }
     }
 
+    private void warnVoid(RuntimeException ex) {
+        long now = System.currentTimeMillis();
+        if (now < nextVoidWarning) return;
+        nextVoidWarning = now + 10_000;
+        plugin.getLogger().warning("Astra timer or Void processing failed: " + ex);
+    }
+
     private void everyTenTicks() {
-        astralVoidTick();
-        projectionTimerTick();
+        try { astralVoidTick(); }
+        catch (RuntimeException ex) { warnVoid(ex); }
+        try { projectionTimerTick(); }
+        catch (RuntimeException ex) { warnVoid(ex); }
+    }
+
+    private void clearVoid(UUID id) {
+        Vars.deleteTemp("-AstraVoidTicks::" + id);
+        Vars.deleteTemp("-AstraVoidLoc::" + id);
+    }
+
+    private boolean voidCenterReady(Player owner, Location loc) {
+        return owner.isOnline() && owner.isValid() && !owner.isDead()
+                && Bukkit.getPlayer(owner.getUniqueId()) == owner && loc != null && loc.getWorld() != null
+                && owner.getWorld().equals(loc.getWorld())
+                && loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4);
+    }
+
+    private void voidPulse(Player owner, Location loc) {
+        World world = loc.getWorld();
+        try {
+            for (Player other : world.getNearbyPlayers(loc, 8)) {
+                if (!voidCenterReady(owner, loc)) break;
+                try {
+                    boolean sameWorld = world.equals(other.getWorld());
+                    double distance = sameWorld ? other.getLocation().distanceSquared(loc) : Double.NaN;
+                    boolean self = other.getUniqueId().equals(owner.getUniqueId());
+                    boolean trusted = !self && Bliss.isTrusted(owner, other);
+                    if (AstraVoidRules.target(self, sameWorld, other.isOnline(), other.isValid(),
+                            other.isDead(), trusted, distance)
+                            && AstraVoidRules.mayRefresh(Vars.getTemp("-Disabled::" + other.getUniqueId())))
+                        astraSetDisabled(other, 2);
+                } catch (RuntimeException ex) { warnVoid(ex); }
+            }
+        } catch (RuntimeException ex) { warnVoid(ex); }
+        try { if (voidCenterReady(owner, loc)) DomeParticlesFeature.domeparticles(loc, 7, 1); }
+        catch (RuntimeException ex) { warnVoid(ex); }
     }
 
     private void astralVoidTick() {
         List<Object> players = Vars.getTempList("-AstraVoidPlayers::*");
-        if (players == null || players.isEmpty()) {
-            return;
-        }
+        if (players == null || players.isEmpty()) return;
         List<Object> keep = new ArrayList<>(players.size());
         boolean changed = false;
         for (Object obj : players) {
-            if (!(obj instanceof Player owner) || !owner.isOnline()) {
-                if (obj instanceof Player offline) {
-                    Vars.deleteTemp("-AstraVoidTicks::" + offline.getUniqueId());
-                    Vars.deleteTemp("-AstraVoidLoc::" + offline.getUniqueId());
+            if (!(obj instanceof Player owner)) { changed = true; continue; }
+            UUID id = owner.getUniqueId();
+            try {
+                Object ticksObj = Vars.getTemp("-AstraVoidTicks::" + id);
+                int ticks = ticksObj instanceof Number n ? n.intValue() : 0;
+                Object locObj = Vars.getTemp("-AstraVoidLoc::" + id);
+                if (ticks <= 0 || !(locObj instanceof Location loc) || !voidCenterReady(owner, loc)) {
+                    clearVoid(id);
+                    changed = true;
+                    continue;
                 }
-                changed = true;
-                continue;
-            }
-            UUID uuid = owner.getUniqueId();
-            Object ticksObj = Vars.getTemp("-AstraVoidTicks::" + uuid);
-            int ticks = ticksObj instanceof Number n ? n.intValue() : 0;
-            if (ticks > 0) {
-                Vars.setTemp("-AstraVoidTicks::" + uuid, ticks - 10);
-                Object locObj = Vars.getTemp("-AstraVoidLoc::" + uuid);
-                if (locObj instanceof Location loc && loc.getWorld() != null) {
-                    for (Player other : loc.getWorld().getPlayers()) {
-                        if (!other.equals(owner)
-                                && other.getLocation().distanceSquared(loc) <= 64.0
-                                && !Bliss.isTrusted(owner, other)) {
-                            astraSetDisabled(other, 2);
-                        }
-                    }
-                    DomeParticlesFeature.domeparticles(loc, 7, 1);
-                }
+                Vars.setTemp("-AstraVoidTicks::" + id, ticks - 10);
                 keep.add(owner);
-            } else {
-                Vars.deleteTemp("-AstraVoidTicks::" + uuid);
-                Vars.deleteTemp("-AstraVoidLoc::" + uuid);
+                voidPulse(owner, loc);
+            } catch (RuntimeException ex) {
+                warnVoid(ex);
+                try { clearVoid(id); } catch (RuntimeException cleanup) { warnVoid(cleanup); }
                 changed = true;
             }
         }
-        if (changed) {
-            Vars.setTemp("-AstraVoidPlayers::*", keep);
-        }
+        if (changed) Vars.setTemp("-AstraVoidPlayers::*", keep);
     }
 
     private void projectionTimerTick() {
@@ -1451,46 +1486,18 @@ public final class AstraFeature implements Feature {
                         && Bliss.getTier(held) == 2
                         && Bliss.gemNotBroken(held)
                         && Bliss.canUsePower("Astral::" + uuid)) {
-                    Text.send(player, "<##A01FFF>🔮 <##B8FFFB>You have "
-                            + "activated &7Astral Void");
                     String key = "Astral::" + uuid;
-                    Integer energyObj = Bliss.getEnergy(held);
-                    int e = energyObj != null ? energyObj : 0;
-                    if (e == 1) {
-                        Bliss.blissSetCooldown(key, Bliss.toMilliseconds(3, 0), player);
-                    }
-                    if (e == 2) {
-                        Bliss.blissSetCooldown(key, Bliss.toMilliseconds(2, 50), player);
-                    }
-                    if (e == 3) {
-                        Bliss.blissSetCooldown(key, Bliss.toMilliseconds(2, 40), player);
-                    }
-                    if (e == 4) {
-                        Bliss.blissSetCooldown(key, Bliss.toMilliseconds(2, 35), player);
-                    }
-                    if (e > 4) {
-                        Bliss.blissSetCooldown(key, Bliss.toMilliseconds(2, 30), player);
-                    }
-                    if (Bliss.isGoldGem(held)) {
-                        Bliss.blissSetCooldown(key, Bliss.toMilliseconds(2, 30), player);
-                    }
+                    long cooldown = AstraVoidRules.cooldownMillis(Bliss.getEnergy(held), Bliss.isGoldGem(held));
+                    if (cooldown == 0 || !target.isValid() || target.isDead()) return;
                     Location loc = target.getLocation().clone();
+                    if (!voidCenterReady(player, loc)) return;
+                    Bliss.blissSetCooldown(key, cooldown, player);
                     Vars.setTemp("-AstraVoidLoc::" + uuid, loc);
                     Vars.setTemp("-AstraVoidTicks::" + uuid, 600);
                     addUniqueToTempList("-AstraVoidPlayers::*", player);
-                    boolean hasNearbyPlayer = false;
-                    for (Player loopPlayer : loc.getWorld().getPlayers()) {
-                        if (loopPlayer.getLocation().distanceSquared(loc) <= 64.0) {
-                            hasNearbyPlayer = true;
-                            if (!loopPlayer.equals(player)
-                                    && !Bliss.isTrusted(player, loopPlayer)) {
-                                astraSetDisabled(loopPlayer, 2);
-                            }
-                        }
-                    }
-                    // The source calls the whole-viewer renderer once per nearby player;
-                    // one render gives the same sphere without multiplying its particle load.
-                    if (hasNearbyPlayer) DomeParticlesFeature.domeparticles(loc, 7, 1);
+                    try { Text.send(player, "<##A01FFF>🔮 <##B8FFFB>You have activated &7Astral Void"); }
+                    catch (RuntimeException ex) { warnVoid(ex); }
+                    voidPulse(player, loc);
                 }
             }
         }
