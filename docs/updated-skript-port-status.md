@@ -83,6 +83,18 @@ features remain active unless explicitly changed below.
   An arrow removed or hitting before that tick may not ignite; Fire vow and Gold
   procs remain independent. Backups, live inventory, projectile timing, item
   entity and protection-plugin testing remain necessary.
+- Ordinary Astra soul orbs now use at most 128 in-memory, owner-scoped sessions,
+  each lasting at most 60 half-second pulses and stopping on logout, death,
+  world change, center-chunk unload or feature disable. Collection within one
+  block claims the orb before rewards and isolates capture, heal, saturation
+  and particle failures. Captured mob types are stored directly rather than
+  paired by location through the shared Nem lists; old list entries are not
+  changed. The source's four-tick energy decrement/restore is deliberately
+  omitted: the legacy Java setter rewrites all carried gem templates and could
+  destroy metadata or overwrite later energy changes. No items are rewritten by
+  the orb. Capture records remain temporary and name-keyed, reward operations
+  are not atomic, and overlapping Nem/Astra kill handlers remain separate. Live
+  gameplay, overlapping kills and inventory testing are needed.
 - Ordinary Astra Void now requires positive gem energy (Gold retains its fixed
   cooldown), preventing a missing-energy cast without a cooldown. Its pulses
   skip invalid targets and preserve longer or ambiguous shared disable values;

@@ -101,6 +101,7 @@ public final class AstraFeature implements Feature {
 
     private BlissMP plugin;
     private GoldPhase astraPhase;
+    private AstraSoulOrbs soulOrbs;
     private Listener listener;
     private final List<BukkitTask> tasks = new ArrayList<>();
     private long nextVoidWarning;
@@ -113,6 +114,7 @@ public final class AstraFeature implements Feature {
     @Override
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
+        soulOrbs = new AstraSoulOrbs(plugin);
         astraPhase = new GoldPhase(plugin);
         astraPhase.enable();
         onLoadSetup();
@@ -147,6 +149,7 @@ public final class AstraFeature implements Feature {
 
     @Override
     public void disable() {
+        if (soulOrbs != null) { soulOrbs.clear(); soulOrbs = null; }
         if (astraPhase != null) { astraPhase.disable(); astraPhase = null; }
         if (listener != null) {
             if (listener instanceof AstraListener astra) {
@@ -2288,7 +2291,10 @@ public final class AstraFeature implements Feature {
         @EventHandler
         public void onDeath(EntityDeathEvent event) {
             LivingEntity victim = event.getEntity();
-            if (victim instanceof Player player) pendingVoid.remove(player.getUniqueId());
+            if (victim instanceof Player player) {
+                pendingVoid.remove(player.getUniqueId());
+                if (soulOrbs != null) soulOrbs.stopPlayer(player.getUniqueId());
+            }
 
             // (1) Soul orb harvest on kill while holding Astra in offhand
             Player attacker = victim.getKiller();
@@ -2299,14 +2305,9 @@ public final class AstraFeature implements Feature {
                     int e = energyObj != null ? energyObj : 0;
                     if (Bliss.isGoldGem(off) || e > 2) {
                         Location mobLoc = victim.getLocation().clone();
-                        if (!(victim instanceof Player)) {
-                            String mobType = victim.getType().name();
-                            addToTempList("-mobLocs::*", mobLoc);
-                            addToTempList("-mobTypes::*", mobType);
-                            startMobSoulOrb(attacker, mobLoc, mobType);
-                        } else {
-                            startPlayerSoulOrb(attacker, mobLoc);
-                        }
+                        String mobType = victim instanceof Player ? null : victim.getType().name();
+                        if (soulOrbs != null && !soulOrbs.start(attacker, mobLoc, mobType))
+                            plugin.getLogger().warning("Astra soul orb skipped (limit, unloaded area or scheduler failure) for " + attacker.getUniqueId());
                     }
                 }
             }
@@ -2329,99 +2330,6 @@ public final class AstraFeature implements Feature {
                     }
                 }
             }
-        }
-
-        private void startMobSoulOrb(Player attacker, Location mobLoc,
-                                     String initialMobType) {
-            final int[] iter = {0};
-            final BukkitTask[] handle = new BukkitTask[1];
-            handle[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-                if (++iter[0] > 60 || !attacker.isOnline()
-                        || attacker.isDead() || mobLoc.getWorld() == null) {
-                    if (handle[0] != null) {
-                        handle[0].cancel();
-                    }
-                    return;
-                }
-                if (attacker.getWorld().equals(mobLoc.getWorld())
-                        && attacker.getLocation().distance(mobLoc) <= 1.0) {
-                    healPlayer(attacker, 4.0); // 2 hearts
-                    attacker.setSaturation(attacker.getSaturation() + 4f);
-
-                    List<Object> locs = mutableTempList("-mobLocs::*");
-                    List<Object> types = mutableTempList("-mobTypes::*");
-                    String foundType = initialMobType;
-                    int matchIdx = locs.indexOf(mobLoc);
-                    if (matchIdx >= 0 && matchIdx < types.size()) {
-                        foundType = String.valueOf(types.get(matchIdx));
-                    }
-
-                    String killsKey = "-mobkills::" + attacker.getName() + "::*";
-                    List<Object> kills = mutableTempList(killsKey);
-                    if (kills.size() >= 2) {
-                        kills.remove(1);
-                    }
-                    kills.add(foundType);
-                    Vars.setTemp(killsKey, kills);
-
-                    if (matchIdx >= 0) {
-                        locs.remove(matchIdx);
-                        if (matchIdx < types.size()) {
-                            types.remove(matchIdx);
-                        }
-                        Vars.setTemp("-mobLocs::*", locs);
-                        Vars.setTemp("-mobTypes::*", types);
-                    }
-                    addToTempList("-collectedMobLocs::*", mobLoc);
-
-                    ItemStack offNow = attacker.getInventory().getItemInOffHand();
-                    if (!Bliss.isGoldGem(offNow)) {
-                        Integer energyNow = Bliss.getEnergy(offNow);
-                        if (energyNow != null) {
-                            final int savedEnergy = energyNow;
-                            Bliss.setEnergy(attacker, savedEnergy - 1);
-                            Bukkit.getScheduler().runTaskLater(plugin,
-                                    () -> Bliss.setEnergy(attacker, savedEnergy),
-                                    4L);
-                        }
-                    }
-                    healPlayer(attacker, 4.0); // 2 hearts
-                    attacker.setSaturation(attacker.getSaturation() + 3f);
-                    if (handle[0] != null) {
-                        handle[0].cancel();
-                    }
-                } else {
-                    spawnDust(mobLoc.getWorld(),
-                            mobLoc.clone().add(0, 1, 0),
-                            180, 0.15, 0.15, 0.15, ASTRA_DUST);
-                }
-            }, 0L, 10L);
-        }
-
-        private void startPlayerSoulOrb(Player attacker, Location mobLoc) {
-            final int[] iter = {0};
-            final BukkitTask[] handle = new BukkitTask[1];
-            handle[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-                if (++iter[0] > 60 || !attacker.isOnline()
-                        || attacker.isDead() || mobLoc.getWorld() == null) {
-                    if (handle[0] != null) {
-                        handle[0].cancel();
-                    }
-                    return;
-                }
-                if (attacker.getWorld().equals(mobLoc.getWorld())
-                        && attacker.getLocation().distance(mobLoc) <= 1.0) {
-                    healPlayer(attacker, 8.0); // 4 hearts
-                    attacker.setSaturation(attacker.getSaturation() + 10f);
-                    if (handle[0] != null) {
-                        handle[0].cancel();
-                    }
-                } else {
-                    spawnDust(mobLoc.getWorld(),
-                            mobLoc.clone().add(0, 1, 0),
-                            180, 0.15, 0.15, 0.15, ASTRA_DUST);
-                }
-            }, 0L, 10L);
         }
 
         /**
@@ -2495,6 +2403,7 @@ public final class AstraFeature implements Feature {
         @EventHandler
         public void onVoidWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
             pendingVoid.remove(event.getPlayer().getUniqueId());
+            if (soulOrbs != null) soulOrbs.stopPlayer(event.getPlayer().getUniqueId());
         }
 
         /** Skript {@code on disconnect} — full Astra session cleanup. */
@@ -2503,6 +2412,7 @@ public final class AstraFeature implements Feature {
             Player player = event.getPlayer();
             UUID uuid = player.getUniqueId();
             pendingVoid.remove(uuid);
+            if (soulOrbs != null) soulOrbs.stopPlayer(uuid);
 
             Vars.deleteTemp("-AstraGlowViewerTeamSent::" + uuid);
             Vars.deleteTemp("-AstraGlowMembership::" + uuid + "::*");
@@ -2586,12 +2496,6 @@ public final class AstraFeature implements Feature {
         if (!entity.isDead()) {
             entity.remove();
         }
-    }
-
-    private static void healPlayer(Player player, double amount) {
-        AttributeInstance maxAttr = player.getAttribute(Attribute.MAX_HEALTH);
-        double max = maxAttr != null ? maxAttr.getValue() : 20.0;
-        player.setHealth(Math.min(max, player.getHealth() + amount));
     }
 
     private static EntityType parseEntityType(String raw) {
