@@ -326,13 +326,8 @@ final class AwakenedGoldSnap implements Listener {
         Mark activeMark = new Mark(target.getUniqueId(), now + MARK_DURATION_MS);
         marks.put(id, activeMark);
         notifySafely(() -> Text.send(caster, "&6🔮 Mark of the Beast: &f" + target.getName()));
-        try {
-            Location at = target.getLocation();
-            at.getWorld().playSound(at, "entity.wither.ambient", .8f, 1.6f);
-            at.getWorld().playSound(at, "block.respawn_anchor.charge", 1.2f, .6f);
-        } catch (RuntimeException ex) {
-            plugin.getLogger().warning("Mark of the Beast sound failed: " + ex.getMessage());
-        }
+        try { AwakenedGoldSounds.play(plugin, target.getLocation(), AwakenedGoldSounds.BEAST_OPEN); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Mark of the Beast sound setup failed: " + ex); }
         // The visual budget must not prevent the six-second mark from working.
         if (!AwakenedGoldRules.markVisualAllowed(markVisuals.size())) {
             notifySafely(() -> Text.send(caster, "&eYour mark is active, but its visual was skipped because too many effects are running."));
@@ -423,15 +418,7 @@ final class AwakenedGoldSnap implements Listener {
         UUID originalWorld = caster.getWorld().getUID();
         notifySafely(() -> Text.send(caster, "&6🔮 You have activated Prophet's Ladder"));
         Location at = target.getLocation();
-        try {
-            at.getWorld().playSound(at, "block.bell.resonate", 1.5f, 1f);
-            at.getWorld().playSound(at, "block.beacon.power_select", 1.5f, 1f);
-            at.getWorld().playSound(at, "block.beacon.activate", 1.5f, .8f);
-            at.getWorld().playSound(at, "entity.lightning_bolt.thunder", 1f, 1.4f);
-            at.getWorld().playSound(at, "entity.generic.explode", 1f, 1.2f);
-        } catch (RuntimeException ex) {
-            plugin.getLogger().warning("Prophet's Ladder opening sound failed: " + ex.getMessage());
-        }
+        AwakenedGoldSounds.play(plugin, at, AwakenedGoldSounds.LADDER_OPEN);
         try {
             Particle.DustOptions gold = new Particle.DustOptions(Color.fromRGB(250, 200, 40), 1.3f);
             for (int spoke = 1; spoke <= 24; spoke++) for (int ring = 1; ring <= 5; ring++) {
@@ -498,12 +485,7 @@ final class AwakenedGoldSnap implements Listener {
                 }
                 if (AwakenedGoldRules.ladderPulse(tick)) {
                     ladderDamagePulse(target);
-                    try {
-                        center.getWorld().playSound(center, "entity.item.break", 1f, .9f);
-                        center.getWorld().playSound(center, "block.bell.use", 1f, .7f);
-                    } catch (RuntimeException ex) {
-                        plugin.getLogger().warning("Prophet's Ladder pulse sound failed: " + ex.getMessage());
-                    }
+                    AwakenedGoldSounds.play(plugin, center, AwakenedGoldSounds.LADDER_PULSE);
                 }
                 if (tick == LadderGeometry.RETRACT_TICK) {
                     try { lastCenter.getWorld().playSound(lastCenter, "block.beacon.deactivate", 1.4f, 1f); }
