@@ -227,12 +227,14 @@ class AwakenedGoldRulesTest {
         assertFalse(AwakenedGoldRules.conductionCommit(true, false, 1, true, true, false));
     }
     @Test void midasRequiresUnchangedSuccessfulDropAndEligibleOwner() {
-        assertTrue(AwakenedGoldRules.midasCommit(true, false, true, true, true));
-        assertFalse(AwakenedGoldRules.midasCommit(false, false, true, true, true));
-        assertFalse(AwakenedGoldRules.midasCommit(true, true, true, true, true));
-        assertFalse(AwakenedGoldRules.midasCommit(true, false, false, true, true));
-        assertFalse(AwakenedGoldRules.midasCommit(true, false, true, false, true));
-        assertFalse(AwakenedGoldRules.midasCommit(true, false, true, true, false));
+        assertTrue(AwakenedGoldRules.midasCommit(true, false, true, true, true, true, true));
+        assertFalse(AwakenedGoldRules.midasCommit(false, false, true, true, true, true, true));
+        assertFalse(AwakenedGoldRules.midasCommit(true, true, true, true, true, true, true));
+        assertFalse(AwakenedGoldRules.midasCommit(true, false, false, true, true, true, true));
+        assertFalse(AwakenedGoldRules.midasCommit(true, false, true, false, true, true, true));
+        assertFalse(AwakenedGoldRules.midasCommit(true, false, true, true, false, true, true));
+        assertFalse(AwakenedGoldRules.midasCommit(true, false, true, true, true, false, true));
+        assertFalse(AwakenedGoldRules.midasCommit(true, false, true, true, true, true, false));
     }
     @Test void midasNeverErasesCustomItemMetadata() {
         assertEquals("GOLDEN_APPLE", AwakenedGoldRules.midas("APPLE", false));

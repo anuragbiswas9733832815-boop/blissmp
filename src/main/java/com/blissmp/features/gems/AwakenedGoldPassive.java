@@ -33,6 +33,7 @@ final class AwakenedGoldPassive implements Listener {
     private BukkitTask task;
     private BukkitTask buffTask;
     private long generation;
+    private final GoldMidasPending pendingMidas = new GoldMidasPending();
 
     AwakenedGoldPassive(BlissMP plugin) { this.plugin = plugin; }
 
@@ -101,21 +102,43 @@ final class AwakenedGoldPassive implements Listener {
 
     @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
     public void onMidasDrop(PlayerDropItemEvent event) {
-        Player player = event.getPlayer();
-        if (!carries(player)) return;
-        var drop = event.getItemDrop();
-        ItemStack snapshot = drop.getItemStack().clone();
-        String replacement = AwakenedGoldRules.midas(snapshot.getType().name(), snapshot.hasItemMeta());
-        if (replacement == null) return;
-        long expectedGeneration = generation;
-        // Do not alter the drop while later listeners may still cancel or modify it.
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            boolean valid = drop.isValid() && !drop.isDead();
-            boolean exact = valid && snapshot.equals(drop.getItemStack());
-            if (!AwakenedGoldRules.midasCommit(expectedGeneration == generation, event.isCancelled(),
-                    player.isOnline() && !player.isDead() && carries(player), valid, exact)) return;
-            drop.setItemStack(new ItemStack(Material.valueOf(replacement), snapshot.getAmount()));
-        });
+        try {
+            Player player = event.getPlayer();
+            if (!carries(player)) return;
+            var drop = event.getItemDrop();
+            ItemStack snapshot = drop.getItemStack().clone();
+            String replacement = AwakenedGoldRules.midas(snapshot.getType().name(), snapshot.hasItemMeta());
+            if (replacement == null) return;
+            var ownerId = player.getUniqueId();
+            var dropId = drop.getUniqueId();
+            var worldId = player.getWorld().getUID();
+            long expectedGeneration = generation;
+            Object claim = pendingMidas.begin(dropId);
+            if (claim == null) return;
+            try {
+                // Do not alter the drop while later listeners may still cancel or modify it.
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!pendingMidas.finish(dropId, claim)) return;
+                    try {
+                        boolean valid = drop.isValid() && !drop.isDead();
+                        boolean exact = valid && snapshot.equals(drop.getItemStack());
+                        boolean sameWorld = worldId.equals(player.getWorld().getUID())
+                                && worldId.equals(drop.getWorld().getUID());
+                        if (!AwakenedGoldRules.midasCommit(expectedGeneration == generation, event.isCancelled(),
+                                player.isOnline() && !player.isDead() && carries(player),
+                                Bukkit.getPlayer(ownerId) == player, sameWorld, valid, exact)) return;
+                        drop.setItemStack(new ItemStack(Material.valueOf(replacement), snapshot.getAmount()));
+                    } catch (RuntimeException ex) {
+                        plugin.getLogger().warning("Awakened Gold Midas conversion failed or was uncertain; inspect the drop before retrying: " + ex);
+                    }
+                });
+            } catch (RuntimeException ex) {
+                pendingMidas.finish(dropId, claim);
+                plugin.getLogger().warning("Awakened Gold Midas conversion could not be scheduled: " + ex);
+            }
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Awakened Gold Midas drop check failed: " + ex);
+        }
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -160,6 +183,7 @@ final class AwakenedGoldPassive implements Listener {
 
     void disable() {
         generation++;
+        pendingMidas.clear();
         if (task != null) task.cancel();
         if (buffTask != null) buffTask.cancel();
         HandlerList.unregisterAll(this);

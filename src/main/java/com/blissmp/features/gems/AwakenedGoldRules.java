@@ -193,8 +193,8 @@ final class AwakenedGoldRules {
     }
 
     static boolean midasCommit(boolean sameGeneration, boolean cancelled, boolean ownerEligible,
-                               boolean dropValid, boolean exactSnapshot) {
-        return sameGeneration && !cancelled && ownerEligible && dropValid && exactSnapshot;
+                               boolean sameSession, boolean sameWorld, boolean dropValid, boolean exactSnapshot) {
+        return sameGeneration && !cancelled && ownerEligible && sameSession && sameWorld && dropValid && exactSnapshot;
     }
 
     static String midas(String material, boolean hasMetadata) {

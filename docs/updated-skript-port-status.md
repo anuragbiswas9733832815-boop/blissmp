@@ -1062,10 +1062,15 @@ without resolving server-specific settings and prior branding changes.
   Marker/entity saves are not crash-atomic, other plugins can modify gravity or
   markers, and the slowed velocity is not restored; live testing is still needed.
   Midas upgrades dropped apples and carrots one
-  tick after an uncancelled drop, only if the owner still carries Awakened Gold
-  and the valid item entity still exactly matches the dropped stack. A pickup,
-  merge, modification, logout or feature disable can therefore skip conversion.
-  Custom-metadata items are deliberately skipped to avoid destroying plugin data.
+  tick after an uncancelled drop, only if the same live player session still
+  carries Awakened Gold and both owner and valid item entity remain in the
+  original world, with the dropped stack unchanged. One-tick claims are capped
+  at 512 item entities and cleared on disable; a duplicate claim, full cap,
+  pickup, merge, modification, world change, logout or feature disable can skip
+  conversion. Custom-metadata items are deliberately skipped to avoid destroying
+  plugin data. Scheduling failures skip conversion; an exception during the
+  item write is logged as uncertain and is not retried. Equality cannot detect
+  a stack changed and later restored, and writes are not crash-atomic.
   Cancellation and item-entity behavior need live protection-plugin testing. The
   existing gem death system recognizes it. Death recovery distinguishes ordinary
   and Awakened Gold and accounts for stack quantities when reconciling drops and
