@@ -973,7 +973,7 @@ public final class PuffFeature implements Feature {
                         + "<##EFEFEF>" + bb);
                 return;
             }
-            gemBash.start(event, attacker, victim, energyOf(held));
+            gemBash.start(event, attacker, victim, held, energyOf(held));
         }
 
         private void applyBash(Player attacker, Player victim, int energy) {

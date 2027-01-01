@@ -23,4 +23,12 @@ class PuffGemBashRulesTest {
         assertFalse(PuffGemBashRules.withinRadius(4, 4, 0, 5));
         assertFalse(PuffGemBashRules.withinRadius(0, 0, 0, 0));
     }
+    @Test void deferredStartRequiresAllowedHitSameItemAndValidParticipants() {
+        assertTrue(PuffGemBashRules.canStart(false, true, false, true, true));
+        assertFalse(PuffGemBashRules.canStart(true, true, false, true, true));
+        assertFalse(PuffGemBashRules.canStart(false, false, false, true, true));
+        assertFalse(PuffGemBashRules.canStart(false, true, true, true, true));
+        assertFalse(PuffGemBashRules.canStart(false, true, false, false, true));
+        assertFalse(PuffGemBashRules.canStart(false, true, false, true, false));
+    }
 }

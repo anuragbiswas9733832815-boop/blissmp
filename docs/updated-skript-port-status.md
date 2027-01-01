@@ -210,8 +210,13 @@ features remain active unless explicitly changed below.
   requires a direct melee hit, rejects self-hits, supports living non-player
   targets and omits the removed source line effect. It waits one tick to honor
   late combat cancellation, then applies the lift and delayed downward velocity
-  only while participants remain valid in the same world. Dash damage cannot
-  trigger gem Bash; interactions with other damage listeners still need testing.
+  only while participants remain valid in the same world. The deferred hit now
+  requires the same held-slot and exact gem snapshot. It reserves the downstroke
+  task before attempting the lift; if scheduling fails, the lift is skipped and
+  the already-committed cooldown remains. A failed lift cancels the downstroke,
+  while an uncertain velocity change is not rolled back. Message failures do not
+  stop either movement phase. Dash damage cannot trigger gem Bash; velocity,
+  scheduler and other damage-listener interactions still need live testing.
   Vow Bash retains its prior path. Gem Group Bash reports its actual radius,
   uses a spherical target boundary, enforces the updated held-item type check,
   and skips missing or zero energy. It cancels its brief animation on caster

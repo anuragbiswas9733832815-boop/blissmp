@@ -2,6 +2,10 @@ package com.blissmp.features.gems;
 
 final class PuffGemBashRules {
     private PuffGemBashRules() { }
+    static boolean canStart(boolean cancelled, boolean participantsValid, boolean disabled,
+                            boolean sameItem, boolean cooldownReady) {
+        return !cancelled && participantsValid && !disabled && sameItem && cooldownReady;
+    }
     static double groupRadius(int energy) {
         if (energy > 4) return 4.0;
         return switch (energy) {
