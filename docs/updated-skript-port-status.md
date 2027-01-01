@@ -44,8 +44,12 @@ features remain active unless explicitly changed below.
   that camp's timer and can leave its physical block behind; a later cast does
   not load the old chunk to remove it. An identical replacement soul campfire
   remains indistinguishable from the original. Placement still writes blocks
-  directly and is not protection-aware; potion, block and scheduling failures
-  remain separate risks. Fire-gem pickup smelting now
+  directly and is not protection-aware; block and scheduling failures remain
+  separate risks. Campfire label, target validation, regeneration and saturation
+  failures are isolated per pulse, with repeated failures logged once per stage
+  per camp; eligible living targets are checked within the four-block radius.
+  Effects may still be rejected by other plugins, and live multiplayer testing
+  is required. Fire-gem pickup smelting now
   waits until the pickup event settles, ignores customized inputs, and converts
   only complete plain stacks found in storage slots that were empty before the
   first same-material pickup. The total is capped by uncancelled pickup counts;

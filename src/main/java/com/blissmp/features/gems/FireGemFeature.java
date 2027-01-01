@@ -693,37 +693,43 @@ public class FireGemFeature implements Feature {
         CAMP_LOC.remove(uuid);
     }
 
-    /** cosyTimer — heal eligible players around the campfire every 20 ticks. */
-    static void cosyTimer(Player owner, double radius, FireVisualGuard visuals) {
+    /** cosyTimer — buff eligible living players around the campfire every 20 ticks. */
+    static void cosyTimer(Player owner, double radius, FireVisualGuard visuals, FireCampfirePulse pulse) {
         UUID uuid = owner.getUniqueId();
         ArmorStand stand = CAMP_STAND.get(uuid);
         Location camp = CAMP_LOC.get(uuid);
-        if (stand == null || !stand.isValid() || camp == null) return;
+        if (stand == null || !stand.isValid() || camp == null || camp.getWorld() == null) return;
         String key = "CampfireActive::" + uuid;
         if (Bliss.canUsePower(key)) {
             removeCampfireStand(owner);
             return;
         }
-        String message = BlissGemOps.getCampfireCooldown(key);
-        stand.customName(Text.mm("&a" + message));
-        stand.setCustomNameVisible(true);
-        for (Player nearby : camp.getWorld().getNearbyPlayers(camp, radius)) {
-            boolean eligible = nearby.getUniqueId().equals(uuid)
-                    || Bliss.isTrusted(owner, nearby);
-            if (!eligible) continue;
-            if (!nearby.isValid()) continue;
-            visuals.run(() -> {
-                Location above = nearby.getLocation().add(0, 1, 0);
-                above.getWorld().spawnParticle(Particle.DUST, above, 2,
-                        0.3, 0.4, 0.3, 0, new Particle.DustOptions(FIRE_ORANGE, 1f), true);
-                above.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, above, 2,
-                        0.3, 0.4, 0.3, 0, null, true);
-            });
-            nearby.addPotionEffect(new org.bukkit.potion.PotionEffect(
-                    org.bukkit.potion.PotionEffectType.REGENERATION, 60, 2));
-            nearby.addPotionEffect(new org.bukkit.potion.PotionEffect(
-                    org.bukkit.potion.PotionEffectType.SATURATION, 60, 2));
-        }
+        pulse.attempt("countdown label", () -> {
+            String message = BlissGemOps.getCampfireCooldown(key);
+            stand.customName(Text.mm("&a" + message));
+            stand.setCustomNameVisible(true);
+        });
+        pulse.attempt("player scan", () -> {
+            for (Player nearby : camp.getWorld().getNearbyPlayers(camp, radius)) {
+                pulse.attempt("target validation", () -> {
+                    boolean eligible = nearby.getUniqueId().equals(uuid) || Bliss.isTrusted(owner, nearby);
+                    if (!eligible || !nearby.isOnline() || !nearby.isValid() || nearby.isDead()
+                            || !nearby.getWorld().equals(camp.getWorld())
+                            || !FireCrispPulseRules.within(nearby.getLocation().distanceSquared(camp), radius)) return;
+                    visuals.run(() -> {
+                        Location above = nearby.getLocation().add(0, 1, 0);
+                        above.getWorld().spawnParticle(Particle.DUST, above, 2,
+                                0.3, 0.4, 0.3, 0, new Particle.DustOptions(FIRE_ORANGE, 1f), true);
+                        above.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, above, 2,
+                                0.3, 0.4, 0.3, 0, null, true);
+                    });
+                    pulse.attempt("regeneration", () -> nearby.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                            org.bukkit.potion.PotionEffectType.REGENERATION, 60, 2)));
+                    pulse.attempt("saturation", () -> nearby.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                            org.bukkit.potion.PotionEffectType.SATURATION, 60, 2)));
+                });
+            }
+        });
     }
 
     static void campfireOrbit(Location l, double age) {
@@ -1440,6 +1446,8 @@ public class FireGemFeature implements Feature {
             if (expectedStand == null || expectedLocation == null) return;
             double campRadius = 4;
             int growTicks = 40;
+            FireCampfirePulse pulse = new FireCampfirePulse((stage, ex) -> plugin.getLogger().warning(
+                    "Cozy Campfire " + stage + " failed for " + uuid + ": " + ex.getMessage()));
             FireVisualGuard visuals = new FireVisualGuard(ex -> plugin.getLogger().warning(
                     "Cozy Campfire particles stopped for " + uuid + ": " + ex.getMessage()));
             int taskId = new org.bukkit.scheduler.BukkitRunnable() {
@@ -1480,7 +1488,7 @@ public class FireGemFeature implements Feature {
                             pulseRadius = campRadius * ((t + 1) / 40.0);
                         } else {
                             pulseRadius = campRadius * (((t - growTicks) % 40 + 1) / 40.0);
-                            if (t % 20 == 0) cosyTimer(player, campRadius, visuals);
+                            if (t % 20 == 0) cosyTimer(player, campRadius, visuals, pulse);
                         }
                         visuals.run(() -> campfireCircleExpansion(pl, pulseRadius));
                         t++;
