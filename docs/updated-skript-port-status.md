@@ -10,7 +10,12 @@ features remain active unless explicitly changed below.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world
-  after their one-tick delay; stale hits are discarded. This does not make the
+  after their one-tick delay; stale hits are discarded. Dagger hits retain a
+  longer or ambiguous existing shared disable value instead of replacing it
+  with ten seconds. Temporary variable names are case-insensitive, so the
+  source's lowercase disable key addresses the same shared timer in Java.
+  The direct disable still has no per-effect ownership, and the periodic
+  countdown only scans online players. This does not make the
   existing collision and damage path protection-aware: the handler cancels its
   own projectile hit event and the damage helper has a fallback damage call.
   Live Paper and protection-plugin testing remain necessary.

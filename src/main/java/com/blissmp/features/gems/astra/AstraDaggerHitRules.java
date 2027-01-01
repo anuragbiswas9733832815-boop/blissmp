@@ -4,6 +4,13 @@ package com.blissmp.features.gems.astra;
 final class AstraDaggerHitRules {
     private AstraDaggerHitRules() { }
 
+    static boolean mayApplyDisable(Object existing) {
+        if (existing == null) return true;
+        if (!(existing instanceof Number number)) return false;
+        double seconds = number.doubleValue();
+        return Double.isFinite(seconds) && seconds <= 10;
+    }
+
     static boolean eligible(boolean projectileValid, boolean projectileTagged,
                             boolean shooterOnline, boolean shooterAlive, boolean targetValid,
                             boolean targetAlive, boolean sameCollisionWorld) {

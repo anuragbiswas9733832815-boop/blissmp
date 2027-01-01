@@ -38,8 +38,7 @@ import java.util.UUID;
  * {@code {-daggercooldown}}).
  *
  * <p>Launches a gravity-free snowball rendered as a glinting nautilus shell
- * (CMD 230) through a one-tick NMS {@code setItem} bridge (falls back to the
- * plain snowball with a one-time warning if the NMS lookup fails), tracks it
+ * (CMD 230) via the Paper projectile item API, tracks it
  * in {@code {-AstraDaggerProjectiles::*}}, damages the first living hit
  * target through {@link Bliss#tDamage} and applies the dagger disable flags.
  * {@code /daggercooldown} itself belongs to {@code astra.sk} and is
@@ -259,11 +258,14 @@ public final class AstraDaggerSystem implements Feature {
             if (target instanceof Player player) {
                 Vars.setTemp("-beingDaggered::" + player.getUniqueId(), true);
                 Vars.setTemp("-Daggering::" + player.getUniqueId(), player);
-                // faithful lowercase key: written, never read (as in Skript)
-                Vars.setTemp("-disabled::" + player.getUniqueId(), 10);
+            }
+            // Vars normalizes case, so this is the same shared timer as -Disabled.
+            String disabled = "-Disabled::" + target.getUniqueId();
+            if (AstraDaggerHitRules.mayApplyDisable(Vars.getTemp(disabled))) {
+                Vars.setTemp(disabled, 10);
+            }
+            if (target instanceof Player) {
                 AdvancementsFeature.addProgress(shooter, "bliss/dagger", 1);
-            } else {
-                Vars.setTemp("-disabled::" + target.getUniqueId(), 10);
             }
             return true;
         }
