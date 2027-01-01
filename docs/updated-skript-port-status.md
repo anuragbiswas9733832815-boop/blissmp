@@ -954,8 +954,14 @@ without resolving server-specific settings and prior branding changes.
   in the source; Black Flash still requires a living victim. Ordinary and
   Awakened Gold melee ignition now waits one tick and skips damage cancelled by
   later listeners or a dead, invalid or world-changed target; it can therefore
-  ignite fewer targets than the source. Arrow ignition is unchanged. Actual
-  damage, fire and protection-plugin interactions still need live testing.
+  ignite fewer targets than the source. Ordinary and Awakened Gold Fire arrow
+  procs now wait one tick for bow-event cancellation and require the same valid,
+  live arrow in the original world, not embedded in a block, and an active
+  listener. A replaced, removed or already embedded arrow is skipped; an arrow
+  that hits within the delay may not ignite its first target. The proc retains
+  longer existing arrow fire instead of shortening it. This does not make later
+  projectile impacts protection-aware; actual damage, fire and protection-plugin
+  interactions still need live testing.
   Awakened Life and
   Flux numeric settings retain source defaults (0.5 undead bonus, 0.5 Flux step,
   4 Flux maximum) when unset. Invalid, negative, non-finite or overflowing

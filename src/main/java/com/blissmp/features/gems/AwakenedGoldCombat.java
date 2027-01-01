@@ -37,15 +37,18 @@ final class AwakenedGoldCombat implements Listener {
     private final BlissMP plugin;
     private final AwakenedBlackFlash blackFlash;
     private final GoldPhase goldPhase;
+    private boolean active;
 
     AwakenedGoldCombat(BlissMP plugin, GoldPhase goldPhase) {
         this.plugin = plugin; this.goldPhase = goldPhase; this.blackFlash = new AwakenedBlackFlash(plugin);
     }
     void enable() {
+        active = true;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         blackFlash.enable();
     }
     void disable() {
+        active = false;
         HandlerList.unregisterAll(this);
         blackFlash.disable();
         flows.clear();
@@ -143,9 +146,9 @@ final class AwakenedGoldCombat implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void arrow(EntityShootBowEvent event) {
-        if (event.getEntity() instanceof Player player && event.getProjectile() instanceof AbstractArrow
+        if (event.getEntity() instanceof Player player && event.getProjectile() instanceof AbstractArrow arrow
                 && has(player, "fire") && ThreadLocalRandom.current().nextInt(100) < 15) {
-            event.getProjectile().setFireTicks(80);
+            GoldFireArrow.schedule(plugin, () -> active, event, arrow);
         }
     }
 

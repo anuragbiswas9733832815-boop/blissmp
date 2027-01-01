@@ -2097,7 +2097,7 @@ public final class GoldGemFeature implements Feature {
             if (!(event.getEntity() instanceof Player shooter)) return;
             if (GoldFragmentCombatRules.arrowProc(event.getProjectile() instanceof Arrow, Bliss.isDisabled(shooter),
                     Bliss.goldGemHasGem(shooter, "fire"), ThreadLocalRandom.current().nextInt(100), 15)) {
-                event.getProjectile().setFireTicks(80);
+                GoldFireArrow.schedule(plugin, () -> listener == this, event, (Arrow) event.getProjectile());
             }
         }
 
