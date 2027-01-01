@@ -78,6 +78,7 @@ public class LifeGemFeature implements Feature {
     static final Color LIFE_DEEP = Color.fromRGB(255, 20, 147);
     private static long nextHeartLockVisualWarning;
     private static long nextPrecinctVisualWarning;
+    private static long nextLifeCircleVisualWarning;
     private Listener listener;
     private LifePrecinctVisual precinctVisuals;
     private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
@@ -462,10 +463,19 @@ public class LifeGemFeature implements Feature {
         return lvl != null ? lvl : "default";
     }
 
+    private static void warnLifeCircleVisual(RuntimeException ex) {
+        long now = System.currentTimeMillis();
+        if (now < nextLifeCircleVisualWarning) return;
+        nextLifeCircleVisualWarning = now + 10_000;
+        if (plugin != null) plugin.getLogger().warning("Life Circle visual failed: " + ex);
+    }
+
     /** LifeCircle / LifeCircle1 (identical in Skript). */
     static void lifeCircle(double s, org.bukkit.Location pl) {
+        if (!Double.isFinite(s) || s <= 0 || s > 16 || pl == null || pl.getWorld() == null) return;
         double circumference = 2 * Math.PI * s;
-        for (Player viewer : Bukkit.getOnlinePlayers()) {
+        LifeHeartLockVisual.forViewers(Bukkit.getOnlinePlayers(), viewer -> {
+            if (!viewer.getWorld().equals(pl.getWorld())) return;
             String lvl = particleLevel(viewer);
             double spacing = switch (lvl) {
                 case "less" -> 0.15;
@@ -473,13 +483,14 @@ public class LifeGemFeature implements Feature {
                 default -> 0.1;
             };
             int num = (int) Math.floor(circumference / spacing);
+            Particle.DustOptions dust = new Particle.DustOptions(LIFE_DEEP, 1f);
             for (int i = 1; i <= num; i++) {
                 double angle = i * 360.0 / num;
-                Vector v = spherical(s, angle);
-                viewer.spawnParticle(Particle.DUST, pl.clone().add(v), 1,
-                        0, 0, 0, 0, new Particle.DustOptions(LIFE_DEEP, 1f));
+                org.bukkit.Location at = pl.clone().add(spherical(s, angle));
+                if (!at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) continue;
+                viewer.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, dust);
             }
-        }
+        }, LifeGemFeature::warnLifeCircleVisual);
     }
 
     static void lifeCircleReal(double s, Entity p) {
@@ -938,7 +949,7 @@ public class LifeGemFeature implements Feature {
 
         static final Map<UUID, Long> LIFE_DBC = new ConcurrentHashMap<>();
 
-        /** 12-iteration Life Circle pulse: armor repair + circles, ~51t each. */
+        /** Twelve 50-tick Life Circle pulses, with the source's two opening rings. */
         void startLifeCircleLoop(Player p, double num) {
             UUID uuid = p.getUniqueId();
             new org.bukkit.scheduler.BukkitRunnable() {
@@ -950,22 +961,23 @@ public class LifeGemFeature implements Feature {
                         cancel();
                         return;
                     }
-                    int outer = tick / 51;
-                    int sub = tick % 51;
                     Vars.setTemp("-LifeCircleActiveCenter::" + uuid, p.getLocation());
                     Vars.setTemp("-LifeCircleRegenCenter::" + uuid, p.getLocation());
-                    if (outer >= 12) {
+                    if (LifeCircleTimeline.finished(tick)) {
                         cancel();
                         finishLifeCircle(p);
                         return;
                     }
-                    if (sub == 0) {
+                    if (LifeCircleTimeline.repair(tick)) {
                         repairArmor(p);
-                        p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,
-                                p.getLocation().add(0, 1, 0), 1, 0.3, 0.4, 0.3, 0);
-                        lifeCircle(num, p.getLocation());
-                    } else if (sub % 5 == 0 && sub / 5 >= 1 && sub / 5 <= 10) {
-                        lifeCircle(num, p.getLocation());
+                        try {
+                            p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,
+                                    p.getLocation().add(0, 1, 0), 1, 0.3, 0.4, 0.3, 0, null, true);
+                        } catch (RuntimeException ex) { warnLifeCircleVisual(ex); }
+                    }
+                    for (int i = 0; i < LifeCircleTimeline.rings(tick); i++) {
+                        try { lifeCircle(num, p.getLocation()); }
+                        catch (RuntimeException ex) { warnLifeCircleVisual(ex); }
                     }
                     tick++;
                 }

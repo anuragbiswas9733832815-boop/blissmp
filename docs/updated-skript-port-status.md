@@ -19,9 +19,16 @@ features remain active unless explicitly changed below.
   casts cap at 32 and stop on caster/target logout, death or world change, plugin
   disable or unexpected task failure. The first frame starts one tick after the
   ability rather than immediately, and visual-cap/scheduling failures do not undo
-  the health effect. Other Heart Lock and health-recalculation failures are not
-  isolated by this change. Live particle, combat and health-plugin testing is
-  still required.
+  the health effect. Life Circle now follows the source's twelve 50-tick cycles:
+  two rings at each cycle's start and nine subsequent rings five ticks apart,
+  with one armor repair per cycle. Its first cycle still starts a tick later
+  than the source. Its happy-villager particle requests forced visibility, and
+  a particle failure no longer stops its timer. Shared Life Circle/Heart
+  Drainer ring rendering rejects invalid or greater-than-16-block radii, skips
+  unloaded sample chunks and isolates viewer errors; other timer or armor
+  failures may still interrupt the ability. Other Heart Lock and
+  health-recalculation failures are not isolated by this change. Live particle,
+  combat and health-plugin testing is still required.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world
