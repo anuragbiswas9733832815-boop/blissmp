@@ -7,7 +7,13 @@ features remain active unless explicitly changed below.
 ## Ported in this stage
 
 - `Gems/life.sk`: dragon egg increases Life's normal base to 20 hearts.
-- `Gems/astra.sk`: dagger throw sound pitch is 2.
+- `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
+  projectile hits revalidate the projectile tag and validity, the shooter's
+  online/alive state, the target's validity/alive state and the collision world
+  after their one-tick delay; stale hits are discarded. This does not make the
+  existing collision and damage path protection-aware: the handler cancels its
+  own projectile hit event and the damage helper has a fallback damage call.
+  Live Paper and protection-plugin testing remain necessary.
 - `Gems/NemAstra.sk`: the command-based Phantom Daggers path now blocks
   spectators, uses the updated shot order, ten-tick shot interval and sound pitch,
   tags glinting nonpersistent displays, and registers with the shared Astra orbit

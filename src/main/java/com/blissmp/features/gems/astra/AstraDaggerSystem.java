@@ -329,8 +329,18 @@ public final class AstraDaggerSystem implements Feature {
             event.setCancelled(true);
             Vars.setTemp("-AstraDaggerProcessing::" + uuid, true);
             final Player shooterFinal = shooter;
+            org.bukkit.World collisionWorld = raw.getWorld();
             Bukkit.getScheduler().runTaskLater(BlissMP.getInstance(), () -> {
                 Vars.deleteTemp("-AstraDaggerProcessing::" + uuid);
+                boolean sameWorld = raw.getWorld().equals(collisionWorld)
+                        && shooterFinal.getWorld().equals(collisionWorld)
+                        && target.getWorld().equals(collisionWorld);
+                if (!AstraDaggerHitRules.eligible(raw.isValid() && !raw.isDead(),
+                        raw.getScoreboardTags().contains(TAG), shooterFinal.isOnline(),
+                        !shooterFinal.isDead(), target.isValid(), !target.isDead(), sameWorld)) {
+                    clearProjectile(raw);
+                    return;
+                }
                 daggerHit(shooterFinal, raw, target);
             }, 1L);
         }
