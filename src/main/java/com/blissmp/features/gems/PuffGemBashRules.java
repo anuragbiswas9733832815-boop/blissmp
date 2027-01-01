@@ -15,6 +15,10 @@ final class PuffGemBashRules {
             default -> 0.0;
         };
     }
+    static boolean groupTarget(boolean sameEntity, boolean valid, boolean dead, boolean sameWorld,
+                               double x, double y, double z, double radius) {
+        return !sameEntity && valid && !dead && sameWorld && withinRadius(x, y, z, radius);
+    }
     static boolean withinRadius(double x, double y, double z, double radius) {
         return radius > 0 && x * x + y * y + z * z <= radius * radius;
     }

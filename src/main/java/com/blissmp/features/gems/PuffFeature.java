@@ -1066,7 +1066,13 @@ public final class PuffFeature implements Feature {
             if (radius == 0 || cooldown == 0) return;
             event.setCancelled(true);
             Bliss.blissSetCooldown("BreezyBash::" + player.getUniqueId(), cooldown, player);
-            startGroupBash(player, radius, true);
+            try { startGroupBash(player, radius, true); }
+            catch (RuntimeException ex) {
+                BlissMP.getInstance().getLogger().warning("Puff Group Bash could not start for "
+                        + player.getUniqueId() + ": " + ex);
+                try { send(player, "&cGroup Bash could not start; cooldown retained."); }
+                catch (RuntimeException ignored) { }
+            }
         }
 
         private void startGroupBash(Player player, double num) {
@@ -1074,75 +1080,122 @@ public final class PuffFeature implements Feature {
         }
 
         private void startGroupBash(Player player, double num, boolean gem) {
-            send(player, "<#EFEFEF>🔮 <##B8FFFB>You have activated group "
+            Runnable notice = () -> send(player, "<#EFEFEF>🔮 <##B8FFFB>You have activated group "
                     + "&f☁<##EFEFEF>Breazy Bash <##B8FFFB>skill "
                     + "&7(radius " + num + ")");
+            if (gem) {
+                try { notice.run(); }
+                catch (RuntimeException ex) { BlissMP.getInstance().getLogger().warning("Puff Group Bash notice failed: " + ex); }
+            } else notice.run();
             Location loc = player.getLocation();
             double[] s = {0.5};
             PuffVisualGuard visuals = gem ? new PuffVisualGuard(ex ->
                     BlissMP.getInstance().getLogger().warning("Puff group Bash visuals stopped for "
                             + player.getUniqueId() + ": " + ex.getMessage())) : null;
             Set<UUID> failedViewers = gem ? new HashSet<>() : null;
+            PuffDashCycle groupCycle = gem ? new PuffDashCycle((stage, ex) -> BlissMP.getInstance().getLogger().warning(
+                    "Puff Group Bash " + stage + " failed for " + player.getUniqueId() + ": " + ex)) : null;
             int rounds = (int) (num + num);
             final int[] round = {0};
             final BukkitTask[] task = new BukkitTask[1];
             task[0] = Bukkit.getScheduler().runTaskTimer(
                     BlissMP.getInstance(), () -> {
-                        if (gem && (!player.isOnline() || player.isDead()
-                                || !player.getWorld().equals(loc.getWorld()))) {
-                            task[0].cancel();
-                            gemGroupBashTasks.remove(task[0]);
-                            return;
-                        }
-                        if (round[0] >= rounds) {
-                            task[0].cancel();
-                            if (gem) gemGroupBashTasks.remove(task[0]);
-                            if (gem) visuals.run(() -> puffCircleLast(s[0], loc, visuals, failedViewers));
-                            else puffCircleLast(s[0], loc, null, null);
-                            for (Entity loop : player.getNearbyEntities(
-                                    num, num, num)) {
-                                if (loop.equals(player)) {
-                                    continue;
-                                }
-                                if (gem) {
-                                    Vector delta = loop.getLocation().toVector().subtract(player.getLocation().toVector());
-                                    if (!PuffGemBashRules.withinRadius(delta.getX(), delta.getY(), delta.getZ(), num)) continue;
-                                }
-                                if (!isTrusted(player, loop)) {
-                                    if (loop instanceof Player other) {
-                                        send(other, "<#EFEFEF>🔮 "
-                                                + "<##B8FFFB>You have been "
-                                                + "affected with "
-                                                + "&f☁<##EFEFEF>Breazy "
-                                                + "Bash <##B8FFFB>by "
-                                                + "<##EFEFEF>"
-                                                + player.getName());
-                                    }
-                                    loop.setVelocity(loop.getVelocity()
-                                            .add(new Vector(0, 1, 0)));
-                                    Vector direction = loop.getLocation()
-                                            .toVector()
-                                            .subtract(player.getLocation()
-                                                    .toVector());
-                                    if (direction.lengthSquared() > 1.0e-6) {
-                                        loop.setVelocity(loop.getVelocity()
-                                                .add(direction.normalize()
-                                                        .multiply(3)));
-                                    }
-                                } else {
-                                    send(player, "<##FFD773>🔮 &fYou "
-                                            + "cannout cast negative "
-                                            + "skills on allies!");
-                                }
+                        try {
+                            if (gem && (!player.isOnline() || player.isDead()
+                                    || !player.getWorld().equals(loc.getWorld()))) {
+                                task[0].cancel();
+                                gemGroupBashTasks.remove(task[0]);
+                                return;
                             }
-                            return;
+                            if (round[0] >= rounds) {
+                                task[0].cancel();
+                                if (gem) gemGroupBashTasks.remove(task[0]);
+                                if (gem) {
+                                    visuals.run(() -> puffCircleLast(s[0], loc, visuals, failedViewers));
+                                    applyGemGroupTargets(player, loc, num, groupCycle);
+                                    return;
+                                }
+                                puffCircleLast(s[0], loc, null, null);
+                                for (Entity loop : player.getNearbyEntities(
+                                        num, num, num)) {
+                                    if (loop.equals(player)) {
+                                        continue;
+                                    }
+                                    if (!isTrusted(player, loop)) {
+                                        if (loop instanceof Player other) {
+                                            send(other, "<#EFEFEF>🔮 "
+                                                    + "<##B8FFFB>You have been "
+                                                    + "affected with "
+                                                    + "&f☁<##EFEFEF>Breazy "
+                                                    + "Bash <##B8FFFB>by "
+                                                    + "<##EFEFEF>"
+                                                    + player.getName());
+                                        }
+                                        loop.setVelocity(loop.getVelocity()
+                                                .add(new Vector(0, 1, 0)));
+                                        Vector direction = loop.getLocation()
+                                                .toVector()
+                                                .subtract(player.getLocation()
+                                                        .toVector());
+                                        if (direction.lengthSquared() > 1.0e-6) {
+                                            loop.setVelocity(loop.getVelocity()
+                                                    .add(direction.normalize()
+                                                            .multiply(3)));
+                                        }
+                                    } else {
+                                        send(player, "<##FFD773>🔮 &fYou "
+                                                + "cannout cast negative "
+                                                + "skills on allies!");
+                                    }
+                                }
+                                return;
+                            }
+                            round[0]++;
+                            if (gem) visuals.run(() -> puffGemCircle(s[0], loc, failedViewers));
+                            else puffCircle(s[0], loc);
+                            s[0] += 0.5;
+                        } catch (RuntimeException ex) {
+                            if (!gem) throw ex;
+                            if (task[0] != null) {
+                                task[0].cancel();
+                                gemGroupBashTasks.remove(task[0]);
+                            }
+                            BlissMP.getInstance().getLogger().warning("Puff Group Bash timer stopped for "
+                                    + player.getUniqueId() + ": " + ex);
                         }
-                        round[0]++;
-                        if (gem) visuals.run(() -> puffGemCircle(s[0], loc, failedViewers));
-                        else puffCircle(s[0], loc);
-                        s[0] += 0.5;
                     }, 0L, 1L);
             if (gem) gemGroupBashTasks.add(task[0]);
+        }
+
+        private void applyGemGroupTargets(Player player, Location origin, double radius, PuffDashCycle cycle) {
+            cycle.attempt("target scan", () -> {
+                for (Entity target : player.getNearbyEntities(radius, radius, radius)) {
+                    if (!player.isOnline() || player.isDead() || !player.isValid()
+                            || Bukkit.getPlayer(player.getUniqueId()) != player
+                            || !player.getWorld().equals(origin.getWorld())) break;
+                    cycle.attempt("target", () -> {
+                        boolean same = target.equals(player), valid = target.isValid(), dead = target.isDead();
+                        boolean sameWorld = target.getWorld().equals(origin.getWorld());
+                        if (same || !valid || dead || !sameWorld) return;
+                        Location current = player.getLocation();
+                        Vector delta = target.getLocation().toVector().subtract(current.toVector());
+                        if (!PuffGemBashRules.groupTarget(same, valid, dead, sameWorld,
+                                delta.getX(), delta.getY(), delta.getZ(), radius)) return;
+                        if (isTrusted(player, target)) {
+                            cycle.attempt("ally notice", () -> send(player, "<##FFD773>🔮 &fYou cannot cast negative skills on allies!"));
+                            return;
+                        }
+                        if (target instanceof Player other) cycle.attempt("target notice", () -> send(other,
+                                "<#EFEFEF>🔮 <##B8FFFB>You have been affected with &f☁<##EFEFEF>Breazy Bash <##B8FFFB>by <##EFEFEF>" + player.getName()));
+                        target.setVelocity(target.getVelocity().add(new Vector(0, 1, 0)));
+                        if (!target.isValid() || target.isDead() || !target.getWorld().equals(origin.getWorld())
+                                || !player.isOnline() || player.isDead() || !player.getWorld().equals(origin.getWorld())) return;
+                        Vector direction = target.getLocation().toVector().subtract(player.getLocation().toVector());
+                        if (direction.lengthSquared() > 1.0e-6)
+                            target.setVelocity(target.getVelocity().add(direction.normalize().multiply(3)));
+                    });
+                }
+            });
         }
 
         /** Double jump (flight toggle). */

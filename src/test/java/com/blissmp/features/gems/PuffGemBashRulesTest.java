@@ -31,4 +31,12 @@ class PuffGemBashRulesTest {
         assertFalse(PuffGemBashRules.canStart(false, true, false, false, true));
         assertFalse(PuffGemBashRules.canStart(false, true, false, true, false));
     }
+    @Test void groupTargetsMustBeLiveDistinctAndInsideSphere() {
+        assertTrue(PuffGemBashRules.groupTarget(false, true, false, true, 3, 0, 0, 3));
+        assertFalse(PuffGemBashRules.groupTarget(true, true, false, true, 0, 0, 0, 3));
+        assertFalse(PuffGemBashRules.groupTarget(false, false, false, true, 0, 0, 0, 3));
+        assertFalse(PuffGemBashRules.groupTarget(false, true, true, true, 0, 0, 0, 3));
+        assertFalse(PuffGemBashRules.groupTarget(false, true, false, false, 0, 0, 0, 3));
+        assertFalse(PuffGemBashRules.groupTarget(false, true, false, true, 3, 3, 0, 3));
+    }
 }
