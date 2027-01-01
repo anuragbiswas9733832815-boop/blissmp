@@ -126,12 +126,17 @@ features remain active unless explicitly changed below.
   write is not retried. Speculative craft-result and container cursor/slot
   tagging is disabled rather than modifying items before their transfer is
   confirmed; player-death drop tagging remains. Existing items are not migrated.
-  An open deposit remains tracked through quit until its close event;
-  if no close arrives it can remain stuck in memory. Deposit settlement, item
-  returns and feature-disable handling are still not crash-atomic or fully
-  guarded; failures or an unclosed inventory can lose or duplicate items. Avoid
-  valuable deposits until backed up and live-tested. Live particle, inventory,
-  combat and protection-plugin testing is still required.
+  An open deposit remains tracked through quit until its close event; if no close
+  arrives it can remain stuck in memory. If the target is offline or too close,
+  or any deposited item fails preflight, the whole hopper is retained unchanged
+  for withdrawal via `/bountyrecover` rather than automatically transferring
+  items. Recovery is withdrawal-only and blocks another Bounty deposit until
+  emptied; at most 512 open/pending or retained deposit inventories are admitted.
+  Retained inventories are **memory-only and lost on plugin disable or restart**;
+  withdraw them before restarting. Valid-item settlement and exceptional paths
+  remain non-atomic and can still lose or duplicate items. Avoid valuable deposits
+  until backed up and live-tested. Live particle, inventory, combat and
+  protection-plugin testing is still required.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world

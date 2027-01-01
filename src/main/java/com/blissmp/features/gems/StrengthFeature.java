@@ -138,8 +138,10 @@ public final class StrengthFeature implements Feature {
     }
 
     /** GUI states — tracked explicitly alongside plain title matching. */
+    private static final int MAX_BOUNTY_INVENTORIES = 512;
     private final Map<UUID, Inventory> targetGuis = new ConcurrentHashMap<>();
     private final Map<UUID, Inventory> depositGuis = new ConcurrentHashMap<>();
+    private final Map<UUID, Inventory> bountyRecoveries = new ConcurrentHashMap<>();
 
     @Override
     public String name() {
@@ -154,6 +156,7 @@ public final class StrengthFeature implements Feature {
         plugin.getCommands().register(testBountyHandler(), "testbounty");
         plugin.getCommands().register(checkTargetHandler(), "checktarget");
         plugin.getCommands().register(checkCounterHandler(), "checkcounter");
+        plugin.getCommands().register(this::bountyRecoveryCommand, "bountyrecover");
 
         // every tick — Chad Strength smoke/dust patterns
         chadTask = plugin.getServer().getScheduler().runTaskTimer(
@@ -169,6 +172,9 @@ public final class StrengthFeature implements Feature {
     public void disable() {
         active = false;
         pendingOwnerTags.clear();
+        if (!bountyRecoveries.isEmpty() || !depositGuis.isEmpty()) {
+            BlissMP.getInstance().getLogger().severe("Open or retained Bounty deposits are in memory and may be lost on plugin disable; inspect affected players before restarting.");
+        }
         com.blissmp.features.BlissCoreFeature.registerBountyHunterThing(null);
         for (UUID id : List.copyOf(frailerLeases.keySet())) endFrailer(id);
         if (chadTask != null) {
@@ -263,6 +269,17 @@ public final class StrengthFeature implements Feature {
             return false;
         }
         return StrengthBountyGuiGate.matches(depositGuis.get(playerId), view.getTopInventory());
+    }
+
+    private boolean isBountyRecoveryGui(UUID playerId, InventoryView view) {
+        return view != null && StrengthBountyGuiGate.matches(bountyRecoveries.get(playerId), view.getTopInventory());
+    }
+
+    private static boolean bountyRecoveryEmpty(Inventory inventory) {
+        for (ItemStack item : inventory.getContents()) {
+            if (item != null && !item.getType().isAir()) return false;
+        }
+        return true;
     }
 
     /** True when item-tag bounty tracking is enabled (defaults to {@code true}). */
@@ -455,6 +472,10 @@ public final class StrengthFeature implements Feature {
     /** Open the target picker immediately (capped at 54 slots, zero race/leak). */
     private void openTargetPicker(Player player) {
         UUID hunterUuid = player.getUniqueId();
+        if (bountyRecoveries.containsKey(hunterUuid)) {
+            send(player, "&cWithdraw your retained Bounty deposit with /bountyrecover first.");
+            return;
+        }
         if (isTrue(Vars.getTemp("-StrengthBountyActive::" + hunterUuid))) {
             Player existing = resolveTrackedTarget(hunterUuid);
             String who = existing != null ? existing.getName() : "your target";
@@ -710,23 +731,28 @@ public final class StrengthFeature implements Feature {
         }
     }
 
-    /** The deposit hopper close-processing (returns invalid/unusable items safely). */
+    private void retainBountyDeposit(Player player, Inventory inventory, String reason) {
+        UUID id = player.getUniqueId();
+        Inventory existing = bountyRecoveries.putIfAbsent(id, inventory);
+        if (existing != null && !StrengthBountyGuiGate.matches(existing, inventory)) {
+            depositGuis.putIfAbsent(id, inventory);
+            BlissMP.getInstance().getLogger().severe("Conflicting Bounty recovery inventory for " + id + "; inspect before restart.");
+            return;
+        }
+        Vars.deleteTemp("-T::" + id);
+        Vars.deleteTemp("-Tplayer::" + id);
+        Vars.deleteTemp("-Tuuid::" + id);
+        try { send(player, "&c" + reason + " Deposit retained in memory; use /bountyrecover before a restart."); }
+        catch (RuntimeException ex) { BlissMP.getInstance().getLogger().warning("Bounty recovery notice failed: " + ex); }
+    }
+
+    /** Validate the deposit on close before the existing valid-item settlement. */
     private void processDepositClose(Player player, Inventory inventory) {
         UUID uuid = player.getUniqueId();
         if (!depositGuis.remove(uuid, inventory)) return;
         Player target = resolveTrackedTarget(uuid);
         if (target == null || !target.isOnline()) {
-            for (int slot = 0; slot < 5; slot++) {
-                ItemStack stored = inventory.getItem(slot);
-                if (stored != null && !stored.getType().isAir()) {
-                    returnItemSafely(player, stored);
-                    inventory.setItem(slot, null);
-                }
-            }
-            send(player, "<##F10303>🔮 &cYour selected bounty target went offline. Items returned.");
-            Vars.deleteTemp("-T::" + uuid);
-            Vars.deleteTemp("-Tplayer::" + uuid);
-            Vars.deleteTemp("-Tuuid::" + uuid);
+            retainBountyDeposit(player, inventory, "The bounty target is offline.");
             return;
         }
 
@@ -734,18 +760,25 @@ public final class StrengthFeature implements Feature {
         boolean sameWorld = player.getWorld().equals(target.getWorld());
         double dist = sameWorld ? player.getLocation().distance(target.getLocation()) : Double.POSITIVE_INFINITY;
         if (!canStartBountyAtDistance(sameWorld, dist)) {
+            retainBountyDeposit(player, inventory, "The bounty target is already within 16 blocks.");
+            return;
+        }
+
+        // Validate the entire deposit before consuming anything; reject it as a unit.
+        try {
             for (int slot = 0; slot < 5; slot++) {
                 ItemStack stored = inventory.getItem(slot);
-                if (stored != null && !stored.getType().isAir()) {
-                    returnItemSafely(player, stored);
-                    inventory.setItem(slot, null);
+                if (stored == null || stored.getType().isAir()) continue;
+                boolean head = isHead(stored);
+                boolean belongs = head ? isTargetHead(stored, target) : belongsTo(stored, target);
+                if (!StrengthBountyRecoveryRules.validDeposit(head, belongs, stored.getAmount())) {
+                    retainBountyDeposit(player, inventory, "A deposited item could not be verified.");
+                    return;
                 }
             }
-            send(player, "<##F10303>🔮 &c" + target.getName()
-                    + " is already within 16 blocks — move further away before activating Bounty Hunter! Items returned.");
-            Vars.deleteTemp("-T::" + uuid);
-            Vars.deleteTemp("-Tplayer::" + uuid);
-            Vars.deleteTemp("-Tuuid::" + uuid);
+        } catch (RuntimeException ex) {
+            BlissMP.getInstance().getLogger().warning("Bounty deposit validation failed: " + ex);
+            retainBountyDeposit(player, inventory, "The deposit could not be checked.");
             return;
         }
 
@@ -1309,6 +1342,24 @@ public final class StrengthFeature implements Feature {
     // commands
     // ------------------------------------------------------------------
 
+    private boolean bountyRecoveryCommand(org.bukkit.command.CommandSender sender, String label, String[] args) {
+        if (!(sender instanceof Player player)) { sender.sendMessage("This command requires a player."); return true; }
+        if (args.length != 0) { send(player, "&eUse /bountyrecover."); return true; }
+        UUID id = player.getUniqueId();
+        Inventory inventory = bountyRecoveries.get(id);
+        if (inventory == null) { send(player, "&eNo retained Bounty deposit is tracked this session."); return true; }
+        if (!active || !player.isOnline() || !player.isValid() || player.isDead() || depositGuis.containsKey(id)) {
+            send(player, "&cYou cannot open the retained deposit right now."); return true;
+        }
+        if (isBountyRecoveryGui(id, player.getOpenInventory())) return true;
+        try { player.openInventory(inventory); }
+        catch (RuntimeException ex) {
+            BlissMP.getInstance().getLogger().warning("Bounty recovery inventory could not open for " + id + ": " + ex);
+            send(player, "&cThe retained deposit could not open; ask an operator before restarting.");
+        }
+        return true;
+    }
+
     private CommandManager.CommandHandler testBountyHandler() {
         return new CommandManager.CommandHandler() {
             @Override
@@ -1478,6 +1529,14 @@ public final class StrengthFeature implements Feature {
             }
             UUID hunterId = player.getUniqueId();
             if (depositGuis.containsKey(hunterId)) return;
+            if (bountyRecoveries.containsKey(hunterId)) {
+                send(player, "&cWithdraw your retained Bounty deposit with /bountyrecover first.");
+                return;
+            }
+            if (depositGuis.size() + bountyRecoveries.size() >= MAX_BOUNTY_INVENTORIES) {
+                send(player, "&cBounty deposits are temporarily at capacity.");
+                return;
+            }
             Player selected = parsed;
             Vars.setTemp("-T::" + uuid, selected.getName());
             Vars.setTemp("-Tplayer::" + uuid, selected);
@@ -1522,10 +1581,56 @@ public final class StrengthFeature implements Feature {
                 targetGuis.remove(player.getUniqueId());
                 return;
             }
+            if (isBountyRecoveryGui(player.getUniqueId(), event.getView())) {
+                try {
+                    if (bountyRecoveryEmpty(event.getInventory()))
+                        bountyRecoveries.remove(player.getUniqueId(), event.getInventory());
+                } catch (RuntimeException ex) {
+                    BlissMP.getInstance().getLogger().warning("Bounty recovery close check failed: " + ex);
+                }
+                return;
+            }
             if (!isDepositGui(player.getUniqueId(), event.getView())) {
                 return;
             }
             processDepositClose(player, event.getInventory());
+        }
+
+        /** Retained deposits are withdrawal-only; vanilla handles the actual transfer. */
+        @EventHandler
+        public void onBountyRecoveryClick(InventoryClickEvent event) {
+            if (!(event.getWhoClicked() instanceof Player player)
+                    || !isBountyRecoveryGui(player.getUniqueId(), event.getView())) return;
+            int raw = event.getRawSlot(), size = event.getView().getTopInventory().getSize();
+            InventoryAction action = event.getAction();
+            if (event.getClick() == ClickType.NUMBER_KEY || event.getClick() == ClickType.SWAP_OFFHAND
+                    || event.getClick() == ClickType.DOUBLE_CLICK || action == InventoryAction.COLLECT_TO_CURSOR) {
+                event.setCancelled(true);
+                return;
+            }
+            if (raw < 0) return;
+            if (raw >= size) {
+                if (event.isShiftClick()) event.setCancelled(true);
+                return;
+            }
+            ItemStack cursor = event.getCursor(), current = event.getCurrentItem();
+            boolean emptyCursor = cursor == null || cursor.getType().isAir();
+            boolean pickup = action == InventoryAction.PICKUP_ALL || action == InventoryAction.PICKUP_HALF
+                    || action == InventoryAction.PICKUP_ONE || action == InventoryAction.PICKUP_SOME
+                    || action == InventoryAction.MOVE_TO_OTHER_INVENTORY;
+            if (current == null || current.getType().isAir()
+                    || !StrengthBountyRecoveryRules.allowWithdrawal(true, emptyCursor, pickup)) event.setCancelled(true);
+        }
+
+        @EventHandler
+        public void onBountyRecoveryDrag(InventoryDragEvent event) {
+            if (!(event.getWhoClicked() instanceof Player player)
+                    || !isBountyRecoveryGui(player.getUniqueId(), event.getView())) return;
+            int size = event.getView().getTopInventory().getSize();
+            for (int raw : event.getRawSlots()) if (raw >= 0 && raw < size) {
+                event.setCancelled(true);
+                return;
+            }
         }
 
         /** Deposit hopper click rules. */

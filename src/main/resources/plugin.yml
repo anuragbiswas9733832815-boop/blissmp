@@ -77,6 +77,9 @@ commands:
   astracapture:
     description: Operator review for uncertain Astra and Nem capture summons.
     usage: /astracapture <review player|clear player confirm>
+  bountyrecover:
+    description: Withdraw a retained Strength Bounty deposit.
+    usage: /bountyrecover
   shop:
     description: Dragon Games point shop.
     usage: /shop
