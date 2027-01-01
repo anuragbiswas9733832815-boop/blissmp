@@ -101,6 +101,18 @@ features remain active unless explicitly changed below.
   `-mobkills::<name>::*` list used by capture placement. Existing legacy keys and
   location lists are left untouched rather than guessed or migrated. A player
   eligible for both ordinary and Nem paths can still receive separate orbs.
+  Nem `/astra:captureplace` now checks the source's two-block-front location for
+  a loaded chunk, world border, floor, passable feet/head and no liquid before
+  attempting a spawn. It consumes only the exact selected slot after observing
+  a valid matching entity, preserving duplicates and invalid captures. Spawn or
+  post-spawn uncertainty locks that player's placement for review; use
+  `/astra:captureplace review [player]` and operator-only
+  `/astra:captureplace clear [player] confirm` after inspecting both the area
+  and capture records. Clearing changes no capture or entity. The review lock is
+  in memory and does not survive feature disable or restart; spawn, marker and
+  record writes are not atomic. Space checks do not cover every mob's dimensions
+  or hazards, and spawn-event protection compatibility requires live testing.
+  The separate ordinary Astra block-click capture path is unchanged.
 - Ordinary Astra Void now requires positive gem energy (Gold retains its fixed
   cooldown), preventing a missing-energy cast without a cooldown. Its pulses
   skip invalid targets and preserve longer or ambiguous shared disable values;

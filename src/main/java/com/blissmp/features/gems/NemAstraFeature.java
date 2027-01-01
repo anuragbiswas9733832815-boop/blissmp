@@ -65,6 +65,7 @@ public final class NemAstraFeature implements Feature {
 
     private Listener listener;
     private GoldPhase nemPhase;
+    private NemCapturePlacement capturePlacement;
     private AstraSoulOrbs nemSoulOrbs;
     private final NemAstralVoid astralVoids = new NemAstralVoid();
     private final List<BukkitTask> tasks = new ArrayList<>();
@@ -76,6 +77,7 @@ public final class NemAstraFeature implements Feature {
 
     @Override
     public void enable(BlissMP plugin) {
+        capturePlacement = new NemCapturePlacement(plugin);
         nemSoulOrbs = new AstraSoulOrbs(plugin);
         nemPhase = new GoldPhase(plugin);
         nemPhase.enable();
@@ -96,6 +98,7 @@ public final class NemAstraFeature implements Feature {
 
     @Override
     public void disable() {
+        capturePlacement = null;
         if (nemSoulOrbs != null) { nemSoulOrbs.clear(); nemSoulOrbs = null; }
         if (nemPhase != null) { nemPhase.disable(); nemPhase = null; }
         astralVoids.clear();
@@ -565,48 +568,7 @@ public final class NemAstraFeature implements Feature {
 
     private boolean capturePlaceCommand(org.bukkit.command.CommandSender sender,
                                         String label, String[] args) {
-        if (!(sender instanceof Player player)) {
-            return true;
-        }
-        UUID uuid = player.getUniqueId();
-        if (!Boolean.TRUE.equals(Vars.get("AstraNemGem::" + uuid))) {
-            send(player, "<##A01FFF>🔮 <##B8FFFB>Run /nemgem first.");
-            return true;
-        }
-        String name = player.getName();
-        Object second = Vars.getTemp("-mobkills::" + name + "::2");
-        Object first = Vars.getTemp("-mobkills::" + name + "::1");
-        if (second instanceof String typeName) {
-            spawnCapturedType(player, typeName);
-            Vars.deleteTemp("-mobkills::" + name + "::2");
-            removeFromMobKills(player, typeName);
-        } else if (first instanceof String typeName) {
-            spawnCapturedType(player, typeName);
-            Vars.deleteTemp("-mobkills::" + name + "::*");
-        }
-        return true;
-    }
-
-    private static void spawnCapturedType(Player player, String typeName) {
-        EntityType type;
-        try {
-            type = EntityType.valueOf(typeName.toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            return; // Skript's `parsed as entity type` would leave {_e} unset
-        }
-        Location front = player.getEyeLocation().add(
-                player.getEyeLocation().getDirection().multiply(2));
-        Entity spawned = player.getWorld().spawnEntity(front, type);
-        Vars.setTemp("-AstraSpawning::" + spawned.getUniqueId(), 3);
-    }
-
-    private static void removeFromMobKills(Player player, String typeName) {
-        List<Object> list = Vars.getTempList(
-                "-mobkills::" + player.getName() + "::*");
-        if (list != null) {
-            list.remove(typeName);
-            Vars.setTemp("-mobkills::" + player.getName() + "::*", list);
-        }
+        return capturePlacement == null || capturePlacement.command(sender, args);
     }
 
     // ------------------------------------------------------------------
