@@ -54,6 +54,8 @@ public final class AstraDaggerSystem implements Feature {
 
     private Listener listener;
     private BukkitTask sweep;
+    private BlissMP plugin;
+    private boolean sweepFailureLogged;
 
     @Override
     public String name() {
@@ -62,6 +64,8 @@ public final class AstraDaggerSystem implements Feature {
 
     @Override
     public void enable(BlissMP plugin) {
+        this.plugin = plugin;
+        sweepFailureLogged = false;
         listener = new DaggerListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         // every 2 ticks — lifetime sweep of the tracked projectiles
@@ -70,18 +74,18 @@ public final class AstraDaggerSystem implements Feature {
             if (snapshot == null || snapshot.isEmpty()) {
                 return;
             }
-            for (Object entry : new ArrayList<>(snapshot)) {
+            AstraDaggerBatch.forEach(new ArrayList<>(snapshot), entry -> {
                 if (!(entry instanceof Entity projectile)) {
                     List<Object> list = Vars.getTempList("-AstraDaggerProjectiles::*");
                     if (list != null) {
                         list.remove(entry);
                         Vars.setTemp("-AstraDaggerProjectiles::*", list);
                     }
-                    continue;
+                    return;
                 }
                 if (projectile.isDead() || !projectile.isValid()) {
                     clearProjectile(projectile);
-                    continue;
+                    return;
                 }
                 UUID uuid = projectile.getUniqueId();
                 Object spawnedAt = Vars.getTemp("-AstraDaggerSpawnedAt::" + uuid);
@@ -89,7 +93,12 @@ public final class AstraDaggerSystem implements Feature {
                         || System.currentTimeMillis() - since > 18_000L) {
                     clearProjectile(projectile);
                 }
-            }
+            }, ex -> {
+                if (!sweepFailureLogged) {
+                    sweepFailureLogged = true;
+                    plugin.getLogger().warning("Astra dagger sweep entry failed (further sweep warnings suppressed): " + ex);
+                }
+            });
         }, 2L, 2L);
     }
 
@@ -101,16 +110,17 @@ public final class AstraDaggerSystem implements Feature {
         }
         List<Object> snapshot = Vars.getTempList("-AstraDaggerProjectiles::*");
         if (snapshot != null) {
-            for (Object entry : new ArrayList<>(snapshot)) {
-                if (entry instanceof Entity projectile) {
-                    clearProjectile(projectile);
-                }
-            }
+            AstraDaggerBatch.forEach(new ArrayList<>(snapshot), entry -> {
+                if (entry instanceof Entity projectile) clearProjectile(projectile);
+            }, ex -> {
+                if (plugin != null) plugin.getLogger().warning("Astra dagger disable cleanup failed: " + ex);
+            });
         }
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
         }
+        plugin = null;
     }
 
     // ------------------------------------------------------------------

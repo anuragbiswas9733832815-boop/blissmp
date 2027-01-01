@@ -20,7 +20,11 @@ features remain active unless explicitly changed below.
   cleanup after a setup failure. The shot has already been spent in both cases;
   cleanup is best-effort and a launch exception may leave an unknown entity.
   The cap is a main-thread admission check, not a reservation against reentrant
-  plugin events. This does not make the existing collision and damage path
+  plugin events. Sweep and disable cleanup isolate per-projectile failures so
+  later projectiles are still attempted; the sweep logs only its first such
+  failure per enable. A failed cleanup remains best-effort and may leave a
+  tracked or physical entity. Failure while obtaining the batch itself is not
+  isolated. This does not make the existing collision and damage path
   protection-aware: the handler cancels its
   own projectile hit event and the damage helper has a fallback damage call.
   Live Paper and protection-plugin testing remain necessary.
