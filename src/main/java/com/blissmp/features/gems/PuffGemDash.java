@@ -39,48 +39,67 @@ final class PuffGemDash {
         Vector up = Bliss.safeUnit(side.clone().getCrossProduct(dir), new Vector(0, 1, 0));
         int[] tick = {0};
         boolean[] airborne = {false};
+        PuffDashCycle cycle = new PuffDashCycle((stage, ex) -> BlissMP.getInstance().getLogger().warning(
+                "Puff Dash " + stage + " failed for " + player.getUniqueId() + ": " + ex));
         PuffVisualGuard visuals = new PuffVisualGuard(ex ->
                 BlissMP.getInstance().getLogger().warning("Puff Dash visuals stopped for "
                         + player.getUniqueId() + ": " + ex.getMessage()));
+        UUID id = player.getUniqueId();
+        BukkitTask[] session = new BukkitTask[1];
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(BlissMP.getInstance(), () -> {
-            tick[0]++;
-            if (!player.isOnline() || player.isDead() || player.getWorld() != world || tick[0] > 100) {
-                stop(player.getUniqueId());
-                return;
-            }
-            if (tick[0] == 1) visuals.run(() -> {
-                for (int i = 1; i <= 10; i++) {
-                    double angle = Math.toRadians(55 + i * 180);
-                    Vector offset = side.clone().multiply(Math.cos(angle) * 2.6).add(up.clone().multiply(Math.sin(angle) * 2.6));
-                    world.spawnParticle(Particle.DUST, player.getLocation().add(0, 1, 0).add(offset), 2, .1, .1, .1, 0,
-                            new Particle.DustOptions(Color.WHITE, 2), true);
+            try {
+                if (tasks.get(id) != session[0]) return;
+                tick[0]++;
+                if (!casterReady(player, world) || tick[0] > 100) {
+                    stopIfCurrent(id, session[0]);
+                    return;
                 }
-            });
-            boolean grounded = Bliss.isOnGround(player);
-            if (!grounded) {
-                airborne[0] = true;
-                visuals.run(() -> {
-                    world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, .5, 0), 3, .1, .8, .1, 0, null, true);
-                    world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, 1.8, 0), 2, .1, .6, .1, 0, null, true);
-                    if (tick[0] % 5 == 0) swirl(player.getLocation());
-                    if (tick[0] % 3 == 0) world.spawnParticle(Particle.SNOWFLAKE, player.getLocation().add(0, 1, 0), 2, .5, 1, .5, 0, null, true);
-                });
-                Location center = player.getLocation();
-                double radius = PuffGemDashRules.TARGET_RADIUS;
-                for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
-                    if (entity instanceof LivingEntity target && withinRadius(center, target)
-                            && !trusted(player, target) && hit.add(target.getUniqueId())) {
-                        damage(player, target, 2);
+                if (tick[0] == 1) visuals.run(() -> {
+                    for (int i = 1; i <= 10; i++) {
+                        double angle = Math.toRadians(55 + i * 180);
+                        Vector offset = side.clone().multiply(Math.cos(angle) * 2.6).add(up.clone().multiply(Math.sin(angle) * 2.6));
+                        world.spawnParticle(Particle.DUST, player.getLocation().add(0, 1, 0).add(offset), 2, .1, .1, .1, 0,
+                                new Particle.DustOptions(Color.WHITE, 2), true);
                     }
+                });
+                boolean grounded = Bliss.isOnGround(player);
+                if (!grounded) {
+                    airborne[0] = true;
+                    visuals.run(() -> {
+                        world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, .5, 0), 3, .1, .8, .1, 0, null, true);
+                        world.spawnParticle(Particle.CLOUD, player.getLocation().add(0, 1.8, 0), 2, .1, .6, .1, 0, null, true);
+                        if (tick[0] % 5 == 0) swirl(player.getLocation());
+                        if (tick[0] % 3 == 0) world.spawnParticle(Particle.SNOWFLAKE, player.getLocation().add(0, 1, 0), 2, .5, 1, .5, 0, null, true);
+                    });
+                    Location center = player.getLocation();
+                    double radius = PuffGemDashRules.TARGET_RADIUS;
+                    cycle.attempt("air scan", () -> {
+                        for (Entity entity : player.getNearbyEntities(radius, radius, radius)) {
+                            if (tasks.get(id) != session[0] || !casterReady(player, world)) break;
+                            cycle.attempt("air target", () -> {
+                                if (entity instanceof LivingEntity target && target.isValid() && !target.isDead()
+                                        && withinRadius(center, target) && !trusted(player, target)
+                                        && hit.add(target.getUniqueId())) damage(player, target, 2);
+                            });
+                        }
+                    });
+                } else if (PuffGemDashRules.impact(airborne[0], tick[0])) {
+                    stopIfCurrent(id, session[0]);
+                    impact(player, visuals, cycle);
                 }
-            } else if (PuffGemDashRules.impact(airborne[0], tick[0])) {
-                stop(player.getUniqueId());
-                impact(player, visuals);
+            } catch (RuntimeException ex) {
+                BlissMP.getInstance().getLogger().warning("Puff Dash timer stopped for "
+                        + player.getUniqueId() + ": " + ex);
+                stopIfCurrent(id, session[0]);
             }
         }, 1L, 1L);
-        tasks.put(player.getUniqueId(), task);
+        session[0] = task;
+        tasks.put(id, task);
     }
 
+    private void stopIfCurrent(UUID id, BukkitTask task) {
+        if (tasks.get(id) == task) stop(id);
+    }
     void stop(UUID id) {
         BukkitTask task = tasks.remove(id);
         if (task != null) task.cancel();
@@ -96,6 +115,10 @@ final class PuffGemDash {
         boolean added = damaging.add(id);
         try { target.damage(amount, player); }
         finally { if (added) damaging.remove(id); }
+    }
+    private static boolean casterReady(Player player, World world) {
+        return player.isOnline() && !player.isDead() && player.isValid()
+                && Bukkit.getPlayer(player.getUniqueId()) == player && player.getWorld().equals(world);
     }
     private static boolean withinRadius(Location center, LivingEntity target) {
         Location at = target.getLocation();
@@ -114,7 +137,7 @@ final class PuffGemDash {
                     Math.cos(a) * 2.5, 0, Math.sin(a) * 2.5, .1);
         }
     }
-    private void impact(Player caster, PuffVisualGuard visuals) {
+    private void impact(Player caster, PuffVisualGuard visuals, PuffDashCycle cycle) {
         Location at = caster.getLocation();
         World world = at.getWorld();
         visuals.run(() -> {
@@ -147,14 +170,22 @@ final class PuffGemDash {
             }
         });
         double radius = PuffGemDashRules.TARGET_RADIUS;
-        for (Entity entity : caster.getNearbyEntities(radius, radius, radius)) {
-            if (!(entity instanceof LivingEntity target) || !withinRadius(at, target) || trusted(caster, target)) continue;
-            double before = target.getHealth() + target.getAbsorptionAmount();
-            damage(caster, target, ThreadLocalRandom.current().nextDouble(4, 6));
-            if (!target.isValid() || target.getHealth() + target.getAbsorptionAmount() >= before) continue;
-            Vector toward = caster.getLocation().toVector().subtract(target.getLocation().toVector());
-            if (toward.lengthSquared() > 1e-6) toward.normalize();
-            target.setVelocity(target.getVelocity().add(toward).add(new Vector(0, .4, 0)));
-        }
+        cycle.attempt("impact scan", () -> {
+            for (Entity entity : caster.getNearbyEntities(radius, radius, radius)) {
+                if (!casterReady(caster, world)) break;
+                cycle.attempt("impact target", () -> {
+                    if (!(entity instanceof LivingEntity target) || !target.isValid() || target.isDead()
+                            || !withinRadius(at, target) || trusted(caster, target)) return;
+                    double before = target.getHealth() + target.getAbsorptionAmount();
+                    damage(caster, target, ThreadLocalRandom.current().nextDouble(4, 6));
+                    if (!casterReady(caster, world) || !target.isValid() || target.isDead()
+                            || !target.getWorld().equals(world)
+                            || target.getHealth() + target.getAbsorptionAmount() >= before) return;
+                    Vector toward = caster.getLocation().toVector().subtract(target.getLocation().toVector());
+                    if (toward.lengthSquared() > 1e-6) toward.normalize();
+                    target.setVelocity(target.getVelocity().add(toward).add(new Vector(0, .4, 0)));
+                });
+            }
+        });
     }
 }

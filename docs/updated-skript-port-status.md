@@ -197,7 +197,11 @@ features remain active unless explicitly changed below.
   Air and impact clouds request forced visibility as in the script. Ground
   sampling skips unloaded chunks, and some source particles remain simplified. Rendering
   failures disable the rest of that dash's visuals without stopping combat.
-  Partially created displays are removed best-effort after setup or animation
+  Air and impact scans now isolate individual target errors, cap repeated
+  error logging per stage, and stop processing if the caster becomes invalid or
+  changes worlds. Unexpected timer errors remove the current Dash task; a stale
+  timer cannot cancel a newer one. A failed air-target attempt is not retried,
+  and target damage and pull are not atomic. Partially created displays are removed best-effort after setup or animation
   errors; removal can itself fail. Damage uses Bukkit's
   cancellable armor-aware pipeline rather than the source's bypass helper. Only
   targets actually damaged by the impact are pulled; the separate vow Dash uses
