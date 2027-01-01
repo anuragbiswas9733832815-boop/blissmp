@@ -293,6 +293,7 @@ public class LifeGemFeature implements Feature {
                 handler.pendingConsumes.clear();
                 handler.pendingBonemeal.clear();
                 handler.stopVortex();
+                handler.stopAllCircles();
                 handler.vortexClicks.clear();
             }
             HandlerList.unregisterAll(listener);
@@ -609,6 +610,7 @@ public class LifeGemFeature implements Feature {
         private final LifeConsumePending pendingConsumes = new LifeConsumePending();
         private final LifeBonemealPending pendingBonemeal = new LifeBonemealPending();
         private final LifeVortexClicks<PlayerInteractEvent> vortexClicks = new LifeVortexClicks<>();
+        private final LifeCircleSessions circles = new LifeCircleSessions();
         private LifeVortexLifecycle vortex;
         private UUID vortexOwner;
         private final LifePrecinctVisual precinctVisuals;
@@ -704,6 +706,7 @@ public class LifeGemFeature implements Feature {
             Player victim = e.getEntity();
             UUID uuid = victim.getUniqueId();
             if (uuid.equals(vortexOwner)) stopVortex();
+            stopCircle(uuid);
             vortexClicks.remove(uuid);
             Vars.deleteTemp("-LifeHealthBaseMax::" + uuid);
             Vars.deleteTemp("-LifeHealthPrecinctDelta::" + uuid);
@@ -737,6 +740,7 @@ public class LifeGemFeature implements Feature {
         public void onQuit(PlayerQuitEvent e) {
             UUID uuid = e.getPlayer().getUniqueId();
             if (uuid.equals(vortexOwner)) stopVortex();
+            stopCircle(uuid);
             vortexClicks.remove(uuid);
             CIRCLE_OWNERS.remove(uuid);
             DRAINER_PLAYERS.remove(uuid);
@@ -909,6 +913,7 @@ public class LifeGemFeature implements Feature {
                     && pt == Bukkit.getCurrentTick();
             if (!precinctHandled && Bliss.isWieldingGemOrGold(held, "life") && Bliss.getTier(held) == 2
                     && Bliss.gemNotBroken(held)) {
+                if (circles.contains(uuid)) return;
                 String key = "LifeCircle::" + uuid;
                 if (Bliss.canUsePower(key)) {
                     int energy = Bliss.energyOrZero(held);
@@ -921,16 +926,22 @@ public class LifeGemFeature implements Feature {
                             : energy == 3 || energy == 2 ? 2.5 : 1.5;
 
                     p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You used &f\u2764\u2764<##FE04B4>Life Circle"));
-                    Vars.setTemp("-LifeCircleRegen::" + uuid, true);
-                    Vars.setTemp("-LifeCircleRegenRadius::" + uuid, num);
-                    Vars.setTemp("-LifeCircleRegenCenter::" + uuid, p.getLocation());
-                    Vars.setTemp("-LifeCircleActive::" + uuid, true);
-                    CIRCLE_OWNERS.add(uuid);
-                    Vars.setTemp("-LifeCircleActiveRadius::" + uuid, num);
-                    Vars.setTemp("-LifeCircleActiveCenter::" + uuid, p.getLocation());
-                    Vars.setTemp("-Lifeblessed::" + uuid, true);
+                    try {
+                        Vars.setTemp("-LifeCircleRegen::" + uuid, true);
+                        Vars.setTemp("-LifeCircleRegenRadius::" + uuid, num);
+                        Vars.setTemp("-LifeCircleRegenCenter::" + uuid, p.getLocation());
+                        Vars.setTemp("-LifeCircleActive::" + uuid, true);
+                        CIRCLE_OWNERS.add(uuid);
+                        Vars.setTemp("-LifeCircleActiveRadius::" + uuid, num);
+                        Vars.setTemp("-LifeCircleActiveCenter::" + uuid, p.getLocation());
+                        Vars.setTemp("-Lifeblessed::" + uuid, true);
 
-                    startLifeCircleLoop(p, num);
+                        startLifeCircleLoop(p, num);
+                    } catch (RuntimeException ex) {
+                        plugin.getLogger().warning("Life Circle setup failed: " + ex);
+                        try { finishLifeCircle(p); }
+                        catch (RuntimeException cleanup) { plugin.getLogger().warning("Life Circle cleanup failed: " + cleanup); }
+                    }
                 } else {
                     int m = Bliss.getCooldownMinutes(key);
                     int s = Bliss.getCooldownSeconds(key);
@@ -1051,36 +1062,62 @@ public class LifeGemFeature implements Feature {
         /** Twelve 50-tick Life Circle pulses, with the source's two opening rings. */
         void startLifeCircleLoop(Player p, double num) {
             UUID uuid = p.getUniqueId();
-            new org.bukkit.scheduler.BukkitRunnable() {
-                int tick = 0;
+            LifeVortexLifecycle session = circles.begin(uuid, () -> finishLifeCircle(p),
+                    ex -> plugin.getLogger().warning("Life Circle cleanup failed: " + ex));
+            if (session == null) return;
+            try {
+                org.bukkit.scheduler.BukkitTask task = new org.bukkit.scheduler.BukkitRunnable() {
+                    int tick = 0;
 
-                @Override
-                public void run() {
-                    if (!Boolean.TRUE.equals(Vars.getTemp("-LifeCircleActive::" + uuid))) {
-                        cancel();
-                        return;
+                    @Override
+                    public void run() {
+                        try { advance(); }
+                        catch (RuntimeException ex) {
+                            plugin.getLogger().warning("Life Circle timer stopped: " + ex);
+                            session.finish();
+                        }
                     }
-                    Vars.setTemp("-LifeCircleActiveCenter::" + uuid, p.getLocation());
-                    Vars.setTemp("-LifeCircleRegenCenter::" + uuid, p.getLocation());
-                    if (LifeCircleTimeline.finished(tick)) {
-                        cancel();
-                        finishLifeCircle(p);
-                        return;
+
+                    private void advance() {
+                        if (!session.active()) return;
+                        if (!active || !p.isOnline() || !p.isValid() || p.isDead() || Bukkit.getPlayer(uuid) != p
+                                || !Boolean.TRUE.equals(Vars.getTemp("-LifeCircleActive::" + uuid))) {
+                            session.finish();
+                            return;
+                        }
+                        Vars.setTemp("-LifeCircleActiveCenter::" + uuid, p.getLocation());
+                        Vars.setTemp("-LifeCircleRegenCenter::" + uuid, p.getLocation());
+                        if (LifeCircleTimeline.finished(tick)) {
+                            session.finish();
+                            return;
+                        }
+                        if (LifeCircleTimeline.repair(tick)) {
+                            repairArmor(p);
+                            try {
+                                p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,
+                                        p.getLocation().add(0, 1, 0), 1, 0.3, 0.4, 0.3, 0, null, true);
+                            } catch (RuntimeException ex) { warnLifeCircleVisual(ex); }
+                        }
+                        for (int i = 0; i < LifeCircleTimeline.rings(tick); i++) {
+                            try { lifeCircle(num, p.getLocation()); }
+                            catch (RuntimeException ex) { warnLifeCircleVisual(ex); }
+                        }
+                        tick++;
                     }
-                    if (LifeCircleTimeline.repair(tick)) {
-                        repairArmor(p);
-                        try {
-                            p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER,
-                                    p.getLocation().add(0, 1, 0), 1, 0.3, 0.4, 0.3, 0, null, true);
-                        } catch (RuntimeException ex) { warnLifeCircleVisual(ex); }
-                    }
-                    for (int i = 0; i < LifeCircleTimeline.rings(tick); i++) {
-                        try { lifeCircle(num, p.getLocation()); }
-                        catch (RuntimeException ex) { warnLifeCircleVisual(ex); }
-                    }
-                    tick++;
-                }
-            }.runTaskTimer(plugin, 1L, 1L);
+                }.runTaskTimer(plugin, 1L, 1L);
+                session.track(task::cancel);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Life Circle timer could not start: " + ex);
+                session.finish();
+            }
+        }
+
+        private void stopCircle(UUID owner) {
+            circles.stop(owner);
+        }
+
+        private void stopAllCircles() {
+            circles.stopAll();
         }
 
         static void repairArmor(Player p) {
@@ -1100,17 +1137,6 @@ public class LifeGemFeature implements Feature {
         /** Clear previous circle owner's deltas + this owner's state. */
         void finishLifeCircle(Player p) {
             UUID puuid = p.getUniqueId();
-            for (Player loop : Bukkit.getOnlinePlayers()) {
-                UUID luuid = loop.getUniqueId();
-                if (Objects.equals(Vars.getTemp("-LifeHealthCircleOwner::" + luuid), puuid.toString())) {
-                    Vars.deleteTemp("-LifeHealthCircleDelta::" + luuid);
-                    Vars.deleteTemp("-LifeHealthCircleOwner::" + luuid);
-                    Vars.deleteTemp("-LifeCircleInsideOwner::" + luuid);
-                    Vars.deleteTemp("-LifeCircleRegen::" + luuid);
-                    Vars.deleteTemp("-Lifeblessed::" + luuid);
-                    lifeRecalculateHealth(loop);
-                }
-            }
             Vars.deleteTemp("-LifeCircleActive::" + puuid);
             CIRCLE_OWNERS.remove(puuid);
             Vars.deleteTemp("-LifeCircleActiveRadius::" + puuid);
@@ -1119,6 +1145,21 @@ public class LifeGemFeature implements Feature {
             Vars.deleteTemp("-LifeCircleRegenRadius::" + puuid);
             Vars.deleteTemp("-LifeCircleRegenCenter::" + puuid);
             Vars.deleteTemp("-Lifeblessed::" + puuid);
+            for (Player loop : Bukkit.getOnlinePlayers()) {
+                try {
+                    UUID luuid = loop.getUniqueId();
+                    if (Objects.equals(Vars.getTemp("-LifeHealthCircleOwner::" + luuid), puuid.toString())) {
+                        Vars.deleteTemp("-LifeHealthCircleDelta::" + luuid);
+                        Vars.deleteTemp("-LifeHealthCircleOwner::" + luuid);
+                        Vars.deleteTemp("-LifeCircleInsideOwner::" + luuid);
+                        Vars.deleteTemp("-LifeCircleRegen::" + luuid);
+                        Vars.deleteTemp("-Lifeblessed::" + luuid);
+                        lifeRecalculateHealth(loop);
+                    }
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().warning("Life Circle target cleanup failed: " + ex);
+                }
+            }
         }
 
         @EventHandler

@@ -23,10 +23,13 @@ features remain active unless explicitly changed below.
   two rings at each cycle's start and nine subsequent rings five ticks apart,
   with one armor repair per cycle. Its first cycle still starts a tick later
   than the source. Its happy-villager particle requests forced visibility, and
-  a particle failure no longer stops its timer. Shared Life Circle/Heart
+  a particle failure no longer stops its timer. Circle timers are tracked per
+  owner and attempt cleanup on expiry, death, logout, feature disable, scheduling
+  failure or an observed timer/armor failure. Cleanup isolates affected players;
+  it is best-effort and failed health restoration still requires inspection.
+  Interrupted casts keep their cooldown. Shared Life Circle/Heart
   Drainer ring rendering rejects invalid or greater-than-16-block radii, skips
-  unloaded sample chunks and isolates viewer errors; other timer or armor
-  failures may still interrupt the ability. Other Heart Lock and
+  unloaded sample chunks and isolates viewer errors. Other Heart Lock and
   health-recalculation failures are not isolated by this change. Live particle,
   combat and health-plugin testing is still required. The ordinary Life gem's
   undead-hit bonus now uses the source's tier multipliers independently of its
