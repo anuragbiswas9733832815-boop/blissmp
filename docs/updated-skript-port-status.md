@@ -66,8 +66,11 @@ features remain active unless explicitly changed below.
   late extra water removal. It skips blocks with existing active shared flags,
   avoids overwriting existing output flags, and records the exact flag key it
   creates so cleanup can remove it even if the block changes or its chunk
-  unloads. Another system setting the same flag to true is indistinguishable.
-  Failed or skipped restorations are logged and reported to the caster. Cosmetic
+  unloads. Casting also refuses pre-existing owner or global Vortex flags; cleanup
+  only clears flags this cast attempted to set and that are still true. A global
+  flag claimed by another system during setup stops the cast, possibly after its
+  cooldown has been applied. Another system setting the same flag to true is
+  indistinguishable. Failed or skipped restorations are logged and reported to the caster. Cosmetic
   rendering failures no longer stop the normal restoration timer. One Vortex may
   run at a time because its flags are global. Tracked timers attempt guarded
   cleanup on owner logout, death, world change, feature disable, setup failure,

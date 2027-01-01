@@ -705,7 +705,6 @@ public class LifeGemFeature implements Feature {
             UUID uuid = victim.getUniqueId();
             if (uuid.equals(vortexOwner)) stopVortex();
             vortexClicks.remove(uuid);
-            Vars.deleteTemp("-LifeVortexCasting::" + uuid);
             Vars.deleteTemp("-LifeHealthBaseMax::" + uuid);
             Vars.deleteTemp("-LifeHealthPrecinctDelta::" + uuid);
             Vars.deleteTemp("-LifeHealthCircleDelta::" + uuid);
@@ -739,7 +738,6 @@ public class LifeGemFeature implements Feature {
             UUID uuid = e.getPlayer().getUniqueId();
             if (uuid.equals(vortexOwner)) stopVortex();
             vortexClicks.remove(uuid);
-            Vars.deleteTemp("-LifeVortexCasting::" + uuid);
             CIRCLE_OWNERS.remove(uuid);
             DRAINER_PLAYERS.remove(uuid);
             DRAINER_AFFECTED.remove(uuid);
@@ -1137,11 +1135,15 @@ public class LifeGemFeature implements Feature {
         /* --- Vitality Vortex --- */
         void startVortex(Player p) {
             UUID uuid = p.getUniqueId();
-            if (Boolean.TRUE.equals(Vars.getTemp("-LifeVortexCasting::" + uuid))) return;
+            if (Vars.isTempSet("-LifeVortexCasting::" + uuid)) return;
             if (!Bliss.isWieldingGemOrGold(p.getInventory().getItemInOffHand(), "life")) return;
             if (!Bliss.gemNotBroken(p.getInventory().getItemInOffHand())) return;
             if (vortex != null) {
                 p.sendMessage(Text.mm("&cAnother Life Vortex is already active."));
+                return;
+            }
+            if (Vars.isTempSet("-lifeActive")) {
+                p.sendMessage(Text.mm("&cLife Vortex is unavailable while its shared flag is in use."));
                 return;
             }
             String key = "Vitality::" + uuid;
@@ -1164,9 +1166,10 @@ public class LifeGemFeature implements Feature {
             Map<String, String> flags = new HashMap<>();
             List<org.bukkit.Location> changed = new ArrayList<>();
             boolean[] completed = {false};
+            LifeVortexFlagClaims claims = new LifeVortexFlagClaims();
             LifeVortexLifecycle[] ref = new LifeVortexLifecycle[1];
             ref[0] = new LifeVortexLifecycle(() -> {
-                try { restoreVortex(p, uuid, changed, origData, writtenData, flags, completed[0]); }
+                try { restoreVortex(p, uuid, changed, origData, writtenData, flags, claims, completed[0]); }
                 finally {
                     if (vortex == ref[0]) { vortex = null; vortexOwner = null; }
                 }
@@ -1175,11 +1178,20 @@ public class LifeGemFeature implements Feature {
             vortex = session;
             vortexOwner = uuid;
             try {
+                if (!claims.claimOwner(Vars.isTempSet("-LifeVortexCasting::" + uuid))) {
+                    session.finish();
+                    return;
+                }
                 Vars.setTemp("-LifeVortexCasting::" + uuid, true);
                 Bliss.blissSetCooldown(key, ms(0, 59), p);
                 if (!session.active()) return;
                 p.sendMessage(Text.mm("<##FE04B4>\ud83d\udd2e <##B8FFFB>You used &f\u2764\u2764<##FE04B4>Vitality Vortex"));
                 if (!session.active()) return;
+                if (!claims.claimGlobal(Vars.isTempSet("-lifeActive"))) {
+                    plugin.getLogger().warning("Life Vortex stopped because its shared flag became occupied.");
+                    session.finish();
+                    return;
+                }
                 Vars.setTemp("-lifeActive", true);
                 org.bukkit.Location loc = p.getLocation();
                 loc.setX(Math.floor(loc.getX()) + 0.5);
@@ -1381,7 +1393,7 @@ public class LifeGemFeature implements Feature {
 
         private static void restoreVortex(Player p, UUID uuid, List<org.bukkit.Location> changed,
                                           Map<String, BlockData> origData, Map<String, BlockData> writtenData,
-                                          Map<String, String> flags, boolean completed) {
+                                          Map<String, String> flags, LifeVortexFlagClaims claims, boolean completed) {
             int skipped = 0;
             int flagFailures = 0;
             for (org.bukkit.Location blockLoc : changed) {
@@ -1416,10 +1428,13 @@ public class LifeGemFeature implements Feature {
                     if (p.isOnline()) p.sendMessage(Text.mm("&cSome Vortex blocks or flags could not be safely restored; inspect the cast area."));
                 } catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex warning could not be sent: " + ex); }
             }
-            try { Vars.deleteTemp("-lifeActive"); }
-            catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex global flag cleanup failed: " + ex); }
-            try { Vars.deleteTemp("-LifeVortexCasting::" + uuid); }
-            catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex owner flag cleanup failed: " + ex); }
+            try {
+                if (claims.clearGlobal(Vars.getTemp("-lifeActive"))) Vars.deleteTemp("-lifeActive");
+            } catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex global flag cleanup failed: " + ex); }
+            try {
+                String ownerFlag = "-LifeVortexCasting::" + uuid;
+                if (claims.clearOwner(Vars.getTemp(ownerFlag))) Vars.deleteTemp(ownerFlag);
+            } catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex owner flag cleanup failed: " + ex); }
             if (completed) {
                 try { Bliss.blissSetCooldown("Vitality::" + uuid, 31_000L, p); }
                 catch (RuntimeException ex) { plugin.getLogger().warning("Life Vortex cooldown update failed: " + ex); }
