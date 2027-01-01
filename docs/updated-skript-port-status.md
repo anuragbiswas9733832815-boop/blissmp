@@ -210,7 +210,21 @@ features remain active unless explicitly changed below.
   in memory and does not survive feature disable or restart; spawn, marker and
   record writes are not atomic. Space checks do not cover every mob's dimensions
   or hazards, and spawn-event protection compatibility requires live testing.
-  The separate ordinary Astra block-click capture path is unchanged.
+  Ordinary Astra block-click summoning now defers one tick and checks interaction
+  decisions, session/world, selected slot, exact held items, sneaking, clicked
+  block data and both capture slots. At most 512 owners may have a pending click;
+  death, logout, world change and disable cancel pending work. It keeps invalid
+  types, requires a loaded in-border location with solid floor and clear feet and
+  head, confirms the spawned entity, and consumes only the selected capture
+  index rather than removing an equal entry or clearing the list. Uncertain spawn
+  or removal locks ordinary summoning in memory; operators can use
+  `/astracapture review <player>` and `/astracapture clear <player> confirm` after
+  inspecting the area and records. The lock does not survive restart or feature
+  re-enable and is **not shared with Nem's `/astra:captureplace`**; do not use
+  either path while reviewing an uncertain summon. Identical replacements cannot
+  be detected; checks do not cover all mob dimensions or hazards, and spawn,
+  record and marker updates are not atomic. Spawn-event protection behavior and
+  interactions between both summon paths require live testing.
 - Ordinary Astra Void now requires positive gem energy (Gold retains its fixed
   cooldown), preventing a missing-energy cast without a cooldown. Its pulses
   skip invalid targets and preserve longer or ambiguous shared disable values;

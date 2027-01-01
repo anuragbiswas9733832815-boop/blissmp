@@ -102,6 +102,7 @@ public final class AstraFeature implements Feature {
     private BlissMP plugin;
     private GoldPhase astraPhase;
     private AstraSoulOrbs soulOrbs;
+    private AstraCapturePlacement capturePlacement;
     private Listener listener;
     private final List<BukkitTask> tasks = new ArrayList<>();
     private long nextVoidWarning;
@@ -115,6 +116,7 @@ public final class AstraFeature implements Feature {
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
         soulOrbs = new AstraSoulOrbs(plugin);
+        capturePlacement = new AstraCapturePlacement(plugin);
         astraPhase = new GoldPhase(plugin);
         astraPhase.enable();
         onLoadSetup();
@@ -126,6 +128,7 @@ public final class AstraFeature implements Feature {
 
         plugin.getCommands().register(this::daggerCooldownCommand,
                 "daggercooldown");
+        plugin.getCommands().register(capturePlacement::command, "astracapture");
 
         // every 1 second — -Disabled::* countdown
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin,
@@ -155,6 +158,7 @@ public final class AstraFeature implements Feature {
             if (listener instanceof AstraListener astra) {
                 astra.active = false;
                 astra.pendingVoid.clear();
+                astra.pendingCaptures.clear();
             }
             org.bukkit.event.HandlerList.unregisterAll(listener);
             listener = null;
@@ -1434,6 +1438,7 @@ public final class AstraFeature implements Feature {
 
     private final class AstraListener implements Listener {
         private final java.util.Map<UUID, VoidClick> pendingVoid = new java.util.HashMap<>();
+        private final java.util.Map<UUID, Object> pendingCaptures = new java.util.HashMap<>();
         private boolean active = true;
 
         private final class VoidClick {
@@ -1587,8 +1592,10 @@ public final class AstraFeature implements Feature {
                     handleRightClickProjection(player);
                 }
                 handleRightClickDrift(player, action, clicked);
-                if (action == Action.RIGHT_CLICK_BLOCK && clicked != null) {
-                    handleRightClickMobSummon(player, clicked);
+                if (action == Action.RIGHT_CLICK_BLOCK && clicked != null
+                        && event.useItemInHand() != Event.Result.DENY
+                        && event.useInteractedBlock() != Event.Result.DENY) {
+                    handleRightClickMobSummon(event, player, clicked);
                 }
             }
         }
@@ -1895,7 +1902,7 @@ public final class AstraFeature implements Feature {
             }
         }
 
-        private void handleRightClickMobSummon(Player player, Block clicked) {
+        private void handleRightClickMobSummon(PlayerInteractEvent event, Player player, Block clicked) {
             if (Bliss.isDisabled(player) || !player.isSneaking()) {
                 return;
             }
@@ -1909,28 +1916,52 @@ public final class AstraFeature implements Feature {
                 return;
             }
             if (!clicked.getWorld().equals(player.getWorld())
+                    || !clicked.getWorld().isChunkLoaded(clicked.getX() >> 4, clicked.getZ() >> 4)
                     || clicked.getLocation().distance(player.getLocation()) > 5.0) {
                 return;
             }
-            String name = player.getName();
-            String listKey = "-mobkills::" + name + "::*";
-            Object second = Vars.getTemp("-mobkills::" + name + "::2");
-            Object first = Vars.getTemp("-mobkills::" + name + "::1");
-            Location spawnLoc = clicked.getLocation().clone().add(0, 1, 0);
-            if (second != null) {
-                EntityType type = parseEntityType(String.valueOf(second));
-                if (type != null) {
-                    Entity spawned = player.getWorld().spawnEntity(spawnLoc, type);
-                    Vars.setTemp("-AstraSpawning::" + spawned.getUniqueId(), 3);
+            UUID id = player.getUniqueId();
+            String prefix = "-mobkills::" + player.getName() + "::";
+            Object first = Vars.getTemp(prefix + "1"), second = Vars.getTemp(prefix + "2");
+            if (AstraCaptureRules.slot(first, second) == 0 || pendingCaptures.containsKey(id)
+                    || pendingCaptures.size() >= 512) return;
+            try {
+                UUID world = player.getWorld().getUID();
+                int slot = player.getInventory().getHeldItemSlot();
+                ItemStack main = player.getInventory().getItemInMainHand().clone();
+                ItemStack gem = off.clone();
+                org.bukkit.block.data.BlockData original = clicked.getBlockData().clone();
+                Object token = new Object();
+                pendingCaptures.put(id, token);
+                try {
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!pendingCaptures.remove(id, token)) return;
+                        try {
+                            if (!active || !player.isOnline() || !player.isValid() || player.isDead()
+                                    || Bukkit.getPlayer(id) != player || !player.isSneaking()
+                                    || !world.equals(player.getWorld().getUID())
+                                    || player.getInventory().getHeldItemSlot() != slot
+                                    || !main.equals(player.getInventory().getItemInMainHand())
+                                    || !gem.equals(player.getInventory().getItemInOffHand())
+                                    || Bliss.isDisabled(player)
+                                    || event.useItemInHand() == Event.Result.DENY
+                                    || event.useInteractedBlock() == Event.Result.DENY
+                                    || !clicked.getWorld().isChunkLoaded(clicked.getX() >> 4, clicked.getZ() >> 4)
+                                    || !original.equals(clicked.getBlockData())
+                                    || clicked.getLocation().distance(player.getLocation()) > 5.0
+                                    || !AstraCaptureRules.sameCaptures(first, second,
+                                            Vars.getTemp(prefix + "1"), Vars.getTemp(prefix + "2"))) return;
+                            capturePlacement.place(player, clicked);
+                        } catch (RuntimeException ex) {
+                            plugin.getLogger().warning("Astra deferred summon failed: " + ex);
+                        }
+                    });
+                } catch (RuntimeException ex) {
+                    pendingCaptures.remove(id, token);
+                    plugin.getLogger().warning("Astra summon could not be scheduled: " + ex);
                 }
-                removeFromTempList(listKey, second);
-            } else if (first != null) {
-                EntityType type = parseEntityType(String.valueOf(first));
-                if (type != null) {
-                    Entity spawned = player.getWorld().spawnEntity(spawnLoc, type);
-                    Vars.setTemp("-AstraSpawning::" + spawned.getUniqueId(), 3);
-                }
-                Vars.deleteTemp(listKey);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Astra summon check failed: " + ex);
             }
         }
 
@@ -2293,6 +2324,7 @@ public final class AstraFeature implements Feature {
             LivingEntity victim = event.getEntity();
             if (victim instanceof Player player) {
                 pendingVoid.remove(player.getUniqueId());
+                pendingCaptures.remove(player.getUniqueId());
                 if (soulOrbs != null) soulOrbs.stopPlayer(player.getUniqueId());
             }
 
@@ -2403,6 +2435,7 @@ public final class AstraFeature implements Feature {
         @EventHandler
         public void onVoidWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent event) {
             pendingVoid.remove(event.getPlayer().getUniqueId());
+            pendingCaptures.remove(event.getPlayer().getUniqueId());
             if (soulOrbs != null) soulOrbs.stopPlayer(event.getPlayer().getUniqueId());
         }
 
@@ -2412,6 +2445,7 @@ public final class AstraFeature implements Feature {
             Player player = event.getPlayer();
             UUID uuid = player.getUniqueId();
             pendingVoid.remove(uuid);
+            pendingCaptures.remove(uuid);
             if (soulOrbs != null) soulOrbs.stopPlayer(uuid);
 
             Vars.deleteTemp("-AstraGlowViewerTeamSent::" + uuid);
@@ -2495,18 +2529,6 @@ public final class AstraFeature implements Feature {
         }
         if (!entity.isDead()) {
             entity.remove();
-        }
-    }
-
-    private static EntityType parseEntityType(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String norm = raw.trim().toUpperCase().replace(' ', '_');
-        try {
-            return EntityType.valueOf(norm);
-        } catch (IllegalArgumentException ignored) {
-            return null;
         }
     }
 
