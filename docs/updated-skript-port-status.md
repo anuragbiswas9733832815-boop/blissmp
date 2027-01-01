@@ -35,7 +35,15 @@ features remain active unless explicitly changed below.
   listener, live victim in the original world and loaded hit chunk. Lethal,
   cancelled or world-changing hits may therefore show no dust. Other Life/Gold
   fragment handlers can still overlap; combat and protection-plugin behavior
-  need live testing.
+  need live testing. Life's food saturation and golden-apple absorption now
+  settle one tick after consumption, only for an uncancelled event, the same
+  live session/world, an unchanged eligible offhand gem and unchanged event
+  item. At most 512 owners and one pending consume per owner are tracked; a
+  second same-tick consume, changed item, cancellation or scheduling failure
+  can skip the passive. The event check cannot prove the food was actually
+  consumed or detect changes subsequently reverted. Apple absorption replaces
+  the current absorption effect as in the source, even if another plugin applied
+  it in the meantime; potion, food and plugin interactions need live testing.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world

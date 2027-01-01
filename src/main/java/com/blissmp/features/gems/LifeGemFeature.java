@@ -287,7 +287,10 @@ public class LifeGemFeature implements Feature {
     @Override
     public void disable() {
         if (listener != null) {
-            if (listener instanceof Handler handler) handler.active = false;
+            if (listener instanceof Handler handler) {
+                handler.active = false;
+                handler.pendingConsumes.clear();
+            }
             HandlerList.unregisterAll(listener);
             listener = null;
         }
@@ -592,6 +595,7 @@ public class LifeGemFeature implements Feature {
 
     static final class Handler implements Listener {
         private boolean active = true;
+        private final LifeConsumePending pendingConsumes = new LifeConsumePending();
         private final LifePrecinctVisual precinctVisuals;
         Handler(LifePrecinctVisual precinctVisuals) { this.precinctVisuals = precinctVisuals; }
 
@@ -1333,48 +1337,56 @@ public class LifeGemFeature implements Feature {
         /* --- consume: saturation / golden apple absorption --- */
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
         public void onConsume(PlayerItemConsumeEvent e) {
-            Player p = e.getPlayer();
-            if (Bliss.isDisabled(p)) return;
-            Material item = e.getItem().getType();
-            boolean golden = item == Material.GOLDEN_APPLE;
-            boolean enchanted = item == Material.ENCHANTED_GOLDEN_APPLE;
-            ItemStack off = p.getInventory().getItemInOffHand();
-            boolean gem = Bliss.isWieldingGemOrGold(off, "life")
-                    && (Bliss.isGoldGem(off) || Bliss.energyOrZero(off) > 2);
-            if (!gem) return;
-
-            if (!golden && !enchanted) {
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (!p.isOnline()) return;
-                    if (Bliss.getGemTier(off) == 1) {
-                        p.setSaturation(Math.min(20f, Math.max(0f,
-                                p.getSaturation() + p.getSaturation() / 2f)));
-                    }
-                    if (Bliss.getTier(off) == 2) {
-                        p.setSaturation(Math.min(20f, Math.max(0f,
-                                p.getSaturation() + p.getSaturation())));
-                    }
-                }, 1L);
-                return;
-            }
-            if (golden) {
-                p.removePotionEffect(PotionEffectType.ABSORPTION);
-                p.addPotionEffect(new PotionEffect(
-                        PotionEffectType.ABSORPTION, 60 * 20, 1, false, false, true));
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (p.isOnline()) {
-                        p.setSaturation(20f);
-                    }
-                }, 1L);
-            } else {
-                p.removePotionEffect(PotionEffectType.ABSORPTION);
-                p.addPotionEffect(new PotionEffect(
-                        PotionEffectType.ABSORPTION, 60 * 20, 4, false, false, true));
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (p.isOnline()) {
-                        p.setSaturation(20f);
-                    }
-                }, 1L);
+            try {
+                Player p = e.getPlayer();
+                if (Bliss.isDisabled(p)) return;
+                ItemStack gem = p.getInventory().getItemInOffHand();
+                if (!Bliss.isWieldingGemOrGold(gem, "life")
+                        || (!Bliss.isGoldGem(gem) && Bliss.energyOrZero(gem) <= 2)) return;
+                ItemStack gemSnapshot = gem.clone();
+                ItemStack consumed = e.getItem().clone();
+                Material item = consumed.getType();
+                boolean golden = item == Material.GOLDEN_APPLE;
+                boolean enchanted = item == Material.ENCHANTED_GOLDEN_APPLE;
+                UUID id = p.getUniqueId();
+                UUID world = p.getWorld().getUID();
+                Object token = pendingConsumes.begin(id);
+                if (token == null) return;
+                try {
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!pendingConsumes.finish(id, token)) return;
+                        try {
+                            ItemStack current = p.getInventory().getItemInOffHand();
+                            boolean eligible = p.isOnline() && p.isValid() && !p.isDead() && !Bliss.isDisabled(p)
+                                    && Bliss.isWieldingGemOrGold(current, "life")
+                                    && (Bliss.isGoldGem(current) || Bliss.energyOrZero(current) > 2);
+                            if (!LifeConsumeRules.commit(active, e.isCancelled(), Bukkit.getPlayer(id) == p,
+                                    world.equals(p.getWorld().getUID()), eligible, gemSnapshot.equals(current),
+                                    consumed.equals(e.getItem()))) return;
+                            if (golden || enchanted) {
+                                try {
+                                    p.removePotionEffect(PotionEffectType.ABSORPTION);
+                                    p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION,
+                                            60 * 20, enchanted ? 4 : 1, false, false, true));
+                                } catch (RuntimeException ex) {
+                                    plugin.getLogger().warning("Life apple absorption update failed: " + ex);
+                                }
+                                p.setSaturation(20f);
+                            } else {
+                                float result = LifeConsumeRules.saturation(p.getSaturation(),
+                                        Bliss.getGemTier(current) == 1, Bliss.getTier(current) == 2);
+                                if (Float.isFinite(result)) p.setSaturation(result);
+                            }
+                        } catch (RuntimeException ex) {
+                            plugin.getLogger().warning("Life consume update failed: " + ex);
+                        }
+                    });
+                } catch (RuntimeException ex) {
+                    pendingConsumes.finish(id, token);
+                    plugin.getLogger().warning("Life consume update could not be scheduled: " + ex);
+                }
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Life consume check failed: " + ex);
             }
         }
     }
