@@ -1064,7 +1064,10 @@ without resolving server-specific settings and prior branding changes.
   swaps; personal crafting inventory rearrangement remains allowed. Gem swapping,
   active abilities and shrines remain incomplete. Snap uses right-click while
   holding an unselected awakened item (not sneaking), locks nearby players' gem
-  clicks and hand swaps for 30 seconds, and has a 120-second cooldown. Snap now
+  clicks and hand swaps for 30 seconds, and has a 120-second cooldown. The gem
+  click block also cancels player-entity interactions when either hand has a
+  named gem; this can block ordinary entity interaction while a gem is in the
+  other hand. Hand/event routing and other plugins need live Paper testing. Snap now
   applies its gameplay state to all eligible targets before inventory inspection,
   particles, flashes or messages; failures for one target are isolated from the
   others. Gem-list feedback uses the script's uppercase labels and colors, and

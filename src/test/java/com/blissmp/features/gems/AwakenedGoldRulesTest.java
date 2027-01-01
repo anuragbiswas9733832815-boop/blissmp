@@ -93,6 +93,14 @@ class AwakenedGoldRulesTest {
         assertFalse(AwakenedGoldRules.wrathTarget(false, false, 1));
         assertFalse(AwakenedGoldRules.wrathTarget(false, true, Double.NaN));
     }
+    @Test void snappedGemInteractionRequiresAnAffectedPlayerAndEitherNamedGem() {
+        assertTrue(AwakenedGoldRules.snapBlocks(true, true, false));
+        assertTrue(AwakenedGoldRules.snapBlocks(true, false, true));
+        assertTrue(AwakenedGoldRules.snapBlocks(true, true, true));
+        assertFalse(AwakenedGoldRules.snapBlocks(true, false, false));
+        assertFalse(AwakenedGoldRules.snapBlocks(false, true, true));
+        assertFalse(AwakenedGoldRules.snapBlocks(false, false, false));
+    }
     @Test void snapFeedbackRecognizesGemNamesWithoutMatchingOrdinaryItems() {
         assertEquals(Set.of("fire"), AwakenedGoldRules.snapGemTypes("ꜰɪʀᴇ ɢᴇᴍ"));
         assertEquals(Set.of("strength"), AwakenedGoldRules.snapGemTypes("sᴛʀᴇɴɢᴛʜ ɢᴇᴍ"));

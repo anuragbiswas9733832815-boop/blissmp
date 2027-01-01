@@ -22,6 +22,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -206,17 +207,32 @@ final class AwakenedGoldSnap implements Listener {
         return Bliss.isAwakenedGoldGem(off) ? off : null;
     }
 
+    private boolean blocksGemInteraction(Player player) {
+        if (!isSnapped(player, System.currentTimeMillis())) return false;
+        return AwakenedGoldRules.snapBlocks(true, gemNamed(player.getInventory().getItemInMainHand()),
+                gemNamed(player.getInventory().getItemInOffHand()));
+    }
+
+    private void snapWarning(Player player) {
+        try { player.sendActionBar(Text.mm("&f <##F6A849>ʏᴏᴜʀ ɢᴇᴍꜱ ᴀʀᴇ ꜱɴᴀᴘᴘᴇᴅ")); }
+        catch (RuntimeException ex) { plugin.getLogger().warning("Snap warning failed: " + ex); }
+    }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void blockInteraction(PlayerInteractEvent event) {
-        Player player = event.getPlayer();
-        if (!isSnapped(player, System.currentTimeMillis())) return;
         Action action = event.getAction();
         if (action != Action.LEFT_CLICK_AIR && action != Action.LEFT_CLICK_BLOCK
                 && action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
-        if (gemNamed(player.getInventory().getItemInMainHand()) || gemNamed(player.getInventory().getItemInOffHand())) {
-            event.setCancelled(true);
-            player.sendActionBar(Text.mm("&f <##F6A849>ʏᴏᴜʀ ɢᴇᴍꜱ ᴀʀᴇ ꜱɴᴀᴘᴘᴇᴅ"));
-        }
+        if (!blocksGemInteraction(event.getPlayer())) return;
+        event.setCancelled(true);
+        snapWarning(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void blockEntityInteraction(PlayerInteractEntityEvent event) {
+        if (!blocksGemInteraction(event.getPlayer())) return;
+        event.setCancelled(true);
+        snapWarning(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

@@ -100,6 +100,10 @@ final class AwakenedGoldRules {
         return !self && alive && Double.isFinite(distanceSquared) && distanceSquared >= 0 && distanceSquared <= 49;
     }
 
+    static boolean snapBlocks(boolean snapped, boolean mainGem, boolean offGem) {
+        return snapped && (mainGem || offGem);
+    }
+
     static boolean cancelAwakenedMainUse(boolean awakenedMain, boolean selected) {
         return awakenedMain && !selected;
     }
