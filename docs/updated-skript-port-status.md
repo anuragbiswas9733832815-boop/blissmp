@@ -28,7 +28,14 @@ features remain active unless explicitly changed below.
   unloaded sample chunks and isolates viewer errors; other timer or armor
   failures may still interrupt the ability. Other Heart Lock and
   health-recalculation failures are not isolated by this change. Live particle,
-  combat and health-plugin testing is still required.
+  combat and health-plugin testing is still required. The ordinary Life gem's
+  undead-hit bonus now uses the source's tier multipliers independently of its
+  visual, with invalid or overflowing damage skipped. Its dust is deferred one
+  tick, requests forced visibility, and requires an uncancelled hit, active
+  listener, live victim in the original world and loaded hit chunk. Lethal,
+  cancelled or world-changing hits may therefore show no dust. Other Life/Gold
+  fragment handlers can still overlap; combat and protection-plugin behavior
+  need live testing.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world

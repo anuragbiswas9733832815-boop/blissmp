@@ -287,6 +287,7 @@ public class LifeGemFeature implements Feature {
     @Override
     public void disable() {
         if (listener != null) {
+            if (listener instanceof Handler handler) handler.active = false;
             HandlerList.unregisterAll(listener);
             listener = null;
         }
@@ -590,6 +591,7 @@ public class LifeGemFeature implements Feature {
     /* ------------------------------------------------------------------ */
 
     static final class Handler implements Listener {
+        private boolean active = true;
         private final LifePrecinctVisual precinctVisuals;
         Handler(LifePrecinctVisual precinctVisuals) { this.precinctVisuals = precinctVisuals; }
 
@@ -1294,14 +1296,10 @@ public class LifeGemFeature implements Feature {
             if (!isUndead(e.getEntity())) return;
             int energy = Bliss.energyOrZero(off);
             if (energy <= 4) return;
-            e.getEntity().getWorld().spawnParticle(Particle.DUST,
-                    e.getEntity().getLocation().add(0, 1, 0), 10,
-                    0.3, 0.4, 0.3, 0, new Particle.DustOptions(LIFE_PINK, 1f));
-            if (Bliss.getTier(off) == 2) {
-                e.setDamage(e.getDamage() * 2);
-            } else if (Bliss.getGemTier(off) == 1) {
-                e.setDamage(e.getDamage() * 1.5);
-            }
+            double damage = LifeUndeadDamage.calculate(e.getDamage(), Bliss.getTier(off), Bliss.getGemTier(off));
+            if (!Double.isFinite(damage)) return;
+            e.setDamage(damage);
+            GoldLifeParticles.schedule(plugin, () -> active, e, e.getEntity());
         }
 
         static boolean isUndead(Entity entity) {
