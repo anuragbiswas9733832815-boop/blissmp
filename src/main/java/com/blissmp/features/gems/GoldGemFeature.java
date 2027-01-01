@@ -28,6 +28,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
@@ -37,6 +38,7 @@ import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -87,7 +89,7 @@ public final class GoldGemFeature implements Feature {
             "life", "puff"};
     private static final int BASE_CMD = 4000;
 
-    private Listener listener;
+    private GoldListener listener;
     private GoldGemMenus menus;
     private GoldHarvestVisuals harvestVisuals;
     private GoldRitualCrown ritualCrown;
@@ -238,6 +240,7 @@ public final class GoldGemFeature implements Feature {
         }
         if (listener != null) {
             HandlerList.unregisterAll(listener);
+            listener.fluxArrows.clear();
             listener = null;
         }
     }
@@ -1920,7 +1923,18 @@ public final class GoldGemFeature implements Feature {
 
     private final class GoldListener implements Listener {
         private final BlissMP plugin;
+        private final GoldFluxArrow fluxArrows = new GoldFluxArrow();
         private GoldListener(BlissMP plugin) { this.plugin = plugin; }
+
+        @EventHandler(priority = EventPriority.LOWEST)
+        public void onPendingFluxHit(ProjectileHitEvent event) {
+            if (event.getEntity() instanceof Arrow arrow) fluxArrows.impact(arrow.getUniqueId());
+        }
+
+        @EventHandler(priority = EventPriority.LOWEST)
+        public void onPendingFluxDamage(EntityDamageByEntityEvent event) {
+            if (event.getDamager() instanceof Arrow arrow) fluxArrows.impact(arrow.getUniqueId());
+        }
 
         /** Lethal hit → harvest (Copy or Remove mode per config) the victim's unharvested gem. */
         @EventHandler(ignoreCancelled = true)
@@ -2235,7 +2249,7 @@ public final class GoldGemFeature implements Feature {
             if (!(event.getEntity() instanceof Player shooter)) return;
             if (!GoldFragmentCombatRules.arrowProc(event.getProjectile() instanceof Arrow, Bliss.isDisabled(shooter),
                     Bliss.goldGemHasGem(shooter, "flux"), ThreadLocalRandom.current().nextInt(100), 20)) return;
-            GoldFluxArrow.schedule(plugin, () -> listener == this, event, (Arrow) event.getProjectile());
+            fluxArrows.schedule(plugin, () -> listener == this, event, (Arrow) event.getProjectile());
         }
 
         /** Flux fragment — charged creeper cancel. */

@@ -1102,9 +1102,11 @@ without resolving server-specific settings and prior branding changes.
   entire cycle. Live combat and scheduler testing remain necessary. Its Fire/Flux bow procs
   require arrows rather than fireworks and wait a tick for bow-event cancellation.
   Gold Flux charges only the same valid, unembedded arrow in its original world
-  while the listener remains active. A hit before the delayed charge can miss
-  the proc; a still-valid piercing arrow may receive the charge after an earlier
-  hit. This does not change normal Flux or vow arrow handling. The ordinary
+  while the listener remains active. Up to 512 pending Gold charges are tracked;
+  observed arrow-hit or arrow-damage events before the delayed charge discard
+  that pending charge, even if later cancelled, so an early hit can miss the
+  proc. Hit ordering and reentrant plugin behavior still need live testing. This
+  does not remove existing normal Flux or vow charges. The ordinary
   Speed fragment's swimming Dolphin's Grace can be configured with
   `gold-gem.ordinary-fragments.dolphin-barefoot-seconds` and
   `dolphin-boots-seconds` (no boots, or boots without Depth Strider). The source
