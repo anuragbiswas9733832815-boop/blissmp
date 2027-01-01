@@ -1573,8 +1573,8 @@ class BlissCoreUnitTest {
                 "StrengthFeature must stamp target UUID on picker skulls");
         assertTrue(src.contains("resolveTrackedTarget("),
                 "StrengthFeature must resolve live target Player via UUID");
-        assertTrue(src.contains("returnItemSafely("),
-                "StrengthFeature must never drop/delete hopper items when inventory is full");
+        assertTrue(src.contains("retainBountyDeposit(") && src.contains("StrengthBountyRecoveryRules.sameSlot("),
+                "StrengthFeature must retain rejected deposits and recheck the validated snapshot");
         assertTrue(src.contains("canStartBountyAtDistance("),
                 "StrengthFeature must return items if target is already within 16 blocks");
         assertTrue(src.contains("@EventHandler(ignoreCancelled = true)")
