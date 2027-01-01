@@ -52,10 +52,16 @@ features remain active unless explicitly changed below.
   Bukkit bonemeal API and overlapping Life vow listener still require live
   protection-plugin testing. Vitality Vortex's double-click window now matches
   the source's strictly under 200 ms instead of 500 ms, and click history clears
-  on death, logout and feature disable. **Vortex is not protection-aware or
-  crash-safe:** its existing conversion writes blocks directly, may load chunks,
-  and its unconditional restoration can overwrite changes made after the cast;
-  interruption, shutdown or errors may leave blocks changed. Avoid using it in
+  on death, logout and feature disable. Vortex now skips unloaded chunks and
+  checks original block data before conversion, records attempted writes, and
+  restores only loaded blocks still matching its recorded output. It uses
+  physics-suppressed writes and no longer performs its late extra water removal.
+  Failed or skipped restorations are logged and reported to the caster. Cosmetic
+  rendering failures no longer stop the normal restoration timer. **Vortex is
+  still not protection-aware or crash-safe:** identical replacements cannot be
+  distinguished, overlapping casts and shared flags can conflict, and setup,
+  scheduling, shutdown or other errors may leave changed blocks or flags. Its
+  snapshots do not preserve arbitrary block-entity data. Avoid using it in
   valuable worlds until backed up and its lifecycle is reviewed and tested.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
