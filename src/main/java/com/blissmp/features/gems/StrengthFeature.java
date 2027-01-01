@@ -1561,7 +1561,7 @@ public final class StrengthFeature implements Feature {
         }
 
         /** Deposit hopper click rules. */
-        @EventHandler
+        @EventHandler(ignoreCancelled = true)
         public void onDepositClick(InventoryClickEvent event) {
             if (!(event.getWhoClicked() instanceof Player player)) {
                 return;
@@ -1590,27 +1590,18 @@ public final class StrengthFeature implements Feature {
                     return;
                 }
                 if (isHead(cursor)) {
-                    if (!isTargetHead(cursor, target)) {
+                    boolean matches = isTargetHead(cursor, target);
+                    ItemStack existing = event.getCurrentItem();
+                    InventoryAction action = event.getAction();
+                    boolean placeOne = action == InventoryAction.PLACE_ONE;
+                    boolean vanillaPlacement = placeOne || action == InventoryAction.PLACE_ALL
+                            || action == InventoryAction.PLACE_SOME;
+                    if (!StrengthBountyHeadRules.allow(matches, existing == null || existing.getType().isAir(),
+                            cursor.getAmount(), vanillaPlacement, placeOne)) {
                         event.setCancelled(true);
-                        actionbar(player, "<##F10303>That item does "
-                                + "not belong to the selected target.");
-                    } else if (isHead(event.getCurrentItem())) {
-                        event.setCancelled(true);
-                        actionbar(player, "<##F10303>Player heads must "
-                                + "use separate hopper slots.");
-                    } else if (cursor.getAmount() > 1) {
-                        // Place exactly 1 head cleanly instead of rejecting the whole stack
-                        event.setCancelled(true);
-                        ItemStack existing = event.getCurrentItem();
-                        if (existing != null && !existing.getType().isAir()) {
-                            return;
-                        }
-                        ItemStack single = cursor.clone();
-                        single.setAmount(1);
-                        event.getView().getTopInventory().setItem(rawSlot, single);
-                        ItemStack rest = cursor.clone();
-                        rest.setAmount(cursor.getAmount() - 1);
-                        event.getView().setCursor(rest);
+                        actionbar(player, matches
+                                ? "<##F10303>Place one head in an empty hopper slot; right-click a stack."
+                                : "<##F10303>That item does not belong to the selected target.");
                     }
                 } else {
                     if (!belongsTo(cursor, target)) {
@@ -1633,41 +1624,7 @@ public final class StrengthFeature implements Feature {
                     }
                     if (isHead(current)) {
                         event.setCancelled(true);
-                        if (!isTargetHead(current, target)) {
-                            actionbar(player, "<##F10303>That item "
-                                    + "does not belong to the "
-                                    + "selected target.");
-                        } else {
-                            int emptySlot = -1;
-                            for (int candidate = 0;
-                                 candidate < 5; candidate++) {
-                                ItemStack inSlot = event.getView()
-                                        .getTopInventory()
-                                        .getItem(candidate);
-                                if (inSlot == null
-                                        || inSlot.getType().isAir()) {
-                                    emptySlot = candidate;
-                                    break;
-                                }
-                            }
-                            if (emptySlot == -1) {
-                                actionbar(player,
-                                        "<##F10303>The bounty hopper "
-                                                + "is full.");
-                            } else {
-                                ItemStack single = current.clone();
-                                single.setAmount(1);
-                                event.getView().getTopInventory()
-                                        .setItem(emptySlot, single);
-                                if (current.getAmount() > 1) {
-                                    ItemStack rest = current.clone();
-                                    rest.setAmount(current.getAmount() - 1);
-                                    event.setCurrentItem(rest);
-                                } else {
-                                    event.setCurrentItem(null);
-                                }
-                            }
-                        }
+                        actionbar(player, "<##F10303>Move heads with the cursor, one per empty hopper slot.");
                     } else {
                         if (!belongsTo(current, target)) {
                             event.setCancelled(true);

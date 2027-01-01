@@ -110,7 +110,11 @@ features remain active unless explicitly changed below.
   and deposit handlers now require the owner's tracked inventory rather than a
   matching title, and the delayed picker-to-hopper handoff checks the same live
   player, open picker, target and pending inventory. Repeated picker clicks are
-  coalesced. An open deposit remains tracked through quit until its close event;
+  coalesced. Deposit clicks no longer manually split or move head stacks: shift
+  clicking heads is blocked, and players must use the cursor to put one matching
+  head in an empty slot (right-click to place one from a stack). Already-cancelled
+  clicks are ignored. Later plugins can still change interaction decisions. An
+  open deposit remains tracked through quit until its close event;
   if no close arrives it can remain stuck in memory. Deposit settlement, item
   returns and feature-disable handling are still not crash-atomic or fully
   guarded; failures or an unclosed inventory can lose or duplicate items. Avoid
