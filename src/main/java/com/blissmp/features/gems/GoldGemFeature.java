@@ -2193,14 +2193,7 @@ public final class GoldGemFeature implements Feature {
             if (!isUndead(victimEntity)) {
                 return;
             }
-            try {
-                Location above = victimEntity.getLocation().clone().add(0, 1, 0);
-                if (above.getWorld().isChunkLoaded(above.getBlockX() >> 4, above.getBlockZ() >> 4))
-                    above.getWorld().spawnParticle(Particle.DUST, above, 10, .3, .4, .3, 0,
-                            new Particle.DustOptions(Color.fromRGB(254, 4, 180), 1), true);
-            } catch (RuntimeException ex) {
-                plugin.getLogger().warning("Gold Life hit particles failed: " + ex.getMessage());
-            }
+            GoldLifeParticles.schedule(plugin, () -> listener == this, event, victimEntity);
             ItemStack offhand = attacker.getInventory().getItemInOffHand();
             if (!Bliss.isWieldingGemOrGold(offhand, "life")) {
                 double bonus = ordinaryFragmentSetting("life-undead-bonus", "life-undead-bonus");

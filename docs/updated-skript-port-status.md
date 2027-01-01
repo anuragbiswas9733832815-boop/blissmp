@@ -1099,9 +1099,13 @@ without resolving server-specific settings and prior branding changes.
   and death reset also update a clone instead of rebuilding the item, preserving
   unrelated metadata; ordinary Gold's Puff fragment protects farmland through
   player physical-interaction events without blocking unrelated blocks, and its
-  Fire melee proc can ignite non-player entities. Life's undead-hit dust now
-  requests forced visibility and cannot prevent the configured damage bonus if
-  rendering fails. Pending-return errors no longer block that player's passive
+  Fire melee proc can ignite non-player entities. Life's undead-hit dust requests
+  forced visibility and cannot prevent the configured damage bonus if rendering
+  fails. It renders at the saved hit location one tick later only if the event
+  remains uncancelled, the listener and victim remain valid, the victim is alive
+  in the same world, and the location's chunk is loaded. Thus lethal or
+  world-changing hits can lose their visual; the event damage bonus is unchanged.
+  Pending-return errors no longer block that player's passive
   refresh, and one player's passive error no longer stops the remaining players'
   refreshes. Individual potion, swimming and Flux-clearing steps are isolated
   within each player's refresh; item or eligibility checks can still skip the
