@@ -87,7 +87,16 @@ features remain active unless explicitly changed below.
   flight cap rejects the cast before consuming a charge. The normal and existing
   shared vow Storm entry points use this lifecycle. Projectile hit ordering,
   cloud effects, cancellation and live appearance still require Paper and
-  protection-plugin testing; storm clouds themselves remain a separate system.
+  protection-plugin testing. Normal and max storm clouds are now capped at 64
+  active sessions and stop on owner logout, death, world change, center-chunk
+  unload or feature disable. Their own tracked location, timer and ID records
+  are cleaned up best-effort on stop or scheduling failure; visual failures
+  disable later cloud visuals without stopping effect pulses or their timer.
+  At the cap, a new max cast is rejected before consuming charges, but an
+  already-launched normal projectile can still spend a charge without producing
+  a new cloud. Stacking into an existing normal cloud remains allowed. Already
+  scheduled lightning particles can outlast the cloud briefly. Live scheduler,
+  cloud stacking and protection-plugin testing is required.
   Storm attack-speed effects now use one six-tick transient modifier per target
   instead of overwriting their base attribute. The latest normal or max storm
   pulse wins; overlapping storms and other modifiers can therefore differ from

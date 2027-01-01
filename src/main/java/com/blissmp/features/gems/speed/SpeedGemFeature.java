@@ -1157,151 +1157,147 @@ public class SpeedGemFeature implements Feature {
         tset("-SpeedStormTimer::" + ownerUuid + "::" + id, v + add);
     }
 
-    /** {@code cloud(...)} — speed.sk:928 — the timed storm loop (1 tick per iteration). */
+    /** Remove only this storm's records; independent attempts avoid stranding later entries. */
+    private static void cleanupStorm(String ownerUuid, Location loc, int stormId) {
+        TerminalVelocityRules.effects(List.<Runnable>of(
+                () -> tlistRemove("-CloudLocations::" + ownerUuid, loc.clone()),
+                () -> tlistRemove("-SpeedStormIds::" + ownerUuid, stormId),
+                () -> tdel("-SpeedStormLocation::" + ownerUuid + "::" + stormId),
+                () -> tdel("-SpeedStormStage::" + ownerUuid + "::" + stormId),
+                () -> tdel("-SpeedStormTimer::" + ownerUuid + "::" + stormId),
+                () -> tdel("-SpeedStormStacked::" + ownerUuid + "::" + stormId)
+        ), ex -> plugin().getLogger().warning("Speed Storm record cleanup failed: " + ex));
+    }
+
+    /** The source's opening and storm particles; visual failures do not stop its pulse timer. */
+    private static void renderStormFrame(Location loc, int it, int maxLightning, boolean max) {
+        if (it <= 5) {
+            lightningLine(loc.clone().add(0, (it - 1) * 2.0, 0),
+                    loc.clone().add(0, it * 2.0, 0), 1);
+            return;
+        }
+        Location above = loc.clone().add(0, 10, 0);
+        double spread = max ? 1.52 : 1.42;
+        drawData(Particle.DUST_COLOR_TRANSITION, above, 8, new Vector(spread, .57, spread), 0,
+                new Particle.DustTransition(Color.fromRGB(166, 152, 151), Color.fromRGB(224, 220, 220), 4f));
+        drawData(Particle.DUST_COLOR_TRANSITION, above, 8, new Vector(spread, .57, spread), 0,
+                new Particle.DustTransition(Color.fromRGB(237, 230, 230), Color.fromRGB(115, 108, 108), 4f));
+        draw(Particle.ELECTRIC_SPARK, above, 15, new Vector(1.7, .68, 1.7), 0);
+        draw(Particle.FALLING_WATER, above, 10, new Vector(1.42, 0, 1.42), 0);
+        if ((it - 6) % 15 != 0) return;
+        soundAt(loc.getWorld(), above, "entity.lightning_bolt.thunder", 3f, 1.3f);
+        soundAt(loc.getWorld(), above, "item.trident.thunder", 1f, 1.1f);
+        if (maxLightning > 1) {
+            Vector v = new Vector(ThreadLocalRandom.current().nextDouble(1, 2),
+                    ThreadLocalRandom.current().nextDouble(1, 2),
+                    ThreadLocalRandom.current().nextDouble(1, 2)).normalize();
+            v.multiply(ThreadLocalRandom.current().nextDouble(0, 1.66));
+            v.setY(10);
+            lightning(loc.clone().add(v), new Vector(0, -1, 0), true, 12);
+            expandingRod(loc.clone().add(0, .2, 0), 1.1, 12);
+        } else {
+            lightning(loc.clone().add(0, 10, 0), new Vector(0, -1, 0), true, 12);
+            expandingCloud(loc.clone().add(0, .2, 0), 1.1, 4.5);
+        }
+    }
+
+    private static void stormOpening(Location loc) {
+        World world = loc.getWorld();
+        if (world == null || !world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) return;
+        TerminalVelocityRules.effects(List.<Runnable>of(
+                () -> expandingRod(loc.clone().add(0, .2, 0), 1.1, 12),
+                () -> expandingCloud(loc.clone().add(0, .2, 0), 1.1, 4.5)
+        ), ex -> plugin().getLogger().warning("Speed Storm opening visual failed: " + ex));
+    }
+
+    /** {@code cloud(...)} — normal timed storm; stacking remains source-compatible. */
     private static void cloud(Location loc, Player owner, int maxLightning, int stage) {
         if (speedStormTryStack(loc, owner, stage)) {
-            soundAt(loc.getWorld(), loc, "block.amethyst_cluster.break", 0.6f, 1.4f);
+            try { soundAt(loc.getWorld(), loc, "block.amethyst_cluster.break", .6f, 1.4f); }
+            catch (RuntimeException ex) { plugin().getLogger().warning("Speed Storm stack sound failed: " + ex); }
+            return;
+        }
+        if (stormCloudSessions == null || !stormCloudSessions.hasCapacity()) {
+            try { msg(owner, "<#FF8A8A>Too many storm clouds are active; this cloud was skipped."); }
+            catch (RuntimeException ex) { plugin().getLogger().warning("Speed Storm capacity notice failed: " + ex); }
             return;
         }
         String ownerUuid = uk(owner.getUniqueId());
-        int nextId = 0;
         Object n = tget("-SpeedStormNextId::" + ownerUuid);
-        if (n instanceof Number num) nextId = num.intValue();
-        nextId++;
-        tset("-SpeedStormNextId::" + ownerUuid, nextId);
-        int stormId = nextId;
-        tset("-SpeedStormLocation::" + ownerUuid + "::" + stormId, loc.clone());
-        tset("-SpeedStormStage::" + ownerUuid + "::" + stormId, stage);
-        tset("-SpeedStormTimer::" + ownerUuid + "::" + stormId, stormDuration(stage));
-        tlistAdd("-SpeedStormIds::" + ownerUuid, stormId);
-        tlistAdd("-CloudLocations::" + ownerUuid, loc.clone());
-
-        expandingRod(loc.clone().add(0, 0.2, 0), 1.1, 12);
-        expandingCloud(loc.clone().add(0, 0.2, 0), 1.1, 4.5);
-
+        int stormId = (n instanceof Number num ? num.intValue() : 0) + 1;
+        Runnable cleanup = () -> cleanupStorm(ownerUuid, loc, stormId);
+        try {
+            tset("-SpeedStormNextId::" + ownerUuid, stormId);
+            tset("-SpeedStormLocation::" + ownerUuid + "::" + stormId, loc.clone());
+            tset("-SpeedStormStage::" + ownerUuid + "::" + stormId, stage);
+            tset("-SpeedStormTimer::" + ownerUuid + "::" + stormId, stormDuration(stage));
+            tlistAdd("-SpeedStormIds::" + ownerUuid, stormId);
+            tlistAdd("-CloudLocations::" + ownerUuid, loc.clone());
+        } catch (RuntimeException ex) {
+            cleanup.run();
+            plugin().getLogger().warning("Speed Storm setup failed: " + ex);
+            return;
+        }
         final int[] iteration = {0};
-        new BukkitRunnable() {
-            @Override public void run() {
-                Object t = tget("-SpeedStormTimer::" + ownerUuid + "::" + stormId);
-                int timer = t instanceof Number num ? num.intValue() : 0;
-                if (timer <= 0 || owner == null || !owner.isValid()) {
-                    cancel();
-                    tlistRemove("-CloudLocations::" + ownerUuid, loc.clone());
-                    tlistRemove("-SpeedStormIds::" + ownerUuid, stormId);
-                    tdel("-SpeedStormLocation::" + ownerUuid + "::" + stormId);
-                    tdel("-SpeedStormStage::" + ownerUuid + "::" + stormId);
-                    tdel("-SpeedStormTimer::" + ownerUuid + "::" + stormId);
-                    tdel("-SpeedStormStacked::" + ownerUuid + "::" + stormId);
-                    return;
-                }
-                iteration[0]++;
-                int it = iteration[0];
-                if (it <= 5) {
-                    if (it == 1) {
-                        speedStormEffects(loc, owner, stage);
-                    }
-                    lightningLine(loc.clone().add(0, (it - 1) * 2.0, 0),
-                            loc.clone().add(0, it * 2.0, 0), 1);
-                    tset("-SpeedStormTimer::" + ownerUuid + "::" + stormId, timer - 1);
-                    return;
-                }
-                Location above = loc.clone().add(0, 10, 0);
-                drawData(Particle.DUST_COLOR_TRANSITION, above, 8, new Vector(1.42, 0.57, 1.42), 0,
-                        new Particle.DustTransition(Color.fromRGB(166, 152, 151),
-                                Color.fromRGB(224, 220, 220), 4f));
-                drawData(Particle.DUST_COLOR_TRANSITION, above, 8, new Vector(1.42, 0.57, 1.42), 0,
-                        new Particle.DustTransition(Color.fromRGB(237, 230, 230),
-                                Color.fromRGB(115, 108, 108), 4f));
-                draw(Particle.ELECTRIC_SPARK, above, 15, new Vector(1.7, 0.68, 1.7), 0);
-                draw(Particle.FALLING_WATER, above, 10, new Vector(1.42, 0, 1.42), 0);
-                if (it % 5 == 0) {
-                    speedStormEffects(loc, owner, stage);
-                }
-                if ((it - 6) % 15 == 0) {
-                    // Skript's bare {_lightning} != {_maxLightning} line guards only the
-                    // (dead) {_lightning} increment — no-op here.
-                    soundAt(loc.getWorld(), above, "entity.lightning_bolt.thunder", 3f, 1.3f);
-                    soundAt(loc.getWorld(), above, "item.trident.thunder", 1f, 1.1f);
-                    if (maxLightning > 1) {
-                        Vector v = new Vector(
-                                ThreadLocalRandom.current().nextDouble(1, 2),
-                                ThreadLocalRandom.current().nextDouble(1, 2),
-                                ThreadLocalRandom.current().nextDouble(1, 2)).normalize();
-                        v.multiply(ThreadLocalRandom.current().nextDouble(0, 1.66));
-                        v.setY(10);
-                        lightning(loc.clone().add(v), new Vector(0, -1, 0), true, 12);
-                        expandingRod(loc.clone().add(0, 0.2, 0), 1.1, 12);
-                    } else {
-                        lightning(loc.clone().add(0, 10, 0), new Vector(0, -1, 0), true, 12);
-                        expandingCloud(loc.clone().add(0, 0.2, 0), 1.1, 4.5);
-                    }
-                }
-                tset("-SpeedStormTimer::" + ownerUuid + "::" + stormId, timer - 1);
+        final boolean[] visuals = {true};
+        boolean started = stormCloudSessions.start(owner, loc, () -> {
+            Object t = tget("-SpeedStormTimer::" + ownerUuid + "::" + stormId);
+            int timer = t instanceof Number num ? num.intValue() : 0;
+            if (timer <= 0) return false;
+            int it = ++iteration[0];
+            if (it == 1 || it > 5 && it % 5 == 0) {
+                try { speedStormEffects(loc, owner, stage); }
+                catch (RuntimeException ex) { plugin().getLogger().warning("Speed Storm pulse failed: " + ex); }
             }
-        }.runTaskTimer(plugin(), 1L, 1L);
+            if (visuals[0]) {
+                try { renderStormFrame(loc, it, maxLightning, false); }
+                catch (RuntimeException ex) {
+                    visuals[0] = false;
+                    plugin().getLogger().warning("Speed Storm cloud visuals stopped: " + ex);
+                }
+            }
+            // Another event can stack or clear this storm during an effect callback.
+            Object latest = tget("-SpeedStormTimer::" + ownerUuid + "::" + stormId);
+            if (!(latest instanceof Number remaining)) return false;
+            tset("-SpeedStormTimer::" + ownerUuid + "::" + stormId, remaining.intValue() - 1);
+            return true;
+        }, cleanup);
+        if (started) stormOpening(loc);
     }
 
-    /** {@code cloud2(...)} — speed.sk:966 — max-lightning variant (400 ticks). */
+    /** {@code cloud2(...)} — max storm, bounded to 400 ticks. */
     private static void cloud2(Location loc, Player owner, int maxLightning) {
+        if (stormCloudSessions == null || !stormCloudSessions.hasCapacity()) {
+            try { msg(owner, "<#FF8A8A>Too many storm clouds are active; this cloud was skipped."); }
+            catch (RuntimeException ex) { plugin().getLogger().warning("Speed Storm capacity notice failed: " + ex); }
+            return;
+        }
         String ownerUuid = uk(owner.getUniqueId());
-        tlistAdd("-MaxCloudLocations::" + ownerUuid, loc.clone());
-        expandingRod(loc.clone().add(0, 0.2, 0), 1.1, 12);
-        expandingCloud(loc.clone().add(0, 0.2, 0), 1.1, 4.5);
-        new BukkitRunnable() {
-            int iteration = 0;
-            @Override public void run() {
-                iteration++;
-                int it = iteration;
-                if (it <= 5) {
-                    if (it == 1) {
-                        speedStormMaxEffects(loc, owner);
-                    }
-                    lightningLine(loc.clone().add(0, (it - 1) * 2.0, 0),
-                            loc.clone().add(0, it * 2.0, 0), 1);
-                    if (it >= 400) {
-                        finish();
-                    }
-                    return;
-                }
-                Location above = loc.clone().add(0, 10, 0);
-                drawData(Particle.DUST_COLOR_TRANSITION, above, 8, new Vector(1.52, 0.57, 1.52), 0,
-                        new Particle.DustTransition(Color.fromRGB(166, 152, 151),
-                                Color.fromRGB(224, 220, 220), 4f));
-                drawData(Particle.DUST_COLOR_TRANSITION, above, 8, new Vector(1.52, 0.57, 1.52), 0,
-                        new Particle.DustTransition(Color.fromRGB(237, 230, 230),
-                                Color.fromRGB(115, 108, 108), 4f));
-                draw(Particle.ELECTRIC_SPARK, above, 15, new Vector(1.7, 0.68, 1.7), 0);
-                draw(Particle.FALLING_WATER, above, 10, new Vector(1.42, 0, 1.42), 0);
-                if (it % 5 == 0) {
-                    speedStormMaxEffects(loc, owner);
-                }
-                if ((it - 6) % 15 == 0) {
-                    soundAt(loc.getWorld(), above, "entity.lightning_bolt.thunder", 3f, 1.3f);
-                    soundAt(loc.getWorld(), above, "item.trident.thunder", 1f, 1.1f);
-                    if (maxLightning > 1) {
-                        Vector v = new Vector(
-                                ThreadLocalRandom.current().nextDouble(1, 2),
-                                ThreadLocalRandom.current().nextDouble(1, 2),
-                                ThreadLocalRandom.current().nextDouble(1, 2)).normalize();
-                        v.multiply(ThreadLocalRandom.current().nextDouble(0, 1.66));
-                        v.setY(10);
-                        lightning(loc.clone().add(v), new Vector(0, -1, 0), true, 12);
-                        expandingRod(loc.clone().add(0, 0.2, 0), 1.1, 12);
-                    } else {
-                        lightning(loc.clone().add(0, 10, 0), new Vector(0, -1, 0), true, 12);
-                        expandingCloud(loc.clone().add(0, 0.2, 0), 1.1, 4.5);
-                    }
-                }
-                if (it >= 400) {
-                    finish();
+        Runnable cleanup = () -> tlistRemove("-MaxCloudLocations::" + ownerUuid, loc.clone());
+        try { tlistAdd("-MaxCloudLocations::" + ownerUuid, loc.clone()); }
+        catch (RuntimeException ex) {
+            cleanup.run();
+            plugin().getLogger().warning("Max Speed Storm setup failed: " + ex);
+            return;
+        }
+        final int[] iteration = {0};
+        final boolean[] visuals = {true};
+        boolean started = stormCloudSessions.start(owner, loc, () -> {
+            int it = ++iteration[0];
+            if (it == 1 || it > 5 && it % 5 == 0) {
+                try { speedStormMaxEffects(loc, owner); }
+                catch (RuntimeException ex) { plugin().getLogger().warning("Max Speed Storm pulse failed: " + ex); }
+            }
+            if (visuals[0]) {
+                try { renderStormFrame(loc, it, maxLightning, true); }
+                catch (RuntimeException ex) {
+                    visuals[0] = false;
+                    plugin().getLogger().warning("Max Speed Storm cloud visuals stopped: " + ex);
                 }
             }
-
-            private void finish() {
-                cancel();
-                tlistRemove("-MaxCloudLocations::" + ownerUuid, loc.clone());
-            }
-        }.runTaskTimer(plugin(), 1L, 1L);
+            return it < 400;
+        }, cleanup);
+        if (started) stormOpening(loc);
     }
 
     // ==================================================================
@@ -1368,6 +1364,10 @@ public class SpeedGemFeature implements Feature {
         int clouds = tget("-Clouds::" + uuid) instanceof Number n ? n.intValue() : 3;
         if (clouds != 3) {
             msg(p, "<#FF8A8A>You need to have max clouds!");
+            return;
+        }
+        if (stormCloudSessions == null || !stormCloudSessions.hasCapacity()) {
+            msg(p, "<#FF8A8A>Too many storm clouds are active; try again shortly.");
             return;
         }
         tset("-Clouds::" + uuid, 0);
@@ -1625,6 +1625,7 @@ public class SpeedGemFeature implements Feature {
     private static int dolphinTick;
     private static SpeedStormFlights stormFlights;
     private static SpeedStormAttackModifiers stormAttackModifiers;
+    private static SpeedStormCloudSessions stormCloudSessions;
     private Handler listener;
     private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
@@ -1837,6 +1838,8 @@ public class SpeedGemFeature implements Feature {
 
     @Override
     public void enable(BlissMP p) {
+        stormCloudSessions = new SpeedStormCloudSessions(p);
+        stormCloudSessions.enable();
         stormAttackModifiers = new SpeedStormAttackModifiers(p);
         stormAttackModifiers.enable();
         stormFlights = new SpeedStormFlights(p, SpeedGemFeature::stormLand);
@@ -1852,6 +1855,10 @@ public class SpeedGemFeature implements Feature {
 
     @Override
     public void disable() {
+        if (stormCloudSessions != null) {
+            stormCloudSessions.disable();
+            stormCloudSessions = null;
+        }
         if (stormAttackModifiers != null) {
             stormAttackModifiers.disable();
             stormAttackModifiers = null;
