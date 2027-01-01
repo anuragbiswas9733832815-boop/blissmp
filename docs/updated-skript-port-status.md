@@ -55,8 +55,14 @@ features remain active unless explicitly changed below.
   denied air item. Duplicate pending clicks are coalesced. Vanilla may already
   deny air-item use before listeners run, so an existing air denial cannot be
   distinguished reliably from another plugin's denial; air clicks are not fully
-  protection-aware. Storm inputs are separate and unchanged. Collision and hazard
-  checks are not exhaustive, and teleport/protection-plugin testing is needed.
+  protection-aware. Collision and hazard checks are not exhaustive, and
+  teleport/protection-plugin testing is needed. Normal Storm and entity-targeted
+  Max Storm also defer their input by one tick and check the same player, world,
+  slot and held item. Max Storm rejects cancelled or invalid entity interactions;
+  a same-tick max intent suppresses the normal cast even if the max event is later
+  cancelled. Normal Storm respects denied block/item use and new air-item denial,
+  with the same pre-denied-air ambiguity described above. Live interaction and
+  protection-plugin testing remains necessary.
   Speed's Dolphin's Grace now requires swimming and
   permits ordinary boots but excludes Depth Strider, matching the updated source;
   it no longer applies while standing on land. Held Speed Gem eligibility is

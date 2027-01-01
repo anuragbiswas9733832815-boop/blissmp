@@ -1872,6 +1872,8 @@ public class SpeedGemFeature implements Feature {
         if (listener != null) {
             listener.active = false;
             listener.pendingTerminal.clear();
+            listener.pendingStorm.clear();
+            listener.pendingMaxStorm.clear();
             HandlerList.unregisterAll(listener);
             listener = null;
         }
@@ -1887,6 +1889,8 @@ public class SpeedGemFeature implements Feature {
     static final class Handler implements Listener {
         private boolean active = true;
         private final Map<UUID, Object> pendingTerminal = new HashMap<>();
+        private final Map<UUID, Object> pendingStorm = new HashMap<>();
+        private final Map<UUID, Object> pendingMaxStorm = new HashMap<>();
 
         // ---- on damage: lightning cancel + blur interrupt (speed.sk:3, 10)
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -1930,11 +1934,9 @@ public class SpeedGemFeature implements Feature {
                     queueTerminal(e, p, item, off);
             }
 
-            // storm snowball (only when Max Cloud wasn't just cast on an entity)
-            Object maxTick = tget("-SpeedMaxCloudTick::" + uuid);
-            if (!(maxTick instanceof Integer mt && mt == Bukkit.getCurrentTick())) {
-                launchStormSnowball(p);
-            }
+            // Storm uses the final interaction state too; max-storm intent wins regardless of event order.
+            ItemStack held = p.getInventory().getItemInMainHand();
+            if (Bliss.isWieldingGemOrGold(held, "speed")) queueStorm(e, p, held);
         }
 
         private void queueTerminal(PlayerInteractEvent event, Player player, ItemStack main, ItemStack off) {
@@ -1971,6 +1973,67 @@ public class SpeedGemFeature implements Feature {
             }
         }
 
+        private boolean stormPlayerReady(Player player, UUID id, UUID world, int slot, ItemStack snapshot) {
+            return SpeedStormClickRules.playerReady(active, player.isOnline(), !player.isDead(),
+                    Bukkit.getPlayer(id) == player, player.getWorld().getUID().equals(world),
+                    player.getInventory().getHeldItemSlot() == slot,
+                    snapshot.equals(player.getInventory().getItemInMainHand()), Bliss.isDisabled(player));
+        }
+
+        private void queueStorm(PlayerInteractEvent event, Player player, ItemStack item) {
+            UUID id = player.getUniqueId();
+            Object token = new Object();
+            if (pendingStorm.putIfAbsent(id, token) != null) return;
+            try {
+                UUID world = player.getWorld().getUID();
+                int slot = player.getInventory().getHeldItemSlot(), clickTick = Bukkit.getCurrentTick();
+                ItemStack snapshot = item.clone();
+                boolean block = event.getAction() == Action.RIGHT_CLICK_BLOCK;
+                boolean initialItemDenied = event.useItemInHand() == Event.Result.DENY;
+                Bukkit.getScheduler().runTask(plugin(), () -> {
+                    if (!pendingStorm.remove(id, token)) return;
+                    try {
+                        Object maxTick = tget("-SpeedMaxCloudTick::" + id);
+                        if (maxTick instanceof Integer mt && mt == clickTick) return;
+                        if (!stormPlayerReady(player, id, world, slot, snapshot)
+                                || !TerminalVelocityRules.clickAllowed(block, initialItemDenied,
+                                event.useItemInHand() == Event.Result.DENY,
+                                event.useInteractedBlock() == Event.Result.DENY)) return;
+                        launchStormSnowball(player);
+                    } catch (RuntimeException ex) { plugin().getLogger().warning("Speed Storm deferred click failed: " + ex); }
+                });
+            } catch (RuntimeException ex) {
+                pendingStorm.remove(id, token);
+                plugin().getLogger().warning("Speed Storm click could not be scheduled: " + ex);
+            }
+        }
+
+        private void queueMaxStorm(PlayerInteractEntityEvent event, Player player, ItemStack item) {
+            UUID id = player.getUniqueId();
+            Object token = new Object();
+            if (pendingMaxStorm.putIfAbsent(id, token) != null) return;
+            try {
+                UUID world = player.getWorld().getUID();
+                int slot = player.getInventory().getHeldItemSlot();
+                ItemStack snapshot = item.clone();
+                Entity target = event.getRightClicked();
+                Bukkit.getScheduler().runTask(plugin(), () -> {
+                    if (!pendingMaxStorm.remove(id, token)) return;
+                    try {
+                        if (!stormPlayerReady(player, id, world, slot, snapshot)
+                                || !SpeedStormClickRules.targetReady(event.isCancelled(), target.isValid() && !target.isDead(),
+                                target.getWorld().getUID().equals(world))
+                                || !Bliss.isWieldingGemOrGold(snapshot, "speed")
+                                || Bliss.getTier(snapshot) != 2 || !Bliss.gemNotBroken(snapshot)) return;
+                        castVowMaxStorm(player);
+                    } catch (RuntimeException ex) { plugin().getLogger().warning("Max Speed Storm deferred click failed: " + ex); }
+                });
+            } catch (RuntimeException ex) {
+                pendingMaxStorm.remove(id, token);
+                plugin().getLogger().warning("Max Speed Storm click could not be scheduled: " + ex);
+            }
+        }
+
         // ---- on right click on entity → max cloud (speed.sk:954)
         @EventHandler
         public void onRightClickEntity(PlayerInteractEntityEvent e) {
@@ -1983,7 +2046,7 @@ public class SpeedGemFeature implements Feature {
             if (Bliss.getTier(held) != 2) return;
             if (!Bliss.gemNotBroken(held)) return;
             tset("-SpeedMaxCloudTick::" + uuid, Bukkit.getCurrentTick());
-            castVowMaxStorm(p);
+            if (!e.isCancelled()) queueMaxStorm(e, p, held);
         }
 
         // ---- on death (speed.sk:1124)
@@ -2066,6 +2129,8 @@ public class SpeedGemFeature implements Feature {
         public void onQuit(PlayerQuitEvent e) {
             Player p = e.getPlayer();
             pendingTerminal.remove(p.getUniqueId());
+            pendingStorm.remove(p.getUniqueId());
+            pendingMaxStorm.remove(p.getUniqueId());
             String uuid = uk(p.getUniqueId());
             speedHideBlurNPCs(p);
             tlistRemove("-BlurSkinRefreshPlayers", uuid);
