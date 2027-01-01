@@ -97,8 +97,13 @@ features remain active unless explicitly changed below.
   left/right orientation.
   Chad visuals skip unloaded samples and isolate individual particle/player
   failures; visual failure no longer prevents solo activation. Timer setup and
-  gameplay state remain separate failure risks. Live particle, combat and
-  protection-plugin testing is still required.
+  gameplay state remain separate failure risks. Bounty's trail now uses the
+  source's 0.4-block direction step, eye-minus-0.7 start, 16 samples, size-one
+  dust and forced visibility (three particles for trusted viewers, two for the
+  hunter). It retains the two-tick throttle, skips unloaded chunks and invalid
+  geometry, and isolates viewer failures. At most the first 128 trusted-list
+  entries receive the trail. Live particle, combat and protection-plugin testing
+  is still required.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world

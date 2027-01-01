@@ -531,52 +531,49 @@ public final class StrengthFeature implements Feature {
         player.openInventory(gui);
     }
 
-    /**
-     * {@code BountyHunter(p1, p2)} — the red trail along the line of
-     * sight toward the bounty target (throttled to every 2 ticks for clarity).
-     */
-    public static void bountyHunter(Player p1, Player p2) {
-        if (!p2.isOnline()) {
-            return;
-        }
-        if (!Bliss.sameWorld(p1.getLocation(), p2.getLocation())) {
-            return;
-        }
-        UUID hunterUuid = p1.getUniqueId();
-        int tick = Vars.getTempInt("-StrengthBountyTick::" + hunterUuid, 0) + 1;
-        Vars.setTemp("-StrengthBountyTick::" + hunterUuid, tick);
-        if ((tick & 1) != 0) {
-            return;
-        }
-        Vector v = p2.getEyeLocation().toVector()
-                .subtract(p1.getEyeLocation().toVector());
-        if (v.lengthSquared() <= 1.0e-12) {
-            return;
-        }
-        v = Bliss.safeNormalize(v).multiply(0.45);
-        Location loc = p1.getEyeLocation().add(0, -0.5, 0);
-        int steps = (int) Math.floor(
-                loc.distance(p2.getLocation()) / 0.45);
-        if (steps > 20) {
-            steps = 20;
-        }
-        List<Object> trusted = Vars.getTempList(
-                "-StrengthBountyTrusted::" + uuidKey(p1) + "::*");
-        Particle.DustOptions dust = new Particle.DustOptions(redDust(), 1.15f);
-        for (int i = 0; i < steps; i++) {
-            loc.add(v);
-            if (trusted != null) {
-                for (Object entry : trusted) {
-                    if (entry instanceof Player trustedPlayer
-                            && trustedPlayer.isOnline()
-                            && trustedPlayer.getWorld().equals(loc.getWorld())) {
-                        trustedPlayer.spawnParticle(Particle.DUST, loc, 2,
-                                0, 0, 0, 0, dust);
+    /** Source Bounty trail geometry, retaining the existing two-tick throttle. */
+    public static void bountyHunter(Player hunter, Player target) {
+        try {
+            if (!hunter.isOnline() || !target.isOnline() || !hunter.getWorld().equals(target.getWorld())) return;
+            UUID hunterUuid = hunter.getUniqueId();
+            int tick = Vars.getTempInt("-StrengthBountyTick::" + hunterUuid, 0) + 1;
+            Vars.setTemp("-StrengthBountyTick::" + hunterUuid, tick);
+            if ((tick & 1) != 0) return;
+            Location start = hunter.getEyeLocation();
+            Location end = target.getEyeLocation();
+            Location feet = target.getLocation();
+            if (!strengthCircleCenter(start) || !strengthCircleCenter(end) || !strengthCircleCenter(feet)
+                    || !start.getWorld().equals(end.getWorld()) || !start.getWorld().equals(feet.getWorld())) return;
+            double[] step = StrengthBountyTrail.step(end.getX() - start.getX(), end.getY() - start.getY(),
+                    end.getZ() - start.getZ());
+            if (step == null) return;
+            Location sample = start.clone().add(0, -.7, 0);
+            double distance = StrengthBountyTrail.distance(feet.getX() - sample.getX(),
+                    feet.getY() - sample.getY(), feet.getZ() - sample.getZ());
+            int count = StrengthBountyTrail.steps(distance);
+            List<Object> trusted = Vars.getTempList("-StrengthBountyTrusted::" + hunterUuid + "::*");
+            Particle.DustOptions dust = new Particle.DustOptions(redDust(), 1f);
+            for (int i = 0; i < count; i++) {
+                if (strengthVisualLoaded(sample)) {
+                    if (trusted != null) {
+                        int limit = Math.min(trusted.size(), StrengthBountyTrail.MAX_TRUSTED_ENTRIES);
+                        for (int j = 0; j < limit; j++) {
+                            Object entry = trusted.get(j);
+                            if (entry instanceof Player viewer) bountyParticle(viewer, sample, 3, dust);
+                        }
                     }
+                    bountyParticle(hunter, sample, 2, dust);
                 }
+                sample.add(step[0], step[1], step[2]);
             }
-            p1.spawnParticle(Particle.DUST, loc, 2, 0, 0, 0, 0, dust);
-        }
+        } catch (RuntimeException ex) { warnStrengthVisual(ex); }
+    }
+
+    private static void bountyParticle(Player viewer, Location sample, int count, Particle.DustOptions dust) {
+        try {
+            if (viewer.isOnline() && viewer.getWorld().equals(sample.getWorld()))
+                viewer.spawnParticle(Particle.DUST, sample, count, 0, 0, 0, 0, dust, true);
+        } catch (RuntimeException ex) { warnStrengthVisual(ex); }
     }
 
     /** {@code StrengthBountyRefreshVictimAlert(t)} */
