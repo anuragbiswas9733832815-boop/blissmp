@@ -155,7 +155,10 @@ public final class StrengthFeature implements Feature {
 
         // every tick — Chad Strength smoke/dust patterns
         chadTask = plugin.getServer().getScheduler().runTaskTimer(
-                plugin, this::tickChad, 1L, 1L);
+                plugin, () -> {
+                    try { tickChad(); }
+                    catch (RuntimeException ex) { warnStrengthVisual(ex); }
+                }, 1L, 1L);
         com.blissmp.features.BlissCoreFeature.registerBountyHunterThing(
                 StrengthFeature::bountyHunterThing);
     }
@@ -1058,13 +1061,13 @@ public final class StrengthFeature implements Feature {
         }
     }
 
-    private static long nextStrengthCircleWarning;
+    private static long nextStrengthVisualWarning;
 
-    private static void warnStrengthCircle(RuntimeException ex) {
+    private static void warnStrengthVisual(RuntimeException ex) {
         long now = System.currentTimeMillis();
-        if (now < nextStrengthCircleWarning) return;
-        nextStrengthCircleWarning = now + 10_000L;
-        BlissMP.getInstance().getLogger().warning("Strength ring visual failed: " + ex);
+        if (now < nextStrengthVisualWarning) return;
+        nextStrengthVisualWarning = now + 10_000L;
+        BlissMP.getInstance().getLogger().warning("Strength visual failed: " + ex);
     }
 
     private static boolean strengthCircleCenter(Location center) {
@@ -1073,6 +1076,10 @@ public final class StrengthFeature implements Feature {
     }
 
     /** {@code StrengthCircle(s, p)} — source per-viewer density and forced smoke. */
+    private static boolean strengthVisualLoaded(Location at) {
+        return strengthCircleCenter(at) && at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4);
+    }
+
     private static void strengthCircle(double radius, Location center) {
         if (!strengthCircleCenter(center) || StrengthCircleRules.samples(radius, "default") == 0) return;
         for (Player viewer : Bukkit.getOnlinePlayers()) {
@@ -1090,7 +1097,7 @@ public final class StrengthFeature implements Feature {
                         viewer.spawnParticle(Particle.SMOKE, at, 1, 0, 0, 0, 0, null, true);
                     }
                 }
-            } catch (RuntimeException ex) { warnStrengthCircle(ex); }
+            } catch (RuntimeException ex) { warnStrengthVisual(ex); }
         }
     }
 
@@ -1119,12 +1126,12 @@ public final class StrengthFeature implements Feature {
                 try {
                     at.getWorld().spawnParticle(Particle.DUST, at, 1,
                             0, 0, 0, 0, new Particle.DustOptions(redDust(), 1));
-                } catch (RuntimeException ex) { warnStrengthCircle(ex); }
+                } catch (RuntimeException ex) { warnStrengthVisual(ex); }
                 try {
                     at.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, at, 1,
                             0, 0, 0, 0, null, true);
-                } catch (RuntimeException ex) { warnStrengthCircle(ex); }
-            } catch (RuntimeException ex) { warnStrengthCircle(ex); }
+                } catch (RuntimeException ex) { warnStrengthVisual(ex); }
+            } catch (RuntimeException ex) { warnStrengthVisual(ex); }
         }
     }
 
@@ -1179,12 +1186,19 @@ public final class StrengthFeature implements Feature {
             ms = 170_000;
         }
         Bliss.blissSetCooldown("ChadStrength::" + uuid, ms, player);
-        Location above = player.getLocation().clone().add(0, 1, 0);
-        above.getWorld().spawnParticle(Particle.DUST, above, 5,
-                0.3, 0.4, 0.3, 0,
-                new Particle.DustOptions(redDust(), 1));
-        above.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, above, 5,
-                0.3, 0.4, 0.3, 0);
+        try {
+            Location above = player.getLocation().clone().add(0, 1, 0);
+            if (strengthVisualLoaded(above)) {
+                try {
+                    above.getWorld().spawnParticle(Particle.DUST, above, 5,
+                            0.3, 0.4, 0.3, 0, new Particle.DustOptions(redDust(), 1), true);
+                } catch (RuntimeException ex) { warnStrengthVisual(ex); }
+                try {
+                    above.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, above, 5,
+                            0.3, 0.4, 0.3, 0, null, true);
+                } catch (RuntimeException ex) { warnStrengthVisual(ex); }
+            }
+        } catch (RuntimeException ex) { warnStrengthVisual(ex); }
         Vars.setTemp("-ChadCounter::" + uuid, 0);
         Vars.setTemp("-ChadActive::" + uuid, true);
         Vars.setTemp("-StrengthChadActivePlayers::" + uuid, player);
@@ -1295,83 +1309,42 @@ public final class StrengthFeature implements Feature {
 
     /** Every-tick Chad smoke/dust patterns. */
     private void tickChad() {
-        List<Object> solo = Vars.getTempList(
-                "-StrengthChadActivePlayers::*");
-        List<Object> group = Vars.getTempList(
-                "-StrengthChadActivePlayers2::*");
-        if ((solo == null || solo.isEmpty())
-                && (group == null || group.isEmpty())) {
-            return;
+        List<Object> solo = Vars.getTempList("-StrengthChadActivePlayers::*");
+        List<Object> group = Vars.getTempList("-StrengthChadActivePlayers2::*");
+        if (solo != null) for (Object entry : solo) {
+            try {
+                if (!(entry instanceof Player player) || !player.isOnline() || Bliss.isDisabled(player)) continue;
+                Object value = Vars.getTemp("-ChadCounter::" + uuidKey(player));
+                int counter = value instanceof Number n ? n.intValue() : -1;
+                Location base = player.getLocation();
+                for (int index = 0; index < 3; index++) {
+                    Boolean dust = StrengthChadVisualRules.dust(counter, index);
+                    if (dust == null) continue;
+                    double forward = index == 0 ? 0.6 : 0.4;
+                    double sideways = index == 1 ? 0.5 : index == 2 ? -0.5 : 0;
+                    double[] offset = StrengthChadVisualRules.offset(base.getYaw(), forward, sideways);
+                    if (offset != null) chadParticle(base.clone().add(offset[0], 1.1, offset[1]), dust, false);
+                }
+            } catch (RuntimeException ex) { warnStrengthVisual(ex); }
         }
-        if (solo != null) {
-            for (Object entry : solo) {
-                if (!(entry instanceof Player chadPlayer)
-                        || !chadPlayer.isOnline()
-                        || Bliss.isDisabled(chadPlayer)) {
-                    continue;
-                }
-                int counter = Vars.getTemp(
-                        "-ChadCounter::" + uuidKey(chadPlayer))
-                        instanceof Number n ? n.intValue() : -1;
-                Location base = chadPlayer.getLocation();
-                // forward offsets along the player's facing
-                double yaw = Math.toRadians(base.getYaw());
-                double fx = -Math.sin(yaw);
-                double fz = Math.cos(yaw);
-                Location front = base.clone().add(fx * 0.6, 1.1, fz * 0.6);
-                Location right = base.clone().add(
-                        fz * 0.4 + fx * 0.4, 1.1,
-                        -fx * 0.4 + fz * 0.4);
-                Location left = base.clone().add(
-                        -fz * 0.4 + fx * 0.4, 1.1,
-                        fx * 0.4 + fz * 0.4);
-                switch (counter) {
-                    case 0 -> {
-                        drawSmoke(front, 0, 0, 0, null);
-                        drawSmoke(right, 0, 0, 0, null);
-                        drawSmoke(left, 0, 0, 0, null);
-                    }
-                    case 1 -> {
-                        drawSmoke(front, 0, 0, 0, null);
-                        drawSmoke(right, 0, 0, 0, null);
-                        drawDust(left, 0, 0, 0, 1, null);
-                    }
-                    case 2 -> {
-                        drawDust(front, 0, 0, 0, 1, null);
-                        drawSmoke(right, 0, 0, 0, null);
-                        drawDust(left, 0, 0, 0, 1, null);
-                    }
-                    case 3 -> {
-                        drawDust(front, 0, 0, 0, 1, null);
-                        drawDust(right, 0, 0, 0, 1, null);
-                        drawDust(left, 0, 0, 0, 1, null);
-                    }
-                    default -> {
-                    }
-                }
-            }
+        if (group != null) for (Object entry : group) {
+            try {
+                if (!(entry instanceof Player player) || !player.isOnline() || Bliss.isDisabled(player)) continue;
+                Object counter = Vars.getTemp("-ChadCounter2::" + uuidKey(player));
+                boolean dust = counter instanceof Number n && n.intValue() == 8;
+                chadParticle(player.getLocation().clone().add(0, 2.5, 0), dust, true);
+            } catch (RuntimeException ex) { warnStrengthVisual(ex); }
         }
-        if (group != null) {
-            for (Object entry : group) {
-                if (!(entry instanceof Player chadPlayer)
-                        || !chadPlayer.isOnline()
-                        || Bliss.isDisabled(chadPlayer)) {
-                    continue;
-                }
-                Object counter = Vars.getTemp(
-                        "-ChadCounter2::" + uuidKey(chadPlayer));
-                Location above = chadPlayer.getLocation().clone()
-                        .add(0, 2.5, 0);
-                if (!(counter instanceof Number n && n.intValue() == 8)) {
-                    drawSmoke(above, 0, 0, 0, null);
-                } else {
-                    above.getWorld().spawnParticle(Particle.DUST, above, 1,
-                            0, 0, 0, 0,
-                            new Particle.DustOptions(
-                                    Color.fromRGB(126, 2, 2), 1));
-                }
-            }
-        }
+    }
+
+    private static void chadParticle(Location at, boolean dust, boolean dark) {
+        try {
+            if (!strengthVisualLoaded(at)) return;
+            if (!dust) drawSmoke(at, 0, 0, 0, null);
+            else if (!dark) drawDust(at, 0, 0, 0, 1, null);
+            else at.getWorld().spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0,
+                        new Particle.DustOptions(Color.fromRGB(126, 2, 2), 1));
+        } catch (RuntimeException ex) { warnStrengthVisual(ex); }
     }
 
     // ------------------------------------------------------------------
