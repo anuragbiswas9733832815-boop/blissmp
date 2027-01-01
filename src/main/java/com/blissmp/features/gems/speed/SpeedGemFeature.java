@@ -1078,132 +1078,34 @@ public class SpeedGemFeature implements Feature {
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 6, amp));
     }
 
-    private static void setSpeedStormAttackSpeed(Player p, int level) {
-        String uuid = uk(p.getUniqueId());
-        var inst = p.getAttribute(org.bukkit.attribute.Attribute.ATTACK_SPEED);
-        if (inst == null) return;
-        if (!tisset("-SpeedStormBaseAttack::" + uuid)) {
-            tset("-SpeedStormBaseAttack::" + uuid, inst.getBaseValue());
-        }
-        Object base = tget("-SpeedStormBaseAttack::" + uuid);
-        double b = base instanceof Number n ? n.doubleValue() : inst.getBaseValue();
-        inst.setBaseValue(b + level);
-    }
-
-    private static void setSpeedStormVictimAttackSpeed(Player p, int level) {
-        String uuid = uk(p.getUniqueId());
-        var inst = p.getAttribute(org.bukkit.attribute.Attribute.ATTACK_SPEED);
-        if (inst == null) return;
-        if (!tisset("-SpeedStormBaseAttack::" + uuid)) {
-            tset("-SpeedStormBaseAttack::" + uuid, inst.getBaseValue());
-        }
-        Object base = tget("-SpeedStormBaseAttack::" + uuid);
-        double b = base instanceof Number n ? n.doubleValue() : inst.getBaseValue();
-        double next = b - level;
-        if (next < 0.1) next = 0.1;
-        inst.setBaseValue(next);
-    }
-
     private static void speedStormEffects(Location loc, Player owner, int stage) {
-        String ownerUuid = uk(owner.getUniqueId());
         int effectLevel = Math.max(1, Math.min(3, stage));
         for (Player target : loc.getWorld().getNearbyPlayers(loc, 4.5)) {
-            if (!target.getWorld().equals(loc.getWorld())) continue;
-            tset("-SpeedStormAffected::" + ownerUuid + "::" + uk(target.getUniqueId()), true);
-            if (target.equals(owner) || Bliss.isTrusted(owner, target)) {
-                applySpeedStormPositive(target, effectLevel);
-                setSpeedStormAttackSpeed(target, effectLevel);
-            } else {
-                applySpeedStormNegative(target, effectLevel);
-                target.setCooldown(Material.WIND_CHARGE, 50);
-                setSpeedStormVictimAttackSpeed(target, effectLevel);
-            }
+            try { applyStormToPlayer(owner, target, effectLevel); }
+            catch (RuntimeException ex) { plugin().getLogger().warning("Speed Storm target failed: " + ex); }
         }
     }
 
     private static void speedStormMaxEffects(Location loc, Player owner) {
-        String ownerUuid = uk(owner.getUniqueId());
         for (Player target : loc.getWorld().getNearbyPlayers(loc, 5)) {
-            if (!target.getWorld().equals(loc.getWorld())) continue;
-            tset("-SpeedStormMaxAffected::" + ownerUuid + "::" + uk(target.getUniqueId()), true);
-            if (target.equals(owner) || Bliss.isTrusted(owner, target)) {
-                target.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 6, 2));
-                setSpeedStormAttackSpeed(target, 3);
-            } else {
-                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 6, 2));
-                target.setCooldown(Material.WIND_CHARGE, 50);
-                setSpeedStormVictimAttackSpeed(target, 3);
-            }
+            try { applyStormToPlayer(owner, target, 3); }
+            catch (RuntimeException ex) { plugin().getLogger().warning("Speed Storm target failed: " + ex); }
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static void cleanupSpeedStormMax(Player owner) {
-        String ownerUuid = uk(owner.getUniqueId());
-        List<Object> affected = tlist("-SpeedStormMaxAffected::" + ownerUuid);
-        for (Object o : affected) {
-            String targetUuid = String.valueOf(o);
-            Player target = Bukkit.getPlayer(uuidOf(targetUuid));
-            if (target == null) {
-                tdel("-SpeedStormMaxAffected::" + ownerUuid + "::" + targetUuid);
-                continue;
-            }
-            boolean near = false;
-            List<Object> locs = tlist("-MaxCloudLocations::" + ownerUuid);
-            for (Object lo : locs) {
-                if (!(lo instanceof Location stormLoc)) continue;
-                if (target.getWorld().equals(stormLoc.getWorld())
-                        && target.getLocation().distance(stormLoc) <= 5) {
-                    near = true;
-                    break;
-                }
-            }
-            if (!near) {
-                Object base = tget("-SpeedStormBaseAttack::" + targetUuid);
-                if (base != null) {
-                    var inst = target.getAttribute(org.bukkit.attribute.Attribute.ATTACK_SPEED);
-                    if (inst != null && base instanceof Number n) {
-                        inst.setBaseValue(n.doubleValue());
-                    }
-                    tdel("-SpeedStormBaseAttack::" + targetUuid);
-                }
-                tdel("-SpeedStormMaxAffected::" + ownerUuid + "::" + targetUuid);
-            }
-        }
-    }
-
-    private static void cleanupSpeedStormOwner(Player owner) {
-        String ownerUuid = uk(owner.getUniqueId());
-        List<Object> affected = tlist("-SpeedStormAffected::" + ownerUuid);
-        for (Object o : affected) {
-            String targetUuid = String.valueOf(o);
-            Player target = Bukkit.getPlayer(uuidOf(targetUuid));
-            if (target == null) {
-                tdel("-SpeedStormAffected::" + ownerUuid + "::" + targetUuid);
-                continue;
-            }
-            boolean near = false;
-            List<Object> locs = tlist("-CloudLocations::" + ownerUuid);
-            for (Object lo : locs) {
-                if (!(lo instanceof Location stormLoc)) continue;
-                if (target.getWorld().equals(stormLoc.getWorld())
-                        && target.getLocation().distance(stormLoc) <= 4.5) {
-                    near = true;
-                    break;
-                }
-            }
-            if (!near) {
-                Object base = tget("-SpeedStormBaseAttack::" + targetUuid);
-                if (base != null) {
-                    var inst = target.getAttribute(org.bukkit.attribute.Attribute.ATTACK_SPEED);
-                    if (inst != null && base instanceof Number n) {
-                        inst.setBaseValue(n.doubleValue());
-                    }
-                    tdel("-SpeedStormBaseAttack::" + targetUuid);
-                }
-                tdel("-SpeedStormAffected::" + ownerUuid + "::" + targetUuid);
-            }
-        }
+    private static void applyStormToPlayer(Player owner, Player target, int level) {
+        boolean friendly = target.equals(owner) || Bliss.isTrusted(owner, target);
+        List<Runnable> effects = new ArrayList<>();
+        effects.add(() -> {
+            if (friendly) applySpeedStormPositive(target, level);
+            else applySpeedStormNegative(target, level);
+        });
+        if (!friendly) effects.add(() -> target.setCooldown(Material.WIND_CHARGE, 50));
+        effects.add(() -> {
+            if (stormAttackModifiers != null) stormAttackModifiers.apply(target, level, friendly);
+        });
+        TerminalVelocityRules.effects(effects,
+                ex -> plugin().getLogger().warning("Speed Storm target effect failed: " + ex));
     }
 
     private static UUID uuidOf(String s) {
@@ -1290,7 +1192,6 @@ public class SpeedGemFeature implements Feature {
                     tdel("-SpeedStormStage::" + ownerUuid + "::" + stormId);
                     tdel("-SpeedStormTimer::" + ownerUuid + "::" + stormId);
                     tdel("-SpeedStormStacked::" + ownerUuid + "::" + stormId);
-                    cleanupSpeedStormOwner(owner);
                     return;
                 }
                 iteration[0]++;
@@ -1298,7 +1199,6 @@ public class SpeedGemFeature implements Feature {
                 if (it <= 5) {
                     if (it == 1) {
                         speedStormEffects(loc, owner, stage);
-                        cleanupSpeedStormOwner(owner);
                     }
                     lightningLine(loc.clone().add(0, (it - 1) * 2.0, 0),
                             loc.clone().add(0, it * 2.0, 0), 1);
@@ -1316,7 +1216,6 @@ public class SpeedGemFeature implements Feature {
                 draw(Particle.FALLING_WATER, above, 10, new Vector(1.42, 0, 1.42), 0);
                 if (it % 5 == 0) {
                     speedStormEffects(loc, owner, stage);
-                    cleanupSpeedStormOwner(owner);
                 }
                 if ((it - 6) % 15 == 0) {
                     // Skript's bare {_lightning} != {_maxLightning} line guards only the
@@ -1356,7 +1255,6 @@ public class SpeedGemFeature implements Feature {
                 if (it <= 5) {
                     if (it == 1) {
                         speedStormMaxEffects(loc, owner);
-                        cleanupSpeedStormMax(owner);
                     }
                     lightningLine(loc.clone().add(0, (it - 1) * 2.0, 0),
                             loc.clone().add(0, it * 2.0, 0), 1);
@@ -1376,7 +1274,6 @@ public class SpeedGemFeature implements Feature {
                 draw(Particle.FALLING_WATER, above, 10, new Vector(1.42, 0, 1.42), 0);
                 if (it % 5 == 0) {
                     speedStormMaxEffects(loc, owner);
-                    cleanupSpeedStormMax(owner);
                 }
                 if ((it - 6) % 15 == 0) {
                     soundAt(loc.getWorld(), above, "entity.lightning_bolt.thunder", 3f, 1.3f);
@@ -1403,7 +1300,6 @@ public class SpeedGemFeature implements Feature {
             private void finish() {
                 cancel();
                 tlistRemove("-MaxCloudLocations::" + ownerUuid, loc.clone());
-                cleanupSpeedStormMax(owner);
             }
         }.runTaskTimer(plugin(), 1L, 1L);
     }
@@ -1728,6 +1624,7 @@ public class SpeedGemFeature implements Feature {
     // ==================================================================
     private static int dolphinTick;
     private static SpeedStormFlights stormFlights;
+    private static SpeedStormAttackModifiers stormAttackModifiers;
     private Handler listener;
     private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
@@ -1940,6 +1837,8 @@ public class SpeedGemFeature implements Feature {
 
     @Override
     public void enable(BlissMP p) {
+        stormAttackModifiers = new SpeedStormAttackModifiers(p);
+        stormAttackModifiers.enable();
         stormFlights = new SpeedStormFlights(p, SpeedGemFeature::stormLand);
         stormFlights.enable();
         listener = new Handler();
@@ -1953,6 +1852,10 @@ public class SpeedGemFeature implements Feature {
 
     @Override
     public void disable() {
+        if (stormAttackModifiers != null) {
+            stormAttackModifiers.disable();
+            stormAttackModifiers = null;
+        }
         if (stormFlights != null) {
             stormFlights.disable();
             stormFlights = null;
@@ -2099,8 +2002,6 @@ public class SpeedGemFeature implements Feature {
                 tlistRemove("-SpeedCloudRechargePlayers", uuid);
             }
             tdel("-MaxCloudLocations::" + uuid + "::*");
-            tdel("-SpeedStormMaxAffected::" + uuid + "::*");
-            tdel("-SpeedStormBaseAttack::" + uuid);
             tdel("-blur::" + uuid);
             tlistRemove("-SpeedBlurPlayers", uuid);
             tdel("-blurTriggered::" + uuid);
@@ -2136,8 +2037,6 @@ public class SpeedGemFeature implements Feature {
             tdel("-thunderHeld::" + uuid + "::*");
             tdel("-thunderTap::" + uuid + "::*");
             tdel("-MaxCloudLocations::" + uuid + "::*");
-            tdel("-SpeedStormMaxAffected::" + uuid + "::*");
-            tdel("-SpeedStormBaseAttack::" + uuid);
             tdel("-blur::" + uuid);
             tdel("-blurTriggered::" + uuid);
             tdel("-blured::" + uuid);

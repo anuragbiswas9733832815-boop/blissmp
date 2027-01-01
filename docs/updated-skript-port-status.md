@@ -88,6 +88,16 @@ features remain active unless explicitly changed below.
   shared vow Storm entry points use this lifecycle. Projectile hit ordering,
   cloud effects, cancellation and live appearance still require Paper and
   protection-plugin testing; storm clouds themselves remain a separate system.
+  Storm attack-speed effects now use one six-tick transient modifier per target
+  instead of overwriting their base attribute. The latest normal or max storm
+  pulse wins; overlapping storms and other modifiers can therefore differ from
+  the source, and removal is best-effort on expiry, logout and disable. This
+  also changes the shared Storm engine used by the existing vow entry point.
+  The previous Java cleanup treated stored boolean values as player IDs, so
+  earlier versions may have left modified base attack speeds behind. This update
+  does not guess or rewrite those existing values; administrators should inspect
+  affected players and restore known baselines manually. Live overlapping-storm,
+  attribute-plugin and logout testing remains necessary.
 - `Gems/puff.sk`: broken held gems are rejected before Dash tier/cooldown
   checks. Farmland protection handles player physical interactions and checks
   the actual farmland block; each hand's energy must belong to its own Puff gem.
