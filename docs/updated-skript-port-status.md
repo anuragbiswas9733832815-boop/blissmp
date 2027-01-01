@@ -78,8 +78,16 @@ features remain active unless explicitly changed below.
   points per tick; a rendering error disables that projectile's later trail
   without stopping its existing lifetime timer. Launch and landing sounds are
   also isolated so an individual sound failure does not prevent the timeline
-  or cloud attempt. Projectile launch, cloud effects,
-  cancellation and live particle appearance still require server testing.
+  or cloud attempt. Projectile flights are capped at 64 and cleaned up on
+  logout or feature disable. A cloud is attempted only after an observed hit
+  that remains uncancelled, or a valid 200-tick timeout, while the owner and
+  sampled chunk remain available. Unobserved removals and canceled impacts
+  therefore may produce no cloud, unlike the source. An uncertain spawn/setup
+  failure keeps the charge spent rather than risking a duplicate refund; a full
+  flight cap rejects the cast before consuming a charge. The normal and existing
+  shared vow Storm entry points use this lifecycle. Projectile hit ordering,
+  cloud effects, cancellation and live appearance still require Paper and
+  protection-plugin testing; storm clouds themselves remain a separate system.
 - `Gems/puff.sk`: broken held gems are rejected before Dash tier/cooldown
   checks. Farmland protection handles player physical interactions and checks
   the actual farmland block; each hand's energy must belong to its own Puff gem.

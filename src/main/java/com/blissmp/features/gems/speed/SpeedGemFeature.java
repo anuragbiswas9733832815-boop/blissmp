@@ -1437,6 +1437,10 @@ public class SpeedGemFeature implements Feature {
             msg(p, "<#FF8A8A>You dont have any clouds left!");
             return;
         }
+        if (stormFlights == null || !stormFlights.hasCapacity()) {
+            msg(p, "<#FF8A8A>Too many storm projectiles are active; try again shortly.");
+            return;
+        }
         int nowTick = Bukkit.getCurrentTick();
         Object lastCast = tget("-SpeedStormCastTick::" + uuid);
         if (lastCast instanceof Integer lt && nowTick - lt < 4) {
@@ -1447,41 +1451,18 @@ public class SpeedGemFeature implements Feature {
         tset("-Clouds::" + uuid, clouds - 1);
         tlistAdd("-SpeedCloudRechargePlayers", uuid);
 
-        Snowball ball = p.launchProjectile(Snowball.class);
-        ball.setVelocity(p.getLocation().getDirection().multiply(1.5));
-        // Hide the projectile cleanly instead of setting Material.AIR (Paper 1.21.11's
-        // NbtPredicate logs a serialization error every tick for '0 minecraft:air').
-        ball.setVisibleByDefault(false);
+        try { stormFlights.launch(p, stormStage); }
+        catch (RuntimeException ex) {
+            // Spawn/setup may have partially succeeded; do not issue an automatic charge refund.
+            plugin().getLogger().warning("Speed Storm projectile could not be started: " + ex);
+            try { msg(p, "<#FF8A8A>Speed Storm could not start; the charge remains spent."); }
+            catch (RuntimeException ignored) { }
+            return;
+        }
         TerminalVelocityRules.effects(List.<Runnable>of(
                 () -> soundAt(p, "block.vault.open_shutter", 3f, 1.3f),
                 () -> soundAt(p, "block.respawn_anchor.deplete", 1f, 1.1f)
         ), ex -> plugin().getLogger().warning("Speed Storm launch sound failed: " + ex));
-
-        later(1L, () -> {
-            final int[] ticksAlive = {1};
-            final Location[] oldLoc = {ball.getLocation().clone()};
-            new BukkitRunnable() {
-                private boolean trailActive = true;
-                @Override public void run() {
-                    if (!ball.isValid() || ticksAlive[0] >= 200) {
-                        cancel();
-                        if (ball.isValid()) ball.remove();
-                        stormLand(p, ball, oldLoc[0], stormStage);
-                        return;
-                    }
-                    Location now = ball.getLocation();
-                    if (trailActive) {
-                        try { SpeedStormTrail.draw(oldLoc[0], now); }
-                        catch (RuntimeException ex) {
-                            trailActive = false;
-                            plugin().getLogger().warning("Speed Storm trail stopped: " + ex);
-                        }
-                    }
-                    ticksAlive[0]++;
-                    oldLoc[0] = now.clone();
-                }
-            }.runTaskTimer(plugin(), 1L, 1L);
-        });
     }
 
     /** Max Storm uses all three shared charges; a fresh player starts with three. */
@@ -1746,6 +1727,7 @@ public class SpeedGemFeature implements Feature {
     // Timers
     // ==================================================================
     private static int dolphinTick;
+    private static SpeedStormFlights stormFlights;
     private Handler listener;
     private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
@@ -1958,6 +1940,8 @@ public class SpeedGemFeature implements Feature {
 
     @Override
     public void enable(BlissMP p) {
+        stormFlights = new SpeedStormFlights(p, SpeedGemFeature::stormLand);
+        stormFlights.enable();
         listener = new Handler();
         Bukkit.getPluginManager().registerEvents(listener, p);
         p.getCommands().register(new ThunderRightClickCommand(), "thundersteprightclick");
@@ -1969,6 +1953,10 @@ public class SpeedGemFeature implements Feature {
 
     @Override
     public void disable() {
+        if (stormFlights != null) {
+            stormFlights.disable();
+            stormFlights = null;
+        }
         if (listener != null) {
             listener.active = false;
             HandlerList.unregisterAll(listener);
