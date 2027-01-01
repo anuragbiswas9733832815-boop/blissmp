@@ -27,6 +27,14 @@ class GoldPhaseTest {
         assertFalse(GoldPhase.canStart(false, true));
         assertFalse(GoldPhase.canStart(true, true));
     }
+    @Test void goldPhaseRewardUsesFiniteHealthAtTheOriginalHit() {
+        assertTrue(GoldPhase.lowHealthAtHit(0));
+        assertTrue(GoldPhase.lowHealthAtHit(3.999));
+        assertFalse(GoldPhase.lowHealthAtHit(4));
+        assertFalse(GoldPhase.lowHealthAtHit(-1));
+        assertFalse(GoldPhase.lowHealthAtHit(Double.NaN));
+        assertFalse(GoldPhase.lowHealthAtHit(Double.POSITIVE_INFINITY));
+    }
     @Test void expiryCallbackRequiresLiveOriginalPlayerSession() {
         assertTrue(GoldPhase.mayAward(true, true, false, true));
         assertFalse(GoldPhase.mayAward(false, true, false, true));

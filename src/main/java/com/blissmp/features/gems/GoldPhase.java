@@ -49,6 +49,10 @@ public final class GoldPhase implements Listener {
         return hasCallback && online && !dead && sameSession;
     }
 
+    static boolean lowHealthAtHit(double health) {
+        return Double.isFinite(health) && health >= 0 && health < 4.0;
+    }
+
     static boolean shouldHideViewer(boolean active, boolean viewerOnline, boolean self, boolean canSee) {
         return active && viewerOnline && !self && canSee;
     }

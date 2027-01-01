@@ -982,9 +982,11 @@ without resolving server-specific settings and prior branding changes.
   It restores only viewers that session hid, including on logout, death, world
   change, failed setup and feature shutdown. Ordinary, Nem, ordinary Gold and
   Awakened Gold dodge only cancel damage if phase setup succeeds. Ordinary/Nem
-  phase-advancement callbacks run only on natural expiry for the same live player
-  session; ordinary Gold retains its immediate low-health advancement check.
-  Existing legacy visibility or
+  and ordinary Gold phase-advancement callbacks run only on natural expiry for
+  the same live player session. Ordinary Gold samples its low-health condition
+  at the triggering hit and awards at phase expiry as in the source; interrupted
+  sessions receive no progress. A later listener may still un-cancel damage
+  after the phase starts. Existing legacy visibility or
   phase flags from earlier versions are not guessed or rewritten, and the broad
   unconditional Astra join reveal was removed. Viewers joining during a phase
   are checked on the next tick and
