@@ -76,6 +76,7 @@ public class LifeGemFeature implements Feature {
 
     static final Color LIFE_PINK = Color.fromRGB(254, 4, 180);
     static final Color LIFE_DEEP = Color.fromRGB(255, 20, 147);
+    private static long nextHeartLockVisualWarning;
     private Listener listener;
     private final List<org.bukkit.scheduler.BukkitTask> scheduledTasks = new ArrayList<>();
 
@@ -266,7 +267,8 @@ public class LifeGemFeature implements Feature {
                             try {
                                 Player caster = Bukkit.getPlayer(UUID.fromString(cuuid));
                                 if (caster != null && caster.isOnline()) {
-                                    lifeHeartLockLine(caster, locked);
+                                    try { lifeHeartLockLine(caster, locked); }
+                                    catch (RuntimeException ex) { warnHeartLockVisual(ex); }
                                 }
                             } catch (IllegalArgumentException ignored) {
                                 Vars.deleteTemp("-LifeHeartLockCaster::" + uuid);
@@ -525,32 +527,40 @@ public class LifeGemFeature implements Feature {
         }
     }
 
-    /** LifeHeartLockLine — dust line between caster and locked player. */
+    private static void warnHeartLockVisual(RuntimeException ex) {
+        long now = System.currentTimeMillis();
+        if (now < nextHeartLockVisualWarning) return;
+        nextHeartLockVisualWarning = now + 10_000;
+        if (plugin != null) plugin.getLogger().warning("Life Heart Lock visual failed: " + ex);
+    }
+
+    /** LifeHeartLockLine — bounded dust line between caster and locked player. */
     static void lifeHeartLockLine(Player p, Player v) {
         if (!p.isOnline() || !v.isOnline()) return;
         if (!p.getWorld().equals(v.getWorld())) return;
         org.bukkit.Location start = p.getEyeLocation().subtract(0, 0.7, 0);
         org.bukkit.Location end = v.getEyeLocation().subtract(0, 0.7, 0);
-        double distance = start.distance(end);
-        if (distance <= 0.1) return;
+        int steps = LifeHeartLockVisual.points(start.distance(end));
+        if (steps == 0) return;
         Vector direction = Bliss.safeNormalize(
                 v.getEyeLocation().toVector().subtract(p.getEyeLocation().toVector())).multiply(0.1);
         if (direction.lengthSquared() <= 1.0e-12) return;
-        for (Player viewer : Bukkit.getOnlinePlayers()) {
-            if (!viewer.getWorld().equals(start.getWorld())) continue;
+        Particle.DustOptions dust = new Particle.DustOptions(LIFE_PINK, 1f);
+        LifeHeartLockVisual.forViewers(Bukkit.getOnlinePlayers(), viewer -> {
+            if (!viewer.getWorld().equals(start.getWorld())) return;
             String lvl = particleLevel(viewer);
-            if (lvl.equals("none")) continue;
+            if (lvl.equals("none")) return;
             org.bukkit.Location step = start.clone();
-            int steps = (int) (distance / 0.1);
             for (int i = 0; i < steps; i++) {
-                viewer.spawnParticle(Particle.DUST, step, 1, 0, 0, 0, 0,
-                        new Particle.DustOptions(LIFE_PINK, 1f));
-                if (lvl.equals("default")) {
-                    viewer.spawnParticle(Particle.SMOKE, step, 1, 0, 0, 0, 0);
+                if (step.getWorld().isChunkLoaded(step.getBlockX() >> 4, step.getBlockZ() >> 4)) {
+                    viewer.spawnParticle(Particle.DUST, step, 1, 0, 0, 0, 0, dust, true);
+                    if (lvl.equals("default")) {
+                        viewer.spawnParticle(Particle.SMOKE, step, 1, 0, 0, 0, 0, null, true);
+                    }
                 }
                 step.add(direction);
             }
-        }
+        }, LifeGemFeature::warnHeartLockVisual);
     }
 
     /* ------------------------------------------------------------------ */

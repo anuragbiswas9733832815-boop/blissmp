@@ -6,7 +6,15 @@ features remain active unless explicitly changed below.
 
 ## Ported in this stage
 
-- `Gems/life.sk`: dragon egg increases Life's normal base to 20 hearts.
+- `Gems/life.sk`: dragon egg increases Life's normal base to 20 hearts. Heart
+  Lock's first-two-second line now requests forced dust and smoke visibility as
+  in the source, skips unloaded sample chunks, and limits each viewer to 512
+  points; lines longer than about 51 blocks are truncated. Non-finite distances
+  are skipped. A failed viewer no longer blocks other viewers, and a line setup
+  failure no longer interrupts updates for other locked players; warnings are
+  rate-limited. Other Heart Lock and health-recalculation failures are not
+  isolated by this change. Live particle, combat and health-plugin testing is
+  still required.
 - `Gems/astra.sk`: dagger throw sound pitch is 2. Shared Astra/Nem dagger
   projectile hits revalidate the projectile tag and validity, the shooter's
   online/alive state, the target's validity/alive state and the collision world
