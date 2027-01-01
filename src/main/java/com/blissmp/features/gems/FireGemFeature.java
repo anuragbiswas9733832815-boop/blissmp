@@ -307,6 +307,7 @@ public class FireGemFeature implements Feature {
         if (crispLifecycle != null) crispLifecycle.finish();
         if (firePickup != null) { firePickup.disable(); firePickup = null; }
         if (listener != null) {
+            ((Handler) listener).active = false;
             HandlerList.unregisterAll(listener);
             listener = null;
         }
@@ -808,6 +809,7 @@ public class FireGemFeature implements Feature {
     /* ------------------------------------------------------------------ */
 
     static final class Handler implements Listener {
+        private boolean active = true;
 
         /* --- 15% ignite on melee hit (offhand fire gem) --- */
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -818,10 +820,7 @@ public class FireGemFeature implements Feature {
             ItemStack off = attacker.getInventory().getItemInOffHand();
             if (!Bliss.isWieldingGemOrGold(off, "fire") || !Bliss.gemNotBroken(off)) return;
             if (ThreadLocalRandom.current().nextInt(100) >= 15) return;
-            // Skript defers ignite-by-damage one tick (EffIgnite)
-            Entity victim = e.getEntity();
-            Bukkit.getScheduler().runTaskLater(plugin,
-                    () -> victim.setFireTicks(8 * 20), 1L);
+            FireGemIgnition.schedule(plugin, () -> active, e, e.getEntity());
         }
 
         /* --- block-explosion fireball damage --- */
@@ -952,7 +951,7 @@ public class FireGemFeature implements Feature {
         }
 
         /* --- arrow ignite on shoot --- */
-        @EventHandler(priority = EventPriority.HIGH)
+        @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
         public void onShootIgnite(ProjectileLaunchEvent e) {
             if (!(e.getEntity().getShooter() instanceof Player shooter)) return;
             if (Bliss.isDisabled(shooter)) return;
@@ -960,7 +959,7 @@ public class FireGemFeature implements Feature {
             ItemStack off = shooter.getInventory().getItemInOffHand();
             if (!Bliss.isWieldingGemOrGold(off, "fire") || !Bliss.gemNotBroken(off)) return;
             if (ThreadLocalRandom.current().nextInt(100) < 15) {
-                e.getEntity().setFireTicks(8 * 20);
+                FireGemIgnition.schedule(plugin, () -> active, e, e.getEntity());
             }
         }
 

@@ -49,7 +49,11 @@ features remain active unless explicitly changed below.
   checks the source stack and spherical five-block radius, and isolates one item
   or visual failure from other scans. It does not fire a protection event and
   neither conversion is crash-atomic. Recipe caches are rebuilt on feature
-  enable but do not track later recipe changes. Backups, live inventory, item
+  enable but do not track later recipe changes. The Fire gem's independent 15%
+  offhand melee and arrow ignition rolls now wait one tick for event cancellation
+  and require a valid, living entity in its original world and an enabled feature.
+  An arrow removed or hitting before that tick may not ignite; Fire vow and Gold
+  procs remain independent. Backups, live inventory, projectile timing, item
   entity and protection-plugin testing remain necessary.
 - `Gems/speed.sk`: Terminal Velocity target-behind movement, effects, and labels.
   Directional double-tap now uses the updated 33-second cooldown; right-click
