@@ -133,10 +133,13 @@ features remain active unless explicitly changed below.
   items. Recovery is withdrawal-only and blocks another Bounty deposit until
   emptied; at most 512 open/pending or retained deposit inventories are admitted.
   Retained inventories are memory-only while running; withdraw them before
-  restarting. On orderly feature disable, a bounded binary snapshot of each
-  nonempty open or retained hopper is queued for persistence, unless an archive
-  or claim already exists. This is best-effort: writes, serialization, crashes,
-  open cursors and conflicting inventories can leave missing or duplicate items.
+  restarting. On orderly feature disable, tracked hopper views are closed without
+  settlement, then a bounded binary snapshot of each nonempty open or retained
+  hopper is queued for persistence, unless an archive or claim already exists.
+  Inventories still viewed after the close attempt, or with conflicting tracked
+  hoppers, are not archived. This is best-effort: close events, other plugins,
+  writes, serialization, crashes, open cursors and conflicting inventories can
+  leave missing or duplicate items.
   Nothing is restored automatically. Operators can use `/bountyrecover archive`,
   `archive review <uuid>`, `archive restore <uuid> confirm`, and `archive clear
   <uuid> confirm` after inspecting the player's items, cursor and old hopper.

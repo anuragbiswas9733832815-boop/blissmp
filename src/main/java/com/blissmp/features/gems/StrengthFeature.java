@@ -172,6 +172,7 @@ public final class StrengthFeature implements Feature {
     public void disable() {
         active = false;
         pendingOwnerTags.clear();
+        closeBountyViewsForShutdown();
         archiveBountyDeposits();
         com.blissmp.features.BlissCoreFeature.registerBountyHunterThing(null);
         for (UUID id : List.copyOf(frailerLeases.keySet())) endFrailer(id);
@@ -189,17 +190,35 @@ public final class StrengthFeature implements Feature {
     // helpers
     // ------------------------------------------------------------------
 
+    private void closeBountyViewsForShutdown() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            try {
+                UUID id = player.getUniqueId();
+                if (isDepositGui(id, player.getOpenInventory()) || isBountyRecoveryGui(id, player.getOpenInventory())) {
+                    player.closeInventory();
+                }
+            } catch (RuntimeException ex) {
+                BlissMP.getInstance().getLogger().severe("Could not close Bounty view for " + player.getUniqueId() + ": " + ex);
+            }
+        }
+    }
+
     private void archiveBountyDeposits() {
         java.util.Set<UUID> owners = new java.util.HashSet<>(depositGuis.keySet());
         owners.addAll(bountyRecoveries.keySet());
         for (UUID id : owners) {
             try {
                 Inventory open = depositGuis.get(id), retained = bountyRecoveries.get(id);
-                if (open != null && retained != null && !StrengthBountyGuiGate.matches(open, retained)) {
-                    BlissMP.getInstance().getLogger().severe("Conflicting Bounty inventories for " + id + "; no archive created.");
+                boolean conflict = open != null && retained != null && !StrengthBountyGuiGate.matches(open, retained);
+                Inventory inventory = retained != null ? retained : open;
+                // Never snapshot a live view: after handlers unregister it could still be changed.
+                boolean hasViewers = inventory != null && !inventory.getViewers().isEmpty();
+                if (!StrengthBountyShutdownRules.canArchive(inventory != null, conflict, hasViewers)) {
+                    BlissMP.getInstance().getLogger().severe("Bounty inventory unavailable, conflicting or still viewed for "
+                            + id + "; no archive created. Inspect manually before reload.");
                     continue;
                 }
-                StrengthBountyArchive.save(id, retained != null ? retained : open);
+                StrengthBountyArchive.save(id, inventory);
             } catch (RuntimeException ex) {
                 BlissMP.getInstance().getLogger().severe("Could not archive Bounty deposit for " + id + ": " + ex);
             }
@@ -1670,6 +1689,8 @@ public final class StrengthFeature implements Feature {
                 targetGuis.remove(player.getUniqueId());
                 return;
             }
+            // Shutdown closes views before snapshots; keep the tracked hopper untouched.
+            if (!active) return;
             if (isBountyRecoveryGui(player.getUniqueId(), event.getView())) {
                 try {
                     if (bountyRecoveryEmpty(event.getInventory()))
