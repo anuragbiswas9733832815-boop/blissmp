@@ -338,6 +338,17 @@ features remain active unless explicitly changed below.
   than once for each player already within its radius, avoiding duplicate
   full-viewer particle bursts. The helper still renders many particles per
   viewer, and does not force visibility; live load and visual testing is needed.
+- `Particles/line_particles.sk`: shared Puff, Wealth, Life, Flux and Strength
+  line visuals request forced dust/smoke visibility, and Puff's reduced particle
+  levels use the source's size 1 dust. Visuals are capped at 32 concurrent tasks
+  and 500 points per pass, skip unloaded chunks, and end on caster/target death,
+  invalidation, world separation or feature shutdown. A failed viewer is skipped;
+  other task errors retire that visual, and failed scheduling does not block the
+  calling ability. Unlike the source, reduced levels use their actual spacing
+  to determine point count instead of extending beyond the target. Viewers are
+  still processed sequentially, so large player counts extend visual duration;
+  these shared cosmetic changes also affect callers outside ordinary gem paths.
+  Live particle and combat testing is needed.
 - `Particles/Hourglass.sk`: operator `/hourglasstest [width] [height]`
   previews the horizontal outline, ring, swirl and sparkles for 80 steps every
   two ticks. Sizes are restricted to 0.25–8, one preview per operator and eight

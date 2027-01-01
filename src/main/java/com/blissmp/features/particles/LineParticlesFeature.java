@@ -28,10 +28,10 @@ import java.util.List;
  *
  * <p>Each line is drawn for every online viewer according to their
  * {@code {particlelvl::uuid}} (default also draws smoke; spacing steps are
- * 0.1/0.2/0.4 but the point count is always {@code distance / 0.1}, so
- * "less"/"none" overshoot the target exactly as in the script), repeated
- * every 3 ticks — {@code puffLine}20 times, {@code fluxLine}10 — with the
- * per-viewer sequence kept sequential like the nested Skript loops.
+ * 0.1/0.2/0.4. Unlike the script, the point count uses the selected step
+ * to avoid overshooting, and each pass is bounded. Lines repeat every 3 ticks
+ * — {@code puffLine} 20 times, {@code fluxLine} 10 — with the per-viewer
+ * sequence kept sequential like the nested Skript loops.
  * {@code particlering} is a no-op: it computes its circumference from the
  * never-set {@code {_s}}, which yields zero particles under Skript's
  * unset-arithmetic rule.</p>
@@ -69,6 +69,7 @@ public final class LineParticlesFeature implements Feature {
             }
         }
         ACTIVE_TASKS.clear();
+        plugin = null;
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -113,44 +114,61 @@ public final class LineParticlesFeature implements Feature {
      */
     private static void runLine(Plugin plugin, Player p, Entity e, int reps,
                                 Color dustColor, float dustSize) {
-        List<Player> viewers = new ArrayList<>(p.getServer().getOnlinePlayers());
-        BukkitTask[] task = new BukkitTask[1];
-        final int[] viewerIndex = {0};
-        final int[] rep = {0};
-        task[0] = p.getServer().getScheduler().runTaskTimer(plugin, () -> {
-            if (!p.isOnline() || !e.isValid()) {
-                cancelTask(task[0]);
-                return;
-            }
-            while (viewerIndex[0] < viewers.size()) {
-                Player viewer = viewers.get(viewerIndex[0]);
-                Level level = viewer.isOnline() ? levelOf(viewer) : null;
-                if (level == null) {
-                    rep[0] = 0;
-                    viewerIndex[0]++;
-                    continue;
+        if (plugin == null || p == null || e == null || !LineParticleRules.canStart(ACTIVE_TASKS.size())) return;
+        try {
+            List<Player> viewers = new ArrayList<>(p.getServer().getOnlinePlayers());
+            BukkitTask[] task = new BukkitTask[1];
+            final int[] viewerIndex = {0};
+            final int[] rep = {0};
+            task[0] = p.getServer().getScheduler().runTaskTimer(plugin, () -> {
+                try {
+                    if (!p.isOnline() || p.isDead() || !p.isValid() || !e.isValid() || e.isDead()
+                            || !p.getWorld().equals(e.getWorld())) {
+                        cancelTask(task[0]);
+                        return;
+                    }
+                    while (viewerIndex[0] < viewers.size()) {
+                        Player viewer = viewers.get(viewerIndex[0]);
+                        try {
+                            Level level = viewer.isOnline() ? levelOf(viewer) : null;
+                            if (level == null) {
+                                rep[0] = 0;
+                                viewerIndex[0]++;
+                                continue;
+                            }
+                            drawOnce(viewer, p, e, level, dustColor, dustSize);
+                            rep[0]++;
+                            if (rep[0] >= reps) {
+                                rep[0] = 0;
+                                viewerIndex[0]++;
+                            }
+                            return;
+                        } catch (RuntimeException ex) {
+                            plugin.getLogger().warning("Gem line viewer failed: " + ex);
+                            rep[0] = 0;
+                            viewerIndex[0]++;
+                        }
+                    }
+                    cancelTask(task[0]);
+                } catch (RuntimeException ex) {
+                    cancelTask(task[0]);
+                    plugin.getLogger().warning("Gem line visual stopped: " + ex);
                 }
-                drawOnce(viewer, p, e, level, dustColor, dustSize);
-                rep[0]++;
-                if (rep[0] >= reps) { // `wait 3 ticks` between reps
-                    rep[0] = 0;
-                    viewerIndex[0]++;
-                }
-                return;
-            }
-            cancelTask(task[0]);
-        }, 0L, 3L);
-        ACTIVE_TASKS.add(task[0]);
+            }, 0L, 3L);
+            ACTIVE_TASKS.add(task[0]);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Gem line visual could not start: " + ex);
+        }
     }
 
     private static void cancelTask(BukkitTask t) {
         if (t != null) {
-            t.cancel();
-            ACTIVE_TASKS.remove(t);
+            try { t.cancel(); }
+            finally { ACTIVE_TASKS.remove(t); }
         }
     }
 
-    /** One pass of the inner {@code loop (distance /0.1) times}. */
+    /** One bounded pass of the source's inner particle loop. */
     private static void drawOnce(Player viewer, Player p, Entity e, Level level,
                                  Color color, float size) {
         Location head = p.getEyeLocation();          // {_p}'s head
@@ -169,12 +187,14 @@ public final class LineParticlesFeature implements Feature {
         }
         Location loc = head.clone().subtract(0, 0.7, 0); // 0.7 m under the head
         double distance = loc.distance(target);
-        long points = Math.min(Math.round(distance / Math.max(0.1, level.step)), 500L);
-        Particle.DustOptions dust = new Particle.DustOptions(color, size);
-        for (long i = 0; i < points; i++) {
-            viewer.spawnParticle(Particle.DUST, loc, 1, dust);
-            if (level.smoke) {
-                viewer.spawnParticle(Particle.SMOKE, loc, 1);
+        int points = LineParticleRules.points(distance, level.step);
+        Particle.DustOptions dust = new Particle.DustOptions(color, LineParticleRules.dustSize(level == Level.DEFAULT, size));
+        for (int i = 0; i < points; i++) {
+            if (loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) {
+                viewer.spawnParticle(Particle.DUST, loc, 1, 0, 0, 0, 0, dust, true);
+                if (level.smoke) {
+                    viewer.spawnParticle(Particle.SMOKE, loc, 1, 0, 0, 0, 0, null, true);
+                }
             }
             loc.add(v); // {_loc} ~ {_v}
         }
