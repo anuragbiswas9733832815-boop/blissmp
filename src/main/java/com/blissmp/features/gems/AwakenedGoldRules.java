@@ -81,6 +81,10 @@ final class AwakenedGoldRules {
         return alive && sameWorld && now < expiry;
     }
 
+    static boolean targetCandidate(boolean self, boolean valid, boolean dead, boolean sameWorld) {
+        return !self && valid && !dead && sameWorld;
+    }
+
     static double raylerNext(double head) { return Math.min(36, head + 1.1); }
 
     static boolean raylerTarget(boolean self, boolean alive, boolean hitBefore, double distanceSquared, double radius) {

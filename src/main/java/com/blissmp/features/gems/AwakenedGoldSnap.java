@@ -300,14 +300,16 @@ final class AwakenedGoldSnap implements Listener {
                     living.getWorld().equals(caster.getWorld()), now, mark.expires())) return living;
         }
         Entity aimed = caster.getTargetEntity(radius);
-        if (aimed instanceof LivingEntity living && !living.equals(caster) && !living.isDead()) return living;
+        if (aimed instanceof LivingEntity living && AwakenedGoldRules.targetCandidate(living.equals(caster),
+                living.isValid(), living.isDead(), living.getWorld().equals(caster.getWorld()))) return living;
         LivingEntity nearest = null;
         double best = radius * radius;
         Location from = caster.getLocation();
         for (Entity entity : caster.getNearbyEntities(radius, radius, radius)) {
-            if (!(entity instanceof LivingEntity living) || living.equals(caster) || living.isDead()) continue;
+            if (!(entity instanceof LivingEntity living) || !AwakenedGoldRules.targetCandidate(living.equals(caster),
+                    living.isValid(), living.isDead(), living.getWorld().equals(caster.getWorld()))) continue;
             double distance = from.distanceSquared(living.getLocation());
-            if (distance <= best) { nearest = living; best = distance; }
+            if (Double.isFinite(distance) && distance <= best) { nearest = living; best = distance; }
         }
         return nearest;
     }

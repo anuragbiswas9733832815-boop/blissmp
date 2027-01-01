@@ -64,6 +64,13 @@ class AwakenedGoldRulesTest {
         assertFalse(AwakenedGoldRules.validMark(false, true, 1, 100));
         assertFalse(AwakenedGoldRules.validMark(true, false, 1, 100));
     }
+    @Test void aimedAndNearbyTargetsMustRemainLiveValidAndInWorld() {
+        assertTrue(AwakenedGoldRules.targetCandidate(false, true, false, true));
+        assertFalse(AwakenedGoldRules.targetCandidate(true, true, false, true));
+        assertFalse(AwakenedGoldRules.targetCandidate(false, false, false, true));
+        assertFalse(AwakenedGoldRules.targetCandidate(false, true, true, true));
+        assertFalse(AwakenedGoldRules.targetCandidate(false, true, false, false));
+    }
     @Test void raylerMovesInStepsAndHitsEachLivingTargetOnce() {
         assertEquals(2.6, AwakenedGoldRules.raylerNext(1.5), 1e-9);
         assertEquals(36, AwakenedGoldRules.raylerNext(35.5), 1e-9);

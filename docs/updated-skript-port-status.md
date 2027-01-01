@@ -1166,8 +1166,13 @@ without resolving server-specific settings and prior branding changes.
   the caster is told the mark is still active. Live scheduler and targeting
   testing remains necessary. Set 2
   left-click starts a partial Prophet's Ladder, preferring that mark then an aimed
-  or nearby target. It deals one heart and 100 armor durability damage per piece
-  each second for three seconds, with a 120-second cooldown. It now uses the
+  or nearby target. Both abilities reject invalid, dead, self or different-world
+  aimed/nearby candidates; the aimed distance uses Paper's target-entity query,
+  and nearby selection requires a finite in-radius distance. The active mark
+  retains priority without an additional distance limit, as in the source. These
+  checks do not make targeting protection- or trust-aware. Ladder deals one heart
+  and 100 armor durability damage per piece each second for three seconds, with a
+  120-second cooldown. It now uses the
   source's public column and target-only interior display, a 120-particle opening
   shockwave, and four dust points every two ticks on the source's 1.8-block-radius
   column (0–6 blocks high). Opening and column dust request forced visibility
