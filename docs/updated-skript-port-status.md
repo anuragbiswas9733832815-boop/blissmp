@@ -1208,8 +1208,11 @@ without resolving server-specific settings and prior branding changes.
   defaults to 10 seconds (`gold-gem.test-sky-duration-seconds`), or the existing
   numeric Skript variable `bcfg::goldgem::len-testSky-1` if set; it is bounded
   to 1–60 seconds. One preview per operator and eight globally are allowed.
-  Previews are removed on expiry, logout, world unload or feature disable. They
-  may be visible to other nearby players and require the resource pack. Old
+  Previews are removed on expiry, logout, world unload or feature disable. The
+  position 40 blocks above the operator must be finite, within world height and
+  in a loaded chunk. Failed display setup or expiry scheduling attempts cleanup;
+  an exception before the spawn callback or failed removal can still leave an
+  unknown entity. They may be visible to other nearby players and require the resource pack. Old
   persistent displays created by earlier versions are not automatically deleted.
   Spawn cancellation, cleanup and appearance require live Paper testing.
 

@@ -59,24 +59,48 @@ final class GoldTestSky implements Listener {
         return Math.max(20, Math.min(1200, Math.round(seconds * 20)));
     }
 
+    static boolean validPosition(double x, double y, double z, int minHeight, int maxHeight, boolean loaded) {
+        return loaded && Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)
+                && y >= minHeight && y < maxHeight;
+    }
+
     private void start(Player player) {
         UUID id = player.getUniqueId();
         if (previews.containsKey(id)) { Text.send(player, "&eYour sky preview is already active."); return; }
         if (previews.size() >= MAX_PREVIEWS) { Text.send(player, "&cToo many sky previews are active."); return; }
         Location at = player.getLocation().add(0, 40, 0);
+        var world = at.getWorld();
+        if (world == null || !validPosition(at.getX(), at.getY(), at.getZ(), world.getMinHeight(),
+                world.getMaxHeight(), world.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4))) {
+            Text.send(player, "&cThe sky preview position is outside the world or in an unloaded chunk.");
+            return;
+        }
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
         Bliss.setCustomModelData(meta, 570);
         item.setItemMeta(meta);
-        ItemDisplay display = at.getWorld().spawn(at, ItemDisplay.class, entity -> {
-            entity.setPersistent(false);
-            entity.addScoreboardTag("bliss_gold_test_sky");
-            entity.setItemStack(item);
-            entity.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
-                    new Vector3f(-600, -600, -600), new Quaternionf()));
-            entity.setViewRange(10);
-            entity.setBrightness(new Display.Brightness(15, 15));
-        });
+        ItemDisplay[] created = new ItemDisplay[1];
+        ItemDisplay display;
+        try {
+            display = world.spawn(at, ItemDisplay.class, entity -> {
+                created[0] = entity;
+                entity.setPersistent(false);
+                entity.addScoreboardTag("bliss_gold_test_sky");
+                entity.setItemStack(item);
+                entity.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                        new Vector3f(-600, -600, -600), new Quaternionf()));
+                entity.setViewRange(10);
+                entity.setBrightness(new Display.Brightness(15, 15));
+            });
+        } catch (RuntimeException ex) {
+            if (created[0] != null) {
+                try { created[0].remove(); }
+                catch (RuntimeException cleanup) { plugin.getLogger().warning("Could not remove failed Gold sky display: " + cleanup); }
+            }
+            plugin.getLogger().warning("Gold sky display setup failed: " + ex);
+            Text.send(player, "&cThe sky preview could not be started.");
+            return;
+        }
         if (!display.isValid() || display.isDead()) {
             display.remove();
             Text.send(player, "&cThe sky display could not be spawned; no preview was started.");
@@ -90,7 +114,9 @@ final class GoldTestSky implements Listener {
             preview.expiry = Bukkit.getScheduler().runTaskLater(plugin, () -> stop(id), duration);
         } catch (RuntimeException ex) {
             stop(id);
-            throw ex;
+            plugin.getLogger().warning("Gold sky preview expiry could not be scheduled: " + ex);
+            Text.send(player, "&cThe sky preview could not be started.");
+            return;
         }
         Text.send(player, "&aSky preview started and may be visible to nearby players. The resource pack must provide paper model 570.");
     }
