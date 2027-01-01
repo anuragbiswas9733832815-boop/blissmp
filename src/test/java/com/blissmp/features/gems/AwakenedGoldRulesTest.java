@@ -162,6 +162,16 @@ class AwakenedGoldRulesTest {
         assertFalse(AwakenedGoldRules.ichorKeep(true, false, 0));
         assertFalse(AwakenedGoldRules.ichorKeep(true, true, Double.NaN));
     }
+    @Test void ichorRequiresALiveValidOwnerAndProjectile() {
+        assertTrue(AwakenedGoldRules.ichorOwner(true, true, false, true));
+        assertFalse(AwakenedGoldRules.ichorOwner(false, true, false, true));
+        assertFalse(AwakenedGoldRules.ichorOwner(true, false, false, true));
+        assertFalse(AwakenedGoldRules.ichorOwner(true, true, true, true));
+        assertFalse(AwakenedGoldRules.ichorOwner(true, true, false, false));
+        assertTrue(AwakenedGoldRules.ichorProjectile(true, false));
+        assertFalse(AwakenedGoldRules.ichorProjectile(false, false));
+        assertFalse(AwakenedGoldRules.ichorProjectile(true, true));
+    }
     @Test void conductionAccumulatesCapsAndResetsOnTargetChange() {
         assertEquals(.5, AwakenedGoldRules.conduction(3, false, .5, 4), 1e-9);
         assertEquals(1, AwakenedGoldRules.conduction(.5, true, .5, 4), 1e-9);

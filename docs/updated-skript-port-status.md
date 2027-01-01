@@ -1019,7 +1019,10 @@ without resolving server-specific settings and prior branding changes.
   Fault handling and cleanup still require live Paper and plugin-interaction tests.
   Ichor suspends nearby hostile ender
   pearls and wind charges, restoring their prior gravity on release, unload, or
-  shutdown; saved recovery markers repair loaded entities after restart. Marker
+  shutdown; saved recovery markers repair loaded entities after restart. Owners
+  and projectiles must be valid and alive; owner death immediately attempts to
+  release tracked projectiles, with failed recovery remaining queued. This is
+  stricter than the source's online/carry check and needs live death testing. Marker
   writes and gravity transitions are checked, pre-existing markers are recovered
   before reuse, and individual failures and cosmetic effects no longer stop other
   projectiles from being processed. Failed recovery of tracked projectiles remains

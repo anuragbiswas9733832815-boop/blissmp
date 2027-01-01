@@ -127,6 +127,12 @@ final class AwakenedGoldRules {
         return hasAstra && !alreadyPhasing && !selfDamage && roll >= 0 && roll < 10;
     }
 
+    static boolean ichorOwner(boolean online, boolean valid, boolean dead, boolean carries) {
+        return online && valid && !dead && carries;
+    }
+
+    static boolean ichorProjectile(boolean valid, boolean dead) { return valid && !dead; }
+
     static boolean ichorAcquire(String type, boolean owned, double distanceSquared) {
         return !owned && ("ENDER_PEARL".equals(type) || "WIND_CHARGE".equals(type))
                 && Double.isFinite(distanceSquared) && distanceSquared >= 0 && distanceSquared <= 16;

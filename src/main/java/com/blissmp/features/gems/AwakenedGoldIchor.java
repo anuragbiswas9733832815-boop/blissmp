@@ -14,6 +14,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -65,13 +66,15 @@ final class AwakenedGoldIchor implements Listener {
             Held entry = tracked.getValue();
             Projectile projectile = entry.projectile();
             try {
-                boolean release = entry.recovering() || !projectile.isValid();
+                boolean release = entry.recovering()
+                        || !AwakenedGoldRules.ichorProjectile(projectile.isValid(), projectile.isDead());
                 if (!release) {
                     Player owner = Bukkit.getPlayer(entry.owner());
                     boolean sameWorld = owner != null && projectile.getWorld().equals(owner.getWorld());
                     double distance = sameWorld ? projectile.getLocation().distanceSquared(owner.getLocation()) : Double.NaN;
-                    release = !AwakenedGoldRules.ichorKeep(owner != null && owner.isOnline()
-                            && AwakenedGoldPassive.carries(owner), sameWorld, distance);
+                    boolean available = owner != null && AwakenedGoldRules.ichorOwner(owner.isOnline(), owner.isValid(),
+                            owner.isDead(), AwakenedGoldPassive.carries(owner));
+                    release = !AwakenedGoldRules.ichorKeep(available, sameWorld, distance);
                 }
                 if (release) {
                     if (recover(projectile)) { iterator.remove(); warned.remove(tracked.getKey()); }
@@ -85,10 +88,13 @@ final class AwakenedGoldIchor implements Listener {
         for (Player owner : Bukkit.getOnlinePlayers()) {
             if (held.size() >= MAX_TRACKED) break;
             try {
-                if (!AwakenedGoldPassive.carries(owner)) continue;
+                if (!AwakenedGoldRules.ichorOwner(owner.isOnline(), owner.isValid(), owner.isDead(),
+                        AwakenedGoldPassive.carries(owner))) continue;
                 for (Entity entity : owner.getNearbyEntities(4, 4, 4)) {
                     if (held.size() >= MAX_TRACKED) break;
-                    if (!(entity instanceof Projectile projectile) || held.containsKey(projectile.getUniqueId())
+                    if (!(entity instanceof Projectile projectile)
+                            || !AwakenedGoldRules.ichorProjectile(projectile.isValid(), projectile.isDead())
+                            || held.containsKey(projectile.getUniqueId())
                             || retryAfter.containsKey(projectile.getUniqueId())) continue;
                     try { acquire(owner, projectile); }
                     catch (RuntimeException ex) { plugin.getLogger().warning("Ichor projectile check failed: " + ex); }
@@ -197,8 +203,10 @@ final class AwakenedGoldIchor implements Listener {
     @EventHandler public void onEntitiesLoad(EntitiesLoadEvent event) {
         for (Entity entity : event.getEntities()) recoverOrTrack(entity);
     }
-    @EventHandler public void onQuit(PlayerQuitEvent event) {
-        UUID owner = event.getPlayer().getUniqueId();
+    @EventHandler public void onQuit(PlayerQuitEvent event) { releaseOwner(event.getPlayer().getUniqueId()); }
+    @EventHandler public void onDeath(PlayerDeathEvent event) { releaseOwner(event.getEntity().getUniqueId()); }
+
+    private void releaseOwner(UUID owner) {
         for (Iterator<Map.Entry<UUID, Held>> iterator = held.entrySet().iterator(); iterator.hasNext();) {
             Map.Entry<UUID, Held> tracked = iterator.next();
             Held entry = tracked.getValue();
