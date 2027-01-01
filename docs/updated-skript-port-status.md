@@ -1099,9 +1099,12 @@ without resolving server-specific settings and prior branding changes.
   refresh, and one player's passive error no longer stops the remaining players'
   refreshes. Individual potion, swimming and Flux-clearing steps are isolated
   within each player's refresh; item or eligibility checks can still skip the
-  entire cycle. Live combat and scheduler testing remain necessary. Its Fire/Flux bow procs now
-  ignore already-cancelled shots and require arrows rather than fireworks; a
-  plugin that cancels an event later may still race these effects. The ordinary
+  entire cycle. Live combat and scheduler testing remain necessary. Its Fire/Flux bow procs
+  require arrows rather than fireworks and wait a tick for bow-event cancellation.
+  Gold Flux charges only the same valid, unembedded arrow in its original world
+  while the listener remains active. A hit before the delayed charge can miss
+  the proc; a still-valid piercing arrow may receive the charge after an earlier
+  hit. This does not change normal Flux or vow arrow handling. The ordinary
   Speed fragment's swimming Dolphin's Grace can be configured with
   `gold-gem.ordinary-fragments.dolphin-barefoot-seconds` and
   `dolphin-boots-seconds` (no boots, or boots without Depth Strider). The source

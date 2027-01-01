@@ -5,7 +5,6 @@ import com.blissmp.Feature;
 import com.blissmp.commands.CommandManager;
 import com.blissmp.features.OptionsFeature;
 import com.blissmp.features.events.AdvancementsFeature;
-import com.blissmp.features.gems.flux.FluxArrowCharges;
 import com.blissmp.hooks.ActionBars;
 import com.blissmp.managers.Vars;
 import com.blissmp.utils.Bliss;
@@ -2236,11 +2235,7 @@ public final class GoldGemFeature implements Feature {
             if (!(event.getEntity() instanceof Player shooter)) return;
             if (!GoldFragmentCombatRules.arrowProc(event.getProjectile() instanceof Arrow, Bliss.isDisabled(shooter),
                     Bliss.goldGemHasGem(shooter, "flux"), ThreadLocalRandom.current().nextInt(100), 20)) return;
-            UUID arrow = event.getProjectile().getUniqueId();
-            FluxArrowCharges.mark(arrow);
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (event.isCancelled()) FluxArrowCharges.forget(arrow);
-            });
+            GoldFluxArrow.schedule(plugin, () -> listener == this, event, (Arrow) event.getProjectile());
         }
 
         /** Flux fragment — charged creeper cancel. */
