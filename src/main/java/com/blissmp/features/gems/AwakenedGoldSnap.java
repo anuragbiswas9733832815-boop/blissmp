@@ -354,6 +354,8 @@ final class AwakenedGoldSnap implements Listener {
         }
         BukkitRunnable visual = new BukkitRunnable() {
             private int tick;
+            private final BeastMarkPulse pulse = new BeastMarkPulse(ex ->
+                    plugin.getLogger().warning("Mark of the Beast particles stopped: " + ex));
             @Override public void run() {
                 try { advance(); }
                 catch (RuntimeException ex) {
@@ -374,19 +376,20 @@ final class AwakenedGoldSnap implements Listener {
                 if (tick >= 120) { stopMarkVisual(id, this); return; }
                 tick++;
                 Location center = target.getLocation();
-                Particle.DustOptions magenta = new Particle.DustOptions(Color.fromRGB(205, 20, 160), 1.4f);
-                for (int arc = 1; arc <= 3; arc++) {
-                    for (int i = 1; i <= 8; i++) {
-                        beastDust(center, BeastMarkGeometry.arc(tick, arc, i), magenta, .04);
+                pulse.run(tick, () -> {
+                    Particle.DustOptions magenta = new Particle.DustOptions(Color.fromRGB(205, 20, 160), 1.4f);
+                    for (int arc = 1; arc <= 3; arc++) {
+                        for (int i = 1; i <= 8; i++) {
+                            beastDust(center, BeastMarkGeometry.arc(tick, arc, i), magenta, .04);
+                        }
                     }
-                }
-                if (tick % 2 == 0) {
-                    Particle.DustOptions white = new Particle.DustOptions(Color.WHITE, .9f);
-                    Particle.DustOptions gold = new Particle.DustOptions(Color.fromRGB(230, 185, 60), 1.1f);
-                    for (int i = 1; i <= 24; i++) beastDust(center, BeastMarkGeometry.whiteRing(tick, i), white, 0);
-                    for (int i = 1; i <= 14; i++) beastDust(center, BeastMarkGeometry.goldRing(tick, i), gold, .03);
-                }
-                if (tick % 20 == 0) AwakenedGoldSounds.play(plugin, center, AwakenedGoldSounds.BEAST_PULSE);
+                    if (tick % 2 == 0) {
+                        Particle.DustOptions white = new Particle.DustOptions(Color.WHITE, .9f);
+                        Particle.DustOptions gold = new Particle.DustOptions(Color.fromRGB(230, 185, 60), 1.1f);
+                        for (int i = 1; i <= 24; i++) beastDust(center, BeastMarkGeometry.whiteRing(tick, i), white, 0);
+                        for (int i = 1; i <= 14; i++) beastDust(center, BeastMarkGeometry.goldRing(tick, i), gold, .03);
+                    }
+                }, () -> AwakenedGoldSounds.play(plugin, center, AwakenedGoldSounds.BEAST_PULSE));
             }
         };
         try { markVisuals.put(id, visual.runTaskTimer(plugin, 1L, 1L)); }

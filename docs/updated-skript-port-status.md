@@ -1214,8 +1214,10 @@ without resolving server-specific settings and prior branding changes.
   follow the source order; its opening and pulse cues and Beast's opening cues
   are isolated individually so a failed sound does not suppress later sounds.
   Beast's periodic beacon sound is also isolated, so a sound failure does not
-  stop its particle task. The beacon remains tied to that task: a particle
-  failure, visual cap or scheduling failure suppresses subsequent cues.
+  stop its particle task. A particle failure disables remaining particles for
+  that cast but permits its periodic sounds to continue. The beacon remains
+  tied to the bounded visual task: a visual cap, scheduling failure or another
+  task failure suppresses subsequent cues.
   Randomness and presentation still need live testing. Display setup tracks
   entities inside their spawn callbacks, requires the target chunk to be loaded,
   and confirms the public display and, for player targets, the private display.
