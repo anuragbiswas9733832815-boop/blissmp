@@ -1478,15 +1478,19 @@ public final class AstraFeature implements Feature {
                     Vars.setTemp("-AstraVoidLoc::" + uuid, loc);
                     Vars.setTemp("-AstraVoidTicks::" + uuid, 600);
                     addUniqueToTempList("-AstraVoidPlayers::*", player);
+                    boolean hasNearbyPlayer = false;
                     for (Player loopPlayer : loc.getWorld().getPlayers()) {
                         if (loopPlayer.getLocation().distanceSquared(loc) <= 64.0) {
+                            hasNearbyPlayer = true;
                             if (!loopPlayer.equals(player)
                                     && !Bliss.isTrusted(player, loopPlayer)) {
                                 astraSetDisabled(loopPlayer, 2);
                             }
-                            DomeParticlesFeature.domeparticles(loc, 7, 1);
                         }
                     }
+                    // The source calls the whole-viewer renderer once per nearby player;
+                    // one render gives the same sphere without multiplying its particle load.
+                    if (hasNearbyPlayer) DomeParticlesFeature.domeparticles(loc, 7, 1);
                 }
             }
         }

@@ -267,6 +267,14 @@ features remain active unless explicitly changed below.
   logout and feature shutdown. The native Paper backend still syncs immediately,
   and UAA's own player-loading hook may grant or show the tab earlier. Live
   teleport, protection-plugin and advancement-backend testing is outstanding.
+- `Particles/domeparticles.sk`: Astra's radius-eight dust sphere retains the
+  source's per-viewer `default`/`less`/`none` density and two pole samples.
+  Non-finite or greater-than-16-block helper radii are rejected to prevent
+  unbounded render loops, and failed viewer renders are isolated with a
+  rate-limited warning. Normal Astra activation draws the sphere once rather
+  than once for each player already within its radius, avoiding duplicate
+  full-viewer particle bursts. The helper still renders many particles per
+  viewer, and does not force visibility; live load and visual testing is needed.
 - `Particles/Hourglass.sk`: operator `/hourglasstest [width] [height]`
   previews the horizontal outline, ring, swirl and sparkles for 80 steps every
   two ticks. Sizes are restricted to 0.25–8, one preview per operator and eight

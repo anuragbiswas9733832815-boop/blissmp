@@ -8,7 +8,6 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
 
-import java.util.List;
 
 /**
  * Conversion of {@code Particles/domeparticles.sk} — the dust dome/ring
@@ -30,6 +29,18 @@ import java.util.List;
  * the {@code loop N times} loops (1-based, as in Skript).</p>
  */
 public final class DomeParticlesFeature implements Feature {
+    private static long nextWarning;
+    private static void warn(RuntimeException ex) {
+        long now = System.currentTimeMillis();
+        if (now < nextWarning) return;
+        nextWarning = now + 10_000;
+        BlissMP plugin = BlissMP.getInstance();
+        if (plugin != null) plugin.getLogger().warning("Astra dome viewer failed: " + ex);
+    }
+    private static boolean finite(Location at) {
+        return at != null && at.getWorld() != null && Double.isFinite(at.getX())
+                && Double.isFinite(at.getY()) && Double.isFinite(at.getZ());
+    }
 
     @Override
     public String name() {
@@ -100,50 +111,31 @@ public final class DomeParticlesFeature implements Feature {
 
     public static void sphereparticles(Location origin, double radius,
                                        int r, int g, int b) {
-        if (origin == null || origin.getWorld() == null) {
-            return;
-        }
+        if (!finite(origin) || !DomeGeometry.validRadius(radius)) return;
         double view = radius + 48;
         Color c = color(r, g, b);
         for (Player p : origin.getWorld().getPlayers()) {
-            if (p.getLocation().distance(origin) > view) {
-                continue;
-            }
-            Level level = levelOf(p);
-            if (level == null || level.spacing() <= 0) {
-                continue;
-            }
-            double spacing = level.spacing();
-            double layerStep = level.layerStep();
-            double size = level.size();
-
-            long layers = (long) Math.floor((2 * radius) / layerStep);
-            if (layers < 2) {
-                layers = 2;
-            }
-            long steps = layers + 1;
-            for (long i = 1; i <= steps; i++) {           // loop-value-2 (outer→inner #2)
-                double y = (i - 1) * ((2 * radius) / layers);
-                y -= radius;
-                double inner = (radius * radius) - (y * y);
-                if (inner < 0) {
-                    inner = 0;
-                }
-                double ring = Math.sqrt(inner);
-                Location center = origin.clone().add(0, y, 0);
-                if (ring < 0.05) {
-                    drawDust(p, center, c, size);
-                } else {
-                    long points = (long) Math.floor((2 * Math.PI * ring) / spacing);
-                    if (points < 1) {
-                        points = 1;
-                    }
-                    for (long point = 1; point <= points; point++) { // loop-value-3
-                        double angle = point * 360.0 / points;
-                        drawDust(p, spherical(center, ring, angle), c, size);
+            try {
+                if (!p.isOnline() || !p.getWorld().equals(origin.getWorld())
+                        || p.getLocation().distanceSquared(origin) > view * view) continue;
+                Level level = levelOf(p);
+                if (level == null) continue;
+                int layers = DomeGeometry.layers(radius, level.layerStep());
+                for (int layer = 0; layer <= layers; layer++) {
+                    double y = DomeGeometry.layerY(radius, layers, layer);
+                    double ring = DomeGeometry.ringRadius(radius, y);
+                    Location center = origin.clone().add(0, y, 0);
+                    if (ring < 0.05) {
+                        drawDust(p, center, c, level.size());
+                    } else {
+                        int points = DomeGeometry.points(ring, level.spacing());
+                        for (int point = 1; point <= points; point++) {
+                            double angle = point * 360.0 / points;
+                            drawDust(p, spherical(center, ring, angle), c, level.size());
+                        }
                     }
                 }
-            }
+            } catch (RuntimeException ex) { warn(ex); }
         }
     }
 
@@ -153,27 +145,22 @@ public final class DomeParticlesFeature implements Feature {
 
     public static void dustparticlering2(Location pl, double r, double g, double b,
                                          double h, double radius) {
-        if (pl == null || pl.getWorld() == null) {
-            return;
-        }
+        if (!finite(pl) || !DomeGeometry.validRadius(radius) || !Double.isFinite(h)
+                || Math.abs(h) > 256 || !Double.isFinite(r) || !Double.isFinite(g) || !Double.isFinite(b)) return;
         double viewSq = (radius + 48) * (radius + 48);
         Color c = color(r, g, b);
         for (Player p : pl.getWorld().getPlayers()) {
-            if (p.getLocation().distanceSquared(pl) > viewSq) {
-                continue;
-            }
-            Level level = levelOf(p);
-            if (level == null) {
-                continue;
-            }
-            double spacing = level.spacing();            // 0.3 / 0.5 / 0.7 per branch
-            double size = spacing == 0.3 ? 1.3 : 1.0;    // only "default" uses 1.3
-            long numParticles = (long) Math.floor((2 * Math.PI * radius) / spacing);
-            Location ringCenter = pl.clone().add(0, h, 0);
-            for (long i = 1; i <= numParticles; i++) {   // loop-value-2
-                double angle = i * 360.0 / numParticles;
-                drawDust(p, spherical(ringCenter, radius, angle), c, size);
-            }
+            try {
+                if (!p.isOnline() || !p.getWorld().equals(pl.getWorld())
+                        || p.getLocation().distanceSquared(pl) > viewSq) continue;
+                Level level = levelOf(p);
+                if (level == null) continue;
+                int points = (int) Math.floor((2 * Math.PI * radius) / level.spacing());
+                Location center = pl.clone().add(0, h, 0);
+                for (int i = 1; i <= points; i++)
+                    drawDust(p, spherical(center, radius, i * 360.0 / points), c, level.size());
+            } catch (RuntimeException ex) { warn(ex); }
         }
     }
+
 }
