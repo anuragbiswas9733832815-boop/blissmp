@@ -914,13 +914,19 @@ without resolving server-specific settings and prior branding changes.
   Awakened Ichor acquisition dust requests forced visibility like the source;
   sound and dust failures are isolated from each other and from projectile
   suspension. Appearance and projectile behavior still need live Paper testing.
-  Ordinary and Awakened Gold Astra phase share a ten-tick lifecycle that
-  restores only viewers it hid, including on logout, failed setup and feature
-  shutdown. Viewers joining during a phase are checked on the next tick and
+  Ordinary Astra, Nem Astra, and ordinary and Awakened Gold Astra phases use
+  the same ten-tick lifecycle implementation, each with its own tracked sessions.
+  It restores only viewers that session hid, including on logout, death, world
+  change, failed setup and feature shutdown. Ordinary/Nem dodge only cancels
+  damage if phase setup succeeds; their phase-advancement callback runs only on
+  natural expiry for the same live player session. Existing legacy visibility or
+  phase flags from earlier versions are not guessed or rewritten, and the broad
+  unconditional Astra join reveal was removed. Viewers joining during a phase
+  are checked on the next tick and
   hidden only if the same phase is still active; they may briefly see the player
   before that check. Visibility ownership is released on viewer logout, with a
   final cleanup attempt at phase expiry if release fails. Self-fired projectiles
-  do not trigger ordinary Gold phase. Both share the existing phase flag, but
+  do not trigger ordinary Gold phase. All variants share the existing phase flag, but
   same-plugin visibility effects may still overlap; Paper visibility, reconnect
   and disable behavior need live testing. Other awakened combat effects
   still need porting. Black Flash adds three hearts of damage on a 10% melee

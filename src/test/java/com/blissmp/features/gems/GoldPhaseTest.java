@@ -17,4 +17,11 @@ class GoldPhaseTest {
         assertFalse(GoldPhase.canStart(false, true));
         assertFalse(GoldPhase.canStart(true, true));
     }
+    @Test void expiryCallbackRequiresLiveOriginalPlayerSession() {
+        assertTrue(GoldPhase.mayAward(true, true, false, true));
+        assertFalse(GoldPhase.mayAward(false, true, false, true));
+        assertFalse(GoldPhase.mayAward(true, false, false, true));
+        assertFalse(GoldPhase.mayAward(true, true, true, true));
+        assertFalse(GoldPhase.mayAward(true, true, false, false));
+    }
 }

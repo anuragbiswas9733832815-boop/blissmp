@@ -63,6 +63,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class NemAstraFeature implements Feature {
 
     private Listener listener;
+    private GoldPhase nemPhase;
     private final NemAstralVoid astralVoids = new NemAstralVoid();
     private final List<BukkitTask> tasks = new ArrayList<>();
 
@@ -73,6 +74,8 @@ public final class NemAstraFeature implements Feature {
 
     @Override
     public void enable(BlissMP plugin) {
+        nemPhase = new GoldPhase(plugin);
+        nemPhase.enable();
         listener = new NemListener();
         plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         CommandManager commands = plugin.getCommands();
@@ -90,6 +93,7 @@ public final class NemAstraFeature implements Feature {
 
     @Override
     public void disable() {
+        if (nemPhase != null) { nemPhase.disable(); nemPhase = null; }
         astralVoids.clear();
         for (BukkitTask task : tasks) {
             task.cancel();
@@ -708,17 +712,10 @@ public final class NemAstraFeature implements Feature {
             if (ThreadLocalRandom.current().nextDouble() >= 0.10) {
                 return;
             }
-            event.setCancelled(true);
-            Vars.setTemp("-phasing::" + uuid, true);
-            victim.setVisibleByDefault(false);
-            later(10L, () -> {
-                victim.setVisibleByDefault(true);
-                Vars.setTemp("-phasing::" + uuid, false);
-                if (victim.getHealth() < 4.0) { // Skript < 2 hearts = < 4 HP
-                    AdvancementsFeature.addProgress(
-                            victim, "bliss/phase", 1);
-                }
-            });
+            if (nemPhase != null && nemPhase.start(victim, () -> {
+                if (victim.getHealth() < 4.0)
+                    AdvancementsFeature.addProgress(victim, "bliss/phase", 1);
+            })) event.setCancelled(true);
         }
 
         /** No damage while phasing (on damage #4). */

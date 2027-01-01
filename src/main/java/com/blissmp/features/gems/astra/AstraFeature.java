@@ -2,6 +2,7 @@ package com.blissmp.features.gems.astra;
 
 import com.blissmp.BlissMP;
 import com.blissmp.Feature;
+import com.blissmp.features.gems.GoldPhase;
 import com.blissmp.features.events.DragonGamesFeature;
 import com.blissmp.features.particles.DomeParticlesFeature;
 import com.blissmp.features.events.AdvancementsFeature;
@@ -99,6 +100,7 @@ public final class AstraFeature implements Feature {
             new Particle.DustOptions(Color.fromRGB(160, 31, 255), 1f);
 
     private BlissMP plugin;
+    private GoldPhase astraPhase;
     private Listener listener;
     private final List<BukkitTask> tasks = new ArrayList<>();
     private long nextVoidWarning;
@@ -111,6 +113,8 @@ public final class AstraFeature implements Feature {
     @Override
     public void enable(BlissMP plugin) {
         this.plugin = plugin;
+        astraPhase = new GoldPhase(plugin);
+        astraPhase.enable();
         onLoadSetup();
 
         AstraListener astraListener = new AstraListener();
@@ -143,6 +147,7 @@ public final class AstraFeature implements Feature {
 
     @Override
     public void disable() {
+        if (astraPhase != null) { astraPhase.disable(); astraPhase = null; }
         if (listener != null) {
             if (listener instanceof AstraListener astra) {
                 astra.active = false;
@@ -2239,15 +2244,13 @@ public final class AstraFeature implements Feature {
                     if (tier == 2) {
                         boolean lowHp = victimPlayer.getHealth() < 4.0; // < 2 hearts
                         if (ThreadLocalRandom.current().nextInt(100) < 10) {
-                            event.setCancelled(true);
-                            triggerPhase(victimPlayer, false, lowHp);
+                            if (triggerPhase(victimPlayer, false, lowHp)) event.setCancelled(true);
                             break;
                         }
                     } else if (tier == 1) {
                         boolean lowHp = victimPlayer.getHealth() < 4.0; // < 2 hearts
                         if (ThreadLocalRandom.current().nextInt(100) < 5) {
-                            event.setCancelled(true);
-                            triggerPhase(victimPlayer, true, lowHp);
+                            if (triggerPhase(victimPlayer, true, lowHp)) event.setCancelled(true);
                             break;
                         }
                     }
@@ -2255,22 +2258,15 @@ public final class AstraFeature implements Feature {
             }
         }
 
-        private void triggerPhase(Player victim, boolean applyInvis,
-                                  boolean lowHp) {
-            UUID uuid = victim.getUniqueId();
-            Vars.setTemp("-phasing::" + uuid, true);
+        private boolean triggerPhase(Player victim, boolean applyInvis, boolean lowHp) {
+            if (astraPhase == null || !astraPhase.start(victim, () -> {
+                if (lowHp) AdvancementsFeature.addProgress(victim, "bliss/phase", 1);
+            })) return false;
             if (applyInvis) {
-                victim.addPotionEffect(new PotionEffect(
-                        PotionEffectType.INVISIBILITY, 10, 0));
+                try { victim.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 10, 0)); }
+                catch (RuntimeException ex) { plugin.getLogger().warning("Astra phase invisibility failed: " + ex); }
             }
-            hidePlayerFromAll(victim);
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                revealPlayerToAll(victim);
-                Vars.setTemp("-phasing::" + uuid, false);
-                if (lowHp) {
-                    AdvancementsFeature.addProgress(victim, "bliss/phase", 1);
-                }
-            }, 10L);
+            return true;
         }
 
         /** Skript {@code on player teleport} — block teleports during Unbounded & spectate teleports during Projection. */
@@ -2473,7 +2469,6 @@ public final class AstraFeature implements Feature {
             } else if (n.doubleValue() > 0) {
                 addUniqueToTempList("-AstraDisabledPlayers::*", player);
             }
-            revealPlayerToAll(player);
         }
 
         /**
@@ -2597,22 +2592,6 @@ public final class AstraFeature implements Feature {
         AttributeInstance maxAttr = player.getAttribute(Attribute.MAX_HEALTH);
         double max = maxAttr != null ? maxAttr.getValue() : 20.0;
         player.setHealth(Math.min(max, player.getHealth() + amount));
-    }
-
-    private void hidePlayerFromAll(Player target) {
-        for (Player viewer : Bukkit.getOnlinePlayers()) {
-            if (!viewer.equals(target)) {
-                viewer.hidePlayer(plugin, target);
-            }
-        }
-    }
-
-    private void revealPlayerToAll(Player target) {
-        for (Player viewer : Bukkit.getOnlinePlayers()) {
-            if (!viewer.equals(target)) {
-                viewer.showPlayer(plugin, target);
-            }
-        }
     }
 
     private static EntityType parseEntityType(String raw) {
