@@ -155,31 +155,35 @@ final class GoldGemShrines {
         Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(rgb), .9f);
         Particle.DustOptions ringDust = new Particle.DustOptions(Color.fromRGB(rgb), 1.1f);
         // A vertical six-sided gem, facing the shrine's saved yaw.
-        double angle = Math.toRadians(-base.getYaw() + 90);
-        double[] xs = {0, .55, .55, 0, -.55, -.55, 0};
-        double[] ys = {1, .45, -.45, -1, -.45, .45, 1};
         for (int edge = 0; edge < 6; edge++) {
             for (int step = 0; step < 7; step++) {
-                double f = step / 7.0;
-                double x = xs[edge] + (xs[edge + 1] - xs[edge]) * f;
-                double y = ys[edge] + (ys[edge + 1] - ys[edge]) * f;
-                world.spawnParticle(Particle.DUST, base.getX() + x * Math.cos(angle), base.getY() + 3 + y,
-                        base.getZ() + x * Math.sin(angle), 1, 0, 0, 0, 0, dust, true);
+                GoldShrineGeometry.Point point = GoldShrineGeometry.outline(base.getYaw(), edge, step);
+                if (!sampleLoaded(world, base, point)) continue;
+                world.spawnParticle(Particle.DUST, base.getX() + point.x(), base.getY() + point.y(),
+                        base.getZ() + point.z(), 1, 0, 0, 0, 0, dust, true);
             }
         }
         double ringY = Vars.getDouble(RING + name, -4.85);
         if (!Double.isFinite(ringY) || Math.abs(ringY) > 1024) ringY = -4.85;
-        for (int point = 0; point < 40; point++) {
-            double a = Math.toRadians(tick * 2 + point * 9);
-            world.spawnParticle(Particle.DUST, base.getX() + Math.cos(a) * 3, base.getY() + ringY,
-                    base.getZ() + Math.sin(a) * 3, 1, .05, .01, .05, 0, ringDust, true);
+        for (int point = 1; point <= 40; point++) {
+            GoldShrineGeometry.Point offset = GoldShrineGeometry.ring(tick, point, 9, ringY);
+            if (!sampleLoaded(world, base, offset)) continue;
+            world.spawnParticle(Particle.DUST, base.getX() + offset.x(), base.getY() + offset.y(),
+                    base.getZ() + offset.z(), 1, .05, .01, .05, 0, ringDust, true);
         }
         if (tick % 20 == 0) {
-            for (int point = 0; point < 45; point++) {
-                double a = Math.toRadians(tick * 2 + point * 8);
-                world.spawnParticle(Particle.CLOUD, base.getX() + Math.cos(a) * 3, base.getY() + ringY,
-                        base.getZ() + Math.sin(a) * 3, 0, 0, 1, 0, .3, null, true);
+            for (int point = 1; point <= 45; point++) {
+                GoldShrineGeometry.Point offset = GoldShrineGeometry.ring(tick, point, 8, ringY);
+                if (!sampleLoaded(world, base, offset)) continue;
+                world.spawnParticle(Particle.CLOUD, base.getX() + offset.x(), base.getY() + offset.y(),
+                        base.getZ() + offset.z(), 0, 0, 1, 0, .3, null, true);
             }
         }
     }
+
+    private static boolean sampleLoaded(World world, Location base, GoldShrineGeometry.Point point) {
+        return world.isChunkLoaded(GoldShrineGeometry.chunk(base.getX(), point.x()),
+                GoldShrineGeometry.chunk(base.getZ(), point.z()));
+    }
+
 }

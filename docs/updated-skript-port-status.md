@@ -1297,7 +1297,9 @@ without resolving server-specific settings and prior branding changes.
   integral and within the RGB range; imported comma-separated source colours
   remain supported. Rendering skips non-finite or out-of-bounds saved positions,
   runs only near players in loaded chunks, and isolates an individual shrine's
-  render failure from the others. Commands validate names and colours and cap
+  render failure from the others. Outline and ring samples skip unloaded
+  neighboring chunks. Dust and cloud rings now use the source's one-based
+  sample order, a cyclic shift of the same full ring geometry. Commands validate names and colours and cap
   new shrines at 128; existing imported records are not deleted or migrated.
   Live visual testing is still needed. `/awakening shrines` supports source pedestal
   defaults, world selection, place/list/add/set/reset/clear and height/ring
