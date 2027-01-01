@@ -49,7 +49,13 @@ features remain active unless explicitly changed below.
   redirected or otherwise uncertain results retain the cooldown but skip velocity
   and effects. Confirmed teleports commit the cooldown before isolated follow-up
   effects, so particle or message failures do not allow free repeat casts. This
-  shared engine also affects the existing vow entry point. Collision and hazard
+  shared engine also affects the existing vow entry point. Normal right-click
+  teleport now runs next tick after checking the same player, world, slot and
+  item snapshots, and it respects denied block/item interactions or a newly
+  denied air item. Duplicate pending clicks are coalesced. Vanilla may already
+  deny air-item use before listeners run, so an existing air denial cannot be
+  distinguished reliably from another plugin's denial; air clicks are not fully
+  protection-aware. Storm inputs are separate and unchanged. Collision and hazard
   checks are not exhaustive, and teleport/protection-plugin testing is needed.
   Speed's Dolphin's Grace now requires swimming and
   permits ordinary boots but excludes Depth Strider, matching the updated source;

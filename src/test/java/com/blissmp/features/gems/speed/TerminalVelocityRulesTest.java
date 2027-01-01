@@ -22,6 +22,14 @@ class TerminalVelocityRulesTest {
         assertEquals(TerminalVelocityRules.TeleportOutcome.UNCERTAIN,
                 TerminalVelocityRules.teleportOutcome(false, false, Double.NaN, false, Double.NaN));
     }
+    @Test void respectsBlockDenialsAndNewAirItemDenials() {
+        assertTrue(TerminalVelocityRules.clickAllowed(true, false, false, false));
+        assertFalse(TerminalVelocityRules.clickAllowed(true, false, true, false));
+        assertFalse(TerminalVelocityRules.clickAllowed(true, false, false, true));
+        assertTrue(TerminalVelocityRules.clickAllowed(false, true, true, true));
+        assertTrue(TerminalVelocityRules.clickAllowed(false, false, false, false));
+        assertFalse(TerminalVelocityRules.clickAllowed(false, false, true, false));
+    }
     @Test void oneFollowUpFailureDoesNotSuppressOtherEffects() {
         List<String> applied = new ArrayList<>();
         List<RuntimeException> errors = new ArrayList<>();

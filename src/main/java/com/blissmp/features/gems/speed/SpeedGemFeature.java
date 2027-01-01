@@ -22,6 +22,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Snowball;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -47,6 +48,7 @@ import org.bukkit.util.Vector;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -1869,6 +1871,7 @@ public class SpeedGemFeature implements Feature {
         }
         if (listener != null) {
             listener.active = false;
+            listener.pendingTerminal.clear();
             HandlerList.unregisterAll(listener);
             listener = null;
         }
@@ -1883,6 +1886,7 @@ public class SpeedGemFeature implements Feature {
     // ==================================================================
     static final class Handler implements Listener {
         private boolean active = true;
+        private final Map<UUID, Object> pendingTerminal = new HashMap<>();
 
         // ---- on damage: lightning cancel + blur interrupt (speed.sk:3, 10)
         @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -1917,30 +1921,53 @@ public class SpeedGemFeature implements Feature {
             Player p = e.getPlayer();
             String uuid = uk(p.getUniqueId());
 
-            // thunderstep right-click swap (runs first, as in speed.sk order)
-            if (Boolean.FALSE.equals(Vars.get("thunderstep::rightclick::" + uuid))) {
-                // disabled
-            } else if (!Bliss.isDisabled(p)) {
+            // Wait for the interaction's other listeners before teleporting.
+            if (!Boolean.FALSE.equals(Vars.get("thunderstep::rightclick::" + uuid)) && !Bliss.isDisabled(p)) {
                 ItemStack item = p.getInventory().getItemInMainHand();
-                boolean weapon = Bliss.isSword(item) || Bliss.isAxe(item)
-                        || item.getType() == Material.AIR;
-                if (weapon) {
-                    ItemStack off = p.getInventory().getItemInOffHand();
-                    if (Bliss.isWieldingGemOrGold(off, "speed") && Bliss.gemNotBroken(off)) {
-                        if (Bliss.canUsePower("Thunder::" + uuid)) {
-                            thunderSwap(p);
-                        } else {
-                            int secs = Bliss.getCooldownSeconds("Thunder::" + uuid);
-                            msg(p, PREFIX + "<##FF686F>Terminal Velocity is on cooldown for " + secs);
-                        }
-                    }
-                }
+                ItemStack off = p.getInventory().getItemInOffHand();
+                boolean weapon = Bliss.isSword(item) || Bliss.isAxe(item) || item.getType().isAir();
+                if (weapon && Bliss.isWieldingGemOrGold(off, "speed") && Bliss.gemNotBroken(off))
+                    queueTerminal(e, p, item, off);
             }
 
             // storm snowball (only when Max Cloud wasn't just cast on an entity)
             Object maxTick = tget("-SpeedMaxCloudTick::" + uuid);
             if (!(maxTick instanceof Integer mt && mt == Bukkit.getCurrentTick())) {
                 launchStormSnowball(p);
+            }
+        }
+
+        private void queueTerminal(PlayerInteractEvent event, Player player, ItemStack main, ItemStack off) {
+            UUID id = player.getUniqueId();
+            Object token = new Object();
+            if (pendingTerminal.putIfAbsent(id, token) != null) return;
+            try {
+                UUID world = player.getWorld().getUID();
+                int slot = player.getInventory().getHeldItemSlot();
+                ItemStack mainSnapshot = main.clone(), offSnapshot = off.clone();
+                boolean block = event.getAction() == Action.RIGHT_CLICK_BLOCK;
+                boolean initialItemDenied = event.useItemInHand() == Event.Result.DENY;
+                Bukkit.getScheduler().runTask(plugin(), () -> {
+                    if (!pendingTerminal.remove(id, token)) return;
+                    try {
+                        if (!active || !player.isOnline() || player.isDead() || Bukkit.getPlayer(id) != player
+                                || !player.getWorld().getUID().equals(world)
+                                || player.getInventory().getHeldItemSlot() != slot
+                                || !mainSnapshot.equals(player.getInventory().getItemInMainHand())
+                                || !offSnapshot.equals(player.getInventory().getItemInOffHand())
+                                || Boolean.FALSE.equals(Vars.get("thunderstep::rightclick::" + id))
+                                || Bliss.isDisabled(player)
+                                || !TerminalVelocityRules.clickAllowed(block, initialItemDenied,
+                                event.useItemInHand() == Event.Result.DENY,
+                                event.useInteractedBlock() == Event.Result.DENY)) return;
+                        String key = "Thunder::" + id;
+                        if (Bliss.canUsePower(key)) thunderSwap(player);
+                        else msg(player, PREFIX + "<##FF686F>Terminal Velocity is on cooldown for " + Bliss.getCooldownSeconds(key));
+                    } catch (RuntimeException ex) { plugin().getLogger().warning("Terminal Velocity deferred click failed: " + ex); }
+                });
+            } catch (RuntimeException ex) {
+                pendingTerminal.remove(id, token);
+                plugin().getLogger().warning("Terminal Velocity click could not be scheduled: " + ex);
             }
         }
 
@@ -2038,6 +2065,7 @@ public class SpeedGemFeature implements Feature {
         @EventHandler
         public void onQuit(PlayerQuitEvent e) {
             Player p = e.getPlayer();
+            pendingTerminal.remove(p.getUniqueId());
             String uuid = uk(p.getUniqueId());
             speedHideBlurNPCs(p);
             tlistRemove("-BlurSkinRefreshPlayers", uuid);

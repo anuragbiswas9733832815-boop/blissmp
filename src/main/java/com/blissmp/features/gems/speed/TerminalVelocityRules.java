@@ -20,6 +20,12 @@ final class TerminalVelocityRules {
         return TeleportOutcome.UNCERTAIN;
     }
 
+    /** Air interactions can already be item-denied by vanilla; a newly denied item is still rejected. */
+    static boolean clickAllowed(boolean block, boolean initiallyItemDenied, boolean itemDenied, boolean blockDenied) {
+        if (block) return !itemDenied && !blockDenied;
+        return initiallyItemDenied || !itemDenied;
+    }
+
     static void effects(Iterable<Runnable> effects, Consumer<RuntimeException> failure) {
         for (Runnable effect : effects) {
             try { effect.run(); }
